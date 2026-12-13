@@ -1,25 +1,25 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 9b730832)
 
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { type AppChecks, type CheckResult, type RunOutcome, runBench } from '@cellajs/cli/bench';
 import pg from 'pg';
 import { appConfig } from 'shared';
+import { sleep } from 'shared/utils/sleep';
+import { authCookieName } from '#/modules/auth/core/general/helpers/cookie';
 import { benchUuidPrefix } from '#/utils/bench-identity';
-import { BASE_URL, COOKIE_SECRET, DB_URL, SESSION_COOKIE_NAME } from './config';
-import { benchSignInStatus, isPostgresReady, isServiceHealthy, SERVICES } from './preflight';
-import { booksFindings, type PipelineSnapshot, pipelineFindings, settlePipeline } from './verify';
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+import { booksFindings, type PipelineSnapshot, pipelineFindings, settlePipeline } from './cdc-checks';
+import { baseUrl, dbUrl } from './config';
+import { benchSignInStatus, healthUrls, isPostgresReady, isServiceHealthy } from './preflight';
 
 /** Polls the services briefly for a stack that is still compiling; bench starts none itself. */
 async function preflight(): Promise<void> {
   if (!(await isPostgresReady())) {
-    const { hostname, port } = new URL(DB_URL);
+    const { hostname, port } = new URL(dbUrl);
     throw new Error(`postgres is not reachable at ${hostname}:${port}: start it with \`pnpm docker\`, or run with --isolated`);
   }
   const deadline = Date.now() + 15_000;
-  for (const [name, url] of Object.entries(SERVICES)) {
+  for (const [name, url] of Object.entries(healthUrls)) {
     while (!(await isServiceHealthy(url))) {
       if (Date.now() >= deadline) throw new Error(`${name} is not reachable at ${url}: start the stack with \`pnpm dev\`, or run with --isolated`);
       await sleep(1000);
@@ -45,22 +45,18 @@ async function beforeAll(): Promise<void> {
   if (status === 200) return;
   throw new Error(
     [
-      `bench user 0 could not sign in: ${BASE_URL}/me answered ${status ?? 'nothing'}`,
-      `  The cookie is named ${SESSION_COOKIE_NAME}, after config mode "${appConfig.mode}" (APP_MODE or NODE_ENV): the stack must run in that mode.`,
-      COOKIE_SECRET
-        ? '  It is signed with COOKIE_SECRET from .env: the stack must use the same one.'
-        : '  COOKIE_SECRET is not set: bench reads it from .env.',
+      `bench user 0 could not sign in: ${baseUrl}/me answered ${status ?? 'nothing'}`,
+      `  The cookie is named ${authCookieName('session')}, after config mode "${appConfig.mode}" (APP_MODE or NODE_ENV): the stack must run in that mode.`,
+      '  It is signed with COOKIE_SECRET from .env: the stack must use the same one.',
     ].join('\n'),
   );
 }
 
 /** Clears password attempts and every budget keyed by a bench user: per-user limits span runs. */
 async function clearRateLimits(): Promise<void> {
-  const pool = new pg.Pool({ connectionString: DB_URL });
+  const pool = new pg.Pool({ connectionString: dbUrl });
   try {
     await pool.query("DELETE FROM rate_limits WHERE key LIKE 'password_%' OR strpos(key, $1) > 0", [benchUuidPrefix]);
-  } catch {
-    // Table may not exist on first run
   } finally {
     await pool.end();
   }
@@ -78,7 +74,7 @@ async function afterEach({ counters, rejected, short }: RunOutcome, before: Pipe
   if (!before || rejected) return { checks: [] };
   const written = counters['bench.rows_written'];
   const { snapshot: after, caughtUpMs } = await settlePipeline(written === undefined ? undefined : before.activities + written);
-  if (caughtUpMs === null || !after) return { checks: [{ id: 'cdc', ok: false, text: 'the CDC worker did not catch up within 60 s of the run' }] };
+  if (caughtUpMs === null || !after) return { checks: [{ id: 'cdc', ok: false, text: 'CDC did not catch up within 60 s of the run' }] };
 
   const results: CheckResult[] = pipelineFindings(before, after, counters).map((text) => ({ id: 'cdc', ok: false, text }));
   const recorded = after.activities - before.activities;
@@ -92,10 +88,10 @@ async function afterEach({ counters, rejected, short }: RunOutcome, before: Pipe
   }
   if (!short) {
     const books = await booksFindings();
-    if (books.length === 0) results.push({ id: 'books', ok: true, text: "CDC worker's books match the tables" });
+    if (books.length === 0) results.push({ id: 'books', ok: true, text: "CDC's books match the tables" });
     else results.push(...books.map((text) => ({ id: 'books', ok: false, text })));
   }
   return { checks: results, columns: written === undefined ? {} : { 'CDC +s': (caughtUpMs / 1000).toFixed(1) } };
 }
 
-await runBench({ target: BASE_URL, preflight, seed, beforeAll, beforeEach, afterEach });
+await runBench({ target: baseUrl, preflight, seed, beforeAll, beforeEach, afterEach });

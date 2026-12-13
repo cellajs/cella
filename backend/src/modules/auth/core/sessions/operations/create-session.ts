@@ -180,13 +180,7 @@ const startSession = async (ctx: RequestContext, user: UserModel, { authMethod, 
 };
 
 /** Signs the user in on this browser and ends the ordinary session the request presents, another account's too. */
-export const setUserSession = async (
-  ctx: RequestContext,
-  user: UserModel,
-  authMethod: AuthMethod,
-  kind: SessionKind = 'regular',
-  extras: SessionExtras = {},
-) => {
+export const setUserSession = async (ctx: RequestContext, user: UserModel, authMethod: AuthMethod, kind: SessionKind, extras: SessionExtras = {}) => {
   const presented = await findSession(ctx, { embedded: false });
   const { sessionToken, stepUpCookie, timeSpan } = await startSession(ctx, user, { authMethod, kind, extras });
   if (presented) {

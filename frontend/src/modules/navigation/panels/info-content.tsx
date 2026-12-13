@@ -17,7 +17,7 @@ import { StatusDot, type StatusDotVariant } from '~/modules/common/status-dot';
 import { NavSheetDivider } from '~/modules/navigation/nav-sheet-divider';
 import { NavSheetRow } from '~/modules/navigation/nav-sheet-row';
 import { healthQueryOptions } from '~/modules/navigation/panels/query';
-import { type GradedStatusEntry, gradeStatusEntries, worstStatus } from '~/modules/navigation/panels/status-entries';
+import { type GradedStatusEntry, gradeStatusEntries, worstEntryStatus } from '~/modules/navigation/panels/status-entries';
 import { Badge } from '~/modules/ui/badge';
 import { Button } from '~/modules/ui/button';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '~/modules/ui/hover-card';
@@ -55,7 +55,7 @@ export function InfoIndicator() {
   // Fetches when the sheet opens with a stale result; only the open panel polls
   const { data: health } = useQuery({ ...healthQueryOptions(), enabled: isOnline, refetchInterval: false });
 
-  const status = isOnline && health ? worstStatus(gradeStatusEntries(health)) : 'healthy';
+  const status = isOnline && health ? worstEntryStatus(gradeStatusEntries(health)) : 'healthy';
   if (status === 'healthy') return null;
   return <StatusDot variant={statusVariant[status]} label={t(`c:${status}`)} />;
 }
@@ -87,7 +87,7 @@ function StatusTile() {
   const isOnline = useOnlineManager();
   const { data: health } = useQuery({ ...healthQueryOptions(), enabled: isOnline });
   const statusEntries = isOnline && health ? gradeStatusEntries(health) : [];
-  const status = isOnline && health ? worstStatus(statusEntries) : undefined;
+  const status = isOnline && health ? worstEntryStatus(statusEntries) : undefined;
   const statusText: TKey = !isOnline
     ? 'c:status_unknown_offline'
     : !status

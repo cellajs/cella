@@ -56,9 +56,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
 
   beforeAll(async () => {
     await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${tenantId})`);
-    await cdcDb
-      .insert(organizationsTable)
-      .values({ ...mockOrganization(), id: organizationId, tenantId, slug: `flush-${tenantId}`, createdBy: null });
+    await cdcDb.insert(organizationsTable).values({ ...mockOrganization({ id: organizationId }), tenantId, slug: `flush-${tenantId}` });
     home = await seedAttachmentHome({ id: organizationId, tenantId });
     // No API in this test: the socket counts as open, and what CDC sends is collected.
     vi.spyOn(wsClient, 'whenConnected').mockResolvedValue();

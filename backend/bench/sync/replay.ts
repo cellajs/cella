@@ -1,17 +1,17 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 1d24a0a9)
 
 import { performance } from 'node:perf_hooks';
 import type { Vu } from '@cellajs/cli/bench';
 import { nanoid } from 'nanoid';
 import { uuidv7 } from 'uuidv7';
 import { benchCookie } from '../bench-user';
-import { rowDivergence } from '../verify';
-import { createSyncClient, SYNC_COUNTERS, SYNC_HISTOGRAMS, waitFor } from './client';
+import { createSyncClient, syncCounters, syncHistograms, waitFor } from './client';
 import type { BenchProduct } from './product';
+import { rowDivergence } from './row-divergence';
 
-export const REPLAY_COUNTERS = [...SYNC_COUNTERS, 'bench.rows_written', 'bench.rows_diverged', 'sync.lww_violations', 'sync.replay_refused'] as const;
-export const REPLAY_HISTOGRAMS = [...SYNC_HISTOGRAMS, 'sync.replay_write_ms', 'sync.converged_ms'] as const;
-type ReplayVu = Vu<(typeof REPLAY_COUNTERS)[number], (typeof REPLAY_HISTOGRAMS)[number]>;
+export const replayCounters = [...syncCounters, 'bench.rows_written', 'bench.rows_diverged', 'sync.lww_violations', 'sync.replay_refused'] as const;
+export const replayHistograms = [...syncHistograms, 'sync.replay_write_ms', 'sync.converged_ms'] as const;
+type ReplayVu = Vu<(typeof replayCounters)[number], (typeof replayHistograms)[number]>;
 
 /** A reader that still lacks a replayed row after this time has not converged. */
 const convergedWithinMs = 60_000;
@@ -36,7 +36,7 @@ interface Queued {
  * An offline client queues edits, a rival edits some of those rows online, then the client replays its queue in order.
  * Last writer wins: the rival's rows keep the rival's value, every other row ends with the last value queued for it.
  */
-export async function runReplay(vu: ReplayVu, product: BenchProduct, { sizes }: { sizes: number[] }): Promise<void> {
+export async function runReplay(vu: ReplayVu, product: BenchProduct, { sizes }: { sizes: readonly number[] }): Promise<void> {
   const reader = createSyncClient({ client: vu.client(), cookie: benchCookie(readerUser), product, mode: 'immediate', metrics: vu });
   await reader.connect();
   const queueClient = vu.client();

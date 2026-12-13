@@ -46,7 +46,9 @@ export function scrollToPinLine(node: HTMLElement) {
 export function useStackedPin(ref: RefObject<HTMLElement | null>, enabled: boolean): CSSProperties | undefined {
   useEffect(() => {
     const bar = ref.current;
-    const host = bar?.parentElement;
+    // A `display: contents` wrapper has no box, and the bars after it sit outside it
+    let host = bar?.parentElement;
+    while (host && getComputedStyle(host).display === 'contents') host = host.parentElement;
     if (!enabled || !bar || !host) return;
 
     const previous = {

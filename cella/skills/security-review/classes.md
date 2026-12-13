@@ -276,7 +276,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Files:**
   - `shared/src/documents/yjs-token.ts`.
   - `backend/src/modules/yjs/`: `yjs-routes.ts`, `yjs-handlers.ts`, `yjs-internal-handlers.ts`, `operations/{get-yjs-token,authorize-yjs-editor,materialize-description,record-outside-write}.ts`, `helpers/sign-yjs-token.ts`, `yjs-module.ts`, `yjs-materializers.ts`.
-  - `yjs/src/`: `server/{upgrade,ws-server,auth}.ts`, `data/permissions.ts`, `collab/{relay,materialize,sweep,compaction,sessions}.ts`, `constants.ts`.
+  - `yjs/src/`: `server/{upgrade,ws-server}.ts`, `data/permissions.ts`, `collab/{relay,materialize,sweep,compaction,sessions}.ts`, `constants.ts`.
   - `backend/src/lib/listeners.ts` (internal listener, `internalSourceRefusal`).
   - `postMaterialize` in `yjs/src/collab/materialize.ts` is the only caller of the internal route; `authorizeDocument` has one non-test caller in `yjs/src/server/upgrade.ts`; `signYjsToken` has one caller in `get-yjs-token.ts`.
   - Tests: `backend/tests/security/{yjs-token,yjs-materialize,internal-listener}.test.ts`, `backend/tests/{yjs-http,yjs-outside-write}.test.ts`, `yjs/src/tests/*.test.ts` and `yjs/src/tests/integration/*.test.ts`.
@@ -366,7 +366,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/modules/memberships/helpers/member-counts.ts`, `backend/src/modules/entities/entities-queries.ts`, `backend/src/modules/entities/counters-queries.ts`, `backend/src/modules/yjs/yjs-queries.ts`, `backend/src/db/rls-helpers.ts`, `backend/src/db/utils/path-column.ts`.
   - Added by grep: `backend/src/modules/entities/counter-keys.ts` (`likeAny` builds `col LIKE 'prefix%'` from constant prefixes), `backend/src/db/utils/jsonb-counters.ts` (`jsonbIntRaw`, inlines a jsonb key with `'` doubled), `backend/src/utils/sql.ts` (`textSearchFilter`, the only LIKE helper), `backend/src/utils/order-column.ts` (`getOrderColumns`), `backend/src/db/tenant-transaction-opening.ts` (the `BEGIN; SELECT set_config(...)` text for the API and the relay, `yjs/src/data/db.ts`).
   - `shared/src/config-builder/entity-hierarchy.ts` (`pathColumnSql`, `homeIdSql`, the text `sql.raw` receives); `shared/src/utils/schema-naming.ts` (`toColumnName`, `toTableName`).
-  - Other raw sites: `yjs/src/data/permissions.ts`, `cdc/src/pipeline/{record-flush,verify}.ts`, `cdc/src/utils/apply-flush-deltas.ts`, `backend/src/lib/jobs-health.ts`, `backend/scripts/jobs.ts`, `backend/bench/seeds/membership.bench.ts` (`cleanupWhere`).
+  - Other raw sites: `yjs/src/data/permissions.ts`, `cdc/src/pipeline/{record-flush,verify}.ts`, `cdc/src/utils/apply-flush-deltas.ts`, `backend/src/lib/jobs-health.ts`, `backend/scripts/jobs.ts`, `backend/bench/seeds/organization.bench.ts` (`cleanupWhere`).
   - `cdc/dist/main.js` is a build artifact, not a site.
 - **Holds:**
   - Types come from hierarchy enums; `backend/src/modules/schema-contracts.test.ts` is the test the plan names.
@@ -617,7 +617,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `shared/src/service/service-lifecycle.ts` (`setupGracefulShutdown`), installed by `backend/src/main.api.ts` and by `runAsService` for a service in a process of its own (`backend/src/main.ts`, `cdc/src/main.ts`, `yjs/src/main.ts`); a service the API hosts under `singleVM` installs none.
   - Entries: `backend/src/main.ts` (modes, `exitOnStartFailure`), `backend/src/main.api.ts`, `cdc/src/main.ts`, `yjs/src/main.ts`, `backend/src/main.migrate.ts`.
   - `backend/src/lib/error.ts` (`toClientError`, `appErrorHandler`, pool timeout to 503).
-  - Health: `backend/src/lib/{health,health-grades,health-probe,jobs-health}.ts`, `shared/src/service/health-app.ts`, `shared/src/health-status.ts`, `cdc/src/network/health.ts`, `yjs/src/server/ws-server.ts`, `backend/src/modules/oauth-server/server.ts`; tests `backend/tests/health.test.ts`, `backend/tests/health-grades.test.ts`, `backend/tests/integration/jobs-store.test.ts`.
+  - Health: `backend/src/lib/{health,health-grades,health-probe,jobs-health}.ts`, `shared/src/service/health-app.ts`, `shared/src/health-status.ts`, `cdc/src/network/health.ts`, `yjs/src/server/health.ts`, `backend/src/modules/oauth-server/server.ts`; tests `backend/tests/health.test.ts`, `backend/tests/health-grades.test.ts`, `backend/tests/integration/jobs-store.test.ts`.
   - Limiter store failure: `backend/src/middlewares/rate-limiter/{helpers,tiers,core}.ts`.
   - Email: `backend/src/lib/mailer.ts` (`sendBatch`, `postToBrevo`).
   - Storage: `backend/src/lib/object-storage.ts`, `modules/attachment/helpers/stored-file.ts`, `operations/{create-attachments,link-attachment-keys}.ts`, `signed-url.ts`, `backend/src/lib/transloadit.ts`, `modules/me/operations/get-upload-token.ts`.
@@ -674,7 +674,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/compose.yaml` (services `db`, `db_test`, `db_testbed`; no `network_mode: host`); `shared/src/local-database.ts` (passwords of the postgres superuser, `runtime_role`, `admin_role`, `yjs_role`).
   - Listeners: API `servePublic` and internal `serveInternal` in `backend/src/lib/listeners.ts` (default `0.0.0.0`), called from `backend/src/main.api.ts`; relay `yjs/src/server/ws-server.ts`; cdc health `cdc/src/index.ts`; mcp `backend/src/modules/mcp/mcp-service.ts`; jobs health `backend/src/lib/jobs-service.ts`.
   - Seeds: `backend/scripts/seeds/00-init.seed.ts` (admin user is magic link by email, no password); `backend/scripts/mint-session.ts` (mints a signed cookie, refuses outside development and test); `backend/src/routes.ts` mounts `/dev/emails` whenever mode is not production.
-  - `pnpm testbed` in `@cellajs/cli` (ports shifted by 70, its own database `DATABASE_TESTBED_PORT`), `backend/bench/config.ts` (default admin URL).
+  - `pnpm testbed` in `@cellajs/cli` (ports shifted by 70, its own database `DATABASE_TESTBED_PORT`), `backend/src/env.ts` (default admin URL, which `backend/bench/config.ts` reads).
 - **Holds:**
   - Vite's default `allowedHosts` refuses a non-IP, non-localhost `Host`: DNS rebinding of an attacker name to the dev server answers 403.
   - Vite `server.fs.strict: true` and the `.env*`, `*.pem`, `*.key` deny list are the unmodified defaults; `vite.config.ts` does not set `fs`.

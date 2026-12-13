@@ -68,9 +68,9 @@ export const endUnlistedLtiMemberships = async (target: ListedContext, { listed,
   const people = (await findLtiContextPeopleBefore(dbCtx, { context: target.context, before })).filter(({ subject }) => !subjects.has(subject));
   for (const person of people) {
     signal?.throwIfAborted();
-    const ended = await baseDb.transaction((tx) => endPersonLtiMemberships({ var: { db: tx } }, target, person, before));
-    if (ended === 'connection_gone') return ended;
-    afterMembershipsRemoved(ended.map((id) => ({ id, userId: person.userId })));
+    const endedIds = await baseDb.transaction((tx) => endPersonLtiMemberships({ var: { db: tx } }, target, person, before));
+    if (endedIds === 'connection_gone') return endedIds;
+    afterMembershipsRemoved(endedIds.map((id) => ({ id, userId: person.userId })));
   }
   return 'done';
 };

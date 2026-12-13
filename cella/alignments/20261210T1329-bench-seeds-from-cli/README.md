@@ -34,7 +34,7 @@ No script: manual.
 1. In each seed file of your own, replace `registerBenchSeed({ ... });` with `export default [{ ... }] satisfies BenchSeed[];` and import the type `BenchSeed` from `@cellajs/cli/bench`.
 2. Delete `pgArrayColumns` from a table seed.
 3. Change `insertSeedRows(pool, { table: 'tasks', ... }, rows)` to `insertSeedRows(pool, 'tasks', rows)`, imported from `@cellajs/cli/bench`.
-4. A custom seed that read `db` from its context opens a connection of its own, as `seeds/user.bench.ts` does.
+4. A custom seed that read `db` from its context opens a connection of its own, as `seeds/organization.bench.ts` does.
 5. A caller of `startStackSampler` passes a pool it ends itself, the database URL, the targets and the tables to count, and reads `dbSessions.sessionsByApplication` where it read `listeners`.
 
 ## Verify

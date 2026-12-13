@@ -1,22 +1,23 @@
-<!-- review status:unreviewed -->
+<!-- review:flipvanhaaren status:reviewed (2026-12-13, 91a48d67) -->
 # Bench seeds
 
 How the bench data is defined and cleaned up.
 
 Each `*.bench.ts` file here default-exports an array of seeds, typed `BenchSeed` from `@cellajs/cli/bench`, whose comments describe each field. `data-setup.ts` hands this folder to the CLI's seed runner: an app adds a table to the bench data by adding one file.
 
-## Identity bands
+## Bench ids
 
-Every seed with ids claims a fourth UUID group (`idVariant`, such as `a005`), and cleanup deletes its rows by it. The template's seeds take the `a*` band and an app's the `b*` band: the two never collide across upgrades. The id helpers in `ids.ts` and each seed's `idVariant` read one `CORE_ID_VARIANTS`: an id and the cleanup that deletes it cannot drift apart. The seed runner refuses a malformed or duplicate variant when it loads the files.
+Every seeded row takes a deterministic id from two things: a name, such as its entity type, and its row number. A scenario computes the id of a seeded row the same way, without a query. An app's seed claims no number or range: it names its rows.
+
+All bench ids share one range of UUIDs that no other row uses, and a seed's cleanup deletes its table's rows in that range. Every seed run starts with that cleanup, which also removes what an earlier seed or a scenario left behind.
 
 ## Adding an app seed
 
-Copy `attachment.bench.ts` (the reference) to `seeds/<name>.bench.ts`, point it at your table/mock, then:
+Copy [attachment.bench.ts](./attachment.bench.ts) to `seeds/<name>.bench.ts` and point it at your table and mock, then:
 
-- pick an `order` of 100 or higher (core seeds use under 100), after anything you FK-reference (e.g. `task.bench.ts` after `project.bench.ts`)
-- claim an unused `idVariant` in the `b*` band, or set an explicit `cleanupWhere` when rows have no id
-- import id/relation helpers from `./ids`
+- give its rows ids from `benchUuid('<entity type>', index)`, or write a `cleanupWhere` of your own for rows without an id
+- pick an `order` of 100 or higher, after the seed of any row yours references: the template's own rows come before 100
 
-## Attachment home
+## Channels above attachments
 
-The template's attachments live in the organization. An app that homes them in a channel says where in `attachment-home.app.ts` (app-owned): `benchAttachmentHome(index)` returns the seeded channel per ancestor id column, and `attachmentSeedOrder` places the attachment seed after those channels. The seed and the scenarios that create attachments both read it, and the seed checks it against the hierarchy's id columns (`BenchAttachmentHome` in `ids.ts`): `pnpm check` fails while a required ancestor is missing.
+Where the hierarchy requires a channel between an attachment and its organization, the attachment seed writes that channel itself in each bench organization, with the columns every channel table has. Every bench attachment lives there, and the scenarios create attachments there too. An app adds nothing for it.

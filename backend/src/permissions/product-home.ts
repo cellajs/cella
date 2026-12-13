@@ -21,7 +21,7 @@ import {
 import type { OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { accessFrom, withoutScopes } from '#/permissions/access';
-import { canCreateEntity } from '#/permissions/can-create';
+import { requireCanCreate } from '#/permissions/can-create';
 import { resolveChannelInTenant } from '#/permissions/get-valid-channel';
 import { validUuidSchema } from '#/schemas';
 import type { EntityModel } from '#/tables';
@@ -134,7 +134,7 @@ export const resolveRowHome = async <T extends ProductEntityType>(
     }
   }
 
-  canCreateEntity(ctx, rowToCheck(entityType, { ...row, ...stamped }), host);
+  requireCanCreate(ctx, rowToCheck(entityType, { ...row, ...stamped }), host);
   // Cast: the columns are built per hierarchy level at runtime, which the mapped type cannot follow.
   return { columns: stamped as ResolvedHome<T>, home };
 };

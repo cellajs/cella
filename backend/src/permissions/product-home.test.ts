@@ -21,7 +21,7 @@ const strict = deep([]);
 const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 
 // These cases pin the columns; home-decision.test.ts runs the create check on a fixture's grants.
-vi.mock('#/permissions/can-create', () => ({ canCreateEntity: () => {} }));
+vi.mock('#/permissions/can-create', () => ({ requireCanCreate: () => {} }));
 
 describe('homeFieldsSchema', () => {
   it('offers one optional id per channel a row may live in', () => {

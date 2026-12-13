@@ -1,14 +1,151 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, d9f7a333)
 
-import type { BenchSeed } from '@cellajs/cli/bench';
-import { CORE_ID_VARIANTS } from './ids';
-import { loadtestOrganization } from './organization';
+import type { BenchPool, BenchSeed } from '@cellajs/cli/bench';
+import { createPgConnection } from '#/db/create-connection';
+import type { InsertSessionModel } from '#/modules/auth/core/sessions/sessions-db';
+import type { InsertMembershipModel } from '#/modules/memberships/memberships-db';
+import { mockChannelMembership } from '#/modules/memberships/memberships-mocks';
+import type { InsertOrganizationModel } from '#/modules/organization/organization-db';
+import { mockOrganization } from '#/modules/organization/organization-mocks';
+import type { Restrictions } from '#/modules/tenants/tenants-schema';
+import type { InsertUserModel } from '#/modules/user/user-db';
+import { mockEmail, mockUser } from '#/modules/user/user-mocks';
+import { insertUsers } from '#/modules/user/user-queries';
+import { benchTenantId } from '#/utils/bench-identity';
+import { hashToken } from '#/utils/hash-token';
+import type { MergePatch } from '#/utils/merge-patch';
+import { dbUrl } from '../config';
+import { benchIdsWhere, benchOrgId, emailId, sessionId, sessionToken, totalUsers, userEmail, userId } from './ids';
+
+/** The CLI exports the type of the pool only. */
+type BenchPoolClient = Awaited<ReturnType<BenchPool['connect']>>;
+
+/** A bench organization and the tenant that holds it. */
+interface BenchOrganization {
+  id: string;
+  tenantId: string;
+  name: string;
+  slug: string;
+}
+
+/** The organization every scenario but `full-list-read` works in: every bench user is a member. */
+const benchOrganization: BenchOrganization = { id: benchOrgId, tenantId: benchTenantId, name: 'Load Test Organization', slug: 'xbench-org' };
+
+/** Lifts the attachment cap, which the seeded attachments exceed, and sets a points budget no scenario spends. */
+export async function upsertBenchTenant(pool: BenchPool, id: string, now: string): Promise<void> {
+  const patch = { quotas: { attachment: 'unlimited' }, rateLimits: { apiPointsPerHour: 10_000_000 } } satisfies MergePatch<Restrictions>;
+  const restrictions = JSON.stringify(patch);
+  await pool.query(
+    'INSERT INTO tenants (id, restrictions, created_at) VALUES ($1, $2::jsonb, $3) ON CONFLICT (id) DO UPDATE SET restrictions = $2::jsonb',
+    [id, restrictions, now],
+  );
+}
+
+/**
+ * Tables whose rows in a bench tenant carry no bench id.
+ * The Yjs relay seeds a document from its entity row only once the last run's document is gone.
+ */
+const tenantTables = ['activities', 'memberships', 'product_numbering', 'yjs_updates', 'yjs_documents'];
+
+/** Deletes a bench tenant and its rows in `tenantTables`. A row with a bench id goes in the cleanup of the seed that wrote it. */
+export async function deleteBenchTenant(client: BenchPoolClient, tenantId: string): Promise<void> {
+  for (const table of tenantTables) await client.query(`DELETE FROM ${table} WHERE tenant_id = $1`, [tenantId]);
+  await client.query('DELETE FROM tenants WHERE id = $1', [tenantId]);
+}
+
+const loadtestUser = (index: number): InsertUserModel => ({
+  ...mockUser({ email: userEmail(index) }),
+  id: userId(index),
+  name: `Load Test User ${index}`,
+  givenName: 'Load',
+  familyName: `User ${index}`,
+  slug: `xbench-user-${index}`,
+  newsletter: false,
+});
+
+const loadtestEmail = (index: number) => ({ ...mockEmail({ id: userId(index), email: userEmail(index) }), id: emailId(index) });
+
+/** The row of a bench organization. */
+export const loadtestOrganization = ({ id, tenantId, name, slug }: BenchOrganization): InsertOrganizationModel => ({
+  ...mockOrganization({ id, name }),
+  tenantId,
+  slug,
+});
+
+/** The admin membership of bench user `userIndex` in a bench organization. */
+export const loadtestOrgMembership = (userIndex: number, organization = benchOrganization): InsertMembershipModel => ({
+  ...mockChannelMembership('organization', organization, { id: userId(userIndex) }),
+  role: 'admin',
+  createdBy: userId(0),
+  displayOrder: userIndex + 1,
+});
+
+/** A scenario seals the cookie of user `index` from `sessionToken(index)`, without a query. */
+const loadtestSession = (index: number, expiresAt: string): InsertSessionModel => ({
+  id: sessionId(index),
+  secretHash: hashToken(sessionToken(index)),
+  kind: 'regular',
+  userId: userId(index),
+  deviceType: 'desktop',
+  deviceName: null,
+  deviceOs: null,
+  browser: null,
+  authMethod: 'magic',
+  expiresAt,
+});
 
 export default [
   {
+    kind: 'custom',
+    name: 'tenant',
+    order: 10,
+    cleanup: ({ client }) => deleteBenchTenant(client, benchTenantId),
+    seed: ({ pool, now }) => upsertBenchTenant(pool, benchTenantId, now),
+  },
+  {
+    kind: 'custom',
+    name: 'users',
+    order: 20,
+    cleanup: async ({ client }) => {
+      await client.query(`DELETE FROM users WHERE ${benchIdsWhere}`);
+      await client.query(`DELETE FROM actors WHERE ${benchIdsWhere}`);
+    },
+    seed: async ({ now }) => {
+      const users = Array.from({ length: totalUsers }, (_, i) => ({ ...loadtestUser(i), createdAt: now }));
+      // The user insert writes the actor rows too and takes a Drizzle connection.
+      const db = createPgConnection(dbUrl, { max: 1 });
+      try {
+        await insertUsers({ var: { db } }, { users });
+      } finally {
+        await db.$client.end();
+      }
+    },
+  },
+  {
+    table: 'emails',
+    order: 30,
+    cleanupWhere: benchIdsWhere,
+    rows: ({ now }) => Array.from({ length: totalUsers }, (_, i) => ({ ...loadtestEmail(i), provenAt: now, createdAt: now })),
+  },
+  {
     table: 'organizations',
     order: 40,
-    idVariant: CORE_ID_VARIANTS.org,
-    rows: ({ now }) => [{ ...loadtestOrganization(), createdAt: now }],
+    cleanupWhere: benchIdsWhere,
+    rows: ({ now }) => [{ ...loadtestOrganization(benchOrganization), createdAt: now }],
+  },
+  {
+    table: 'memberships',
+    order: 50,
+    cleanupWhere: `tenant_id = '${benchTenantId}'`,
+    rows: ({ now }) => Array.from({ length: totalUsers }, (_, i) => ({ ...loadtestOrgMembership(i), createdAt: now })),
+  },
+  {
+    table: 'sessions',
+    order: 60,
+    cleanupWhere: benchIdsWhere,
+    rows: () => {
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      return Array.from({ length: totalUsers }, (_, i) => loadtestSession(i, expiresAt));
+    },
   },
 ] satisfies BenchSeed[];

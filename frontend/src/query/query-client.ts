@@ -6,7 +6,7 @@ import { ApiError, type NetworkError } from '~/lib/api';
 import { onReadsHeld } from '~/lib/reported-budgets';
 import { productTypeOf } from '~/query/lists/create-query-keys';
 import type { QueryMeta } from '~/query/query-meta';
-import { mutationRetry, mutationRetryDelay, replayRetry } from '~/query/writes/mutation-retry';
+import { mutationRetry, replayRetry, retryDelayMs } from '~/query/writes/mutation-retry';
 import { reportReplacedFields } from '~/query/writes/replaced-fields';
 
 // A static import closes a cycle through on-error and end-session: HMR re-evaluation hits a TDZ error on `onError`.
@@ -74,7 +74,7 @@ export const queryClient: QueryClient =
         // A connectivity failure persists for replay; a server error toasts and rolls back at once, without a retry.
         networkMode: 'offlineFirst',
         retry: mutationRetry,
-        retryDelay: mutationRetryDelay,
+        retryDelay: retryDelayMs,
       },
     },
   });

@@ -3,7 +3,7 @@
 import { DownloadIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { type Dispatch, Fragment, type ReactNode, type SetStateAction, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCurrentBreakpoint } from '~/hooks/use-breakpoints';
+import { useBreakpointBelow, useCurrentBreakpoint } from '~/hooks/use-breakpoints';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { exportToCsv } from '~/lib/export';
 import type { TKey } from '~/lib/i18n-locales';
@@ -55,8 +55,16 @@ interface ViewMenuProps<TRow extends object> {
   sort?: ViewMenuSort;
   columns?: ColumnOrColumnGroup<TRow>[];
   setColumns?: Dispatch<SetStateAction<ColumnOrColumnGroup<TRow>[]>>;
+  /** A person hid a column its definition shows, which the button's dot marks. */
+  hidesDefaultColumn?: boolean;
   /** A CSV export shows only with `columns`, which name what it writes. */
   export?: ViewMenuExport<TRow>;
+  /** App rows before the built-in sections, such as a period. */
+  lead?: ReactNode;
+  /** Short text the button shows in place of its label, such as the period "14d". */
+  value?: string;
+  /** A state the menu holds that stays on, such as a live follow: the button takes the brand's color, and this text names it to a screen reader. */
+  highlight?: string;
   /** App rows after the built-in sections, made of dropdowner items like `DropdownToggleItem`. */
   children?: ReactNode;
 }
@@ -69,10 +77,21 @@ function isShownAt<TRow>(column: ColumnOrColumnGroup<TRow>, bp: number) {
 }
 
 /** One dropdowner menu: a popup from `sm` up and a drawer below. */
-export function ViewMenu<TRow extends object>({ sort, columns, setColumns, export: exportOptions, children }: ViewMenuProps<TRow>) {
+export function ViewMenu<TRow extends object>({
+  sort,
+  columns,
+  setColumns,
+  hidesDefaultColumn,
+  export: exportOptions,
+  lead,
+  value,
+  highlight,
+  children,
+}: ViewMenuProps<TRow>) {
   const { t } = useTranslation();
   const isOnline = useOnlineManager();
   const breakpoint = useCurrentBreakpoint();
+  const isPhone = useBreakpointBelow('sm');
   const triggerRef = useRef<HTMLButtonElement>(null);
   const id = `view-menu-${useId()}`;
 
@@ -81,7 +100,7 @@ export function ViewMenu<TRow extends object>({ sort, columns, setColumns, expor
     (column) => typeof column.name === 'string' && column.name && isShownAt(column, breakpointOrder[breakpoint]),
   );
   const columnsShown = setColumns && toggleable.length > 1;
-  const hasHidden = columnsShown && toggleable.some((column) => column.hidden);
+  const hasHidden = columnsShown && hidesDefaultColumn;
 
   // One export at a time: while an export reads its pages, the export items wait and a second press does nothing
   const [isExporting, setIsExporting] = useState(false);
@@ -120,6 +139,7 @@ export function ViewMenu<TRow extends object>({ sort, columns, setColumns, expor
   const format = exportOptions && 'format' in exportOptions ? exportOptions.format : 'CSV';
 
   const sections: [string, ReactNode][] = [];
+  if (lead) sections.push(['lead', lead]);
   if (sort) {
     sections.push([
       'sort',
@@ -192,11 +212,19 @@ export function ViewMenu<TRow extends object>({ sort, columns, setColumns, expor
 
   return (
     <TooltipButton toolTipContent={t('c:view')}>
-      <Button ref={triggerRef} variant="outline" className="data-dropdowner-active:bg-accent relative flex" onClick={open}>
+      <Button
+        ref={triggerRef}
+        data-view-menu
+        variant={highlight ? 'brand' : isPhone ? 'ghost' : 'outline'}
+        className="data-dropdowner-active:bg-accent relative flex"
+        onClick={open}
+      >
         {hasHidden && <StatusDot variant="brand" pulse={false} className="absolute -top-1 -right-1 z-10" />}
         <SlidersHorizontalIcon />
-        <span className="max-xl:sr-only">{t('c:view')}</span>
+        <span className={value ? 'sr-only' : 'max-xl:sr-only'}>{t('c:view')}</span>
+        {value && <span className="tabular-nums">{value}</span>}
         {hasHidden && <span className="sr-only">{t('c:columns_hidden')}</span>}
+        {highlight && <span className="sr-only">{highlight}</span>}
       </Button>
     </TooltipButton>
   );

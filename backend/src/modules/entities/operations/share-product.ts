@@ -21,6 +21,7 @@ import { administeredOrganizationIds } from '#/permissions/administered-organiza
 import { getValidProduct } from '#/permissions/get-valid-product';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import { type EntityModel, getEntityTable } from '#/tables';
+import { isExpiredDate } from '#/utils/is-expired-date';
 import { log } from '#/utils/logger';
 
 const codeCharacters = '0123456789abcdefghijklmnopqrstuvwxyz';
@@ -72,7 +73,7 @@ export async function shareProductOp(ctx: ActorContext, entityType: ProductEntit
     requireTenantPublicSharing(txCtx.var.tenant);
 
     const stored = await storedShare(txCtx, table, entity.id);
-    const lastingCode = stored.shareEndsAt === null || Date.parse(stored.shareEndsAt) > Date.now() ? stored.shareCode : null;
+    const lastingCode = stored.shareEndsAt === null || !isExpiredDate(stored.shareEndsAt) ? stored.shareCode : null;
     const shareCode = lastingCode ?? generateShareCode();
     const keptEnd = lastingCode ? stored.shareEndsAt : null;
     const shareEndsAt = input.shareEndsAt === undefined ? keptEnd : input.shareEndsAt && new Date(input.shareEndsAt).toISOString();

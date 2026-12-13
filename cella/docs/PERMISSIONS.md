@@ -86,7 +86,7 @@ A revocation reaches each holder of access within a known bound. The process tha
 | What a removed or revoked holder keeps | At most | Ended by |
 | --- | --- | --- |
 | REST after a membership, session or user change | At the commit in the writing process, at the CDC report in the API process, 10 s in another | `invalidateCache.user`, `revokeSessions` |
-| System power on REST after the role or the account's last factor goes | The role as the row above. The factor is read at each request, and a write needs it proven in the last 10 minutes | `invalidateCache.user`, `withheldSystemRole` |
+| System power on REST after the role or the account's last factor goes | The role as the row above. The factor is read at each request, and a write needs it proven in the last 10 minutes | `invalidateCache.user`, `systemRoleStepUpMethods` |
 | REST after a tenant's status or sign-in policy change | At the write in its process, 10 s in another | `invalidateCache.tenant` |
 | REST in an archived channel | At the archive in its process, 10 s in another | `invalidateCache.org` |
 | An organization row | 60 s in another process. No decision reads a field of it beyond its existence | `invalidateCache.org` |
@@ -273,7 +273,7 @@ The engine refuses a bound row asked about directly, and a row of a bound type w
 | Path | How it decides a bound row |
 | --- | --- |
 | Single row, bulk | `getValidProduct` and `splitByPermission` load the hosts (`findBoundHosts`) |
-| Create | `canCreateEntity` takes the host the caller loaded. Without it the create is refused |
+| Create | `requireCanCreate` takes the host the caller loaded. Without it the create is refused |
 | List | Every product view leaves bound rows out. `boundRowsWhere` lists the rows bound to one host, after the host's own read |
 | Files | The presign route signs a bound file for a reader of its host. Bundle exports refuse it, and so does a share link |
 | Notifications | Each recipient is checked against the host. The host's touch notifies no one |

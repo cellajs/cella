@@ -262,7 +262,7 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   slugs with `freeSlugs(ctx, slugs, { entityType: '<name>', tenantId })` and reject a taken one as
   `slug_exists` (where the server picks the slug, `generateUniqueSlugs(ctx, names, { entityType: '<name>', tenantId })`);
   apply the quota; for a parent below the organization, read it and refuse one from another organization;
-  `canCreateEntity(ctx, rowToCheckFrom('<name>', { organizationId, <parent>Id }))` (the organization
+  `requireCanCreate(ctx, rowToCheckFrom('<name>', { organizationId, <parent>Id }))` (the organization
   skips it). One `tenantWrite` inserts the rows and the creator's membership with `insertMemberships`
   (role `hierarchy.getMostPrivilegedRole('<name>')`), then dispatches `<name>.created`: a handler that
   writes product rows needs the tenant transaction, whose tenant policy hides every row and refuses every
@@ -300,9 +300,10 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
 ### Moving a product under it
 
 Products often move into the new channel (`attachment` from `organization` to `project`). Change the
-product's `parent` in the hierarchy, then the pinned seed homes (`attachment-seed-homes.app.ts`,
-`backend/bench/seeds/attachment-home.app.ts`) and `attachmentUploadTargets` in the config. Rows that already
-exist need a data migration that gives them the new id column.
+product's `parent` in the hierarchy, then the pinned seed home (`attachment-seed-homes.app.ts`) and
+`attachmentUploadTargets` in the config. The bench reads the hierarchy and seeds that channel itself
+([bench seeds](../../../backend/bench/seeds/README.md#channels-above-attachments)).
+Rows that already exist need a data migration that gives them the new id column.
 
 ## 6. Optional capabilities
 

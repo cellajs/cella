@@ -36,6 +36,6 @@ function toDelayMs(meanNs: number | null): number {
 
 /** Mean event-loop delay: the worse of the last ended window and the running one; the first call starts sampling. */
 export function getEventLoopDelayMs(): number {
-  const running = startedHistogram().mean;
-  return Math.max(toDelayMs(lastWindowMeanNs), toDelayMs(running));
+  const runningWindowMeanNs = startedHistogram().mean;
+  return Math.max(toDelayMs(lastWindowMeanNs), toDelayMs(runningWindowMeanNs));
 }

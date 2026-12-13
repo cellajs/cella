@@ -1,14 +1,12 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 2f576890)
 
-import { getTableName } from 'drizzle-orm';
 import pg from 'pg';
 import { appConfig } from 'shared';
+import { sleep } from 'shared/utils/sleep';
 import { createPgConnection } from '#/db/create-connection';
-import { productTables } from '#/db/product-tables.app';
 import { awaitBooksAnswer, requestBooks } from '#/modules/entities/sync-requests';
-import { DB_URL } from './config';
-import { ORG_ID } from './seeds/ids';
-import type { BenchProduct } from './sync/product';
+import { dbUrl } from './config';
+import { benchOrgId } from './seeds/ids';
 
 /** CDC's record of the bench organization's writes: its product activities and its counters. */
 export interface PipelineSnapshot {
@@ -19,15 +17,15 @@ export interface PipelineSnapshot {
 const cdcEnabled = appConfig.services.cdc.enabled !== false;
 
 /** Consecutive readings without replication lag, 100 ms apart, before CDC counts as caught up. */
-const CAUGHT_UP_READINGS = 3;
+const caughtUpReadings = 3;
 
 async function readSnapshot(pool: pg.Pool): Promise<PipelineSnapshot> {
   const activities = await pool.query<{ total: number }>(
     'SELECT count(*)::int AS total FROM activities WHERE organization_id = $1 AND entity_type = ANY($2)',
-    [ORG_ID, appConfig.productEntityTypes],
+    [benchOrgId, appConfig.productEntityTypes],
   );
-  const counters = await pool.query<{ counts: Record<string, number> }>('SELECT counts FROM channel_counters WHERE channel_key = $1', [ORG_ID]);
-  return { activities: activities.rows[0]?.total ?? 0, counts: counters.rows[0]?.counts ?? {} };
+  const counters = await pool.query<{ counts: Record<string, number> }>('SELECT counts FROM channel_counters WHERE channel_key = $1', [benchOrgId]);
+  return { activities: activities.rows[0].total, counts: counters.rows.at(0)?.counts ?? {} };
 }
 
 /** WAL bytes CDC has not confirmed; a confirmed position means CDC processed everything up to it. */
@@ -36,7 +34,7 @@ async function readReplicationLag(pool: pg.Pool): Promise<number> {
     `SELECT coalesce(max(pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)), 0)::bigint AS lag
      FROM pg_replication_slots WHERE slot_type = 'logical' AND database = current_database()`,
   );
-  return Number(rows[0]?.lag ?? 0);
+  return Number(rows[0].lag);
 }
 
 /**
@@ -49,7 +47,7 @@ export async function settlePipeline(
 ): Promise<{ snapshot: PipelineSnapshot | null; caughtUpMs: number | null }> {
   if (!cdcEnabled) return { snapshot: null, caughtUpMs: 0 };
 
-  const pool = new pg.Pool({ connectionString: DB_URL, max: 1 });
+  const pool = new pg.Pool({ connectionString: dbUrl, max: 1 });
   try {
     const started = Date.now();
     let caughtUpAt = started;
@@ -60,8 +58,8 @@ export async function settlePipeline(
       const reached = lag === 0 && (expectedActivities === undefined || snapshot.activities >= expectedActivities);
       if (!reached) readings = 0;
       else if (readings++ === 0) caughtUpAt = Date.now();
-      if (readings >= CAUGHT_UP_READINGS) return { snapshot, caughtUpMs: caughtUpAt - started };
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      if (readings >= caughtUpReadings) return { snapshot, caughtUpMs: caughtUpAt - started };
+      await sleep(100);
     }
     return { snapshot: await readSnapshot(pool), caughtUpMs: null };
   } finally {
@@ -75,7 +73,7 @@ export function pipelineFindings(before: PipelineSnapshot, after: PipelineSnapsh
 
   const written = counters['bench.rows_written'];
   const recorded = after.activities - before.activities;
-  if (written !== undefined && recorded !== written) findings.push(`${written} rows were written, the CDC worker recorded ${recorded} activities`);
+  if (written !== undefined && recorded !== written) findings.push(`${written} rows were written, CDC recorded ${recorded} activities`);
 
   const types = new Set(Object.keys(counters).flatMap((name) => /^bench\.rows_(?:created|deleted)\.(.+)$/.exec(name)?.[1] ?? []));
   for (const type of types) {
@@ -94,53 +92,17 @@ export function pipelineFindings(before: PipelineSnapshot, after: PipelineSnapsh
 export async function booksFindings(waitSeconds = 60): Promise<string[]> {
   if (!cdcEnabled) return [];
 
-  const db = createPgConnection(DB_URL, { max: 1 });
+  const db = createPgConnection(dbUrl, { max: 1 });
   try {
     const since = await requestBooks(db, 'verify');
     const { answered, differences } = await awaitBooksAnswer(db, 'verify', since, waitSeconds);
-    if (!answered) return [`the CDC worker did not verify its books within ${waitSeconds} s`];
+    if (!answered) return [`CDC did not verify its books within ${waitSeconds} s`];
     if (differences.length === 0) return [];
     return [
-      `${differences.length} counter(s) differed from the tables, and the CDC worker rebuilt its books`,
+      `${differences.length} counter(s) differed from the tables, and CDC rebuilt its books`,
       ...differences.slice(0, 5).map(({ channelKey, key, stored, counted }) => `${key} of ${channelKey} held ${stored}, the tables give ${counted}`),
     ];
   } finally {
     await db.$client.end();
-  }
-}
-
-/**
- * Compares the product's field each client holds with the database for `ids`; a deleted row counts as `null`.
- * @returns One finding per differing row and client, at most `limit`; `count` is the total.
- */
-export async function rowDivergence(
-  product: BenchProduct,
-  ids: readonly string[],
-  clients: readonly ReadonlyMap<string, string>[],
-  limit = 5,
-): Promise<{ count: number; findings: string[] }> {
-  const table = getTableName(productTables[product.type]());
-  const column = product.field.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
-  const pool = new pg.Pool({ connectionString: DB_URL, max: 1 });
-  try {
-    const { rows } = await pool.query<{ id: string; value: string | null }>(
-      `SELECT id, "${column}" AS value FROM "${table}" WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL`,
-      [ids],
-    );
-    const stored = new Map(rows.map(({ id, value }) => [id, value]));
-    let count = 0;
-    const findings: string[] = [];
-    clients.forEach((held, client) => {
-      for (const id of ids) {
-        const expected = stored.get(id) ?? null;
-        const actual = held.get(id) ?? null;
-        if (expected === actual) continue;
-        if (count++ < limit)
-          findings.push(`client ${client} holds ${JSON.stringify(actual)} for ${product.type} ${id}, the database ${JSON.stringify(expected)}`);
-      }
-    });
-    return { count, findings };
-  } finally {
-    await pool.end();
   }
 }

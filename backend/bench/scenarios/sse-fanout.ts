@@ -1,13 +1,11 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 915795cd)
 
 import { performance } from 'node:perf_hooks';
 import { defineScenario } from '@cellajs/cli/bench';
-import { nanoid } from 'nanoid';
-import { uuidv7 } from 'uuidv7';
-import { attachmentProduct } from '../attachment-requests';
+import { attachmentEdit, attachmentProduct } from '../attachment-requests';
 import { benchUser } from '../bench-user';
-import { SSE_FANOUT } from '../config';
-import { createSyncClient, SYNC_COUNTERS, SYNC_HISTOGRAMS } from '../sync/client';
+import { scenarioSettings } from '../constants';
+import { createSyncClient, syncCounters, syncHistograms } from '../sync/client';
 
 /** VU indexes of subscribers with an open stream; an edit waits only for those open when it is sent. */
 const listening = new Set<number>();
@@ -16,13 +14,13 @@ const edits = new Map<string, { sentAt: number; waiting: Set<number> }>();
 
 /** Subscribers read each announcement in the slot the frontend's scheduler takes in the server's spread window. */
 export default defineScenario({
-  description: 'many live subscribers fetching what the stream announces',
+  description: 'how long until every subscriber of an organization has heard of a change and can fetch it',
   phases: [
     { name: 'ramp subscribers', duration: 10, arrivalRate: 8 },
     { name: 'hold with writes', duration: 20, arrivalRate: 12 },
   ],
-  counters: [...SYNC_COUNTERS, 'bench.rows_written'],
-  histograms: [...SYNC_HISTOGRAMS, 'sync.heard_ms', 'sync.all_heard_ms'],
+  counters: [...syncCounters, 'bench.rows_written'],
+  histograms: [...syncHistograms, 'sync.heard_ms', 'sync.all_heard_ms'],
   primary: 'sync.fetch_ms.p95',
   checks: { maxErrorShare: 5, expect: ['sse.changes', 'sync.range_fetches'], forbid: ['sse.errors'] },
   roles: [
@@ -35,7 +33,7 @@ export default defineScenario({
           client: vu,
           cookie,
           product: attachmentProduct,
-          mode: SSE_FANOUT.syncMode === 'immediate' ? 'immediate' : 'spread',
+          mode: scenarioSettings.sseFanout.mode,
           metrics: vu,
           onChange(change, at) {
             for (const row of change.rows) {
@@ -51,7 +49,7 @@ export default defineScenario({
         await client.connect();
         listening.add(vu.index);
         try {
-          await vu.think(SSE_FANOUT.holdMs).catch(() => {});
+          await vu.think(scenarioSettings.sseFanout.holdMs).catch(() => {});
         } finally {
           listening.delete(vu.index);
           for (const [mutationId, edit] of edits) if (edit.waiting.delete(vu.index) && edit.waiting.size === 0) edits.delete(mutationId);
@@ -66,10 +64,7 @@ export default defineScenario({
       async vu(vu) {
         const { cookie, userIndex } = benchUser(vu.index);
         for (let i = 0; i < 20; i++) {
-          const edit = attachmentProduct.edit(userIndex % attachmentProduct.total, `bench-attachment-${nanoid(8)}`, {
-            sourceId: uuidv7(),
-            intentMs: Date.now(),
-          });
+          const edit = attachmentEdit(userIndex);
           if (listening.size > 0) edits.set(edit.mutationId, { sentAt: performance.now(), waiting: new Set(listening) });
           const res = await vu.http.patch(edit.path, { json: edit.json, headers: { cookie }, name: 'PATCH /attachments/:id' });
           if (res.status === 200) vu.counter('bench.rows_written');

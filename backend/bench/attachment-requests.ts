@@ -1,28 +1,23 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, a9ddc58e)
 
 import { nanoid } from 'nanoid';
-import { hierarchy } from 'shared';
 import { formatHlc } from 'shared/sync/hlc';
 import { uuidv7 } from 'uuidv7';
 import type { z } from 'zod';
 import type { attachmentCreateManyStxBodySchema, attachmentUpdateStxBodySchema } from '#/modules/attachment/attachment-schema';
 import type { idsWithStxBodySchema } from '#/schemas/sync-transaction-schemas';
-import { ORG_PATH } from './bench-user';
-import { TOTAL_ATTACHMENTS } from './seeds/attachment-constants';
-import { benchAttachmentHome } from './seeds/attachment-home.app';
-import { attachmentId } from './seeds/ids';
+import { benchHome } from './seeds/attachment.bench';
+import { attachmentId, benchOrgPath, benchUuid, totalAttachments } from './seeds/ids';
 import type { BenchProduct } from './sync/product';
 
 /** Rows per create and per delete request of a churn batch. */
-export const CHURN_BATCH_SIZE = 10;
-/** Past the seeded attachments and still inside the bench id band, so the next seed removes what a run leaves. */
-const FIRST_CHURN_INDEX = 0x1000000;
+export const churnBatchSize = 10;
 
 /** The template's sync product: a rename of a seeded attachment, with the field timestamp a client sends. */
 export const attachmentProduct: BenchProduct = {
   type: 'attachment',
   field: 'name',
-  total: TOTAL_ATTACHMENTS,
+  total: totalAttachments,
   rowId: attachmentId,
   listPath: (orgPath) => `${orgPath}/attachments`,
   edit(index, value, { sourceId, intentMs, counter = 0, replayed }) {
@@ -31,32 +26,26 @@ export const attachmentProduct: BenchProduct = {
       ops: { name: value },
       stx: { mutationId, sourceId, fieldTimestamps: { name: formatHlc(intentMs, counter, sourceId) }, ...(replayed && { replayed }) },
     };
-    return { path: `${ORG_PATH}/attachments/${attachmentId(index)}`, json, mutationId };
+    return { path: `${benchOrgPath}/attachments/${attachmentId(index)}`, json, mutationId };
   },
 };
 
 /** A rename of the user's own seeded attachment, made now. */
-export function attachmentEdit(userIndex: number): { path: string; json: object } {
-  const { path, json } = attachmentProduct.edit(userIndex % TOTAL_ATTACHMENTS, `bench-attachment-${nanoid(8)}`, {
-    sourceId: uuidv7(),
-    intentMs: Date.now(),
-  });
-  return { path, json };
-}
+export const attachmentEdit = (userIndex: number) =>
+  attachmentProduct.edit(userIndex % totalAttachments, `bench-attachment-${nanoid(8)}`, { sourceId: uuidv7(), intentMs: Date.now() });
 
-/** Sends only the deepest home id: the server reads the ids above it from that channel. */
-function createHomeField(index: number): Record<string, string> {
-  const [home] = hierarchy.resolveNonNullAncestors('attachment', benchAttachmentHome(index));
-  return home ? { [home.idColumn]: home.id } : {};
-}
+/** A create names only its home channel: the organization comes from the path. */
+const [home] = benchHome.sqlChannelColumns;
+const homeField = home.channelType === 'organization' ? {} : { [home.idKey]: home.id };
 
 /** A batch of attachments to create and delete again, with empty keys that name no stored file. */
 export function churnBatch(): {
   create: z.input<typeof attachmentCreateManyStxBodySchema>;
   remove: z.input<ReturnType<typeof idsWithStxBodySchema>>;
 } {
-  const first = FIRST_CHURN_INDEX + Math.floor(Math.random() * 0xffffffff) * CHURN_BATCH_SIZE;
-  const ids = Array.from({ length: CHURN_BATCH_SIZE }, (_, i) => attachmentId(first + i));
+  // The rows take ids under a name of their own, and the next seed removes what a run leaves.
+  const first = Math.floor(Math.random() * 0xffffffff) * churnBatchSize;
+  const ids = Array.from({ length: churnBatchSize }, (_, i) => benchUuid('churn', first + i));
   const stx = { mutationId: uuidv7(), sourceId: uuidv7(), fieldTimestamps: {} };
   const create = ids.map((id, i) => ({
     id,
@@ -65,7 +54,7 @@ export function churnBatch(): {
     contentType: 'application/pdf',
     size: 1024,
     keys: { original: '' },
-    ...createHomeField(first + i),
+    ...homeField,
     stx,
   }));
   return { create, remove: { ids, stx: { mutationId: uuidv7(), sourceId: stx.sourceId } } };

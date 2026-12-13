@@ -20,7 +20,7 @@ export interface UnsavedEdit {
   /** Unknown for edits held in memory only. */
   entityType?: ProductEntityType;
   /** Why the edits can never be saved, once parked; null while they can still save. */
-  parked: UnsaveableReason | null;
+  parkReason: UnsaveableReason | null;
   /** The live document, for edits held in memory only. */
   yDoc?: Y.Doc;
 }
@@ -29,14 +29,14 @@ export interface UnsavedEdit {
 function combine(stored: UnsavedYDoc[], unstored: UnstoredYDoc[]): UnsavedEdit[] {
   const seen = new Map<string, number>();
   const withKey = (edit: Omit<UnsavedEdit, 'key'>): UnsavedEdit => {
-    const base = `${edit.parked ?? 'unsynced'}:${edit.entityType ?? ''}:${edit.entityId}`;
+    const base = `${edit.parkReason ?? 'unsynced'}:${edit.entityType ?? ''}:${edit.entityId}`;
     const count = (seen.get(base) ?? 0) + 1;
     seen.set(base, count);
     return { ...edit, key: count > 1 ? `${base}#${count}` : base };
   };
-  const listed = stored.map(({ entityType, entityId, parked }) => withKey({ entityType, entityId, parked }));
-  const storedIds = new Set(stored.filter((doc) => !doc.parked).map((doc) => doc.entityId));
-  const inMemory = unstored.filter((doc) => !storedIds.has(doc.entityId)).map(({ entityId, yDoc }) => withKey({ entityId, yDoc, parked: null }));
+  const listed = stored.map(({ entityType, entityId, parkReason }) => withKey({ entityType, entityId, parkReason }));
+  const storedIds = new Set(stored.filter((doc) => !doc.parkReason).map((doc) => doc.entityId));
+  const inMemory = unstored.filter((doc) => !storedIds.has(doc.entityId)).map(({ entityId, yDoc }) => withKey({ entityId, yDoc, parkReason: null }));
   return [...listed, ...inMemory];
 }
 
@@ -52,10 +52,10 @@ function useUnsavedEdits(): UnsavedEdit[] | undefined {
   return useMemo(() => (stored && unstored ? combine(stored, unstored) : undefined), [stored, unstored]);
 }
 
-async function readFirstLine({ entityId, entityType, parked, yDoc }: Omit<UnsavedEdit, 'key'>): Promise<string | null> {
+async function readFirstLine({ entityId, entityType, parkReason, yDoc }: Omit<UnsavedEdit, 'key'>): Promise<string | null> {
   if (yDoc) return firstLineOf(yDoc.getXmlFragment(yjsFragmentName));
   if (!entityType) return null;
-  if (parked) {
+  if (parkReason) {
     const row = await getLocalUserDb()?.unsaveableYDocs.where('[entityType+entityId]').equals([entityType, entityId]).last();
     return row ? firstLineOfUpdates([row.state]) : null;
   }
@@ -65,26 +65,26 @@ async function readFirstLine({ entityId, entityType, parked, yDoc }: Omit<Unsave
 
 function UnsavedEditItem({ edit }: { edit: UnsavedEdit }) {
   const { t } = useTranslation();
-  const { entityId, entityType, parked, yDoc } = edit;
+  const { entityId, entityType, parkReason, yDoc } = edit;
   const [firstLine, setFirstLine] = useState<string | null>(null);
 
   // The cache names most entities; a first line names the rest, read once per document.
   useEffect(() => {
     if (cachedEntityName(entityId, entityType)) return;
     let current = true;
-    readFirstLine({ entityId, entityType, parked, yDoc }).then(
+    readFirstLine({ entityId, entityType, parkReason, yDoc }).then(
       (line) => current && setFirstLine(line),
       () => {},
     );
     return () => {
       current = false;
     };
-  }, [entityId, entityType, parked, yDoc]);
+  }, [entityId, entityType, parkReason, yDoc]);
 
   return (
     <li className="flex items-baseline justify-between gap-3">
       <span className="truncate">{yDocLabel({ entityId, entityType, firstLine })}</span>
-      <span className="text-muted-foreground shrink-0 text-xs">{parked ? t('c:cannot_save') : t('c:not_saved')}</span>
+      <span className="text-muted-foreground shrink-0 text-xs">{parkReason ? t('c:cannot_save') : t('c:not_saved')}</span>
     </li>
   );
 }

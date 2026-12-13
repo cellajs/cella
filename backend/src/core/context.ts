@@ -105,7 +105,7 @@ export type RequestContext = Context<{ Bindings: HttpBindings; Variables: any }>
 export type Env = {
   Variables: Partial<GuardVariables> & {
     /** Step-up methods that would unlock the session's system role; unset when the role counts or is absent. */
-    withheldSystemRole?: StepUpMethod[];
+    systemRoleStepUpMethods?: StepUpMethod[];
     /** What proved the actor; an access token's `id` is the OAuth grant, API key or LTI registration it names. */
     proof?: { type: ProofType; id: string };
     /** This browser's step-up cookie (`userGuard` only); the session's step-up stamp counts only with it. */

@@ -2,12 +2,8 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "rootDir": "..",
-    "noEmit": true,
-    "incremental": true,
     "tsBuildInfoFile": "./tsconfig.tsbuildinfo",
-    "allowImportingTsExtensions": true,
     "sourceMap": true,
-    "skipLibCheck": true,
     "paths": {
       "#/*": ["../backend/src/*"],
       "#json/*": ["../shared/json/*"]

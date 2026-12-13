@@ -4,6 +4,7 @@ import { hierarchy, isSeenTracked, type ProductEntityType, seenWindowMs } from '
 import { matchesUnseenFilters, seenKeys } from '~/modules/seen/helpers';
 import { isSeenLocally } from '~/modules/seen/seen-store';
 import { applyUnseenDelta } from '~/modules/seen/unseen-delta';
+import { isTombstone } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import { onRowsMissed, onRowsRemoved, onSyncedRows } from '~/query/sync/sync-events';
 
@@ -33,7 +34,7 @@ function ingestSyncedRows(productType: ProductEntityType, fallbackChannelId: str
     const channelId = hierarchy.resolveHomeId(productType, row) ?? fallbackChannelId;
     const seen = isSeenLocally(row.id);
 
-    if (typeof row.deletedAt === 'string' && row.deletedAt.length > 0) {
+    if (isTombstone(row)) {
       // Decrement only rows the current count can include: counted here, or in the server baseline.
       if (!seen && (countedIds.has(row.id) || recencyAt <= lastReconcileAt)) applyUnseenDelta(channelId, productType, -1);
       countedIds.delete(row.id);
@@ -59,8 +60,8 @@ export function subscribeUnseenSync(): () => void {
   const unsubscribes = [
     onSyncedRows(({ productType, organizationId, rows }) => ingestSyncedRows(productType, organizationId, rows)),
     // A tombstone is counted when its synced row arrives
-    onRowsRemoved(({ productType, ids, channelId, tombstones }) => {
-      if (!tombstones) applyUnfetchableRemovalUnseen(productType, ids, channelId);
+    onRowsRemoved(({ productType, ids, channelId, softDeleted }) => {
+      if (!softDeleted) applyUnfetchableRemovalUnseen(productType, ids, channelId);
     }),
     onRowsMissed(({ productTypes }) => {
       if (productTypes.some(isSeenTracked)) queryClient.invalidateQueries({ queryKey: seenKeys.unseenCounts });

@@ -1,42 +1,74 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, e1bf0da7)
 
-import type { BenchSeed } from '@cellajs/cli/bench';
-import { appConfig, hierarchy } from 'shared';
-import type { InsertAttachmentModel } from '#/modules/attachment/attachment-db';
-import { mockAttachment } from '#/modules/attachment/attachment-mocks';
-import { TOTAL_ATTACHMENTS } from './attachment-constants';
-import { attachmentSeedOrder, benchAttachmentHome } from './attachment-home.app';
-import { attachmentId, type BenchAttachmentHome, CORE_ID_VARIANTS, ORG_ID, TENANT_ID, userId } from './ids';
+import { type BenchPool, type BenchSeed, insertSeedRows } from '@cellajs/cli/bench';
+import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
+import { buildInsertableProduct } from '#/mocks';
+import { benchTenantId } from '#/utils/bench-identity';
+import { attachmentId, benchIdsWhere, benchOrgId, benchUuid, totalAttachments, userId } from './ids';
 
-/**
- * Reference implementation for the app seed pattern.
- *
- * @see seeds/README.md
- */
-export const loadtestAttachment = (index: number): InsertAttachmentModel => ({
-  ...mockAttachment(`attachment:loadtest:${index}`),
-  id: attachmentId(index),
-  tenantId: TENANT_ID,
-  name: `Load Test Attachment ${index}`,
-  filename: `xbench-file-${index}.pdf`,
-  contentType: 'application/pdf',
-  size: 1024,
-  bucketName: 'attachments',
-  keys: { original: `uploads/xbench/${attachmentId(index)}/xbench-file-${index}.pdf` },
-  organizationId: ORG_ID,
-  // Mock ancestor ids name no seeded channel: nullable ancestors are null unless the app's home sets them.
-  ...Object.fromEntries(hierarchy.getNullableAncestors('attachment').map((type) => [appConfig.entityIdColumnKeys[type], null])),
-  // The app types its own home: `satisfies` here makes a missing or misspelled id column fail the typecheck.
-  ...(benchAttachmentHome(index) satisfies BenchAttachmentHome),
-  createdBy: userId(index % 100),
-  updatedBy: userId(index % 100),
-});
+/** The channels the hierarchy requires above a bench attachment, row `n` of each type; the `home:` name keeps them apart from an app's own seeded channels. */
+export const attachmentHome = (organizationId: string, n: number) =>
+  toStrictHomePlan(buildTestEntityHierarchyPlan({ entityType: 'attachment', organizationId, makeChannelId: (type) => benchUuid(`home:${type}`, n) }));
+
+/** Where the attachments of the first bench organization live. */
+export const benchHome = attachmentHome(benchOrgId, 0);
+
+/** Inserts the channel rows of `home`, organization-first, with the columns every channel table has. */
+export async function insertHomeChannels(pool: BenchPool, home: TestEntityHierarchyPlan, tenantId: string, now: string): Promise<void> {
+  for (const row of home.seedChannelRows) {
+    const ancestorIds = Object.fromEntries(row.ancestorColumns.map((column) => [column.idKey, column.id]));
+    await insertSeedRows(pool, row.tableName, [
+      {
+        id: row.id,
+        tenantId,
+        entityType: row.channelType,
+        name: `Load Test ${row.channelType}`,
+        slug: `xbench-${row.channelType}-${row.id.slice(-12)}`,
+        createdBy: userId(0),
+        createdAt: now,
+        ...ancestorIds,
+      },
+    ]);
+  }
+}
+
+/** The seeded row of bench attachment `index` in `home`; the pattern an app's own product seed copies. */
+export const loadtestAttachment = (index: number, home = benchHome) =>
+  buildInsertableProduct(
+    'attachment',
+    {
+      id: attachmentId(index),
+      tenantId: benchTenantId,
+      name: `Load Test Attachment ${index}`,
+      filename: `xbench-file-${index}.pdf`,
+      contentType: 'application/pdf',
+      size: 1024,
+      keys: { original: `uploads/xbench/${attachmentId(index)}/xbench-file-${index}.pdf` },
+      ...home.channelIdColumns,
+      createdBy: userId(index % 100),
+      updatedBy: userId(index % 100),
+    },
+    `attachment:loadtest:${index}`,
+  );
 
 export default [
+  ...(benchHome.seedChannelRows.length > 0
+    ? [
+        {
+          kind: 'custom',
+          name: 'attachment home',
+          order: 65,
+          cleanup: async ({ client }) => {
+            for (const { tableName } of benchHome.seedChannelRows) await client.query(`DELETE FROM "${tableName}" WHERE ${benchIdsWhere}`);
+          },
+          seed: ({ pool, now }) => insertHomeChannels(pool, benchHome, benchTenantId, now),
+        } satisfies BenchSeed,
+      ]
+    : []),
   {
     table: 'attachments',
-    order: attachmentSeedOrder,
-    idVariant: CORE_ID_VARIANTS.attachment,
-    rows: ({ now }) => Array.from({ length: TOTAL_ATTACHMENTS }, (_, i) => ({ ...loadtestAttachment(i), createdAt: now, seq: 0 })),
+    order: 70,
+    cleanupWhere: benchIdsWhere,
+    rows: ({ now }) => Array.from({ length: totalAttachments }, (_, i) => ({ ...loadtestAttachment(i), createdAt: now, seq: 0 })),
   },
 ] satisfies BenchSeed[];

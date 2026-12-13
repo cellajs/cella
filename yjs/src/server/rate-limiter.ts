@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, b78d7483)
 
 import { RateLimiterDrizzle, RateLimiterMemory } from 'rate-limiter-flexible';
 import { rateLimitsTable } from '#/middlewares/rate-limiter/rate-limits-db';
@@ -8,7 +8,7 @@ import { log } from '../lib/pino';
 /** 20 connections per minute per user, in every store. */
 const connectionBudget = { keyPrefix: 'yjs_ws', points: 20, duration: 60 };
 
-/** Counts in the backend's `rate_limits` table, and in memory while the database is unreachable. */
+/** Counts in the backend's `rate_limits` table. In memory while the database is unreachable. */
 const connectionLimiter = new RateLimiterDrizzle({
   ...connectionBudget,
   storeClient: db,

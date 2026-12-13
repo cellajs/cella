@@ -2,6 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
+import { isUuid } from 'shared/utils/entity-id';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
@@ -55,8 +56,6 @@ class LaunchError extends Error {
 /** Sent alike for no matching record and no session: a client never learns whether a visitor is signed in. */
 const noLaunchMatches = 'no launch matches the hints';
 
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** The section 5.1.1.2 checks in the spec's order; they run before the launch record is read. */
 const requireValidAuthenticationRequest = (request: AuthenticationRequest) => {
   if (!request.scope?.split(' ').includes('openid')) throw new LaunchError('invalid_scope', 'scope must be openid');
@@ -65,7 +64,7 @@ const requireValidAuthenticationRequest = (request: AuthenticationRequest) => {
   if (!request.nonce) throw new LaunchError('invalid_request', 'nonce is required');
   if (request.prompt !== 'none') throw new LaunchError('invalid_request', 'prompt must be none');
   const { login_hint: loginHint, lti_message_hint: messageHint } = request;
-  if (!loginHint || !messageHint || !uuidPattern.test(loginHint)) throw new LaunchError('login_required', noLaunchMatches);
+  if (!loginHint || !messageHint || !isUuid(loginHint)) throw new LaunchError('login_required', noLaunchMatches);
   return { nonce: request.nonce, loginHint, messageHint };
 };
 

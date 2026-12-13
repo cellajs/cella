@@ -1,17 +1,17 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, d5d070c1)
 
 import { performance } from 'node:perf_hooks';
 import type { Vu } from '@cellajs/cli/bench';
 import { nanoid } from 'nanoid';
 import { uuidv7 } from 'uuidv7';
 import { benchCookie } from '../bench-user';
-import { rowDivergence } from '../verify';
-import { createSyncClient, SYNC_COUNTERS, SYNC_HISTOGRAMS, waitFor } from './client';
+import { createSyncClient, syncCounters, syncHistograms, waitFor } from './client';
 import type { BenchProduct } from './product';
+import { rowDivergence } from './row-divergence';
 
-export const PROPAGATION_COUNTERS = [...SYNC_COUNTERS, 'bench.rows_written', 'bench.rows_diverged', 'sync.lost'] as const;
-export const PROPAGATION_HISTOGRAMS = [...SYNC_HISTOGRAMS, 'sync.accepted_ms', 'sync.heard_ms', 'sync.visible_ms'] as const;
-type PropagationVu = Vu<(typeof PROPAGATION_COUNTERS)[number], (typeof PROPAGATION_HISTOGRAMS)[number]>;
+export const propagationCounters = [...syncCounters, 'bench.rows_written', 'bench.rows_diverged', 'sync.lost'] as const;
+export const propagationHistograms = [...syncHistograms, 'sync.accepted_ms', 'sync.heard_ms', 'sync.visible_ms'] as const;
+type PropagationVu = Vu<(typeof propagationCounters)[number], (typeof propagationHistograms)[number]>;
 
 /** An edit that reached no reader in this time counts as lost. */
 const lostAfterMs = 10_000;

@@ -62,7 +62,7 @@ export function gradeHealth(): HealthGrade {
   const apiAwayMs = wsClient.apiAwaySince ? Date.now() - wsClient.apiAwaySince.getTime() : null;
   const eventLoopDelayMs = getEventLoopDelayMs();
 
-  const unhealthy = holding([
+  const unhealthyReasons = holding([
     [setupProblems.length > 0, 'setup_problems'],
     [apiAwayMs !== null && apiAwayMs > limits.apiAwayUnhealthyMs, 'api_away'],
     [stuck, 'reading_again'],
@@ -72,7 +72,7 @@ export function gradeHealth(): HealthGrade {
     [eventLoopDelayMs >= eventLoopDelayLimitsMs.unhealthy, 'event_loop_lag'],
   ]);
 
-  const degraded = holding([
+  const degradedReasons = holding([
     [apiAwayMs !== null, 'api_away'],
     // Between two reads, and while another CDC process still holds the slot during a deploy.
     [!subscribed && apiAwayMs === null && setupProblems.length === 0, 'replication_stopped'],
@@ -83,8 +83,8 @@ export function gradeHealth(): HealthGrade {
   ]);
 
   return {
-    status: unhealthy.length > 0 ? 'unhealthy' : degraded.length > 0 ? 'degraded' : 'healthy',
-    reasons: [...new Set([...unhealthy, ...degraded])],
+    status: unhealthyReasons.length > 0 ? 'unhealthy' : degradedReasons.length > 0 ? 'degraded' : 'healthy',
+    reasons: [...new Set([...unhealthyReasons, ...degradedReasons])],
     details: {
       replication: replicationStatus(),
       lastAckedLsn: replicationState.lastAckedLsn,

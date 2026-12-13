@@ -415,7 +415,7 @@ describe('yjs store: parking', () => {
 
   it('lists stored documents with unsynced edits and parked ones, live', async () => {
     const lists: string[][] = [];
-    const stop = watchUnsavedYDocs((docs) => lists.push(docs.map((d) => `${d.entityId}:${d.parked ?? 'stored'}`)));
+    const stop = watchUnsavedYDocs((docs) => lists.push(docs.map((d) => `${d.entityId}:${d.parkReason ?? 'stored'}`)));
     const doc = new Y.Doc();
     const writer = startWriter(doc);
     editLocally(doc, writer, 'x');

@@ -61,7 +61,7 @@ export interface LoadedYDoc {
 /** A document whose edits no server holds: stored with unsynced edits, or parked as unsaveable. */
 export interface UnsavedYDoc extends YjsDocRef {
   /** Why the edits can never be saved, once parked; null while they are stored and wait for a server. */
-  parked: UnsaveableReason | null;
+  parkReason: UnsaveableReason | null;
 }
 
 /** The proof that the server holds a document's local rows: a saved handshake, or a connection that turned clean. */
@@ -619,13 +619,13 @@ async function readUnsaved(db: LocalUserDatabase): Promise<UnsavedYDoc[]> {
     const stored = await listUnsyncedYDocs(db);
     const parked = await db.unsaveableYDocs.toArray();
     return [
-      ...stored.map(({ entityType, entityId, tenantId, organizationId }) => ({ entityType, entityId, tenantId, organizationId, parked: null })),
+      ...stored.map(({ entityType, entityId, tenantId, organizationId }) => ({ entityType, entityId, tenantId, organizationId, parkReason: null })),
       ...parked.map(({ entityType, entityId, tenantId, organizationId, reason }) => ({
         entityType,
         entityId,
         tenantId,
         organizationId,
-        parked: reason,
+        parkReason: reason,
       })),
     ];
   });

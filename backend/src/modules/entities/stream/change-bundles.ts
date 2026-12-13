@@ -3,6 +3,7 @@
 import { type ActivityAction, actionToVerb, activityActions, hierarchy, isBoundRow } from 'shared';
 import { readBudget, userReadShare } from 'shared/sync/sync-pace';
 import { asRecord } from 'shared/utils/as-record';
+import { chunks } from 'shared/utils/chunks';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { sendChange, sendMoveOuts } from '#/modules/entities/helpers/send-to-stream';
 import { maxStreamChangeRows } from '#/modules/entities/stream/frames';
@@ -65,11 +66,7 @@ function sendHeld(bundle: Bundle): Promise<void>[] {
       .map(({ row }) => row)
       .sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
     const type = `${bundle.event.entityType}.${actionToVerb(action)}` as const;
-    const sends: Promise<void>[] = [];
-    for (let from = 0; from < rows.length; from += maxStreamChangeRows) {
-      sends.push(sendFrames({ ...bundle.event, type, action, rows: rows.slice(from, from + maxStreamChangeRows) }));
-    }
-    return sends;
+    return chunks(rows, maxStreamChangeRows).map((frameRows) => sendFrames({ ...bundle.event, type, action, rows: frameRows }));
   });
 }
 

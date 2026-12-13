@@ -21,7 +21,7 @@ export const development = {
   services: { oauth: { enabled: true }, mcp: { enabled: true } },
   defaultRestrictions: { allowUnregisteredClients: true },
 
-  s3: { region: 'nl-ams', host: 's3.nl-ams.scw.cloud', publicBucketName: 'cella-shared-public', privateBucketName: 'cella-shared-private' },
+  s3: { publicBucketName: 'cella-shared-public', privateBucketName: 'cella-shared-private' },
 
   // Project 2 of a Tracy on this machine, whose seed makes it with this public key
   monitoring: { dsn: 'http://pk_00000000000000000000000000000002@localhost:3003/ingest/2' },

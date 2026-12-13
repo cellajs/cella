@@ -17,5 +17,7 @@ export function useColumnVisibility<TRow>(columns: ColumnOrColumnGroup<TRow>[]):
       return next;
     });
   };
-  return { columns: visibleColumns, setColumns };
+  // What the view menu's dot marks: a column hidden by its definition or a width is no choice
+  const hidesDefaultColumn = columns.some((column) => hiddenOverrides[column.key] === true && !column.hidden);
+  return { columns: visibleColumns, setColumns, hidesDefaultColumn };
 }

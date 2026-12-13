@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { ApiError, NetworkError } from '~/lib/api';
-import { mutationRetry, mutationRetryDelay, replayRetry } from '~/query/writes/mutation-retry';
+import { mutationRetry, replayRetry, retryDelayMs } from '~/query/writes/mutation-retry';
 
 describe('mutationRetry', () => {
   it('retries a network failure a bounded number of times, and a server error never', () => {
@@ -32,7 +32,7 @@ describe('replayRetry', () => {
     const rateLimited = new ApiError({ status: 429, type: 'too_many_requests', retryAfter: 12 });
     const replay = replayRetry(() => ({ id: 'task-1', stx: { mutationId: 'm-1', replayed: true } }));
     expect([0, 3, 50].map((failureCount) => replay(failureCount, rateLimited))).toEqual([true, true, true]);
-    expect(mutationRetryDelay(0, rateLimited)).toBe(12_000);
+    expect(retryDelayMs(0, rateLimited)).toBe(12_000);
 
     const live = replayRetry(() => ({ id: 'task-1', stx: { mutationId: 'm-1' } }));
     expect(live(0, rateLimited)).toBe(false);

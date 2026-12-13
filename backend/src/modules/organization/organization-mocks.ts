@@ -20,7 +20,7 @@ import { mockActorRefs } from '#/schemas/entity-base-mocks';
 const organizationName = mockUniqueEnforcer();
 
 const generateOrganizationBase = (id: string, tenantId: string, name: string, createdAt: string) => {
-  const base = mockChannelColumns('organization', { id, tenantId, name, createdAt, updatedAt: createdAt, publishedAt: createdAt });
+  const base = mockChannelColumns('organization', { id, tenantId, name, createdAt });
   const { slug } = base;
 
   return {
@@ -32,14 +32,11 @@ const generateOrganizationBase = (id: string, tenantId: string, name: string, cr
     languageCodes: [appConfig.defaultLanguageCode] as Language[],
     notificationEmail: `notifications@${slug}.example`,
     color: faker.color.rgb().toLowerCase(),
-    thumbnailUrl: null,
-    bannerUrl: null,
     websiteUrl: `https://${slug}.example`,
     welcomeText: `Welcome to ${name}!`,
     chatSupport: faker.datatype.boolean(),
     organizationFlags: { ...appConfig.defaultOrganizationFlags },
     setupConfig: { ...appConfig.defaultSetupConfig },
-    toolsConfig: {},
   };
 };
 

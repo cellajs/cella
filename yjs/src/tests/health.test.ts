@@ -3,15 +3,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 const listener = { status: 'listening' as 'listening' | 'connecting' | 'off' };
-vi.mock('../data/listener', () => ({ logListenerStatus: () => listener.status, stopLogListener: vi.fn() }));
-vi.mock('../data/db', () => ({ closeDb: vi.fn() }));
-vi.mock('../server/upgrade', () => ({ setupConnectionHandler: vi.fn(), setupUpgradeHandler: vi.fn() }));
+vi.mock('../data/listener', () => ({ logListenerStatus: () => listener.status }));
 
-const { buildHttpApp } = await import('../server/ws-server');
+const { healthApp } = await import('../server/health');
 
 async function fullHealth() {
-  const app = buildHttpApp();
-  const [bare, prefixed] = await Promise.all(['/health?depth=full', '/yjs/health?depth=full'].map((path) => app.request(path)));
+  const [bare, prefixed] = await Promise.all(['/health?depth=full', '/yjs/health?depth=full'].map((path) => healthApp.request(path)));
   expect(prefixed.status).toBe(200);
   expect(await prefixed.json()).toMatchObject({ listener: listener.status });
   return (await bare.json()) as { status: string; listener: string };

@@ -10,6 +10,7 @@ import type { bundleDownloadBodySchema } from '#/modules/bundle/bundle-schema';
 import { bundleRequestRefused, bundleStatusRefused, bundleUnavailable } from '#/modules/bundle/helpers/bundle-refusals';
 import { bundleVolumeFileName } from '#/modules/bundle/helpers/bundle-storage';
 import { getOwnBundle } from '#/modules/bundle/operations/get-bundle';
+import { isExpiredDate } from '#/utils/is-expired-date';
 
 /** Long enough to start the download; a browser that needs the URL again asks for a new one. */
 const downloadUrlSeconds = 5 * 60;
@@ -25,7 +26,7 @@ export async function downloadBundleOp(ctx: OrgContext, bundleId: string, { volu
   if (!isObjectStorageConfigured()) throw bundleUnavailable();
   const entity = await getOwnBundle(ctx, bundleId);
   if (entity.status !== 'ready') throw bundleStatusRefused(entity.status);
-  if (!entity.expiresAt || Date.parse(entity.expiresAt) <= Date.now()) throw bundleStatusRefused('expired');
+  if (!entity.expiresAt || isExpiredDate(entity.expiresAt)) throw bundleStatusRefused('expired');
   const key = entity.keys[String(volume)];
   if (!key || !isSignableKey(key, entity.bucketName, entity.organizationId)) {
     throw bundleRequestRefused('volume_out_of_range');

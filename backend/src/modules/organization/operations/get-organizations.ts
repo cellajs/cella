@@ -1,7 +1,7 @@
 // review status:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import { checkAccess, hierarchy, peopleToCheck } from 'shared';
+import { hierarchy } from 'shared';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { withActorRefs } from '#/modules/actors/actor-refs';
@@ -13,6 +13,7 @@ import { findMemberPreviewsByChannels, findOrganizationIdsWhereSeen } from '#/mo
 import { findListedOrganizations } from '#/modules/organization/organization-queries';
 import type { organizationListQuerySchema } from '#/modules/organization/organization-schema';
 import { accessFrom } from '#/permissions/access';
+import { readsPeople } from '#/permissions/visible-people';
 import type { UserMinimalBase } from '#/schemas/minimal-base';
 import type { PageWindow } from '#/utils/list-page';
 
@@ -69,7 +70,7 @@ export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof
   const memberPreviews = includeMembers
     ? await findMemberPreviewsByChannels(ctx, {
         channelType: entityType,
-        channelIds: organizations.filter((org) => checkAccess(access, 'read', peopleToCheck(entityType, org)).allowed).map((org) => org.id),
+        channelIds: organizations.filter((org) => readsPeople(access, entityType, org)).map((org) => org.id),
         role: hierarchy.getMostPrivilegedRole(entityType),
         limit: 3,
       })

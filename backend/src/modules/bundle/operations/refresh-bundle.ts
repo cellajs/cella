@@ -41,13 +41,11 @@ export async function refreshBundleOp(ctx: OrgContext, bundleId: string) {
       await cancelAssembly(assembly.statusUrl);
     }
 
-    const settled = await runAsServer(() => settleBundleVolume({ ...ref, volume }, outcome));
-    if (settled) bundle = settled;
+    bundle = (await runAsServer(() => settleBundleVolume({ ...ref, volume }, outcome))) ?? bundle;
   }
 
   if (bundle.status === 'building') {
-    const failed = await runAsServer(() => failIdleVolumes(ref, bundleIdleMs));
-    if (failed) bundle = failed;
+    bundle = (await runAsServer(() => failIdleVolumes(ref, bundleIdleMs))) ?? bundle;
   }
 
   return withActorRef(ctx, bundle);
