@@ -1,8 +1,9 @@
 // review status:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { appConfig, type ChannelEntityType, type ProductEntityType } from 'shared';
+import { appConfig, type ProductEntityType } from 'shared';
 import { describe, expect, it, vi } from 'vitest';
+import { requireNoAncestorColumns } from '#/core/openapi-validation';
 import { evolutionContract } from '#/core/schema-evolution/evolution-contract';
 
 // The deep fixture's types take their ancestors from its channels three levels deep; the app's tables load as they are.
@@ -30,7 +31,6 @@ describe('a product body that names a share column', () => {
 describe('a body that names the id of a channel above its type', () => {
   // The deep fixture's types are typed apart from the app's config; its other suites cast them too.
   const item = 'item' as unknown as ProductEntityType;
-  const channel = (type: string) => type as unknown as ChannelEntityType;
   const createItem = z.object({ id: z.string() });
 
   it.each(['projectId', 'courseSectionId', 'courseId', 'organizationId'])('refuses %s in the update ops of a product', (column) => {
@@ -38,8 +38,7 @@ describe('a body that names the id of a channel above its type', () => {
   });
 
   it('refuses one in the update body of a channel, and leaves the id of a channel that is no ancestor', () => {
-    const updateBody = (column: string) => z.object({ [column]: z.string() });
-    expect(() => evolutionContract.channel(channel('project'), { createItem, updateBody: updateBody('courseSectionId') })).toThrow('courseSectionId');
-    expect(() => evolutionContract.channel(channel('course'), { createItem, updateBody: updateBody('projectId') })).not.toThrow();
+    expect(() => requireNoAncestorColumns('project', 'update body', ['name', 'courseSectionId'])).toThrow('courseSectionId');
+    expect(() => requireNoAncestorColumns('course', 'update body', ['name', 'projectId'])).not.toThrow();
   });
 });

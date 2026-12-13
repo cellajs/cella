@@ -1,14 +1,16 @@
 // review status:unreviewed
 
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, inArray, ne, sql } from 'drizzle-orm';
 import { type ChannelEntityType, checkAccessPerRow, entityIdColumnName, hierarchy, isChannel, rowToCheck } from 'shared';
 import type { OrgContext } from '#/core/context';
 import { channelTables } from '#/db/channel-tables.app';
+import { tenantWrite } from '#/db/tenant-transaction';
 import { updateStamps } from '#/db/utils/stamps';
-import { writeTransaction } from '#/db/write-transaction';
+import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { accessFrom } from '#/permissions/access';
 import { getValidChannel } from '#/permissions/get-valid-channel';
+import type { TrackedModel } from '#/tables';
 import { log } from '#/utils/logger';
 
 interface ArchiveChannelInput {
@@ -18,58 +20,71 @@ interface ArchiveChannelInput {
   archived: boolean;
 }
 
+type ChannelRows = TrackedModel<ChannelEntityType>[];
+
+/**
+ * Writes `archived` on rows of one channel type and dispatches their `<type>.updated`.
+ * @returns The ids it wrote: a row deleted since it was read is absent.
+ */
+const writeArchived = async (txCtx: OrgContext, channelType: ChannelEntityType, rows: ChannelRows, archived: boolean) => {
+  const table = channelTables[channelType]();
+  const written: ChannelRows = await txCtx.var.db
+    .update(table)
+    .set({ archived, ...updateStamps(txCtx.var.actor.id) })
+    .where(
+      inArray(
+        table.id,
+        rows.map(({ id }) => id),
+      ),
+    )
+    .returning();
+  const writtenById = new Map(written.map((row) => [row.id, row]));
+  const before = rows.filter((row) => writtenById.has(row.id));
+  const after = before.map((row) => ({ ...row, ...writtenById.get(row.id) }));
+  await dispatchMutation(txCtx, `${channelType}.updated`, { before, after });
+  return after.map(({ id }) => id);
+};
+
 /**
  * Archives or unarchives a channel and, with `includeDescendants`, the channels inside it the caller may update.
  * A descendant the caller reads but may not update is in `refusedIds`; an unreadable descendant is never named.
+ * The writes and their `<type>.updated` handlers commit together.
  * @throws The refusals of `getValidChannel` for `update`, which skips the archive check here alone.
  */
 export async function archiveChannelOp(ctx: OrgContext, { channelType, channelId, includeDescendants = false, archived }: ArchiveChannelInput) {
   const { tenantId, organizationId } = ctx.var;
-  const actorId = ctx.var.actor.id;
   const access = accessFrom(ctx);
 
-  const { channel, changedIds, refusedIds } = await writeTransaction(ctx, async (txCtx) => {
-    const tx = txCtx.var.db;
-    const { entity: channel } = await getValidChannel(txCtx, channelId, channelType, 'update', { forUpdate: true, ignoreArchive: true });
+  const { channel, changedIds, refusedIds } = await tenantWrite(
+    ctx,
+    async (txCtx) => {
+      const tx = txCtx.var.db;
+      const { entity: channel } = await getValidChannel(txCtx, channelId, channelType, 'update', { forUpdate: true, ignoreArchive: true });
 
-    const changedIds: string[] = [];
-    const refusedIds: string[] = [];
-    if (channel.archived !== archived) {
-      const table = channelTables[channelType]();
-      await tx
-        .update(table)
-        .set({ archived, ...updateStamps(actorId) })
-        .where(eq(table.id, channel.id));
-      changedIds.push(channel.id);
-    }
-    if (!includeDescendants) return { channel, changedIds, refusedIds };
+      const changedIds: string[] = [];
+      const refusedIds: string[] = [];
+      if (channel.archived !== archived) changedIds.push(...(await writeArchived(txCtx, channelType, [channel], archived)));
+      if (!includeDescendants) return { channel, changedIds, refusedIds };
 
-    for (const descendantType of hierarchy.getOrderedDescendants(channelType).filter(isChannel)) {
-      const table = channelTables[descendantType]();
-      const insideChannel = sql`${table}.${sql.identifier(entityIdColumnName(channelType))} = ${channel.id}`;
-      const rows = await tx
-        .select()
-        .from(table)
-        .where(and(insideChannel, ne(table.archived, archived)));
-      if (!rows.length) continue;
+      for (const descendantType of hierarchy.getOrderedDescendants(channelType).filter(isChannel)) {
+        const table = channelTables[descendantType]();
+        const insideChannel = sql`${table}.${sql.identifier(entityIdColumnName(channelType))} = ${channel.id}`;
+        const rows: ChannelRows = await tx
+          .select()
+          .from(table)
+          .where(and(insideChannel, ne(table.archived, archived)));
+        if (!rows.length) continue;
 
-      const toCheck = rows.map((row) => rowToCheck(descendantType, row));
-      const [reads, updates] = [checkAccessPerRow(access, 'read', toCheck), checkAccessPerRow(access, 'update', toCheck)];
-      const allowedIds: string[] = [];
-      for (const row of rows) {
-        if (updates.get(row.id)?.allowed) allowedIds.push(row.id);
-        else if (reads.get(row.id)?.allowed) refusedIds.push(row.id);
+        const toCheck = rows.map((row) => rowToCheck(descendantType, row));
+        const [reads, updates] = [checkAccessPerRow(access, 'read', toCheck), checkAccessPerRow(access, 'update', toCheck)];
+        const allowed = rows.filter((row) => updates.get(row.id)?.allowed);
+        refusedIds.push(...rows.filter((row) => !updates.get(row.id)?.allowed && reads.get(row.id)?.allowed).map(({ id }) => id));
+        if (allowed.length) changedIds.push(...(await writeArchived(txCtx, descendantType, allowed, archived)));
       }
-      if (!allowedIds.length) continue;
-
-      await tx
-        .update(table)
-        .set({ archived, ...updateStamps(actorId) })
-        .where(inArray(table.id, allowedIds));
-      changedIds.push(...allowedIds);
-    }
-    return { channel, changedIds, refusedIds };
-  });
+      return { channel, changedIds, refusedIds };
+    },
+    { includeDeleted: true },
+  );
 
   // CDC delivers each changed row to its readers as the versioned `channel.updated`.
   if (changedIds.length) invalidateCache.org(tenantId, organizationId);

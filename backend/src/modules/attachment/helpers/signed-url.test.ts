@@ -4,24 +4,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 // The presigner signs locally (HMAC): fake keys produce a real URL offline.
 vi.mock('#/env', () => ({ env: { S3_ACCESS_KEY_ID: 'test-access-key', S3_ACCESS_KEY_SECRET: 'test-secret' } }));
-// Unmocked: `resetModules` keeps a mocked module, and the 503 test below would reuse the client the first tests cached.
-vi.unmock('#/lib/object-storage');
 
 const { getSignedUrlFromKey } = await import('./signed-url');
 
 const bucket = { bucketName: 'private-bucket', filename: null };
 
 describe('getSignedUrlFromKey', () => {
-  it('signs private keys with the default 2h expiry', async () => {
-    const url = await getSignedUrlFromKey('org/attachments/original/a.jpg', { ...bucket, contentType: 'image/jpeg' });
-
-    const parsed = new URL(url);
-    expect(parsed.pathname).toContain('org/attachments/original/a.jpg');
-    expect(parsed.searchParams.get('X-Amz-Signature')).toBeTruthy();
-    // Pin the default so a regression to an enormous expiry fails here.
-    expect(parsed.searchParams.get('X-Amz-Expires')).toBe('7200');
-  });
-
   it('must force a download for a non-media attachment and pin the served type', async () => {
     const served = async (contentType: string | null) => {
       const { searchParams } = new URL(await getSignedUrlFromKey('org/user/a.html', { ...bucket, contentType }));
@@ -57,23 +45,5 @@ describe('getSignedUrlFromKey', () => {
     expect(await disposition("Ünïcode (1)'s 100%.pdf")).toBe(
       `inline; filename="_n_code (1)'s 100_.pdf"; filename*=UTF-8''%C3%9Cn%C3%AFcode%20%281%29%27s%20100%25.pdf`,
     );
-  });
-
-  it('must not sign a blob: key, a local blob URL included', async () => {
-    for (const key of ['blob:http://localhost:3000/0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c', 'blob:/../org/contract.pdf']) {
-      await expect(getSignedUrlFromKey(key, { ...bucket, contentType: 'application/pdf' }), key).rejects.toMatchObject({
-        status: 500,
-        type: 'server_error',
-      });
-    }
-  });
-
-  // Runs last: it swaps the env mock for the whole module registry.
-  it('rejects with a typed 503 when credentials are absent', async () => {
-    vi.resetModules();
-    vi.doMock('#/env', () => ({ env: { S3_ACCESS_KEY_ID: '', S3_ACCESS_KEY_SECRET: '' } }));
-    const { getSignedUrlFromKey: signUnconfigured } = await import('./signed-url');
-
-    await expect(signUnconfigured('key.png', { ...bucket, contentType: 'image/png' })).rejects.toMatchObject({ status: 503, type: 'server_error' });
   });
 });

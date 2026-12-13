@@ -198,7 +198,7 @@ export const expiryRules: ExpiryRule[] = [
     what: 'Exports and their zips',
     period: 'bundleDaysAfterReady',
     anchor: 'completion',
-    aged: ({ after }) => `status = 'ready' AND ready_at < now() - ${after}`,
+    aged: () => `status = 'ready' AND expires_at < now()`,
   },
   {
     entityType: 'bundle',

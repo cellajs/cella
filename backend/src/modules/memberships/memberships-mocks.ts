@@ -98,6 +98,18 @@ export const mockChannelMembership = (
 export const mockMembershipBase = (key = 'membership-base:default', options: MockMembershipBaseOptions = {}): MembershipBase =>
   withFakerSeed(key, () => generateMembershipBase(options));
 
+/** The membership a channel's response mock includes: its type, tenant and ancestor ids are the mocked row's own. */
+export const mockMembershipOf = (key: string, channel: ChannelRef & { entityType: ChannelEntityType }): MembershipBase => {
+  const { entityType: channelType, id: channelId, tenantId } = channel;
+  const channelIds: ChannelIdOverrides = {};
+  for (const ancestor of hierarchy.getOrderedAncestors(channelType)) {
+    const columnKey = appConfig.entityIdColumnKeys[ancestor];
+    const ancestorId = channel[columnKey];
+    if (ancestorId) channelIds[columnKey] = ancestorId;
+  }
+  return mockMembershipBase(key, { channelType, channelId, tenantId, channelIds });
+};
+
 const mockMembership = (key = 'membership:default', options: MockMembershipBaseOptions = {}): MembershipModel =>
   withFakerSeed(key, () => {
     const createdAt = mockPastIsoDate();

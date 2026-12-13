@@ -3,13 +3,13 @@
 import type { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
 import type { DbContext } from '#/core/context';
-import { tenantReadById, tenantWriteById } from '#/db/tenant-transaction';
+import { tenantWriteById } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { storedObjectSize } from '#/lib/object-storage';
 import type { AssemblyOutcome } from '#/lib/transloadit';
 import { type BundleModel, bundlesTable } from '#/modules/bundle/bundle-db';
-import { findBundleStorage, lockBundle, updateBundle } from '#/modules/bundle/bundle-queries';
+import { lockBundle, updateBundle } from '#/modules/bundle/bundle-queries';
 import type { BundleVolumeState, bundleParamSchema } from '#/modules/bundle/bundle-schema';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
@@ -24,16 +24,13 @@ const dayMs = 24 * 60 * 60 * 1000;
 const sumOf = (volumes: BundleVolumeState[], field: 'fileCount' | 'filesMissing' | 'bytes') =>
   volumes.reduce((sum, volume) => sum + volume[field], 0);
 
-/** Failed once any volume failed, keeping the first failure; ready once every volume is stored. */
-const bundleStatusOf = (bundle: BundleModel, volumes: BundleVolumeState[]) => {
-  const failed = volumes.find(({ status }) => status === 'failed');
-  if (failed) return { status: 'failed' as const, failure: bundle.failure ?? failed.failure };
+/** Failed once any volume failed; ready at `at` once every volume is stored. */
+const bundleStatusOf = (volumes: BundleVolumeState[], at: string) => {
+  if (volumes.some(({ status }) => status === 'failed')) return { status: 'failed' as const };
   if (!volumes.every(({ status }) => status === 'stored')) return {};
-  const readyAt = getIsoDate();
   return {
     status: 'ready' as const,
-    readyAt,
-    expiresAt: new Date(Date.parse(readyAt) + appConfig.retention.bundleDaysAfterReady * dayMs).toISOString(),
+    expiresAt: new Date(Date.parse(at) + appConfig.retention.bundleDaysAfterReady * dayMs).toISOString(),
     fileCount: sumOf(volumes, 'fileCount'),
     filesMissing: sumOf(volumes, 'filesMissing'),
     totalBytes: sumOf(volumes, 'bytes'),
@@ -41,24 +38,32 @@ const bundleStatusOf = (bundle: BundleModel, volumes: BundleVolumeState[]) => {
 };
 
 /** Writes as the server and skips the mutation bus: its handlers take a request's actor, and the callback has none. */
-const writeVolumes = async (ctx: DbContext, bundle: BundleModel, volumes: BundleVolumeState[]) =>
-  updateBundle(ctx, { id: bundle.id, values: { volumes, ...bundleStatusOf(bundle, volumes), ...updateStamps(null) } });
+const writeVolumes = async (ctx: DbContext, bundle: BundleModel, volumes: BundleVolumeState[]) => {
+  const at = getIsoDate();
+  return updateBundle(ctx, { id: bundle.id, values: { volumes, ...bundleStatusOf(volumes, at), ...updateStamps(null, at) } });
+};
+
+const waiting = ({ status }: BundleVolumeState) => status === 'pending' || status === 'starting';
+
+/** Whether a building bundle unchanged for over `idleMs` holds volumes without an Assembly. */
+export const hasIdleVolumes = (bundle: Pick<BundleModel, 'status' | 'volumes' | 'createdAt' | 'updatedAt'>, idleMs: number) =>
+  bundle.status === 'building' && Date.now() - Date.parse(bundle.updatedAt ?? bundle.createdAt) > idleMs && bundle.volumes.some(waiting);
 
 /**
  * Applies a volume's outcome to its bundle; an outcome for a volume no longer uploading writes nothing.
+ * @param storage Where the volume's zip is; a completed outcome without a `key` fails the volume as `zip_missing`.
  * @returns The bundle as served; undefined for a running outcome or a bundle that is gone.
  */
-export async function settleBundleVolume(ref: BundleRef & { volume: number }, outcome: VolumeOutcome) {
+export async function settleBundleVolume(
+  ref: BundleRef & { volume: number },
+  outcome: VolumeOutcome,
+  { bucketName, key }: { bucketName: string; key: string | undefined },
+) {
   const { tenantId, organizationId, bundleId, volume } = ref;
   if (outcome.kind === 'running') return undefined;
 
   // The bucket is asked before the transaction: the row's lock is held only for the write.
-  let storedBytes: number | null = null;
-  if (outcome.kind === 'completed') {
-    const row = await tenantReadById(tenantId, (tx) => findBundleStorage({ var: { db: tx } }, { id: bundleId, organizationId }));
-    const key = row?.keys[String(volume)];
-    storedBytes = row && key ? await storedObjectSize(row.bucketName, key) : null;
-  }
+  const storedBytes = outcome.kind === 'completed' && key ? await storedObjectSize(bucketName, key) : null;
 
   return tenantWriteById(tenantId, async (tx) => {
     const ctx = { var: { db: tx } };
@@ -90,9 +95,7 @@ export async function failIdleVolumes(ref: BundleRef, idleMs: number) {
     const ctx = { var: { db: tx } };
     const bundle = await lockBundle(ctx, { id: ref.bundleId, tenantId: ref.tenantId, organizationId: ref.organizationId });
     if (!bundle) return undefined;
-    const idle = Date.now() - Date.parse(bundle.updatedAt ?? bundle.createdAt) > idleMs;
-    const waiting = ({ status }: BundleVolumeState) => status === 'pending' || status === 'starting';
-    if (bundle.status !== 'building' || !idle || !bundle.volumes.some(waiting)) return servedRow(bundlesTable, bundle);
+    if (!hasIdleVolumes(bundle, idleMs)) return servedRow(bundlesTable, bundle);
 
     const volumes = bundle.volumes.map((volume) =>
       waiting(volume) ? { ...volume, status: 'failed' as const, failure: 'timeout' as const } : volume,

@@ -13,80 +13,53 @@ import { toMembershipBase } from '#/modules/memberships/helpers/select';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import { organizationMemberContext } from '#/modules/organization/operations/member-context';
-import type { InsertOrganizationModel } from '#/modules/organization/organization-db';
-import { countOrganizationsByTenant, insertOrganizations } from '#/modules/organization/organization-queries';
-import type { organizationContract } from '#/modules/organization/organization-schema';
-import { takeWithRestriction } from '#/utils/batch-refusals';
+import { findOrganizationByTenant, insertOrganization } from '#/modules/organization/organization-queries';
+import type { organizationCreateBodySchema } from '#/modules/organization/organization-schema';
 import { log } from '#/utils/logger';
 import { defaultWelcomeText } from '#json/text-blocks.app.json';
 
 /**
- * Creates the tenant's one organization with its creator as admin; other items are refused as `org_limit_reached`.
- * @throws 403 `restrict_by_app` when the tenant holds one, or its quota is spent.
+ * Creates the tenant's one organization with its creator as admin.
+ * @throws 403 `restrict_by_app` when the tenant holds its organization.
+ * @throws 409 `resource_already_exists` when another create of the tenant commits first.
  */
-export async function createOrganizationsOp(ctx: UserContext & ActorContext, items: z.infer<typeof organizationContract.createItemSchema>[]) {
-  const { user, tenantId } = ctx.var;
+export async function createOrganizationsOp(ctx: UserContext & ActorContext, [item]: z.infer<typeof organizationCreateBodySchema>) {
+  const { user, tenant, tenantId } = ctx.var;
 
-  const existingOrgsCount = await countOrganizationsByTenant(ctx, { tenantId });
-
-  // 1 tenant = 1 organization: a hard unique index on organizations.tenant_id.
-  const leftByTenant = Math.max(0, 1 - existingOrgsCount);
-  const orgQuota = ctx.var.tenant.restrictions.quotas.organization;
-  const leftByQuota = orgQuota === 'unlimited' ? items.length : orgQuota - existingOrgsCount;
-
-  const creatable = Math.min(leftByQuota, leftByTenant);
-
-  if (creatable <= 0) throw new AppError(403, 'restrict_by_app', 'warn', { entityType: 'organization' });
-
-  const { items: itemsToCreate, refusalState } = takeWithRestriction(items, creatable, 'org_limit_reached');
-
-  if (itemsToCreate.length === 0) return { results: [], ...refusalState };
+  // The unique index on `organizations.tenant_id` backs this check against a concurrent create, which it answers with a 409.
+  if (await findOrganizationByTenant(ctx, { tenantId })) throw new AppError(403, 'restrict_by_app', 'warn', { entityType: 'organization' });
 
   const creatorRole = hierarchy.getMostPrivilegedRole('organization');
 
   // One transaction with the creator's membership: an organization without an admin would take the tenant's one organization.
   // A tenant transaction, since an `organization.created` handler may write product rows.
-  const { organizationRecords, createdMemberships } = await tenantWrite(ctx, async (txCtx) => {
-    const organizationRecords = await insertOrganizations(txCtx, {
-      orgs: itemsToCreate.map(
-        (item): InsertOrganizationModel => ({
-          name: item.name,
-          shortName: item.name,
-          slug: item.slug,
-          tenantId,
-          languageCodes: [appConfig.defaultLanguageCode],
-          welcomeText: defaultWelcomeText,
-          defaultLanguageCode: appConfig.defaultLanguageCode,
-          createdBy: user.id,
-          // A draft holds its invitations until it is published
-          ...(item.draft && hierarchy.canDraft('organization') && { publishedAt: null }),
-        }),
-      ),
+  const { organization, membership } = await tenantWrite(ctx, async (txCtx) => {
+    const organization = await insertOrganization(txCtx, {
+      name: item.name,
+      shortName: item.name,
+      slug: item.slug,
+      tenantId,
+      languageCodes: [appConfig.defaultLanguageCode],
+      welcomeText: defaultWelcomeText,
+      defaultLanguageCode: appConfig.defaultLanguageCode,
+      createdBy: user.id,
+      // A draft holds its invitations until it is published
+      ...(item.draft && hierarchy.canDraft('organization') && { publishedAt: null }),
     });
-    const membershipInserts = organizationRecords.map((org) => ({ userId: user.id, createdBy: user.id, role: creatorRole, entity: org }));
-    const createdMemberships = await insertMemberships(txCtx, { items: membershipInserts });
-    for (const organization of organizationRecords) {
-      const memberCtx = await organizationMemberContext(txCtx, { user, tenant: ctx.var.tenant, organization });
-      await dispatchMutation(memberCtx, 'organization.created', { after: [withOrganizationDefaults(organization)] });
-    }
-    return { organizationRecords, createdMemberships };
+    const [membership] = await insertMemberships(txCtx, {
+      items: [{ userId: user.id, createdBy: user.id, role: creatorRole, entity: organization }],
+    });
+    const memberCtx = await organizationMemberContext(txCtx, { user, tenant, organization });
+    await dispatchMutation(memberCtx, 'organization.created', { after: [organization] });
+    return { organization, membership };
   });
 
-  log.info('Organizations created', { count: organizationRecords.length, ids: organizationRecords.map((org) => org.id) });
+  log.info('Organization created', { organizationId: organization.id });
   invalidateCache.user(user.id);
 
-  const counts = buildZeroCounts('organization', creatorRole);
+  // The counts hold the creator alone: CDC has counted nothing for the new organization yet.
+  const included = { membership: toMembershipBase(membership), counts: buildZeroCounts('organization', creatorRole) };
+  const [withRefs] = await withActorRefs(ctx, [withOrganizationDefaults(organization)], [userActorRef(user)]);
 
-  const membershipByOrgId = new Map(createdMemberships.map((membership) => [membership.organizationId, membership]));
-
-  const orgsWithAudit = await withActorRefs(ctx, organizationRecords, [userActorRef(user)]);
-
-  const organizationResponses = orgsWithAudit.map((org) => {
-    const membership = membershipByOrgId.get(org.id);
-    if (!membership) throw new Error(`Organization ${org.id} was created without its creator's membership`);
-    const included = { membership: toMembershipBase(membership), counts };
-    return { ...withOrganizationDefaults(org), included };
-  });
-
-  return { results: organizationResponses, ...refusalState };
+  return { results: [{ ...withRefs, included }], refusedIds: [], refusalReasons: {} };
 }

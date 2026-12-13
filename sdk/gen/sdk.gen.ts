@@ -2092,7 +2092,7 @@ export const listBundles = <ThrowOnError extends boolean = true>(
 /**
  * Create bundle
  *
- * Creates a pending bundle of pending volumes, within the tenant quota and the caller's own cap of live bundles. Its channel is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.
+ * Creates a bundle of pending volumes, within the tenant quota and the caller's own cap of live bundles. Its channel is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles** ·· [createBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles) ·· _bundles · cella · product_
  *
@@ -3659,9 +3659,9 @@ export const listOrganizations = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Create organizations
+ * Create organization
  *
- * Creates one or more new organizations within a tenant.
+ * Creates the organization of a tenant, which holds one: the body takes one item.
  *
  * **POST /tenants/{tenantId}/organizations:batch-create** ·· [batchCreateOrganizations](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/POST/tenants/{tenantId}/organizations:batch-create) ·· _organizations · cella · channel_
  *
@@ -3734,7 +3734,7 @@ export const getOrganization = <ThrowOnError extends boolean = true>(
  * @param {object=} options.body.organizationFlags - `object` (optional)
  * @param {object=} options.body.setupConfig - `object` (optional)
  * @param {object=} options.body.toolsConfig - `object` (optional)
- * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 412, 413, 415, 429
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 412, 413, 415, 429
  */
 export const updateOrganization = <ThrowOnError extends boolean = true>(
   options: Options<UpdateOrganizationData, ThrowOnError>,

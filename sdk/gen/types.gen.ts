@@ -373,9 +373,9 @@ export type Bundle = {
   deletedBy: ActorRef | null;
   seq: number;
   /**
-   * `pending` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not.
+   * `building` until its volumes settle, `ready` once every volume is stored, `failed` once one is not.
    */
-  status: 'pending' | 'building' | 'ready' | 'failed';
+  status: 'building' | 'ready' | 'failed';
   /**
    * What was exported: the organization or one of its channels, which its creator read when the bundle was made.
    */
@@ -412,15 +412,10 @@ export type Bundle = {
    * The planned size until the bundle is ready, then the stored size of its zips.
    */
   totalBytes: number;
-  readyAt: string | null;
   /**
    * When the bundle and its zips are deleted.
    */
   expiresAt: string | null;
-  /**
-   * Why the bundle failed; null otherwise.
-   */
-  failure: 'packing_failed' | 'upload_aborted' | 'canceled' | 'timeout' | 'zip_missing' | null;
   organizationId: string;
 };
 
@@ -958,7 +953,6 @@ export type Tenant = {
      */
     quotas: {
       user: number | 'unlimited';
-      organization: number | 'unlimited';
       attachment: number | 'unlimited';
       bundle: number | 'unlimited';
       serviceAccount: number | 'unlimited';
@@ -4440,7 +4434,6 @@ export type CreateBundleData = {
     channel: {
       entityType: 'organization';
       id: string;
-      name: string;
     };
     volumeCount: number;
     fileCount: number;
@@ -8243,7 +8236,7 @@ export type ListOrganizationsData = {
       | 'displayOrder asc'
       | 'displayOrder desc';
     /**
-     * Lists the organizations in which this user is a member and the caller sees them.
+     * Lists the rows in which this user is a member, in the organizations where the caller sees them.
      */
     memberUserId?: string;
     role?: 'admin' | 'member';
@@ -8301,15 +8294,17 @@ export type ListOrganizationsResponses = {
 export type ListOrganizationsResponse = ListOrganizationsResponses[keyof ListOrganizationsResponses];
 
 export type BatchCreateOrganizationsData = {
-  body: Array<{
-    id: string;
-    name: string;
-    slug: string;
-    /**
-     * Create unpublished: only its prepare roles are invited until it is published. Ignored unless the hierarchy declares `drafts` for organizations.
-     */
-    draft?: boolean;
-  }>;
+  body: [
+    {
+      id: string;
+      name: string;
+      slug: string;
+      /**
+       * Create unpublished: only its prepare roles are invited until it is published. Ignored unless the hierarchy declares `drafts` for organizations.
+       */
+      draft?: boolean;
+    },
+  ];
   path: {
     tenantId: string;
   };
@@ -8352,7 +8347,7 @@ export type BatchCreateOrganizationsError = BatchCreateOrganizationsErrors[keyof
 
 export type BatchCreateOrganizationsResponses = {
   /**
-   * Organizations were created
+   * Organization was created
    */
   201: {
     /**
@@ -8553,10 +8548,6 @@ export type UpdateOrganizationErrors = {
    * Not found
    */
   404: NotFoundError;
-  /**
-   * Conflict
-   */
-  409: ConflictError;
   /**
    * Precondition failed
    */
@@ -10045,7 +10036,6 @@ export type UpdateTenantData = {
        */
       quotas?: {
         user?: number | 'unlimited' | null;
-        organization?: number | 'unlimited' | null;
         attachment?: number | 'unlimited' | null;
         bundle?: number | 'unlimited' | null;
         serviceAccount?: number | 'unlimited' | null;

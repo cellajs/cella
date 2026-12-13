@@ -97,10 +97,6 @@ export const config = {
 
   defaultRestrictions: {
     quotas: {
-      // 1 tenant = 1 organization. Matches the hard structural cap (unique index on
-      // organizations.tenant_id); keep at 1 so the soft quota never advertises room the
-      // 1:1 backstop refuses anyway. See create-organizations.ts.
-      organization: 1,
       user: 1000,
       attachment: 100,
       bundle: 50,
@@ -267,7 +263,7 @@ export const config = {
   apiVersion: 'v1',
   // Session cookies use the host-locked __Host- prefix; changing this version invalidates them.
   cookieVersion: 'v3',
-  clientCacheVersion: 73,
+  clientCacheVersion: 74,
 
   // Authentication
 

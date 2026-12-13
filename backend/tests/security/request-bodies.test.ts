@@ -162,11 +162,21 @@ describe('request bodies', () => {
   });
 
   // The contract refuses share and ancestor columns in a body and filters the embedded ids a writer does not read.
-  it('must register a contract for every entity type', async () => {
+  // A channel has none: `createXRoute` checks its update body for ancestor columns.
+  it('must register a contract for every product type', async () => {
     await loadDocument();
     const registered = contractEntityTypes();
 
-    const missing = [...appConfig.productEntityTypes, ...appConfig.channelEntityTypes].filter((type) => !registered.has(type));
+    const missing = appConfig.productEntityTypes.filter((type) => !registered.has(type));
     expect(missing).toEqual([]);
+  });
+
+  // `createXRoute` checks a channel's update body on this path alone: an update on another path skips the check.
+  it('must update every channel type by a patch on the path that ends in its id', async () => {
+    const { paths = {} } = await loadDocument();
+    const updated = (type: (typeof appConfig.channelEntityTypes)[number]) =>
+      Object.entries(paths).some(([path, item]) => path.endsWith(`/{${appConfig.entityIdColumnKeys[type]}}`) && item?.patch);
+
+    expect(appConfig.channelEntityTypes.filter((type) => !updated(type))).toEqual([]);
   });
 });

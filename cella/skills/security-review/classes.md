@@ -429,7 +429,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Advisories:** none.
 - **Files:**
   - `backend/src/modules/attachment/helpers/` (`signed-url.ts`, `storage-key.ts`, `stored-file.ts`, `signed-url.test.ts`).
-  - `backend/src/modules/attachment/operations/`: `get-presigned-urls.ts`, `create-attachments.ts`, `link-attachment-keys.ts`, `delete-replaced-images.ts`, `delete-attachments.ts`.
+  - `backend/src/modules/attachment/operations/`: `get-presigned-urls.ts`, `create-attachments.ts`, `link-attachment-keys.ts`, `delete-attachments.ts`; `backend/src/modules/entities/operations/delete-replaced-images.ts`.
   - `backend/src/lib/object-storage.ts` (S3 client, `storedObjectSize`, `deleteStoredObjects`, `deleteStoredPrefix`), `backend/src/lib/transloadit.ts` (+ `transloadit.test.ts`), `backend/src/db/storage-columns.ts`.
   - The `me` upload token: `backend/src/modules/me/operations/get-upload-token.ts` (route in `me-routes.ts`, handler in `me-handlers.ts`).
   - Templates: `shared/config/transloadit-config.ts`; visibility: `shared/src/upload-visibility.ts`.
@@ -578,7 +578,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Files:**
   - `backend/tests/security/brute-force-limits.test.ts`, `backend/src/middlewares/rate-limiter/tests/` (7 files), `backend/tests/sign-in/session-cap.test.ts`.
   - The limiter family in `backend/src/middlewares/rate-limiter/`: `limiters.ts`, `core.ts` (`rateLimiter`, modes `limit`, `success`, `fail`, `failseries`), `helpers.ts` (stores, reserve, pseudonym, `chargeLimiter`), `tiers.ts` (`reserveTiers`, `settleTiers`, `slowTier`), `points-cache.ts` (in-process fast path for `pointsLimiter` and `readLimiter`, which `createXRoute` mounts on every GET route without a limiter); `backend/src/middlewares/rate-limiter/rate-limits-db.ts` (table `rate_limits`).
-  - Declared in routes through `xRateLimiter` and exported to the OpenAPI document as `x-rate-limiter` (`backend/src/core/openapi-extensions.ts`); `route-guards.test.ts` reads `x-guard` and `x-enabled-by` from `app.getOpenAPI31Document`. `insertEntityLock` is listed as a rate limiter (`backend/src/middlewares/insert-entity-lock.ts`).
+  - Declared in routes through `xRateLimiter` and exported to the OpenAPI document as `x-rate-limiter` (`backend/src/core/openapi-extensions.ts`); `route-guards.test.ts` reads `x-guard` and `x-enabled-by` from `app.getOpenAPI31Document`.
   - Limiters outside routes: `machineBurstLimiter` in `machine-guard.ts`; `totp-budget.ts` (account tier); `create-request.ts` (one account-exists email per address per day); `send-sign-in-emails.ts` (daily sign-in notice budget per user); `clientMetadataFetchLimiter` through `chargeLimiter`.
 - **Holds:**
   - `brute-force-limits`: a magic-link email flood from new client addresses; the cap telling no account from none and letting the owner sign in; step-up guessing; check-email lookups; many accounts from one address, with a shared-address positive control; one account from many addresses; a parallel burst on TOTP; a lockout ended in the database but held in a process; navigation past the budget redirects.
@@ -592,13 +592,13 @@ One class is one review iteration. The scout verifies every path below at the re
 
 ### E2 Write integrity and the sync engine
 - **Gain:** integrity, cross-tenant write.
-- **Merges:** `stx` idempotency and a replay by another actor, forged ids or writer fields in mutation variables, `afterSeq` range reads and tombstones, the written-fields list the yjs module reads (`changedFields` on the mutation bus), outside writes, `insertEntityLock`, overlapping edits, immutability triggers, counters, `write_conflict`, embeddings keeping only ids the writer reads, soft delete and restore across tenants.
+- **Merges:** `stx` idempotency and a replay by another actor, forged ids or writer fields in mutation variables, `afterSeq` range reads and tombstones, the written-fields list the yjs module reads (`changedFields` on the mutation bus), outside writes, the tenant quota lock (`insertWithinTenantQuota`), overlapping edits, immutability triggers, counters, `write_conflict`, embeddings keeping only ids the writer reads, soft delete and restore across tenants.
 - **Advisories:** none.
 - **Files:**
   - `backend/tests/security/{attachment-idempotency,embedded-ids}.test.ts`; in `backend/tests/`: `attachment-overlapping-edits.test.ts`, `attachment-seq-reads.test.ts`, `recount-sequence.test.ts`, `catchup-baseline.test.ts`, `catchup-propagation.test.ts`.
   - Update body tests: `backend/src/core/schema-evolution/tests/update-schema.test.ts`.
   - Immutability tests: `backend/tests/integration/rls-security.test.ts`.
-  - `findReplayedRows` is used by `modules/attachment/operations/create-attachments.ts`; `insertEntityLock` by `organization-routes.ts`; `filterExistingProductIds` is defined in `modules/entities/embedding-queries.ts`; `stxWithIds` is used by the soft deletes. There is no restore route.
+  - `findReplayedRows` is used by `splitReplayedItems` and `answerCreate` in `utils/idempotency.ts`, which `modules/attachment/operations/create-attachments.ts` calls; `insertWithinTenantQuota` (`modules/tenants/quota-lock.ts`) by every create that counts a quota; `filterExistingProductIds` is defined in `modules/entities/embedding-queries.ts`; `stxWithIds` is used by the soft deletes. There is no restore route.
 - **Holds:**
   - `attachment-idempotency`: user B sending A's mutationId with a new id gets only its own row, stored `createdBy` is B; B sending A's row id gets nothing (`refusedIds`); the same user with the same ids on another tenant's path gets nothing of the first tenant; a deleted row is not revived; partial and concurrent replays; quota with replays.
   - `attachment-overlapping-edits`: field timestamps of two edits while the row is held.

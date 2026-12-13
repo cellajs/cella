@@ -45,7 +45,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     xRateLimiter: [bundleLimiter],
     summary: 'Create bundle',
     description:
-      "Creates a pending bundle of pending volumes, within the tenant quota and the caller's own cap of live bundles. Its channel is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.",
+      "Creates a bundle of pending volumes, within the tenant quota and the caller's own cap of live bundles. Its channel is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.",
     request: { params: tenantOrgParamSchema, body: jsonBody(bundleCreateBodyStxSchema, mockCreateBundleBody()) },
     responses: {
       200: json('Created before\n\nAn earlier attempt of this create inserted the bundle; this one inserted nothing.', bundleSchema),
@@ -102,7 +102,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     request: { params: bundleParamSchema, body: jsonBody(bundleDownloadBodySchema, { volume: 1 }) },
     responses: { 200: json('Download URL', bundleDownloadSchema), ...errors(409) },
   }),
-  // On the collection: a custom method at `/{bundleId}` answers a stale If-Match with 412, and the callback sends none.
+  // On the collection: a route at `/{bundleId}` takes If-Match, which `getValidProduct` checks, and the callback has no caller.
   notifyBundle: xRoute({
     method: 'post',
     path: '/~notify',

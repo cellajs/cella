@@ -4,7 +4,6 @@ import type { z } from '@hono/zod-openapi';
 import { hasCloudFile } from 'shared/storage-key';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { requireNoWriteBetween } from '#/core/preconditions';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
@@ -28,6 +27,7 @@ export async function linkAttachmentKeysOp(ctx: ActorContext, id: string, { keys
   const actorId = ctx.var.actor.id;
 
   const linkedRecord = await tenantWrite(ctx, async (txCtx) => {
+    // Only the uploader links, and a file stored before its channel was archived still links: the read asks for `read`.
     const { entity } = await getValidProduct(txCtx, id, 'attachment', 'read', { forUpdate: true });
 
     // The bytes and the upload token are the uploader's, so no one else can name where they are stored.
@@ -54,10 +54,7 @@ export async function linkAttachmentKeysOp(ctx: ActorContext, id: string, { keys
         ...updateStamps(actorId),
       },
     });
-    if (!updated) {
-      requireNoWriteBetween(txCtx, 'attachment', id);
-      throw new AppError(404, 'not_found', 'warn', { entityType: 'attachment' });
-    }
+    if (!updated) throw new AppError(404, 'not_found', 'warn', { entityType: 'attachment' });
     await dispatchMutation(txCtx, 'attachment.updated', { before: [entity], after: [updated] });
     return updated;
   });

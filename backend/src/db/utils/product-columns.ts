@@ -31,7 +31,6 @@ export const productIndexes = (
   tableName: string,
   table: Record<'organizationId' | 'seq' | 'tenantId' | 'createdBy' | 'updatedBy' | 'deletedAt', PgColumn>,
 ) => [
-  index(`${tableName}_organization_id_index`).on(table.organizationId),
   index(`${tableName}_organization_id_seq_index`).on(table.organizationId, table.seq),
   index(`${tableName}_tenant_id_index`).on(table.tenantId),
   index(`${tableName}_created_by_index`).on(table.createdBy, table.organizationId),

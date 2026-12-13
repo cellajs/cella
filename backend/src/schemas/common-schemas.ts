@@ -2,7 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { type TOptions, t } from 'i18next';
-import { appConfig } from 'shared';
+import { appConfig, roles } from 'shared';
 import { isCDNUrl } from 'shared/is-cdn-url';
 import { pageSizeCap } from 'shared/sync/sync-pace';
 import type { TemplateErrorKey } from '#/core/error';
@@ -207,6 +207,32 @@ export const includeQuerySchema = csvQuerySchema(z.enum(includeOptions));
 
 export const slugIncludeQuerySchema = z.object({ slug: booleanTransformSchema.optional(), include: includeQuerySchema });
 
+/** The query of every channel list: the caller's memberships, or with `memberUserId` that user's. */
+export const channelListQuerySchema = listQuerySchema.extend({
+  orderBy: orderByQuerySchema(['id', 'name', 'createdAt', 'displayOrder'], 'displayOrder asc'),
+  memberUserId: validUuidSchema
+    .optional()
+    .describe('Lists the rows in which this user is a member, in the organizations where the caller sees them.'),
+  role: z.enum(roles.all).optional(),
+  excludeHidden: booleanTransformSchema,
+  include: includeQuerySchema,
+});
+
+/**
+ * What the list of a channel below the organization adds to `channelListQuerySchema`.
+ * @public
+ */
+export const nestedChannelListShape = {
+  organizationId: validIdSchema.optional(),
+  includeArchived: booleanTransformSchema,
+  scope: z
+    .enum(['memberships', 'organization'])
+    .default('memberships')
+    .describe(
+      '`organization` lists every row the caller reads in `organizationId`, beyond their memberships. It needs `organizationId` and takes no `memberUserId` and no `role`.',
+    ),
+};
+
 /** A body naming one to `maxItems` rows by id. */
 export const idsBodySchema = (maxItems = 50) =>
   z.object({
@@ -250,7 +276,10 @@ export const boundedRecord = <V extends z.ZodType>(value: V, maxKeys: number) =>
     )
     .openapi({ maxProperties: maxKeys });
 
-/** A refine check: no two items share a slug. */
+/**
+ * A refine check: no two items share a slug.
+ * @public
+ */
 export const noDuplicateSlugsRefine = (items: { slug: string }[]) => new Set(items.map((i) => i.slug)).size === items.length;
 
 /** Scheme and host are case-insensitive; userinfo, path, query and fragment are not. */

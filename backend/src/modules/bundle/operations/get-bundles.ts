@@ -1,7 +1,7 @@
 // review status:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import { eq, type SQL } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type { OrgContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-transaction';
 import { withActorRefs } from '#/modules/actors/actor-refs';
@@ -14,12 +14,12 @@ import { projectTombstones, seqRangeOf } from '#/utils/seq-range';
 
 type GetBundlesInput = z.infer<typeof bundleListQuerySchema>;
 
-/** A page of the bundles the caller created and may read in the organization. */
+/** A page of the bundles the caller may read in the organization. */
 export async function getBundlesOp(ctx: OrgContext, input: GetBundlesInput, { offset, limit }: PageWindow) {
   const { q, orderBy } = input;
   const range = seqRangeOf(input);
 
-  const filters: SQL[] = [listedProductsWhere(ctx, bundlesTable), eq(bundlesTable.createdBy, ctx.var.actor.id)];
+  const filters: SQL[] = [listedProductsWhere(ctx, bundlesTable)];
 
   const { items, total } = await tenantRead(ctx, (readCtx) => findBundlesPage(readCtx, { filters, q, ...orderBy, limit, offset, range }), {
     includeDeleted: !!range,

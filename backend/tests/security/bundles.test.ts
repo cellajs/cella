@@ -23,7 +23,7 @@ import { appConfig, buildPolicyIndex, type PolicyIndex, policyMatrix } from 'sha
 import { bundleLimits } from 'shared/bundle/limits';
 import { transloaditService } from 'shared/transloadit-config';
 import { generateId } from 'shared/utils/entity-id';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { expiryBatchSql } from '#/db/retention-batches';
 import { expiryRules } from '#/db/retention-rules';
 import { env } from '#/env';
@@ -79,6 +79,7 @@ describe('Bundles', async () => {
   let creator: { id: string; sessionCookie: string };
   let otherAdmin: { id: string; sessionCookie: string };
   let member: { id: string; sessionCookie: string };
+  let home: Awaited<ReturnType<typeof seedAttachmentHome>>;
   const readableId = generateId();
   const draftId = generateId();
   const foreignId = generateId();
@@ -96,7 +97,7 @@ describe('Bundles', async () => {
     const body = {
       id,
       name: 'Acme export',
-      channel: channel ?? { entityType: 'organization' as const, id: organization.id, name: 'Acme' },
+      channel: channel ?? { entityType: 'organization' as const, id: organization.id },
       volumeCount,
       fileCount: 1,
       totalBytes: 1000,
@@ -128,6 +129,18 @@ describe('Bundles', async () => {
     call(startBundleVolume, { path: { ...path(), bundleId }, body, headers: as(user) });
 
   const fileOf = (attachmentId: string, filePath = `files/${attachmentId}.pdf`) => ({ attachmentId, path: filePath });
+
+  /** A stored file's row in the creator's organization. */
+  const stored = (id: string, createdBy: string, columns: Record<string, unknown> = {}) => ({
+    id,
+    tenantId: organization.tenantId,
+    createdBy,
+    bucketName: appConfig.s3.privateBucketName,
+    publicBucket: false,
+    keys: { original: `${organization.id}/${createdBy}/${id}.pdf` },
+    size: 1000,
+    ...columns,
+  });
 
   /** Creates a bundle and starts each volume with one file; `volume` is the first volume's Assembly and token. */
   const started = async (volumeCount = 1) => {
@@ -174,20 +187,10 @@ describe('Bundles', async () => {
     creator = await createOrgUser(call, organization.tenantId, organization.id, 'bundle-creator', adminRole);
     otherAdmin = await createOrgUser(call, organization.tenantId, organization.id, 'bundle-other-admin', adminRole);
     member = await createOrgUser(call, organization.tenantId, organization.id, 'bundle-member', memberRole);
-    const home = await seedAttachmentHome(organization, creator.id);
+    home = await seedAttachmentHome(organization, creator.id);
     await joinAttachmentHome(organization, home, creator.id);
     await joinAttachmentHome(organization, home, member.id);
 
-    const stored = (id: string, createdBy: string, columns: Record<string, unknown> = {}) => ({
-      id,
-      tenantId: organization.tenantId,
-      createdBy,
-      bucketName: appConfig.s3.privateBucketName,
-      publicBucket: false,
-      keys: { original: `${organization.id}/${createdBy}/${id}.pdf` },
-      size: 1000,
-      ...columns,
-    });
     await insertAttachmentIn(home, stored(readableId, creator.id));
     await insertAttachmentIn(home, stored(hugeId, creator.id, { size: bundleLimits.bytesPerVolume }));
     // A shared seed file: its row reads like any other, but no signed link reaches its key
@@ -250,6 +253,21 @@ describe('Bundles', async () => {
     });
     await expectRefusal(answer, 404, 'not_found');
     expect(sentAssemblies()).toEqual([]);
+  });
+
+  it('must not start a volume that names a bound file, though the caller reads it and its host', async () => {
+    const { id } = await create();
+    // No product is bound in cella itself: the file is bound here to a host its creator reads, the bundle.
+    onTestFinished(
+      overrideConfig(appConfig, { productBindings: [{ boundProductType: 'attachment', hostProductType: 'bundle', column: 'groupId' }] }),
+    );
+    const boundId = generateId();
+    await insertAttachmentIn(home, stored(boundId, creator.id, { groupId: id }));
+
+    const answer = await start(id, { volume: 1, files: [fileOf(readableId), fileOf(boundId)], textCount: 0, textBytes: 0 });
+    await expectRefusal(answer, 404, 'not_found');
+    expect(sentAssemblies()).toEqual([]);
+    expect((await rowOf(id))?.volumes[0]?.status).toBe('pending');
   });
 
   it('leaves out a file the caller reads but no signed link reaches, and counts it toward the files missing', async () => {
@@ -342,8 +360,8 @@ describe('Bundles', async () => {
     expect(answer.bundle.volumes[0]?.startedAt).toEqual(expect.any(String));
     expect(again.data).toMatchObject({ tusUrl: answer.tusUrl, assemblyUrl: answer.assemblyUrl });
     expect(sentAssemblies()).toHaveLength(1);
-    // The stored `stx` is the server's: the creating tab sees the frame as not its own echo and fetches the row.
-    expect((await rowOf(id))?.stx).toMatchObject({ sourceId: 'server' });
+    // The start writes fields only the server writes: the stored `stx` stays the create's.
+    expect((await rowOf(id))?.stx).toMatchObject({ sourceId: 'test' });
   });
 
   it('refuses a start while another start of the volume holds it', async () => {
@@ -397,7 +415,7 @@ describe('Bundles', async () => {
 
     expect((await notify(id, 1, first.token, completed(first.assemblyId, ['f0001']))).status).toBe(204);
     const afterFirst = await rowOf(id);
-    expect(afterFirst).toMatchObject({ status: 'building', readyAt: null });
+    expect(afterFirst).toMatchObject({ status: 'building', expiresAt: null });
     expect(afterFirst?.volumes[0]).toMatchObject({ status: 'stored', filesMissing: 1, bytes: 1 });
 
     expect((await notify(id, 1, first.token, { ok: 'REQUEST_ABORTED', assembly_id: first.assemblyId })).status).toBe(204);
@@ -405,8 +423,8 @@ describe('Bundles', async () => {
 
     expect((await notify(id, 2, second.token, completed(second.assemblyId))).status).toBe(204);
     const ready = await rowOf(id);
-    expect(ready).toMatchObject({ status: 'ready', updatedBy: null, fileCount: 2, filesMissing: 1, totalBytes: 2, failure: null });
-    const days = (Date.parse(ready?.expiresAt ?? '') - Date.parse(ready?.readyAt ?? '')) / day;
+    expect(ready).toMatchObject({ status: 'ready', updatedBy: null, fileCount: 2, filesMissing: 1, totalBytes: 2 });
+    const days = (Date.parse(ready?.expiresAt ?? '') - Date.parse(ready?.updatedAt ?? '')) / day;
     expect(days).toBe(appConfig.retention.bundleDaysAfterReady);
   });
 
@@ -471,15 +489,11 @@ describe('Bundles', async () => {
 
   it('fails a volume still packing an hour after it started, and cancels its Assembly', async () => {
     const { id, volume } = await started();
-    const stored = (await rowOf(id))?.assemblies['1'];
-    if (!stored) throw new Error('The volume started');
-    await adminDb
-      .update(bundlesTable)
-      .set({ assemblies: { '1': { ...stored, startedAt: new Date(Date.now() - 2 * hour).toISOString() } } })
-      .where(eq(bundlesTable.id, id));
+    const volumes = (await rowOf(id))?.volumes.map((entry) => ({ ...entry, startedAt: new Date(Date.now() - 2 * hour).toISOString() }));
+    await adminDb.update(bundlesTable).set({ volumes }).where(eq(bundlesTable.id, id));
 
     const { data } = await call(refreshBundle, { path: { ...path(), bundleId: id }, headers: as(creator) });
-    expect(data).toMatchObject({ status: 'failed', failure: 'timeout', volumes: [{ status: 'failed', failure: 'timeout' }] });
+    expect(data).toMatchObject({ status: 'failed', volumes: [{ status: 'failed', failure: 'timeout' }] });
     expect(cancelled()).toEqual([`https://api2.transloadit.com/assemblies/${volume.assemblyId}`]);
   });
 
@@ -493,11 +507,7 @@ describe('Bundles', async () => {
       .where(eq(bundlesTable.id, id));
 
     const { data } = await call(refreshBundle, { path: { ...path(), bundleId: id }, headers: as(creator) });
-    expect(data).toMatchObject({
-      status: 'failed',
-      failure: 'timeout',
-      volumes: [{ status: 'uploading' }, { status: 'failed', failure: 'timeout' }],
-    });
+    expect(data).toMatchObject({ status: 'failed', volumes: [{ status: 'uploading' }, { status: 'failed', failure: 'timeout' }] });
   });
 
   it("must not let another admin read, list, refresh, download, start or delete the creator's bundle", async () => {
@@ -569,10 +579,10 @@ describe('Bundles', async () => {
   });
 
   it('must not create a bundle whose channel is another organization or a channel outside this one', async () => {
-    await expectRefusal(await create(creator, 1, { entityType: 'organization', id: elsewhere.id, name: 'Elsewhere' }), 404, 'not_found');
+    await expectRefusal(await create(creator, 1, { entityType: 'organization', id: elsewhere.id }), 404, 'not_found');
     const plan = await seedAttachmentHome(elsewhere, creator.id);
     for (const { channelType, id } of plan.seedChannelRows) {
-      await expectRefusal(await create(creator, 1, { entityType: channelType, id, name: 'Elsewhere' }), 404, 'not_found', channelType);
+      await expectRefusal(await create(creator, 1, { entityType: channelType, id }), 404, 'not_found', channelType);
     }
   });
 
@@ -606,11 +616,11 @@ describe('Bundles', async () => {
       return row;
     };
     const rows = {
-      readyLongAgo: bundle({ status: 'ready', createdAt: at(9 * day), readyAt: at((appConfig.retention.bundleDaysAfterReady + 1) * day) }),
-      readyRecently: bundle({ status: 'ready', createdAt: at(2 * day), readyAt: at(day) }),
+      readyLongAgo: bundle({ status: 'ready', createdAt: at(9 * day), expiresAt: at(day) }),
+      readyRecently: bundle({ status: 'ready', createdAt: at(2 * day), expiresAt: at(-day) }),
       idleBuilding: bundle({ status: 'building', createdAt: at(3 * day), updatedAt: at((appConfig.retention.unfinishedDays + 1) * day) }),
       busyBuilding: bundle({ status: 'building', createdAt: at(2 * day), updatedAt: at(60_000) }),
-      deletedRecently: bundle({ status: 'ready', createdAt: at(9 * day), readyAt: at(8 * day), deletedAt: at(60_000), deletedBy: creator.id }),
+      deletedRecently: bundle({ status: 'ready', createdAt: at(9 * day), expiresAt: at(day), deletedAt: at(60_000), deletedBy: creator.id }),
     };
     const ids = Object.fromEntries(Object.entries(rows).map(([name, row]) => [name, String(row.id)]));
     // buildInsertableProduct returns a config-derived Record, so the insert type needs a cast.

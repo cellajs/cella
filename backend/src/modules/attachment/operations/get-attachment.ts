@@ -13,8 +13,7 @@ export async function getAttachmentOp(ctx: ActorContext, id: string) {
   const { entity: attachment } = await getValidProduct(ctx, id, 'attachment', 'read');
 
   // withActorRef queries actors (no RLS), findProductViewCount queries counters (no RLS)
-  const attachmentResponse = await withActorRef(ctx, attachment);
-  const viewCount = await findProductViewCount(ctx, { productId: id });
+  const [attachmentResponse, viewCount] = await Promise.all([withActorRef(ctx, attachment), findProductViewCount(ctx, { productId: attachment.id })]);
 
   return { ...attachmentResponse, viewCount };
 }

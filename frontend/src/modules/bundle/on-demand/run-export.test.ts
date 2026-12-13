@@ -105,7 +105,7 @@ const definition = (entries: BundleEntry[]) => ({
   },
 });
 
-const row = (id: string, volumeCount: number, status = 'pending') => ({
+const row = (id: string, volumeCount: number, status = 'building') => ({
   id,
   entityType: 'bundle',
   tenantId: 't',

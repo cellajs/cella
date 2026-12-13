@@ -83,7 +83,12 @@ export type TenantKind = (typeof tenantKindValues)[number];
 /** A tenant cap; `0` allows none. */
 export type RestrictionCap = number | 'unlimited';
 
-type QuotaKeyOf<T extends ConfigStringArrays> = (T['entityTypes'][number] & string) | 'serviceAccount' | 'apiKey' | 'ltiConnection';
+/** An organization takes no quota: its tenant holds one. */
+type QuotaKeyOf<T extends ConfigStringArrays> =
+  | Exclude<T['entityTypes'][number] & string, 'organization'>
+  | 'serviceAccount'
+  | 'apiKey'
+  | 'ltiConnection';
 
 /** What a tenant kind takes part in; `Q` is the quota keys. */
 export interface TenantKindConfig<Q extends string = string> {

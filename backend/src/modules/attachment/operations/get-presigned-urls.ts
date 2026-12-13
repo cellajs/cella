@@ -1,11 +1,11 @@
 // review status:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import { type Access, appConfig, checkAccessPerRow, isUnpublishedDraft, type ProductEntityType, type RowToCheck, rowToCheck } from 'shared';
+import { type Access, appConfig, isUnpublishedDraft, type ProductEntityType } from 'shared';
 import { isSignableKey, variantKeyOf } from 'shared/storage-key';
-import type { ActorBinding, ActorContext, TenantDbContext } from '#/core/context';
+import type { ActorContext, TenantDbContext } from '#/core/context';
 import type { AttachmentModel } from '#/modules/attachment/attachment-db';
-import { findLiveAttachmentsIn } from '#/modules/attachment/attachment-queries';
+import { findAttachmentsByIds } from '#/modules/attachment/attachment-queries';
 import type {
   attachmentPresignedUrlSchema,
   attachmentPresignedUrlsBodySchema,
@@ -22,20 +22,6 @@ type AttachmentVariant = z.infer<typeof attachmentVariantSchema>;
 interface PresignedUrlsResult {
   results: PresignedUrlItem[];
   refusedIds: string[];
-}
-
-/**
- * The ids of the `rows` that `access` may read: the set is the final verdict.
- * A draft is readable by its uploader alone, and a bound file only when `hosts` holds its host and `access` reads it.
- */
-export function readableAttachmentIds(
-  access: Access<ActorBinding>,
-  rows: AttachmentModel[],
-  hosts: ReadonlyMap<string, RowToCheck> = new Map(),
-): Set<string> {
-  const toCheck = rows.map((row) => rowToCheck('attachment', row));
-  const results = checkAccessPerRow(access, 'read', toCheck, hosts);
-  return new Set(rows.filter((row) => results.get(row.id)?.allowed === true).map((row) => row.id));
 }
 
 /** A preview or thumbnail is an image the pipeline wrote, typed by its key's extension. */
@@ -55,13 +41,12 @@ const filenameOf = (attachment: AttachmentModel, variant: AttachmentVariant): st
 const idsOf = (items: PresignedUrlsBody['items']) => [...new Set(items.map((item) => item.attachmentId))];
 
 /**
- * Signs the requested variants of the `readable` rows; `refusedIds` never tells a missing id from a denied one.
+ * Signs the requested variants of the `rows`, each one the caller may read; `refusedIds` never tells a missing id from a denied one.
  * @param lifetime - `getSignedUrlFromKey`'s default when absent.
  */
 async function signFiles(
   rows: AttachmentModel[],
   items: PresignedUrlsBody['items'],
-  readable: Set<string>,
   lifetime?: { expiresIn: number; signingDate: Date },
 ): Promise<PresignedUrlsResult> {
   const pairs = new Map<string, { attachmentId: string; variant: AttachmentVariant }>();
@@ -78,7 +63,7 @@ async function signFiles(
       })
       .map(({ attachmentId }) => attachmentId),
   );
-  const isSignable = (id: string) => readable.has(id) && !unsignableIds.has(id);
+  const isSignable = (id: string) => rowById.has(id) && !unsignableIds.has(id);
 
   const allowedPairs = [...pairs.values()].flatMap((pair) => {
     const row = rowById.get(pair.attachmentId);
@@ -103,8 +88,8 @@ async function signFiles(
 
 /** Signs private-bucket download URLs for up to 50 attachments the caller may read. */
 export async function getPresignedUrlsOp(ctx: ActorContext, { items }: PresignedUrlsBody): Promise<PresignedUrlsResult> {
-  const { allowed, allowedIds } = await partitionByPermission(ctx, 'read', 'attachment', idsOf(items));
-  return signFiles(allowed, items, new Set(allowedIds));
+  const { allowed } = await partitionByPermission(ctx, 'read', 'attachment', idsOf(items));
+  return signFiles(allowed, items);
 }
 
 /** Whether `attachment` is the shared `row`, bound to it or listed in its `owned` embedding; a draft never is. */
@@ -140,7 +125,7 @@ export async function presignSharedFilesOp(
 ): Promise<PresignedUrlsResult | undefined> {
   const row = await readSharedRow(readCtx, entityType, access);
   if (!row || typeof row.organizationId !== 'string') return undefined;
-  const found = await findLiveAttachmentsIn(readCtx, { ids: idsOf(items), tenantId: readCtx.var.tenantId, organizationId: row.organizationId });
+  const found = await findAttachmentsByIds({ var: { ...readCtx.var, organizationId: row.organizationId } }, { ids: idsOf(items) });
   const files = found.filter(isFileOf(entityType, row));
 
   const signingDate = new Date();
@@ -148,5 +133,5 @@ export async function presignSharedFilesOp(
     typeof row.shareEndsAt === 'string' ? Math.floor((Date.parse(row.shareEndsAt) - signingDate.getTime()) / 1000) : Number.POSITIVE_INFINITY;
   const expiresIn = Math.min(shareUrlLifetimeSeconds, untilEnd);
   if (expiresIn < 1) return undefined;
-  return signFiles(files, items, new Set(files.map((file) => file.id)), { expiresIn, signingDate });
+  return signFiles(files, items, { expiresIn, signingDate });
 }

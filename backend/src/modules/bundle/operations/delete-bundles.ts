@@ -4,7 +4,6 @@ import { isSignableKey } from 'shared/storage-key';
 import type { ActorContext } from '#/core/context';
 import { deleteStoredObjects, isObjectStorageConfigured } from '#/lib/object-storage';
 import { cancelAssembly } from '#/lib/transloadit';
-import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { type BundleModel, bundlesTable } from '#/modules/bundle/bundle-db';
 import { deleteProductsOp } from '#/modules/entities/operations/delete-products';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
@@ -38,14 +37,5 @@ export async function deleteBundlesOp(ctx: ActorContext, ids: string[], stx?: Pi
   } = await deleteProductsOp(ctx, { entityType: 'bundle', table: bundlesTable, ids, stx, onDelete: async (_txCtx, deleted) => deleted });
 
   await clearBundleStorage(removed);
-  for (const { id, status, tenantId, organizationId } of removed) {
-    await recordSecurityEvent('bundle.deleted', {
-      outcome: 'success',
-      subject: { entityType: 'bundle', id },
-      tenantId,
-      organizationId,
-      details: { status },
-    });
-  }
   return { results, refusedIds };
 }

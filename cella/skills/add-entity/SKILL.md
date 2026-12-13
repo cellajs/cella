@@ -89,17 +89,19 @@ and the renderers.
   `.max()`. `pnpm test:registry` fails an entity type without its contract.
 - `operations/`, one file per operation:
   - **Create** (`create-attachments.ts`): normalize the items with `await <name>Contract.normalizeCreateItems(ctx, items)`.
-    `findReplayedRows(ctx, <name>sTable, ids)` runs first, and only the items it did not return go on:
-    per item `requireBlockFields` and `resolveRowHome(placeCtx, '<name>', item, values)`, which runs the create
+    `splitReplayedItems(ctx, <name>sTable, items)` runs first, and only its `fresh` items go on:
+    per item `resolveRowHome(txCtx, '<name>', item, values)`, which runs the create
     check on the row as placed (its `columns` join `values`), all inside the `tenantWrite` of
-    the insert. The insert runs through `insertWithinTenantQuota(txCtx, '<name>', insert)`, which checks
+    the insert; a create item that holds a block field calls `requireBlockFields` on it first. The insert runs
+    through `insertWithinTenantQuota(txCtx, '<name>', insert)`, which checks
     the tenant quota under a lock, and shares that transaction with `dispatchMutation(txCtx, '<name>.created', { after })`.
-    The answer holds the rows and `refusedIds`, and is 201 only when this request inserted a row.
+    `answerCreate` gives the rows and `refusedIds` to answer with, and `created`: the answer is 201 only when this
+    request inserted a row.
   - **Update**: `getValidProduct(txCtx, id, '<name>', 'update', { forUpdate: true })` inside the write
     transaction, so the merge starts from a locked row; `requireBlockFields` on the ops. The `/{<name>Id}` routes
-    take an `ETag` and `If-Match` from `createXRoute` and the read checks it, so the update query adds
-    `preconditionWhere(ctx, <name>sTable)` to its WHERE and the operation answers a row it did not write with
-    `requireNoWriteBetween`, as attachment's do. When `resolveUpdateOps` accepts no field, the operation calls
+    take an `ETag` and `If-Match` from `createXRoute` and that read checks it: the lock holds the row until the
+    write commits. The update query takes no version condition, and a read for a write action without the
+    lock is refused once a request names an entity tag. When `resolveUpdateOps` accepts no field, the operation calls
     `requirePreconditionsChecked` and returns the locked row as it is, with no update, no stamps and no
     `dispatchMutation`. Everything after the read is a row writer (`writeAttachmentUpdate`, a `RowWriter`),
     which returns null for that case and refuses a row it may not write with the 403 that `getValidChannel`
@@ -236,39 +238,63 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
 
 - `<name>-db.ts`: `...channelColumns('<name>')`, then `organizationId: uuid().notNull()` and a
   non-null `uuid()` id column for each channel between it and the organization, with no `.references()`.
-  The generated `path` column reads these. Indexes on name, `createdAt`, `createdBy` and `updatedBy` as
-  `organization-db.ts` has them, plus `tenantId`; `...channelRelationConstraints('<name>s', table, '<name>')`
+  The generated `path` column reads these. Indexes on `createdBy` and `updatedBy` as
+  `organization-db.ts` has them, plus `organizationId`; `...channelRelationConstraints('<name>s', table, '<name>')`
   (an index and a composite tenant key per ancestor column, cascading with it);
   `unique('<name>s_tenant_id_unique').on(table.tenantId, table.id)` (the target of the composite tenant keys
   of the tables below it and the membership tables), `...channelSlugConstraints('<name>s', table)` (the slug's
   unique key inside the tenant, which migrating refuses a channel table without) and `organizationForeignKey(table)`.
 - A lazy getter in `backend/src/db/channel-tables.app.ts`.
-- `<name>-schema.ts`: `evolutionContract.channel('<name>', { createItem, updateBody })`. App counts
+- `<name>-schema.ts`: plain body schemas, as `organization-schema.ts` has them: the create items
+  (`z.object({ … }).array().min(1).max(…)` with `noDuplicateSlugsRefine`) and the update body
+  (`z.object({ … }).partial()`), which `createXRoute` refuses at load when it names the id column of a
+  channel above it. The list query is `channelListQuerySchema.extend({ ...nestedChannelListShape, … })`. App counts
   on its `included.counts` go in `appChannelCountFields` in `backend/src/schemas/schemas.app.ts`; the
   operation that reads the channel fills them. Its `toolsConfig` is `channelToolsConfigSchema('<name>')`
-  and its `included` is `channelIncludedSchema('<name>')`, whose `inheritedToolsConfig` every operation
-  that answers with the channel fills from `getInheritedToolsConfigs`, a list for all its rows at once.
-- Routes (`organization-routes.ts`): create at `/~batch-create` with `[userGuard, tenantGuard, orgGuard]`
-  and `insertEntityLock` before the limiter; read and update (`patch`) at `/{<name>Id}` with
+  and its `included` is `channelIncludedSchema('<name>')`.
+- Routes (`organization-routes.ts`): create at `/~batch-create` with `[userGuard, tenantGuard, orgGuard]`;
+  read and update (`patch`) at `/{<name>Id}` with
   `[actorGuard, tenantGuard, orgGuard]` and `xScope: '<name>:read'` or `'<name>:write'`, all mounted at
   `/tenants/:tenantId/organizations/:organizationId/<name>s`; the user's list across organizations at `/`
-  with `[userGuard]`, mounted at the wildcard parents `/tenants/-/organizations/-/<name>s`, where another user's list
-  (`memberUserId`) keeps to the organizations in which the caller sees them, as `getOrganizationsOp` does.
-  The update query adds `preconditionWhere` and its operation `requireNoWriteBetween`. When no sent value differs
-  from the locked row (`filterNoOpFields`), the operation calls `requirePreconditionsChecked` and returns that row,
-  as `updateOrganization` does. A written update dispatches `<name>.updated` in its transaction, and a delete
-  `<name>.deleted`, as the organization's do.
-- **Create** (`create-organizations.ts`): check the
-  slugs with `freeSlugs(ctx, slugs, { entityType: '<name>', tenantId })` and reject a taken one as
-  `slug_exists` (where the server picks the slug, `generateUniqueSlugs(ctx, names, { entityType: '<name>', tenantId })`);
-  apply the quota; for a parent below the organization, read it and refuse one from another organization;
-  `requireCanCreate(ctx, rowToCheckFrom('<name>', { organizationId, <parent>Id }))` (the organization
-  skips it). One `tenantWrite` inserts the rows and the creator's membership with `insertMemberships`
-  (role `hierarchy.getMostPrivilegedRole('<name>')`), then dispatches `<name>.created`: a handler that
+  with `[userGuard]`, mounted at the wildcard parents `/tenants/-/organizations/-/<name>s`. A route behind
+  `orgGuard` lists no `errors(404)`: the guard answers it, and `createXRoute` refuses the repeat at load.
+- **One row** (`to-organization-response.ts`): every operation that answers with one channel calls
+  `toChannelResponse(ctx, '<name>', row, binding, include)`, which fills its writers, the counts the caller
+  may read, the caller's membership and `inheritedToolsConfig`; a module with counts of its own merges them in.
+- **List** (`get-organizations.ts`, `findListedOrganizations`): `resolveChannelListFilters(ctx, '<name>', input)`
+  decides which rows the list narrows to (the caller's memberships, another user's with `memberUserId` in the
+  organizations where the caller sees them, every readable row of one organization with `scope=organization`) and
+  refuses the filters that do not fit, among them `scope=organization` without `organizationId`: pass the list's
+  `organizationId` in `input`; `channelListQuery(ctx, '<name>', filters)` gives the row filter, the exact total and the sort
+  columns, to which the module adds its own; `readChannelListIncluded(ctx, '<name>', rows, include)` gives each
+  row's `included`.
+- **Create** (`create-organizations.ts`, which needs none of the checks a channel below it runs), in this order:
+  read the parents in one query with `resolveEntities` and refuse one from another organization;
+  `requireCanCreate(ctx, rowToCheckFrom('<name>', { organizationId, <parent>Id }))` before any slug is read: a caller who may not
+  create learns nothing of the slugs; `keepItemsWithFreeSlug(ctx, '<name>', items)`, which refuses a taken slug as
+  `slug_exists` (where the server picks the slug, `generateUniqueSlugs(ctx, names, { entityType: '<name>', tenantId })`).
+  Then one `tenantWrite` inserts the rows through `insertWithinTenantQuota(txCtx, '<name>', insert)`, which
+  counts the tenant quota under a lock, inserts the creator's membership with `insertMemberships`
+  (role `hierarchy.getMostPrivilegedRole('<name>')`), and dispatches `<name>.created` after both: a handler that
   writes product rows needs the tenant transaction, whose tenant policy hides every row and refuses every
   write outside one. Then `invalidateCache.user(user.id)`. A channel that
   declares `drafts` accepts `draft` and creates with `publishedAt: null`, as the organization does
-  ([Drafts](../../docs/PERMISSIONS.md#drafts)).
+  ([Drafts](../../docs/PERMISSIONS.md#drafts)); a channel created under a draft parent is a draft too, and the
+  parent's publish publishes it in the same transaction.
+- **Update** (`update-organization.ts`): `getValidChannel(txCtx, id, '<name>', 'update', { forUpdate: true })`
+  inside the operation's `tenantWrite`. The `If-Match` check, `filterNoOpFields` and the `before` of
+  `<name>.updated` all read that row, and the lock holds it until the write commits: a read for a write action
+  without it is refused once a request names an entity tag. A new slug goes through
+  `requireSlugFree(txCtx, row, slug)`. When no sent value differs from the locked row, the operation calls
+  `requirePreconditionsChecked` and returns that row. A query of the module's own that writes or looks up by
+  id narrows to the request with `requestOrganizationWhere(ctx, <name>sTable)`.
+- **Delete**: the handler calls `deleteChannelsOp(ctx, '<name>', ids)`, which splits the ids by permission
+  and then, in one `tenantWrite`, deletes inside the request's organization and dispatches `<name>.deleted`. The
+  organization's own delete marks its tenant and is no example.
+- Every write of a channel row dispatches in its transaction: `<name>.updated` for an update, a publish and an
+  archive (`archiveChannelOp`), `<name>.deleted` for a delete.
+- Mocks (`organization-mocks.ts`): the response mock takes its membership from `mockMembershipOf(key, row)`,
+  which reads the channel type, tenant and ancestor ids off the mocked row.
 - The policy case needs elevation and self lines ([Permissions](../../docs/PERMISSIONS.md#the-policy-consulted)).
 
 ### Frontend

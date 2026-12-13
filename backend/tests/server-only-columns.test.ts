@@ -202,7 +202,7 @@ describe('Server-only columns in responses', async () => {
           body: {
             id: created.bundleId,
             name: 'Export',
-            channel: { entityType: 'organization', id: tenant.organization.id, name: 'Organization' },
+            channel: { entityType: 'organization', id: tenant.organization.id },
             volumeCount: 1,
             fileCount: 1,
             totalBytes: 1000,

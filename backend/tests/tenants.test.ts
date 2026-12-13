@@ -50,7 +50,7 @@ describe('tenant responses with stored restrictions that lack a field', async ()
 
   it('updates a tenant and answers with the default for a missing restriction', async () => {
     const { tenant, headers } = await staleTenant();
-    const quotas = { ...defaultRestrictions().quotas, organization: 7 };
+    const quotas = { ...defaultRestrictions().quotas, attachment: 7 };
 
     const restated = await call(updateTenant, { path: { tenantId: tenant.id }, body: { status: 'active' }, headers });
     const requoted = await call(updateTenant, { path: { tenantId: tenant.id }, body: { restrictions: { quotas } }, headers });
@@ -165,8 +165,8 @@ describe('self-service tenants per user', async () => {
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
     const createdByUser = () => db.select({ id: tenantsTable.id }).from(tenantsTable).where(eq(tenantsTable.createdBy, user.id));
     const createOrganization = async (tenantId: string) => {
-      const body = [{ id: `temp-${generateId()}`, name: 'Capped', slug: `capped-${nanoid(8)}` }];
-      expect((await call(batchCreateOrganizations, { path: { tenantId }, body, headers })).response.status).toBe(201);
+      const organization = { id: `temp-${generateId()}`, name: 'Capped', slug: `capped-${nanoid(8)}` };
+      expect((await call(batchCreateOrganizations, { path: { tenantId }, body: [organization], headers })).response.status).toBe(201);
     };
 
     // A parallel burst takes the count one request at a time: the first creates a tenant, the rest reuse it.

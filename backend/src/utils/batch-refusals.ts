@@ -32,7 +32,10 @@ export const filterWithRefusal = <T extends { id: string }>(
   return { items: passed, refusalState: refuseMany(refusalState, refusedIds, reason) };
 };
 
-/** Takes the first `restriction` items and refuses the rest; a restriction below zero takes none. */
+/**
+ * Takes the first `restriction` items and refuses the rest; a restriction below zero takes none.
+ * @public
+ */
 export const takeWithRestriction = <T extends { id: string }>(
   items: T[],
   restriction: number,

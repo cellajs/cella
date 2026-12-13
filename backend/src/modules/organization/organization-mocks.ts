@@ -13,7 +13,7 @@ import {
   mockUuid,
   withFakerSeed,
 } from '#/mocks';
-import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
+import { mockMembershipOf } from '#/modules/memberships/memberships-mocks';
 import type { InsertOrganizationModel } from '#/modules/organization/organization-db';
 import { mockActorRefs } from '#/schemas/entity-base-mocks';
 
@@ -60,17 +60,10 @@ export const mockOrganizationResponse = (key = 'organization:default') =>
 
     const base = generateOrganizationBase(organizationId, tenantId, faker.company.name(), createdAt);
 
-    const membership = mockMembershipBase(`${key}:membership`, {
-      channelType: 'organization',
-      channelId: organizationId,
-      channelIds: { organizationId },
-      tenantId,
-    });
-
     return {
       ...base,
       ...mockActorRefs(base, key),
-      included: { membership, counts: generateMockChannelCounts('organization', `${key}:counts`) },
+      included: { membership: mockMembershipOf(`${key}:membership`, base), counts: generateMockChannelCounts('organization', `${key}:counts`) },
     };
   });
 export const mockOrganizationPublishResponse = () => ({ organization: mockOrganizationResponse(), invitationCount: 12 });
@@ -83,4 +76,5 @@ export const mockUpdateOrganizationBody = () => {
 
 export const mockOrganizationsPageResponse = (count = 2) => mockListPage(mockOrganizationResponse, count);
 
-export const mockBatchOrganizationsResponse = (count = 2) => mockBatchResponse(mockOrganizationResponse, count);
+/** One organization: a tenant holds no more. */
+export const mockBatchOrganizationsResponse = () => mockBatchResponse(mockOrganizationResponse, 1);

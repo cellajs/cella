@@ -1,26 +1,23 @@
 // review status:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import { and, count, eq, exists, inArray, isNull, ne, notExists, notInArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, notExists, notInArray } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { hierarchy } from 'shared';
-import type { ActorContext, DbContext, TenantDbContext, UserContext } from '#/core/context';
-import { preconditionWhere } from '#/core/preconditions';
-import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
+import type { DbContext, TenantDbContext, UserContext } from '#/core/context';
+import type { ActorId } from '#/db/utils/ids';
+import { resolveListTotal } from '#/db/utils/list-total';
 import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
-import { writeTransaction } from '#/db/write-transaction';
+import { loadCachedOrganization } from '#/middlewares/guard/org-cache';
+import { type ChannelListFilters, channelListQuery } from '#/modules/entities/channel-list-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
-import { undeletedTenantWhere } from '#/modules/memberships/memberships-queries';
-import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import { type InsertOrganizationModel, organizationsTable } from '#/modules/organization/organization-db';
 import type { organizationListQuerySchema } from '#/modules/organization/organization-schema';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
-import { readableChannelsWhere } from '#/permissions/readable-rows';
 import { getIsoDate } from '#/utils/iso-date';
 import type { PageWindow } from '#/utils/list-page';
 import { getOrderColumns } from '#/utils/order-column';
-import { searchFilter } from '#/utils/sql';
 
 /** The organization a tenant holds (organizations.tenant_id is unique); undefined before it is created. */
 export const findOrganizationByTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }) => {
@@ -34,11 +31,19 @@ export const findOrganizationById = async (ctx: DbContext, { id }: { id: string 
   return rows.at(0);
 };
 
-/** How many organizations a tenant holds: 0 or 1, since `organizations.tenant_id` is unique. */
-export const countOrganizationsByTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }) => {
-  const [result] = await ctx.var.db.select({ count: count() }).from(organizationsTable).where(eq(organizationsTable.tenantId, tenantId));
-  return result.count;
-};
+/**
+ * The tenant's organization by id, from the guard's cache or the database; undefined when the tenant holds none by that id.
+ * The id reaches the query as sent: one that is no uuid answers 400, as on every other path.
+ * @param organizationId - Lowercase, like the stored id.
+ */
+export const loadOrganization = (ctx: DbContext, { tenantId, organizationId }: { tenantId: string; organizationId: string }) =>
+  loadCachedOrganization(tenantId, organizationId, async () => {
+    const rows = await ctx.var.db
+      .select()
+      .from(organizationsTable)
+      .where(and(eq(organizationsTable.id, organizationId), eq(organizationsTable.tenantId, tenantId)));
+    return rows.at(0);
+  });
 
 /**
  * The organizations whose every admin is among `userIds`, one row per such admin: deleting those users would leave
@@ -82,83 +87,40 @@ export const findOrganizationsLeftWithoutAdmin = async (ctx: DbContext, { userId
     );
 };
 
-/** Inserts organization rows and returns them as stored. */
-export const insertOrganizations = async (ctx: DbContext, { orgs }: { orgs: InsertOrganizationModel[] }) =>
-  writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(organizationsTable).values(orgs).returning());
+/** Inserts the tenant's organization and returns it as stored. */
+export const insertOrganization = async (ctx: DbContext, organization: InsertOrganizationModel) => {
+  const [inserted] = await ctx.var.db.insert(organizationsTable).values(organization).returning();
+  return inserted;
+};
 
-/** Writes `values` in the request's tenant; undefined when no row matches the id and the request's preconditions. */
-export const updateOrganization = async (ctx: ActorContext, { id, values }: { id: string; values: Partial<InsertOrganizationModel> }) => {
+/** Writes `values` on the tenant's organization, which the write holds locked; undefined when the id names no row. */
+export const updateOrganization = async (ctx: TenantDbContext, { id, values }: { id: string; values: Partial<InsertOrganizationModel> }) => {
   const { db, tenantId } = ctx.var;
   const rows = await db
     .update(organizationsTable)
     .set(values)
-    .where(and(eq(organizationsTable.id, id), eq(organizationsTable.tenantId, tenantId), preconditionWhere(ctx, organizationsTable)))
+    .where(and(eq(organizationsTable.id, id), eq(organizationsTable.tenantId, tenantId)))
     .returning();
   return rows.at(0);
 };
 
-/** Undefined when the organization is no draft, another call published it first, or the preconditions fail. */
-export const publishOrganization = async (ctx: UserContext & TenantDbContext, { id }: { id: string }) => {
-  const { db, tenantId, user } = ctx.var;
+/** Stamps a draft organization published as `actorId`; undefined when the id names no row. */
+export const publishOrganization = (ctx: TenantDbContext, { id, actorId }: { id: string; actorId: ActorId }) => {
   const at = getIsoDate();
-  const rows = await db
-    .update(organizationsTable)
-    .set({ publishedAt: at, ...updateStamps(user.id, at) })
-    .where(
-      and(
-        eq(organizationsTable.id, id),
-        eq(organizationsTable.tenantId, tenantId),
-        isNull(organizationsTable.publishedAt),
-        preconditionWhere(ctx, organizationsTable),
-      ),
-    )
-    .returning();
-  return rows.at(0);
+  return updateOrganization(ctx, { id, values: { publishedAt: at, ...updateStamps(actorId, at) } });
 };
 
-interface FindListedOrganizationsOpts extends Pick<z.infer<typeof organizationListQuerySchema>['orderBy'], 'sort' | 'order'> {
-  /** Keeps the organizations this user holds a membership in. */
-  memberUserId?: string;
-  /** Keeps only these organizations. */
-  organizationIds?: string[];
-  /** The user whose menu order `displayOrder` sorts by. */
-  menuUserId: string;
-  q?: string;
-}
+type ListedOrganizationsOpts = ChannelListFilters & Pick<z.infer<typeof organizationListQuerySchema>['orderBy'], 'sort' | 'order'>;
 
-/** A page of the live organizations the caller reads, in the list's order, and their total. */
-export const findListedOrganizations = async (ctx: UserContext, opts: FindListedOrganizationsOpts, page: PageWindow) => {
-  const { memberUserId, organizationIds, menuUserId, q, sort, order } = opts;
-  const { db } = ctx.var;
-  const entityType = 'organization';
-
-  const membershipOf = (userId: string) =>
-    and(eq(membershipsTable.channelType, entityType), eq(membershipsTable.channelId, organizationsTable.id), eq(membershipsTable.userId, userId));
-
-  const where = and(
-    readableChannelsWhere(ctx, organizationsTable),
-    eq(organizationsTable.archived, false),
-    undeletedTenantWhere(organizationsTable.tenantId),
-    searchFilter([organizationsTable.name], q),
-    organizationIds ? inArray(organizationsTable.id, organizationIds) : undefined,
-    memberUserId ? exists(db.select({ id: membershipsTable.id }).from(membershipsTable).where(membershipOf(memberUserId))) : undefined,
-  );
-
-  const menuOrder = db.select({ displayOrder: membershipsTable.displayOrder }).from(membershipsTable).where(membershipOf(menuUserId));
-  const orderBy = getOrderColumns({
-    sort,
-    order,
-    columns: { id: organizationsTable.id, name: organizationsTable.name, createdAt: organizationsTable.createdAt, displayOrder: sql`(${menuOrder})` },
-    tieBreaker: organizationsTable.id,
-  });
-
-  const itemsQuery = db
+/** A page of the live organizations the caller reads among `filters`, in the list's order, and their total. */
+export const findListedOrganizations = async (ctx: UserContext, { sort, order, ...filters }: ListedOrganizationsOpts, page: PageWindow) => {
+  const { where, sortColumns, total } = channelListQuery(ctx, 'organization', filters);
+  const itemsQuery = ctx.var.db
     .select(servedColumns(organizationsTable))
     .from(organizationsTable)
     .where(where)
-    .orderBy(...orderBy)
+    .orderBy(...getOrderColumns({ sort, order, columns: sortColumns, tieBreaker: organizationsTable.id }))
     .limit(page.limit)
     .offset(page.offset);
-  const { items, total } = await resolveListTotal(itemsQuery, exactTotal(db.select({ total: count() }).from(organizationsTable).where(where)));
-  return { items: items.map(withOrganizationDefaults), total };
+  return resolveListTotal(itemsQuery, total);
 };

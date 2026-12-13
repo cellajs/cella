@@ -2,8 +2,6 @@
 
 import { createHash } from 'node:crypto';
 import { type RouteConfig, z } from '@hono/zod-openapi';
-import { type SQL, sql } from 'drizzle-orm';
-import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { MiddlewareHandler } from 'hono';
 import { appConfig, type ChannelEntityType, hierarchy, type ProductEntityType } from 'shared';
 import type { Env } from '#/core/context';
@@ -12,7 +10,6 @@ import type { XMiddlewareHandler } from '#/core/openapi-extensions';
 import { checksAuthoringRules } from '#/core/openapi-validation';
 import { xMiddleware } from '#/core/x-middleware';
 import { maxLength } from '#/db/utils/constraints';
-import { getEntityTable } from '#/tables';
 import { log } from '#/utils/logger';
 
 type SingleEntityType = ChannelEntityType | ProductEntityType;
@@ -27,9 +24,10 @@ export type WritePreconditions = {
   ifMatch?: TagList;
   ifNoneMatch?: TagList;
   evaluated: boolean;
-  /** The row version a listed tag was compared with: `preconditionWhere` writes that row only at this version. */
-  pinned?: { id: string; updatedAt: string | null };
 };
+
+/** The authorizing read: the action it asked for, and whether it holds the row lock (`forUpdate` in the write's transaction). */
+export type PreconditionRead = { action: string; locked: boolean };
 
 export type PreconditionContext = { var: Pick<Env['Variables'], 'preconditions'> };
 
@@ -74,46 +72,26 @@ const preconditionFailed = (entityType: SingleEntityType) => new AppError(412, '
 
 /**
  * Evaluates a write's preconditions once, in its authorizing read after the 404 and 403 checks (RFC 9110).
+ * Under the row lock no other write commits between the comparison and the write. A read that asks for `read`
+ * alone compares at that moment.
  * @throws AppError 412 `precondition_failed` when the row's tag fails `If-Match` or matches `If-None-Match`.
+ * @throws When a listed tag meets a read for a write action that holds no row lock.
  */
-export const requirePreconditions = (ctx: PreconditionContext, entityType: string, row: { id: string; updatedAt: string | null }) => {
+export const requirePreconditions = (
+  ctx: PreconditionContext,
+  entityType: string,
+  row: { id: string; updatedAt: string | null },
+  { action, locked }: PreconditionRead,
+) => {
   const conditions = ctx.var.preconditions;
   if (!conditions || conditions.evaluated || conditions.entityType !== entityType || conditions.id !== row.id) return;
+  const { ifMatch, ifNoneMatch } = conditions;
+  if (action !== 'read' && !locked && (Array.isArray(ifMatch) || Array.isArray(ifNoneMatch))) {
+    throw new Error(`Preconditions refused: the ${action} of one ${entityType} reads its row forUpdate in the write's transaction`);
+  }
   conditions.evaluated = true;
   const tag = entityTag(entityType, row.id, row.updatedAt);
-  const { ifMatch, ifNoneMatch } = conditions;
   if ((ifMatch && !strongMatch(ifMatch, tag)) || (ifNoneMatch && weakMatch(ifNoneMatch, tag))) throw preconditionFailed(conditions.entityType);
-  if (Array.isArray(ifMatch) || Array.isArray(ifNoneMatch)) conditions.pinned = { id: row.id, updatedAt: row.updatedAt };
-};
-
-/** Preconditions no read compared refuse the write, except `If-Match: *` alone, which any row meets. */
-const leftUnchecked = ({ evaluated, ifMatch, ifNoneMatch }: WritePreconditions) =>
-  !evaluated && (Array.isArray(ifMatch) || ifNoneMatch !== undefined);
-
-/**
- * Limits a single-entity write to the row version its preconditions were compared with, to the millisecond.
- * @returns `false` for preconditions no read compared, undefined without preconditions or for another entity's table.
- */
-export const preconditionWhere = (ctx: PreconditionContext, table: { id: PgColumn; updatedAt: PgColumn }): SQL | undefined => {
-  const conditions = ctx.var.preconditions;
-  if (!conditions || getEntityTable(conditions.entityType) !== table) return undefined;
-  const { pinned } = conditions;
-  if (pinned) {
-    return sql`(${table.id} <> ${pinned.id} OR date_trunc('milliseconds', ${table.updatedAt}) IS NOT DISTINCT FROM ${pinned.updatedAt}::timestamptz)`;
-  }
-  return leftUnchecked(conditions) ? sql`false` : undefined;
-};
-
-/**
- * For a single-entity write of row `id` that matched no row; the operation answers any other cause of the miss.
- * @throws AppError 412 `precondition_failed` when another write came between the precondition check and this one.
- * @throws AppError 412 `precondition_failed` when no read compared the preconditions.
- */
-export const requireNoWriteBetween = (ctx: PreconditionContext, entityType: SingleEntityType, id: string) => {
-  const conditions = ctx.var.preconditions;
-  if (!conditions || conditions.entityType !== entityType) return;
-  const target = conditions.pinned?.id ?? conditions.id;
-  if (target === id.toLowerCase() && (conditions.pinned || leftUnchecked(conditions))) throw preconditionFailed(entityType);
 };
 
 /**
@@ -122,7 +100,9 @@ export const requireNoWriteBetween = (ctx: PreconditionContext, entityType: Sing
  */
 export const requirePreconditionsChecked = (ctx: PreconditionContext, entityType: SingleEntityType) => {
   const conditions = ctx.var.preconditions;
-  if (conditions?.entityType === entityType && leftUnchecked(conditions)) throw preconditionFailed(entityType);
+  if (!conditions || conditions.entityType !== entityType || conditions.evaluated) return;
+  // `If-Match: *` alone is met by any row.
+  if (Array.isArray(conditions.ifMatch) || conditions.ifNoneMatch !== undefined) throw preconditionFailed(entityType);
 };
 
 const entityTypeOfIdParam = new Map<string, SingleEntityType>(

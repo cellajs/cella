@@ -11,6 +11,7 @@ vi.mock('#/modules/attachment/helpers/signed-url', () => ({ getSignedUrlFromKey:
 
 const { getPresignedUrlsOp } = await import('./get-presigned-urls');
 
+// A test mock: the op hands the context only to the mocked `partitionByPermission`.
 const ctx = { var: { memberships: [] } } as unknown as ActorContext;
 
 // Keys lie under the organization's upload prefix in the app's private bucket, like real uploads.
@@ -36,7 +37,7 @@ const attachmentB = {
 };
 
 const allow = (rows: { id: string }[]) => {
-  partitionByPermission.mockResolvedValue({ allowed: rows, allowedIds: rows.map((row) => row.id) });
+  partitionByPermission.mockResolvedValue({ allowed: rows });
 };
 
 beforeEach(() => {
@@ -45,28 +46,6 @@ beforeEach(() => {
 });
 
 describe('getPresignedUrlsOp: fail-closed batch signing', () => {
-  it('reads each id once, signs each allowed pair, and dedupes repeated pairs', async () => {
-    allow([attachmentA, attachmentB]);
-
-    const res = await getPresignedUrlsOp(ctx, {
-      items: [
-        { attachmentId: 'att-a', variant: 'preview' },
-        { attachmentId: 'att-b', variant: 'original' },
-        { attachmentId: 'att-a', variant: 'preview' },
-      ],
-    });
-
-    expect(partitionByPermission).toHaveBeenCalledWith(ctx, 'read', 'attachment', ['att-a', 'att-b']);
-    expect(getSignedUrlFromKey).toHaveBeenCalledTimes(2);
-    expect(res).toEqual({
-      results: [
-        { attachmentId: 'att-a', variant: 'preview', url: `https://signed.example/${attachmentA.keys.preview}` },
-        { attachmentId: 'att-b', variant: 'original', url: `https://signed.example/${attachmentB.keys.original}` },
-      ],
-      refusedIds: [],
-    });
-  });
-
   it('falls back to the original key when the requested variant is missing', async () => {
     allow([attachmentA]);
 
@@ -79,35 +58,6 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
       filename: attachmentA.filename,
     });
     expect(res.results[0]?.variant).toBe('converted');
-  });
-
-  it('puts unresolved ids in refusedIds and never signs them', async () => {
-    allow([attachmentA]);
-
-    const res = await getPresignedUrlsOp(ctx, {
-      items: [
-        { attachmentId: 'att-a', variant: 'original' },
-        { attachmentId: 'att-missing', variant: 'original' },
-      ],
-    });
-
-    expect(getSignedUrlFromKey).toHaveBeenCalledTimes(1);
-    expect(res.refusedIds).toEqual(['att-missing']);
-  });
-
-  it('puts denied ids in refusedIds, indistinguishable from missing ones', async () => {
-    allow([attachmentA]);
-
-    const res = await getPresignedUrlsOp(ctx, {
-      items: [
-        { attachmentId: 'att-a', variant: 'original' },
-        { attachmentId: 'att-b', variant: 'original' },
-        { attachmentId: 'att-missing', variant: 'original' },
-      ],
-    });
-
-    expect(getSignedUrlFromKey).toHaveBeenCalledTimes(1);
-    expect(res.refusedIds).toEqual(['att-b', 'att-missing']);
   });
 
   it('refuses a whole id when a requested variant names storage outside its organization, never signing it', async () => {
@@ -127,14 +77,5 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
     expect(getSignedUrlFromKey).toHaveBeenCalledTimes(1);
     expect(res.results.map((item) => item.attachmentId)).toEqual(['att-a']);
     expect(res.refusedIds).toEqual(['att-b', 'att-c']);
-  });
-
-  it('succeeds with empty data when every item is refused', async () => {
-    allow([]);
-
-    const res = await getPresignedUrlsOp(ctx, { items: [{ attachmentId: 'att-missing', variant: 'original' }] });
-
-    expect(res).toEqual({ results: [], refusedIds: ['att-missing'] });
-    expect(getSignedUrlFromKey).not.toHaveBeenCalled();
   });
 });

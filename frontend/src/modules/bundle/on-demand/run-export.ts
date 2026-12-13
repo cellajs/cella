@@ -117,13 +117,13 @@ async function handOver(
   signal: AbortSignal,
   onProgress: (progress: ExportProgress) => void,
 ): Promise<ExportOutcome> {
-  const { tenantId, organizationId, entityType, id, name } = definition.scope;
+  const { tenantId, organizationId, entityType, id } = definition.scope;
   const context = { tenantId, organizationId };
   const bundleId = generateId();
   const body = {
     id: bundleId,
     name: definition.name,
-    channel: { entityType, id, name },
+    channel: { entityType, id },
     volumeCount: volumes.length,
     fileCount: volumes.reduce((sum, { fileEntries }) => sum + fileEntries.length, 0),
     totalBytes: volumes.reduce((sum, { bytes }) => sum + bytes, 0),

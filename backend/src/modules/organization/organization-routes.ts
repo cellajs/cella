@@ -2,7 +2,6 @@
 
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { actorGuard, tenantGuard, userGuard } from '#/middlewares/guard';
-import { insertEntityLock } from '#/middlewares/insert-entity-lock';
 import { bulkPointsLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
   mockBatchOrganizationsResponse,
@@ -33,11 +32,15 @@ export const organizationRoutes = createXRoutes(['organizations', 'cella', 'chan
     method: 'post',
     path: '/~batch-create',
     xGuard: [userGuard, tenantGuard],
-    xRateLimiter: [insertEntityLock, bulkPointsLimiter],
-    summary: 'Create organizations',
-    description: 'Creates one or more new organizations within a tenant.',
+    xRateLimiter: [bulkPointsLimiter],
+    summary: 'Create organization',
+    description: 'Creates the organization of a tenant, which holds one: the body takes one item.',
     request: { params: tenantOnlyParamSchema, body: jsonBody(organizationCreateBodySchema) },
-    responses: { 201: json('Organizations were created', batchResponseSchema(organizationWithMembershipSchema), mockBatchOrganizationsResponse()) },
+    responses: {
+      201: json('Organization was created', batchResponseSchema(organizationWithMembershipSchema), mockBatchOrganizationsResponse()),
+      // Two creates of one tenant at once: the unique index on `organizations.tenant_id` refuses the second.
+      ...errors(409),
+    },
   }),
   listOrganizations: xRoute({
     method: 'get',
@@ -70,7 +73,7 @@ export const organizationRoutes = createXRoutes(['organizations', 'cella', 'chan
     summary: 'Update organization',
     description: 'Updates an organization within a tenant.',
     request: { params: tenantOrgParamSchema, body: jsonBody(organizationUpdateBodySchema, mockUpdateOrganizationBody()) },
-    responses: { 200: json('Organization was updated', organizationSchema), ...errors(404, 409) },
+    responses: { 200: json('Organization was updated', organizationSchema), ...errors(404) },
   }),
   publishOrganization: xRoute({
     method: 'post',

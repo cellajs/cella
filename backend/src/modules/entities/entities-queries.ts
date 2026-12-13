@@ -1,19 +1,34 @@
 // review status:unreviewed
 
-import { type AnyColumn, and, count, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
+import { type AnyColumn, and, count, eq, getTableName, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn, PgTable } from 'drizzle-orm/pg-core';
-import { type ChannelEntityType, type EntityType, hierarchy, isProduct, type ProductEntityType, roles } from 'shared';
-import type { ActorContext, DbContext } from '#/core/context';
+import {
+  appConfig,
+  type ChannelEntityType,
+  type EntityType,
+  entityIdColumnName,
+  hierarchy,
+  isProduct,
+  type ProductEntityType,
+  readGrants,
+  readsWholeChannel,
+  roles,
+} from 'shared';
+import type { ActorContext, DbContext, OrgContext } from '#/core/context';
+import { channelTables } from '#/db/channel-tables.app';
 import { executeNamed } from '#/db/prepared';
+import { imageColumns } from '#/db/storage-columns';
 import { tenantRead } from '#/db/tenant-transaction';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
 import { jsonbIntRaw } from '#/db/utils/jsonb-counters';
+import { exactTotal, type ListTotalSource } from '#/db/utils/list-total';
 import { servedColumns } from '#/db/utils/served-columns';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { zeroChannelCounts } from '#/modules/entities/helpers/build-zero-counts';
 import { type ChannelCounts, countsReadableBy } from '#/modules/entities/helpers/channel-counts';
 import { productCountersTable } from '#/modules/entities/product-counters-db';
 import { syncStateTable } from '#/modules/entities/sync-state-db';
+import { usersTable } from '#/modules/user/user-db';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import type { ChannelRow } from '#/permissions/read-grants';
 import type { EntityModel, ResolvableTable, TableWithIdAndSlug } from '#/tables';
@@ -107,12 +122,35 @@ interface GetOrganizationPublishedCountOpts {
 }
 
 /** The organization's live `entityType` rows as its counter row counts them; drafts never count. */
-export const getOrganizationPublishedCount = async (ctx: DbContext, { organizationId, entityType }: GetOrganizationPublishedCountOpts) => {
+const getOrganizationPublishedCount = async (ctx: DbContext, { organizationId, entityType }: GetOrganizationPublishedCountOpts) => {
   const [row] = await ctx.var.db
     .select({ count: sql<number>`${sql.raw(jsonbIntRaw('"channel_counters"."counts"', `e:c:${entityType}`))}` })
     .from(channelCountersTable)
     .where(eq(channelCountersTable.channelKey, organizationId));
   return row?.count ?? 0;
+};
+
+interface ProductListTotalOpts {
+  /** The list filters nothing beyond the read grants: no search, channel or field filter. */
+  unfiltered: boolean;
+  /** The list's `count()` query, run only for an exact total. */
+  countQuery: PromiseLike<{ total: number }[]>;
+}
+
+/**
+ * A product list's total: the organization's counter for an unfiltered list whose caller reads every `entityType` row
+ * of the organization, an exact `COUNT` otherwise.
+ */
+export const productListTotal = (
+  ctx: OrgContext,
+  entityType: ProductEntityType,
+  { unfiltered, countQuery }: ProductListTotalOpts,
+): ListTotalSource => {
+  const organizationId = ctx.var.organization.id;
+  if (!unfiltered || !readsWholeChannel(readGrants(accessFrom(ctx), entityType, organizationId), { organization: organizationId })) {
+    return exactTotal(countQuery);
+  }
+  return { kind: 'counter', getTotal: () => getOrganizationPublishedCount(ctx, { organizationId, entityType }) };
 };
 
 /**
@@ -267,4 +305,39 @@ export const findRangeIds = async (ctx: DbContext, { entityType, afterSeq, readW
   }
 
   return { updatedIds, deletedIds, untilSeq };
+};
+
+interface FindNamedImageKeysOpts {
+  /** Storage keys to look for among the image URLs. */
+  keys: string[];
+  /** Whose rows can still name a key: the user's own row, or the organization's and its channels' rows. */
+  holder: { userId: string } | { organizationId: string };
+}
+
+/**
+ * The keys among `keys` that an image column of the holder's rows still names, parsed as `publicKeyOf` does.
+ * Only the holder's rows keep an upload stored: an image column takes any URL on the public CDN.
+ */
+export const findNamedImageKeys = async (ctx: DbContext, { keys, holder }: FindNamedImageKeysOpts): Promise<Set<string>> => {
+  if (keys.length === 0) return new Set();
+  const base = `${appConfig.s3.publicCDNUrl}/`;
+  const scopes =
+    'userId' in holder
+      ? [{ table: getTableName(usersTable), column: 'id', id: holder.userId }]
+      : Object.entries(channelTables).map(([type, table]) => ({
+          table: getTableName(table()),
+          column: type === 'organization' ? 'id' : entityIdColumnName('organization'),
+          id: holder.organizationId,
+        }));
+  const urls = scopes.flatMap(({ table, column, id }) =>
+    imageColumns.map(
+      (imageColumn) => sql`SELECT ${sql.identifier(imageColumn)} AS url FROM ${sql.identifier(table)} WHERE ${sql.identifier(column)} = ${id}`,
+    ),
+  );
+  const keyOfUrl = sql`ltrim(substr(image.url, ${base.length + 1}::int), '/')`;
+  const { rows } = await ctx.var.db.execute<{ key: string }>(sql`
+    SELECT DISTINCT ${keyOfUrl} AS key
+    FROM (${sql.join(urls, sql` UNION ALL `)}) AS image
+    WHERE starts_with(image.url, ${base}) AND ${keyOfUrl} IN ${keys}`);
+  return new Set(rows.map((row) => row.key));
 };

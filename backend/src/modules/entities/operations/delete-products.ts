@@ -23,25 +23,23 @@ interface TombstoneProductsInput<T extends TombstoneTable> {
   stx: DeleteStx;
 }
 
+/** Tombstones in the transaction `txCtx` holds, which reads deleted rows: RETURNING reads the rows it just tombstoned. */
+const tombstoneInOpenTransaction = async <T extends TombstoneTable>(
+  txCtx: ActorContext,
+  { entityType, table, ids, stx }: TombstoneProductsInput<T>,
+): Promise<InferSelectModel<T>[]> => {
+  const deleted = await tombstoneRows(txCtx, table, { ids, actorId: txCtx.var.actor.id, stx });
+  // `table` is the table of `entityType`, a link the generic signature cannot state.
+  await dispatchMutation(txCtx, `${entityType}.deleted`, { before: deleted as TrackedModel<ProductEntityType>[] });
+  return deleted;
+};
+
 /**
  * Soft-deletes the live rows among `ids` and dispatches `<entityType>.deleted`, in the enclosing transaction if any.
  * @returns The rows it tombstoned; an id already deleted or outside the request's organization is absent.
  */
-export const tombstoneProducts = <T extends TombstoneTable>(
-  ctx: ActorContext,
-  { entityType, table, ids, stx }: TombstoneProductsInput<T>,
-): Promise<InferSelectModel<T>[]> =>
-  // RETURNING reads rows the update just tombstoned, which the tenant policy passes only with `includeDeleted`.
-  tenantWrite(
-    ctx,
-    async (txCtx) => {
-      const deleted = await tombstoneRows(txCtx, table, { ids, actorId: ctx.var.actor.id, stx });
-      // `table` is the table of `entityType`, a link the generic signature cannot state.
-      await dispatchMutation(txCtx, `${entityType}.deleted`, { before: deleted as TrackedModel<ProductEntityType>[] });
-      return deleted;
-    },
-    { includeDeleted: true },
-  );
+export const tombstoneProducts = <T extends TombstoneTable>(ctx: ActorContext, input: TombstoneProductsInput<T>): Promise<InferSelectModel<T>[]> =>
+  tenantWrite(ctx, (txCtx) => tombstoneInOpenTransaction(txCtx, input), { includeDeleted: true });
 
 interface DeleteProductsInput<T extends TombstoneTable, R> {
   entityType: ProductEntityType;
@@ -68,7 +66,7 @@ export async function deleteProductsOp<T extends TombstoneTable, R = undefined>(
       // The split locks the rows and their bound hosts until the tombstone commits.
       const split = await splitDeleteByPermission(txCtx, table, entityType, ids, stx, { forUpdate: true });
       if (!split.allowedIds.length) return { ...split, onDeleteResult: undefined };
-      const deleted = await tombstoneProducts(txCtx, { entityType, table, ids: split.allowedIds, stx });
+      const deleted = await tombstoneInOpenTransaction(txCtx, { entityType, table, ids: split.allowedIds, stx });
       return { ...split, onDeleteResult: await onDelete?.(txCtx, deleted) };
     },
     { includeDeleted: true },

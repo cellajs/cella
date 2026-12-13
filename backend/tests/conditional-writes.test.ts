@@ -84,10 +84,10 @@ describe('Conditional writes', async () => {
     expect((await renameOrganization('zipped', tag)).response.status).toBe(200);
   });
 
-  it('refuses an organization update when a write lands between its check and its update', async () => {
+  it('refuses an organization update whose tag a write replaces while the update waits on the row', async () => {
     const tag = await readOrganizationTag();
 
-    // The other writer holds the row: the request's read and check pass, its update waits on the lock.
+    // The other writer holds the row: the request's locked read waits, then compares the tag with the row that writer left.
     const held = Promise.withResolvers<void>();
     const proceed = Promise.withResolvers<void>();
     const writer = adminDb.transaction(async (tx) => {

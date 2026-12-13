@@ -20,7 +20,6 @@ defineBackendModule({
   securityEvents: [
     { type: 'bundle.requested', kind: 'access', details: ['channelType', 'channelId', 'volumeCount', 'fileCount', 'totalBytes'] },
     { type: 'bundle.downloaded', kind: 'access', details: ['volume'] },
-    { type: 'bundle.deleted', kind: 'access', details: ['status'] },
   ],
   product: {
     entityType: 'bundle',

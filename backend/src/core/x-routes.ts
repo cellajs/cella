@@ -1,8 +1,8 @@
 // review status:unreviewed
 
-import { createRoute, type z } from '@hono/zod-openapi';
+import { createRoute, z } from '@hono/zod-openapi';
 import type { MiddlewareHandler } from 'hono';
-import { type AccessScope, accessScopes } from 'shared';
+import { type AccessScope, accessScopes, hierarchy } from 'shared';
 import type { Env, GuardContext, GuardEnv, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import {
@@ -22,6 +22,7 @@ import {
   recordDocumentedErrors,
   recordPatchBody,
   recordResponseSchemas,
+  requireNoAncestorColumns,
   undeclaredResponseMembers,
 } from '#/core/openapi-validation';
 import { preconditionHeaders, preconditionResponses, preconditionsMiddleware, preconditionTarget } from '#/core/preconditions';
@@ -225,6 +226,13 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
   const [authGuard, ...listed] = collectExtensionMiddleware(limited);
   const existing = [config.middleware ?? []].flat();
   const target = preconditionTarget(config);
+  // Checked on the route, so no channel's update body can skip it.
+  if (patchMedia && 'schema' in patchMedia && target?.representation && hierarchy.isChannel(target.entityType)) {
+    const { schema } = patchMedia;
+    if (!(schema instanceof z.ZodObject))
+      throw new Error(`[routes] ${route}: a channel's update body is a z.object, whose fields are checked at load.`);
+    requireNoAncestorColumns(target.entityType, 'update body', Object.keys(schema.shape));
+  }
   if (config.xCache?.length && (existing.length > 0 || target)) {
     const [skipped, fix] =
       existing.length > 0

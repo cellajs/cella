@@ -3,15 +3,13 @@
 import type { z } from '@hono/zod-openapi';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { requireNoWriteBetween, requirePreconditionsChecked } from '#/core/preconditions';
+import { requirePreconditionsChecked } from '#/core/preconditions';
 import { filterNoOpFields } from '#/core/stx/field-versions';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { deleteReplacedImages } from '#/modules/attachment/operations/delete-replaced-images';
-import { slugIsFree } from '#/modules/entities/operations/check-slug';
-import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
+import { deleteReplacedImages } from '#/modules/entities/operations/delete-replaced-images';
 import { toOrganizationResponse } from '#/modules/organization/operations/to-organization-response';
 import { updateOrganization } from '#/modules/organization/organization-queries';
 import type { organizationUpdateBodySchema } from '#/modules/organization/organization-schema';
@@ -23,24 +21,15 @@ import { requireBlockMediaUrls } from '#/utils/validate-block-media';
 /**
  * Updates an organization; `organizationFlags`, `setupConfig` and `toolsConfig` are merge patches (RFC 7396).
  * @throws The refusals of `getValidChannel` for `update`.
- * @throws 409 `slug_exists` when another row of the tenant holds the new slug.
  * @throws 400 `default_language_not_offered` when a sent language field leaves the default outside the languages.
  */
 export async function updateOrganizationOp(ctx: ActorContext, id: string, body: z.infer<typeof organizationUpdateBodySchema>) {
   const { organizationFlags, setupConfig, toolsConfig, ...input } = body;
-  const actorId = ctx.var.actor.id;
 
-  const { organization, membership, updatedRecord, written } = await tenantWrite(
+  const { organization, membership, updated } = await tenantWrite(
     ctx,
     async (txCtx) => {
-      // Locked: no other write may commit between the read and the update, since the patches below merge into this row.
       const { entity: organization, membership } = await getValidChannel(txCtx, id, 'organization', 'update', { forUpdate: true });
-
-      const { slug } = input;
-      if (slug && slug !== organization.slug) {
-        const isFree = await slugIsFree(txCtx, slug, { entityType: 'organization', tenantId: organization.tenantId });
-        if (!isFree) throw new AppError(409, 'slug_exists', 'warn', { entityType: 'organization', meta: { slug } });
-      }
 
       // A row already inconsistent stays saveable while neither field is sent.
       if (input.languageCodes || input.defaultLanguageCode) {
@@ -62,28 +51,22 @@ export async function updateOrganizationOp(ctx: ActorContext, id: string, body: 
       // A patch that changes no field leaves the row as stored: no stamps, no activity, the same entity tag.
       if (Object.keys(values).length === 0) {
         requirePreconditionsChecked(txCtx, 'organization');
-        return { organization, membership, updatedRecord: organization, written: false };
+        return { organization, membership, updated: undefined };
       }
 
-      const updatedRecord = await updateOrganization(txCtx, { id: organization.id, values: { ...values, ...updateStamps(actorId) } });
-      if (!updatedRecord) {
-        requireNoWriteBetween(txCtx, 'organization', organization.id);
-        throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
-      }
-      await dispatchMutation(txCtx, 'organization.updated', {
-        before: [withOrganizationDefaults(organization)],
-        after: [withOrganizationDefaults(updatedRecord)],
-      });
-      return { organization, membership, updatedRecord, written: true };
+      const updated = await updateOrganization(txCtx, { id: organization.id, values: { ...values, ...updateStamps(txCtx.var.actor.id) } });
+      if (!updated) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
+      await dispatchMutation(txCtx, 'organization.updated', { before: [organization], after: [updated] });
+      return { organization, membership, updated };
     },
     { includeDeleted: true },
   );
 
-  if (written) {
+  if (updated) {
     invalidateCache.org(organization.tenantId, organization.id);
     await deleteReplacedImages({ holder: { organizationId: organization.id, tenantId: organization.tenantId }, before: organization, after: input });
     log.info('Organization updated', { organizationId: organization.id });
   }
 
-  return toOrganizationResponse(ctx, updatedRecord, membership, { counts: true, membership: true });
+  return toOrganizationResponse(ctx, updated ?? organization, membership, { counts: true, membership: true });
 }

@@ -63,12 +63,12 @@ const setIncludeDeleted = (tx: DbOrTx, value: boolean) => tx.execute(sql`SELECT 
  * @throws When the open transaction belongs to another tenant, or is read only while the request is not.
  * @throws When `ctx.var.db` is a transaction no tenant helper opened: a second connection may hang on its locks.
  */
-const requestTransaction = async <T>(
-  ctx: ActorContext,
+const requestTransaction = async <V extends ActorContext['var'], T>(
+  ctx: { var: V },
   organizationId: string | undefined,
   includeDeleted: boolean,
   readOnly: boolean,
-  fn: (txCtx: ActorContext) => Promise<T>,
+  fn: (txCtx: { var: V }) => Promise<T>,
 ): Promise<T> => {
   const tenantId = organizationId ? admittedTenantOf(ctx, organizationId) : ctx.var.tenantId;
   // With `organizationId`, `fn` gets the tenant and organization ids the guards would set: the views read them.
@@ -119,8 +119,15 @@ type TenantReadOptions = {
   includeDeleted?: boolean;
 };
 
-/** Read-only RLS transaction; a write reads its rows, `forUpdate` too, in its own open transaction. */
-export function tenantRead<T>(ctx: ActorContext, fn: (readCtx: ActorContext) => Promise<T>, options?: TenantReadOptions): Promise<T>;
+/**
+ * Read-only RLS transaction; a write reads its rows, `forUpdate` too, in its own open transaction.
+ * `fn` gets the variables of `ctx` with the transaction as `db`.
+ */
+export function tenantRead<V extends ActorContext['var'], T>(
+  ctx: { var: V },
+  fn: (readCtx: { var: V }) => Promise<T>,
+  options?: TenantReadOptions,
+): Promise<T>;
 /** On a route without `tenantGuard`: `fn` gets the context with the tenant id of `organizationId`, and no tenant row. */
 export function tenantRead<T, C extends DbContext & { var: Pick<GuardVariables, 'actor'> }>(
   ctx: C,
@@ -136,9 +143,12 @@ export function tenantRead<T>(
   return requestTransaction(ctx, organizationId, includeDeleted, true, fn);
 }
 
-/** Read-write RLS transaction for a request: the tenant policy checks each row read or written. */
-export const tenantWrite = <T>(
-  ctx: ActorContext,
-  fn: (txCtx: ActorContext) => Promise<T>,
+/**
+ * Read-write RLS transaction for a request: the tenant policy checks each row read or written.
+ * `fn` gets the variables of `ctx` with the transaction as `db`.
+ */
+export const tenantWrite = <V extends ActorContext['var'], T>(
+  ctx: { var: V },
+  fn: (txCtx: { var: V }) => Promise<T>,
   { includeDeleted = false }: Pick<TenantReadOptions, 'includeDeleted'> = {},
 ): Promise<T> => requestTransaction(ctx, undefined, includeDeleted, false, fn);
