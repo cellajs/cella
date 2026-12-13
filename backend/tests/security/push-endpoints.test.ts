@@ -51,7 +51,7 @@ describe('Push subscription endpoints', async () => {
 
   it.each([
     ['a cloud metadata address', 'https://169.254.169.254/latest/meta-data/'],
-    ['an internal listener', 'https://localhost:4005/internal'],
+    ['an internal listener', 'https://localhost:4009/internal'],
     ['plain http to a push service', 'http://fcm.googleapis.com/fcm/send/abc'],
     ['another port on a push service', 'https://fcm.googleapis.com:8443/fcm/send/abc'],
     ['a host that starts with a push service name', 'https://fcm.googleapis.com.evil.example/fcm/send/abc'],

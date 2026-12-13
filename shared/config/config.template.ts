@@ -183,7 +183,7 @@ export const config = {
   origin: 'https://www.__project_slug__.example.com',
 
   /**
-   * This app's number on a developer's machine, 0-9 without 4. Stacks of different apps run side by side.
+   * This app's number on a developer's machine, 0 to 9. Stacks of different apps run side by side.
    * It adds its number to the frontend port and its origin, and ten times its number to every other service port and
    * to the local database ports (`shared/src/local-database.ts`). With two stacks on one number, whichever API binds
    * :4000 first answers every app's `/api` proxy.
@@ -200,8 +200,9 @@ export const config = {
    */
   services: {
     frontend: { enabled: true, port: 3000 },
-    // `internalPort`: the API's internal listener, which CDC and the Yjs relay dial.
-    backend: { enabled: true, port: 4000, internalPort: 4005, path: '/api' },
+    // `internalPort`: the API's internal listener, which CDC and the Yjs relay dial. Keep 4005 free of every service:
+    // app number 4 shifts it to 4045, a port fetch refuses.
+    backend: { enabled: true, port: 4000, internalPort: 4009, path: '/api' },
     // The port is its health endpoint.
     cdc: { enabled: true, port: 4001 },
     yjs: { enabled: false, port: 4002, path: '/yjs' },
