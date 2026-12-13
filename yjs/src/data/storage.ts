@@ -41,16 +41,18 @@ export async function seedDocument(doc: YjsDocRef, toSeed: (description: string 
  * Logs an update under `generation` only while that document row exists, and notifies the relays after the commit.
  * The insert commits before this resolves, ahead of any broadcast; concurrent appends never overwrite each other.
  * `onLogged` gets the row id before the commit: the session counts the row as relayed before its notice arrives.
+ * @param maxHeldBytes - The session's count: the append reads the document's size only once this reaches the cap.
  */
 export async function appendUpdate(
   doc: YjsDocRef,
   userId: string | null,
   payload: Uint8Array,
   generation: string,
+  maxHeldBytes: number,
   onLogged?: (id: number) => void,
 ): Promise<AppendResult> {
   const result = await asSystem(doc.tenantId, async (tx) => {
-    const appended = await appendYjsUpdate({ var: { db: tx } }, { doc, update: payload, userId, generation });
+    const appended = await appendYjsUpdate({ var: { db: tx } }, { doc, update: payload, userId, generation, maxHeldBytes });
     if (appended.status === 'appended') onLogged?.(appended.id);
     return appended;
   });

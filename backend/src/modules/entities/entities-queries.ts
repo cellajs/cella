@@ -4,6 +4,7 @@ import { type AnyColumn, and, count, eq, inArray, isNull, type SQL, sql } from '
 import type { AnyPgTable, PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { type ChannelEntityType, type EntityType, hierarchy, isProduct, type ProductEntityType, roles } from 'shared';
 import type { ActorContext, DbContext } from '#/core/context';
+import { executeNamed } from '#/db/prepared';
 import { tenantRead } from '#/db/tenant-transaction';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
 import { jsonbIntRaw } from '#/db/utils/jsonb-counters';
@@ -85,11 +86,12 @@ export const readChannelCounts = async (ctx: DbContext & AccessContext, channelT
 
 /** How many users viewed a product; 0 before the first view. */
 export const findProductViewCount = async (ctx: DbContext, { productId }: { productId: string }) => {
-  const [counters] = await ctx.var.db
+  const query = ctx.var.db
     .select({ viewCount: productCountersTable.viewCount })
     .from(productCountersTable)
     .where(eq(productCountersTable.productId, productId))
     .limit(1);
+  const [counters] = await executeNamed(query);
   return counters?.viewCount ?? 0;
 };
 
@@ -176,7 +178,7 @@ export const resolveEntity = async <T extends ChannelEntityType | ProductEntityT
     // biome-ignore lint/suspicious/noExplicitAny: Drizzle .from() rejects generic table types (https://github.com/drizzle-team/drizzle-orm/issues/4367)
     .from(table as any)
     .where(lookupWhere(table, tenantId, identity));
-  const [entity] = forUpdate ? await query.for(isProduct(entityType) ? 'no key update' : 'update') : await query;
+  const [entity] = await executeNamed(forUpdate ? query.for(isProduct(entityType) ? 'no key update' : 'update') : query);
   return entity as EntityModel<T> | undefined;
 };
 

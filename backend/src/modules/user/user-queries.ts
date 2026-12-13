@@ -5,6 +5,7 @@ import { and, count, eq, exists, inArray, ne, type SQL, sql } from 'drizzle-orm'
 import type { UserFlags } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
+import { executeNamed } from '#/db/prepared';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
@@ -116,7 +117,8 @@ export const findUserById = async (ctx: DbContext, { id }: { id: string }) => {
 
 /** The user as served in `User`: `email` is a proven address or null; undefined when no user has `id`. */
 export const findServedUserById = async (ctx: DbContext, { id }: { id: string }) => {
-  const rows = await ctx.var.db.select(servedUserSelect).from(usersTable).innerJoin(actorsTable, userActorJoin).where(eq(usersTable.id, id)).limit(1);
+  const query = ctx.var.db.select(servedUserSelect).from(usersTable).innerJoin(actorsTable, userActorJoin).where(eq(usersTable.id, id)).limit(1);
+  const rows = await executeNamed(query);
   return rows.at(0);
 };
 

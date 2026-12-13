@@ -50,7 +50,7 @@ Product reads and writes run inside a tenant helper from `backend/src/db/tenant-
 - `tenantWriteById`, its read-write sibling, for a scheduled job that works one tenant's rows.
 - `tenantRead` with an `organizationId` for a route without `tenantGuard`. It opens that organization's tenant only for an actor bound there, and answers 404 otherwise.
 
-Pass `includeDeleted` to reach tombstones too. Keep all database work inside the callback. A helper called inside a tenant transaction for the same tenant joins it as a savepoint. One for another tenant is refused, and so is one inside a transaction no tenant helper opened, such as a `writeTransaction`.
+Pass `includeDeleted` to reach tombstones too. Keep all database work inside the callback. A helper called inside a tenant transaction for the same tenant joins it: a write as a savepoint, which fails alone, and a read directly. One for another tenant is refused, and so is one inside a transaction no tenant helper opened, such as a `writeTransaction`.
 
 ## Tenant policy
 

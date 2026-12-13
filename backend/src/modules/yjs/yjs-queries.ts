@@ -60,18 +60,23 @@ export const insertYjsDocument = async (ctx: DbContext, { doc, state, generation
 };
 
 /**
- * The document's generation and `bytes` (base plus log); undefined when no row exists.
+ * The document's generation; undefined when no row exists.
  * Holds the row FOR KEY SHARE until the caller's transaction ends: a retirement, which deletes the row, waits.
  */
 export const findYjsDocumentGeneration = async (ctx: DbContext, { doc }: { doc: YjsDocKey }) => {
+  const rows = await ctx.var.db.select({ generation: yjsDocumentsTable.generation }).from(yjsDocumentsTable).where(docWhere(doc)).for('key share');
+  return rows.at(0);
+};
+
+/** The document's bytes, base and log together, 0 when no row exists; it reads every log row, so its cost grows with the log. */
+export const findYjsDocumentBytes = async (ctx: DbContext, { doc }: { doc: YjsDocKey }) => {
   // `octet_length` reads a stored size without loading the value; the subquery's bare columns name the log's own.
   const logBytes = sql`(SELECT coalesce(sum(octet_length(${yjsUpdatesTable.payload})), 0) FROM ${yjsUpdatesTable} WHERE ${logWhere(doc)})`;
   const rows = await ctx.var.db
-    .select({ generation: yjsDocumentsTable.generation, bytes: sql<number>`octet_length(${yjsDocumentsTable.state}) + ${logBytes}`.mapWith(Number) })
+    .select({ bytes: sql<number>`octet_length(${yjsDocumentsTable.state}) + ${logBytes}`.mapWith(Number) })
     .from(yjsDocumentsTable)
-    .where(docWhere(doc))
-    .for('key share');
-  return rows.at(0);
+    .where(docWhere(doc));
+  return rows.at(0)?.bytes ?? 0;
 };
 
 interface InsertYjsUpdateOpts {

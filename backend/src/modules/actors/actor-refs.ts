@@ -1,7 +1,9 @@
 // review status:unreviewed
 
-import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, or, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
+import { executeNamed } from '#/db/prepared';
+import { TTLCache } from '#/lib/ttl-cache';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { usersTable } from '#/modules/user/user-db';
@@ -15,15 +17,25 @@ const actorRefSelect = {
   thumbnailUrl: usersTable.thumbnailUrl,
 };
 
+/** References by actor id for 10 seconds: a name or picture changed by another process shows that much later. */
+const actorRefCache = new TTLCache<ActorRef>({ maxSize: 5000, defaultTtl: 10_000 });
+
+/** After a change to the name, slug or picture of a user or a service account, or its deletion. */
+export const dropCachedActorRef = (actorId: string): void => {
+  actorRefCache.delete(actorId);
+};
+
 /** An actor without a kind row, such as a deleted user's, is absent from the result. */
 async function findActorRefsByIds(ctx: DbContext, ids: string[]): Promise<ActorRef[]> {
   if (ids.length === 0) return [];
-  return ctx.var.db
+  const query = ctx.var.db
     .select(actorRefSelect)
     .from(actorsTable)
     .leftJoin(usersTable, eq(usersTable.id, actorsTable.id))
     .leftJoin(serviceAccountsTable, eq(serviceAccountsTable.id, actorsTable.id))
-    .where(and(inArray(actorsTable.id, ids), or(isNotNull(usersTable.id), isNotNull(serviceAccountsTable.id))));
+    // One array parameter: the text, and so the statement's name, is the same for any number of ids.
+    .where(and(sql`${actorsTable.id} = any(${sql.param(ids)}::uuid[])`, or(isNotNull(usersTable.id), isNotNull(serviceAccountsTable.id))));
+  return executeNamed(query);
 }
 
 const actorKeys = ['createdBy', 'updatedBy', 'deletedBy'] as const;
@@ -34,6 +46,7 @@ export type WithActorRefs<T> = Omit<T, ActorKey> & { [K in ActorKey & keyof T]: 
 
 /**
  * Replaces each row's actor id columns with the actor's reference, or null once gone; reads users outside RLS.
+ * A reference is up to 10 seconds old: another process may have changed or deleted its actor since.
  * @param known - References the caller already holds, e.g. the writer of rows it just created.
  */
 export async function withActorRefs<T extends Partial<Record<ActorKey, string | null>>>(
@@ -47,10 +60,16 @@ export async function withActorRefs<T extends Partial<Record<ActorKey, string | 
   for (const row of rows) {
     for (const key of actorKeys) {
       const id = row[key];
-      if (typeof id === 'string' && !refs.has(id)) missing.add(id);
+      if (typeof id !== 'string' || refs.has(id)) continue;
+      const cached = actorRefCache.get(id);
+      if (cached) refs.set(id, cached);
+      else missing.add(id);
     }
   }
-  for (const ref of await findActorRefsByIds(ctx, [...missing])) refs.set(ref.id, ref);
+  for (const ref of await findActorRefsByIds(ctx, [...missing])) {
+    refs.set(ref.id, ref);
+    actorRefCache.set(ref.id, ref);
+  }
 
   return rows.map((row) => {
     const resolved: Record<string, unknown> = { ...row };

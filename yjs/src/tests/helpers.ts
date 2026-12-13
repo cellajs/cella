@@ -269,20 +269,29 @@ export function fakeStorage(delay?: (call: string) => Promise<void> | undefined)
       return read(k);
     }),
     /** A test omits `generation` to arrange a log; the relay passes one and appends only to that generation's row. */
-    appendUpdate: vi.fn(async (doc: YjsDocRef, userId: string | null, payload: Uint8Array, generation?: string, onLogged?: (id: number) => void) => {
-      await wait('appendUpdate');
-      const current = row(key(doc));
-      if (generation !== undefined && !current) return { status: 'no-document' as const };
-      if (generation !== undefined && current && current.generation !== generation) {
-        return { status: 'reseeded' as const, generation: current.generation };
-      }
-      const list = logs.get(key(doc)) ?? [];
-      const id = nextId++;
-      list.push({ id, payload, userId: userId || null });
-      logs.set(key(doc), list);
-      onLogged?.(id);
-      return { status: 'appended' as const, id };
-    }),
+    appendUpdate: vi.fn(
+      async (
+        doc: YjsDocRef,
+        userId: string | null,
+        payload: Uint8Array,
+        generation?: string,
+        _maxHeldBytes?: number,
+        onLogged?: (id: number) => void,
+      ) => {
+        await wait('appendUpdate');
+        const current = row(key(doc));
+        if (generation !== undefined && !current) return { status: 'no-document' as const };
+        if (generation !== undefined && current && current.generation !== generation) {
+          return { status: 'reseeded' as const, generation: current.generation };
+        }
+        const list = logs.get(key(doc)) ?? [];
+        const id = nextId++;
+        list.push({ id, payload, userId: userId || null });
+        logs.set(key(doc), list);
+        onLogged?.(id);
+        return { status: 'appended' as const, id };
+      },
+    ),
     findLog: vi.fn(async (doc: YjsDocKey, generation: string) => {
       await wait('findLog');
       const current = row(key(doc));

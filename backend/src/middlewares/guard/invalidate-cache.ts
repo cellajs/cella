@@ -6,12 +6,14 @@ import { dropCachedOrganization, dropCachedOrganizations } from '#/middlewares/g
 import { dropCachedSessions } from '#/middlewares/guard/session-cache';
 import { dropCachedTenant } from '#/middlewares/guard/tenant-cache';
 import { dropCachedTokenGrant, dropCachedTokenGrantsInTenant, dropCachedTokenGrantsOfUser } from '#/middlewares/guard/token-grant-cache';
+import { dropCachedActorRef } from '#/modules/actors/actor-refs';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
 
 /** After a write to the user's row or memberships: sessions carry the row, system role and bindings version. */
 const user = (userId: string): void => {
   dropCachedSessions(userId);
   dropCachedTokenGrantsOfUser(userId);
+  dropCachedActorRef(userId);
 };
 
 /** After an organization's name or settings change, its deletion, or an archive or unarchive of a channel in it. */
@@ -30,6 +32,7 @@ const tenant = (tenantId: string): void => {
 /** After a service account's status or keys change. */
 const serviceAccount = ({ id, tenantId, oauthClientId }: Pick<ServiceAccountModel, 'id' | 'tenantId' | 'oauthClientId'>): void => {
   dropCachedApiKeys(id);
+  dropCachedActorRef(id);
   // An installed app: its users' grants in the tenant rest on the installation (`grantRefusal`).
   if (oauthClientId) dropCachedTokenGrantsInTenant(tenantId, oauthClientId);
 };

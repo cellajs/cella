@@ -1220,7 +1220,7 @@ describe('catch-up: log rows the session has not relayed', () => {
     const { ctx: c, doc, key, ws, peer } = await liveSession();
     const gate = deferred();
     let logged: number | undefined;
-    storage.appendUpdate.mockImplementationOnce(async (_doc, userId, payload, _generation, onLogged) => {
+    storage.appendUpdate.mockImplementationOnce(async (_doc, userId, payload, _generation, _maxHeldBytes, onLogged) => {
       const list = storage.logs.get(key) ?? [];
       logged = 5000 + list.length;
       list.push({ id: logged, payload, userId });
