@@ -17,7 +17,7 @@ const userHandleString = z
 const passkeyPurposeSchema = z.enum(['authentication', 'mfa']);
 const challengePurposeSchema = z.enum([...passkeyPurposeSchema.options, 'registration']);
 
-/** A passkey as a response carries it: without its credential, counter and the portability columns an export reads. */
+/** A passkey as a response carries it: without its credential, its counter and the columns kept for a move to another authenticator. */
 export const passkeySchema = createSelectSchema(passkeysTable).omit({
   credentialId: true,
   publicKey: true,

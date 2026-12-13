@@ -133,8 +133,6 @@ To use another authenticator, you replace the methods in `flows/` and end its si
 
 Every sign-in that ends in a redirect (magic link, SSO) goes through `finishSignIn`, whose extras report the proof: a second factor already proven skips the app's own challenge. Every account comes from `createAccount`, under the id another party named the person by when one did.
 
-Accounts are portable. `pnpm --filter backend auth:export` writes every account with a proven address in the import shape of [Hanko](https://docs.hanko.io): its addresses, passkeys and authenticator secret. The file holds decrypted secrets and goes where database dumps go.
-
 ## Rate limits
 
 Rate limits slow down heavy use and guessing. Every read runs through a default limiter, keyed per user or service account, or per IP address when anonymous. You declare a route's limiter in `xRateLimiter`: a write declares one, and on a read it replaces the default. A range read that takes a [shared answer](./SYNC_ENGINE.md#shared-answers) spends nothing.
