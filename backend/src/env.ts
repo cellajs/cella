@@ -128,13 +128,6 @@ const envSchema = z
     SEND_ALL_TO_EMAIL: z.string().optional(),
     BREVO_API_KEY: z.string().optional(),
 
-    GITHUB_CLIENT_ID: z.string().optional(),
-    GITHUB_CLIENT_SECRET: z.string().optional(),
-    GOOGLE_CLIENT_ID: z.string().optional(),
-    GOOGLE_CLIENT_SECRET: z.string().optional(),
-    MICROSOFT_TENANT_ID: z.string().optional(),
-    MICROSOFT_CLIENT_ID: z.string().optional(),
-    MICROSOFT_CLIENT_SECRET: z.string().optional(),
     ...federationSecrets,
 
     TRANSLOADIT_KEY: z.string().optional(),

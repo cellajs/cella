@@ -37,7 +37,6 @@ export function UpdateTenantForm({ tenant }: { tenant: Tenant }) {
   const signInMethods: { value: SignInMethod; label: string }[] = [
     ...(isAuthMethodEnabled('passkey') ? [{ value: 'passkey' as const, label: t('c:passkey') }] : []),
     ...(isAuthMethodEnabled('magic') ? [{ value: 'magic' as const, label: t('c:magic') }] : []),
-    ...(isAuthMethodEnabled('oauth') ? appConfig.enabledOAuthProviders.map((provider) => ({ value: provider, label: t(`c:${provider}`) })) : []),
     ...(isAuthMethodEnabled('sso')
       ? Object.entries(appConfig.federations).map(([key, { name }]) => ({ value: key as SignInMethod, label: name }))
       : []),

@@ -10,7 +10,7 @@ import { deleteConnectedIdentities } from '#/modules/user/identities-queries';
 import { deleteSecondaryEmails } from '#/modules/user/user-queries';
 
 /**
- * Disconnects a provider or institution account from the signed-in user. Whoever signed in through it is out:
+ * Disconnects an institution account from the signed-in user. Whoever signed in through it is out:
  * the user's other sessions end. An id the user does not hold changes nothing.
  */
 export async function removeMyIdentityOp(ctx: UserContext, identityId: string) {

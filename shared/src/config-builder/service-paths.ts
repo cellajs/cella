@@ -29,5 +29,5 @@ export const appBackendServicePaths = pathsOf(appBackendServices);
 /** Each service's `path` under the app origin: one origin keeps cookies first-party and the CSP at 'self'. */
 export const servicePaths = pathsOf(config.services);
 
-/** The auth module's mount under the API, where sign-in flows and provider callbacks land. */
+/** The auth module's mount under the API, where sign-in flows and federation callbacks land. */
 export const authPath = `${servicePaths.backend}/auth` as const;

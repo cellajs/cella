@@ -17,20 +17,14 @@ export const markEmailProven = async (ctx: DbContext, { userId, email, via }: Em
   return true;
 };
 
-/** For flows whose whole purpose is verification: an address the account does not hold fails the request. */
-export const requireEmailProven = async (ctx: DbContext, opts: EmailProofOpts): Promise<void> => {
-  if (await markEmailProven(ctx, opts)) return;
-  throw new AppError(500, 'server_error', 'error', { meta: { reason: 'verified_address_not_on_account', userId: opts.userId } });
-};
-
 /**
  * Adds an inbox the user just proved, or refreshes its stamps when the user already holds it.
- * @throws AppError 409 `oauth_conflict` when another account holds the address: a proof never moves an address.
+ * @throws AppError 409 `sso_conflict` when another account holds the address: a proof never moves an address.
  */
 export const addProvenEmail = async (ctx: DbContext, { userId, email, via }: EmailProofOpts): Promise<void> => {
   // No row back: another account holds the address.
   const row = await upsertProvenEmail(ctx, { userId, email, via });
-  if (!row) throw new AppError(409, 'oauth_conflict', 'warn');
+  if (!row) throw new AppError(409, 'sso_conflict', 'warn');
 
   await claimEmailForUser(ctx, { userId, email });
 };

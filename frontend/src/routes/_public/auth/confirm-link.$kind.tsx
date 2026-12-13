@@ -8,6 +8,6 @@ import { pageHead } from '~/utils/app-title';
 
 export const Route = createFileRoute('/_public/auth/confirm-link/$kind')({
   params: { parse: (params) => ({ kind: zRedeemLinkTokenPath.shape.kind.catch('invitation').parse(params.kind) }) },
-  head: ({ params }) => pageHead(i18n.t(params.kind === 'invitation' ? 'c:confirm_invitation_link' : 'c:confirm_verification_link')),
+  head: () => pageHead(i18n.t('c:confirm_invitation_link')),
   component: ConfirmLinkPage,
 });

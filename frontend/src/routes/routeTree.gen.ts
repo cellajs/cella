@@ -53,7 +53,6 @@ import { Route as ShareTenantIdEntityTypeRouteImport } from './share.$tenantId.$
 import { Route as AppTenantIdOrganizationSlugIndexRouteImport } from './_app/$tenantId.$organizationSlug/index'
 import { Route as AppTenantIdOrganizationSlugOrganizationRouteRouteImport } from './_app/$tenantId.$organizationSlug/organization/route'
 import { Route as PublicAuthConfirmLinkKindRouteImport } from './_public/auth/confirm-link.$kind'
-import { Route as PublicAuthEmailVerificationReasonRouteImport } from './_public/auth/email-verification.$reason'
 import { Route as PublicAuthSsoConnectionIdRouteImport } from './_public/auth/sso.$connectionId'
 import { Route as PublicDocsOperationsTableRouteImport } from './_public/docs/operations_.table'
 import { Route as PublicDocsPageSplatRouteImport } from './_public/docs/page.$'
@@ -286,12 +285,6 @@ const PublicAuthConfirmLinkKindRoute =
     path: '/confirm-link/$kind',
     getParentRoute: () => PublicAuthRouteRoute,
   } as any)
-const PublicAuthEmailVerificationReasonRoute =
-  PublicAuthEmailVerificationReasonRouteImport.update({
-    id: '/email-verification/$reason',
-    path: '/email-verification/$reason',
-    getParentRoute: () => PublicAuthRouteRoute,
-  } as any)
 const PublicAuthSsoConnectionIdRoute =
   PublicAuthSsoConnectionIdRouteImport.update({
     id: '/sso/$connectionId',
@@ -381,7 +374,6 @@ export interface FileRoutesByFullPath {
   '/legal/': typeof PublicLegalIndexRoute
   '/$tenantId/$organizationSlug/organization': typeof AppTenantIdOrganizationSlugOrganizationRouteRouteWithChildren
   '/auth/confirm-link/$kind': typeof PublicAuthConfirmLinkKindRoute
-  '/auth/email-verification/$reason': typeof PublicAuthEmailVerificationReasonRoute
   '/auth/sso/$connectionId': typeof PublicAuthSsoConnectionIdRoute
   '/docs/operations/table': typeof PublicDocsOperationsTableRoute
   '/docs/page/$': typeof PublicDocsPageSplatRoute
@@ -431,7 +423,6 @@ export interface FileRoutesByTo {
   '/legal': typeof PublicLegalIndexRoute
   '/$tenantId/$organizationSlug/organization': typeof AppTenantIdOrganizationSlugOrganizationRouteRouteWithChildren
   '/auth/confirm-link/$kind': typeof PublicAuthConfirmLinkKindRoute
-  '/auth/email-verification/$reason': typeof PublicAuthEmailVerificationReasonRoute
   '/auth/sso/$connectionId': typeof PublicAuthSsoConnectionIdRoute
   '/docs/operations/table': typeof PublicDocsOperationsTableRoute
   '/docs/page/$': typeof PublicDocsPageSplatRoute
@@ -487,7 +478,6 @@ export interface FileRoutesById {
   '/_public/legal/': typeof PublicLegalIndexRoute
   '/_app/$tenantId/$organizationSlug/organization': typeof AppTenantIdOrganizationSlugOrganizationRouteRouteWithChildren
   '/_public/auth/confirm-link/$kind': typeof PublicAuthConfirmLinkKindRoute
-  '/_public/auth/email-verification/$reason': typeof PublicAuthEmailVerificationReasonRoute
   '/_public/auth/sso/$connectionId': typeof PublicAuthSsoConnectionIdRoute
   '/_public/docs/operations_/table': typeof PublicDocsOperationsTableRoute
   '/_public/docs/page/$': typeof PublicDocsPageSplatRoute
@@ -541,7 +531,6 @@ export interface FileRouteTypes {
     | '/legal/'
     | '/$tenantId/$organizationSlug/organization'
     | '/auth/confirm-link/$kind'
-    | '/auth/email-verification/$reason'
     | '/auth/sso/$connectionId'
     | '/docs/operations/table'
     | '/docs/page/$'
@@ -591,7 +580,6 @@ export interface FileRouteTypes {
     | '/legal'
     | '/$tenantId/$organizationSlug/organization'
     | '/auth/confirm-link/$kind'
-    | '/auth/email-verification/$reason'
     | '/auth/sso/$connectionId'
     | '/docs/operations/table'
     | '/docs/page/$'
@@ -646,7 +634,6 @@ export interface FileRouteTypes {
     | '/_public/legal/'
     | '/_app/$tenantId/$organizationSlug/organization'
     | '/_public/auth/confirm-link/$kind'
-    | '/_public/auth/email-verification/$reason'
     | '/_public/auth/sso/$connectionId'
     | '/_public/docs/operations_/table'
     | '/_public/docs/page/$'
@@ -975,13 +962,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicAuthConfirmLinkKindRouteImport
       parentRoute: typeof PublicAuthRouteRoute
     }
-    '/_public/auth/email-verification/$reason': {
-      id: '/_public/auth/email-verification/$reason'
-      path: '/email-verification/$reason'
-      fullPath: '/auth/email-verification/$reason'
-      preLoaderRoute: typeof PublicAuthEmailVerificationReasonRouteImport
-      parentRoute: typeof PublicAuthRouteRoute
-    }
     '/_public/auth/sso/$connectionId': {
       id: '/_public/auth/sso/$connectionId'
       path: '/sso/$connectionId'
@@ -1135,7 +1115,6 @@ interface PublicAuthRouteRouteChildren {
   PublicAuthSignOutRoute: typeof PublicAuthSignOutRoute
   PublicAuthUnsubscribeRoute: typeof PublicAuthUnsubscribeRoute
   PublicAuthConfirmLinkKindRoute: typeof PublicAuthConfirmLinkKindRoute
-  PublicAuthEmailVerificationReasonRoute: typeof PublicAuthEmailVerificationReasonRoute
   PublicAuthSsoConnectionIdRoute: typeof PublicAuthSsoConnectionIdRoute
 }
 
@@ -1148,8 +1127,6 @@ const PublicAuthRouteRouteChildren: PublicAuthRouteRouteChildren = {
   PublicAuthSignOutRoute: PublicAuthSignOutRoute,
   PublicAuthUnsubscribeRoute: PublicAuthUnsubscribeRoute,
   PublicAuthConfirmLinkKindRoute: PublicAuthConfirmLinkKindRoute,
-  PublicAuthEmailVerificationReasonRoute:
-    PublicAuthEmailVerificationReasonRoute,
   PublicAuthSsoConnectionIdRoute: PublicAuthSsoConnectionIdRoute,
 }
 

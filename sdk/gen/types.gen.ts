@@ -246,16 +246,9 @@ export type ChannelBase = {
 };
 
 /**
- * How the signed-in user signs in: connected OAuth identities, the institutions of their organizations (connected or not), proven addresses besides the primary, passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
+ * How the signed-in user signs in: the institutions of their organizations (connected or not), proven addresses besides the primary, passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
  */
 export type MeAuth = {
-  oauthIdentities: Array<{
-    provider: 'github';
-    id: string;
-    email: string | null;
-    createdAt: string;
-    lastUsedAt: string | null;
-  }>;
   institutions: Array<{
     connectionId: string;
     name: string;
@@ -267,14 +260,14 @@ export type MeAuth = {
       name: string;
     };
     /**
-     * The identity the account holds through this connection; null when not connected
+     * Every identity the account holds through this connection; empty when not connected
      */
-    identity: {
+    identities: Array<{
       id: string;
       email: string | null;
       createdAt: string;
       lastUsedAt: string | null;
-    } | null;
+    }>;
   }>;
   /**
    * Proven addresses besides the primary; a sign-in link to any of them signs in to the account.
@@ -299,7 +292,7 @@ export type MeAuth = {
     deviceType: 'desktop' | 'mobile';
     deviceOs: string | null;
     browser: string | null;
-    authMethod: 'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
+    authMethod: 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
     connectionId: string | null;
     ipHash: string | null;
     ipSubnetHash: string | null;
@@ -987,7 +980,7 @@ export type Tenant = {
      */
     allowUnregisteredClients: boolean;
   };
-  authMethods: Array<'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
+  authMethods: Array<'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
   createdAt: string;
   createdBy: ActorRef | null;
   updatedAt: string | null;
@@ -2124,7 +2117,7 @@ export type GetMfaChallengeResponse = GetMfaChallengeResponses[keyof GetMfaChall
 export type OpenLinkTokenData = {
   body?: never;
   path: {
-    kind: 'oauth-verification' | 'invitation' | 'magic';
+    kind: 'invitation' | 'magic';
     token: string;
   };
   query?: never;
@@ -2163,7 +2156,7 @@ export type OpenLinkTokenError = OpenLinkTokenErrors[keyof OpenLinkTokenErrors];
 export type RedeemLinkTokenData = {
   body?: never;
   path: {
-    kind: 'oauth-verification' | 'invitation';
+    kind: 'invitation';
   };
   query?: never;
   url: '/auth/invoke-token/{kind}';
@@ -2194,7 +2187,7 @@ export type RedeemLinkTokenResponses = {
   /**
    * Link redeemed
    *
-   * Where the browser goes next: the app with the token session, or the provider for a verification.
+   * Where the browser goes next: the app with the token session.
    */
   200: {
     redirectUrl: string;
@@ -2206,7 +2199,7 @@ export type RedeemLinkTokenResponse = RedeemLinkTokenResponses[keyof RedeemLinkT
 export type GetRedeemedLinkData = {
   body?: never;
   path: {
-    kind: 'oauth-verification' | 'invitation' | 'magic';
+    kind: 'invitation' | 'magic';
     id: string;
   };
   query?: never;
@@ -2550,7 +2543,7 @@ export type RevokeMySessionsResponses = {
       deviceType: 'desktop' | 'mobile';
       deviceOs: string | null;
       browser: string | null;
-      authMethod: 'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
+      authMethod: 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
       connectionId: string | null;
       ipHash: string | null;
       ipSubnetHash: string | null;
@@ -2798,7 +2791,7 @@ export type RemoveUserIdentitiesResponses = {
    */
   200: {
     /**
-     * Provider and institution accounts disconnected
+     * Institution accounts disconnected
      */
     identities: number;
     /**
@@ -3343,253 +3336,6 @@ export type SignInWithPasskeyResponses = {
 
 export type SignInWithPasskeyResponse = SignInWithPasskeyResponses[keyof SignInWithPasskeyResponses];
 
-export type StartOAuthConnectData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: '/auth/start-oauth-connect';
-};
-
-export type StartOAuthConnectErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type StartOAuthConnectError = StartOAuthConnectErrors[keyof StartOAuthConnectErrors];
-
-export type StartOAuthConnectResponses = {
-  /**
-   * Connect started
-   */
-  204: void;
-};
-
-export type StartOAuthConnectResponse = StartOAuthConnectResponses[keyof StartOAuthConnectResponses];
-
-export type StartGithubOAuthData = {
-  body?: never;
-  path?: never;
-  query?: {
-    kind?: 'auth' | 'connect' | 'invite' | 'verify';
-    redirectPath?: string;
-  };
-  url: '/auth/github';
-};
-
-export type StartGithubOAuthErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type StartGithubOAuthError = StartGithubOAuthErrors[keyof StartGithubOAuthErrors];
-
-export type StartGoogleOAuthData = {
-  body?: never;
-  path?: never;
-  query?: {
-    kind?: 'auth' | 'connect' | 'invite' | 'verify';
-    redirectPath?: string;
-  };
-  url: '/auth/google';
-};
-
-export type StartGoogleOAuthErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type StartGoogleOAuthError = StartGoogleOAuthErrors[keyof StartGoogleOAuthErrors];
-
-export type StartMicrosoftOAuthData = {
-  body?: never;
-  path?: never;
-  query?: {
-    kind?: 'auth' | 'connect' | 'invite' | 'verify';
-    redirectPath?: string;
-  };
-  url: '/auth/microsoft';
-};
-
-export type StartMicrosoftOAuthErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type StartMicrosoftOAuthError = StartMicrosoftOAuthErrors[keyof StartMicrosoftOAuthErrors];
-
-export type GithubCallbackData = {
-  body?: never;
-  path?: never;
-  query: {
-    code?: string;
-    state: string;
-    iss?: string;
-    error?: string;
-    error_description?: string;
-    error_uri?: string;
-  };
-  url: '/auth/github/callback';
-};
-
-export type GithubCallbackErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Conflict
-   */
-  409: ConflictError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type GithubCallbackError = GithubCallbackErrors[keyof GithubCallbackErrors];
-
-export type GoogleCallbackData = {
-  body?: never;
-  path?: never;
-  query: {
-    code?: string;
-    state: string;
-    iss?: string;
-    error?: string;
-    error_description?: string;
-    error_uri?: string;
-  };
-  url: '/auth/google/callback';
-};
-
-export type GoogleCallbackErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Conflict
-   */
-  409: ConflictError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type GoogleCallbackError = GoogleCallbackErrors[keyof GoogleCallbackErrors];
-
-export type MicrosoftCallbackData = {
-  body?: never;
-  path?: never;
-  query: {
-    code?: string;
-    state: string;
-    iss?: string;
-    error?: string;
-    error_description?: string;
-    error_uri?: string;
-  };
-  url: '/auth/microsoft/callback';
-};
-
-export type MicrosoftCallbackErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Conflict
-   */
-  409: ConflictError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type MicrosoftCallbackError = MicrosoftCallbackErrors[keyof MicrosoftCallbackErrors];
-
 export type GetSsoEntryData = {
   body?: never;
   path: {
@@ -3647,13 +3393,50 @@ export type GetSsoEntryResponses = {
 
 export type GetSsoEntryResponse = GetSsoEntryResponses[keyof GetSsoEntryResponses];
 
+export type StartSsoConnectData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/auth/sso/connect';
+};
+
+export type StartSsoConnectErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type StartSsoConnectError = StartSsoConnectErrors[keyof StartSsoConnectErrors];
+
+export type StartSsoConnectResponses = {
+  /**
+   * Connect started
+   */
+  204: void;
+};
+
+export type StartSsoConnectResponse = StartSsoConnectResponses[keyof StartSsoConnectResponses];
+
 export type StartSsoData = {
   body?: never;
   path: {
     connectionId: string;
   };
   query?: {
-    kind?: 'auth' | 'connect' | 'invite' | 'verify';
+    kind?: 'auth' | 'connect';
     redirectPath?: string;
   };
   url: '/auth/sso/connections/{connectionId}/start';
@@ -3690,7 +3473,7 @@ export type StartSsoFederationData = {
     federation: string;
   };
   query?: {
-    kind?: 'auth' | 'connect' | 'invite' | 'verify';
+    kind?: 'auth' | 'connect';
     redirectPath?: string;
   };
   url: '/auth/sso/federations/{federation}/start';
@@ -10248,7 +10031,7 @@ export type CreateTenantResponse = CreateTenantResponses[keyof CreateTenantRespo
 export type UpdateTenantData = {
   body: {
     status?: 'active' | 'suspended' | 'deleted';
-    authMethods?: Array<'github' | 'google' | 'microsoft' | 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
+    authMethods?: Array<'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
     /**
      * When the tenant goes with everything in it, or `null` for no end; a demo keeps one.
      */

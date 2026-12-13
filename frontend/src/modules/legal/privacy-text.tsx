@@ -1,7 +1,6 @@
 // review status:unreviewed
 
 import { appConfig, isAuthMethodEnabled } from 'shared';
-import { enabledOAuthProviders } from '~/modules/auth/oauth-method';
 import { monitoringService } from '~/modules/legal/legal-config';
 import { LegalContact, SupportEmailLink } from '~/modules/legal/legal-contact';
 import { LegalSection } from '~/modules/legal/legal-section';
@@ -11,10 +10,6 @@ export function PrivacyText() {
   const appName = appConfig.name;
   const company = appConfig.company.name;
   const mapHost = appConfig.mapStyleUrls.light && new URL(appConfig.mapStyleUrls.light).hostname;
-  const signInSources = new Intl.ListFormat('en', { type: 'disjunction' }).format([
-    ...(isAuthMethodEnabled('oauth') ? enabledOAuthProviders.map(({ name }) => name) : []),
-    ...(isAuthMethodEnabled('sso') ? ['your institution'] : []),
-  ]);
 
   return (
     <div id="privacy-content">
@@ -31,8 +26,8 @@ export function PrivacyText() {
       <LegalSection subject="privacy" id="how-we-use-data">
         <p>
           We get personal data from you and from your use of the Service
-          {signInSources && <>, and from {signInSources} when you sign in through them</>}. You need an email address to use the Service. We do not
-          sell your data, use it for advertising or make automated decisions about you.
+          {isAuthMethodEnabled('sso') && ', and from your institution when you sign in through it'}. You need an email address to use the Service. We
+          do not sell your data, use it for advertising or make automated decisions about you.
         </p>
         {appConfig.has.demos && (
           <p>

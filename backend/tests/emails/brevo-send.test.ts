@@ -11,7 +11,6 @@ import { describeDigestRow, htmlToExcerpt, renderSectionsHtml } from '#/modules/
 import type { SafeHtmlPolicy } from '../../emails/components/safe-html';
 import { render } from '../../emails/renderer/render';
 import { memberInviteEmail } from '../../emails/templates/member-invite';
-import { oauthVerificationEmail } from '../../emails/templates/oauth-verification';
 import { brevoPlaceholder, type EmailRecipient, type EmailTemplateDef } from '../../emails/types';
 import { memberRole, overrideConfig } from '../fixtures';
 
@@ -26,7 +25,7 @@ const link = 'https://app.example.test/item';
 const unsubscribeLink = 'https://app.example.test/unsubscribe';
 const tagOpener = /\{[{%#]/;
 const anchorToEvil = /<a\b[^>]*evil\.example/i;
-/** User text that OAuth sign-up or an author can store. */
+/** User text that a sign-up or an author can store. */
 const hostile = '<a href="https://evil.example">x</a>{{params.unsubscribeLink|safe}}{% autoescape off %}{# hide';
 
 /** pongo2's `escape` filter, which Brevo applies to every param it fills without `|safe`. */
@@ -142,13 +141,6 @@ describe('Emails as Brevo fills them', () => {
     expect(invite.html).toContain('Hi Emily,');
     // A sender name typed as `{{params.name}}` stays text.
     expect(invite.body.htmlContent).toContain('&#123;{params.name}}');
-
-    const verification = await send(
-      oauthVerificationEmail,
-      { name: 'Emily', verificationLink: link, providerEmail: 'emily@provider.example', providerName: 'GitHub', isNewUser: false },
-      { email: 'emily@example.test', lng: 'en' },
-    );
-    expect(verification.html).toContain('emily@example.test');
   });
 
   it('fills a mention excerpt escaped once', async () => {

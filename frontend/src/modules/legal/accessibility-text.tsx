@@ -3,7 +3,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, isAuthMethodEnabled } from 'shared';
-import { enabledOAuthProviders } from '~/modules/auth/oauth-method';
 import { accessibilityReview } from '~/modules/legal/legal-config.app';
 import { SupportEmailLink } from '~/modules/legal/legal-contact';
 import { LegalSection } from '~/modules/legal/legal-section';
@@ -31,11 +30,10 @@ export function AccessibilityText() {
       {t(`c:${lang}`)}
     </span>
   ));
-  const oauthNames = enabledOAuthProviders.map(({ name }) => name);
   const signInMethods = [
     isAuthMethodEnabled('passkey') && 'a passkey',
     isAuthMethodEnabled('magic') && 'an email link',
-    isAuthMethodEnabled('oauth') && oauthNames.length > 0 && `your ${listed(oauthNames)} account`,
+    isAuthMethodEnabled('sso') && 'your institution account',
   ].filter((method) => typeof method === 'string');
 
   return (

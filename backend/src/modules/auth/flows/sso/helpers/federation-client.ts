@@ -7,9 +7,9 @@ import {
   type AuthorizationResponse,
   authorizationResponseParams,
   authorizationUrl,
-  isProviderRefusal,
-  providerDeadline,
-} from '#/modules/auth/flows/oauth/helpers/code-flow';
+  federationDeadline,
+  isFederationRefusal,
+} from '#/modules/auth/flows/sso/helpers/code-flow';
 import { log } from '#/utils/logger';
 
 /** The verified id_token claims with userinfo over them; `sub`, `iss`, `acr` and `auth_time` stay the id_token's. */
@@ -21,7 +21,7 @@ export interface FederationClientOpts {
 }
 
 const requestOptions = (options: FederationClientOpts) => ({
-  signal: providerDeadline(),
+  signal: federationDeadline(),
   ...(options.fetch ? { [oauth.customFetch]: options.fetch } : {}),
 });
 
@@ -60,7 +60,7 @@ export const createFederationAuthorizationUrl = async (
   options: FederationClientOpts = {},
 ): Promise<URL> => {
   const as = await discoverFederation(federation, options);
-  if (!as.authorization_endpoint) throw new AppError(400, 'oauth_failed', 'error', { meta: { authMethod: federation.key } });
+  if (!as.authorization_endpoint) throw new AppError(400, 'sso_failed', 'error', { meta: { authMethod: federation.key } });
 
   const { clientId, redirectUri, scopes } = federation;
   const url = await authorizationUrl(as.authorization_endpoint, { clientId, redirectUri, scopes, state, codeVerifier, nonce, loginHint });
@@ -113,7 +113,7 @@ export const exchangeFederationCode = async (
     return { ...idClaims, ...userinfo, sub: idClaims.sub, iss: idClaims.iss, acr: idClaims.acr, auth_time: idClaims.auth_time };
   } catch (error) {
     if (error instanceof AppError) throw error;
-    if (isProviderRefusal(error)) {
+    if (isFederationRefusal(error)) {
       // Stale metadata or keys can fail a valid sign-in: the next sign-in rediscovers.
       forgetFederation(federation.key);
       log.warn('Federation code exchange failed', { authMethod: federation.key, error: error.message });

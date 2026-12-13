@@ -160,9 +160,9 @@ describe('new sign-in email', () => {
 describe('new sign-in email through the sign-in endpoint', async () => {
   const call = await createAppClient();
 
-  // A GitHub sign-in through its MFA challenge: a sign-in through the inbox would send no email.
+  // An institution sign-in through its MFA challenge: a sign-in through the inbox would send no email.
   const signInWithMfa = async (user: { id: string; email: string }, deviceCookie?: string) => {
-    const mfaToken = await createMfaToken(user, 'github');
+    const mfaToken = await createMfaToken(user, 'surfconext');
     const cookies = [authCookie('mfa-challenge', mfaToken), deviceCookie].filter(Boolean).join('; ');
     const { response } = await call(signInWithTotp, { body: { code: '123456' }, headers: { ...defaultHeaders, Cookie: cookies } });
     expect(response.status).toBe(204);
@@ -175,7 +175,7 @@ describe('new sign-in email through the sign-in endpoint', async () => {
 
     const deviceCookie = await signInWithMfa(user);
     await vi.waitFor(() => expect(newSignInEmails()).toHaveLength(1));
-    expect(newSignInEmails()[0].details.authMethod).toBe('GitHub');
+    expect(newSignInEmails()[0].details.authMethod).toBe('SURFconext');
 
     await signInWithMfa(user, deviceCookie);
     // Wait for a wrongly sent second email to arrive before asserting there is none.

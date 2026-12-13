@@ -266,13 +266,12 @@ export const config = {
   apiVersion: 'v1',
   // Session cookies use the host-locked __Host- prefix; changing this version invalidates them.
   cookieVersion: 'v3',
-  clientCacheVersion: 72,
+  clientCacheVersion: 73,
 
   // Authentication
 
   // Typed as a list: a mode may name a method the default leaves off, as development names `lti`.
-  enabledAuthMethods: ['passkey', 'oauth', 'totp', 'magic', 'sso'] as readonly BaseAuthMethods[],
-  enabledOAuthProviders: ['github'] as const,
+  enabledAuthMethods: ['passkey', 'totp', 'magic', 'sso'] as readonly BaseAuthMethods[],
   /**
    * The origins of the LTI platforms whose pages may frame the app's embedded pages (under `/embed/`), per mode while
    * `enabledAuthMethods` names `lti`: the frontend's CSP for those documents lists them in `frame-ancestors`. Empty
@@ -301,11 +300,10 @@ export const config = {
     },
   } satisfies Record<string, FederationConfig>,
   tokenKinds: [
-    'oauth-verification',
     'invitation',
     'mfa-challenge',
     'magic',
-    'oauth-connect',
+    'sso-connect',
     'step-up',
     'lti-registration',
     'lti-tool-registration',

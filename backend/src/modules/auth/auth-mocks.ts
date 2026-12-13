@@ -59,15 +59,6 @@ export const mockMeAuthResponse = (key = 'me-auth:default') =>
     const sessionExpiresAt = new Date(sessionCreatedAt.getTime() + new TimeSpan(1, 'w').milliseconds());
 
     return {
-      oauthIdentities: [
-        {
-          id: mockUuid(),
-          provider: 'github' as const,
-          email: faker.internet.email(),
-          createdAt: sessionCreatedAt.toISOString(),
-          lastUsedAt: sessionCreatedAt.toISOString(),
-        },
-      ],
       institutions: [],
       secondaryEmails: [],
       totp: null,

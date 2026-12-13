@@ -21,20 +21,20 @@ const collectLog = (obj: object): Record<string, unknown> => {
 describe('backend log redaction paths', () => {
   it('censors secret columns and transport keys at the root and one level deep, and nothing else', () => {
     const logged = collectLog({
-      msg: 'oauth callback',
+      msg: 'sso callback',
       token: 'super-secret-token',
       meta: { secret: 'y', credentialId: 'z' },
       key: { id: 'k1', hash: 'sha256', privateJwk: '{}' },
       // The websocket close code, a provider name and ids stay readable.
       code: 1006,
-      provider: 'github',
+      provider: 'surfconext',
       userId: 'u1',
     });
 
     expect(logged.token).toBe(censor);
     expect(logged.meta).toEqual({ secret: censor, credentialId: censor });
     expect(logged.key).toEqual({ id: 'k1', hash: censor, privateJwk: censor });
-    expect(logged).toMatchObject({ code: 1006, provider: 'github', userId: 'u1' });
+    expect(logged).toMatchObject({ code: 1006, provider: 'surfconext', userId: 'u1' });
   });
 
   it('redacts the auth headers of a logged request', () => {

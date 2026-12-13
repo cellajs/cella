@@ -2,12 +2,17 @@
 
 import { z } from '@hono/zod-openapi';
 import { createXRoutes, errors, json, xRoute } from '#/core/x-routes';
-import { publicGuard } from '#/middlewares/guard';
-import { spamLimiter, tokenLimiter } from '#/middlewares/rate-limiter/limiters';
+import { publicGuard, stepUpGuard, userGuard } from '#/middlewares/guard';
+import { singlePointsLimiter, spamLimiter, tokenLimiter } from '#/middlewares/rate-limiter/limiters';
 import { requireNoBot } from '#/middlewares/require-no-bot';
-import { oauthCallbackQuerySchema, oauthQuerySchema } from '#/modules/auth/flows/oauth/oauth-schema';
-import { ssoConnectionParamSchema, ssoEntrySchema, ssoFederationParamSchema } from '#/modules/auth/flows/sso/sso-schema';
-import { locationSchema } from '#/schemas';
+import {
+  ssoCallbackQuerySchema,
+  ssoConnectionParamSchema,
+  ssoEntrySchema,
+  ssoFederationParamSchema,
+  ssoStartQuerySchema,
+} from '#/modules/auth/flows/sso/sso-schema';
+import { cookieSchema, locationSchema } from '#/schemas';
 
 export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
   getSsoEntry: xRoute({
@@ -21,6 +26,17 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
     request: { params: ssoConnectionParamSchema },
     responses: { 200: json('SSO entry', ssoEntrySchema), ...errors(404) },
   }),
+  startSsoConnect: xRoute({
+    method: 'post',
+    path: '/sso/connect',
+    xEnabledBy: { authMethod: 'sso' },
+    xGuard: [userGuard, stepUpGuard],
+    xRateLimiter: [singlePointsLimiter],
+    summary: 'Start connecting an institution account',
+    description:
+      "Ties this browser's next institution sign-in with `kind=connect` to the current user, for ten minutes and once: the callback connects that account to the user that started it. Call it right before sending the browser there.",
+    responses: { 204: { description: 'Connect started', headers: z.object({ 'Set-Cookie': cookieSchema }) } },
+  }),
   startSso: xRoute({
     method: 'get',
     path: '/sso/connections/{connectionId}/start',
@@ -29,7 +45,7 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
     summary: 'Sign in through an institution',
     description:
       "Sends the browser to the connection's federation, pinned to the institution's identity providers, so its own picker is skipped. `kind=connect` connects the institution account to the signed-in user instead; other types are refused.",
-    request: { params: ssoConnectionParamSchema, query: oauthQuerySchema },
+    request: { params: ssoConnectionParamSchema, query: ssoStartQuerySchema },
     responses: { 302: { description: 'Redirect to the federation', headers: locationSchema }, ...errors(401, 403, 404) },
   }),
   startSsoFederation: xRoute({
@@ -40,7 +56,7 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
     summary: 'Sign in through a federation',
     description:
       "Sends the browser to the federation without naming an institution: the federation's own picker lists the connected ones, and the callback finds the connection by the institution the sign-in asserts.",
-    request: { params: ssoFederationParamSchema, query: oauthQuerySchema },
+    request: { params: ssoFederationParamSchema, query: ssoStartQuerySchema },
     responses: { 302: { description: 'Redirect to the federation', headers: locationSchema }, ...errors(401, 404) },
   }),
   ssoCallback: xRoute({
@@ -52,7 +68,7 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
     summary: 'Callback for SSO',
     description:
       'The redirect URI registered at every federation. Verifies the tokens, asserts the institution against the connection, signs the user in (creating the account and its membership on a first sign-in) or links the identity, and redirects to the frontend.',
-    request: { query: oauthCallbackQuerySchema },
+    request: { query: ssoCallbackQuerySchema },
     responses: { 302: { description: 'Redirect to frontend', headers: locationSchema }, ...errors(401, 403, 404, 409) },
   }),
   sendSsoRecoveryLink: xRoute({

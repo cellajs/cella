@@ -2,39 +2,19 @@
 
 import { eq, inArray, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { appConfig } from 'shared';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { recordDevice } from '#/modules/auth/core/devices/operations/record-device';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
-import { transformGithubProfile } from '#/modules/auth/flows/oauth/helpers/provider-profile';
 import { requestsTable } from '#/modules/requests/requests-db';
 import { accountExistsEmail, magicLinkEmail, requestResponseEmail } from '../../emails';
 import { defaultHeaders } from '../fixtures';
-import {
-  adminDb,
-  authCookie,
-  createTestOrganization,
-  createTestUser,
-  emailsTo,
-  insertPasskey,
-  insertTestSession,
-  insertTestToken,
-  waitForEmail,
-} from '../helpers';
-import { createInvitation } from '../invitations/helpers';
+import { adminDb, authCookie, createTestUser, emailsTo, insertPasskey, waitForEmail } from '../helpers';
 import { softwarePasskey } from '../software-passkey';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, passkeyChallenge } from './helpers';
 
-// GitHub's code exchange succeeds, and its profile is the one each test hands `transformGithubProfile`.
-vi.mock('#/modules/auth/flows/oauth/helpers/providers', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#/modules/auth/flows/oauth/helpers/providers')>()),
-  githubAuth: { validateAuthorizationCode: vi.fn(async () => ({ accessToken: 'provider-access-token' })) },
-}));
-vi.mock('#/modules/auth/flows/oauth/helpers/provider-profile', () => ({ transformGithubProfile: vi.fn(), transformOidcClaims: vi.fn() }));
-
-setTestConfig({ enabledAuthMethods: ['passkey', 'totp', 'magic', 'oauth'], enabledOAuthProviders: ['github'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'totp', 'magic'] });
 
 const setSelfRegistration = (open: boolean) => {
   setTestConfig({ selfRegistration: open });
@@ -225,57 +205,5 @@ describe('Account enumeration', async () => {
     expect(await db.select({ userId: tokensTable.userId }).from(tokensTable).where(eq(tokensTable.email, account.email))).toEqual([
       { userId: account.id },
     ]);
-  });
-
-  /** A GitHub callback for an unlinked provider account asserting `email`, verified by GitHub or only typed in. */
-  const providerCallback = async (email: string, { kind = 'auth', verified = false, cookie = '' } = {}) => {
-    vi.mocked(transformGithubProfile).mockReturnValueOnce({
-      id: nanoid(),
-      slug: 'prober',
-      email,
-      name: 'Prober',
-      emailVerified: verified,
-      givenName: 'Pro',
-      familyName: 'Ber',
-    });
-    const state = nanoid();
-    const stateCookie = authCookie('oauth-state', JSON.stringify({ state, provider: 'github', kind, codeVerifier: 'verifier' }));
-    const res = await app.request(`/auth/github/callback?code=provider-code&state=${state}`, {
-      headers: { ...defaultHeaders, Cookie: [stateCookie, cookie].filter(Boolean).join('; ') },
-    });
-    const location = res.headers.get('location');
-    return { status: res.status, location, type: location ? undefined : ((await res.json()) as { type?: string }).type };
-  };
-
-  it('must not reveal whether an account holds an unverified provider address', async () => {
-    const { account, stranger } = await accountAndStranger();
-    const invited = `invited-${nanoid(8)}@security-test.com`.toLowerCase();
-    await createInvitation({ organization: await createTestOrganization(), email: invited, createdBy: account.id });
-
-    // Closed registration: one refusal for a held, a free and an invited address alike.
-    setSelfRegistration(false);
-    const closed = await providerCallback(account.email);
-    expect(await providerCallback(stranger)).toEqual(closed);
-    expect(await providerCallback(invited)).toEqual(closed);
-    expect(closed).toEqual({ status: 403, location: null, type: 'sign_up_restricted' });
-
-    // Open registration: a sign-up waiting on the email to the address, held or free.
-    setSelfRegistration(true);
-    const open = await providerCallback(account.email);
-    expect(await providerCallback(stranger)).toEqual(open);
-    expect(open).toEqual({ status: 302, location: `${appConfig.frontendUrl}/auth/email-verification/signup?provider=github`, type: undefined });
-
-    // Signed in to an own account, connecting the provider account: held or free, the connect waits on the email.
-    const prober = await createTestUser(`prober-${nanoid(8)}@security-test.com`.toLowerCase());
-    const connectPin = async () => {
-      const { id: sessionId } = await insertTestSession(prober);
-      return authCookie('oauth-connect', (await insertTestToken('oauth-connect', prober, { sessionId })).raw);
-    };
-    const connect = await providerCallback(account.email, { kind: 'connect', cookie: await connectPin() });
-    expect(await providerCallback(stranger, { kind: 'connect', cookie: await connectPin() })).toEqual(connect);
-    expect(connect).toMatchObject({ status: 302, location: `${appConfig.frontendUrl}/auth/email-verification/connect?provider=github` });
-
-    // An address GitHub verified is its holder's: they are told to sign in and connect from there (positive control).
-    expect(await providerCallback(account.email, { verified: true })).toEqual({ status: 409, location: null, type: 'oauth_email_exists' });
   });
 });

@@ -1,7 +1,7 @@
 // review status:unreviewed
 
 import { sql } from 'drizzle-orm';
-import { check, index, jsonb, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { check, index, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
@@ -13,21 +13,7 @@ import { connectionsTable } from '#/modules/connections/connections-db';
 import { ltiResourceLinksTable } from '#/modules/lti-platform/lti-resource-links-db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
-import { identitiesTable } from '#/modules/user/identities-db';
 import { usersTable } from '#/modules/user/user-db';
-
-/** An OAuth sign-up: no account exists until its emailed link is clicked and the provider account signs in again. */
-export type PendingSignUp = {
-  /** The OAuth provider's slug. */
-  provider: string;
-  /** The provider's subject for the account that signed up. */
-  subject: string;
-  name: string;
-  slug: string;
-  givenName: string;
-  /** Absent when the provider asserts none. */
-  familyName?: string;
-};
 
 /** Issued tokens of every kind; expired rows go in the nightly retention run (`appConfig.retention`). */
 export const tokensTable = snakeCase.table(
@@ -45,13 +31,11 @@ export const tokensTable = snakeCase.table(
     userId: uuid()
       .references(() => usersTable.id, { onDelete: 'cascade' })
       .$type<UserId>(),
-    identityId: uuid().references(() => identitiesTable.id, { onDelete: 'cascade' }),
     /** A membership invitation's link goes with its row, so no answered or deleted invitation keeps a live link. */
     invitationId: uuid().references(() => invitationsTable.id, { onDelete: 'cascade' }),
     /** For a sign-in link: the invitation the asking browser had followed, accepted at the click on any device. */
     followedInvitationId: uuid().references(() => invitationsTable.id, { onDelete: 'set null' }),
     redirectPath: varchar({ length: maxLength.field }),
-    pendingSignUp: jsonb().$type<PendingSignUp>(),
     /** A step-up link stamps only this session; an LTI launch record is spent only in this session. */
     sessionId: uuid().references(() => sessionsTable.id, { onDelete: 'cascade' }),
     /** For an `mfa-challenge`: the method the sign-in started with, recorded on the resulting mfa session. */

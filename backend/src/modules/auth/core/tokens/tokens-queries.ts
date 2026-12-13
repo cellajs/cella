@@ -1,6 +1,6 @@
 // review status:unreviewed
 
-import { and, countDistinct, eq, gt, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
+import { and, countDistinct, eq, gt, inArray, isNull, or, type SQL } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
 import { servedColumns } from '#/db/utils/served-columns';
 import {
@@ -13,8 +13,6 @@ import {
 import { type InsertTokenModel, tokensTable, type UnsafeTokenModel } from '#/modules/auth/core/tokens/tokens-db';
 import { hashToken } from '#/utils/hash-token';
 import { getIsoDate, isoDateAgo } from '#/utils/iso-date';
-
-export type { PendingSignUp } from '#/modules/auth/core/tokens/tokens-db';
 
 /** A token row of an addressed kind, without its secret hashes: they never leave this module. */
 export type TokenModel = Omit<UnsafeTokenModel, 'secretHash' | 'singleUseToken' | 'email'> & { email: string };
@@ -110,25 +108,15 @@ export const updateTokenUser = async (ctx: DbContext, { id, userId }: { id: stri
   return updated && addressed(updated);
 };
 
-type ReplacingToken = { kind: AddressedTokenKind; email: string } & Partial<
-  Pick<InsertTokenModel, 'userId' | 'identityId' | 'invitationId' | 'pendingSignUp' | 'sessionId'>
->;
+type ReplacingToken = { kind: AddressedTokenKind; email: string } & Partial<Pick<InsertTokenModel, 'userId' | 'invitationId' | 'sessionId'>>;
 
 /** Per kind, the subject whose earlier tokens of that kind a new token deletes; undefined deletes nothing. */
 const replacedTokensWhere = {
   magic: (token) =>
     token.userId ? or(eq(tokensTable.email, token.email), eq(tokensTable.userId, token.userId)) : eq(tokensTable.email, token.email),
-  'oauth-verification': ({ identityId, pendingSignUp }) => {
-    if (identityId) return eq(tokensTable.identityId, identityId);
-    if (!pendingSignUp) return undefined;
-    return and(
-      sql`${tokensTable.pendingSignUp}->>'provider' = ${pendingSignUp.provider}`,
-      sql`${tokensTable.pendingSignUp}->>'subject' = ${pendingSignUp.subject}`,
-    );
-  },
   invitation: (token) =>
     token.invitationId ? eq(tokensTable.invitationId, token.invitationId) : and(eq(tokensTable.email, token.email), isNull(tokensTable.invitationId)),
-  'oauth-connect': (token) => (token.userId ? eq(tokensTable.userId, token.userId) : undefined),
+  'sso-connect': (token) => (token.userId ? eq(tokensTable.userId, token.userId) : undefined),
   'step-up': (token) => (token.sessionId ? eq(tokensTable.sessionId, token.sessionId) : undefined),
   // Every sign-in holds its own second-factor challenge.
   'mfa-challenge': () => undefined,

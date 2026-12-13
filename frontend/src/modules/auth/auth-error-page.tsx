@@ -21,7 +21,7 @@ export function AuthErrorPage() {
 
   // Resending needs the refused invitation's token id: an address alone would tell anyone who was invited.
   const resendTokenId = errorType === 'invitation_expired' || errorType === 'invitation_opened' ? tokenId : undefined;
-  // Any other refusal of an invitation round trip (a provider account on another address) resumes the invitation.
+  // Any other refusal of an invitation round trip (an institution account on another address) resumes the invitation.
   const resumeTokenId = resendTokenId ? undefined : tokenId;
 
   // This browser may ask once for a sign-in link, which opens the account page to connect the institution.

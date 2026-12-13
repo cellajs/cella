@@ -4,13 +4,15 @@ import { eq } from 'drizzle-orm';
 import { getSsoEntry, openLinkToken, sendMagicLink, sendSsoRecoveryLink, ssoCallback, startSso, startSsoFederation } from 'sdk';
 import { appConfig, hierarchy } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
 import { resolveSession } from '#/modules/auth/core/sessions/operations/resolve-session';
+import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { exchangeFederationCode } from '#/modules/auth/flows/sso/helpers/federation-client';
 import { roleFromClaims } from '#/modules/auth/flows/sso/role-from-claims.app';
+import type { RoundTrip } from '#/modules/auth/flows/sso/sso-schema';
 import { connectionsTable, type InsertConnectionModel } from '#/modules/connections/connections-db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -132,7 +134,7 @@ describe('SSO sign-in through an institution', async () => {
 
   const stateOf = (response: Response) => new URL(response.headers.get('location') ?? 'http://x').searchParams.get('state') ?? '';
   const statePayload = (state: string) => {
-    const payload = JSON.parse(mockCookieStore.get('oauth-state') ?? '{}');
+    const payload = JSON.parse(mockCookieStore.get('sso-state') ?? '{}');
     expect(payload.state).toBe(state);
     return payload;
   };
@@ -145,12 +147,27 @@ describe('SSO sign-in through an institution', async () => {
   const signInThrough = async (connectionId: string, claims: Record<string, unknown> = claimsOf()) =>
     finish(stateOf((await start(connectionId)).response), claims);
   const lastSessionCall = () => vi.mocked(setUserSession).mock.calls.at(-1)?.slice(2);
-  /** Recreates the pin that `startOAuthConnect` leaves for the user and the session that asked. */
-  const pinConnect = async (user: { id: string; email: string }) => {
+  /** Recreates the pin that `startSsoConnect` leaves in this browser for the user, and returns the session that asked. */
+  const insertPin = async (user: { id: string; email: string }) => {
     const { id: sessionId } = await insertTestSession(user, { expiresInMs: 60 * 60 * 1000 });
-    const pin = await insertTestToken('oauth-connect', user, { sessionId, expiresInMs: 10 * 60 * 1000 });
-    mockCookieStore.set('oauth-connect', pin.raw);
-    vi.mocked(resolveSession).mockResolvedValueOnce({ user: { id: user.id }, session: { id: sessionId } } as never);
+    const pin = await insertTestToken('sso-connect', user, { sessionId, expiresInMs: 10 * 60 * 1000 });
+    mockCookieStore.set('sso-connect', pin.raw);
+    return sessionId;
+  };
+  /** The session the next connect start resolves. */
+  const signedInAs = (userId: string, sessionId: string) =>
+    vi.mocked(resolveSession).mockResolvedValueOnce({ user: { id: userId }, session: { id: sessionId } } as never);
+  const pinConnect = async (user: { id: string; email: string }) => {
+    const sessionId = await insertPin(user);
+    signedInAs(user.id, sessionId);
+    return sessionId;
+  };
+  /** A state cookie written by hand, for a round trip no start stores. */
+  const storeRoundTrip = (roundTrip: Partial<RoundTrip>) => {
+    const state = 'state-written-by-hand';
+    const stored = { state, federation: 'surfconext', kind: 'auth', codeVerifier: 'verifier', nonce: 'nonce', ...roundTrip };
+    mockCookieStore.set('sso-state', JSON.stringify(stored));
+    return state;
   };
   const connectThrough = async (connectionId: string, claims: Record<string, unknown>) =>
     finish(stateOf((await start(connectionId, { kind: 'connect' })).response), claims);
@@ -180,12 +197,12 @@ describe('SSO sign-in through an institution', async () => {
     expect(location.searchParams.get('login_hint')).toBe('https://idp.hu.nl/students,https://idp.hu.nl/employees');
 
     const payload = statePayload(stateOf(response));
-    expect(payload).toMatchObject({ provider: 'surfconext', kind: 'auth', connectionId: connection.id });
+    expect(payload).toMatchObject({ federation: 'surfconext', kind: 'auth', connectionId: connection.id });
     expect(payload.codeVerifier).toBeTruthy();
     expect(payload.nonce).toBeTruthy();
   });
 
-  it('refuses before the redirect: a connection that is not active, an unknown one, and a flow SSO does not run', async () => {
+  it('refuses before the redirect: a connection that is not active, and an unknown one', async () => {
     const pending = await seedConnection({ status: 'pending' });
     await expectRefusal(await start(pending.connection.id), 403, 'sso_not_active', 'pending');
 
@@ -193,9 +210,24 @@ describe('SSO sign-in through an institution', async () => {
     await expectRefusal(await start(disabled.connection.id), 403, 'sso_not_active', 'disabled');
 
     await expectRefusal(await start(generateId()), 404, 'not_found', 'unknown');
+  });
 
-    const active = await seedConnection();
-    await expectRefusal(await start(active.connection.id, { kind: 'invite' }), 400, 'invalid_request', 'invite flow');
+  it('returns to the path the start was given, and never to a path that resolves to another host', async () => {
+    const { connection } = await seedConnection();
+
+    const started = (await start(connection.id, { redirectPath: '/orgs/acme?tab=files' })).response;
+    const { response: honored } = await finish(stateOf(started), claimsOf());
+    expect(honored.headers.get('location')).toBe(`${appConfig.frontendUrl}/orgs/acme?tab=files`);
+
+    // The callback checks the cookie's path again: dot segments collapse to a scheme-relative path once resolved.
+    for (const redirectPath of ['//evil.example', '/..//evil.example']) {
+      const { response } = await finish(storeRoundTrip({ redirectPath, connectionId: connection.id }), claimsOf());
+
+      expect(response.status, redirectPath).toBe(302);
+      const location = response.headers.get('location') ?? '';
+      expect(location, redirectPath).not.toContain('evil.example');
+      expect(new URL(location).origin, redirectPath).toBe(new URL(appConfig.frontendUrl).origin);
+    }
   });
 
   it('a first sign-in creates the account, its verified identity and its membership, with the address proven by the institution', async () => {
@@ -529,10 +561,77 @@ describe('SSO sign-in through an institution', async () => {
       const user = await createTestUser('l.jansen@hu.nl');
       await pinConnect(user);
       const started = (await start(connection.id, { kind: 'connect' })).response;
-      await expectRefusal(await finish(stateOf(started), claimsOf()), 409, 'oauth_conflict');
+      await expectRefusal(await finish(stateOf(started), claimsOf()), 409, 'sso_conflict');
       expect(await identitiesOf(user.id)).toHaveLength(0);
 
       expect((await start(connection.id, { kind: 'connect' })).response.status).toBe(401);
+    });
+
+    it('must not connect an institution account via a pin whose session has ended', async () => {
+      const { connection } = await seedConnection();
+      const user = await createTestUser('l.jansen@hu.nl');
+      const sessionId = await pinConnect(user);
+      const started = (await start(connection.id, { kind: 'connect' })).response;
+
+      // Signed out, or revoked from another device, while the federation's page stayed open in this browser.
+      await db
+        .update(sessionsTable)
+        .set({ revokedAt: new Date().toISOString(), revocationReason: 'other_session' })
+        .where(eq(sessionsTable.id, sessionId));
+      await expectRefusal(await finish(stateOf(started), claimsOf()), 401, 'sso-connect_not_found');
+      expect(await identitiesOf(user.id)).toHaveLength(0);
+      expect(await db.select().from(tokensTable).where(eq(tokensTable.kind, 'sso-connect'))).toHaveLength(0);
+
+      // A new pin of a live session connects (positive control).
+      await pinConnect(user);
+      expect((await connectThrough(connection.id, claimsOf())).response.status).toBe(302);
+      expect(await identitiesOf(user.id)).toHaveLength(1);
+    });
+
+    it('starts a connect only with the pin of the signed-in session, and keeps the user out of the state cookie', async () => {
+      const { connection } = await seedConnection();
+      const user = await createTestUser('l.jansen@hu.nl');
+      const other = await createTestUser('other-account@hu.nl');
+      const startConnect = async () => (await start(connection.id, { kind: 'connect' })).response;
+
+      signedInAs(user.id, await insertPin(other));
+      expect((await startConnect()).status, "another user's pin").toBe(401);
+
+      const ownSession = await insertPin(user);
+      signedInAs(user.id, 'another-of-their-sessions');
+      expect((await startConnect()).status, 'own pin, asked by another session').toBe(401);
+
+      signedInAs(user.id, ownSession);
+      const started = await startConnect();
+      expect(started.status).toBe(302);
+      expect(statePayload(stateOf(started))).toEqual({
+        state: expect.any(String),
+        federation: 'surfconext',
+        kind: 'connect',
+        codeVerifier: expect.any(String),
+        nonce: expect.any(String),
+        connectionId: connection.id,
+      });
+    });
+
+    it("sends a federation's refusal of a connect back to the account page, with the error to show", async () => {
+      const denied = () =>
+        call(ssoCallback, {
+          query: { state: storeRoundTrip({ kind: 'connect' }), error: 'access_denied', error_description: 'User denied access' },
+          headers: defaultHeaders,
+        });
+
+      // In test mode the refusal answers JSON, like every other error.
+      await expectRefusal(await denied(), 400, 'sso_failed');
+
+      const testMode = appConfig.mode;
+      onTestFinished(() => {
+        Reflect.set(appConfig, 'mode', testMode);
+      });
+      Reflect.set(appConfig, 'mode', 'development');
+      const { response } = await denied();
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe(`${appConfig.frontendUrl}/account?error=sso_failed&severity=error`);
     });
   });
 

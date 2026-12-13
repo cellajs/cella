@@ -85,7 +85,7 @@
   "features.otel": "OpenTelemetry",
   "features.otel.text": "End-to-end traces, metrics and logs across all services with OpenTelemetry.",
   "features.passwordless": "Passwordless strategies",
-  "features.passwordless.text": "People sign in with a passkey, a single-use link sent by email, or their GitHub, Google or Microsoft account. Each method is turned on or off in one config.",
+  "features.passwordless.text": "People sign in with a passkey, a single-use link sent by email, or their institution's account. Each method is turned on or off in one config.",
   "features.per_field_merge": "Per-field merge strategies",
   "features.per_field_merge.text": "Each field resolves on its own, so two people editing different fields never clash. For a simple field such as a name, the most recent change wins. List fields such as labels merge everyone's additions and removals. No 409 errors.",
   "features.permission_engine": "Permission engine",

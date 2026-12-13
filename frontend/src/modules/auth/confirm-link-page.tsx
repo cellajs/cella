@@ -8,7 +8,7 @@ import { AuthHeader } from '~/modules/auth/auth-header';
 import { useRedeemHeldLinkMutation } from '~/modules/auth/query';
 import { Button } from '~/modules/ui/button';
 
-/** Redeems an invitation or verification link only on a click: an email scanner's fetch leaves the link unspent. */
+/** Redeems an invitation link only on a click: an email scanner's fetch leaves the link unspent. */
 export function ConfirmLinkPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -25,14 +25,9 @@ export function ConfirmLinkPage() {
       },
     });
 
-  const header =
-    kind === 'invitation'
-      ? { title: t('c:confirm_invitation_link'), description: t('c:confirm_invitation_link.text') }
-      : { title: t('c:confirm_verification_link'), description: t('c:confirm_verification_link.text') };
-
   return (
     <>
-      <AuthHeader {...header} />
+      <AuthHeader title={t('c:confirm_invitation_link')} description={t('c:confirm_invitation_link.text')} />
       <Button size="block" loading={isPending} onClick={onConfirm}>
         {t('c:continue')}
         <ArrowRightIcon />

@@ -1,30 +1,38 @@
 // review status:unreviewed
 
 import { generateRandomCodeVerifier, generateRandomNonce, generateRandomState } from 'oauth4webapi';
+import { safeRedirectPath } from 'shared/utils/safe-redirect-path';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
+import { maxLength } from '#/db/utils/constraints';
 import { type Federation, getFederation, isFederationKey } from '#/modules/auth/core/federations/federations';
-import type { OAuthStartContext } from '#/modules/auth/flows/oauth/oauth-schema';
-import { redirectToProvider } from '#/modules/auth/flows/oauth/operations/redirect-to-provider';
+import { setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
+import { resolveSession } from '#/modules/auth/core/sessions/operations/resolve-session';
+import { readCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { createFederationAuthorizationUrl } from '#/modules/auth/flows/sso/helpers/federation-client';
+import type { RoundTrip, SsoStartContext } from '#/modules/auth/flows/sso/sso-schema';
 import { findConnectionById } from '#/modules/connections/connections-queries';
 import { connectionServes } from '#/modules/tenants/tenant-serving';
+import { log } from '#/utils/logger';
+import { TimeSpan } from '#/utils/time-span';
 
 const dbCtx = { var: { db: baseDb } };
+
+/** How long a round trip may stay at the federation: an account creation or an MFA enrollment there takes minutes. */
+const roundTripLifetime = new TimeSpan(15, 'm');
 
 /** Where an SSO round trip starts: an institution's connection (pinned to its IdPs), or a federation at large. */
 export type SsoTarget = { connectionId: string } | { federation: string };
 
 /**
- * Starts an SSO round trip, storing its state, verifier, nonce and connection in the state cookie.
+ * Starts an SSO round trip: stores its state, verifier, nonce and connection in the state cookie and redirects to the
+ * federation. The cookie never names a user, and each start replaces it: repeated starts cannot grow the request headers.
  * @throws AppError 404 `not_found` for an unknown connection or federation, 403 `sso_not_active` for a connection
- *   that does not serve (`connectionServes`), 400 `invalid_request` for a flow kind SSO does not run, and
- *   `getFederation`'s refusal.
+ *   that does not serve (`connectionServes`), 401 `sso-connect_not_found` for a connect whose token this browser's
+ *   session does not hold, and `getFederation`'s refusal.
  */
-export const startSso = async (ctx: OAuthStartContext, target: SsoTarget) => {
-  const { kind } = ctx.req.valid('query');
-  // No verification email: the assertion is the proof. No invitation pinning: an invitation resumes after the sign-in.
-  if (kind !== 'auth' && kind !== 'connect') throw new AppError(400, 'invalid_request', 'warn', { meta: { reason: 'unsupported_flow' } });
+export const startSso = async (ctx: SsoStartContext, target: SsoTarget) => {
+  const { kind, redirectPath } = ctx.req.valid('query');
 
   let federation: Federation;
   let connectionId: string | undefined;
@@ -51,5 +59,27 @@ export const startSso = async (ctx: OAuthStartContext, target: SsoTarget) => {
   const nonce = generateRandomNonce();
   const url = await createFederationAuthorizationUrl(federation, { state, codeVerifier, nonce, loginHint });
 
-  return redirectToProvider(ctx, { provider: federation.key, url, state, codeVerifier, nonce, connectionId });
+  if (kind === 'connect') {
+    // A connect starts from the account page, which explains its refusals.
+    ctx.set('errorPagePath', '/account');
+    const [connectToken, { user, session }] = await Promise.all([readCookieToken(ctx, 'sso-connect'), resolveSession(ctx)]);
+    const ofOtherSession = connectToken.userId !== user.id || connectToken.sessionId !== session.id;
+    if (ofOtherSession) throw new AppError(401, 'sso-connect_not_found', 'warn');
+  }
+
+  // Normalized now: a raw path can percent-encode past the 4096 octets a browser keeps of a cookie.
+  const roundTrip: RoundTrip = {
+    state,
+    federation: federation.key,
+    codeVerifier,
+    nonce,
+    kind,
+    redirectPath: safeRedirectPath(redirectPath, maxLength.field),
+    connectionId,
+  };
+  setAuthCookie(ctx, 'sso-state', JSON.stringify(roundTrip), roundTripLifetime);
+
+  log.info('User redirected to federation', { authMethod: federation.key, kind });
+
+  return ctx.redirect(url.toString(), 302);
 };

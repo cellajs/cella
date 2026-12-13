@@ -133,7 +133,7 @@ describe('createOtelSDK', () => {
         'url.full': 'https://api.example.com/auth/invoke-token/magic/path_secret?page=2',
         'url.path': '/api/auth/invoke-token/invitation/path_secret_2',
         'url.query': 'token=query_secret&page=2',
-        'http.target': '/auth/github/callback?code=code_secret&state=state_secret',
+        'http.target': '/auth/sso/callback?code=code_secret&state=state_secret',
         'db.connection_string': 'postgresql://app:password_secret@10.0.0.5/db',
         'http.request.header.referer': ['https://app.example.com/x?access_token=header_secret'],
       },

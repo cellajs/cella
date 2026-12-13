@@ -1,7 +1,7 @@
 // review status:unreviewed
 
 import { index, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
-import type { EnabledOAuthProvider, FederationKey } from 'shared';
+import type { FederationKey } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { maxLength } from '#/db/utils/constraints';
 import type { UserId } from '#/db/utils/ids';
@@ -10,7 +10,7 @@ import { usersTable } from '#/modules/user/user-db';
 
 /**
  * Inboxes proven to belong to an account, each a magic-link sign-in identifier; `users.email` stays the primary.
- * Only a proof writes a row, never a provider's word alone.
+ * Only a proof writes a row, never a federation's word alone.
  */
 export const emailsTable = snakeCase.table(
   'emails',
@@ -31,7 +31,7 @@ export const emailsTable = snakeCase.table(
   (table) => [index('emails_user_id_idx').on(table.userId)],
 );
 
-/** What proved the inbox: a magic link, a provider address's verification link, or a federation (`provesAddress`). */
-export type EmailProof = 'magic' | EnabledOAuthProvider | FederationKey;
+/** What proved the inbox: a magic link, or a federation (`provesAddress`). */
+export type EmailProof = 'magic' | FederationKey;
 
 export type InsertEmailModel = typeof emailsTable.$inferInsert;

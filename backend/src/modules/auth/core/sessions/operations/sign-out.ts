@@ -38,7 +38,7 @@ const deleteSignedOutCookies = (ctx: RequestContext, embedded: boolean) => {
 export const signOutOp = async (ctx: RequestContext) => {
   const embedded = asksForEmbeddedSession(ctx);
   if (!embedded) {
-    // A held magic link goes here; a provider connect dies with the session below: its connect token serves only that session.
+    // A held magic link goes here; an institution connect dies with the session below: its connect token serves only that session.
     await dropHeldLink(ctx, 'magic');
 
     if (getAuthCookie(ctx, 'mfa-challenge')) {

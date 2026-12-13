@@ -27,7 +27,7 @@ export const registerLinkOpener = (kind: LinkTokenKind, opener: LinkOpener): voi
 };
 
 /** Registers a link of `kind` that is held for its confirm page and, once redeemed, sends the browser to `target`. */
-export const registerHeldLink = (kind: HeldLinkKind, target: RedeemedLinkTarget): void => {
+const registerHeldLink = (kind: HeldLinkKind, target: RedeemedLinkTarget): void => {
   redeemedLinkTargets.set(kind, target);
   registerLinkOpener(kind, (ctx, rawToken) => holdLink(ctx, kind, rawToken, target));
 };
@@ -65,8 +65,8 @@ export const openLinkToken = (ctx: RequestContext, kind: LinkTokenKind, rawToken
 };
 
 /**
- * Redeems the invitation or verification link this browser holds, on the POST from its confirm page.
- * @returns The URL the page navigates to: under `form-action 'self'` a form post's redirect cannot reach a provider.
+ * Redeems the invitation link this browser holds, on the POST from its confirm page.
+ * @returns The URL the page navigates to.
  */
 export const confirmHeldLink = async (ctx: RequestContext, kind: HeldLinkKind): Promise<string> => {
   const target = redeemedLinkTargets.get(kind);

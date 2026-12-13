@@ -60,7 +60,6 @@ const linkedTexts = [legalConfig.terms.component, legalConfig.privacy.component]
 const noticeKeys = {
   continue: 'c:legal_notice_continue.text',
   waitlist: 'c:legal_notice_waitlist.text',
-  verify: 'c:legal_notice_verify.text',
 } as const;
 
 interface LegalNoticeProps {

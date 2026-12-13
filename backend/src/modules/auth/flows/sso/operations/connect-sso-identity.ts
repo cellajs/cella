@@ -5,10 +5,10 @@ import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
-import { spendConnectToken } from '#/modules/auth/flows/oauth/operations/spend-connect-token';
 import { provesAddress } from '#/modules/auth/flows/sso/helpers/address-authority';
 import type { SsoSignInFacts } from '#/modules/auth/flows/sso/operations/complete-sso-sign-in';
 import { insertSsoMembership } from '#/modules/auth/flows/sso/operations/insert-sso-membership';
+import { spendConnectToken } from '#/modules/auth/flows/sso/operations/spend-connect-token';
 import { findMembershipsByUserIdsAndChannel } from '#/modules/memberships/memberships-queries';
 import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
 import type { UserWithActorTimes } from '#/modules/user/helpers/select';
@@ -32,8 +32,8 @@ export const touchSsoIdentity = async (
 };
 
 /**
- * Connects an institution account to the user the `oauth-connect` token names; the new identity is verified at once.
- * @throws AppError 401 `oauth-connect_not_found` without a live connect token, 409 `oauth_conflict` when the institution account
+ * Connects an institution account to the user the `sso-connect` token names; the new identity is verified at once.
+ * @throws AppError 401 `sso-connect_not_found` without a live connect token, 409 `sso_conflict` when the institution account
  *   belongs to another user, and `addProvenEmail`'s 409 when another account holds the asserted address.
  */
 export const connectSsoIdentity = async (
@@ -43,7 +43,7 @@ export const connectSsoIdentity = async (
   const user = await spendConnectToken(ctx);
 
   if (identity) {
-    if (identity.userId !== user.id) throw new AppError(409, 'oauth_conflict', 'warn');
+    if (identity.userId !== user.id) throw new AppError(409, 'sso_conflict', 'warn');
     await touchSsoIdentity(identity, { profile, snapshot, connection });
     return user;
   }

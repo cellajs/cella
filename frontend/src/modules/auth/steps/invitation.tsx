@@ -11,7 +11,6 @@ import { type AuthAlternative, AuthAlternatives } from '~/modules/auth/auth-alte
 import { AuthHeader, InvitationAvatar } from '~/modules/auth/auth-header';
 import { useAuthStore } from '~/modules/auth/auth-store';
 import { LegalNotice } from '~/modules/auth/legal-notice';
-import { useOAuthAlternatives } from '~/modules/auth/oauth-method';
 import { useSsoAlternatives } from '~/modules/auth/sso-method';
 import type { RedeemedLink } from '~/modules/auth/types';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
@@ -31,7 +30,6 @@ export function InvitationStep({ tokenData, federations }: { tokenData: Redeemed
   const { email, invitation, inviterName, ssoConnectionId } = tokenData;
 
   const sso = useSsoAlternatives(ssoConnectionId, federations);
-  const oauth = useOAuthAlternatives('continue');
 
   const { mutate: sendLink, isPending } = useMutation({
     mutationFn: () => sendMagicLink({ body: { email, redirectPath: redirect } }),
@@ -82,7 +80,7 @@ export function InvitationStep({ tokenData, federations }: { tokenData: Redeemed
         )
       )}
 
-      <AuthAlternatives verb="continue" items={[...(institution && emailWay ? [emailWay] : []), ...sso.federations, ...oauth]} />
+      <AuthAlternatives verb="continue" items={[...(institution && emailWay ? [emailWay] : []), ...sso.federations]} />
 
       {tokenData.invitationId && (
         <p className="text-center">

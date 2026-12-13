@@ -23,7 +23,7 @@ const tokenUrls = [
   // Through the `/api` mount the load balancer preserves in production.
   `/api/auth/invoke-token/invitation/${secrets.invitationPath}`,
   `/notifications/unsubscribe?user=${unsubscribeUserId}&category=digest&token=${secrets.unsubscribe}`,
-  `/auth/github/callback?code=${secrets.oauthCode}&state=${secrets.oauthState}`,
+  `/auth/sso/callback?code=${secrets.oauthCode}&state=${secrets.oauthState}`,
 ];
 
 const scrubbedUnsubscribeUrl = `http://localhost/notifications/unsubscribe?user=${unsubscribeUserId}&category=digest&token=[REDACTED]`;
@@ -50,7 +50,7 @@ describe('telemetry redaction', () => {
       expect.arrayContaining([
         'http://localhost/auth/invoke-token/magic/[REDACTED]',
         scrubbedUnsubscribeUrl,
-        'http://localhost/auth/github/callback?code=[REDACTED]&state=[REDACTED]',
+        'http://localhost/auth/sso/callback?code=[REDACTED]&state=[REDACTED]',
       ]),
     );
     expectNoSecret(

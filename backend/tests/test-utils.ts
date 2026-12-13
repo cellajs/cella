@@ -3,13 +3,13 @@
 import { sql } from 'drizzle-orm';
 import type { Context, Next } from 'hono';
 import { appConfig } from 'shared';
-import type { BaseAuthMethods, BaseOAuthProviders } from 'shared/config-builder/types';
+import type { BaseAuthMethods } from 'shared/config-builder/types';
 import { vi } from 'vitest';
 import { getAdminDb } from '#/db/db';
 import { resetMockEnforcers } from '#/mocks/mock-unique';
 import { overrideConfig } from './fixtures';
 
-type ConfigOverride = { enabledAuthMethods?: BaseAuthMethods[]; enabledOAuthProviders?: BaseOAuthProviders[]; selfRegistration?: boolean };
+type ConfigOverride = { enabledAuthMethods?: BaseAuthMethods[]; selfRegistration?: boolean };
 
 /** Empties the auth tables and every table that references them, and resets the mock enforcers. */
 export async function clearDatabase() {

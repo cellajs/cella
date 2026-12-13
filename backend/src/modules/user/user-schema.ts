@@ -20,8 +20,6 @@ import {
 } from '#/schemas';
 import { userBaseSchema } from '#/schemas/user-schema-base';
 
-export const enabledOAuthProvidersSchema = z.enum(appConfig.enabledOAuthProviders);
-
 const userFlagKeys = typedEntries(appConfig.defaultUserFlags).map(([key]) => key);
 export const userFlagsSchema = z.object(recordFromKeys(userFlagKeys, () => z.boolean()));
 

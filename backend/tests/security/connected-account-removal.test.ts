@@ -27,18 +27,18 @@ import { clearDatabase } from '../test-utils';
 
 afterEach(async () => await clearDatabase());
 
-/** Someone who got into an account connects a provider account of their own, which adds its address to the account. */
+/** Someone who got into an account connects an institution account of their own, which adds its address to the account. */
 describe('removing a connected account and its address', async () => {
   const call = await createAppClient();
   const intruderEmail = 'intruder@elsewhere.example';
 
-  /** The account after the intruder's connect: a second GitHub identity, its proven address, a session and an unopened sign-in link. */
+  /** The account after the intruder's connect: a second institution identity, its proven address, a session and an unopened sign-in link. */
   const takenOver = async (email: string) => {
     const user = await createTestUser(email);
     await linkIdentity(user);
-    const planted = await linkIdentity(user, { subject: 'intruder-github-id', email: intruderEmail });
+    const planted = await linkIdentity(user, { subject: 'intruder-institution-id', email: intruderEmail });
     await db.insert(emailsTable).values({ userId: user.id, email: intruderEmail, provenAt: new Date().toISOString() });
-    const intruderSession = await insertTestSession(user, { authMethod: 'github' });
+    const intruderSession = await insertTestSession(user, { authMethod: 'surfconext' });
     await insertTestToken('magic', { id: user.id, email: intruderEmail });
     return { user, planted, intruderSession };
   };
@@ -46,19 +46,18 @@ describe('removing a connected account and its address', async () => {
   const addressesOf = async (userId: string) => (await db.select().from(emailsTable).where(eq(emailsTable.userId, userId))).map(({ email }) => email);
   const emailTypesTo = (email: string) => emailsTo(email).map(({ statics }) => statics.type);
 
-  it('must not leave a way in through a provider account or an address the account holder removed', async () => {
+  it('must not leave a way in through an institution account or an address the account holder removed', async () => {
     const { user, planted, intruderSession } = await takenOver('holder@security-test.com');
     const own = await insertTestSession(user, { steppedUpVia: 'passkey' });
     const headers = { ...defaultHeaders, Cookie: own.cookie };
 
-    // The account page gets both identities of the one provider, and the address the connect added.
+    // The account page gets the address the connect added.
     const auth = (await call(getMyAuth, { headers })).data as MeAuth;
-    expect(auth.oauthIdentities.map(({ email }) => email)).toEqual(expect.arrayContaining([user.email, intruderEmail]));
     const [address] = auth.secondaryEmails;
     expect(address).toMatchObject({ email: intruderEmail });
 
     expect((await call(removeMyIdentity, { path: { identityId: planted.id }, headers })).response.status).toBe(204);
-    expect((await identitiesOf(user.id)).map(({ subject }) => subject)).toEqual(['github-user-id']);
+    expect((await identitiesOf(user.id)).map(({ subject }) => subject)).toEqual(['institution-user-id']);
     // The session the connect gave ends, the holder's own stays.
     expect((await sessionRow(intruderSession.id)).revocationReason).toBe('other_session');
     expect((await sessionRow(own.id)).revokedAt).toBeNull();
@@ -73,7 +72,7 @@ describe('removing a connected account and its address', async () => {
   it('must not remove the primary address, what another account holds, or anything without a recent proof', async () => {
     const { user } = await takenOver('holder@security-test.com');
     const other = await createTestUser('other@security-test.com');
-    const othersIdentity = await linkIdentity(other, { subject: 'other-github-id' });
+    const othersIdentity = await linkIdentity(other, { subject: 'other-institution-id' });
     const [primary] = await db.select().from(emailsTable).where(eq(emailsTable.email, user.email));
     const [othersAddress] = await db.select().from(emailsTable).where(eq(emailsTable.email, other.email));
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user, { steppedUpVia: 'passkey' }) };

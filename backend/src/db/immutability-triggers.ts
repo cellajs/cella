@@ -136,7 +136,7 @@ const columnRulesByTable: Record<string, ColumnRules> = {
   },
   // A redeem moves `expires_at` to the end of its single-use window, which may lie later.
   tokens: {
-    fixed: ['kind', 'email', 'tenant_id', 'secret_hash', 'identity_id', 'invitation_id', 'session_id'],
+    fixed: ['kind', 'email', 'tenant_id', 'secret_hash', 'invitation_id', 'session_id'],
     writeOnce: ['user_id', 'redeemed_at'],
   },
   identities: { fixed: ['user_id', 'kind', 'provider', 'subject', 'tenant_id'] },

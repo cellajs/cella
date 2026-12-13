@@ -1,11 +1,10 @@
 // review status:unreviewed
 
 import type { FederationKey } from 'shared';
-import { oauthProviders } from 'shared/config-builder/types';
 import { federationKeys } from '#/modules/auth/core/federations/federation-keys';
 
 /** The built-in sign-in methods; an account without an identity (a demo's) signs in only by `anonymous`. */
-const baseAuthMethods = [...oauthProviders, 'passkey', 'totp', 'email', 'magic', 'anonymous', 'lti'] as const;
+const baseAuthMethods = ['passkey', 'totp', 'email', 'magic', 'anonymous', 'lti'] as const;
 
 /** A sign-in method as a session records it. */
 export type AuthMethod = (typeof baseAuthMethods)[number] | FederationKey;

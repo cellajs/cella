@@ -5,7 +5,7 @@ This document explains how people sign in and sign up, and the tokens, [passkeys
 
 ### TL;DR
 
-Nobody has a password. A person signs in with a magic link, a passkey or a provider account, and gets a session cookie
+Nobody has a password. A person signs in with a magic link, a passkey or an institution account, and gets a session cookie
 that holds a random token. Anything that must work once, such as an emailed link, is a token with one lifecycle.
 Changing how an account is protected first asks the session to prove its user again.
 
@@ -15,15 +15,14 @@ Changing how an account is protected first asks the session to prove its user ag
 | --- | --- |
 | Magic link | The inbox: a link emailed to the address, opened in the browser that asked for it |
 | Passkey | A WebAuthn passkey on the device |
-| Provider sign-in | An account at GitHub, Google or Microsoft |
 | Institutional sign-in | An account at the institution, asserted through an identity federation ([Institutional sign-in](./authentication/SSO.md)) |
 | TOTP | A code from an authenticator app, as a second factor only |
 
-You turn methods on in `appConfig.enabledAuthMethods` and can narrow Microsoft sign-in to one Entra tenant. A method that is off refuses its routes. A passkey or TOTP already set up can still be deleted.
+You turn methods on in `appConfig.enabledAuthMethods`. A method that is off refuses its routes. A passkey or TOTP already set up can still be deleted.
 
 The sign-in page first asks for the address. A browser that signed in to that account before goes on to sign in. Every other browser sees the same page, account or not: the link, if any, arrives by email.
 
-A sign-in ends in a [session](./authentication/SESSIONS.md), after an MFA challenge when the account requires one. A provider or institutional sign-in starts a session of the app's own. Signing out at the provider or the institution ends nothing here.
+A sign-in ends in a [session](./authentication/SESSIONS.md), after an MFA challenge when the account requires one. An institutional sign-in starts a session of the app's own. Signing out at the institution ends nothing here.
 
 From an address outside `SYSTEM_ADMIN_IP_ALLOWLIST`, a system administrator can neither sign in nor act as one. Without a passkey or authenticator app they act as a plain user, and a system route answers `step_up_required` offering `enroll`.
 
@@ -33,16 +32,12 @@ The allowlist and rate limits read the address the outermost proxy in front of t
 
 An account exists only once its inbox is proven. An account is identified by the proofs it holds, never by an address. Sign-up needs open registration or a pending invitation, checked at the start and at completion.
 
-The account is created at the proof, with its address and its pending invitations:
-
-- **Magic link.** The click on a link to an unknown address.
-- **Provider.** The same provider account signing in again, in the browser that opened an email to its address.
+The account is created at the proof, with its address and its pending invitations: the click on a magic link to an unknown address.
 
 An address an external party asserts becomes proven only under its connection's address rule ([Institutional sign-in](./authentication/SSO.md)).
 
 Holding an invitation link proves nothing, since it can be forwarded:
 
-- **Provider sign-up.** It skips the email only when the provider hosts the address, as Google hosts Gmail.
 - **Accepting.** The account holds the invited address, or opens a link emailed to that inbox for this account.
 - **Address stays off.** Accepting creates the membership and never adds the invited address to the account.
 - **One disclosure.** Accepting tells a signed-in link holder whether another account holds that one address.
@@ -60,9 +55,8 @@ A token is anything that must work once. The `auth/core/tokens/` module issues, 
 | --- | --- | --- | --- |
 | `magic` | link | Signing in or up through the inbox | minutes |
 | `invitation` | link | Joining the channel it invites to | a week |
-| `oauth-verification` | link | Proving the address of a provider sign-up | hours |
 | `mfa-challenge` | cookie | The MFA challenge between the first proof and the session | minutes |
-| `oauth-connect` | cookie | Connecting a provider account to the signed-in account | minutes |
+| `sso-connect` | cookie | Connecting an institution account to the signed-in account | minutes |
 | `step-up` | code | Proving presence again with an emailed code | minutes |
 
 Seven rules decide what opening a link does:
@@ -79,11 +73,11 @@ A token or code issued for a session serves that session alone and dies with it.
 
 ## Second factors and MFA
 
-With MFA on, the inbox or a provider account alone no longer signs in. MFA needs both a passkey and an authenticator app. When one is lost, the other still signs in.
+With MFA on, the inbox alone no longer signs in. MFA needs both a passkey and an authenticator app. When one is lost, the other still signs in.
 
 A passkey sign-in needs no challenge. A passkey proves both factors itself: every passkey registration and sign-in requires user verification. Any other sign-in of such an account issues an `mfa-challenge` token. Only a passkey or an authenticator code completes it.
 
-Setting up a factor or connecting a provider sends a security email to the account's address.
+Setting up a factor or connecting an institution account sends a security email to the account's address.
 
 In NIST SP 800-63B terms a magic link is a recovery link, not an authenticator. An account that needs AAL2 turns MFA on.
 
@@ -104,7 +98,7 @@ How much proof an action asks depends on what it does:
 | Action | Holds a passkey or TOTP | No factor, recent sign-in | No factor, older sign-in |
 | --- | --- | --- | --- |
 | Mint an API key, create or re-enable a service account, consent to an OAuth client, any write on a system route | factor | set up a factor | set up a factor |
-| Set up a passkey or authenticator app, connect a provider, end another session, delete the account | factor | passes | emailed code |
+| Set up a passkey or authenticator app, connect an institution account, end another session, delete the account | factor | passes | emailed code |
 | Delete a passkey or the authenticator app, turn MFA on or off | factor | | |
 
 - **Factor**: a passkey or TOTP proven on this session within the window.
@@ -137,7 +131,7 @@ To use another authenticator, you replace the methods in `flows/` and end its si
 - The core imports no flow but the one read of the factors a user holds.
 - The tokens module has an opener for every link kind. A flow registers its link kinds with `registerLinkOpener` when its handlers load.
 
-Every sign-in that ends in a redirect (magic link, provider, SSO) goes through `finishSignIn`, whose extras report the proof: a second factor already proven skips the app's own challenge. Every account comes from `createAccount`, under the id another party named the person by when one did.
+Every sign-in that ends in a redirect (magic link, SSO) goes through `finishSignIn`, whose extras report the proof: a second factor already proven skips the app's own challenge. Every account comes from `createAccount`, under the id another party named the person by when one did.
 
 Accounts are portable. `pnpm --filter backend auth:export` writes every account with a proven address in the import shape of [Hanko](https://docs.hanko.io): its addresses, passkeys and authenticator secret. The file holds decrypted secrets and goes where database dumps go.
 

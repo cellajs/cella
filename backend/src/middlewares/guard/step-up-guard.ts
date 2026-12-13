@@ -12,7 +12,7 @@ const stepUpTierGuard = (tier: StepUpTier, functionName: string, name: string, d
     await next();
   });
 
-/** For changing or ending the account: factor deletes, MFA, provider connect and account deletion. */
+/** For changing or ending the account: factor deletes, MFA, institution connect and account deletion. */
 export const stepUpGuard = stepUpTierGuard(
   'account',
   'stepUpGuard',

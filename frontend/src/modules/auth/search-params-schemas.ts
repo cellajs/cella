@@ -26,6 +26,3 @@ export const consentRouteSearchParamsSchema = z.object({ uid: z.string() });
 
 /** `force`, for an account that is gone, skips the unsaved-work question; `redirect` defaults to the about page. */
 export const signOutRouteSearchParamsSchema = z.object({ force: booleanSearchParam, redirect: z.string().optional() });
-
-/** `provider` names the OAuth provider whose callback sent the person to verify their address. */
-export const emailVerificationRouteSearchParamsSchema = z.object({ provider: z.string().optional() });

@@ -5,14 +5,13 @@ import { useSearch } from '@tanstack/react-router';
 import { BuildingIcon, InfoIcon, MailIcon, UnplugIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type MeAuth, startOAuthConnect } from 'sdk';
+import { type MeAuth, startSsoConnect } from 'sdk';
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import { MfaSwitch } from '~/modules/auth/account/mfa-switch';
 import { PasskeysList } from '~/modules/auth/account/passkeys-list';
 import { meAuthQueryOptions, type SignInPath, useRemoveSignInPathMutation } from '~/modules/auth/account/query';
 import { SessionsList } from '~/modules/auth/account/sessions-list';
 import { Totp } from '~/modules/auth/account/totp';
-import { enabledOAuthProviders, OAuthProviderIcon } from '~/modules/auth/oauth-method';
 import { ssoEntryQueryOptions } from '~/modules/auth/query';
 import { ssoStartUrl } from '~/modules/auth/sso-method';
 import { withStepUp } from '~/modules/auth/step-up';
@@ -62,12 +61,12 @@ function RemoveSignInPath({ path, label }: { path: SignInPath; label: string }) 
 interface IdentityTileProps {
   icon: ReactNode;
   title: string;
-  identity: Omit<MeAuth['oauthIdentities'][number], 'provider'>;
+  identity: MeAuth['institutions'][number]['identities'][number];
   /** The federation an institution's identity came through. */
   via?: string;
 }
 
-/** Names an OAuth or institution identity by the email its issuer asserted last. */
+/** Names an institution identity by the email its federation asserted last. */
 function IdentityTile({ icon, title, identity, via }: IdentityTileProps) {
   const { t } = useTranslation();
 
@@ -99,25 +98,23 @@ export function AccountAuthenticationCard() {
   const { connect } = useSearch({ from: '/_app/account' });
   const listed = authData.institutions.find((institution) => institution.connectionId === connect);
   const { data: entry } = useQuery({ ...ssoEntryQueryOptions(connect), enabled: !!connect && !listed });
-  const offered = entry?.status === 'active' ? { connectionId: entry.id, name: entry.institution.name, identity: null } : undefined;
+  const offered = entry?.status === 'active' ? { connectionId: entry.id, name: entry.institution.name, identities: [] } : undefined;
   const institutions = offered ? [...authData.institutions, offered] : authData.institutions;
-  const toConnect = [listed, offered].find((institution) => institution && !institution.identity);
+  const toConnect = [listed, offered].find((institution) => institution?.identities.length === 0);
 
-  // Provider or connection id; kept in state for the spinner to outlast the mutation until the browser leaves.
+  // Kept in state for the spinner to outlast the mutation until the browser leaves.
   const [connecting, setConnecting] = useState<string | null>(null);
 
   // The backend pins the next sign-in's callback to this account: that sign-in links the identity.
   const { mutate: startConnect } = useMutation({
-    mutationFn: (_target: { id: string; url: string }) => withStepUp(() => startOAuthConnect()),
-    onMutate: ({ id }) => setConnecting(id),
-    onSuccess: (_data, { url }) => window.location.assign(url),
+    mutationFn: (_connectionId: string) => withStepUp(() => startSsoConnect()),
+    onMutate: (connectionId) => setConnecting(connectionId),
+    onSuccess: (_data, connectionId) =>
+      window.location.assign(ssoStartUrl({ connectionId }, { kind: 'connect', redirectPath: window.location.pathname + window.location.hash })),
     onError: () => setConnecting(null),
   });
 
-  const connectTo = (id: string, signInUrl: (search: { kind: 'connect'; redirectPath: string }) => string) => {
-    if (!onlineManager.isOnline()) return toastOffline();
-    startConnect({ id, url: signInUrl({ kind: 'connect', redirectPath: window.location.pathname + window.location.hash }) });
-  };
+  const connectTo = (connectionId: string) => (onlineManager.isOnline() ? startConnect(connectionId) : toastOffline());
 
   return (
     <ToolCard label="c:authentication" description={t('c:authentication.text')}>
@@ -147,36 +144,6 @@ export function AccountAuthenticationCard() {
           </>
         )}
 
-        {isAuthMethodEnabled('oauth') && (
-          <>
-            <HelpText content={t('c:oauth.text')} className="mb-3">
-              <h3 className="group-label">{t('c:oauth')}</h3>
-            </HelpText>
-            <div className="mb-8 flex flex-col gap-2">
-              {enabledOAuthProviders.map(({ id, name }) => {
-                // Every identity of a provider shows: a second one may be someone else's.
-                const identities = authData.oauthIdentities.filter(({ provider }) => provider === id);
-                return identities.length ? (
-                  identities.map((identity) => (
-                    <IdentityTile key={identity.id} icon={<OAuthProviderIcon id={id} />} title={name} identity={identity} />
-                  ))
-                ) : (
-                  <Button
-                    key={id}
-                    variant="secondary"
-                    className="sm:self-start"
-                    loading={connecting === id}
-                    onClick={() => connectTo(id, (search) => `${appConfig.apiAuthUrl}/${id}?${new URLSearchParams(search)}`)}
-                  >
-                    <OAuthProviderIcon id={id} />
-                    {t('c:add_provider_account', { provider: name })}
-                  </Button>
-                );
-              })}
-            </div>
-          </>
-        )}
-
         {isAuthMethodEnabled('sso') && institutions.length > 0 && (
           <>
             <HelpText content={t('c:institution_accounts.text')} className="mb-3">
@@ -190,22 +157,24 @@ export function AccountAuthenticationCard() {
             )}
             <div className="mb-8 flex flex-col gap-2">
               {institutions.map((institution) => {
-                const { connectionId, name, identity } = institution;
-                return identity ? (
-                  <IdentityTile
-                    key={connectionId}
-                    icon={<BuildingIcon />}
-                    title={name}
-                    identity={identity}
-                    via={'federation' in institution ? institution.federation.name : undefined}
-                  />
+                const { connectionId, name, identities } = institution;
+                return identities.length > 0 ? (
+                  identities.map((identity) => (
+                    <IdentityTile
+                      key={identity.id}
+                      icon={<BuildingIcon />}
+                      title={name}
+                      identity={identity}
+                      via={'federation' in institution ? institution.federation.name : undefined}
+                    />
+                  ))
                 ) : (
                   <Button
                     key={connectionId}
                     variant={connectionId === toConnect?.connectionId ? 'default' : 'secondary'}
                     className="max-w-full sm:self-start"
                     loading={connecting === connectionId}
-                    onClick={() => connectTo(connectionId, (search) => ssoStartUrl({ connectionId }, search))}
+                    onClick={() => connectTo(connectionId)}
                   >
                     <BuildingIcon />
                     <span className="truncate">{t('c:connect_institution', { institution: name })}</span>
