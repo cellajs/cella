@@ -116,13 +116,15 @@ describe('appConfig devAppIndex', () => {
     expect((await loadAppConfig({ APP_MODE: 'production' })).services).toEqual(baseProduction.services);
   });
 
-  it.each([
-    ['index 4', { index: 4, offset: '0' }],
-    ['the hand offset of 40', { index: 0, offset: '40' }],
-    ['index 9 in the first worktree block', { index: 9, offset: '100' }],
-  ])('refuses a port that fetch refuses: %s', async (_, { index, offset }) => {
+  // create-cella offers every number from 0 to 9.
+  it.each(Array.from({ length: 10 }, (_, index) => index))('builds for index %i', async (index) => {
     useIndex(index);
-    await expect(loadAppConfig({ APP_MODE: 'development', DEV_PORT_OFFSET: offset })).rejects.toThrow(/one fetch refuses/);
+    await expect(loadAppConfig({ APP_MODE: 'development', DEV_PORT_OFFSET: '0' })).resolves.toBeDefined();
+  });
+
+  it('refuses a port that fetch refuses: index 9 in the first worktree block', async () => {
+    useIndex(9);
+    await expect(loadAppConfig({ APP_MODE: 'development', DEV_PORT_OFFSET: '100' })).rejects.toThrow(/one fetch refuses/);
   });
 
   it('refuses an index outside 0-9', async () => {
