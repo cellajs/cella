@@ -71,8 +71,8 @@ export async function compactDocument(doc: YjsDocRef, generation: string | null,
         batch.map((row) => row.payload),
       );
       const batchIds = batch.map((row) => row.id);
-      const folded = merged ? await foldLog(doc, merged, batchIds, document.generation) : 'ok';
-      if (folded !== 'ok') return folded === 'overlap' ? 'retry' : folded;
+      const foldResult = merged ? await foldLog(doc, merged, batchIds, document.generation) : 'ok';
+      if (foldResult !== 'ok') return foldResult === 'overlap' ? 'retry' : foldResult;
       observer?.removed?.(batchIds);
       return compactDocument(doc, document.generation, observer);
     }
@@ -85,12 +85,12 @@ export async function compactDocument(doc: YjsDocRef, generation: string | null,
     observer?.saved?.();
   }
 
-  const folded = await foldLog(doc, state, ids, document.generation);
-  if (folded === 'overlap') {
+  const foldResult = await foldLog(doc, state, ids, document.generation);
+  if (foldResult === 'overlap') {
     log.warn(`Compaction: another compaction folded rows of ${docKey(doc)}, retrying`);
     return 'retry';
   }
-  if (folded === 'retired' || folded === 'reseeded') return folded;
+  if (foldResult === 'retired' || foldResult === 'reseeded') return foldResult;
   observer?.removed?.(ids);
   return 'ok';
 }

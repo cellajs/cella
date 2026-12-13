@@ -89,7 +89,7 @@ describe('setupUpgradeHandler', () => {
   });
 
   it('must not open a connection via a token another key signed: it closes with 4001 after the handshake', async () => {
-    // Every signature verifyToken refuses (a relay-secret MAC included, auth.test.ts) takes this one path.
+    // Every signature verifyYjsToken refuses (a relay-secret MAC included, yjs-token.test.ts) takes this one path.
     const token = createSignedToken({ userId: 'user-1', keyMaterial: 'another-key-material-of-32-characters' });
     const { closeCode, closeReason } = await connect(`/entity-1?token=${token}`);
 
@@ -140,9 +140,14 @@ describe('setupUpgradeHandler', () => {
     ws.close();
   });
 
-  it('accepts a valid token', async () => {
-    const token = createSignedToken({ userId: 'user-1' });
-    const { ws, closeCode, error } = await connect(`/entity-1?token=${token}`);
+  // The load balancer forwards `/yjs` unstripped; an id that only starts like the prefix stays whole.
+  it.each([
+    ['/entity-1', 'entity-1'],
+    ['/yjs/entity-1', 'entity-1'],
+    ['/yjs-doc-1', 'yjs-doc-1'],
+  ])('accepts a valid token on %s', async (path, entityId) => {
+    const token = createSignedToken({ userId: 'user-1', entityId });
+    const { ws, closeCode, error } = await connect(`${path}?token=${token}`);
 
     expect(error).toBeUndefined();
     expect(closeCode).toBeUndefined();

@@ -4,17 +4,17 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { URL } from 'node:url';
 import * as decoding from 'lib0/decoding';
-import { appConfig, MissingAncestorError, type YjsDocRef } from 'shared';
+import { appConfig, MissingAncestorError, servicePaths, type YjsDocRef } from 'shared';
 import { yjsCloseCodes, yjsMessageTypes } from 'shared/documents/yjs-protocol';
+import { verifyYjsToken, yjsTokenVerifyKey } from 'shared/documents/yjs-token';
 import type { WebSocket, WebSocketServer } from 'ws';
 import { applyFrame, peekMessageType, refuseFrame, removeSocket, sendPresence } from '../collab/relay';
 import { joinCollab } from '../collab/sessions';
 import { docKey, resourceLimits } from '../constants';
 import { authorizeDocument } from '../data/permissions';
+import { env } from '../env';
 import { log } from '../lib/pino';
 import { createSerialQueue } from '../lib/serial-queue';
-import { verifyToken } from './auth';
-import { stripYjsPrefix } from './path-prefix';
 import { checkConnectionRate } from './rate-limiter';
 
 /** Until access is authorized against the entity row, the socket relays nothing and its sync frames wait. */
@@ -38,6 +38,9 @@ const statusText = { 400: 'Bad Request', 403: 'Forbidden', 429: 'Too Many Reques
 
 /** The one origin whose pages may open a socket: the app's. */
 const appOrigin = new URL(appConfig.frontendUrl).origin;
+
+/** The public half of the backend's signing key: the relay can check a token, never mint one. */
+const tokenVerifyKey = yjsTokenVerifyKey(env.YJS_TOKEN_PUBLIC_KEY);
 
 /**
  * Answers with an HTTP error and destroys the socket once flushed: a peer that never closes cannot hold it open.
@@ -92,7 +95,7 @@ function renewToken(ctx: SocketContext, ws: WebSocket, data: Uint8Array): void {
     refuseFrame(ctx.requested, ctx.userId, ws, 'Malformed renewal');
     return;
   }
-  const result = verifyToken(token);
+  const result = verifyYjsToken(token, tokenVerifyKey);
   const { requested } = ctx;
   const claims = result.ok ? result.payload : null;
   if (
@@ -108,6 +111,12 @@ function renewToken(ctx: SocketContext, ws: WebSocket, data: Uint8Array): void {
   if (!result.ok && result.reason === 'expired') log.debug('Yjs token in a renewal expired');
   else log.warn(`Yjs token in a renewal refused for ${docKey(requested)}`, { userId: ctx.userId, reason: result.ok ? 'mismatch' : result.reason });
   ws.close(yjsCloseCodes.TokenInvalid, 'Invalid or expired token');
+}
+
+/** Strips the `/yjs` prefix the load balancer keeps on the app origin; the query string survives. */
+function stripYjsPrefix(url: string): string {
+  if (url === servicePaths.yjs) return '/';
+  return url.startsWith(`${servicePaths.yjs}/`) ? url.slice(servicePaths.yjs.length) : url;
 }
 
 /** Parses the request target, ignoring the Host header; null when the target is no valid URL. */
@@ -168,7 +177,7 @@ async function admitUpgrade(
     return;
   }
 
-  const result = verifyToken(token);
+  const result = verifyYjsToken(token, tokenVerifyKey);
   if (!result.ok) {
     // Expiry is routine on a long-lived editor socket; a bad signature points at a mismatched key pair or tampering.
     if (result.reason === 'expired') {

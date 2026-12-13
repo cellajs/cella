@@ -1,6 +1,7 @@
 // review status:unreviewed
 
 import type { YjsDocKey } from 'shared';
+import { chunks } from 'shared/utils/chunks';
 import { type LogNotice, yjsLogNoticeMaxIds } from '#/modules/yjs/helpers/yjs-log';
 import { notifyYjsLog } from '#/modules/yjs/operations/notify-yjs-log';
 import { docKey, resourceLimits } from '../constants';
@@ -28,13 +29,8 @@ export function createLogNotifier(send: SendNotices, delayMs: number) {
   const sendPending = async (): Promise<void> => {
     const notices: LogNotice[] = [];
     for (const { doc, ids } of pending.values()) {
-      for (let at = 0; at < ids.length; at += yjsLogNoticeMaxIds) {
-        notices.push({
-          tenantId: doc.tenantId,
-          entityType: doc.entityType,
-          entityId: doc.entityId,
-          logIds: ids.slice(at, at + yjsLogNoticeMaxIds),
-        });
+      for (const logIds of chunks(ids, yjsLogNoticeMaxIds)) {
+        notices.push({ tenantId: doc.tenantId, entityType: doc.entityType, entityId: doc.entityId, logIds });
       }
     }
     pending.clear();

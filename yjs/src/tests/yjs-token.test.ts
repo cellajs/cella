@@ -1,9 +1,13 @@
 // review status:unreviewed
 
 import { createHmac, generateKeyPairSync, sign } from 'node:crypto';
+import { verifyYjsToken, yjsTokenVerifyKey } from 'shared/documents/yjs-token';
+import { testYjsTokenPublicKey } from 'shared/testing/yjs-token-keys';
 import { describe, expect, it } from 'vitest';
-import { verifyToken } from '../server/auth';
 import { createExpiredToken, createSignedToken, signPayload } from './helpers';
+
+const relayKey = yjsTokenVerifyKey(testYjsTokenPublicKey);
+const verifyToken = (token: string) => verifyYjsToken(token, relayKey);
 
 const relaySecret = 'test-yjs-relay-secret-for-unit-tests';
 const claims = () => ({
@@ -16,7 +20,7 @@ const claims = () => ({
 });
 const encode = (payload: unknown) => Buffer.from(JSON.stringify(payload)).toString('base64url');
 
-describe('verifyToken', () => {
+describe('verifyYjsToken', () => {
   it('returns the payload of a token signed with the backend key (positive control)', () => {
     const token = createSignedToken('user-1');
     const result = verifyToken(token);
@@ -77,7 +81,7 @@ describe('verifyToken', () => {
     expect(verifyToken(signPayload(withoutExp))).toEqual({ ok: false, reason: 'malformed' });
   });
 
-  // A token that verifies names a product type, so authorization never queries a table named by anything else.
+  // Authorization queries the table a token's entityType names: only a product type may verify.
   it.each(['organization', '__proto__', 'undeclaredType', 'attachments"; select 1; --'])(
     "must not accept a signed token's non-product entityType (%s)",
     (entityType) => {

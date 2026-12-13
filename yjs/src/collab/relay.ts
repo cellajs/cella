@@ -312,13 +312,13 @@ async function loadDocumentState(collab: CollabSession, ws?: WebSocket): Promise
   }
   // A client that seeded offline from the same description holds the same seed and generation.
   if (!document) {
-    const seeded = await seedFromDescription(doc);
-    if (seeded === 'unconvertible') {
+    const seed = await seedFromDescription(doc);
+    if (seed === 'unconvertible') {
       // Refused like a malformed frame: a reconnect would find the same description.
       for (const socket of collab.sockets) socket.close(yjsCloseCodes.BadRequest, 'Description does not convert');
       return null;
     }
-    document = seeded;
+    document = seed;
   }
   // The entity was deleted after the socket was authorized: its reconnect is told so.
   if (!document) {
@@ -396,15 +396,15 @@ async function receiveUpdate(collab: CollabSession, userId: string, ws: WebSocke
   // Before any handshake, the update takes the generation a load finds; none means the session ended.
   const generation = collab.generation ?? (await withDocumentLock(collab, () => loadDocumentState(collab)))?.generation;
   if (!generation) return false;
-  const appended = await appendUpdate(collab.doc, userId, update, generation, (id) => collab.seen.add(id));
+  const appendResult = await appendUpdate(collab.doc, userId, update, generation, (id) => collab.seen.add(id));
   // A document at its byte cap takes nothing more from the sender; its peers stay.
-  if (appended.status === 'too-large') {
+  if (appendResult.status === 'too-large') {
     refuseFrame(collab.doc, userId, ws, 'Document too large');
     return false;
   }
   // The update was classified above: a status other than `appended` here means the document was retired or reseeded.
-  if (appended.status !== 'appended') {
-    endCollab(collab, appended.status === 'reseeded' ? 'reseeded' : 'retired');
+  if (appendResult.status !== 'appended') {
+    endCollab(collab, appendResult.status === 'reseeded' ? 'reseeded' : 'retired');
     return false;
   }
   // The session ended while the append ran: its peers are gone and no timer may run on it.
