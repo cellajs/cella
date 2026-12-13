@@ -13,6 +13,7 @@ import type { AppBackendServiceConfig } from 'shared/config-builder/types';
 import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
 import { env } from '#/env';
 import { service } from '#/lib/otel-env';
+import { queryRequestRoute } from '#/lib/traced-request';
 
 /** A browser session id as Sentry's SDK writes it. */
 const sessionIdPattern = /^[0-9a-f]{32}$/;
@@ -72,7 +73,7 @@ export const otel: OtelSDK = createOtelSDK({
   service,
   // Without export nothing is instrumented, and a local processor alone would start a trace pipeline that exports nothing.
   instrumentations: service.sink ? instrumentations(tracedPorts()) : [],
-  spanProcessors: service.sink ? [sessionBaggage] : [],
+  spanProcessors: service.sink ? [sessionBaggage, queryRequestRoute] : [],
   // The runtime pool only: pg-boss's own pool and the admin pool stay out.
   pool: { name: 'runtime', load: async () => (await import('#/db/db')).baseDb.$client },
 });

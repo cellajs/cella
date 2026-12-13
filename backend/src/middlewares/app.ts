@@ -2,7 +2,7 @@
 
 import { httpInstrumentationMiddleware } from '@hono/otel';
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { context, createContextKey, type Context as OtelContext, type Span, SpanKind, type SpanOptions, trace } from '@opentelemetry/api';
+import { context, type Context as OtelContext, type Span, SpanKind, type SpanOptions, trace } from '@opentelemetry/api';
 import { unsuppressTracing } from '@opentelemetry/core';
 import type { Context, MiddlewareHandler } from 'hono';
 import { csrf } from 'hono/csrf';
@@ -14,6 +14,7 @@ import type { Env, RequestContext } from '#/core/context';
 import { env } from '#/env';
 import { getCrossSiteRequests } from '#/lib/module';
 import { setRequestSpanAttributes } from '#/lib/request-span';
+import { TracedRequest, tracedRequestKey } from '#/lib/traced-request';
 import { dynamicBodyLimit } from '#/middlewares/body-limit';
 import { compressResponse } from '#/middlewares/compress';
 import { loggerMiddleware } from '#/middlewares/logger';
@@ -77,18 +78,21 @@ const internalSpans = new Proxy(trace.getTracer('@hono/otel'), {
 });
 const openDispatchSpan = httpInstrumentationMiddleware({ ...requestSpanConfig, tracer: internalSpans });
 
-const requestSpanKey = createContextKey('backend request span');
-
 /** Opens a request's server span, or an internal span for a request dispatched in process inside another. */
 export const instrumentRequest: MiddlewareHandler<Env> = (ctx, next) => {
-  if (context.active().getValue(requestSpanKey)) return openDispatchSpan(ctx, next);
-  const lifted = unsuppressTracing(context.active()).setValue(requestSpanKey, true);
+  if (context.active().getValue(tracedRequestKey)) return openDispatchSpan(ctx, next);
+  const request = new TracedRequest(handlerRoute(ctx), ctx.req.method);
+  const lifted = unsuppressTracing(context.active()).setValue(tracedRequestKey, request);
   return context.with(lifted, () =>
     openRequestSpan(ctx, async () => {
       // Records who the guards say the request acts as before the span ends; the request's start time picks its day.
       const startedAt = new Date();
-      await next();
-      await setRequestSpanAttributes(ctx, startedAt);
+      try {
+        await next();
+        await setRequestSpanAttributes(ctx, startedAt);
+      } finally {
+        request.open = false;
+      }
     }),
   );
 };
