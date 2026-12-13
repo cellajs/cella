@@ -120,8 +120,8 @@ export async function importLtiMembersOp(contextId: string, { lastAttempt = true
     }
     // Only a whole, unfiltered list with no unreadable row and an active member shows who left.
     if (!read.issue && read.people.length && !isFilteredMembershipsUrl(context.membershipsUrl)) {
-      const ended = await endUnlistedLtiMemberships(target, { listed: read.people, before: readFrom, signal: options.signal });
-      if (ended === 'connection_gone') return;
+      const outcome = await endUnlistedLtiMemberships(target, { listed: read.people, before: readFrom, signal: options.signal });
+      if (outcome === 'connection_gone') return;
     }
     await record(read.people.length, issue);
     log.info('LTI members imported', { contextId: context.id, connectionId: connection.id, read: read.people.length, issue });

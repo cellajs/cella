@@ -3,6 +3,7 @@
 import { sql } from 'drizzle-orm';
 import { type EntityType, isProduct, type ProductEntityType } from 'shared';
 import { type CleanSpanAttributes, cdcSpanNames } from 'shared/telemetry/tracing';
+import { chunks } from 'shared/utils/chunks';
 import { activitiesTable } from '#/modules/activities/activities-db';
 import { stripEmbeddingReferences } from '../embeddings/embedding-strip';
 import { generateActivityId, type ProductRow, securityEventId, sendMessageToApi, sendProductMessagesToApi } from '../lib/api-messages';
@@ -69,8 +70,7 @@ async function recordFlush(
   const rows = [...prepared.map((item) => item.activity), ...securityEvents];
   await cdcDb.transaction(async (tx) => {
     const insertedIds = new Set<string>();
-    for (let offset = 0; offset < rows.length; offset += activityChunkSize) {
-      const chunk = rows.slice(offset, offset + activityChunkSize);
+    for (const chunk of chunks(rows, activityChunkSize)) {
       const inserted = await tx.insert(activitiesTable).values(chunk).onConflictDoNothing().returning({ id: activitiesTable.id });
       for (const row of inserted) insertedIds.add(row.id);
     }
@@ -95,9 +95,9 @@ async function recordFlush(
     for (const [tableName, changes] of Map.groupBy(again, ({ result }) => result.activity.tableName)) {
       const seqById = new Map<string, number>();
       const ids = [...new Set(changes.map(({ result }) => result.rowData.id))];
-      for (let offset = 0; offset < ids.length; offset += readBackChunkSize) {
+      for (const chunk of chunks(ids, readBackChunkSize)) {
         const idList = sql.join(
-          ids.slice(offset, offset + readBackChunkSize).map((id) => sql`${id}::uuid`),
+          chunk.map((id) => sql`${id}::uuid`),
           sql`, `,
         );
         const stored = await tx.execute<{ id: string; seq: string }>(sql`SELECT id, seq FROM ${sql.identifier(tableName)} WHERE id IN (${idList})`);

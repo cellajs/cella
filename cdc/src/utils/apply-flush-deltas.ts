@@ -1,6 +1,7 @@
 // review status:unreviewed
 
 import { getTableName, sql } from 'drizzle-orm';
+import { chunks } from 'shared/utils/chunks';
 import { frontierPrefix } from '#/modules/entities/counter-keys';
 import type { Executor } from '../lib/db';
 import { log } from '../lib/pino';
@@ -80,8 +81,7 @@ export async function applyFlushDeltas(plan: FlushDeltaPlan, db: Executor): Prom
 
   for (const [tableName, rows] of lastSeqByTable) {
     const ids = [...rows.keys()].sort();
-    for (let offset = 0; offset < ids.length; offset += stampChunkSize) {
-      const chunk = ids.slice(offset, offset + stampChunkSize);
+    for (const chunk of chunks(ids, stampChunkSize)) {
       // The rows are locked in id order first: an UPDATE joined to a VALUES list locks in no fixed order.
       const idList = sql.join(
         chunk.map((id) => sql`${id}::uuid`),

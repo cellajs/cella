@@ -434,10 +434,10 @@ describe('yjs connection with the store: an upload that outlives its editor', ()
   // The relay forwards presence at once and a write only once stored: a claim cleared on write reaches peers first.
   it("must not clear an upload's claim before the relay saved its write; presence counts only while the relay's socket is synced", async () => {
     const { provider, state, conn } = await mountConnection();
-    expect(state()?.presence).toBe(false);
+    expect(state()?.presenceLive).toBe(false);
     await handshake(provider);
     await relaySaved(provider);
-    expect(state()?.presence).toBe(true);
+    expect(state()?.presenceLive).toBe(true);
     const presence = conn().awareness as unknown as MockAwareness;
     const hold = state()?.holdDocument(['block-1']);
 
@@ -448,7 +448,7 @@ describe('yjs connection with the store: an upload that outlives its editor', ()
     expect(presence.setLocalStateField).toHaveBeenLastCalledWith('uploads', null);
 
     await act(async () => provider.emit('sync', false));
-    expect(state()?.presence).toBe(false);
+    expect(state()?.presenceLive).toBe(false);
   });
 
   it('must not announce more blocks than presence carries: past 40 it lists 40 and says there are more', async () => {

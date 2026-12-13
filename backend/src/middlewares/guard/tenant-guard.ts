@@ -51,9 +51,9 @@ export const tenantGuard = xMiddleware(
     const bound = actor.bindings.length > 0 && (actor.kind === 'service_account' || actor.bindings.some((binding) => binding.tenantId === tenantId));
     if (!bound) {
       const refusal = await admissionRefusal(ctx, tenant, actor.kind === 'user' ? actor : undefined);
-      const unbound = await holdsUnboundFoothold(ctx, actor, tenant);
-      if (refusal?.connectionId && (unbound || (await holdsRefusedMembership(ctx, actor, tenant)))) throw tenantRefusalError(refusal);
-      if (refusal || !unbound) throw tenantRefusalError();
+      const hasFoothold = await holdsUnboundFoothold(ctx, actor, tenant);
+      if (refusal?.connectionId && (hasFoothold || (await holdsRefusedMembership(ctx, actor, tenant)))) throw tenantRefusalError(refusal);
+      if (refusal || !hasFoothold) throw tenantRefusalError();
     }
 
     ctx.set('tenantId', tenantId);

@@ -326,13 +326,13 @@ function usePreviewImage(attachmentId: string | undefined, media: RefContext) {
 interface LiveTileState {
   file: ReturnType<typeof useMediaFile>;
   /** Set while the file uploads, here or on the device its `note` names. */
-  uploading: { note?: string } | null;
+  upload: { note?: string } | null;
   preview: string | undefined;
   lone: boolean;
 }
 
-const liveTileView = (block: MediaBlockShape, { file, uploading, preview, lone }: LiveTileState): TileView => {
-  if (uploading) return { type: 'icon', state: <Spinner size="sm" noDelay />, note: lone ? uploading.note : undefined };
+const liveTileView = (block: MediaBlockShape, { file, upload, preview, lone }: LiveTileState): TileView => {
+  if (upload) return { type: 'icon', state: <Spinner size="sm" noDelay />, note: lone ? upload.note : undefined };
   if (file.status === 'pending') return pendingView(file.pending, lone);
   if (file.status === 'gone') return { type: 'icon' };
   return tileView(block, file.status === 'ready' ? file.src : undefined, preview);
@@ -343,7 +343,7 @@ const updateProps = (editor: AnyBlockNoteEditor, blockId: string, props: Partial
   if (editor.getBlock(blockId)) editor.updateBlock(blockId, { props });
 };
 
-function LiveTile({ block, editor, uploading }: MediaRenderProps & { uploading: LiveTileState['uploading'] }) {
+function LiveTile({ block, editor, upload }: MediaRenderProps & { upload: LiveTileState['upload'] }) {
   const layout = useExtensionState(fileGroupExtension, { editor, selector: (state) => state.members.get(block.id) });
   const naturalShape = layout === 'naturalShape';
   const hidden = useExtensionState(fileGroupExtension, { editor, selector: (state) => !state.showsAllTiles && state.hidden.has(block.id) });
@@ -359,11 +359,11 @@ function LiveTile({ block, editor, uploading }: MediaRenderProps & { uploading: 
   };
 
   const src = file.status === 'ready' ? file.src : undefined;
-  const plays = naturalShape && block.type === 'video' && !uploading && !!src;
+  const plays = naturalShape && block.type === 'video' && !upload && !!src;
   const view: TileView =
     plays && playing
       ? { type: 'playing', src, onEnded: () => setPlaying(false) }
-      : liveTileView(block, { file, uploading, preview, lone: layout !== 'tile' });
+      : liveTileView(block, { file, upload, preview, lone: layout !== 'tile' });
   const resizable = naturalShape && editor.isEditable && shows(view);
   return (
     <FileTile
@@ -376,7 +376,7 @@ function LiveTile({ block, editor, uploading }: MediaRenderProps & { uploading: 
       editingCaption={editing === 'caption'}
     >
       {resizable && <ResizeHandles block={block} editor={editor} onDrag={setDragWidth} />}
-      {!uploading && <MediaActions block={block} editor={editor} onEdit={setEditing} tile={layout === 'tile' ? 'grouped' : 'lone'} />}
+      {!upload && <MediaActions block={block} editor={editor} onEdit={setEditing} tile={layout === 'tile' ? 'grouped' : 'lone'} />}
       {editing === 'name' && <NameField block={block} editor={editor} onDone={() => setEditing(null)} />}
       {editing === 'caption' && (
         <InlineField label={i18n.t('c:caption')} value={block.props.caption} onSave={saveCaption} onCancel={() => setEditing(null)} />
@@ -644,7 +644,7 @@ function LiveMedia({ block, editor }: MediaRenderProps) {
   const unfinished = useUnclaimedFor(!url && !uploading && !elsewhere && fromUpload && claimsTell, block.id, claimedBefore);
   if (tile) {
     const upload = uploading || elsewhere ? { note: elsewhere && uploaderNote(elsewhere) } : null;
-    return <LiveTile block={block} editor={editor} uploading={upload} />;
+    return <LiveTile block={block} editor={editor} upload={upload} />;
   }
   if (uploading || elsewhere) {
     return (

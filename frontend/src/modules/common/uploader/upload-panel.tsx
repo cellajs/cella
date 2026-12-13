@@ -37,7 +37,7 @@ const generateRestrictionNote = ({ allowedFileTypes, maxNumberOfFiles, maxFileSi
   // Allowing every kind is no restriction
   if (kinds.length && kinds.length < everyKind.length) {
     const names = kinds.map((kind) => i18n.t('c:upload_note.kind', { kind: i18n.t(kind) }));
-    labels.push(i18n.t('c:upload_note.only', { kinds: formatList(names, 'conjunction') }));
+    labels.push(i18n.t('c:upload_note.only', { kinds: formatList(names) }));
   }
   if (maxNumberOfFiles != null) labels.push(i18n.t('c:upload_note.max_files', { count: maxNumberOfFiles }));
   if (maxFileSize != null) {

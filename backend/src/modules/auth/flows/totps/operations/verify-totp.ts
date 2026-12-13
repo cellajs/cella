@@ -24,11 +24,11 @@ const findStoredSecret = async (userId: string) => {
 const checkTotpCode = async (user: TotpUser, secret: string, code: string, spend: (step: number) => Promise<boolean>) => {
   const attempt = await takeTotpAttempt(user.id);
   const step = matchTOTPStep(decodeBase32(secret), intervalInSeconds, digits, code, gracePeriodInSeconds);
-  const spent = step !== null && (await spend(step));
-  await settleTotpAttempt(attempt, user, spent);
+  const accepted = step !== null && (await spend(step));
+  await settleTotpAttempt(attempt, user, accepted);
 
   if (step === null) throw new AppError(401, 'invalid_token', 'warn');
-  if (!spent) throw new AppError(401, 'totp_code_used', 'warn');
+  if (!accepted) throw new AppError(401, 'totp_code_used', 'warn');
   return step;
 };
 

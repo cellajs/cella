@@ -57,8 +57,8 @@ export function untilHeldForUpdate<TData, TError, TVariables, TContext>(
   });
 }
 
-/** The wait before a mutation's next try: the `retryAfter` a rate limit names, else query-core's capped backoff. */
-export const mutationRetryDelay = (failureCount: number, error: unknown): number => {
+/** The wait before the next try, in ms: the `retryAfter` a rate limit names, else query-core's capped backoff. */
+export const retryDelayMs = (failureCount: number, error: unknown): number => {
   const retryAfterSeconds = error instanceof ApiError && error.status === 429 ? Number(error.retryAfter) : Number.NaN;
   return retryAfterSeconds > 0 ? retryAfterSeconds * 1000 : Math.min(1000 * 2 ** failureCount, 30_000);
 };

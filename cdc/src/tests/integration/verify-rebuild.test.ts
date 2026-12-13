@@ -68,7 +68,6 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
         ...homes[inOrganization].columns,
         createdBy: null,
         updatedBy: null,
-        deletedBy: null,
         seq: 0,
       })),
     );
@@ -174,8 +173,8 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
     startedAt = await dbNow();
     await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${tenantId}), (${smallTenantId})`);
     await cdcDb.insert(organizationsTable).values([
-      { ...mockOrganization(), id: organizationId, tenantId, slug: `verify-${tenantId}`, createdBy: null },
-      { ...mockOrganization(), id: smallOrganizationId, tenantId: smallTenantId, slug: `verify-${smallTenantId}`, createdBy: null },
+      { ...mockOrganization({ id: organizationId }), tenantId, slug: `verify-${tenantId}` },
+      { ...mockOrganization({ id: smallOrganizationId }), tenantId: smallTenantId, slug: `verify-${smallTenantId}` },
     ]);
     homes[organizationId] = await seedAttachmentHome({ id: organizationId, tenantId });
     homes[smallOrganizationId] = await seedAttachmentHome({ id: smallOrganizationId, tenantId: smallTenantId });

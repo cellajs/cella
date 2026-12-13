@@ -91,11 +91,11 @@ export function AppNavLoader({ className, icon: Icon }: { className?: string; ic
   const hasLoaded = useDelayedFlag(true, 3000);
   const navSheetOpen = useNavigationStore((state) => state.navSheetOpen);
 
-  const isFetching = useIsFetching();
+  const isFetching = useIsFetching() > 0;
 
   // The router resets this flag on every load outcome, aborted and superseded loads included.
   const navLoading = useRouterState({ select: (state) => state.status === 'pending' });
-  const isLoadingRaw = isFetching > 0 || navLoading;
+  const isLoadingRaw = isFetching || navLoading;
 
   // Back to the icon after `loadingBreakerMs` of unbroken loading; the breaker resets once all loading has settled.
   const breakerOpen = useDelayedFlag(isLoadingRaw, loadingBreakerMs);

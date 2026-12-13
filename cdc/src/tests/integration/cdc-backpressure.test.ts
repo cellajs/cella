@@ -142,7 +142,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${organizationTenantId})`);
     await cdcDb
       .insert(organizationsTable)
-      .values({ ...mockOrganization(), id: organizationId, tenantId: organizationTenantId, slug: `bp-${organizationTenantId}`, createdBy: null });
+      .values({ ...mockOrganization({ id: organizationId }), tenantId: organizationTenantId, slug: `bp-${organizationTenantId}` });
     home = await seedAttachmentHome({ id: organizationId, tenantId: organizationTenantId });
     await recountChannelCounters({ var: { db: cdcDb } });
 

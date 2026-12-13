@@ -45,8 +45,8 @@ export const toCheckFor = (entityType: EntityType, row: CanRow): RowToCheck | nu
   if (entityType === 'user') return hierarchy.isChannel(row.entityType) ? peopleToCheck(row.entityType, { ...columns, id: row.id }) : null;
   if (row.entityType === entityType) {
     // Drafts are served only to their readers: a cached row without `publishedAt` checks as published.
-    const published = hierarchy.canDraft(entityType) && columns.publishedAt === undefined && { publishedAt: true };
-    return rowToCheck(entityType, { ...columns, ...published, id: row.id, createdBy: row.createdBy?.id ?? null });
+    const publishedFallback = hierarchy.canDraft(entityType) && columns.publishedAt === undefined ? { publishedAt: true } : {};
+    return rowToCheck(entityType, { ...columns, ...publishedFallback, id: row.id, createdBy: row.createdBy?.id ?? null });
   }
 
   const ancestorIds = hierarchy.ancestorIdsHomedAt(entityType, row.entityType, columns);

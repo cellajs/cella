@@ -88,7 +88,7 @@ describe('a hard delete of several rows', () => {
 
     expect(markDetailStale.mock.calls.map(([subjectId]) => subjectId)).toEqual(['att-a', 'att-b']);
     // The download service purges the stored files and the seen module decrements the unseen counts on this event.
-    expect(removed).toEqual([{ productType: 'attachment', organizationId: 'org-1', channelId: null, ids: ['att-a', 'att-b'], tombstones: false }]);
+    expect(removed).toEqual([{ productType: 'attachment', organizationId: 'org-1', channelId: null, ids: ['att-a', 'att-b'], softDeleted: false }]);
   });
 });
 
@@ -105,7 +105,7 @@ describe('a soft delete: a delete carrying its tombstone', () => {
     stop();
     expect(enqueueRange).toHaveBeenCalledTimes(1);
     // Another member's delete is announced at once, whenever its range is fetched: the stored file goes now.
-    expect(removed).toEqual([expect.objectContaining({ ids: [expect.any(String)], tombstones: true })]);
+    expect(removed).toEqual([expect.objectContaining({ ids: [expect.any(String)], softDeleted: true })]);
   });
 
   it('removes a hard-deleted row of the same frame by id, and fetches only the tombstone', () => {
@@ -132,7 +132,7 @@ describe('a frame past the row cap', () => {
 
     handleStreamChange(change({ action: 'delete', rows: [], overflow: { afterSeq: null, untilSeq: null, subjectIds: ids(25) } }));
 
-    expect(removed).toEqual([{ productType: 'attachment', organizationId: 'org-1', channelId: null, ids: ids(25), tombstones: false }]);
+    expect(removed).toEqual([{ productType: 'attachment', organizationId: 'org-1', channelId: null, ids: ids(25), softDeleted: false }]);
     expect(markDetailStale.mock.calls.map(([subjectId]) => subjectId)).toEqual(ids(25));
     expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', ['org-1'], false);
 

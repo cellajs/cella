@@ -45,7 +45,7 @@ function removeRows(change: StreamChange, subjectIds: string[]): void {
     if (action === 'moveOut') cacheOps.removeRow(productType, subjectId, organizationId);
     else cacheOps.markDetailStale(subjectId, keys);
   }
-  publishRowsRemoved({ productType, organizationId, channelId, ids: subjectIds, tombstones: false });
+  publishRowsRemoved({ productType, organizationId, channelId, ids: subjectIds, softDeleted: false });
   if (action === 'delete') invalidateUndelivered(productType, organizationId, [change.path], false);
 }
 
@@ -65,7 +65,7 @@ function enqueueAnnouncedRange(change: StreamChange, range: SeqRange): void {
 }
 
 /** A soft delete keeps its row in the table, with the seq it was stamped at. */
-const isTombstone = (action: StreamChange['action'], { seq }: StreamChange['rows'][number]) => action === 'delete' && seq !== null;
+const isSoftDelete = (action: StreamChange['action'], { seq }: StreamChange['rows'][number]) => action === 'delete' && seq !== null;
 
 /**
  * The tab's own create, update or soft delete matches its source id and its user: readers see the source id.
@@ -73,7 +73,7 @@ const isTombstone = (action: StreamChange['action'], { seq }: StreamChange['rows
  */
 function isOwnEcho(action: StreamChange['action'], row: StreamChange['rows'][number]): boolean {
   const { stx, actorId } = row;
-  if ((action === 'delete' && !isTombstone(action, row)) || stx?.sourceId !== sourceId) return false;
+  if ((action === 'delete' && !isSoftDelete(action, row)) || stx?.sourceId !== sourceId) return false;
   const userId = userStore.getState().user?.id;
   return userId !== undefined && actorId === userId;
 }
@@ -90,12 +90,12 @@ function handleProductChange(change: StreamChange): void {
   if (rows.length === 0) return;
 
   // A soft delete's tombstone is fetched too: a hard delete, an unpublish or a move-out leaves no row to fetch.
-  const fetched = action === 'create' || action === 'update' ? rows : rows.filter((row) => isTombstone(action, row));
+  const fetched = action === 'create' || action === 'update' ? rows : rows.filter((row) => isSoftDelete(action, row));
   const seqs = fetched.flatMap(({ seq }) => (seq === null ? [] : [seq]));
   if (seqs.length > 0) enqueueAnnouncedRange(change, { afterSeq: Math.min(...seqs) - 1, untilSeq: Math.max(...seqs) });
   if (action === 'delete' && fetched.length > 0) {
     const ids = fetched.map(({ subjectId }) => subjectId);
-    publishRowsRemoved({ productType, organizationId: change.organizationId, channelId: change.channelId, ids, tombstones: true });
+    publishRowsRemoved({ productType, organizationId: change.organizationId, channelId: change.channelId, ids, softDeleted: true });
   }
 
   const gone = rows.filter((row) => !fetched.includes(row));

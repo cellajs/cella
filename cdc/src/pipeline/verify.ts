@@ -247,13 +247,13 @@ export function rebuildWasInterrupted(): boolean {
 
 /** Lost-case facts in one query; `lastActivityAt` is the newest activity, null on a database without a history. */
 export async function readLostCaseFacts(): Promise<{ lastActivityAt: string | null; countersAreLost: boolean }> {
-  const result = await cdcDb.execute<{ counters: boolean; last_activity_at: string | null }>(
-    sql`SELECT EXISTS (SELECT 1 FROM ${channelCountersTable}) AS counters,
+  const result = await cdcDb.execute<{ has_counters: boolean; last_activity_at: string | null }>(
+    sql`SELECT EXISTS (SELECT 1 FROM ${channelCountersTable}) AS has_counters,
                (SELECT max(${activitiesTable.createdAt})::text FROM ${activitiesTable}) AS last_activity_at`,
   );
-  const { counters, last_activity_at } = result.rows[0];
+  const { has_counters, last_activity_at } = result.rows[0];
   const lastActivityAt = last_activity_at === null ? null : toIsoTimestamp(last_activity_at);
-  return { lastActivityAt, countersAreLost: lastActivityAt !== null && !counters };
+  return { lastActivityAt, countersAreLost: lastActivityAt !== null && !has_counters };
 }
 
 function nextVerifyAt(now = Date.now()): number {

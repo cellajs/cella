@@ -2,6 +2,7 @@
 
 import { DeleteObjectsCommand, HeadObjectCommand, ListObjectsV2Command, NotFound, S3Client } from '@aws-sdk/client-s3';
 import { appConfig } from 'shared';
+import { chunks } from 'shared/utils/chunks';
 import { AppError } from '#/core/error';
 import { env } from '#/env';
 
@@ -48,8 +49,7 @@ const deleteBatchSize = 1000;
  * @throws When the request fails or the bucket refuses any key.
  */
 export async function deleteStoredObjects(bucketName: string, keys: string[]): Promise<void> {
-  for (let start = 0; start < keys.length; start += deleteBatchSize) {
-    const batch = keys.slice(start, start + deleteBatchSize);
+  for (const batch of chunks(keys, deleteBatchSize)) {
     const result = await getS3Client().send(
       new DeleteObjectsCommand({ Bucket: bucketName, Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true } }),
     );

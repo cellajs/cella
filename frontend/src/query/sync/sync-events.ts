@@ -10,7 +10,7 @@ export interface RemovedRows {
   channelId: string | null;
   ids: string[];
   /** A soft delete: each row stays in its table, and a range fetch delivers it as a synced row with `deletedAt`. */
-  tombstones: boolean;
+  softDeleted: boolean;
 }
 
 /** Rows a sequence-range fetch just delivered. */

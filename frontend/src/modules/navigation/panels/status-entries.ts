@@ -1,6 +1,6 @@
 // review status:unreviewed
 
-import { type HealthResponse, type HealthStatus, statusRank } from 'shared/health-status';
+import { type HealthResponse, type HealthStatus, statusRank, worstStatus } from 'shared/health-status';
 import type { TKey } from '~/lib/i18n-locales';
 
 /** A status users recognise, graded by the worst backend health component it rolls up. */
@@ -30,8 +30,8 @@ const statusEntries: readonly StatusEntry[] = [
 ];
 
 /** Healthy when `graded` is empty. */
-export const worstStatus = (graded: GradedStatusEntry[]) =>
-  graded.reduce<HealthStatus>((worst, { status }) => (statusRank[status] > statusRank[worst] ? status : worst), 'healthy');
+export const worstEntryStatus = (graded: GradedStatusEntry[]) =>
+  graded.reduce<HealthStatus>((worst, { status }) => worstStatus(worst, status), 'healthy');
 
 /** An entry drops out when the response carries none of its components: the service is off. */
 export function gradeStatusEntries(health: HealthResponse): GradedStatusEntry[] {

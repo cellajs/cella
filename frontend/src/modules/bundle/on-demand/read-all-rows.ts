@@ -6,6 +6,7 @@ import { asRecord } from 'shared/utils/as-record';
 import { getEntityRangeFetch, rangeChunkSize, rowOutsideRange, seqOf } from '~/query/lists/entity-query-registry';
 import { readRequest } from '~/query/lists/read-whole-list';
 import type { RowBase } from '~/query/lists/types';
+import { isTombstone } from '~/query/lists/write-rows';
 import type { QueryOrgContext } from '~/query/types';
 
 type RowScope = QueryOrgContext & {
@@ -29,10 +30,7 @@ const endOfRange = Number.MAX_SAFE_INTEGER;
 const beforeEveryRow = Number.MIN_SAFE_INTEGER;
 
 /** True for a deleted row or a draft: an export holds only rows others read too. */
-export const isGone = (row: RowBase) => {
-  const { deletedAt } = asRecord(row);
-  return (typeof deletedAt === 'string' && deletedAt.length > 0) || isUnpublishedDraft(asRecord(row));
-};
+export const isGone = (row: RowBase) => isTombstone(row) || isUnpublishedDraft(asRecord(row));
 
 /** Reads every live row of `entityType` the caller can read in `scope`, without touching the query cache. */
 export async function readAllRows(entityType: ProductEntityType, scope: RowScope, { signal, onProgress }: ReadAllRowsOptions): Promise<RowBase[]> {

@@ -6,6 +6,7 @@ import { getYjsToken, pullYjsDocument, pushYjsUpdate } from 'sdk';
 import type { ProductEntityType, YjsDocRef } from 'shared';
 import { yjsTokenRenewMs } from 'shared/documents/yjs-protocol';
 import { ApiError } from '~/lib/api';
+import { retryDelayMs } from '~/query/writes/mutation-retry';
 
 export const yjsTokenKeys = { entity: (entityType: ProductEntityType, entityId: string) => ['yjs', 'token', entityType, entityId] as const };
 
@@ -14,12 +15,6 @@ export const yjsTokenRefusal = (error: unknown) => {
   if (!(error instanceof ApiError)) return null;
   if (error.status === 404) return 'deleted';
   return error.status === 403 ? 'denied' : null;
-};
-
-/** Waits out a 429's `Retry-After`: an earlier retry only spends the limit. Else react-query's default backoff. */
-const yjsTokenRetryDelay = (count: number, error: unknown) => {
-  const seconds = error instanceof ApiError && error.status === 429 ? Number(error.retryAfter) : Number.NaN;
-  return seconds > 0 ? seconds * 1000 : Math.min(1000 * 2 ** count, 30_000);
 };
 
 /** Each renewed token goes out on the connection's open socket and moves the relay's deadline. */
@@ -35,7 +30,8 @@ export const yjsTokenQueryOptions = ({ entityType, entityId, tenantId, organizat
     // Overrides the app-wide `false`: browsers throttle the renewal timer in background tabs.
     refetchOnWindowFocus: true,
     retry: (count, error) => !yjsTokenRefusal(error) && count < 3,
-    retryDelay: yjsTokenRetryDelay,
+    // Waits out a 429's `Retry-After`: an earlier retry only spends the limit.
+    retryDelay: retryDelayMs,
     // A bearer token, never persisted; no global error toast, since collaborative mode stays disabled on failure.
     meta: { persist: false, suppressGlobalErrorToast: true },
   });

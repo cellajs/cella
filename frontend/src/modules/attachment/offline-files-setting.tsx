@@ -52,24 +52,24 @@ export function OfflineFilesSetting() {
   const tier = useOfflineFilesStore((state) => state.tier) ?? defaultOfflineFilesTier();
   const setTier = useOfflineFilesStore((state) => state.setTier);
   const footprint = useOfflineFootprint();
-  const [dragged, setDragged] = useState<number | null>(null);
-  const [pending, setPending] = useState<number | null>(null);
-  const [hovered, setHovered] = useState<number | null>(null);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [pendingIndex, setPendingIndex] = useState<number | null>(null);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
   // The confirmation keeps its amount while it fades out
-  const [askedBytes, setAskedBytes] = useState(0);
+  const [lastAskedBytes, setLastAskedBytes] = useState(0);
 
-  const current = offlineFilesTiers.indexOf(tier);
-  const explored = dragged ?? pending ?? hovered ?? current;
-  const stored = footprint?.bytes ?? 0;
-  const droppedBy = (index: number) => footprint?.dropped[index] ?? 0;
-  const keptPercent = trackPercent(stored - droppedBy(explored));
-  const asked = pending === null ? askedBytes : droppedBy(pending);
+  const currentIndex = offlineFilesTiers.indexOf(tier);
+  const exploredIndex = draggedIndex ?? pendingIndex ?? hoveredIndex ?? currentIndex;
+  const storedBytes = footprint?.bytes ?? 0;
+  const droppedBytesAt = (index: number) => footprint?.droppedBytes[index] ?? 0;
+  const keptPercent = trackPercent(storedBytes - droppedBytesAt(exploredIndex));
+  const askedBytes = pendingIndex === null ? lastAskedBytes : droppedBytesAt(pendingIndex);
   // Shown once the thumb rests on the tier it asks about; a drag explains the tiers it passes
-  const confirming = pending !== null && dragged === null;
+  const confirming = pendingIndex !== null && draggedIndex === null;
   // Off has no budget to fill, so its own explanation stays
-  const showStatus = dragged === null && pending === null && hovered === null && !keyboardFocus && budgets[current] > 0;
-  const showsTier = (index: number) => !showStatus && !confirming && index === explored;
+  const showStatus = draggedIndex === null && pendingIndex === null && hoveredIndex === null && !keyboardFocus && budgets[currentIndex] > 0;
+  const showsTier = (index: number) => !showStatus && !confirming && index === exploredIndex;
 
   const apply = (index: number) => {
     const next = offlineFilesTiers[index];
@@ -79,35 +79,35 @@ export function OfflineFilesSetting() {
   };
 
   const choose = (index: number) => {
-    setDragged(null);
-    const asks = index !== current && droppedBy(index) > 0;
-    setPending(asks ? index : null);
-    if (asks) setAskedBytes(droppedBy(index));
-    else if (index !== current) apply(index);
+    setDraggedIndex(null);
+    const asks = index !== currentIndex && droppedBytesAt(index) > 0;
+    setPendingIndex(asks ? index : null);
+    if (asks) setLastAskedBytes(droppedBytesAt(index));
+    else if (index !== currentIndex) apply(index);
   };
 
   // Focus returns to the thumb: the confirmation turns inert under a focused button
   const cancel = () => {
-    setPending(null);
+    setPendingIndex(null);
     thumbInputRef.current?.focus();
   };
 
   const confirm = () => {
-    if (pending === null) return;
-    apply(pending);
+    if (pendingIndex === null) return;
+    apply(pendingIndex);
     cancel();
   };
 
   const hover = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== 'mouse' || event.buttons) return;
     const rect = event.currentTarget.getBoundingClientRect();
-    setHovered(Math.round(Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)) * lastIndex));
+    setHoveredIndex(Math.round(Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)) * lastIndex));
   };
 
   const valueText = (index: number) => {
     const label = t(offlineFilesTierText[offlineFilesTiers[index]].label);
     if (!budgets[index]) return label;
-    return `${label}. ${t('c:offline_files.usage', { used: formatBytes(stored), budget: formatBytes(budgets[index]) })}`;
+    return `${label}. ${t('c:offline_files.usage', { used: formatBytes(storedBytes), budget: formatBytes(budgets[index]) })}`;
   };
 
   // The leaving state fades out fast and the next fades in just after: two texts never cross.
@@ -120,17 +120,17 @@ export function OfflineFilesSetting() {
   return (
     <div className="[--bar-width:min(100%,28.75rem)]">
       <SliderPrimitive.Root
-        value={dragged ?? pending ?? current}
+        value={draggedIndex ?? pendingIndex ?? currentIndex}
         max={lastIndex}
         onValueChange={(value) => {
-          setDragged(value);
-          setHovered(null);
+          setDraggedIndex(value);
+          setHoveredIndex(null);
           // An open confirmation follows the thumb among tiers that remove files and closes on one that removes none
-          if (value === current || droppedBy(value) === 0) setPending(null);
+          if (value === currentIndex || droppedBytesAt(value) === 0) setPendingIndex(null);
         }}
         onValueCommitted={choose}
         onKeyDown={(event) => {
-          if (event.key === 'Escape' && pending !== null) cancel();
+          if (event.key === 'Escape' && pendingIndex !== null) cancel();
         }}
         onFocus={(event) => setKeyboardFocus(event.target.matches(':focus-visible'))}
         onBlur={() => setKeyboardFocus(false)}
@@ -138,7 +138,7 @@ export function OfflineFilesSetting() {
       >
         <SliderPrimitive.Control
           onPointerMove={hover}
-          onPointerLeave={() => setHovered(null)}
+          onPointerLeave={() => setHoveredIndex(null)}
           className="relative flex w-full cursor-pointer flex-col gap-3 pb-1"
         >
           <div className="relative h-9 text-sm max-sm:text-xs" aria-hidden="true">
@@ -147,8 +147,8 @@ export function OfflineFilesSetting() {
                 key={value}
                 className={cn(
                   'text-muted-foreground absolute top-0 flex -translate-x-1/2 flex-col items-center whitespace-nowrap transition-colors first:translate-x-0 first:items-start last:-translate-x-full last:items-end',
-                  (index === explored || index === current) && 'text-foreground',
-                  index === current && 'font-medium',
+                  (index === exploredIndex || index === currentIndex) && 'text-foreground',
+                  index === currentIndex && 'font-medium',
                 )}
                 style={{ left: `${stopPercent(index)}%` }}
               >
@@ -162,7 +162,7 @@ export function OfflineFilesSetting() {
             <div className="bg-muted absolute inset-0 h-full overflow-hidden rounded-full">
               <div
                 className="bg-primary/10 absolute inset-y-0 left-0 transition-[width] duration-300 motion-reduce:transition-none"
-                style={{ width: `${stopPercent(explored)}%` }}
+                style={{ width: `${stopPercent(exploredIndex)}%` }}
               />
               <SliderPrimitive.Indicator
                 className={cn(
@@ -172,11 +172,15 @@ export function OfflineFilesSetting() {
               />
               <div
                 className="bg-primary absolute inset-y-0 left-0 transition-[width] duration-500 ease-out motion-reduce:transition-none"
-                style={{ width: `${keptPercent}%`, minWidth: stored - droppedBy(explored) > 0 ? 3 : 0 }}
+                style={{ width: `${keptPercent}%`, minWidth: storedBytes - droppedBytesAt(exploredIndex) > 0 ? 3 : 0 }}
               />
               <div
                 className="absolute inset-y-0 transition-[left,width] duration-500 ease-out [background:repeating-linear-gradient(135deg,var(--destructive)_0_3px,color-mix(in_oklab,var(--destructive)_25%,transparent)_3px_6px)] motion-reduce:transition-none"
-                style={{ left: `${keptPercent}%`, width: `${trackPercent(stored) - keptPercent}%`, minWidth: droppedBy(explored) > 0 ? 3 : 0 }}
+                style={{
+                  left: `${keptPercent}%`,
+                  width: `${trackPercent(storedBytes) - keptPercent}%`,
+                  minWidth: droppedBytesAt(exploredIndex) > 0 ? 3 : 0,
+                }}
               />
             </div>
             {offlineFilesTiers.map((value, index) => (
@@ -199,30 +203,30 @@ export function OfflineFilesSetting() {
               className={cn(
                 'focus-within-effect border-primary hover:ring-ring/30 has-focus-visible:ring-offset-background z-10 block h-5 w-2.5 rounded-full border bg-white shadow-sm transition-[inset-inline-start,background-color,border-color] duration-400 hover:ring-4 data-dragging:duration-150 motion-reduce:transition-none',
                 snapEase,
-                pending !== null && 'border-destructive bg-card',
+                pendingIndex !== null && 'border-destructive bg-card',
               )}
             />
           </SliderPrimitive.Track>
         </SliderPrimitive.Control>
       </SliderPrimitive.Root>
 
-      <div className={cn('bg-background relative mt-4 rounded-lg border p-4 transition-colors', pending !== null && 'border-destructive/50')}>
+      <div className={cn('bg-background relative mt-4 rounded-lg border p-4 transition-colors', pendingIndex !== null && 'border-destructive/50')}>
         <span
           aria-hidden="true"
           className={cn(
             'bg-background absolute -top-1.75 size-3 -translate-x-1/2 rotate-45 rounded-tl-[3px] border-t border-l transition-[left,border-color] duration-300 motion-reduce:transition-none',
             snapEase,
-            pending !== null && 'border-destructive/50',
+            pendingIndex !== null && 'border-destructive/50',
           )}
-          style={{ left: `clamp(1rem, calc(50% + var(--bar-width) * ${(stopPercent(explored) - 50) / 100}), calc(100% - 1rem))` }}
+          style={{ left: `clamp(1rem, calc(50% + var(--bar-width) * ${(stopPercent(exploredIndex) - 50) / 100}), calc(100% - 1rem))` }}
         />
         {/* The tallest state sets the cell's height, so the dialog never resizes */}
         <div className="grid text-sm">
           <p id={showStatus ? descriptionId : undefined} aria-hidden={!showStatus} className={fadeClass(showStatus)}>
             {t('c:offline_files.status', {
-              percent: percentFull(stored, budgets[current]),
-              used: formatBytes(stored),
-              budget: formatBytes(budgets[current]),
+              percent: percentFull(storedBytes, budgets[currentIndex]),
+              used: formatBytes(storedBytes),
+              budget: formatBytes(budgets[currentIndex]),
             })}
             {footprint?.lastStoredAt && ` ${t('c:offline_files.last_saved', { time: dateRelative(footprint.lastStoredAt) })}`}
           </p>
@@ -241,7 +245,7 @@ export function OfflineFilesSetting() {
             <p className="flex min-w-48 flex-1 gap-2" aria-hidden="true">
               <TriangleAlertIcon className="text-destructive mt-0.5 size-4 shrink-0" />
               <span>
-                <NamedText i18nKey="c:confirm.remove_offline_files" name={formatBytes(asked)} />
+                <NamedText i18nKey="c:confirm.remove_offline_files" name={formatBytes(askedBytes)} />
               </span>
             </p>
             <div className="flex gap-2">
@@ -249,14 +253,14 @@ export function OfflineFilesSetting() {
                 {t('c:cancel')}
               </Button>
               <Button size="sm" variant="destructive" onClick={confirm}>
-                {t('c:remove_resource', { resource: formatBytes(asked) })}
+                {t('c:remove_resource', { resource: formatBytes(askedBytes) })}
               </Button>
             </div>
           </div>
         </div>
         {/* Mounted and empty until a confirmation, so each one is announced */}
         <p id={confirmId} role="status" className="sr-only">
-          {confirming && <NamedText i18nKey="c:confirm.remove_offline_files" name={formatBytes(asked)} />}
+          {confirming && <NamedText i18nKey="c:confirm.remove_offline_files" name={formatBytes(askedBytes)} />}
         </p>
       </div>
     </div>

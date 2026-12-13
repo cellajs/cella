@@ -28,7 +28,7 @@ const asInserted = (row: RowToCheck, actorId: string | undefined): RowToCheck =>
  * @throws AppError 409 when the row names another organization than the request.
  * @throws AppError 500 for a row below the organization on a context without `orgGuard`.
  */
-export const canCreateEntity = (ctx: ActorContext, row: RowToCheck, host?: RowToCheck | null) => {
+export const requireCanCreate = (ctx: ActorContext, row: RowToCheck, host?: RowToCheck | null) => {
   const { entityType } = row;
   const access = accessFrom(ctx);
   const inserted = asInserted(row, 'visitor' in access ? undefined : access.actorId);

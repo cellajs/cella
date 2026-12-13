@@ -26,16 +26,16 @@ const oauthMount = servicePaths.oauth;
 async function probeHealth(): Promise<FullHealth> {
   const components: Record<string, HealthComponent> = {};
   const startedAt = Date.now();
-  let signingKey = false;
+  let hasSigningKey = false;
   try {
     await baseDb.execute(sql`select 1`);
     components.database = gradeDatabase(true, Date.now() - startedAt);
-    signingKey = (await currentSigningKeyId()) !== undefined;
+    hasSigningKey = (await currentSigningKeyId()) !== undefined;
   } catch {
     // A failed store or key query shows as an unhealthy component below.
     components.database ??= gradeDatabase(false, null);
   }
-  components.signingKey = signingKey
+  components.signingKey = hasSigningKey
     ? { status: 'healthy', checkedVia: 'local' }
     : { status: 'unhealthy', checkedVia: 'local', reason: 'signing_key_missing' };
   const status = rollupStatus(components);

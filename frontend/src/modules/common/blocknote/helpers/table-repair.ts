@@ -79,7 +79,7 @@ const intoLines = (table: HTMLTableElement) => {
   table.replaceWith(...parts);
 };
 
-const captionsAbove = (table: HTMLTableElement) => {
+const moveCaptionsAbove = (table: HTMLTableElement) => {
   const captions = captionsOf(table);
   for (const caption of captions) {
     // A `div` holds what a caption may: a paragraph of its own, a list
@@ -91,15 +91,15 @@ const captionsAbove = (table: HTMLTableElement) => {
   return captions.length > 0;
 };
 
-const headerRow = (row: HTMLTableRowElement) => row.cells.length > 0 && [...row.cells].every((cell) => cell.tagName === 'TH');
+const isHeaderRow = (row: HTMLTableRowElement) => row.cells.length > 0 && [...row.cells].every((cell) => cell.tagName === 'TH');
 
 // Past `maxSlots`, cells go in as listed without spans: the editor would fill spans that large cell by cell
-const listedCells = (table: HTMLTableElement) => {
+const padRowsWithoutSpans = (table: HTMLTableElement) => {
   const rows = [...table.rows];
   const width = rows.reduce((widest, row) => Math.max(widest, row.cells.length), 0);
   for (const row of rows) {
     for (const cell of row.cells) for (const name of ['colspan', 'rowspan', 'colwidth']) cell.removeAttribute(name);
-    const tag = headerRow(row) ? 'th' : 'td';
+    const tag = isHeaderRow(row) ? 'th' : 'td';
     for (let missing = width - row.cells.length; missing > 0; missing -= 1) row.append(table.ownerDocument.createElement(tag));
   }
   return true;
@@ -123,7 +123,7 @@ const treeOrder = (table: HTMLTableElement) =>
 // Makes each cell a rectangle of slots, covers every slot once and puts row groups where CSS draws them
 const repairTable = (table: HTMLTableElement) => {
   const layout = tableSlots(table);
-  if (!layout) return listedCells(table);
+  if (!layout) return padRowsWithoutSpans(table);
   const { rows, slots } = layout;
   const width = slots[0]?.length ?? 0;
   const inRectangle = slots.map((row) => row.map(() => false));
@@ -134,7 +134,7 @@ const repairTable = (table: HTMLTableElement) => {
 
   const rebuilt = rows.map((row, y) => {
     const cells: HTMLTableCellElement[] = [];
-    const tag = headerRow(row) ? 'th' : 'td';
+    const tag = isHeaderRow(row) ? 'th' : 'td';
     for (let x = 0; x < width; x += 1) {
       if (inRectangle[y][x]) continue;
       const cell = slots[y][x];
@@ -186,7 +186,7 @@ export const repairTables = (html: string) => {
   for (const table of layout) unwrap(table);
   let changed = layout.size > 0 || inDataCells.length > 0;
   for (const table of body.querySelectorAll('table')) {
-    changed = captionsAbove(table) || changed;
+    changed = moveCaptionsAbove(table) || changed;
     changed = repairTable(table) || changed;
   }
   return changed ? body.innerHTML : html;

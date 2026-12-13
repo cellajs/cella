@@ -48,7 +48,7 @@ export function removeEntityDetailsBelow(entityType: ProductEntityType, channelI
   removeDetailQueriesOnceUnobserved(keys.detail.base, below);
 }
 
-export function invalidateEntityListForOrg(keys: EntityKeys, organizationId: string, refetchType: 'active' | 'none' | 'all' = 'active'): void {
+export function invalidateEntityListForOrg(keys: EntityKeys, organizationId: string, refetchType: 'active' | 'none' | 'all'): void {
   queryClient.invalidateQueries({ queryKey: keys.list.org(organizationId), refetchType });
 }
 

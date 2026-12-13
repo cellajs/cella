@@ -8,7 +8,7 @@ import { deleteAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
 import { setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
 import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
-import { readStepUp } from '#/modules/auth/core/step-up/operations/read-step-up';
+import { readStepUp, stepUpRequired } from '#/modules/auth/core/step-up/operations/read-step-up';
 import { mfaFactorRules } from '#/modules/auth/flows/mfa/operations/factor-rules';
 import { readSignedInUser } from '#/modules/user/operations/read-signed-in-user';
 import { findMfaRequired, updateUserMfa } from '#/modules/user/user-queries';
@@ -27,7 +27,7 @@ export async function toggleMfaOp(ctx: RequestContext & UserContext, mfaRequired
     if (mfaRequired) {
       await mfaFactorRules.requireCanEnable(txCtx, user.id);
       // `factor` steps up the mfa session minted below; an SSO-proven session has none and must step up first.
-      if (!factor) throw new AppError(403, 'step_up_required', 'info', { meta: { methods } });
+      if (!factor) throw stepUpRequired(methods);
     }
     // Read under the lock. The account's user is emailed only for a switch this request flipped.
     const changed = (await findMfaRequired(txCtx, { userId: user.id, memberOfAny: 'any' })) !== mfaRequired;

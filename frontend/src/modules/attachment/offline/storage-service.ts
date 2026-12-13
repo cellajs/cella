@@ -325,12 +325,12 @@ class AttachmentStorageService {
     };
   }
 
-  /** `dropped[i]` is what `trimToTier(tiers[i])` would delete; `lastStoredAt` (ms) is null with no evictable blob. */
-  async tierFootprint(tiers: OfflineFilesRules[]): Promise<{ bytes: number; dropped: number[]; lastStoredAt: number | null }> {
+  /** `droppedBytes[i]` is what `trimToTier(tiers[i])` would delete; `lastStoredAt` (ms) is null with no evictable blob. */
+  async tierFootprint(tiers: OfflineFilesRules[]): Promise<{ bytes: number; droppedBytes: number[]; lastStoredAt: number | null }> {
     const blobs = (await attachmentsDb.blobs.toArray()).filter(isEvictable);
     return {
       bytes: sumBytes(blobs),
-      dropped: tiers.map((rules) => sumBytes(blobsOverTier(blobs, rules))),
+      droppedBytes: tiers.map((rules) => sumBytes(blobsOverTier(blobs, rules))),
       lastStoredAt: blobs.length ? blobs.reduce((latest, blob) => Math.max(latest, blob.storedAt.getTime()), 0) : null,
     };
   }

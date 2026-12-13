@@ -38,7 +38,7 @@ describe('removing a connected account and its address', async () => {
     await linkIdentity(user);
     const planted = await linkIdentity(user, { subject: 'intruder-institution-id', email: intruderEmail });
     await db.insert(emailsTable).values({ userId: user.id, email: intruderEmail, provenAt: new Date().toISOString() });
-    const intruderSession = await insertTestSession(user, { authMethod: 'surfconext' });
+    const intruderSession = await insertTestSession(user, { authMethod: 'magic' });
     await insertTestToken('magic', { id: user.id, email: intruderEmail });
     return { user, planted, intruderSession };
   };

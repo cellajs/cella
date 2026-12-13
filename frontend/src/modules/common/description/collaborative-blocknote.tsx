@@ -209,7 +209,7 @@ function CollaborativeHost({ scope, description, updateData, staticView, connect
           fragment: connection.fragment,
           user: { name: user.name, color: userColor },
           holdDocument: connection.holdDocument,
-          presenceLive: connection.presence,
+          presenceLive: connection.presenceLive,
         }}
         {...blockNoteProps}
         // The refusal's line shows alone: it and the fill status both ask to shorten the description

@@ -205,7 +205,7 @@ interface SessionSync {
    */
   refusal: YjsRefusal | 'other' | null;
   /** True while the relay's socket is synced: presence reaches this tab only then. */
-  presence: boolean;
+  presenceLive: boolean;
 }
 
 const initialSession: SessionSync = {
@@ -218,7 +218,7 @@ const initialSession: SessionSync = {
   deleted: false,
   storageFailed: false,
   refusal: null,
-  presence: false,
+  presenceLive: false,
 };
 
 /** Each connection's session, by its entity id. */
@@ -661,7 +661,7 @@ function bindProvider(conn: YjsConnection) {
   // Cleared on sync, not on open: the relay closes on an unusable token only after the handshake.
   const refusedTokens = new Set<string>();
   provider.on('sync', (isSynced: boolean) => {
-    patchSession(conn, { presence: isSynced });
+    patchSession(conn, { presenceLive: isSynced });
     if (!isSynced) return;
     refusedTokens.clear();
     startStoring(conn, conn.unsynced);
@@ -801,7 +801,7 @@ function rebuildConnection(conn: YjsConnection) {
     pendingRebase,
     restoreDescription: unsynced,
   });
-  patchSession(conn, { ready: false, transport: 'none', rebuilds: sessionOf(conn).rebuilds + 1, refusal: null, presence: false });
+  patchSession(conn, { ready: false, transport: 'none', rebuilds: sessionOf(conn).rebuilds + 1, refusal: null, presenceLive: false });
   if (conn.uploading.size) announceUploads(conn);
   bindProvider(conn);
   startConnection(conn);
