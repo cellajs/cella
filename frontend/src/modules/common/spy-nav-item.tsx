@@ -7,6 +7,7 @@ import { scrollToSectionById } from '~/hooks/scroll-spy-store';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
+import { isModifiedClick } from '~/utils/is-modified-click';
 
 interface IndicatorBarProps {
   /** Shared by the bars of one list, so the bar springs from row to row. */
@@ -51,7 +52,7 @@ export function SpyNavItem({ id, isActive, layoutId, className, children }: SpyN
             hash={id}
             replace
             onClick={(event) => {
-              if (event.metaKey || event.ctrlKey) return;
+              if (isModifiedClick(event)) return;
               event.preventDefault();
               scrollToSectionById(id);
             }}

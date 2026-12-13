@@ -11,6 +11,7 @@ import type { IconComponent } from '~/modules/common/icons/types';
 import type { TabLabel } from '~/modules/common/page/tab-nav-shell';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
+import { isModifiedClick } from '~/utils/is-modified-click';
 import { getHasNavigated } from '~/utils/nav-transition';
 
 type PageAsideItem = Omit<PlacementDescriptor, 'label'> & TabLabel & { icon?: IconComponent; className?: string };
@@ -65,7 +66,7 @@ export function PageAside<T extends PageAsideItem>({ tabs, className, autoFocus 
                 activeOptions={{ includeHash: true }}
                 draggable={false}
                 onClick={(event) => {
-                  if (event.metaKey || event.ctrlKey) return;
+                  if (isModifiedClick(event)) return;
                   event.preventDefault();
                   scrollToSectionById(id);
                 }}
