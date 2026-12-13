@@ -9,6 +9,7 @@ import { tableChange, tableMetaOf } from './factories';
 interface DbOp {
   type: 'upsert' | 'execute';
   sql?: string;
+  channelKeys?: string[];
 }
 
 const dbOps: DbOp[] = [];
@@ -19,8 +20,13 @@ const db = {
   execute: vi.fn(async (query: any) => {
     const chunks = query?.queryChunks ?? [];
     const sqlParts = chunks.map((c: any) => c?.value ?? String(c ?? '')).join('');
-    dbOps.push(sqlParts.includes('channel_counters') ? { type: 'upsert' } : { type: 'execute', sql: sqlParts });
-    return { rows: [{ counts: upsertReturnValue }], rowCount: 1 };
+    if (!sqlParts.includes('channel_counters')) {
+      dbOps.push({ type: 'execute', sql: sqlParts });
+      return { rows: [], rowCount: 1 };
+    }
+    const channelKeys = Object.keys(JSON.parse(chunks.find((c: any) => typeof c === 'string')));
+    dbOps.push({ type: 'upsert', channelKeys });
+    return { rows: channelKeys.map((channel_key) => ({ channel_key, counts: upsertReturnValue })), rowCount: channelKeys.length };
   }),
 } as unknown as Executor;
 
@@ -71,9 +77,9 @@ describe('applyFlushDeltas', () => {
 
     await applyFlushDeltas(plan, db);
 
-    // Phase-1 org reservation, phase-2 org frontier, phase-2 proj-1 counts.
+    // Phase-1 org reservation, then the org frontier and the proj-1 counts in one statement.
     const upserts = dbOps.filter((op) => op.type === 'upsert');
-    expect(upserts).toHaveLength(3);
+    expect(upserts.map((op) => op.channelKeys)).toEqual([['org-1'], ['org-1', 'proj-1']]);
     // Per table: the rows are locked in id order, then stamped by one bulk UPDATE.
     const executes = dbOps.filter((op) => op.type === 'execute');
     expect(executes).toHaveLength(2);

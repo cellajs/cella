@@ -2,6 +2,7 @@
 
 import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
+import { executeNamed } from '#/db/prepared';
 import type { ActorId } from '#/db/utils/ids';
 import { actorsTable } from '#/modules/actors/actors-db';
 import type { StepUpProof } from '#/modules/auth/core/auth-methods';
@@ -62,7 +63,7 @@ interface FindSessionBySecretOpts {
 
 /** The session a token's hash names, also when revoked or expired, with its user; undefined for an unknown hash. */
 export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSessionBySecretOpts) => {
-  const rows = await ctx.var.db
+  const query = ctx.var.db
     .select({
       session: sessionFactColumns,
       browserKeyHash: sessionsTable.browserKeyHash,
@@ -80,6 +81,7 @@ export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSe
     .leftJoin(connectionsTable, eq(connectionsTable.id, sessionsTable.connectionId))
     .where(eq(sessionsTable.secretHash, secretHash))
     .limit(1);
+  const rows = await executeNamed(query);
   return rows.at(0);
 };
 

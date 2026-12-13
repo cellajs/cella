@@ -42,7 +42,7 @@ const ids = {
 };
 
 async function appended(doc: YjsDocRef, userId: string | null, payload: Uint8Array, generation: string): Promise<number> {
-  const result = await appendUpdate(doc, userId, payload, generation);
+  const result = await appendUpdate(doc, userId, payload, generation, 0);
   if (result.status !== 'appended') throw new Error(`append ${result.status}`);
   return result.id;
 }
@@ -105,10 +105,10 @@ describe('6.1 Storage: session row, update log, compaction', () => {
     expect(await stampDocumentLive(c)).toEqual({ exists: true, lastLogId: null });
     await retireDocument(c);
     expect(await stampDocumentLive(c)).toEqual({ exists: false, lastLogId: null });
-    expect(await appendUpdate(c, testUserId, mapUpdate('late', true), first)).toEqual({ status: 'no-document' });
+    expect(await appendUpdate(c, testUserId, mapUpdate('late', true), first, 0)).toEqual({ status: 'no-document' });
     const second = await insertDocument(adminClient, c, mapUpdate('second', true));
     expect(second).not.toBe(first);
-    expect(await appendUpdate(c, testUserId, mapUpdate('late', true), first)).toEqual({ status: 'reseeded', generation: second });
+    expect(await appendUpdate(c, testUserId, mapUpdate('late', true), first, 0)).toEqual({ status: 'reseeded', generation: second });
     expect(await foldLog(c, mapUpdate('old history', true), [], first)).toBe('reseeded');
     expect(await findLog(c, first)).toBeNull();
     const document = (await findDocument(c))!;

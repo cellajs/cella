@@ -292,6 +292,7 @@ function relayRows(collab: CollabSession, rows: readonly LogRow[], exclude?: Web
   for (const row of rows) {
     if (collab.seen.has(row.id)) continue;
     collab.seen.add(row.id);
+    collab.maxHeldBytes += row.payload.length;
     if (classifyUpdate(row.payload) !== 'update') continue;
     broadcastToCollab(collab, encodeSync(yjsSyncSubtypes.Update, row.payload), exclude);
     relayed++;
@@ -326,6 +327,7 @@ async function loadDocumentState(collab: CollabSession, ws?: WebSocket): Promise
     return null;
   }
   const { state, merged } = mergeLog(document.base, document.rows);
+  const heldBytes = document.rows.reduce((bytes, row) => bytes + row.payload.length, document.base.length);
   if (collab.generation === null) {
     // First load: no socket holds any of the document yet, and each handshake answers with all of it.
     for (const row of merged) collab.seen.add(row.id);
@@ -335,6 +337,8 @@ async function loadDocumentState(collab: CollabSession, ws?: WebSocket): Promise
     scheduleCompaction(collab);
   }
   collab.generation = document.generation;
+  // Never lowered: an update appended since the read is in the count, not in the read.
+  collab.maxHeldBytes = Math.max(collab.maxHeldBytes, heldBytes);
   return { state, generation: document.generation };
 }
 
@@ -396,7 +400,10 @@ async function receiveUpdate(collab: CollabSession, userId: string, ws: WebSocke
   // Before any handshake, the update takes the generation a load finds; none means the session ended.
   const generation = collab.generation ?? (await withDocumentLock(collab, () => loadDocumentState(collab)))?.generation;
   if (!generation) return false;
-  const appendResult = await appendUpdate(collab.doc, userId, update, generation, (id) => collab.seen.add(id));
+  const { maxHeldBytes } = collab;
+  // Counted before the append, for the next one in flight; an update the log refuses stays counted.
+  collab.maxHeldBytes += update.length;
+  const appendResult = await appendUpdate(collab.doc, userId, update, generation, maxHeldBytes, (id) => collab.seen.add(id));
   // A document at its byte cap takes nothing more from the sender; its peers stay.
   if (appendResult.status === 'too-large') {
     refuseFrame(collab.doc, userId, ws, 'Document too large');

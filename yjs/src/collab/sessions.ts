@@ -27,6 +27,8 @@ export interface CollabSession {
   generation: string | null;
   /** Log row ids the sockets hold (appended, relayed or loaded); any other row is relayed once, by `catchUp`. */
   seen: Set<number>;
+  /** The document's bytes at most, base and log, but for rows another relay logged whose notice is still under way; never lowered. */
+  maxHeldBytes: number;
   /** A catch-up queued on the document lock; a later call joins it, because the queued catch-up has not read yet. */
   queuedCatchUp?: Promise<void>;
   finishTimer?: ReturnType<typeof setTimeout>;
@@ -105,6 +107,7 @@ function openCollab(doc: YjsDocRef, sockets: WebSocket[]): CollabSession {
     chain: Promise.resolve(),
     generation: null,
     seen: new Set(),
+    maxHeldBytes: 0,
     refusal: null,
     // A session never keeps the process alive at shutdown.
     liveTimer: setInterval(() => stampLive(collab), resourceLimits.session.liveStampMs).unref(),

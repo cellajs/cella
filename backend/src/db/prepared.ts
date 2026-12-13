@@ -15,6 +15,13 @@ const prepared = <T extends object>(name: string, build: () => T): T => {
   });
 };
 
+/**
+ * Runs a query as a statement named after its text, which Postgres plans once per connection: a lookup on every request.
+ * Leave a list unnamed: its text varies per caller, and its best plan depends on the filter's values.
+ * A migration that changes a selected column's type fails the statement on each connection opened before it.
+ */
+export const executeNamed = <T>(query: { prepare: () => { execute: () => Promise<T> } }): Promise<T> => query.prepare().execute();
+
 /** The tenant row of an id (`execute({ id })`); read it through `loadTenant`, which caches it. */
 export const findTenantById = prepared('find_tenant_by_id', () =>
   baseDb
