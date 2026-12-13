@@ -1,8 +1,7 @@
 // review status:unreviewed
 
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from '../config/config.default.ts';
 import { localDatabasePort } from '../src/local-database.ts';
@@ -57,15 +56,11 @@ function withRestoredPaths(paths: string[], run: () => void): void {
 
 /** Typechecks the repo with a new app's config; `--tests` also runs `suites`. */
 const checkTemplateShape = () => {
-  /** Ignored by git: the spec the SDK is generated from and its fingerprint. */
-  const specFiles = ['backend/openapi.cache.json', 'backend/openapi.manifest.json'];
+  /** Ignored by git: the spec the SDK is generated from. */
+  const specPath = join(repoRoot, 'backend/openapi.cache.json');
   const suites = ['tests/sign-in', 'tests/connections.test.ts', 'tests/sso-federation-client.test.ts'];
   withRestoredPaths(['shared/config', 'sdk/gen'], () => {
-    const backupDir = mkdtempSync(join(tmpdir(), 'template-config-'));
-    const hadSpecFile = specFiles.map((file) => existsSync(join(repoRoot, file)));
-    specFiles.forEach((file, index) => {
-      if (hadSpecFile[index]) copyFileSync(join(repoRoot, file), join(backupDir, String(index)));
-    });
+    const spec = existsSync(specPath) ? readFileSync(specPath) : null;
 
     try {
       if (process.argv.includes('--tests')) startTestDatabase();
@@ -73,8 +68,7 @@ const checkTemplateShape = () => {
       const template = readFileSync(templatePath, 'utf8').replaceAll('__project_name__', 'Template Check').replaceAll('__project_slug__', slug);
       writeFileSync(join(configDir, 'config.default.ts'), template);
 
-      run('pnpm', ['--filter', 'backend', 'generate:openapi']);
-      run('pnpm', ['--filter', 'sdk', 'generate:sdk']);
+      run('pnpm', ['sdk']);
       run('pnpm', ['ts']);
       if (process.argv.includes('--tests')) {
         run('pnpm', ['--filter', 'backend', 'exec', 'cross-env', 'TEST_MODE=core', 'vitest', 'run', ...suites, ...vitestOptions]);
@@ -84,11 +78,8 @@ const checkTemplateShape = () => {
       // A failed command has printed its own output; any other error is printed here.
       if (!(error instanceof Error && 'status' in error)) console.error(error);
     } finally {
-      specFiles.forEach((file, index) => {
-        if (hadSpecFile[index]) copyFileSync(join(backupDir, String(index)), join(repoRoot, file));
-        else rmSync(join(repoRoot, file), { force: true });
-      });
-      rmSync(backupDir, { recursive: true, force: true });
+      if (spec) writeFileSync(specPath, spec);
+      else rmSync(specPath, { force: true });
     }
   });
 };

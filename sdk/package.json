@@ -6,8 +6,7 @@
   "scripts": {
     "dev": "tsx src/generate-sdk.ts --watch",
     "ts": "cd .. && tsgo -p sdk/tsconfig.json --pretty",
-    "tsperf": "tsgo --noEmit --incremental false --extendedDiagnostics",
-    "generate:sdk": "tsx src/generate-sdk.ts"
+    "tsperf": "tsgo --noEmit --incremental false --extendedDiagnostics"
   },
   "exports": {
     ".": "./gen/index.ts",

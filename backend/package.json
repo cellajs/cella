@@ -21,7 +21,7 @@
     "bench:teardown": "tsx bench/data-setup.ts --teardown",
     "migrate": "cross-env SERVICE=migrate tsx src/main.ts",
     "generate": "tsx scripts/generate.ts",
-    "generate:openapi": "tsx scripts/generate-openapi.ts",
+    "generate:openapi": "cross-env NODB=true tsx scripts/generate-openapi.ts",
     "dev:studio": "tsx scripts/drizzle-studio/start.ts",
     "test": "cross-env TEST_MODE=core vitest run",
     "s3:cors": "tsx scripts/set-bucket-cors.ts",

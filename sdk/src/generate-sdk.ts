@@ -11,8 +11,6 @@ import chokidar from 'chokidar';
 import { changeMark, checkMark, crossMark, loadingMark, timestamp } from 'shared/utils/console';
 import { createOpenApiConfig } from '../openapi-ts.config';
 
-const watchMode = process.argv.includes('--watch');
-
 const srcDir = dirname(fileURLToPath(import.meta.url));
 const sdkDir = resolve(srcDir, '..');
 const rootDir = resolve(sdkDir, '..');
@@ -129,13 +127,9 @@ const specChanged = (): boolean => {
 };
 
 /** Generates into a temp folder and writes `sdk/gen` only when the output differs: an unchanged run triggers no HMR. */
-const generate = async () => {
+export const generateSdk = async () => {
   const lockAcquired = await acquireLock();
-  if (!lockAcquired) {
-    console.info(`${timestamp()} ${loadingMark} Another generate-sdk process is running. Waited too long, skipping.`);
-    if (!watchMode) process.exit(1);
-    return;
-  }
+  if (!lockAcquired) throw new Error('Another process is generating the SDK: waited too long for its lock');
 
   const startTime = performance.now();
 
@@ -218,7 +212,7 @@ const generate = async () => {
   }
 };
 
-if (watchMode) {
+if (process.argv.includes('--watch')) {
   let running = false;
   let queued = false;
 
@@ -234,7 +228,7 @@ if (watchMode) {
     running = true;
     console.info(`${timestamp()} ${loadingMark} Spec changed, regenerating SDK...`);
     try {
-      await generate();
+      await generateSdk();
     } catch (err) {
       console.error(`${timestamp()} ${crossMark} Generation failed:`, err);
     } finally {
@@ -252,12 +246,12 @@ if (watchMode) {
     if (!existsSync(lockFilePath)) {
       console.info(`${timestamp()} ${loadingMark} Running initial SDK generation...`);
       try {
-        await generate();
+        await generateSdk();
       } catch (err) {
         console.error(`${timestamp()} ${crossMark} Initial generation failed:`, err);
       }
     } else {
-      console.info(`${timestamp()} ${loadingMark} Another generate:sdk is running, skipping initial generation.`);
+      console.info(`${timestamp()} ${loadingMark} Another process is generating the SDK, skipping initial generation.`);
     }
   } else if (!existsSync(specPath)) {
     console.info(`${timestamp()} ${loadingMark} Waiting for the backend to write openapi.cache.json...`);
@@ -278,9 +272,4 @@ if (watchMode) {
 
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
-} else {
-  generate().catch((err) => {
-    console.error(`${timestamp()} [Openapi gen] ${crossMark} SDK generation failed:`, err);
-    process.exit(1);
-  });
 }
