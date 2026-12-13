@@ -1,34 +1,33 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 16b1e6d3)
 
 import { performance } from 'node:perf_hooks';
 import { insertSeedRows, type Vu } from '@cellajs/cli/bench';
 import { nanoid } from 'nanoid';
 import pg from 'pg';
 import { uuidv7 } from 'uuidv7';
-import { benchCookie, ORG_PATH } from '../bench-user';
-import { DB_URL } from '../config';
-import { ORG_ID, userId } from '../seeds/ids';
-import { loadtestOrgMembership } from '../seeds/membership';
-import { TOTAL_USERS } from '../seeds/user-constants';
-import { createSyncClient, SYNC_COUNTERS, SYNC_HISTOGRAMS } from './client';
+import { benchCookie } from '../bench-user';
+import { dbUrl } from '../config';
+import { benchOrgId, benchOrgPath, totalUsers, userId } from '../seeds/ids';
+import { loadtestOrgMembership } from '../seeds/organization.bench';
+import { createSyncClient, syncCounters, syncHistograms } from './client';
 import type { BenchProduct } from './product';
 
-export const REVOCATION_COUNTERS = [
-  ...SYNC_COUNTERS,
+export const revocationCounters = [
+  ...syncCounters,
   'bench.rows_written',
   'sync.frames_after_revoke',
   'sync.reads_after_revoke',
   'sync.bystander_frames',
   'sync.revoke_unheard',
 ] as const;
-export const REVOCATION_HISTOGRAMS = [...SYNC_HISTOGRAMS, 'sync.revoke_signal_ms'] as const;
-type RevocationVu = Vu<(typeof REVOCATION_COUNTERS)[number], (typeof REVOCATION_HISTOGRAMS)[number]>;
+export const revocationHistograms = [...syncHistograms, 'sync.revoke_signal_ms'] as const;
+type RevocationVu = Vu<(typeof revocationCounters)[number], (typeof revocationHistograms)[number]>;
 
 /** The last bench users, which load scenarios reach only with more than a thousand VUs. */
-const targetUser = TOTAL_USERS - 1;
-const bystanderUser = TOTAL_USERS - 2;
-const revokerUser = TOTAL_USERS - 3;
-const writerUser = TOTAL_USERS - 4;
+const targetUser = totalUsers - 1;
+const bystanderUser = totalUsers - 2;
+const revokerUser = totalUsers - 3;
+const writerUser = totalUsers - 4;
 
 /** The writer edits this often, before and after the removal. */
 const editEveryMs = 100;
@@ -37,9 +36,9 @@ const afterMs = 3_000;
 
 /** Restores the target's seeded membership: later scenarios sign in as the target too. */
 async function restoreMembership(): Promise<void> {
-  const pool = new pg.Pool({ connectionString: DB_URL, max: 1 });
+  const pool = new pg.Pool({ connectionString: dbUrl, max: 1 });
   try {
-    await pool.query('DELETE FROM memberships WHERE user_id = $1 AND organization_id = $2', [userId(targetUser), ORG_ID]);
+    await pool.query('DELETE FROM memberships WHERE user_id = $1 AND organization_id = $2', [userId(targetUser), benchOrgId]);
     const row = { ...loadtestOrgMembership(targetUser), createdAt: new Date().toISOString() };
     await insertSeedRows(pool, 'memberships', [row]);
   } finally {
@@ -69,7 +68,7 @@ export async function runRevocation(vu: RevocationVu, product: BenchProduct): Pr
         vu.counter('sync.frames_after_revoke');
     },
     onSignal(signal, at) {
-      if (removedAt !== null && signalAt === null && signal.type === 'membership.changed' && signal.organizationId === ORG_ID) signalAt = at;
+      if (removedAt !== null && signalAt === null && signal.type === 'membership.changed' && signal.organizationId === benchOrgId) signalAt = at;
     },
   });
   const bystander = createSyncClient({
@@ -105,10 +104,10 @@ export async function runRevocation(vu: RevocationVu, product: BenchProduct): Pr
   try {
     await vu.think(vu.short ? 200 : beforeMs);
     const calledAt = performance.now();
-    const res = await vu.client().http.post(`${ORG_PATH}/members/~batch-delete?channelId=${ORG_ID}&channelType=organization`, {
+    const res = await vu.client().http.post(`${benchOrgPath}/members:batch-delete?channelId=${benchOrgId}&channelType=organization`, {
       json: { ids: [userId(targetUser)] },
       headers: { cookie: benchCookie(revokerUser) },
-      name: 'POST /members/~batch-delete',
+      name: 'POST /members:batch-delete',
     });
     if (!res.ok) throw new Error(`removing the target answered ${res.status}`);
     removedAt = calledAt;
@@ -123,7 +122,7 @@ export async function runRevocation(vu: RevocationVu, product: BenchProduct): Pr
     frontier = answer.frontier;
 
     await vu.think(vu.short ? 500 : afterMs);
-    const read = await probe.get(`${product.listPath(ORG_PATH)}?afterSeq=0&untilSeq=${frontier}&maxPageSize=1`, {
+    const read = await probe.get(`${product.listPath(benchOrgPath)}?afterSeq=0&untilSeq=${frontier}&maxPageSize=1`, {
       headers: { cookie: benchCookie(targetUser) },
       name: `GET ${product.listPath('')} (revoked)`,
     });

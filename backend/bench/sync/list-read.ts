@@ -1,14 +1,14 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 39da71af)
 
 import type { Vu } from '@cellajs/cli/bench';
 import { benchCookie } from '../bench-user';
-import { rowDivergence } from '../verify';
-import { createSyncClient, SYNC_COUNTERS, SYNC_HISTOGRAMS } from './client';
+import { createSyncClient, syncCounters, syncHistograms } from './client';
 import type { BenchProduct } from './product';
+import { rowDivergence } from './row-divergence';
 
-export const LIST_COUNTERS = [...SYNC_COUNTERS, 'bench.rows_diverged', 'sync.list_incomplete'] as const;
-export const LIST_HISTOGRAMS = [...SYNC_HISTOGRAMS, 'sync.first_page_ms', 'sync.full_list_ms'] as const;
-type ListVu = Vu<(typeof LIST_COUNTERS)[number], (typeof LIST_HISTOGRAMS)[number]>;
+export const listCounters = [...syncCounters, 'bench.rows_diverged', 'sync.list_incomplete'] as const;
+export const listHistograms = [...syncHistograms, 'sync.first_page_ms', 'sync.full_list_ms'] as const;
+type ListVu = Vu<(typeof listCounters)[number], (typeof listHistograms)[number]>;
 
 export interface ListTarget {
   organizationId: string;
@@ -36,7 +36,7 @@ export async function runListRead(vu: ListVu, product: BenchProduct, target: Lis
     vu.histogram('sync.full_list_ms', totalMs);
     if (client.rows.size !== target.ids.length) {
       vu.counter('sync.list_incomplete');
-      vu.log(`read ${client.rows.size} of ${target.ids.length} rows in ${pages} pages: re-seed after changing LIST_ROWS`);
+      vu.log(`read ${client.rows.size} of ${target.ids.length} rows in ${pages} pages: the seeded list has another size, run without --skip-seed`);
     }
     rows = client.rows;
   }

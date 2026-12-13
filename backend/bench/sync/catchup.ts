@@ -1,23 +1,17 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 62da7452)
 
 import { performance } from 'node:perf_hooks';
 import type { Vu } from '@cellajs/cli/bench';
 import { nanoid } from 'nanoid';
 import { uuidv7 } from 'uuidv7';
 import { benchCookie } from '../bench-user';
-import { rowDivergence } from '../verify';
-import { createSyncClient, SYNC_COUNTERS, SYNC_HISTOGRAMS, type SyncClient, waitFor } from './client';
+import { createSyncClient, type SyncClient, syncCounters, syncHistograms, waitFor } from './client';
 import type { BenchProduct } from './product';
+import { rowDivergence } from './row-divergence';
 
-export const CATCHUP_COUNTERS = [
-  ...SYNC_COUNTERS,
-  'bench.rows_written',
-  'bench.rows_diverged',
-  'sync.heard_while_away',
-  'sync.not_caught_up',
-] as const;
-export const CATCHUP_HISTOGRAMS = [...SYNC_HISTOGRAMS, 'sync.catchup_ms', 'sync.caught_up_ms', 'sync.all_caught_up_ms'] as const;
-type CatchupVu = Vu<(typeof CATCHUP_COUNTERS)[number], (typeof CATCHUP_HISTOGRAMS)[number]>;
+export const catchupCounters = [...syncCounters, 'bench.rows_written', 'bench.rows_diverged', 'sync.heard_while_away', 'sync.not_caught_up'] as const;
+export const catchupHistograms = [...syncHistograms, 'sync.catchup_ms', 'sync.caught_up_ms', 'sync.all_caught_up_ms'] as const;
+type CatchupVu = Vu<(typeof catchupCounters)[number], (typeof catchupHistograms)[number]>;
 
 const editedRows = 50;
 /** A spread catchup reads its gap within the server's window, which reaches tens of seconds. */

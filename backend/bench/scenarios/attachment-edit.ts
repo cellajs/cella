@@ -1,12 +1,12 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 6d8a325c)
 
 import { defineScenario } from '@cellajs/cli/bench';
 import { attachmentEdit } from '../attachment-requests';
 import { benchUser } from '../bench-user';
 
-/** Measures how many edits per second the mutation path takes, stepping up past what a laptop handles. */
+/** The phases step up past what a laptop handles. */
 export default defineScenario({
-  description: 'the write path under a step-up, one rename per request',
+  description: 'how many edits per second the write path takes, one rename per request',
   phases: [
     { name: 'hold 25', duration: 10, arrivalRate: 25 },
     { name: 'hold 50', duration: 10, arrivalRate: 50 },

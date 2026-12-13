@@ -1,20 +1,19 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, acb28e18)
 
 import { defineScenario } from '@cellajs/cli/bench';
 import { attachmentProduct } from '../attachment-requests';
-import { CATCHUP } from '../config';
-import { CATCHUP_COUNTERS, CATCHUP_HISTOGRAMS, runCatchup } from '../sync/catchup';
+import { scenarioSettings } from '../constants';
+import { catchupCounters, catchupHistograms, runCatchup } from '../sync/catchup';
 
-/** `CATCHUP_MODE=spread` reads each gap in the client's slot of the server's spread window, like the frontend. */
 export default defineScenario({
-  description: 'every stream ends at once, as on a deploy, and every client catches up together',
-  counters: CATCHUP_COUNTERS,
-  histograms: CATCHUP_HISTOGRAMS,
+  description: 'how long until every client has caught up after every stream ended at once, as on a deploy',
+  counters: catchupCounters,
+  histograms: catchupHistograms,
   primary: 'sync.caught_up_ms.p95',
   checks: {
     maxErrorShare: 0,
     expect: ['sync.range_fetches'],
     forbid: ['sync.not_caught_up', 'sync.heard_while_away', 'bench.rows_diverged', 'sse.errors'],
   },
-  run: (vu) => runCatchup(vu, attachmentProduct, CATCHUP),
+  run: (vu) => runCatchup(vu, attachmentProduct, scenarioSettings.catchup),
 });

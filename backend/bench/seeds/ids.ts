@@ -1,55 +1,41 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, e171e0c8)
 
-import { type AncestorChannelType, type EntityIdColumns, type EntityType, hierarchy, type NullableAncestorType } from 'shared';
+import { createHash } from 'node:crypto';
 import { benchTenantId, benchUuidPrefix } from '#/utils/bench-identity';
 
+/** The fourth UUID group per id name, kept to refuse two names that hash alike. */
+const idGroups = new Map<string, string>();
+
+/** 14 bits of the name's hash under the two variant bits a UUID check asks for. */
+function idGroup(name: string): string {
+  const known = idGroups.get(name);
+  if (known) return known;
+  const group = (0x8000 | (createHash('sha256').update(name).digest().readUInt16BE(0) & 0x3fff)).toString(16);
+  for (const [other, taken] of idGroups) {
+    if (taken === group) throw new Error(`bench ids '${other}' and '${name}' share the UUID group ${group}: rename one`);
+  }
+  idGroups.set(name, group);
+  return group;
+}
+
 /**
- * Deterministic UUID `00000000-0000-4000-{variant}-{index in 12 hex digits}`; an app's own ids take a `b*` variant.
+ * Deterministic id of bench row `index` of `name`, an entity type or a table of your own: the name alone sets its group.
  * @public
  */
-export const benchUuid = (variant: string, i: number) => `${benchUuidPrefix}${variant}-${i.toString(16).padStart(12, '0')}`;
+export const benchUuid = (name: string, index: number) => `${benchUuidPrefix}${idGroup(name)}-${index.toString(16).padStart(12, '0')}`;
 
-/**
- * Read by the id helpers and by each seed's `idVariant`: ids and their cleanup cannot drift apart.
- *
- * @see registry.ts
- */
-export const CORE_ID_VARIANTS = {
-  user: 'a000',
-  org: 'a001',
-  email: 'a002',
-  attachment: 'a005',
-  membership: 'a006',
-  session: 'a007',
-  task: 'b008',
-  project: 'b009',
-} as const;
+/** Finds every bench id in a table's `id` column, whatever its name: the `cleanupWhere` of a seed whose rows take `benchUuid`. */
+export const benchIdsWhere = `id BETWEEN '${benchUuidPrefix}8000-000000000000'::uuid AND '${benchUuidPrefix}bfff-ffffffffffff'::uuid`;
 
-type AttachmentHomeChannel = Exclude<AncestorChannelType<'attachment'>, 'organization'>;
+export const totalUsers = 1200;
+export const totalAttachments = 500;
 
-/** Channel ids of a bench attachment below the organization; empty in the template. */
-export type BenchAttachmentHome = EntityIdColumns<Exclude<AttachmentHomeChannel, NullableAncestorType<'attachment'>> & EntityType, string> &
-  Partial<EntityIdColumns<Extract<AttachmentHomeChannel, NullableAncestorType<'attachment'>> & EntityType, string>>;
+export const benchOrgId = benchUuid('organization', 0);
+export const benchOrgPath = `/tenants/${benchTenantId}/organizations/${benchOrgId}`;
 
-export const TENANT_ID = benchTenantId;
-export const ORG_ID = benchUuid(CORE_ID_VARIANTS.org, 0);
-/** The tenant of the large list: a tenant holds one organization. */
-export const LARGE_LIST_TENANT_ID = 'xblist';
-/** The second bench organization, which holds the large list of `full-list-read`. */
-export const LARGE_LIST_ORG_ID = benchUuid(CORE_ID_VARIANTS.org, 1);
-/** Whether an attachment may live in an organization with no channel below it: the large-list organization has none. */
-export const largeListSeeded = hierarchy.possibleHomeChannels('attachment').includes('organization');
-
-export const userId = (i: number) => benchUuid(CORE_ID_VARIANTS.user, i);
+export const userId = (i: number) => benchUuid('user', i);
 export const userEmail = (i: number) => `xbench-user-${String(i).padStart(4, '0')}@xbench.local`;
-export const emailId = (i: number) => benchUuid(CORE_ID_VARIANTS.email, i);
-export const attachmentId = (i: number) => benchUuid(CORE_ID_VARIANTS.attachment, i);
-/** Past the seeded attachments and below the churn band of `attachment-requests.ts`. */
-export const largeListAttachmentId = (i: number) => attachmentId(0x100000 + i);
-/** @public */
-export const membershipId = (i: number) => benchUuid(CORE_ID_VARIANTS.membership, i);
-export const sessionId = (i: number) => benchUuid(CORE_ID_VARIANTS.session, i);
-/** @public */
-export const taskId = (i: number) => benchUuid(CORE_ID_VARIANTS.task, i);
-/** @public */
-export const projectId = (i: number) => benchUuid(CORE_ID_VARIANTS.project, i);
+export const emailId = (i: number) => benchUuid('email', i);
+export const sessionId = (i: number) => benchUuid('session', i);
+export const sessionToken = (i: number) => `xbench-session-token-${String(i).padStart(12, '0')}`;
+export const attachmentId = (i: number) => benchUuid('attachment', i);

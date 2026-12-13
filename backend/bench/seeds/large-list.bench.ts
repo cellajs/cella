@@ -1,59 +1,47 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 332c12d3)
 
 import { type BenchSeed, insertSeedRows } from '@cellajs/cli/bench';
-import { appConfig, hierarchy } from 'shared';
-import { LIST } from '../config';
-import { loadtestAttachment } from './attachment.bench';
-import { LARGE_LIST_ORG_ID, LARGE_LIST_TENANT_ID, largeListAttachmentId, largeListSeeded } from './ids';
-import { loadtestOrgMembership } from './membership';
-import { loadtestOrganization } from './organization';
-import { upsertBenchTenant } from './tenant.bench';
-import { LARGE_LIST_READER } from './user-constants';
+import type { ListTarget } from '../sync/list-read';
+import { attachmentHome, insertHomeChannels, loadtestAttachment } from './attachment.bench';
+import { benchUuid, totalUsers } from './ids';
+import { deleteBenchTenant, loadtestOrganization, loadtestOrgMembership, upsertBenchTenant } from './organization.bench';
+
+/** The tenant of the large list: a tenant holds one organization. */
+const tenantId = 'xblist';
+/** The second bench organization. */
+const organizationId = benchUuid('organization', 1);
+const organization = { id: organizationId, tenantId, name: 'Load Test Large List', slug: 'xbench-large-list' };
+/** The organization's one member, a bench user that load scenarios reach only past 1000 VUs. */
+const readerUser = totalUsers - 5;
+/** Attachments the seed writes into the list. */
+const rows = 10_000;
+const ids = Array.from({ length: rows }, (_, i) => benchUuid('large-list', i));
+const home = attachmentHome(organizationId, 1);
+
+/** The list `full-list-read` reads. */
+export const largeList: ListTarget = {
+  organizationId,
+  organizationPath: `/tenants/${tenantId}/organizations/${organizationId}`,
+  ids,
+  readerUser,
+};
 
 /**
  * A second tenant and organization for `full-list-read`: the first organization keeps the size other scenarios measure.
- * The core seeds' cleanup removes this organization and its attachments by id band.
+ * The cleanup of the organization and attachment seeds removes this organization, its channels and its attachments, by bench id.
  */
 export default [
   {
     kind: 'custom',
     name: 'large-list',
-    order: 110,
-    cleanup: async ({ client }) => {
-      await client.query('DELETE FROM memberships WHERE tenant_id = $1', [LARGE_LIST_TENANT_ID]);
-      await client.query('DELETE FROM tenants WHERE id = $1', [LARGE_LIST_TENANT_ID]);
-    },
+    order: 80,
+    cleanup: ({ client }) => deleteBenchTenant(client, tenantId),
     async seed({ pool, now }) {
-      const tenantId = LARGE_LIST_TENANT_ID;
       await upsertBenchTenant(pool, tenantId, now);
-      const organization = {
-        ...loadtestOrganization(),
-        id: LARGE_LIST_ORG_ID,
-        tenantId,
-        name: 'Load Test Large List',
-        slug: 'xbench-large-list',
-        createdAt: now,
-      };
-      await insertSeedRows(pool, 'organizations', [organization]);
-      const membership = {
-        ...loadtestOrgMembership(LARGE_LIST_READER),
-        tenantId,
-        organizationId: LARGE_LIST_ORG_ID,
-        channelId: LARGE_LIST_ORG_ID,
-        createdAt: now,
-      };
-      await insertSeedRows(pool, 'memberships', [membership]);
-      if (!largeListSeeded) return;
-      const attachments = Array.from({ length: LIST.rows }, (_, i) => ({
-        ...loadtestAttachment(i),
-        id: largeListAttachmentId(i),
-        tenantId,
-        organizationId: LARGE_LIST_ORG_ID,
-        // The app's home names channels of the first organization: nullable ancestors stay null here.
-        ...Object.fromEntries(hierarchy.getNullableAncestors('attachment').map((type) => [appConfig.entityIdColumnKeys[type], null])),
-        createdAt: now,
-        seq: 0,
-      }));
+      await insertSeedRows(pool, 'organizations', [{ ...loadtestOrganization(organization), createdAt: now }]);
+      await insertSeedRows(pool, 'memberships', [{ ...loadtestOrgMembership(readerUser, organization), createdAt: now }]);
+      await insertHomeChannels(pool, home, tenantId, now);
+      const attachments = ids.map((id, i) => ({ ...loadtestAttachment(i, home), id, tenantId, createdAt: now, seq: 0 }));
       await insertSeedRows(pool, 'attachments', attachments);
     },
   },

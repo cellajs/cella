@@ -1,6 +1,8 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 0e77786f)
 
+import { getTableName } from 'drizzle-orm';
 import type { ProductEntityType } from 'shared';
+import { productTables } from '#/db/product-tables.app';
 
 /** Who stamps an edit and when the edit was made: a replayed edit keeps its intent time. */
 export interface EditStamp {
@@ -12,7 +14,7 @@ export interface EditStamp {
   replayed?: boolean;
 }
 
-/** The product a sync scenario edits and reads; the template passes `attachmentProduct`, an app can pass its own. */
+/** The product a sync or typing scenario edits and reads; the template passes `attachmentProduct`, an app can pass its own. */
 export interface BenchProduct {
   type: ProductEntityType;
   /** The text field an edit writes, stored in the column of the same name, snake-cased. */
@@ -25,3 +27,6 @@ export interface BenchProduct {
   /** A PATCH that sets `field` of seeded row `index` to `value`. */
   edit(index: number, value: string, stamp: EditStamp): { path: string; json: object; mutationId: string };
 }
+
+/** The table that stores the product's rows. */
+export const productTableName = (product: BenchProduct) => getTableName(productTables[product.type]());

@@ -1,12 +1,12 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 04b03bf4)
 
 import { performance } from 'node:perf_hooks';
 import type { SseEvent, Vu } from '@cellajs/cli/bench';
 import { hashSpread } from 'shared/sync/spread-hash';
+import { sleep } from 'shared/utils/sleep';
 import { uuidv7 } from 'uuidv7';
 import type { StreamCatchupResponse, StreamChange, StreamSignal } from '#/schemas/stream-schemas';
-import { ORG_PATH } from '../bench-user';
-import { ORG_ID } from '../seeds/ids';
+import { benchOrgId, benchOrgPath } from '../seeds/ids';
 import type { BenchProduct } from './product';
 
 /** The frontend's fallback spread window (`fetch-prioritizer.ts`) and its background ceiling (`on-screen.ts`). */
@@ -18,9 +18,9 @@ const chunkSize = 1000;
 const openTimeoutMs = 10_000;
 
 /** Metrics a sync client records: a scenario spreads them into its own `counters` and `histograms`. */
-export const SYNC_COUNTERS = ['sse.changes', 'sync.range_fetches', 'sync.kept_answers', 'sync.read_limited', 'sse.errors'] as const;
-export const SYNC_HISTOGRAMS = ['sync.fetch_ms', 'sync.reaction_delay_ms'] as const;
-type SyncMetrics = Pick<Vu<(typeof SYNC_COUNTERS)[number], (typeof SYNC_HISTOGRAMS)[number]>, 'counter' | 'histogram'>;
+export const syncCounters = ['sse.changes', 'sync.range_fetches', 'sync.kept_answers', 'sync.read_limited', 'sse.errors'] as const;
+export const syncHistograms = ['sync.fetch_ms', 'sync.reaction_delay_ms'] as const;
+type SyncMetrics = Pick<Vu<(typeof syncCounters)[number], (typeof syncHistograms)[number]>, 'counter' | 'histogram'>;
 
 /** When an announced range is read: at once, in the frontend's spread slot (without its 2 s minimum), or never. */
 export type FetchMode = 'immediate' | 'spread' | 'off';
@@ -58,7 +58,7 @@ export async function waitFor(done: () => boolean | Promise<boolean>, timeoutMs:
   const started = performance.now();
   while (!(await done())) {
     if (performance.now() - started > timeoutMs) return null;
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    await sleep(intervalMs);
   }
   return performance.now() - started;
 }
@@ -66,8 +66,8 @@ export async function waitFor(done: () => boolean | Promise<boolean>, timeoutMs:
 /** One person's frontend sync engine at the protocol level; its cursor never passes a range it has not read. */
 export function createSyncClient(options: SyncClientOptions) {
   const { client, cookie, product, mode, metrics } = options;
-  const organizationId = options.organizationId ?? ORG_ID;
-  const listPath = product.listPath(options.organizationPath ?? ORG_PATH);
+  const organizationId = options.organizationId ?? benchOrgId;
+  const listPath = product.listPath(options.organizationPath ?? benchOrgPath);
   const listName = `GET ${product.listPath('')}`;
   // Stamps the client's own edits: a frame whose rows are all its own leads to no read.
   const sourceId = uuidv7();
@@ -189,10 +189,10 @@ export function createSyncClient(options: SyncClientOptions) {
   async function catchup(): Promise<CatchupResult> {
     const started = performance.now();
     try {
-      const res = await client.http.post('/me/stream/~catch-up', {
+      const res = await client.http.post('/me/stream:catch-up', {
         json: { views: [{ organizationId, productType: product.type, cursor: cursor ?? 0 }] },
         headers,
-        name: 'POST /me/stream/~catch-up',
+        name: 'POST /me/stream:catch-up',
       });
       const ms = performance.now() - started;
       if (!res.ok) return { status: 'failed', frontier: null, ms };

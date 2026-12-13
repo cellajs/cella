@@ -1,12 +1,12 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 273cc3fd)
 
 import { defineScenario } from '@cellajs/cli/bench';
-import { benchUser, ORG_PATH } from '../bench-user';
-import { attachmentId } from '../seeds/ids';
+import { benchUser } from '../bench-user';
+import { attachmentId, benchOrgPath } from '../seeds/ids';
 
 /** A stampede on one row, like a link many open at once: each read loads the row, its writers and its view count. */
 export default defineScenario({
-  description: 'a few hundred signed-in readers of one attachment at once',
+  description: 'what many signed-in readers of one row at once cost the detail route',
   phases: [
     { name: 'warm up', duration: 5, arrivalRate: 10 },
     { name: 'stampede', duration: 0.5, arrivalCount: 300 },
@@ -15,7 +15,7 @@ export default defineScenario({
   async vu(vu) {
     const { cookie } = benchUser(vu.index);
     for (let i = 0; i < 10; i++) {
-      await vu.http.get(`${ORG_PATH}/attachments/${attachmentId(0)}`, { headers: { cookie }, name: 'GET /attachments/:id' });
+      await vu.http.get(`${benchOrgPath}/attachments/${attachmentId(0)}`, { headers: { cookie }, name: 'GET /attachments/:id' });
     }
   },
 });

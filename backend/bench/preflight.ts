@@ -1,18 +1,18 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-13, 98d89a7c)
 
 import pg from 'pg';
 import { appConfig } from 'shared';
 import { benchCookie } from './bench-user';
-import { BASE_URL, CDC_HEALTH_PORT, DB_URL } from './config';
+import { baseUrl, dbUrl } from './config';
 
 // Yjs and MCP are left out: a stack without them must not block a run, even when its config enables them.
-export const SERVICES = {
-  backend: `${BASE_URL}/health`,
-  ...(appConfig.services.cdc.enabled !== false && { cdc: `http://localhost:${CDC_HEALTH_PORT}/health` }),
+export const healthUrls = {
+  backend: `${baseUrl}/health`,
+  ...(appConfig.services.cdc.enabled !== false && { cdc: `http://localhost:${appConfig.services.cdc.port}/health` }),
 } as const;
 
 export async function isPostgresReady(): Promise<boolean> {
-  const pool = new pg.Pool({ connectionString: DB_URL, connectionTimeoutMillis: 2000 });
+  const pool = new pg.Pool({ connectionString: dbUrl, connectionTimeoutMillis: 2000 });
   try {
     await pool.query('SELECT 1');
     return true;
@@ -26,7 +26,7 @@ export async function isPostgresReady(): Promise<boolean> {
 export async function isServiceHealthy(url: string): Promise<boolean> {
   try {
     const res = await fetch(url);
-    return res.status === 204 || res.ok;
+    return res.ok;
   } catch {
     return false;
   }
@@ -35,7 +35,7 @@ export async function isServiceHealthy(url: string): Promise<boolean> {
 /** The status `/me` answers for bench user 0's seeded session cookie, or null when the request itself fails. */
 export async function benchSignInStatus(): Promise<number | null> {
   try {
-    const res = await fetch(`${BASE_URL}/me`, { headers: { cookie: benchCookie(0) } });
+    const res = await fetch(`${baseUrl}/me`, { headers: { cookie: benchCookie(0) } });
     return res.status;
   } catch {
     return null;
