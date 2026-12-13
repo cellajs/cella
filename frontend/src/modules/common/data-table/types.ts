@@ -16,6 +16,8 @@ export type ColumnOrColumnGroup<TData> = GridColumnOrColumnGroup<TData> & {
 export interface ColumnState<TRow> {
   columns: ColumnOrColumnGroup<TRow>[];
   setColumns: Dispatch<SetStateAction<ColumnOrColumnGroup<TRow>[]>>;
+  /** A person hid a column its definition shows. */
+  hidesDefaultColumn: boolean;
 }
 
 export interface BaseTableBarProps<T, K> {

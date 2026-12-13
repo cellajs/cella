@@ -137,9 +137,10 @@ export function PhoneSearchChips({
   return (
     <>
       {!wide && !hasChips ? (
+        // A ghost, as a phone's view button is
         <Button
           ref={triggerRef}
-          variant="outline"
+          variant="ghost"
           size="icon"
           aria-label={label}
           aria-haspopup="dialog"
@@ -194,7 +195,8 @@ export function PhoneSearchChips({
               {moreCount > 0 && <MoreChipsButton count={moreCount} size="lg" onPress={() => open()} className="pointer-events-auto" />}
             </div>
           ) : (
-            <span className="text-muted-foreground pointer-events-none truncate">{label}</span>
+            // The field's name stays its accessible name and the dialog's placeholder: this text fits a phone's row
+            <span className="text-muted-foreground pointer-events-none truncate">{t('c:placeholder.search_list')}</span>
           )}
         </div>
       )}

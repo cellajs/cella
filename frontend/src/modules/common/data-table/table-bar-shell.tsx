@@ -97,6 +97,12 @@ export interface TableBarShellProps<TRow extends object> extends Omit<ReturnType
   export?: ViewMenuExport<TRow>;
   /** Dropdowner items the view menu shows after its own sections. */
   viewMenuRows?: ReactNode;
+  /** Dropdowner items the view menu shows before its own sections, such as a period. */
+  viewMenuLead?: ReactNode;
+  /** Short text the view button shows in place of its label, such as the period "14d". */
+  viewValue?: string;
+  /** A state the view menu holds that stays on, such as a live follow: the view button takes the brand's color, and this text names it to a screen reader. */
+  viewHighlight?: string;
   /** After the view menu */
   controls?: ReactNode;
   /** Shows the focus view toggle from `lg` up */
@@ -128,6 +134,9 @@ export function TableBarShell<TRow extends object>({
   sort,
   export: exportOptions,
   viewMenuRows,
+  viewMenuLead,
+  viewValue,
+  viewHighlight,
   controls,
   focusView = true,
   sticky,
@@ -186,7 +195,14 @@ export function TableBarShell<TRow extends object>({
         }
         controls={
           <>
-            <ViewMenu sort={sort} {...columnState} export={exportOptions && { count: resultCount, ...exportOptions }}>
+            <ViewMenu
+              sort={sort}
+              {...columnState}
+              export={exportOptions && { count: resultCount, ...exportOptions }}
+              lead={viewMenuLead}
+              value={viewValue}
+              highlight={viewHighlight}
+            >
               {viewMenuRows}
             </ViewMenu>
             {controls}
