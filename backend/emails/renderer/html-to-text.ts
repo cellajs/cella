@@ -42,7 +42,8 @@ const textOf = (nodes: ChildNode[]): string =>
 /** The plain-text part of a rendered email: parsing, never pattern matching, keeps markup out of the text. */
 export const htmlToText = (html: string) =>
   textOf(parseDocument(html, { decodeEntities: true }).children)
-    .replace(/[͏​-‏﻿]/g, '')
+    // U+200D stays: it joins emoji, and `nameInEmail` breaks links with it.
+    .replace(/\u034F|[\u200B\u200C\u200E\u200F\uFEFF]/g, '')
     .split('\n')
     .map((line) => line.replace(/[ \t]+/g, ' ').trim())
     .join('\n')

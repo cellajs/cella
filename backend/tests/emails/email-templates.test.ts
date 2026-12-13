@@ -90,6 +90,11 @@ describe('account security email escapes its details', () => {
     expect(html).toContain('<strong>');
   });
 
+  it('names the connected account in the header, escaped', async () => {
+    const statics = { name: 'Emily', type: 'provider-connected', details: { provider: 'R&D <Lab>' } } as const;
+    expect(accountSecurityEmail.translate('en', statics)).toMatchObject({ headerHtml: 'R&amp;D &lt;Lab&gt; account connected' });
+  });
+
   it('ends a new sign-in email with a working link to the account', async () => {
     const translated = accountSecurityEmail.translate('en', { name: 'Emily', type: 'new-sign-in', details: { authMethod: 'Passkey' } });
     const html = await render(accountSecurityEmail.component({ ...translated, frame: { lang: 'en', supportText: 'Support' } }));

@@ -93,7 +93,7 @@
   "invalid_link_url": "Use a public https address without a port or sign-in details",
   "invalid_max_items": "The number of {{name}} cannot exceed {{max}}.",
   "invalid_min_items": "Add at least {{min}} {{name}} to the list.",
-  "invalid_name": "A name cannot contain < or > or a line break",
+  "invalid_name": "A name cannot contain <, >, a line break or a web address",
   "invalid_order_by": "Order by one of {{fields}}, optionally followed by asc or desc",
   "invalid_page_size": "Page size must be a number of 0 or more",
   "invalid_page_token": "Page token not valid",
