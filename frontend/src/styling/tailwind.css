@@ -454,6 +454,15 @@
       scale: 0.95;
     }
   }
+
+  /* The enter of a popup mounted open, as the dropdowner's: Base UI gives it no `data-starting-style`. No shift: its side can still flip after this first style. */
+  @starting-style {
+    opacity: 0;
+
+    @variant motion-safe {
+      scale: 0.95;
+    }
+  }
 }
 
 /* virtua's row wrappers have `contain: layout style`: the lift over the z-110 overlay goes on the wrapper itself.
