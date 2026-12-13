@@ -272,12 +272,15 @@ export const validUrlSchema = z
 /** Control characters are `\x` escapes: Python's `re` refuses `\p{Cc}` and Go's RE2 refuses `\u`. */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the control characters are what the pattern refuses
 const namePattern = /^[^\x00-\x1F\x7F-\x9F<>]+$/;
+/** Email clients turn these into links, and an invitation shows its sender's and channel's names. A bare `booking.com` stays a name. */
+const webAddress = /:\/\/|\bwww\./i;
 export const validNameSchema = z
   .string()
   .trim()
   .min(1, lengthError('Name', 1))
   .max(maxLength.field, lengthError('Name', 1))
-  .regex(namePattern, translatedError('error:invalid_name'));
+  .regex(namePattern, translatedError('error:invalid_name'))
+  .refine((name) => !webAddress.test(name), translatedError('error:invalid_name'));
 
 /** An email address, trimmed and lowercased before it is checked; the raw input is bounded first. */
 export const validEmailSchema = z

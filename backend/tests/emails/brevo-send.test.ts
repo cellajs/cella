@@ -1,10 +1,12 @@
 // review status:unreviewed
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { baseDb } from '#/db/db';
 import { env } from '#/env';
 import { mailer, neutralizeBrevoTags } from '#/lib/mailer';
 import { getEmailTemplates } from '#/lib/module';
 import '#/modules.app'; // composition root: registers every module's email templates
+import { sendChannelInviteEmails, sendMemberAddedEmails, sendSystemInviteEmails } from '#/modules/memberships/operations/send-invitation-emails';
 import { digestEmail } from '#/modules/notification/emails/digest-email';
 import { mentionEmail } from '#/modules/notification/emails/mention-email';
 import { describeDigestRow, htmlToExcerpt, renderSectionsHtml } from '#/modules/notification/helpers/render-digest-html';
@@ -70,6 +72,33 @@ it('sends nothing to a placeholder address under a reserved domain', async () =>
   const statics = { senderName: 'John', entityName: 'Acme', role: memberRole };
   await mailer.sendEmails(memberInviteEmail, statics, [{ email: 'guest@demo.invalid', lng: 'en', name: 'Guest', memberInviteLink: link }]);
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('must not give a mail app a link or a whole message to show via a name in an invitation', async () => {
+  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 201 }));
+  vi.stubGlobal('fetch', fetchMock);
+  const ctx = { var: { db: baseDb } };
+  const name = 'Verify at https://evil.example/login or your account closes today, call +31 20 000 0000';
+  const sender = { name, email: 'jane@example.test' };
+  const channel = { channelType: 'organization' as const, channelId: 'c', tenantId: 't', organizationId: 'c', role: memberRole, name };
+  const organization = { defaultLanguageCode: 'en', name };
+  await sendSystemInviteEmails(ctx, { sender, invited: [{ email: 'a@example.test', rawToken: 'token' }] });
+  await sendChannelInviteEmails(ctx, {
+    sender,
+    channel,
+    organization,
+    invited: [{ email: 'a@example.test', rawToken: 'token' }, { email: 'b@example.test' }],
+  });
+  await sendMemberAddedEmails(ctx, { sender, channel, organization, added: [{ email: 'b@example.test' }] });
+
+  expect(fetchMock).toHaveBeenCalledTimes(4);
+  for (const [, init] of fetchMock.mock.calls) {
+    const { subject, htmlContent, messageVersions } = JSON.parse(String(init?.body)) as SentBody;
+    for (const part of [subject, htmlContent, messageVersions[0].textContent]) {
+      expect(part).toContain('Verify at');
+      expect(part).not.toMatch(/evil\.example|https:\/\/evil|\+31/);
+    }
+  }
 });
 
 /** The mailer renders each email once per language and leaves per-recipient values as Brevo placeholders. */

@@ -11,20 +11,24 @@ import { type FlushDeltaPlan, mergeDelta } from './plan-flush-deltas';
 /** Rows per stamp statement: two bind parameters each, far below the protocol's 65,535. */
 const stampChunkSize = 5000;
 
-/** Upserts a counter row; `apply_count_deltas` max-merges the keys `isMaxMergeKey` names and adds the rest. */
-async function applyCounterDeltas(db: Executor, channelKey: string, deltas: Record<string, number>): Promise<Record<string, number>> {
-  if (Object.keys(deltas).length === 0) return {};
+/**
+ * Upserts the counter rows of `deltasByKey` in one statement and returns each as it left them, by channel key.
+ * `apply_count_deltas` max-merges the keys `isMaxMergeKey` names and adds the rest.
+ */
+async function applyCounterDeltas(db: Executor, deltasByKey: CounterDeltas): Promise<CounterDeltas> {
+  const entries = [...deltasByKey].filter(([, deltas]) => Object.keys(deltas).length > 0);
+  if (entries.length === 0) return new Map();
 
-  const deltasJson = JSON.stringify(deltas);
-  const result = await db.execute<{ counts: Record<string, number> }>(sql`
+  // `jsonb_each` gives the keys in one fixed order, and EXCLUDED holds a channel's deltas merged into an empty row.
+  const result = await db.execute<{ channel_key: string; counts: Record<string, number> }>(sql`
     INSERT INTO channel_counters (channel_key, counts, updated_at)
-    VALUES (${channelKey}, apply_count_deltas('{}'::jsonb, ${deltasJson}::jsonb), NOW())
+    SELECT key, apply_count_deltas('{}'::jsonb, value), NOW() FROM jsonb_each(${JSON.stringify(Object.fromEntries(entries))}::jsonb)
     ON CONFLICT (channel_key) DO UPDATE SET
-      counts = apply_count_deltas(channel_counters.counts, ${deltasJson}::jsonb),
+      counts = apply_count_deltas(channel_counters.counts, EXCLUDED.counts),
       updated_at = NOW()
-    RETURNING counts
+    RETURNING channel_key, counts
   `);
-  return result.rows[0].counts;
+  return new Map(result.rows.map((row) => [row.channel_key, row.counts]));
 }
 
 /**
@@ -34,24 +38,21 @@ async function applyCounterDeltas(db: Executor, channelKey: string, deltas: Reco
  */
 export async function applyFlushDeltas(plan: FlushDeltaPlan, db: Executor): Promise<CounterDeltas> {
   const { organizationSequenceGroups, countDeltasByChannelKey } = plan;
-  const written: CounterDeltas = new Map();
 
-  const handledChannelKeys = new Set<string>();
   /** The last seq of each row by table: a row changed twice in one flush is stamped once, with its newest position. */
   const lastSeqByTable = new Map<string, Map<string, number>>();
   /** Organizations' `e:f:` deltas and the other channels' count deltas, keyed by channel. */
   const phase2Deltas: CounterDeltas = new Map();
 
-  // Phase 1: one RETURNING UPSERT per organization sequence.
-  for (const group of [...organizationSequenceGroups].sort((a, b) => (a.orgKey < b.orgKey ? -1 : 1))) {
+  // Phase 1: one UPSERT reserves every organization's sequence range and carries its own count deltas, which never hold a `sequence` key.
+  const phase1Deltas: CounterDeltas = new Map(
+    organizationSequenceGroups.map(({ orgKey, changes }) => [orgKey, { ...countDeltasByChannelKey.get(orgKey), sequence: changes.length }]),
+  );
+  const written = await applyCounterDeltas(db, phase1Deltas);
+  for (const group of organizationSequenceGroups) {
     const count = group.changes.length;
-    // The reservation carries the organization's own count deltas, which never hold a `sequence` key.
-    const mergedDeltas = { ...countDeltasByChannelKey.get(group.orgKey), sequence: count };
-    handledChannelKeys.add(group.orgKey);
-
-    const counts = await applyCounterDeltas(db, group.orgKey, mergedDeltas);
-    written.set(group.orgKey, counts);
-    const highSeq = counts.sequence ?? count;
+    const highSeq = written.get(group.orgKey)?.sequence;
+    if (highSeq === undefined) throw new Error(`No sequence reserved for organization ${group.orgKey}`);
     const baseSeq = highSeq - count;
 
     for (let i = 0; i < count; i++) {
@@ -69,15 +70,12 @@ export async function applyFlushDeltas(plan: FlushDeltaPlan, db: Executor): Prom
     log.trace('Organization sequence stamped', { orgKey: group.orgKey, count, baseSeq: baseSeq + 1, highSeq });
   }
 
-  // Phase 2: frontier marks and remaining count UPSERTs, then the entity stamps.
+  // Phase 2: one UPSERT of the frontier marks and the remaining counts, then the entity stamps.
   for (const [channelKey, deltas] of countDeltasByChannelKey) {
-    if (handledChannelKeys.has(channelKey)) continue;
+    if (phase1Deltas.has(channelKey)) continue;
     mergeDelta(phase2Deltas, channelKey, deltas);
   }
-  for (const channelKey of [...phase2Deltas.keys()].sort()) {
-    const counts = await applyCounterDeltas(db, channelKey, phase2Deltas.get(channelKey) ?? {});
-    written.set(channelKey, { ...written.get(channelKey), ...counts });
-  }
+  for (const [channelKey, counts] of await applyCounterDeltas(db, phase2Deltas)) written.set(channelKey, counts);
 
   for (const [tableName, rows] of lastSeqByTable) {
     const ids = [...rows.keys()].sort();

@@ -10,6 +10,7 @@ import { findAccountNamesAndLanguages } from '#/modules/memberships/memberships-
 import { log } from '#/utils/logger';
 import { displayNameFromEmail } from '#/utils/slug';
 import { memberAddedEmail, memberInviteEmail, memberInviteWithTokenEmail, systemInviteEmail } from '../../../../emails';
+import { nameInEmail } from '../../../../emails/shared-texts';
 import type { EmailRecipient, EmailTemplateDef } from '../../../../emails/types';
 
 /** An address an invitation email goes to. */
@@ -71,12 +72,12 @@ const sendLogged = async <TStatic, TRecipient extends EmailRecipient>(
   }
 };
 
-const senderStatics = (sender?: Sender) => ({ senderName: sender?.name ?? 'System', senderEmail: sender?.email });
+const senderStatics = (sender?: Sender) => ({ senderName: nameInEmail(sender?.name ?? 'System'), senderEmail: sender?.email });
 
 const channelStatics = ({ sender, channel, organization }: ChannelEmailOpts) => ({
   ...senderStatics(sender),
-  entityName: channel.name,
-  organizationName: channel.channelType === 'organization' ? undefined : organization.name,
+  entityName: nameInEmail(channel.name),
+  organizationName: channel.channelType === 'organization' ? undefined : nameInEmail(organization.name),
   role: channel.role,
 });
 

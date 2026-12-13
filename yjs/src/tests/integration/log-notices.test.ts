@@ -40,7 +40,7 @@ async function barrier(): Promise<void> {
 }
 
 async function appended(doc: YjsDocRef, generation: string, key: string): Promise<number> {
-  const result = await appendUpdate(doc, userId, mapUpdate(key, 1), generation);
+  const result = await appendUpdate(doc, userId, mapUpdate(key, 1), generation, 0);
   if (result.status !== 'appended') throw new Error(`append ${result.status}`);
   return result.id;
 }
@@ -91,7 +91,7 @@ describe("a relay's appends announce themselves after commit, batched", () => {
     let logged: number | undefined;
 
     await expect(
-      appendUpdate(doc, userId, mapUpdate('lost', 1), generation, (id) => {
+      appendUpdate(doc, userId, mapUpdate('lost', 1), generation, 0, (id) => {
         logged = id;
         throw new Error('the transaction fails after the insert');
       }),

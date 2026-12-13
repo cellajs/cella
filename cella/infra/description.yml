@@ -27,7 +27,7 @@ services:
     target: backend
     port: 4000
     # Only the private, ACL-guarded LB frontend forwards to this listener.
-    internalPort: 4005
+    internalPort: 4009
     startPeriod: 15s
     replacementStrategy: start-first
     drainPolicy: requests

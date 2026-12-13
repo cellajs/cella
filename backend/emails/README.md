@@ -26,6 +26,8 @@ The layout's props fill the places children cannot reach: the inbox preview, the
 
 `i18n` in [i18n.ts](i18n.ts) is the templates' own i18next instance, and it HTML-escapes every interpolated value: bodies and headers render as HTML through `SafeHtml`, and user and organization names reach them unvalidated. Markup belongs in the translation string (`<strong>{{entityName}}</strong>`), never in a value. A plain-text output that interpolates values (the subject, the preview, JSX text) spreads `plainText` into its options, because the email header or the renderer escapes it once already.
 
+Escaping leaves `evil.com` as text, and mail apps turn such text into a link. An invitation puts a name its sender chose in a stranger's inbox. The sender, channel and organization names in the invitation and member-added emails go through `nameInEmail`, which keeps them reading the same, stops that link and cuts a long name.
+
 Per-recipient props leave the render as Brevo placeholders, and Brevo fills them per recipient: `{{params.x}}` comes out HTML-escaped, so pass these values as plain text. A value that is HTML the app built itself, with every user-derived fragment escaped, is declared in the template's `htmlParams` with its `SafeHtml` policy. The mailer sanitizes it by that policy and Brevo prints it through `{{params.x|safe}}`.
 
 Brevo reads the subject and body as templates. The mailer's `neutralizeBrevoTags` keeps only its own placeholders and writes every other tag opener (`{{`, `{%`, `{#`) as plain text.

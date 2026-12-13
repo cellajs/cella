@@ -11,6 +11,7 @@ import { findPendingInvitation } from '#/modules/memberships/invitations-queries
 import { findUserByEmail, isProvenAccount } from '#/modules/user/user-queries';
 import { log } from '#/utils/logger';
 import { invitationAddressEmail } from '../../../../../../emails';
+import { nameInEmail } from '../../../../../../emails/shared-texts';
 
 /**
  * Emails the invited address a new invitation link for the signed-in account; every older link stops working.
@@ -50,7 +51,11 @@ export async function confirmInvitationAddressOp(ctx: UserContext, token: TokenM
 
   if (!reissued) throw new AppError(404, 'not_found', 'warn');
 
-  const statics = { entityName: reissued.entityName, accountEmail: user.email, confirmUrl: tokenLinkUrl('invitation', reissued.rawToken) };
+  const statics = {
+    entityName: nameInEmail(reissued.entityName),
+    accountEmail: user.email,
+    confirmUrl: tokenLinkUrl('invitation', reissued.rawToken),
+  };
   mailer
     .sendEmails(invitationAddressEmail, statics, [{ email, lng: user.languageCode }])
     .catch((err) => log.error('Failed to send invitation address confirmation', { err }));

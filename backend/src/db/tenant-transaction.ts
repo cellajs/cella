@@ -56,8 +56,9 @@ const admittedTenantOf = (ctx: ActorContext, organizationId: string): string => 
 const setIncludeDeleted = (tx: DbOrTx, value: boolean) => tx.execute(sql`SELECT set_config('app.include_deleted', ${String(value)}, true)`);
 
 /**
- * A nested call for the same tenant joins the open transaction as a savepoint and sees its uncommitted rows.
- * A throw in the open transaction after the nested call still rolls back the nested call's writes.
+ * A nested call for the same tenant joins the open transaction and sees its uncommitted rows.
+ * A nested write runs in a savepoint: a throw undoes its writes alone, and a later throw outside undoes them too.
+ * A nested read runs in the open transaction itself: an SQL error in it ends the whole transaction.
  * @throws AppError 404 for an organization the actor is not admitted to.
  * @throws When the open transaction belongs to another tenant, or is read only while the request is not.
  * @throws When `ctx.var.db` is a transaction no tenant helper opened: a second connection may hang on its locks.
@@ -79,6 +80,9 @@ const requestTransaction = async <T>(
   if (open.tenantId !== tenantId) throw new Error('Tenant transaction refused: the open transaction belongs to another tenant');
   if (open.readOnly && !readOnly) throw new Error('Tenant transaction refused: the open transaction is read only');
 
+  if (readOnly && open.includeDeleted === includeDeleted) return fn({ var: { ...ctx.var, ...guardIds } });
+
+  // A switched `app.include_deleted` needs the savepoint in a read too: its rollback restores the setting.
   return ctx.var.db.transaction(async (tx) => {
     openTransactions.set(tx, { ...open, includeDeleted });
     markContextOpened(tx);
@@ -115,7 +119,7 @@ type TenantReadOptions = {
   includeDeleted?: boolean;
 };
 
-/** Read-only RLS transaction; a write reads its rows, `forUpdate` too, in a savepoint of its own transaction. */
+/** Read-only RLS transaction; a write reads its rows, `forUpdate` too, in its own open transaction. */
 export function tenantRead<T>(ctx: ActorContext, fn: (readCtx: ActorContext) => Promise<T>, options?: TenantReadOptions): Promise<T>;
 /** On a route without `tenantGuard`: `fn` gets the context with the tenant id of `organizationId`, and no tenant row. */
 export function tenantRead<T, C extends DbContext & { var: Pick<GuardVariables, 'actor'> }>(

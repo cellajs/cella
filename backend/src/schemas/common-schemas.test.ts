@@ -139,13 +139,16 @@ describe('normalized input schemas', () => {
 });
 
 describe('validNameSchema', () => {
-  it.each(['Q3: Roadmap', 'R&D / Ops', 'José’s project', 'C#', 'Launch!', '李', 'X'])('takes the name %j', (name) => {
+  it.each(['Q3: Roadmap', 'R&D / Ops', 'José’s project', 'C#', 'Launch!', '李', 'X', 'Booking.com'])('takes the name %j', (name) => {
     expect(validNameSchema.safeParse(name).success).toBe(true);
   });
 
-  it.each(['', '   ', '<b>Acme</b>', 'line\nbreak', 'tab\there'])('refuses %j', (name) => {
-    expect(validNameSchema.safeParse(name).success).toBe(false);
-  });
+  it.each(['', '   ', '<b>Acme</b>', 'line\nbreak', 'tab\there', 'Verify at https://evil.example', 'Verify at WWW.evil.example'])(
+    'refuses %j',
+    (name) => {
+      expect(validNameSchema.safeParse(name).success).toBe(false);
+    },
+  );
 
   it('stores the name without surrounding spaces', () => {
     expect(validNameSchema.parse('  Acme  ')).toBe('Acme');

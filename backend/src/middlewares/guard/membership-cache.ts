@@ -3,6 +3,7 @@
 import { and, eq } from 'drizzle-orm';
 import type { GuardVariables } from '#/core/context';
 import { baseDb } from '#/db/db';
+import { executeNamed } from '#/db/prepared';
 import { TTLCache } from '#/lib/ttl-cache';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { membershipBaseSelect } from '#/modules/memberships/helpers/select';
@@ -33,7 +34,7 @@ export const loadMemberships = async (userId: string, bindingsVersion: string): 
  * @returns No `version` when no actor row has the id.
  */
 export async function readMemberships(userId: string): Promise<{ version?: string; memberships: GuardVariables['memberships'] }> {
-  const rows = await baseDb
+  const query = baseDb
     .select({
       version: actorsTable.bindingsVersion,
       membership: { ...membershipBaseSelect, createdAt: membershipsTable.createdAt, createdBy: membershipsTable.createdBy },
@@ -41,6 +42,7 @@ export async function readMemberships(userId: string): Promise<{ version?: strin
     .from(actorsTable)
     .leftJoin(membershipsTable, and(eq(membershipsTable.userId, actorsTable.id), undeletedTenantWhere(membershipsTable.tenantId)))
     .where(eq(actorsTable.id, userId));
+  const rows = await executeNamed(query);
 
   return { version: rows[0]?.version, memberships: rows.flatMap(({ membership }) => (membership ? [membership] : [])) };
 }
