@@ -43,6 +43,6 @@ function HeaderRow<R, SR>({
   );
 }
 
-const HeaderRowMemo = memo(HeaderRow) as <R, SR>(props: HeaderRowProps<R, SR>) => React.JSX.Element;
+const HeaderRowMemo = memo(HeaderRow) as typeof HeaderRow;
 
 export { HeaderRowMemo as HeaderRow };

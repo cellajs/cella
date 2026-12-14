@@ -22,6 +22,10 @@ type SeedSchema = ReturnType<typeof createSeedEditor>['schema'];
 export type SeedBlock = PartialBlock<SeedSchema['blockSchema'], SeedSchema['inlineContentSchema'], SeedSchema['styleSchema']>;
 type FullBlock = Block<SeedSchema['blockSchema'], SeedSchema['inlineContentSchema'], SeedSchema['styleSchema']>;
 
+/** Writes blocks into `fragment`. Cast: the converter types full blocks; it fills a partial block's defaults. */
+export const partialBlocksToFragment = (blocksEditor: ReturnType<typeof createSeedEditor>, blocks: SeedBlock[], fragment: Y.XmlFragment) =>
+  blocksToYXmlFragment(blocksEditor, blocks as FullBlock[], fragment);
+
 /** `initialBlockId` is BlockNote's first-block id: a null write onto a document seeded from null changes nothing. */
 const emptyDocument = (): SeedBlock[] => [{ id: 'initialBlockId', type: 'paragraph' }];
 
@@ -43,8 +47,7 @@ function encodeSeed(blocks: SeedBlock[], clientID: number): Uint8Array {
   const doc = new Y.Doc();
   doc.clientID = clientID;
   try {
-    // The fragment converter types full blocks; it fills a partial block's defaults.
-    doc.transact(() => blocksToYXmlFragment(editor(), blocks as FullBlock[], doc.getXmlFragment(yjsFragmentName)));
+    doc.transact(() => partialBlocksToFragment(editor(), blocks, doc.getXmlFragment(yjsFragmentName)));
     return Y.encodeStateAsUpdate(doc);
   } finally {
     doc.destroy();

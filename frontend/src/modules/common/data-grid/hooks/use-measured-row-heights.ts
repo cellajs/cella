@@ -57,7 +57,7 @@ export function useMeasuredRowHeights<R>({ gridRef, rows, rowHeight, enabled, ge
         const assumed = (next ?? base).get(key) ?? estimate;
         if (Math.abs(height - assumed) < heightTolerance) continue;
 
-        if (next === null) next = new Map(base);
+        next ??= new Map(base);
         // A row back at its estimate needs no entry: positions fall back to the estimate
         if (Math.abs(height - estimate) < heightTolerance) next.delete(key);
         else next.set(key, height);

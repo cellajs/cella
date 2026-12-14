@@ -106,10 +106,9 @@ async function fillMenuItem(item: UserMenuItem): Promise<void> {
 
   await Promise.allSettled(
     queries.map(async (source) => {
-      // Cast: the queries differ in key and data types, which no single options type holds.
       const productType = productTypeOf(source.queryKey);
       const ownFreshness = productType && !isOpaqueView(organizationId, productType);
-      const options = (ownFreshness ? source : { ...source, staleTime: 'static' }) as SyncInfiniteCall | SyncSingleCall;
+      const options: SyncInfiniteCall | SyncSingleCall = ownFreshness ? source : { ...source, staleTime: 'static' };
       return isInfiniteCall(options) ? await queryClient.infiniteQuery(options) : await queryClient.query(options);
     }),
   );

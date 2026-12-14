@@ -196,7 +196,7 @@ export function ChartTooltipContent({
                           'w-0 border-[1.5px] border-dashed bg-transparent': indicator === 'dashed',
                           'my-0.5': nestLabel && indicator === 'dashed',
                         })}
-                        style={{ '--color-bg': indicatorColor, '--color-border': indicatorColor } as React.CSSProperties}
+                        style={{ '--color-bg': indicatorColor, '--color-border': indicatorColor }}
                       />
                     )
                   )}
@@ -255,9 +255,9 @@ function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key:
   let configLabelKey: string = key;
 
   if (key in pl && typeof pl[key] === 'string') {
-    configLabelKey = pl[key] as string;
+    configLabelKey = pl[key];
   } else if (payloadPayload && key in payloadPayload && typeof payloadPayload[key] === 'string') {
-    configLabelKey = payloadPayload[key] as string;
+    configLabelKey = payloadPayload[key];
   }
 
   return configLabelKey in config ? config[configLabelKey] : config[key];

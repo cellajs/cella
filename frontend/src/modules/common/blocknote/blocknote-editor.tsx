@@ -9,16 +9,7 @@ import { withCollaboration } from '@blocknote/core/yjs';
 import { EmojiPickerController, FilePanelController, useCreateBlockNote, useExtensionState } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
 import i18n from 'i18next';
-import {
-  type CSSProperties,
-  type MouseEventHandler,
-  type RefObject,
-  useEffect,
-  useEffectEvent,
-  useImperativeHandle,
-  useLayoutEffect,
-  useRef,
-} from 'react';
+import { type MouseEventHandler, type RefObject, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { findSummarySource } from 'shared/documents/derive-description-core';
@@ -454,7 +445,7 @@ export function BlockNote({
       ref={containerRef}
       className={cn(dense && 'bn-dense', titlePlaceholder && 'bn-title-placeholder', className)}
       // The block-0 title placeholder rides a CSS var: BlockNote's own placeholders are per block type (styles.css)
-      {...(titlePlaceholder && { style: { '--bn-title-placeholder': JSON.stringify(titlePlaceholder) } as CSSProperties })}
+      {...(titlePlaceholder && { style: { '--bn-title-placeholder': JSON.stringify(titlePlaceholder) } })}
       shadCNComponents={shadCNComponents}
       sideMenu={false}
       slashMenu={false}

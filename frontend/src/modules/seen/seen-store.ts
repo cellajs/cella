@@ -145,9 +145,7 @@ export const seenStore = createStore<SeenStoreState>()(
         merge: (persisted, current) => ({
           ...current,
           flushedIds: new Set(
-            isRecord(persisted) && Array.isArray(persisted.flushedIds)
-              ? persisted.flushedIds.filter((id): id is string => typeof id === 'string')
-              : [],
+            isRecord(persisted) && Array.isArray(persisted.flushedIds) ? persisted.flushedIds.filter((id) => typeof id === 'string') : [],
           ),
         }),
       },

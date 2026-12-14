@@ -81,7 +81,6 @@ export const parseUploadedAttachments = (
       ...placement,
     });
 
-    // Cast needed because hey-api generates non-nullable intersection for nullable refs.
-    return attachment as Attachment;
+    return attachment;
   });
 };

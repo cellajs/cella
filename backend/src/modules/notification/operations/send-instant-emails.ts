@@ -43,7 +43,7 @@ export async function sendInstantEmails(rows: WrittenNotification[], subjects: M
   });
   if (sendable.length === 0) return;
 
-  const actors = await findUsersMinimal(dbCtx, { userIds: sendable.map((row) => row.actorId).filter((id): id is string => id !== null) });
+  const actors = await findUsersMinimal(dbCtx, { userIds: sendable.map((row) => row.actorId).filter((id) => id !== null) });
   const channels = await findChannelsMinimal(dbCtx, { channelIds: sendable.map((row) => row.channelId) });
   const contextNames = await findContextNames(sendable.map((row) => ({ ...row, id: row.contextId })));
 

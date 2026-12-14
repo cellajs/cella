@@ -100,7 +100,7 @@ export const notificationsSeed = async () => {
       continue;
     }
 
-    const table = getEntityTable(entityType) as SubjectTable;
+    const table: SubjectTable = getEntityTable(entityType);
     const homeChannelId = homeChannelIdSql(entityType, table);
     const homeTypes = new Set<string>(hierarchy.getOrderedAncestors(entityType));
     const homes = adminChannels.filter(({ channelType, channelId }) => homeTypes.has(channelType) && membersByChannel.has(channelId));

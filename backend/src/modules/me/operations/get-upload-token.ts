@@ -28,7 +28,7 @@ const systemUploadSub = async (ctx: UserContext) => {
 const organizationUploadSub = (ctx: UserContext, organizationId?: string) => {
   const isMember = ctx.var.actor.bindings.some((binding) => binding.organizationId === organizationId);
   if (organizationId && !isMember) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
-  return [organizationId, ctx.var.user.id].filter((part): part is string => typeof part === 'string').join('/');
+  return [organizationId, ctx.var.user.id].filter((part) => typeof part === 'string').join('/');
 };
 
 /** A private upload needs an organization: only an attachment row reads or sweeps private files. */

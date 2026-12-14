@@ -50,8 +50,8 @@ const mediaForExport = (block: Extract<CustomBlock, { type: CustomBlockMediaType
   const caption = block.props.caption;
   const children = block.children.flatMap((child) => blockForExport(child, options));
   return [
-    { ...block, props: { ...block.props, url, caption: '', ...preview }, children } as ExportBlock,
-    ...(caption ? [{ type: 'paragraph', content: [{ type: 'text', text: caption, styles: { italic: true } }] } as ExportBlock] : []),
+    { ...block, props: { ...block.props, url, caption: '', ...preview }, children },
+    ...(caption ? [{ type: 'paragraph', content: [{ type: 'text', text: caption, styles: { italic: true } }] } satisfies ExportBlock] : []),
   ];
 };
 
@@ -61,9 +61,8 @@ const blockForExport = (block: CustomBlock, options: ExportOptions): ExportBlock
   // BlockNote's own checklist item, which Markdown writes as `- [x]` and HTML as a checkbox in a list
   if (block.type === 'checklistItem') return [{ type: 'checkListItem', props: { checked: block.props.checked }, content: block.content, children }];
   // A Markdown table needs a header row: the first row becomes the header
-  if (block.type === 'table' && !block.content.headerRows)
-    return [{ ...block, content: { ...block.content, headerRows: 1 }, children } as ExportBlock];
-  return [{ ...block, children } as ExportBlock];
+  if (block.type === 'table' && !block.content.headerRows) return [{ ...block, content: { ...block.content, headerRows: 1 }, children }];
+  return [{ ...block, children }];
 };
 
 /** Converts blocks for a copy to other apps, keeping todos, files, captions and table headers. */

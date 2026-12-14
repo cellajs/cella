@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { SearchIcon } from 'lucide-react';
-import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useEventListener } from '~/hooks/use-event-listener';
@@ -213,7 +213,7 @@ export function PhoneSearchChips({
           ref={popupRef}
           {...searchDialogLayout}
           className={cn(searchDialogLayout.className, 'p-0')}
-          style={fieldRise ? ({ '--phone-rise': fieldRise } as CSSProperties) : undefined}
+          style={fieldRise ? { '--phone-rise': fieldRise } : undefined}
           initialFocus={() => (pickingKey ? popupRef.current : inputRef.current)}
           finalFocus={triggerRef}
         >

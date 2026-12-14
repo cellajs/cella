@@ -85,5 +85,5 @@ function Row<R, SR>({
   );
 }
 
-const RowComponent = memo(Row) as <R, SR>(props: RenderRowProps<R, SR>) => React.JSX.Element;
+const RowComponent = memo(Row) as typeof Row;
 export const defaultRenderRow = <R, SR>(key: React.Key, props: RenderRowProps<R, SR>) => <RowComponent key={key} {...props} />;

@@ -63,7 +63,7 @@ export function getNotificationSource(entityType: ProductEntityType): Notificati
 
 /** Live, published rows for the ids, with served columns only and the description only when `body` is set. */
 export async function findSubjectRows(source: NotificationSource, tx: DbOrTx, ids: string[], { body = false } = {}) {
-  const table = productTable(source.entityType);
+  const table: ProductTable = getEntityTable(source.entityType);
   const { description, ...columns } = servedColumns(table);
   const rows = await tx
     .select(body ? { ...columns, description } : columns)
@@ -75,7 +75,7 @@ export async function findSubjectRows(source: NotificationSource, tx: DbOrTx, id
 
 async function loadContextNames(source: NotificationSource, tx: DbOrTx, ids: string[]) {
   if (source.declaration.loadContextNames) return source.declaration.loadContextNames(tx, ids);
-  const table = productTable(source.entityType);
+  const table: ProductTable = getEntityTable(source.entityType);
   const rows = await tx.select({ id: table.id, name: table.name }).from(table).where(liveRowsWhere(table, ids));
   return new Map(rows.map((row) => [String(row.id), String(row.name ?? '')]));
 }
@@ -112,11 +112,6 @@ export function groupByTenantAndType(refs: SubjectRef[]) {
     groups.set(key, group);
   }
   return [...groups.values()].map((group) => ({ ...group, ids: [...group.ids] }));
-}
-
-// Product tables all carry productColumns; the registry types them as a union of concrete tables.
-function productTable(entityType: ProductEntityType): ProductTable {
-  return getEntityTable(entityType) as ProductTable;
 }
 
 function liveRowsWhere(table: ProductTable, ids: string[]): SQL | undefined {

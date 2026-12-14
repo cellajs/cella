@@ -34,7 +34,7 @@ const serviceOf = (endpoint: string) => new URL(endpoint).host;
 
 /** When a 429's `Retry-After` (seconds or an HTTP date) ends, in epoch ms; null for a missing or unreadable header. */
 function retryAfterEnd(error: WebPushError, now: number): number | null {
-  const value = error.headers?.['retry-after'];
+  const value = error.headers['retry-after'];
   if (!value) return null;
   const seconds = Number(value);
   const end = Number.isFinite(seconds) ? now + seconds * 1000 : Date.parse(value);

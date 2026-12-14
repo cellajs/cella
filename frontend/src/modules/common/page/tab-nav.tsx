@@ -31,6 +31,12 @@ export type PageTab = TabLabel & {
   activeOptions?: LinkComponentProps['activeOptions'];
 };
 
+// Cast: a route's fullPath is a plain string; tab links take the loose LinkComponentProps.
+const tabPath = (route: AnyRoute) => route.fullPath as PageTab['path'];
+
+// Cast: preserve the surface's own params (tenant/org), set only the host's `$tool` id.
+const toolParams = (toolId: string) => ((prev: Record<string, string>) => ({ ...prev, tool: toolId })) as PageTab['params'];
+
 export interface NavTabOptions extends ResolveRowHomeOptions {
   dataTabs?: readonly DataTab[];
 }
@@ -88,10 +94,10 @@ export function getNavTabCandidates(parentRouteId: string): NavCandidate[] {
     .map((route): NavCandidate | null => {
       const navTab = route.options?.staticData?.navTab;
       if (!navTab) return null;
-      // Cast: PageTab link props are the loose LinkComponentProps; `true` inherits current params
-      return { ...navTab, order: navTab.order ?? 0, path: route.fullPath as PageTab['path'], params: true as PageTab['params'] };
+      // `true` inherits the current params.
+      return { ...navTab, order: navTab.order ?? 0, path: tabPath(route), params: true };
     })
-    .filter((tab): tab is NavCandidate => tab !== null);
+    .filter((tab) => tab !== null);
 
   const hostChild = getToolHost(parentRouteId);
   const registryCandidates: NavCandidate[] =
@@ -99,9 +105,8 @@ export function getNavTabCandidates(parentRouteId: string): NavCandidate[] {
       ? getSlotDescriptors(slot).map((tool) => ({
           ...tool,
           order: tool.order ?? 0,
-          path: hostChild.fullPath as PageTab['path'],
-          // Cast: preserve the surface's own params (tenant/org), set only the host's `$tool` id
-          params: ((prev: Record<string, string>) => ({ ...prev, tool: tool.id })) as PageTab['params'],
+          path: tabPath(hostChild),
+          params: toolParams(tool.id),
         }))
       : [];
 
@@ -116,9 +121,8 @@ function getDataTabCandidates(parentRouteId: string, dataTabs: readonly DataTab[
     text: title,
     order: dataTabOrder,
     locked: true,
-    path: hostChild.fullPath as PageTab['path'],
-    // Cast: preserve the surface's own params (tenant/org), set only the host's `$tool` id
-    params: ((prev: Record<string, string>) => ({ ...prev, tool: id })) as PageTab['params'],
+    path: tabPath(hostChild),
+    params: toolParams(id),
   }));
 }
 
@@ -181,8 +185,8 @@ export function guardNavTabs(
   if (landing) throw redirect({ to: landing.path, params: landing.params, search: fromBareParent ? true : {}, replace: true, hash: true });
 
   // No tab left: a refused tab goes to the layout, and the guard lets the bare layout through to avoid a loop.
-  // Cast: a route's fullPath is a plain string; link paths are the loose LinkComponentProps, as for the tabs above.
-  const layoutPath = getRoutesById()[parentRouteId]?.fullPath as PageTab['path'] | undefined;
+  const layoutRoute: AnyRoute | undefined = getRoutesById()[parentRouteId];
+  const layoutPath = layoutRoute && tabPath(layoutRoute);
   if (!fromBareParent && layoutPath) throw redirect({ to: layoutPath, params: true, search: {}, replace: true, hash: true });
 }
 

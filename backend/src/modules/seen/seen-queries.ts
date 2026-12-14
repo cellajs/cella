@@ -47,7 +47,7 @@ export const findUnseenCountsByUser = async (ctx: DbContext, { userId, channels,
     const scopeWhere = readableWhereByType[productType];
     if (!scopeWhere) continue;
     const entityTable = getEntityTable(productType);
-    const orgTable = entityTable as SeenProductTable;
+    const orgTable: SeenProductTable = entityTable;
 
     const channelIdColumn = homeChannelIdSql(productType, entityTable);
     const recency = seenRecencySql(orgTable);
@@ -79,7 +79,7 @@ interface FindSeenCandidatesOpts {
 
 /** The ids of the rows of `productType` the filters admit. */
 export const findSeenCandidates = async (ctx: DbContext, { productType, where }: FindSeenCandidatesOpts) => {
-  const table = getEntityTable(productType) as SeenProductTable;
+  const table: SeenProductTable = getEntityTable(productType);
   // The entity table is resolved at runtime, so its id column reads as unknown; every entity id is a string.
   const rows = await ctx.var.db
     .select({ id: table.id })

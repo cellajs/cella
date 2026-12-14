@@ -172,5 +172,5 @@ function renderCellContent<R, SR>(column: CellRendererProps<R, SR>['column'], pr
   return content;
 }
 
-export const CellComponent = memo(Cell) as <R, SR>(props: CellRendererProps<R, SR>) => React.JSX.Element;
+export const CellComponent = memo(Cell) as typeof Cell;
 export const defaultRenderCell = <R, SR>(key: React.Key, props: CellRendererProps<R, SR>) => <CellComponent key={key} {...props} />;

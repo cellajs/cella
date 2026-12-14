@@ -16,7 +16,7 @@ const popupMorph: MorphTiming = { duration: 200, ease: 'out' };
 const pinReleaseMs = 400;
 
 export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown }) {
-  const trigger = dropdown.triggerRef?.current;
+  const trigger = dropdown.triggerRef.current;
   const triggerFocusRef = useLatestRef(trigger ?? null);
   const popupRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);

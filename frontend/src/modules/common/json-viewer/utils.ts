@@ -88,7 +88,7 @@ export function describeNode(
   const typeValue = (() => {
     const typeField = keywords?.type;
     if (typeof typeField === 'string') return typeField;
-    if (Array.isArray(typeField) && typeField.every((type): type is string => typeof type === 'string')) return typeField;
+    if (Array.isArray(typeField) && typeField.every((type) => typeof type === 'string')) return typeField;
     return null;
   })();
 

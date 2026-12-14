@@ -107,7 +107,7 @@ export const useColumns = ({ canUpdate, canRemove, ownsPage, entityType }: Membe
     ),
     ...hierarchy
       .getOrderedDescendants(entityType)
-      .filter((type): type is Exclude<ChannelEntityType, 'organization'> => isChannel(type) && type !== 'organization')
+      .filter((type) => isChannel(type) && type !== 'organization')
       .map((type) =>
         countColumn<Member>(`${type}Count`, {
           name: t(`c:${type}`, { count: 2, defaultValue: type }),

@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { type CSSProperties, Suspense } from 'react';
+import { Suspense } from 'react';
 import { appConfig } from 'shared';
 import { useBreakpointAbove } from '~/hooks/use-breakpoints';
 import { settledAfterMountMs, useDelayedFlag } from '~/hooks/use-delayed-flag';
@@ -58,7 +58,7 @@ export function SidebarNav() {
       ? `calc(${sidebarWidth} + ${navSheetWidth})`
       : sidebarWidth;
 
-  const cssVars = { '--sidebar-width': sidebarWidth, '--spacer-w': spacerWidth } as CSSProperties;
+  const cssVars = { '--sidebar-width': sidebarWidth, '--spacer-w': spacerWidth };
 
   const renderNavItem = (navItem: NavItem, itemClassName?: string) => (
     <SidebarNavItemButton

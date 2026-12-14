@@ -89,7 +89,7 @@ function uploadOnce(target: VolumeUploadTarget, entry: BundleTextEntry, signal: 
 }
 
 async function uploadEntry(target: VolumeUploadTarget, entry: BundleTextEntry, signal: AbortSignal) {
-  const upload = { url: null as string | null };
+  const upload: { url: string | null } = { url: null };
   let lastError: unknown;
   for (let attempt = 0; attempt < attemptsPerEntry; attempt++) {
     signal.throwIfAborted();

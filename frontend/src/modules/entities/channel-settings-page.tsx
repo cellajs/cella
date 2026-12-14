@@ -42,8 +42,7 @@ export function useChannelSettingsSections<C extends ChannelEntityType>(entity: 
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
   const pairs = heldContextRoles(entity, myMemberships?.results ?? []);
 
-  // Cast: registered settings tools carry a render the descriptor type erases
-  const tools = getTools(slot) as ChannelSettingsSection<C>[];
+  const tools: ChannelSettingsSection<C>[] = getTools(slot);
 
   return resolvePlacementList(slot, tools, { grants, pairs, slotConfig: channelSlotConfig(entity, slot) });
 }

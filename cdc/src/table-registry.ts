@@ -14,12 +14,14 @@ import type { TableMeta } from './types';
  */
 const stripColumnLength = 10_000;
 
+const auditedColumnsByTable: Partial<Record<string, readonly string[]>> = auditedColumns;
+
 /**
  * The audited columns of a tracked table.
  * @throws For an entry on a product table, a column the table lacks, or a secret column: CDC does not start.
  */
 function auditedColumnsOf(type: string, tableName: string, columnKeys: string[]): readonly string[] {
-  const declared: readonly string[] = (auditedColumns as Record<string, readonly string[]>)[tableName] ?? [];
+  const declared = auditedColumnsByTable[tableName] ?? [];
   if (declared.length > 0 && isProduct(type)) throw new Error(`auditedColumns: ${tableName} is a product table, whose content is no audit record`);
   const columns = isChannel(type) ? [...channelAuditedColumns, ...declared] : declared;
   const secret = new Set(secretColumnsOf(tableName));

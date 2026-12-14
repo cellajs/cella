@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { useQueryClient } from '@tanstack/react-query';
-import { type CSSProperties, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBodyClass } from '~/hooks/use-body-class';
 import { useUIStore } from '~/modules/ui/ui-store';
@@ -204,7 +204,7 @@ export function PullToRefresh({ onRefresh, isDisabled }: PullToRefreshProps) {
           strokeDasharray={isActive ? piecesDashArray : circumference}
           strokeDashoffset={isActive ? 0 : strokeDashoffset}
           strokeLinecap="round"
-          style={{ '--ring-segment': segment } as CSSProperties}
+          style={{ '--ring-segment': segment }}
           className={cn('text-foreground', isActive && 'animate-ring-cut')}
         />
       </svg>

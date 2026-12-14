@@ -23,7 +23,7 @@ export function openOrganizationLobby(organization: Pick<UserMenuItem, 'id' | 's
 
 /** The id of the organization whose pages are open; its route param may be a slug or an id. */
 export function useRouteOrganizationId(organizations: UserMenuItem[]): string | undefined {
-  const params = useParams({ strict: false }) as Record<string, string | undefined>;
+  const params = useParams({ strict: false });
   const idOrSlug = params.organizationSlug;
   if (!idOrSlug) return undefined;
 

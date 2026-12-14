@@ -99,11 +99,11 @@ export function RowDropTarget<R, SR>({ rowKey, config, renderRow, ...props }: Ro
         const isAllowed = buildIsZoneAllowed(source.data.rowIdx);
         return isAllowed('top') || isAllowed('bottom') || isAllowed('center');
       },
-      getData: ({ input, source }) => {
+      getData: ({ input, source }): RowDragData & { dropZone: DropZone | null } => {
         const rect = cached ?? refreshRect();
         const fromIdx = isRowDragData(source.data) ? source.data.rowIdx : -1;
         const zone = resolveDropZone(rect.top, rect.height, input.clientY, buildIsZoneAllowed(fromIdx));
-        return { type: rowDragType, rowIdx, dropZone: zone } as Record<string, unknown>;
+        return { type: rowDragType, rowIdx, dropZone: zone };
       },
       onDragEnter: () => {
         refreshRect();
@@ -112,7 +112,7 @@ export function RowDropTarget<R, SR>({ rowKey, config, renderRow, ...props }: Ro
       },
       onDrag: ({ self, source }) => {
         if (!isRowDragData(source.data)) return;
-        const zone = (self.data as Record<string, unknown>).dropZone as DropZone | null;
+        const zone = self.data.dropZone as DropZone | null;
         // Redirect bottom to the next row's top only when that row accepts this drag's `top` zone.
         const allowRedirect = zone !== 'bottom' || !canDropRow || canDropRow({ fromIdx: source.data.rowIdx, toIdx: rowIdx + 1, zone: 'top' });
         setRowDropEdge(el, zone, prevRowElRef, allowRedirect);
@@ -127,7 +127,7 @@ export function RowDropTarget<R, SR>({ rowKey, config, renderRow, ...props }: Ro
         cached = null;
         setRowDropEdge(el, null, prevRowElRef);
         if (!isRowDragData(source.data)) return;
-        const zone = (self.data as Record<string, unknown>).dropZone as DropZone | null;
+        const zone = self.data.dropZone as DropZone | null;
         if (zone === null) return;
         // Final guard: check again at drop time in case state moved.
         if (canDropRow && !canDropRow({ fromIdx: source.data.rowIdx, toIdx: rowIdx, zone })) return;

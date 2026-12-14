@@ -16,8 +16,8 @@ export const checklistItemConfig = {
   propSchema: {
     textAlignment: defaultProps.textAlignment,
     textColor: defaultProps.textColor,
-    checkboxId: { default: '' as string },
-    checked: { default: false as boolean },
+    checkboxId: { default: '' },
+    checked: { default: false },
   },
   content: 'inline' as const,
 };
@@ -25,16 +25,16 @@ export const checklistItemConfig = {
 /** What a media block knows about its file, written when the file enters the document. */
 const mediaPropSchema = {
   /** Attachment id of the file, empty without an attachment row; derivation and lifecycle code never parse URLs. */
-  attachmentId: { default: '' as string },
+  attachmentId: { default: '' },
   /** Pixel size of the source image, 0 when unknown: renderers reserve the box before the image loads. */
-  width: { default: 0 as number },
-  height: { default: 0 as number },
+  width: { default: 0 },
+  height: { default: 0 },
   /** Empty when unknown; a `contentType` prop would collide with the `data-content-type` attribute BlockNote sets. */
-  mimeType: { default: '' as string },
+  mimeType: { default: '' },
   /** Byte size of the file, 0 when unknown. */
-  size: { default: 0 as number },
+  size: { default: 0 },
   /** The first characters of a text file, shown where an image shows its preview; empty for any other file. */
-  excerpt: { default: '' as string },
+  excerpt: { default: '' },
 };
 
 const withMediaProps = <C extends { propSchema: Record<string, unknown> }>(config: C) => ({
@@ -67,22 +67,22 @@ const linkCardFetchStatusValues = ['pending', 'ok', 'failed'] as const;
 export const linkCardConfig = {
   type: 'linkCard' as const,
   propSchema: {
-    url: { default: '' as string },
-    title: { default: '' as string },
-    description: { default: '' as string },
+    url: { default: '' },
+    title: { default: '' },
+    description: { default: '' },
     /** The page's own name for its site, which any page can claim: the card shows the hostname of `url`. */
-    publisher: { default: '' as string },
+    publisher: { default: '' },
     type: { default: linkCardTypeValues[0], values: linkCardTypeValues },
     /** Asset URL of the preview image, empty without one. */
-    image: { default: '' as string },
+    image: { default: '' },
     /** Asset URL of the site's icon, empty without one. */
-    icon: { default: '' as string },
+    icon: { default: '' },
     /** Pixel size of `image`, 0 when unknown. */
-    width: { default: 0 as number },
-    height: { default: 0 as number },
+    width: { default: 0 },
+    height: { default: 0 },
     fetchStatus: { default: linkCardFetchStatusValues[0], values: linkCardFetchStatusValues },
     /** When the API read the page, an ISO date; empty before it answered. */
-    fetchedAt: { default: '' as string },
+    fetchedAt: { default: '' },
   },
   content: 'none' as const,
 };

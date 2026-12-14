@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { CheckIcon } from 'lucide-react';
-import { type CSSProperties, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type Language } from 'shared';
 import { useMeasure } from '~/hooks/use-measure';
@@ -50,7 +50,7 @@ function SelectLanguagesContent({ initialValue, onChange, triggerWidth = 240 }: 
       role="listbox"
       aria-multiselectable="true"
       className="max-h-[30vh] overflow-y-auto rounded-lg p-1 sm:w-(--trigger-width)"
-      style={{ '--trigger-width': `${triggerWidth}px` } as CSSProperties}
+      style={{ '--trigger-width': `${triggerWidth}px` }}
     >
       {options.map((option) => (
         <div

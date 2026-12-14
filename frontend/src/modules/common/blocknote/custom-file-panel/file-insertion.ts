@@ -500,7 +500,7 @@ export async function insertFiles(
       actionProps: {
         children: i18n.t('c:put_back'),
         onClick: () => {
-          if (!putBack) putBack = putBackFiles();
+          putBack ??= putBackFiles();
           toaster.close(id);
         },
       },
