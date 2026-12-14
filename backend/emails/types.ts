@@ -25,7 +25,8 @@ export const plainParam = (key: string) => brevoPlaceholder(key);
 export interface EmailTemplateDef<TStatic, TRecipient extends EmailRecipient = EmailRecipient> {
   /** The preview's slug in kebab case, unique across modules: the path segment of the dev preview route. */
   name: string;
-  translate(lng: string, statics: TStatic, param?: ParamPlaceholder<TRecipient>): { subject: string } & Record<string, unknown>;
+  translate: (lng: string, statics: TStatic, param?: ParamPlaceholder<TRecipient>) => { subject: string } & Record<string, unknown>;
+  // biome-ignore lint/style/useConsistentMethodSignatures: the registry holds a template for any props, which the method form's looser parameter check allows
   component(props: Record<string, unknown> & { frame: EmailFrame }): React.ReactElement;
   /** The same message as a chat text, for a template a room can take; `details` is null outside a request. */
   chat?: (lng: string, statics: TStatic, details: RequestDetails | null) => ChatText;
@@ -50,9 +51,9 @@ export const defineEmailTemplate =
   <TTranslated extends { subject: string }>(
     template: Omit<EmailTemplateDef<TStatic, TRecipient>, 'translate' | 'component'> & {
       /** Translates every string up front; text naming a per-recipient value takes its placeholder from `param`. */
-      translate(lng: string, statics: TStatic, param?: ParamPlaceholder<TRecipient>): TTranslated;
+      translate: (lng: string, statics: TStatic, param?: ParamPlaceholder<TRecipient>) => TTranslated;
       /** Renders without i18n calls; `subject` goes to the email header alone. */
-      component(props: Omit<TTranslated, 'subject'> & Record<RecipientKey<TRecipient>, string> & { frame: EmailFrame }): React.ReactElement;
+      component: (props: Omit<TTranslated, 'subject'> & Record<RecipientKey<TRecipient>, string> & { frame: EmailFrame }) => React.ReactElement;
     },
   ): EmailTemplateDef<TStatic, TRecipient> =>
     template;

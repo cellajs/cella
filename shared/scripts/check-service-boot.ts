@@ -13,9 +13,9 @@ import { localDatabasePort, localDatabaseUrl } from '../src/local-database.ts';
 const repoRoot = join(import.meta.dirname, '..', '..');
 
 interface PgClient {
-  connect(): Promise<void>;
-  query(text: string): Promise<unknown>;
-  end(): Promise<void>;
+  connect: () => Promise<void>;
+  query: (text: string) => Promise<unknown>;
+  end: () => Promise<void>;
 }
 const { Client } = createRequire(join(repoRoot, 'backend/package.json'))('pg') as {
   Client: new (config: { connectionString: string }) => PgClient;

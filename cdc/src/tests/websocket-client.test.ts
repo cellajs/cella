@@ -7,11 +7,11 @@ interface FakeSocket extends EventEmitter {
   sent: string[];
   ping: () => void;
   /** The API accepts the connection. */
-  open(): void;
+  open: () => void;
   /** An open connection is lost. */
-  drop(): void;
+  drop: () => void;
   /** A connection attempt fails: no API listens. */
-  refuse(): void;
+  refuse: () => void;
 }
 
 /** Every socket the client made, newest last. */

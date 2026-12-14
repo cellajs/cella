@@ -23,8 +23,9 @@ export interface ShareUnfurl {
 export interface VisitorView<TRow = Record<string, unknown>, S extends z.ZodType = z.ZodType> {
   schema: S;
   // Methods: a view typed to its module's own row is assignable where the registry holds the base type.
+  // biome-ignore lint/style/useConsistentMethodSignatures: a registry holds this for any row, which the method form's looser parameter check allows
   view(ctx: DbContext, row: TRow): Promise<z.input<S>> | z.input<S>;
-  unfurl(view: z.output<S>): ShareUnfurl;
+  unfurl: (view: z.output<S>) => ShareUnfurl;
 }
 
 /** The visitor view of each product type whose module mounts `visitorHandlers`. */

@@ -2,8 +2,8 @@
 
 /** Method syntax keeps `UseMutationResult` assignable under strictFunctionTypes, by method-parameter bivariance. */
 interface MutationHandles<TData, TVars, TOptions> {
-  mutate(variables: TVars, options?: TOptions): void;
-  mutateAsync(variables: TVars, options?: TOptions): Promise<TData>;
+  mutate: (variables: TVars, options?: TOptions) => void;
+  mutateAsync: (variables: TVars, options?: TOptions) => Promise<TData>;
 }
 
 /** `toVariables` builds the stored variables, stx included, when the edit is made; null sends nothing. */

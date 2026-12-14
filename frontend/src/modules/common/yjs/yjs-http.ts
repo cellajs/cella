@@ -26,19 +26,19 @@ const httpRetryMaxMs = 60_000;
 
 interface HttpLinkHandlers {
   /** The ledger changed: the connection checks whether the server now holds every edit. */
-  onChange(): void;
+  onChange: () => void;
   /** Runs on the routes' final answer, after the link left. */
-  onEnd(reason: UnsaveableReason): void;
+  onEnd: (reason: UnsaveableReason) => void;
 }
 
 /** A connection's HTTP transport while the relay is out of reach: pulls peers' edits and posts its own. */
 export interface HttpLink {
   /** Resolves true once a pull answered, false only when the link left first or a final answer ended it. */
-  enter(): Promise<boolean>;
+  enter: () => Promise<boolean>;
   /** Drops queued edits, which the next handshake on either transport carries. A post in flight still settles. */
-  leave(): void;
+  leave: () => void;
   /** Queues a local edit for the next post, or for the next handshake's batches while the link is out. */
-  queue(update: Uint8Array): void;
+  queue: (update: Uint8Array) => void;
   /** True once the server holds every edit of the document. */
   readonly clean: boolean;
 }

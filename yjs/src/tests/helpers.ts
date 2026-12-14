@@ -198,8 +198,8 @@ export interface MockWebSocket {
   bufferedAmount: number;
   sent: Uint8Array[];
   closed: { code?: number; reason?: string } | null;
-  send(data: Uint8Array): void;
-  close(code?: number, reason?: string): void;
+  send: (data: Uint8Array) => void;
+  close: (code?: number, reason?: string) => void;
 }
 
 /** Use at top level: vi.mock('../data/storage', () => storageMock()) */

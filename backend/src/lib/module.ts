@@ -80,8 +80,8 @@ export interface CrossSiteRequest {
 export interface BackendService {
   name: AppBackendServiceName;
   /** Starts the enabled service on its port, `appConfig.services[name].port`; the process owns telemetry and shutdown. */
-  start(): Promise<void>;
-  stop(): unknown;
+  start: () => Promise<void>;
+  stop: () => unknown;
 }
 
 /** A product's hooks, which the Yjs and notification modules look up by `entityType`; one module declares each product. */

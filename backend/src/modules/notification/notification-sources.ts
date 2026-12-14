@@ -37,10 +37,13 @@ export interface NotificationCandidate {
 export interface ModuleNotifications<TRow extends NotificationSubjectRow = NotificationSubjectRow> {
   // Row readers are methods: a declaration typed to its module's `TRow` stays assignable to the product block's base type.
   /** Recipients beyond mentions, each with a notification kind. */
+  // biome-ignore lint/style/useConsistentMethodSignatures: a registry holds this for any row, which the method form's looser parameter check allows
   resolveRecipients?(tx: DbOrTx, row: TRow): Promise<NotificationCandidate[]>;
   /** Grouping/deep-link context id for a row (e.g. the host thread); defaults to the row's own id. */
+  // biome-ignore lint/style/useConsistentMethodSignatures: a registry holds this for any row, which the method form's looser parameter check allows
   resolveContextId?(row: TRow): string;
   /** False for a created row whose mentioned users were already told, e.g. a merge; defaults to true. */
+  // biome-ignore lint/style/useConsistentMethodSignatures: a registry holds this for any row, which the method form's looser parameter check allows
   readsMentionsOnCreate?(row: TRow): boolean;
   /** Display names for context ids, read inside a tenant transaction. */
   loadContextNames?: (tx: DbOrTx, ids: string[]) => Promise<Map<string, string>>;

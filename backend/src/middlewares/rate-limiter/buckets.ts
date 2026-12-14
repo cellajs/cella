@@ -107,9 +107,9 @@ const takeAttempt = async (
 /** How this process's limiters count in their database store. */
 export interface LimiterDatabaseGate {
   /** Whether to count in process memory without asking the database. */
-  away(): boolean;
+  away: () => boolean;
   /** Runs one count in the database; a throw counts the attempt in process memory. */
-  run<T>(count: () => Promise<T>): Promise<T>;
+  run: <T>(count: () => Promise<T>) => Promise<T>;
 }
 
 let databaseGate: LimiterDatabaseGate = { away: () => false, run: (count) => count() };

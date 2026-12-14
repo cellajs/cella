@@ -13,7 +13,7 @@ function laterIso(a: string | undefined, b: string | undefined): string | undefi
 
 export type UpdatedAtResolver = {
   /** Newest of `stamped` and the files' commit dates (else mtimes); undefined with no stamp and no existing file. */
-  resolve(files: string[], stamped?: string): string | undefined;
+  resolve: (files: string[], stamped?: string) => string | undefined;
   /** Absolute git work-tree root, or null when not inside a repo (probed once). */
   readonly repoRoot: string | null;
 };

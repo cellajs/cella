@@ -51,15 +51,15 @@ function closeAndNotify(set: (state: { sheets: InternalSheet[] }) => void, sheet
 interface SheetStoreState {
   sheets: InternalSheet[];
 
-  create(content: ReactNode, data: SheetData): string;
-  replace(content: ReactNode, data: SheetData): string;
-  update(id: string, updates: Partial<InternalSheet>): void;
-  remove(id?: string, opts?: CloseOptions): void;
+  create: (content: ReactNode, data: SheetData) => string;
+  replace: (content: ReactNode, data: SheetData) => string;
+  update: (id: string, updates: Partial<InternalSheet>) => void;
+  remove: (id?: string, opts?: CloseOptions) => void;
   /** Removes, as a cleanup, every sheet that neither is pinned nor keeps itself on a route change to `pathname`. */
   removeOnRouteChange: (pathname: string) => void;
   /** Removes a sheet for good, a closed keepMounted sheet included. */
-  unmount(id: string): void;
-  get(id: string): InternalSheet | undefined;
+  unmount: (id: string) => void;
+  get: (id: string) => InternalSheet | undefined;
 }
 
 export const useSheeter = create<SheetStoreState>()((set, get) => ({

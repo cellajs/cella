@@ -114,7 +114,8 @@
         "noEnum": "error",
         "noNamespace": "error",
         "useConsistentArrayType": "error",
-        "useReadonlyClassProperties": "error"
+        "useReadonlyClassProperties": "error",
+        "useConsistentMethodSignatures": "error"
       },
       "suspicious": {
         "noEvolvingTypes": "error"
