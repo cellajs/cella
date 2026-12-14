@@ -72,6 +72,8 @@ export function DropdownActionItem({
 
   return (
     <DropdownMenuItem
+      // A spread, since an explicit `role={undefined}` would replace Base UI's own `menuitem`.
+      {...(selected !== undefined && { role: 'menuitemradio', 'aria-checked': selected })}
       variant={variant}
       closeOnClick={closes}
       disabled={loading || disabled}

@@ -26,7 +26,7 @@ interface SwapSnapshot {
   copy: HTMLElement;
 }
 
-const itemSelector = '[role="menuitem"], button';
+const itemSelector = '[role^="menuitem"], button';
 
 function insetIn(container: HTMLElement, content: HTMLElement): Inset {
   const box = container.getBoundingClientRect();

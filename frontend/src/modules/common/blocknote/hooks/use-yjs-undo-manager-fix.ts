@@ -20,6 +20,8 @@ export function useYjsUndoManagerFix(editor: CustomBlockNoteEditor, enabled: boo
       // Drop any existing subscription first, so re-attaching stays idempotent.
       doc.off('afterTransaction', undoManager.afterTransactionHandler);
       doc.on('afterTransaction', undoManager.afterTransactionHandler);
+      // `destroy()` also drops the manager from its own origins, without which an undo fills no redo stack.
+      undoManager.trackedOrigins.add(undoManager);
     };
 
     resubscribeUndoManager();

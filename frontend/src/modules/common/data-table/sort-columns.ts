@@ -10,8 +10,11 @@ export const useSortColumns = (orderBy: string | undefined, setSearch: SetOrderB
   const [columnKey, order = 'asc'] = orderBy?.split(' ') ?? [];
   const sortColumns: SortColumn[] = columnKey ? [{ columnKey, direction: order === 'asc' ? 'ASC' : 'DESC' }] : [];
 
-  const setSortColumns = ([first]: SortColumn[]) =>
-    setSearch({ orderBy: first && `${first.columnKey} ${first.direction === 'ASC' ? 'asc' : 'desc'}` });
+  // A Ctrl or Cmd click appends its column: a list orders by one column, the last clicked.
+  const setSortColumns = (columns: SortColumn[]) => {
+    const last = columns.at(-1);
+    setSearch({ orderBy: last && `${last.columnKey} ${last.direction === 'ASC' ? 'asc' : 'desc'}` });
+  };
 
   return { sortColumns, setSortColumns };
 };

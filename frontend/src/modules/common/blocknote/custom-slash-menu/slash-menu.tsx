@@ -140,6 +140,8 @@ function SlashMenuList({ items, loadingState, selectedIndex, onItemClick }: Sugg
 
   return (
     <div
+      // BlockNote's wrapper points the editor's `aria-controls` and `aria-activedescendant` at this id and the option ids.
+      id="bn-suggestion-menu"
       className="bg-popover flex max-h-[40vh] flex-col overflow-y-auto rounded-lg border-[0.05rem] p-1 shadow-[0_0.05rem_0.3rem_0_rgb(0_0_0/0.1)]"
       role="listbox"
       ref={menuRef}
@@ -151,6 +153,7 @@ function SlashMenuList({ items, loadingState, selectedIndex, onItemClick }: Sugg
             ref={(element) => {
               itemRefs.current[index] = element;
             }}
+            id={`bn-suggestion-menu-item-${index}`}
             role="option"
             type="button"
             aria-selected={selectedIndex === index}

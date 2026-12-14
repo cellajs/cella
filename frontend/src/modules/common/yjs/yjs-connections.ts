@@ -48,6 +48,7 @@ import { userStore } from '~/modules/user/user-store';
 import { getLocalUserDb, type UnsaveableReason, type UnsaveableYDocRecord, type YDocKey, type YDocRecord } from '~/query/local-user-db';
 import { queryClient } from '~/query/query-client';
 import { createRowsOf } from '~/query/writes/mutation-variables';
+import { blockIdleTakeover } from '~/utils/idle-takeover';
 import { toWsUrl } from '~/utils/ws-url';
 
 const gracePeriodMs = 30_000;
@@ -234,6 +235,7 @@ function patchSession(conn: YjsConnection, patch: Partial<SessionSync>) {
 }
 
 let unloadGuarded = false;
+let unblockTakeover = () => {};
 
 /** True while unsaved edits live only in this tab; stored edits survive the tab and resume at the next load. */
 const holdsUnstoredEdits = (conn: YjsConnection) => conn.unsynced && (!conn.writer || conn.writer.failed || conn.writer.pending);
@@ -242,8 +244,13 @@ function guardUnload() {
   const needed = [...connections.values()].some(holdsUnstoredEdits);
   if (needed === unloadGuarded) return;
   unloadGuarded = needed;
-  if (needed) window.addEventListener('beforeunload', warnBeforeUnload);
-  else window.removeEventListener('beforeunload', warnBeforeUnload);
+  if (needed) {
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    unblockTakeover = blockIdleTakeover();
+  } else {
+    window.removeEventListener('beforeunload', warnBeforeUnload);
+    unblockTakeover();
+  }
 }
 
 function setUnsynced(conn: YjsConnection, unsynced: boolean) {

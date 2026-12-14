@@ -2,24 +2,22 @@
 
 import { type CustomBlock, isMediaBlock } from '~/modules/common/blocknote/types';
 
+/** True for a block that holds text, a file, a link or table text, itself or at any depth below it. */
+const blockHasContent = (block: CustomBlock): boolean => {
+  const { content, type, children } = block;
+  if (Array.isArray(content) && content.length > 0) return true;
+  if (
+    type === 'table' &&
+    content?.rows?.some((row) => row.cells.some((cell) => 'content' in cell && Array.isArray(cell.content) && cell.content.length > 0))
+  )
+    return true;
+  if ((isMediaBlock(block) || block.type === 'linkCard') && block.props.url) return true;
+  return children?.some(blockHasContent) ?? false;
+};
+
 export const blocknoteHasContent = (strBlocks: string): boolean => {
   try {
-    const blocks = JSON.parse(strBlocks) as CustomBlock[];
-
-    return blocks.some((block) => {
-      const { content, type, children } = block;
-      const hasInlineContent = Array.isArray(content) && content.length > 0;
-
-      const hasTableContent =
-        type === 'table' &&
-        content?.rows?.some((row) => row.cells.some((cell) => 'content' in cell && Array.isArray(cell.content) && cell.content.length > 0));
-
-      const hasMediaProps = (isMediaBlock(block) || block.type === 'linkCard') && !!block.props.url;
-
-      const hasChildContent = children?.some((child) => Array.isArray(child.content) && child.content.length > 0) ?? false;
-
-      return hasInlineContent || hasTableContent || hasMediaProps || hasChildContent;
-    });
+    return (JSON.parse(strBlocks) as CustomBlock[]).some(blockHasContent);
   } catch {
     return false;
   }
