@@ -9,6 +9,7 @@ import type { AnyBlockNoteEditor, InsertedBlocks } from '~/modules/common/blockn
 import type { DocumentHold } from '~/modules/common/yjs/yjs-connections';
 import { userStore } from '~/modules/user/user-store';
 import { getFirstName } from '~/utils/get-first-name';
+import { blockIdleTakeover } from '~/utils/idle-takeover';
 
 type Fallback = () => InsertedBlocks | undefined;
 
@@ -146,10 +147,12 @@ let runningUploads = 0;
 /** While an upload runs, the browser asks before a reload or tab close; the returned function ends the count. */
 export const trackUpload = () => {
   if (runningUploads++ === 0) window.addEventListener('beforeunload', warnBeforeUnload);
+  const unblockTakeover = blockIdleTakeover();
   let ended = false;
   return () => {
     if (ended) return;
     ended = true;
+    unblockTakeover();
     if (--runningUploads === 0) window.removeEventListener('beforeunload', warnBeforeUnload);
   };
 };
