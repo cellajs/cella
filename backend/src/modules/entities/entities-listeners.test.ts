@@ -1,18 +1,17 @@
 // review:unreviewed
 
 import type { SSEStreamingApi } from 'hono/streaming';
-import { appConfig, type EntityRole } from 'shared';
+import { appConfig } from 'shared';
 import { liveRowColumns } from 'shared/testing/unbound-columns';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ActivityEvent, type ActivityRow, activityBus } from '#/lib/activity-bus';
 import { cdcSocket } from '#/lib/cdc-socket';
 import { defineBackendModule } from '#/lib/module';
 import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
-import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { memberRole } from '../../../tests/fixtures';
 import { changeBundleMs, changeBurst, closeChangeBundles, sendHeldChanges } from './stream/change-bundles';
 import { streamSubscriberManager } from './stream/subscriber-manager';
-import { streamSubscriber } from './stream/tests/stream-subscriber';
+import { organizationMembership, streamSubscriber } from './stream/tests/stream-subscriber';
 import './entities-listeners';
 
 const org = 'org-listeners';
@@ -26,9 +25,6 @@ defineBackendModule({
   signals: [{ type: 'membership.changed', audiences: ['user', 'readers'] }],
 });
 
-const membership = (role: EntityRole, userId: string): MembershipBase =>
-  ({ id: `mem-${org}-${userId}`, userId, channelType: 'organization', channelId: org, organizationId: org, role }) as unknown as MembershipBase;
-
 const fakeSubscriber = (userId: string) => {
   const sent: { event?: string; data: string }[] = [];
   let ended = false;
@@ -40,7 +36,7 @@ const fakeSubscriber = (userId: string) => {
       ended = true;
     },
   } as unknown as SSEStreamingApi;
-  const subscriber = streamSubscriber(userId, stream, [membership(memberRole, userId)], org);
+  const subscriber = streamSubscriber(userId, stream, [organizationMembership(org, memberRole, userId)], org);
   streamSubscriberManager.register(subscriber, [`user:${userId}`]);
   return { subscriber, sent, isEnded: () => ended };
 };
@@ -54,10 +50,10 @@ const membershipEvent = (action: 'create' | 'delete', userId: string): ActivityE
     entityType: null,
     resourceType: 'membership',
     tableName: 'memberships',
-    subjectId: `mem-${org}-${userId}`,
+    subjectId: organizationMembership(org, memberRole, userId).id,
     tenantId: 'tenant-1',
     organizationId: org,
-    rowData: { id: `mem-${org}-${userId}`, userId, channelType: 'organization', channelId: org, organizationId: org, role: memberRole },
+    rowData: organizationMembership(org, memberRole, userId),
     rows: null,
     trace: null,
     stx: null,
@@ -89,7 +85,7 @@ describe('entities listeners: a membership change on open streams', () => {
     expect(staying.subscriber.memberships).toHaveLength(1);
     // The user hears of their own membership; the organization's remaining readers hear that its member lists changed.
     expect(removed.sent.map(({ event, data }) => [event, JSON.parse(data)])).toEqual([
-      ['signal', { type: 'membership.changed', organizationId: org, subjectId: `mem-${org}-removed-user` }],
+      ['signal', { type: 'membership.changed', organizationId: org, subjectId: organizationMembership(org, memberRole, 'removed-user').id }],
     ]);
     expect(staying.sent.map(({ event, data }) => [event, JSON.parse(data)])).toEqual([
       ['signal', { type: 'membership.changed', organizationId: org, subjectId: null, spreadWindow: expect.any(Number) }],
@@ -139,7 +135,7 @@ const updateEvent = (rows: Pick<ActivityRow, 'seq' | 'rowData' | 'movedFrom'>[])
 /** A reader of every attachment of the organization, by its role alone. */
 const adminReader = (userId: string) => {
   const reader = fakeSubscriber(userId);
-  reader.subscriber.memberships = [membership('admin', userId)];
+  reader.subscriber.memberships = [organizationMembership(org, 'admin', userId)];
   return reader;
 };
 
@@ -155,7 +151,7 @@ describe('entities listeners: a product change on open streams', () => {
   it('tells a reader the update, and the loss of each row a move took out of its reach', async () => {
     const reader = fakeSubscriber('reader-user');
     // Admin reads by role in every app config: only the draft veto makes the second row differ.
-    reader.subscriber.memberships = [membership('admin', 'reader-user')];
+    reader.subscriber.memberships = [organizationMembership(org, 'admin', 'reader-user')];
 
     activityBus.emit(
       updateEvent([
@@ -188,7 +184,7 @@ describe('entities listeners: CDC rebuilt its books', () => {
     await settle();
 
     for (const { sent, isEnded } of [first, second]) {
-      expect(sent.map((message) => [message.event, JSON.parse(message.data).code])).toEqual([['error', 'resync']]);
+      expect(sent.map((message) => [message.event, (JSON.parse(message.data) as { code: string }).code])).toEqual([['error', 'resync']]);
       expect(isEnded()).toBe(true);
     }
     expect(streamSubscriberManager.all()).toEqual([]);
@@ -291,7 +287,9 @@ describe('entities listeners: an audience under sustained change', () => {
       await change(updateEvent([2, 1, 0].map((i) => ({ seq: seq + i, rowData: row(`att-${seq + i}`) }))));
     }
 
-    const frames = reader.sent.filter(({ event }) => event === 'change').map(({ data }) => JSON.parse(data));
+    const frames = reader.sent
+      .filter(({ event }) => event === 'change')
+      .map(({ data }) => JSON.parse(data) as { rows: { subjectId: string; seq: number }[]; overflow: unknown });
     expect(frames.slice(changeBurst).map(({ rows, overflow }) => [rows.length, overflow])).toEqual([
       [62, null],
       [1, null],

@@ -4,8 +4,8 @@ import { type Access, appConfig, type EntityActionType, type EntityRole, type Ro
 import { liveRowColumns } from 'shared/testing/unbound-columns';
 import { describe, expect, it, vi } from 'vitest';
 import { canReceiveProductEvent, readerFrames, type SubscriberAccess } from '#/modules/entities/helpers/send-to-stream';
+import { organizationMembership } from '#/modules/entities/stream/tests/stream-subscriber';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
-import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { memberRole } from '../../../../tests/fixtures';
 
 // The template grants no `own` read: the mock adds an `own` read to reach the author re-check in `readerFrames`.
@@ -37,16 +37,6 @@ const nullAncestorScopes = Object.fromEntries(
     .filter((channelType) => channelType !== 'organization')
     .map((channelType) => [appConfig.entityIdColumnKeys[channelType], null]),
 );
-
-const membership = (organizationId: string, role: EntityRole, userId: string, malformed = false): MembershipBase =>
-  ({
-    id: `mem-${organizationId}-${role}-${userId}`,
-    userId,
-    channelType: 'organization',
-    channelId: malformed ? '' : organizationId,
-    organizationId,
-    role,
-  }) as unknown as MembershipBase;
 
 const attachmentRow = (id: string, organizationId: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -90,11 +80,14 @@ describe('dispatch batch eligibility: deterministic splits', () => {
     // Members read by `own`: only the row's author, user-1, reads it.
     const event = attachmentEvent(orgs[0], [attachmentRow('att-1', orgs[0], { createdBy: 'user-1' })]);
 
-    const clean: SubscriberAccess = { userId: 'user-1', memberships: [membership(orgs[0], memberRole, 'user-1')] };
+    const clean: SubscriberAccess = { userId: 'user-1', memberships: [organizationMembership(orgs[0], memberRole, 'user-1')] };
     // A granting membership plus a malformed one: the engine fail-closes just this access.
     const broken: SubscriberAccess = {
       userId: 'user-2',
-      memberships: [membership(orgs[0], memberRole, 'user-2'), membership(orgs[1], memberRole, 'user-2', true)],
+      memberships: [
+        organizationMembership(orgs[0], memberRole, 'user-2'),
+        { ...organizationMembership(orgs[1], memberRole, 'user-2'), channelId: '' },
+      ],
     };
 
     // `broken` comes first: a naively shared class would leak its deny onto `clean`.
@@ -138,7 +131,10 @@ describe('dispatch batch eligibility: randomized parity sweep', () => {
         const membershipCount = Math.floor(random() * 4);
         return {
           userId,
-          memberships: Array.from({ length: membershipCount }, () => membership(pick(orgs), pick(roles), userId, random() < 0.05)),
+          memberships: Array.from({ length: membershipCount }, () => {
+            const membership = organizationMembership(pick(orgs), pick(roles), userId);
+            return random() < 0.05 ? { ...membership, channelId: '' } : membership;
+          }),
         };
       });
 

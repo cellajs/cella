@@ -5,6 +5,7 @@ import { createEntityHierarchy, createRoleRegistry } from '../config-builder/ent
 import type { PermissionCheckOptions } from '../permissions/engine/types.ts';
 import type { Binding, HierarchyOverrides, PolicyCallback, PolicyCellInput, PolicyMatrix, RowToCheck } from '../permissions/index.ts';
 import { configurePolicyMatrix } from '../permissions/policy-matrix.ts';
+import { objectEntries } from '../utils/object-keys.ts';
 
 // A four-level channel hierarchy independent of any app config; path, home, counter and permission suites share it.
 export type DeepChannelType = 'organization' | 'course' | 'courseSection' | 'project';
@@ -102,7 +103,7 @@ export const deepItemPolicies = (
 ): PolicyMatrix =>
   configureDeepPolicies(({ entityType: policyType, channels }) => {
     if (policyType !== entityType) return;
-    for (const [channelType, roles] of Object.entries(deepChannelRoles) as [DeepChannelType, readonly DeepRole[]][]) {
+    for (const [channelType, roles] of objectEntries(deepChannelRoles)) {
       for (const role of roles) channels[channelType]?.[role]?.(cellsFor(channelType, role));
     }
   }, overrides);
