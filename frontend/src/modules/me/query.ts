@@ -66,10 +66,13 @@ export const meInvitationsQueryOptions = () =>
   queryOptions({ queryKey: meKeys.invites, queryFn: () => fetchAllPages((page) => listMyInvitations({ query: page })) });
 
 export const useUpdateSelfMutation = () =>
-  useMutation<User, ApiError, UpdateMeData['body']>({
+  useMutation<User, ApiError, { body: UpdateMeData['body']; toastMessage?: string }>({
     mutationKey: meKeys.update.info,
-    mutationFn: (body) => updateMe({ body }),
-    onSuccess: (updatedUser) => applyUpdatedSelf(updatedUser),
+    mutationFn: ({ body }) => updateMe({ body }),
+    onSuccess: (updatedUser, { toastMessage }) => {
+      applyUpdatedSelf(updatedUser);
+      if (toastMessage) toaster.success(toastMessage);
+    },
     gcTime: 1000 * 10,
   });
 

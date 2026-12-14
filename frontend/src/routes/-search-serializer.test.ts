@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-14, 09d8d1d9)
 
 import { describe, expect, it } from 'vitest';
 import { parseSearch, stringifySearch } from '~/routes/-search-serializer';

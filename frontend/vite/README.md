@@ -1,4 +1,5 @@
-<!-- review status:unreviewed -->
+<!-- review:flipvanhaaren status:reviewed (2026-12-14, 5c121dc3) -->
+
 # Frontend Vite plugins
 
 The frontend Vite config treats documentation as content, not application source. Markdown and MDX files under `src/content/docs` become lazy React page chunks. Thin MDX pages may import repository documents so canonical engineering docs appear in the app without copying.
@@ -18,8 +19,6 @@ Development builds add `docs-editor.ts`, which lets the pages table rewrite fron
 The frontmatter watcher rebuilds the virtual indexes after each write and sends the new page index and sizes to the open app, which updates the table, the sidebar and the page in place. Only an edit to the root `index.mdx` reloads the app, as the docs config it holds is read once.
 
 `remark-link-repo-paths.ts` links inline repository paths and relative links in imported repository documents to GitHub, validating every target against the repository root first. Content-root documents keep their authored application routes.
-
-`router-options.ts` holds the file-based routing options for the TanStack Router plugin, and `generate-routes.ts` (`pnpm generate:routes`) runs the same generator on them without a build or dev server.
 
 `locales-plugin.ts` is separate from the docs pipeline: at every start and build it writes `shared/locales/resources.gen.d.ts`, the English texts as types, and in dev the merged locale cache that i18n Ally reads (`../../shared/locales/README.md`). `write-locale-types.ts` writes the same types without Vite, for the install and the typecheck, since the file is not in git. The app itself bundles and lazy-loads locales as modules (`src/lib/i18n-locales.ts`), so other languages ship as hashed chunks the service worker precaches.
 

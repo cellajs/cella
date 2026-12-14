@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-14, 82bc86ba)
 
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router';
 import { withSuspense } from '~/modules/common/with-suspense';

@@ -53,7 +53,7 @@ export function PreferencesContent() {
   const handleContrastChange = (checked: boolean) => {
     const next = checked ? 'more' : 'system';
     setContrast(next);
-    updateSelf({ contrast: next });
+    updateSelf({ body: { contrast: next } });
   };
 
   return (

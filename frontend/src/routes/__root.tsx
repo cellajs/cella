@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-14, 79be1134)
 
 import { createRootRouteWithContext } from '@tanstack/react-router';
 import { Root } from '~/modules/common/root';

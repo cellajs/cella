@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-14, 0527b428)
 
 import { type ErrorComponentProps, useMatch, useMatches } from '@tanstack/react-router';
 import { boundaryOf } from '~/lib/boundary';

@@ -1,7 +1,7 @@
 // review status:unreviewed
 
 import i18n from 'i18next';
-import { ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, ClipboardPasteIcon, ClockIcon, MailIcon, SendIcon, UsersRoundIcon } from 'lucide-react';
+import { ChevronRightIcon, ClipboardPasteIcon, ClockIcon, MailIcon, SendIcon, UsersRoundIcon } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { type ComponentType, Fragment, type RefObject, type SubmitEvent, useRef, useState } from 'react';
 import { useWatch } from 'react-hook-form';
@@ -24,10 +24,9 @@ import { Button } from '~/modules/ui/button';
 import { Form, FormField, FormItem, FormLabel } from '~/modules/ui/field';
 import { InviteBulkField, InviteEmailField, type InviteFieldProps, InviteSearchField } from '~/modules/user/invite-fields';
 import { InviteGroups } from '~/modules/user/invite-groups';
-import { type InviteForm, type InviteReport, inviteDialogId, useInviteFormDraft, useInviteSubmit } from '~/modules/user/invite-submit';
+import { type InviteForm, inviteDialogId, useInviteFormDraft, useInviteSubmit } from '~/modules/user/invite-submit';
 import { useInviteCheck } from '~/modules/user/use-invite-check';
 import { useInviteList } from '~/modules/user/use-invite-list';
-import { cn } from '~/utils/cn';
 import { focusOnMount } from '~/utils/focus-on-mount';
 import { tw } from '~/utils/tw';
 
@@ -170,7 +169,6 @@ export function InviteUsers({ channel }: InviteUsersProps) {
   const formRef = useRef<HTMLFormElement>(null);
 
   const [inviteMode, setInviteMode] = useState<InviteMode | null>(null);
-  const [report, setReport] = useState<InviteReport | null>(null);
 
   const form = useInviteFormDraft(channel?.id, channel?.entityType);
   const list = useInviteList(form);
@@ -182,13 +180,10 @@ export function InviteUsers({ channel }: InviteUsersProps) {
   const { onSubmit, isPending } = useInviteSubmit({
     channel,
     shownOut: check.groups.out,
-    onDone: () => {
+    onSent: (unsent) => {
+      if (unsent.length) return list.keep(unsent);
       list.reset();
       overlay?.close();
-    },
-    onPartial: (next) => {
-      list.keep(next.unsent);
-      setReport(next);
     },
   });
 
@@ -205,13 +200,11 @@ export function InviteUsers({ channel }: InviteUsersProps) {
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setReport(null);
     if (list.commitTyped() && list.commitPasted()) form.handleSubmit(onSubmit)(event);
   };
 
   const cancel = () => {
     list.reset();
-    setReport(null);
     formRef.current?.querySelector<HTMLElement>('input, textarea, button')?.focus();
   };
 
@@ -219,8 +212,6 @@ export function InviteUsers({ channel }: InviteUsersProps) {
   const invite = check.groups.new.length + check.groups.unchecked.length + (list.typedAddress ? 1 : 0);
   const resend = check.groups.again.length;
   const isEmpty = !list.hasList && !list.typed.trim();
-  // The report shows only while the list equals the report's `unsent`.
-  const shownReport = report && report.unsent.join() === list.emails.join() ? report : null;
 
   return (
     <MotionConfig transition={scaleInMotion.transition}>
@@ -232,15 +223,6 @@ export function InviteUsers({ channel }: InviteUsersProps) {
               <motion.div key="invite-form" {...scaleInMotion} className="flex flex-col gap-6">
                 <Field channel={channel} check={check} list={list} autoFocus onToEmail={() => chooseMode('email')} />
                 {channel && <InviteRoleField form={form} channel={channel} held={held} />}
-                {/* Stays mounted, so a report is announced */}
-                <p role="status" className={cn('flex items-center gap-2 text-sm', !shownReport && 'sr-only')}>
-                  {shownReport && (
-                    <>
-                      {shownReport.anySent ? <CircleCheckIcon className="text-success" /> : <CircleAlertIcon className="text-warning" />}
-                      {shownReport.text}
-                    </>
-                  )}
-                </p>
                 {/* The chooser stands alone: a list kept from a draft or an earlier mode shows after the pick */}
                 {list.hasList && <InviteGroups check={check} list={list} held={held} role={channel ? role : undefined} />}
                 <FormActions>

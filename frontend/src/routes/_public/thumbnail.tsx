@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-14, d371f4dd)
 
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { appConfig } from 'shared';

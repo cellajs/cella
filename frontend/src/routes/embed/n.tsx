@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-14, 6137cd8e)
 
 import { createFileRoute } from '@tanstack/react-router';
 import { notificationLinkSearchSchema } from 'shared/notification-link';

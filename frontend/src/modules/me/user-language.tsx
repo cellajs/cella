@@ -26,7 +26,7 @@ export function UserLanguage() {
     i18n.changeLanguage(language);
     dropdowner.getState().remove();
 
-    if (user) updateSelf({ languageCode: language });
+    if (user) updateSelf({ body: { languageCode: language } });
   };
 
   if (appConfig.languageCodes.length < 2) return null;

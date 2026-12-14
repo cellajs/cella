@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-14, f69c8a39)
 
 import { createFileRoute, redirect } from '@tanstack/react-router';
 

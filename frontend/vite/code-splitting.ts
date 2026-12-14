@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-14, 1c9c278b)
 
 import type { Rolldown } from 'vite';
 

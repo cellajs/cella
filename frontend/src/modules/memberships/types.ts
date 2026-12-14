@@ -17,7 +17,11 @@ export type MemberListSnapshot = [QueryKey, ListData<Member> | undefined];
 
 export type MemberUpdateContext = { previousLists: MemberListSnapshot[]; toastMessage: string };
 
-export type MembershipInviteVariables = MutationData<InviteMembersData> & { channel: EnrichedChannel };
+export type MembershipInviteVariables = MutationData<InviteMembersData> & {
+  channel: EnrichedChannel;
+  /** Addresses the form showed as left out before the send, which the result does not name again. */
+  shownOut: string[];
+};
 
 export type UpdateMembershipVariables = MutationData<UpdateMembershipData> & { channelId: string; channelType: ChannelEntityType };
 

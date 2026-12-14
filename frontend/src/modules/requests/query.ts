@@ -16,7 +16,7 @@ import {
 import { appConfig } from 'shared';
 import { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
-import { toaster } from '~/modules/common/toaster/toaster';
+import { toastDeleteResult, toaster } from '~/modules/common/toaster/toaster';
 import { requestsSearchDefaults } from '~/modules/requests/search-params-schemas';
 import { cacheRemove, cacheUpdate } from '~/query/lists/cache-mutations';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
@@ -81,7 +81,10 @@ export const useDeleteRequestMutation = () =>
       const ids = requests.map(({ id }) => id);
       await withStepUp(() => batchDeleteRequests({ body: { ids } }));
     },
-    onSuccess: (_, requests) => cacheRemove(requestsKeys.table.base, requests),
+    onSuccess: (_, requests) => {
+      cacheRemove(requestsKeys.table.base, requests);
+      toastDeleteResult('c:request', requests.length);
+    },
   });
 
 export const fetchRequestsForExport = (filters: RequestFilters, page: PageRequest) => fetchRequestsPage(filters, page);

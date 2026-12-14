@@ -4,7 +4,6 @@ import { CameraIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { UserBase } from 'sdk';
 import { appConfig } from 'shared';
-import { toaster } from '~/modules/common/toaster/toaster';
 import { openImageUpload } from '~/modules/common/uploader/open-image-upload';
 import { Button } from '~/modules/ui/button';
 import { useUpdateUser } from '~/modules/user/query';
@@ -23,13 +22,9 @@ export function ProfilePictureButton({ user, className }: { user: Pick<UserBase,
       templateId: 'thumbnail',
       title: label,
       onUploaded: (thumbnailUrl) =>
-        updateUser({ thumbnailUrl }, { onSuccess: () => toaster.success(t('c:success.update_resource', { resource: t('c:profile_picture') })) }),
+        updateUser({ thumbnailUrl }, { toastMessage: t('c:success.update_resource', { resource: t('c:profile_picture') }) }),
       onDelete: user.thumbnailUrl
-        ? () =>
-            updateUser(
-              { thumbnailUrl: null },
-              { onSuccess: () => toaster.success(t('c:success.delete_resource', { resource: t('c:profile_picture') })) },
-            )
+        ? () => updateUser({ thumbnailUrl: null }, { toastMessage: t('c:success.delete_resource', { resource: t('c:profile_picture') }) })
         : undefined,
     });
 

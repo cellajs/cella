@@ -4,6 +4,7 @@ import { Toast, type ToastManager, type ToastManagerAddOptions } from '@base-ui/
 import i18n from 'i18next';
 import type { ReactNode } from 'react';
 import { prefersMoreContrast } from '~/hooks/use-more-contrast';
+import type { TKey } from '~/lib/i18n-locales';
 import type { ToastData } from '~/modules/ui/toast';
 
 /** Toast variants with their own icon. */
@@ -67,3 +68,12 @@ function show(type?: ToastSeverity) {
 export const toaster = Object.assign(show(), { success: show('success'), info: show('info'), warning: show('warning'), error: show('error'), close });
 
 export const toastOffline = () => toaster.warning(i18n.t('c:action.offline.text'));
+
+/** Toasts how many of `total` rows a delete removed and how many it refused. */
+export const toastDeleteResult = (resource: TKey, total: number, refused = 0) => {
+  const count = total - refused;
+  if (count === 1) toaster.success(i18n.t('c:success.delete_resource', { resource: i18n.t(resource) }));
+  if (count > 1) toaster.success(i18n.t('c:success.delete_resource_counted', { count, resource: i18n.t(resource, { count }) }));
+  if (refused === 1) toaster.warning(i18n.t('error:delete_resource', { resource: i18n.t(resource) }));
+  if (refused > 1) toaster.warning(i18n.t('error:delete_resource_counted', { count: refused, resource: i18n.t(resource, { count: refused }) }));
+};

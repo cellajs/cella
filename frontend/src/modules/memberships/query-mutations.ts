@@ -22,6 +22,7 @@ import type {
   MemberUpdateContext,
   UpdateMembershipVariables,
 } from '~/modules/memberships/types';
+import { reportInviteSend } from '~/modules/user/invite-result';
 import { getCurrentUser } from '~/modules/user/user-store';
 import { cancelKeepingMark } from '~/query/lists/cache-mutations';
 import { forEachListQuery, isPagedList, listRows, mapListRows } from '~/query/lists/list-data';
@@ -98,7 +99,10 @@ export const useInviteMemberMutation = () =>
         unsent,
       };
     },
-    onSuccess: (_, { channel }) => invalidateInvites(channel),
+    onSuccess: ({ outcomes, refusedEmails, held, unsent }, { channel, shownOut }) => {
+      invalidateInvites(channel);
+      reportInviteSend({ outcomes, rejected: refusedEmails, unsent, held }, shownOut, channel);
+    },
   });
 
 /** Withdraws a pending invitation: its row and links go. */
