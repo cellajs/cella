@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import type { ProductEntityType } from 'shared';
+import { stxSchema } from 'shared/sync/stx';
 import { asRecord } from 'shared/utils/as-record';
 
 /** Per entity type, the columns derived from the description, server-computed ones included. */
@@ -14,11 +15,11 @@ export function registerDescriptionColumns(entityType: ProductEntityType, column
 /** @public Takes a plain string: rows name their type at runtime. */
 export const getYjsOwnedFields = (entityType: string): string[] => ['description', ...(descriptionColumns.get(entityType) ?? [])];
 
+/** Undefined for a row without a readable `stx`. */
+const fieldStampsOf = (row: object) => stxSchema.safeParse(asRecord(row).stx).data?.fieldTimestamps;
+
 /** Falls back to the description's stamp, which derived columns follow. */
-function yjsFieldStamp(row: object, field: string): string | undefined {
-  const { stx } = asRecord(row) as { stx?: { fieldTimestamps?: Record<string, string> } };
-  return stx?.fieldTimestamps?.[field] ?? stx?.fieldTimestamps?.description;
-}
+const yjsFieldStamp = (stamps: Record<string, string> | undefined, field: string) => stamps?.[field] ?? stamps?.description;
 
 /** In a row with `stx`, a field without a stamp is unwritten since the create. */
 function hasStx(row: object): boolean {
@@ -34,9 +35,11 @@ export function guardYjsOwnedFields<T extends object>(entityType: string, incomi
   if (!cached) return incoming;
   const guarded = { ...incoming };
   const bothCarryStx = hasStx(incoming) && hasStx(cached);
+  const incomingStamps = fieldStampsOf(incoming);
+  const cachedStamps = fieldStampsOf(cached);
   for (const field of getYjsOwnedFields(entityType)) {
-    const stamp = yjsFieldStamp(incoming, field);
-    const unwritten = stamp === yjsFieldStamp(cached, field) && (stamp !== undefined || bothCarryStx);
+    const stamp = yjsFieldStamp(incomingStamps, field);
+    const unwritten = stamp === yjsFieldStamp(cachedStamps, field) && (stamp !== undefined || bothCarryStx);
     if (unwritten && field in cached) asRecord(guarded)[field] = asRecord(cached)[field];
   }
   return guarded;

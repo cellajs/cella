@@ -2,6 +2,7 @@
 
 import { and, eq } from 'drizzle-orm';
 import { activityContextPrefix, securityEventPrefix } from 'shared/sync/replication';
+import { parseJson } from 'shared/utils/parse-json';
 import { z } from 'zod';
 import { securityEventMessageSchema, type WriteContext, writeContextSchema } from '#/modules/activities/activity-messages';
 import { entityTables } from '#/tables';
@@ -18,10 +19,8 @@ export function dropMessage(prefix: string, reason: string): void {
 }
 
 function parseBody<T>(prefix: string, content: Uint8Array, schema: z.ZodType<T>): T | null {
-  let body: unknown;
-  try {
-    body = JSON.parse(new TextDecoder().decode(content));
-  } catch {
+  const body = parseJson(new TextDecoder().decode(content));
+  if (body === undefined) {
     dropMessage(prefix, 'not JSON');
     return null;
   }

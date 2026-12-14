@@ -3,6 +3,7 @@
 import { type AnyRoute, Link, type LinkComponentProps, redirect, useNavigate, useRouterState } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { appConfig, type ChannelEntityType, isChannel } from 'shared';
+import { isRecord } from 'shared/utils/as-record';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { settledAfterMountMs, useDelayedFlag } from '~/hooks/use-delayed-flag';
 import {
@@ -69,7 +70,7 @@ interface NavCandidate extends PlacementDescriptor {
   params: PageTab['params'];
 }
 
-const toolParam = (params: unknown) => (params as { tool?: string } | undefined)?.tool;
+const toolParam = (params: unknown) => (isRecord(params) && typeof params.tool === 'string' ? params.tool : undefined);
 
 const findActiveTab = (candidates: NavCandidate[], toolId: string | undefined, fullPath: string | undefined) =>
   toolId ? candidates.find((tab) => tab.id === toolId) : candidates.find((tab) => tab.path === fullPath);

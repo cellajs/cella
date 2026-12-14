@@ -6,13 +6,17 @@ import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import type { ListData, ListPage, PagedList } from '~/query/types';
 
-export const isListPage = <TItem>(data: unknown): data is ListPage<TItem> =>
-  typeof data === 'object' && data !== null && 'results' in data && 'totalSize' in data;
+export const isListPage = (data: unknown): data is ListPage<unknown> =>
+  isRecord(data) && Array.isArray(data.results) && typeof data.totalSize === 'number';
 
-export const isPagedList = <TItem>(data: unknown): data is PagedList<TItem> =>
-  typeof data === 'object' && data !== null && 'pages' in data && 'pageParams' in data;
+/** Each page is checked as `isListPage` checks it; a page param is taken as the query wrote it. */
+export const isPagedList = (data: unknown): data is PagedList<unknown> =>
+  isRecord(data) && Array.isArray(data.pages) && data.pages.every(isListPage) && Array.isArray(data.pageParams);
 
-/** A row a later page repeats shows once, on the earlier page: a row entering ahead of a page shifts later pages. */
+/**
+ * A row a later page repeats shows once, on the earlier page: a row entering ahead of a page shifts later pages.
+ * Given `unknown` data, the caller vouches for `TItem`: the guards check the container, never its rows.
+ */
 export function listRows<TItem>(data: ListPage<TItem> | { pages: ListPage<TItem>[] }): TItem[];
 export function listRows<TItem>(data: unknown): TItem[];
 export function listRows(data: unknown): unknown[] {
@@ -31,15 +35,16 @@ export function listRows(data: unknown): unknown[] {
     });
 }
 
+/** The caller vouches for `TItem`, as with TanStack's `getQueriesData<T>`: the guards check the container alone. */
 export function forEachListQuery<TItem = RowBase>(prefix: QueryKey, visit: (queryKey: QueryKey, data: ListData<TItem>) => void): void {
-  for (const [queryKey, data] of queryClient.getQueriesData({ queryKey: prefix })) {
-    if (isListPage<TItem>(data) || isPagedList<TItem>(data)) visit(queryKey, data);
+  for (const [queryKey, data] of queryClient.getQueriesData<ListData<TItem>>({ queryKey: prefix })) {
+    if (isListPage(data) || isPagedList(data)) visit(queryKey, data);
   }
 }
 
 /** Keeps the page object when `mapItems` returns the same array, and the data object when no page changed. */
 export function mapListRows<TItem>(data: ListData<TItem>, mapItems: (items: TItem[], pageIndex: number) => TItem[], totalDelta = 0): ListData<TItem> {
-  if (isListPage<TItem>(data)) {
+  if (isListPage(data)) {
     const results = mapItems(data.results, 0);
     return results === data.results && !totalDelta ? data : { ...data, results, totalSize: data.totalSize + totalDelta };
   }

@@ -1,17 +1,21 @@
 // review:unreviewed
 
+import { z } from 'zod';
+
 /** Infinity: `'static'` would also ignore the invalidations catchup reconciles with. */
 const syncTrustedStaleTime = Number.POSITIVE_INFINITY;
 
 const syncFallbackStaleTime = 5 * 60 * 1000;
 
 /** What the leader tab's stream says of live delivery. */
-export interface SyncHealth {
+export const syncHealthSchema = z.object({
   /** False only after a hard stream error: catchup reconciles every connection. */
-  streamHealthy: boolean;
+  streamHealthy: z.boolean(),
   /** True while the server says CDC reads nothing: the open stream brings no change of others. */
-  cdcAway: boolean;
-}
+  cdcAway: z.boolean(),
+});
+
+export type SyncHealth = z.infer<typeof syncHealthSchema>;
 
 /** Held here, outside `sync/`, to avoid a circular import. */
 let syncHealth: SyncHealth = { streamHealthy: true, cdcAway: false };

@@ -7,6 +7,7 @@ import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { NetworkError } from '~/lib/api';
@@ -774,8 +775,7 @@ describe('yjs connection with the store: offline seed', () => {
           children: [],
         })),
       );
-    const textsOf = (doc: Y.Doc) =>
-      (JSON.parse(descriptionOf(doc)) as { content: { text: string }[] }[]).map((b) => b.content.map(({ text }) => text).join(''));
+    const textsOf = (doc: Y.Doc) => parseBlocks(descriptionOf(doc))?.map(inlineTextFromBlock);
 
     /** Edited since the server seeded it: the generation stays the original text's, and `cached` holds the edit. */
     const editedOnServer = (entityId: string, change?: (doc: Y.Doc) => void) => {

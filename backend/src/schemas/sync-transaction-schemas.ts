@@ -1,21 +1,19 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
+import { stxSchema } from 'shared/sync/stx';
 import { schemaTags } from '#/core/openapi-helpers';
 import { hlcMaxLength, isValidHLC } from '#/core/stx/hlc';
 import { boundedRecord, idsBodySchema } from '#/schemas/common-schemas';
 import { mockStxBase } from '#/schemas/sync-transaction-mocks';
 
 /** Used for both storage and request validation. */
-export const stxBaseSchema = z
-  .object({
-    mutationId: z.string().max(36).describe('Unique mutation ID'),
-    sourceId: z.string().max(64).describe('Tab/instance identifier for echo prevention'),
+export const stxBaseSchema = stxSchema
+  .extend({
     // More keys than any product has scalar fields.
     fieldTimestamps: boundedRecord(z.string().max(hlcMaxLength).refine(isValidHLC, 'Invalid HLC timestamp'), 100).describe(
       'Per-field HLC timestamps for scalar fields being changed',
     ),
-    replayed: z.boolean().optional().describe('Set on a paused offline mutation being replayed: its field timestamps then arbitrate as intent time'),
   })
   .openapi('StxBase', {
     description:

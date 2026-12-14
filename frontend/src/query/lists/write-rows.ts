@@ -59,8 +59,8 @@ export function spliceRowsIntoLists(
   for (const [queryKey, queryData] of queryClient.getQueriesData({ queryKey: listPrefix })) {
     result.sawFilteredList ||= queryKey.slice(2).some(isFilterSegment);
 
-    if (!isListPage<RowBase>(queryData) && !isPagedList<RowBase>(queryData)) continue;
-    const cachedItems = new Map(listRows(queryData).map((item) => [item.id, item]));
+    if (!isListPage(queryData) && !isPagedList(queryData)) continue;
+    const cachedItems = new Map(listRows<RowBase>(queryData).map((item) => [item.id, item]));
     const changes: ListChanges = { remove: [], update: [], create: [] };
 
     for (const { entity, homeChannelId } of homed) {
@@ -93,8 +93,8 @@ export function overwriteRows(rows: OrgRow[]): void {
 /** Puts into one list the rows it lacks. */
 function enterList(listKey: QueryKey, rows: RowBase[]): void {
   const data = queryClient.getQueryData(listKey);
-  if (!isListPage<RowBase>(data) && !isPagedList<RowBase>(data)) return;
-  const held = new Set(listRows(data).map(({ id }) => id));
+  if (!isListPage(data) && !isPagedList(data)) return;
+  const held = new Set(listRows<RowBase>(data).map(({ id }) => id));
   const absent = rows.filter(({ id }) => !held.has(id));
   if (absent.length) writeListChanges(listKey, { remove: [], update: [], create: absent });
 }

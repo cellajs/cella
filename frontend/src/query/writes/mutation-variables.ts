@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import type { StxBase } from 'sdk';
+import { stxSchema } from 'shared/sync/stx';
 import { isRecord } from 'shared/utils/as-record';
 import type { DehydratedMutation, QueryOrgContext } from '~/query/types';
 
@@ -43,8 +44,7 @@ const stringOrUndefined = (value: unknown): string | undefined => (typeof value 
 export function queuedUpdateOf(variables: unknown): QueuedUpdate | null {
   if (!isRecord(variables) || typeof variables.id !== 'string') return null;
   const stx = isRecord(variables.stx) ? variables.stx : {};
-  // Cast: the stamps are the strings the stx helpers wrote; a queue restored from disk is this app's own.
-  const fieldTimestamps = (isRecord(stx.fieldTimestamps) ? stx.fieldTimestamps : {}) as Record<string, string>;
+  const fieldTimestamps = stxSchema.safeParse(stx).data?.fieldTimestamps ?? {};
   return {
     tenantId: stringOrUndefined(variables.tenantId),
     organizationId: stringOrUndefined(variables.organizationId),

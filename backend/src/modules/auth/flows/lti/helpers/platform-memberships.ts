@@ -3,9 +3,10 @@
 import { randomUUID } from 'node:crypto';
 import { z } from '@hono/zod-openapi';
 import { type JWTPayload, SignJWT } from 'jose';
+import { parseJson } from 'shared/utils/parse-json';
 import { AppError } from '#/core/error';
 import { maxLength } from '#/db/utils/constraints';
-import { type GuardedFetchInit, guardedFetch, isFetchableUrl, parseJson } from '#/lib/guarded-fetch';
+import { type GuardedFetchInit, guardedFetch, isFetchableUrl } from '#/lib/guarded-fetch';
 import { lisRoleUri, ltiClaims, ltiNrps, ltiTestUserRole } from '#/lib/lti-vocabulary';
 import { connectionSigningKey, type SigningKey } from '#/modules/auth/flows/lti/helpers/connection-key';
 import type { LtiImportIssue } from '#/modules/auth/flows/lti/lti-contexts-db';

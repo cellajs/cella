@@ -84,9 +84,9 @@ function toInputSchema(schema: z.ZodType): Record<string, unknown> {
 async function toOutcome(response: Response): Promise<McpToolOutcome> {
   const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (response.ok) return { ok: true, output: body };
-  const error = (body ?? {}) as { type?: string; detail?: string };
-  if (response.status >= 500) return { ok: false, type: error.type ?? 'server_error', detail: 'Internal server error' };
-  return { ok: false, type: error.type ?? 'error', detail: error.detail ?? response.statusText };
+  const type = isRecord(body) && typeof body.type === 'string' ? body.type : undefined;
+  if (response.status >= 500) return { ok: false, type: type ?? 'server_error', detail: 'Internal server error' };
+  return { ok: false, type: type ?? 'error', detail: isRecord(body) && typeof body.detail === 'string' ? body.detail : response.statusText };
 }
 
 function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?: ConfigSwitch }, spec: XMcpTool): McpTool {

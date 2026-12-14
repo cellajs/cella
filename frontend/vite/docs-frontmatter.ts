@@ -258,8 +258,7 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
       if (/^index\.mdx?$/.test(relative)) config = JSON.stringify(parsed);
 
       // Draft and hidden pages, and the root index (docs config and landing body), never reach the search corpus.
-      const { draft, hidden } = (frontmatter ?? {}) as { draft?: boolean; hidden?: boolean };
-      if (/^index\.mdx?$/.test(relative) || draft || hidden) continue;
+      if (/^index\.mdx?$/.test(relative) || (isRecord(frontmatter) && (frontmatter.draft || frontmatter.hidden))) continue;
       // Bare anchor ids: consumers navigate via hashes, which drop the DOM prefix.
       const bareSections = sections.map((s) => ({ ...s, headingId: s.headingId ? s.headingId.replace(ID_PREFIX, '') : null }));
       sectionEntries.push([key, bareSections] as const);

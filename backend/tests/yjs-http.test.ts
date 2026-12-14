@@ -5,6 +5,7 @@ import { asc, eq, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { batchDeleteAttachments, pullYjsDocument, pushYjsUpdate, updateAttachment } from 'sdk';
 import { appConfig } from 'shared';
+import { inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { testDatabaseUrl } from 'shared/testing/test-db';
@@ -102,8 +103,7 @@ const docOf = (...updates: Uint8Array[]) => {
   return doc;
 };
 
-const textsOf = (state: Uint8Array) =>
-  (JSON.parse(stateToBlocksJson(state)) as { content: { text?: string }[] }[]).map((block) => block.content.map((part) => part.text ?? '').join(''));
+const textsOf = (state: Uint8Array) => parseBlocks(stateToBlocksJson(state))?.map(inlineTextFromBlock);
 
 function firstText(doc: Y.Doc): Y.XmlText {
   const find = (node: Y.XmlFragment | Y.XmlElement): Y.XmlText | null => {

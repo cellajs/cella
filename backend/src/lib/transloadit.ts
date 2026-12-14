@@ -6,8 +6,9 @@ import { appConfig, type UploadTemplateId } from 'shared';
 import { transloaditService, uploadTemplates } from 'shared/transloadit-config';
 import { uploadStorage } from 'shared/upload-visibility';
 import { nanoid } from 'shared/utils/nanoid';
+import { parseJson } from 'shared/utils/parse-json';
 import { env } from '#/env';
-import { guardedFetch, parseJson, readCapped } from '#/lib/guarded-fetch';
+import { guardedFetch, readCapped } from '#/lib/guarded-fetch';
 import { safeEqual } from '#/utils/safe-equal';
 
 /** The same signed params create another assembly until they expire; the uploader needs them only minutes. */

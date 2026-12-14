@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { z } from '@hono/zod-openapi';
 import { isRecord } from 'shared/utils/as-record';
+import { parseJson } from 'shared/utils/parse-json';
 import { AppError } from '#/core/error';
 import { requireReadThroughView } from '#/core/list-read-check';
 import { checksAuthoringRules } from '#/core/openapi-validation';
@@ -66,7 +67,7 @@ const sealPageToken = (position: PagePosition, purpose: string) => encryptData(J
 /** @throws AppError 400 `invalid_page_token` for a token altered or issued for another list or other params. */
 const openPageToken = (token: string, purpose: string): PagePosition => {
   try {
-    return pagePositionSchema.parse(JSON.parse(decryptData(token, purpose)));
+    return pagePositionSchema.parse(parseJson(decryptData(token, purpose)));
   } catch {
     throw new AppError(400, 'invalid_page_token', 'warn');
   }

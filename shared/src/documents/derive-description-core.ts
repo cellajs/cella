@@ -3,7 +3,14 @@
 import { isRecord } from '../utils/as-record.ts';
 import { isUuid } from '../utils/entity-id.ts';
 import { maxWalkedBlockLevels } from './document-limits.ts';
-import { attachmentIdOf, type DescriptionBlock, inlineTextFromBlock, mediaBlockTypes, searchableTextFromBlocks } from './text-from-block.ts';
+import {
+  attachmentIdOf,
+  type DescriptionBlock,
+  inlineTextFromBlock,
+  mediaBlockTypes,
+  parseBlocks,
+  searchableTextFromBlocks,
+} from './text-from-block.ts';
 
 export interface DescriptionCounts {
   /** True with more than one top-level block. */
@@ -114,14 +121,6 @@ const collectMentionNodes = (node: unknown, into: Set<string>): void => {
   }
 };
 
-const parseJson = (body: string): unknown => {
-  try {
-    return JSON.parse(body);
-  } catch {
-    return undefined;
-  }
-};
-
 const attempt = <T>(derive: () => T, empty: () => T): T => {
   try {
     return derive();
@@ -135,8 +134,7 @@ const attempt = <T>(derive: () => T, empty: () => T): T => {
  * Mention ids come from the body itself: the caller decides who may be told about them.
  */
 export const deriveDescription = (description: string | null | undefined): DerivedDescription => {
-  const parsed = description ? parseJson(description) : undefined;
-  const blocks = Array.isArray(parsed) ? (parsed as DescriptionBlock[]) : [];
+  const blocks = parseBlocks(description) ?? [];
 
   const name = attempt(
     () => withoutNul(inlineTextFromBlock(blocks[0])),
@@ -154,7 +152,7 @@ export const deriveDescription = (description: string | null | undefined): Deriv
 
   const mentions = new Set<string>();
   attempt(
-    () => collectMentionNodes(parsed, mentions),
+    () => collectMentionNodes(blocks, mentions),
     () => mentions.clear(),
   );
   if (description) {

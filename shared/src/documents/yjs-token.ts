@@ -3,6 +3,7 @@
 import { createPrivateKey, createPublicKey, hkdfSync, type KeyObject, sign, verify } from 'node:crypto';
 import { z } from 'zod';
 import { appConfig } from '../config-builder/app-config.ts';
+import { parseJson } from '../utils/parse-json.ts';
 
 const delimiter = '.';
 const signatureBytes = 64;
@@ -62,14 +63,10 @@ export function verifyYjsToken(token: string, verifyKey: KeyObject): VerifyYjsTo
   if (signature.length !== signatureBytes) return { ok: false, reason: 'bad_signature' };
   if (!verify(null, Buffer.from(payloadB64), verifyKey, signature)) return { ok: false, reason: 'bad_signature' };
 
-  let payload: YjsTokenPayload;
-  try {
-    const raw = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
-    payload = yjsTokenPayloadSchema.parse(raw);
-  } catch {
-    return { ok: false, reason: 'malformed' };
-  }
+  const parsed = yjsTokenPayloadSchema.safeParse(parseJson(Buffer.from(payloadB64, 'base64url').toString('utf8')));
+  if (!parsed.success) return { ok: false, reason: 'malformed' };
 
+  const payload = parsed.data;
   if (Date.now() > payload.exp) return { ok: false, reason: 'expired' };
   return { ok: true, payload };
 }

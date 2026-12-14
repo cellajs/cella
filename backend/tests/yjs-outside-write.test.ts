@@ -5,6 +5,7 @@ import { asc, eq, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { batchDeleteAttachments, updateAttachment } from 'sdk';
 import { appConfig, type YjsDocRef } from 'shared';
+import { inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import { testDatabaseUrl } from 'shared/testing/test-db';
@@ -39,10 +40,7 @@ const block = (id: string, text: string) => ({ id, type: 'paragraph', props: {},
 
 const description = (...blocks: object[]) => JSON.stringify(blocks);
 
-const texts = (state: Uint8Array | null) =>
-  state
-    ? (JSON.parse(stateToBlocksJson(state)) as { content: { text?: string }[] }[]).map((one) => one.content.map((part) => part.text ?? '').join(''))
-    : [];
+const texts = (state: Uint8Array | null) => (state ? parseBlocks(stateToBlocksJson(state))?.map(inlineTextFromBlock) : []);
 
 /** Top-level children of the editor's fragment: one block group for one document, two when two histories merged. */
 const blockGroups = (state: Uint8Array) => {

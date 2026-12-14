@@ -1,6 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-14, b5e9c9e4)
 
 import path from 'node:path';
+import { isRecord } from 'shared/utils/as-record';
 import { type RepoLinkOptions, relativeRepoLink } from './remark-link-repo-paths.ts';
 
 export interface LlmsOptions extends RepoLinkOptions {
@@ -24,16 +25,15 @@ export interface LlmsPage {
 }
 
 interface PageMeta {
-  title?: string;
+  title: string;
   description?: string;
   order?: number;
-  hidden?: boolean;
-  draft?: boolean;
+  hidden: boolean;
 }
 interface Entry {
   slug: string;
   parent: string | null;
-  meta: PageMeta & { title: string };
+  meta: PageMeta;
   page: LlmsPage;
 }
 
@@ -51,10 +51,17 @@ export function llmsFiles(pages: LlmsPage[], options: LlmsOptions): Map<string, 
   const entries: Entry[] = [];
   for (const page of pages) {
     const slug = slugOf(page);
-    const meta = (page.frontmatter ?? {}) as PageMeta;
-    if (!slug || !meta.title || meta.draft) continue;
+    const frontmatter: Record<string, unknown> = isRecord(page.frontmatter) ? page.frontmatter : {};
+    const { title, description, order } = frontmatter;
+    if (!slug || typeof title !== 'string' || !title || frontmatter.draft) continue;
     const dir = slug.includes('/') ? slug.slice(0, slug.lastIndexOf('/')) : null;
-    entries.push({ slug, parent: dir && slugs.has(dir) ? dir : null, meta: { ...meta, title: meta.title }, page });
+    const meta: PageMeta = {
+      title,
+      description: typeof description === 'string' ? description : undefined,
+      order: typeof order === 'number' ? order : undefined,
+      hidden: !!frontmatter.hidden,
+    };
+    entries.push({ slug, parent: dir && slugs.has(dir) ? dir : null, meta, page });
   }
 
   const files = new Map<string, string>();
@@ -81,7 +88,8 @@ export function llmsFiles(pages: LlmsPage[], options: LlmsOptions): Map<string, 
   for (const entry of entries) children.set(entry.parent, [...(children.get(entry.parent) ?? []), entry]);
   for (const list of children.values()) list.sort((a, b) => (a.meta.order ?? 0) - (b.meta.order ?? 0) || a.meta.title.localeCompare(b.meta.title));
 
-  const isHidden = (entry: Entry): boolean => !!entry.meta.hidden || (entry.parent ? isHidden(bySlug.get(entry.parent) as Entry) : false);
+  // `tree` reaches an entry only through its parent's entry: a parent that is no entry never comes up.
+  const isHidden = (entry: Entry | undefined): boolean => !!entry && (entry.meta.hidden || (!!entry.parent && isHidden(bySlug.get(entry.parent))));
   const tree = (entry: Entry): Entry[] => [entry, ...(children.get(entry.slug) ?? []).flatMap(tree)];
   const line = ({ slug, meta }: Entry) => `- [${meta.title}](${markdownUrl(`/docs/page/${slug}`)})${meta.description ? `: ${meta.description}` : ''}`;
   const list = (heading: string, items: Entry[]) => (items.length ? [`## ${heading}`, ...items.map(line)].join('\n') : '');

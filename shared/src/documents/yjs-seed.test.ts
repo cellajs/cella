@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { z } from 'zod';
+import { inlineTextFromBlock, parseBlocks } from './text-from-block.ts';
 import { yjsFragmentName } from './yjs-protocol.ts';
 import { buildYjsSeed, descriptionOf, mergeBlocks, rebaseSeedEdits } from './yjs-seed.ts';
 
@@ -104,8 +105,7 @@ describe('mergeBlocks', () => {
 });
 
 describe('rebaseSeedEdits', () => {
-  const textsOf = (doc: Y.Doc) =>
-    (JSON.parse(descriptionOf(doc)) as { content: { text: string }[] }[]).map((block) => block.content.map(({ text }) => text).join(''));
+  const textsOf = (doc: Y.Doc) => parseBlocks(descriptionOf(doc))?.map(inlineTextFromBlock);
 
   const offlineEdit = (cached: string, edit: (doc: Y.Doc) => void) => {
     const local = docOf(buildYjsSeed(task, cached).state);

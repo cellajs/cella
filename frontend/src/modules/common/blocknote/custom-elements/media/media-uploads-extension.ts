@@ -1,7 +1,8 @@
 // review:unreviewed
 
 import { createExtension, createStore } from '@blocknote/core';
-import { type YjsUploadsClaim, yjsMaxClaimedBlocks, yjsUploadsField } from 'shared/documents/yjs-protocol';
+import { yjsMaxClaimedBlocks, yjsUploadsField } from 'shared/documents/yjs-protocol';
+import { isRecord } from 'shared/utils/as-record';
 import { isUuid } from 'shared/utils/entity-id';
 import type { Awareness } from 'y-protocols/awareness';
 import { warnBeforeUnload } from '~/hooks/use-before-unload';
@@ -107,8 +108,7 @@ const sameEntries = (a: ReadonlyMap<string, Uploader>, b: ReadonlyMap<string, Up
   a.size === b.size && [...a].every(([id, { by, name }]) => b.get(id)?.by === by && b.get(id)?.name === name);
 
 // Presence is any client's input: a value without a `blocks` array claims nothing.
-const isClaim = (value: unknown): value is YjsUploadsClaim =>
-  typeof value === 'object' && value !== null && 'blocks' in value && Array.isArray(value.blocks);
+const isClaim = (value: unknown): value is Record<string, unknown> & { blocks: unknown[] } => isRecord(value) && Array.isArray(value.blocks);
 
 /** Keeps `elsewhere` in step with the presence claims until the returned function runs. */
 export const watchUploadsElsewhere = (editor: AnyBlockNoteEditor, awareness: Awareness) => {

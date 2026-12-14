@@ -2,6 +2,7 @@
 
 import { and, eq, gt, gte, lte, or, sql } from 'drizzle-orm';
 import { RateLimiterDrizzle, RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
+import { isRecord } from 'shared/utils/as-record';
 import type { RequestContext } from '#/core/context';
 import { AppError, type ErrorKey } from '#/core/error';
 import { baseDb as db } from '#/db/db';
@@ -224,8 +225,8 @@ const identifierReaders = {
   email: async (ctx) => {
     if (!ctx.req.header('content-type')?.includes('application/json')) return null;
     try {
-      const body = (await ctx.req.json()) as { email?: unknown };
-      if (typeof body.email === 'string' && body.email) return body.email.toLowerCase().trim();
+      const body: unknown = await ctx.req.json();
+      if (isRecord(body) && typeof body.email === 'string' && body.email) return body.email.toLowerCase().trim();
     } catch {}
     return null;
   },

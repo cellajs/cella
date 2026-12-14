@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import * as decoding from 'lib0/decoding';
 import pg from 'pg';
 import { hierarchy, type YjsDocRef } from 'shared';
+import { inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import { buildTestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
 import { testDatabaseUrl, testYjsDatabaseUrl } from 'shared/testing/test-db';
 import { testYjsTokenPublicKey } from 'shared/testing/yjs-token-keys';
@@ -126,10 +127,7 @@ async function connectClient(baseUrl: string, doc: YjsDocRef) {
   return client;
 }
 
-const textsOf = (doc: Y.Doc) =>
-  (JSON.parse(stateToBlocksJson(Y.encodeStateAsUpdate(doc))) as { content: { text?: string }[] }[]).map((block) =>
-    block.content.map((part) => part.text ?? '').join(''),
-  );
+const textsOf = (doc: Y.Doc) => parseBlocks(stateToBlocksJson(Y.encodeStateAsUpdate(doc)))?.map(inlineTextFromBlock) ?? [];
 
 /** Top-level block groups in the editor's fragment: one for one document. */
 const blockGroups = (doc: Y.Doc) => doc.getXmlFragment('document-store').length;

@@ -92,9 +92,9 @@ function patchItems(
 }
 
 /** A cached copy of the same age stays: replacing it could undo a concurrent edit. */
-function isFresher(cached: { updatedAt?: string }, fresh: RowBase): boolean {
+function isFresher(cached: Record<string, unknown>, fresh: RowBase): boolean {
   const freshUpdatedAt = asRecord(fresh).updatedAt;
-  return !cached.updatedAt || (!!freshUpdatedAt && freshUpdatedAt > cached.updatedAt);
+  return typeof cached.updatedAt !== 'string' || !cached.updatedAt || (typeof freshUpdatedAt === 'string' && freshUpdatedAt > cached.updatedAt);
 }
 
 /** Returns `host` itself when nothing changes. */
@@ -134,11 +134,10 @@ function patchSingleHost(
     return { ...host, [hostColumn]: patched };
   }
 
-  if (embedded && typeof embedded === 'object' && 'id' in embedded) {
-    const cached = embedded as { id: string; updatedAt?: string };
-    if (removeSet.has(cached.id)) return { ...host, [hostColumn]: null };
-    const fresh = updateSet.has(cached.id) ? freshEmbedded.get(cached.id) : undefined;
-    if (fresh && isFresher(cached, fresh)) return { ...host, [hostColumn]: fresh };
+  if (isRecord(embedded) && typeof embedded.id === 'string') {
+    if (removeSet.has(embedded.id)) return { ...host, [hostColumn]: null };
+    const fresh = updateSet.has(embedded.id) ? freshEmbedded.get(embedded.id) : undefined;
+    if (fresh && isFresher(embedded, fresh)) return { ...host, [hostColumn]: fresh };
   }
 
   return host;

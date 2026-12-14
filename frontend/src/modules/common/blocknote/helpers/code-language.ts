@@ -2,10 +2,11 @@
 
 import { codeBlockConfig } from 'shared/documents/blocknote-schema-configs';
 import { codeLanguages } from 'shared/file-kind';
+import { objectKeys } from 'shared/utils/object-keys';
 
 type CodeLanguage = keyof typeof codeBlockConfig.supportedLanguages;
 
-const languages = Object.keys(codeBlockConfig.supportedLanguages).filter((key): key is CodeLanguage => key in codeBlockConfig.supportedLanguages);
+const languages = objectKeys(codeBlockConfig.supportedLanguages);
 
 const findLanguage = (id: string) => languages.find((key) => key === id || codeBlockConfig.supportedLanguages[key].aliases.includes(id));
 

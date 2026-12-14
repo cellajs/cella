@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import type { YjsDocRef } from 'shared';
+import { inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import { yjsCloseCodes } from 'shared/documents/yjs-protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
@@ -46,7 +47,7 @@ const { postMaterialize } = await import('../collab/materialize');
 const { stateToBlocksJson } = await import('#/modules/yjs/helpers/description-update');
 const { endCollab, getCollab, joinCollab, leaveCollab } = await import('../collab/sessions');
 
-const blocksOf = (state: Uint8Array) => JSON.parse(stateToBlocksJson(state)) as { type: string; content: { text: string }[] }[];
+const blocksOf = (state: Uint8Array) => parseBlocks(stateToBlocksJson(state));
 
 const ctx = mockSocketContext();
 
@@ -101,7 +102,7 @@ describe('applyFrame: sync step 1', () => {
 
     expect(storage.seedDocument).toHaveBeenCalledWith(doc, expect.any(Function));
     // From an empty fragment, two first writers would create two block groups, of which the editor shows one.
-    expect(blocksOf(decodeSyncStep2(ws.sent[2])).map((block) => block.type)).toEqual(['paragraph']);
+    expect(blocksOf(decodeSyncStep2(ws.sent[2]))?.map((block) => block.type)).toEqual(['paragraph']);
     // The generation comes first: a client of another generation drops its document before it merges the state.
     expect(decodeGeneration(ws.sent[0])).toBe(storage.generations.get(storageKey(doc)));
     const frames = decodeFrames(ws.sent);
@@ -173,8 +174,8 @@ describe('applyFrame: sync step 1', () => {
 
     await applyFrame(c, ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
 
-    expect(blocksOf(storage.bases.get(key)!)[0].content[0].text).toBe('seeded');
-    expect(blocksOf(decodeSyncStep2(ws.sent[2]))[0].content[0].text).toBe('seeded');
+    expect(inlineTextFromBlock(blocksOf(storage.bases.get(key)!)?.[0])).toBe('seeded');
+    expect(inlineTextFromBlock(blocksOf(decodeSyncStep2(ws.sent[2]))?.[0])).toBe('seeded');
     // Seeding writes nothing to the log, so a session that only opened the document never materializes.
     expect(storage.appendUpdate).not.toHaveBeenCalled();
   });

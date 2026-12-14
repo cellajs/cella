@@ -3,6 +3,7 @@
 import * as decoding from 'lib0/decoding';
 import pg from 'pg';
 import { appConfig, type YjsDocRef } from 'shared';
+import { parseBlocks } from 'shared/documents/text-from-block';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket as WsWebSocket } from 'ws';
@@ -82,9 +83,10 @@ function ctx(entityId: string): YjsDocRef {
   return { entityType, entityId, tenantId, organizationId };
 }
 
+/** Block 0's text runs joined untrimmed: an edit's leading space stays in the assertion. */
 function textOf(state: Uint8Array): string {
-  const blocks = JSON.parse(stateToBlocksJson(state)) as { content: { type: string; text?: string }[] }[];
-  return blocks[0].content.map((c) => c.text ?? '').join('');
+  const content = parseBlocks(stateToBlocksJson(state))?.[0].content;
+  return Array.isArray(content) ? content.map(({ text }) => (typeof text === 'string' ? text : '')).join('') : '';
 }
 
 let admin: pg.Client;

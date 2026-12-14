@@ -1,6 +1,5 @@
 // review:unreviewed
 
-import type { ClientErrorStatusCode, ServerErrorStatusCode } from 'hono/utils/http-status';
 import type { ApiError as ApiErrorPayload } from 'sdk';
 
 /** Members every error body may set; any other is an extension member. */
@@ -10,9 +9,10 @@ type ProblemFields = Pick<
 >;
 
 /** An RFC 9457 error body; a client-made error sets only the members it knows. */
-export type ApiErrorInit = Partial<ProblemFields> & {
-  status: ClientErrorStatusCode | ServerErrorStatusCode;
-  [member: string]: ApiErrorPayload[string];
+type ApiErrorInit = Partial<ProblemFields> & {
+  /** 400 to 599. */
+  status: number;
+  [member: string]: unknown;
 };
 
 /** `declare` types the copied members and emits no class fields. */

@@ -1,11 +1,12 @@
 // review:unreviewed
 
-import { type Block, BlockNoteEditor, type PartialBlock } from '@blocknote/core';
+import { type Block, BlockNoteEditor } from '@blocknote/core';
 import { blocksToYXmlFragment, yDocToBlocks } from '@blocknote/core/yjs';
 import { digest } from 'lib0/hash/sha256';
 import * as Y from 'yjs';
 import type { YjsDocKey } from '../../types.ts';
 import { serverBlockNoteSchema } from './blocknote-server-schema.ts';
+import { type DescriptionBlock, parseBlocks } from './text-from-block.ts';
 import { yjsFragmentName } from './yjs-protocol.ts';
 
 const createSeedEditor = () => BlockNoteEditor.create({ schema: serverBlockNoteSchema, _headless: true });
@@ -19,31 +20,30 @@ const editor = () => {
 };
 
 type SeedSchema = ReturnType<typeof createSeedEditor>['schema'];
-export type SeedBlock = PartialBlock<SeedSchema['blockSchema'], SeedSchema['inlineContentSchema'], SeedSchema['styleSchema']>;
 type FullBlock = Block<SeedSchema['blockSchema'], SeedSchema['inlineContentSchema'], SeedSchema['styleSchema']>;
 
-/** Writes blocks into `fragment`. Cast: the converter types full blocks; it fills a partial block's defaults. */
-export const partialBlocksToFragment = (blocksEditor: ReturnType<typeof createSeedEditor>, blocks: SeedBlock[], fragment: Y.XmlFragment) =>
+/** Writes blocks into `fragment`. Cast: the converter types full blocks; it fills defaults and throws for an unknown type. */
+export const partialBlocksToFragment = (blocksEditor: ReturnType<typeof createSeedEditor>, blocks: DescriptionBlock[], fragment: Y.XmlFragment) =>
   blocksToYXmlFragment(blocksEditor, blocks as FullBlock[], fragment);
 
 /** `initialBlockId` is BlockNote's first-block id: a null write onto a document seeded from null changes nothing. */
-const emptyDocument = (): SeedBlock[] => [{ id: 'initialBlockId', type: 'paragraph' }];
+const emptyDocument = (): DescriptionBlock[] => [{ id: 'initialBlockId', type: 'paragraph' }];
 
 /**
  * A description's blocks, one paragraph for none: two first writes onto an empty fragment create two block groups.
  * @throws Error when the description is not a JSON array.
  */
-export function parseDescription(description: string | null): SeedBlock[] {
+export function parseDescription(description: string | null): DescriptionBlock[] {
   if (!description) return emptyDocument();
-  const blocks: unknown = JSON.parse(description);
-  if (!Array.isArray(blocks)) throw new Error('A description is a JSON array of blocks');
+  const blocks = parseBlocks(description);
+  if (!blocks) throw new Error('A description is a JSON array of blocks');
   return blocks.length === 0 ? emptyDocument() : blocks;
 }
 
 /** Bump when seeds are built differently: a new value changes every seed and generation. */
 const seedFormat = 'yjs-seed-1';
 
-function encodeSeed(blocks: SeedBlock[], clientID: number): Uint8Array {
+function encodeSeed(blocks: DescriptionBlock[], clientID: number): Uint8Array {
   const doc = new Y.Doc();
   doc.clientID = clientID;
   try {

@@ -5,6 +5,7 @@ import * as encoding from 'lib0/encoding';
 import type { YjsDocKey, YjsDocRef } from 'shared';
 import { yjsCloseCodes, yjsMessageTypes, yjsSyncSubtypes } from 'shared/documents/yjs-protocol';
 import { buildYjsSeed } from 'shared/documents/yjs-seed';
+import { parseJson } from 'shared/utils/parse-json';
 import * as Y from 'yjs';
 import { z } from 'zod';
 import { maxLength } from '#/db/utils/constraints';
@@ -117,11 +118,7 @@ const presenceStateSchema = z.union([
 
 function isRelayablePresence(state: string): boolean {
   if (Buffer.byteLength(state) > awareness.maxStateBytes) return false;
-  try {
-    return presenceStateSchema.safeParse(JSON.parse(state)).success;
-  } catch {
-    return false;
-  }
+  return presenceStateSchema.safeParse(parseJson(state)).success;
 }
 
 function encodeAwarenessMessage(entries: AwarenessEntry[]): Uint8Array {
