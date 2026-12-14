@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ResolverOptions } from 'react-hook-form';
 import { describe, expect, it } from 'vitest';

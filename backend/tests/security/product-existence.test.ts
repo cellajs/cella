@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { batchCreateAttachments } from 'sdk';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';

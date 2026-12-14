@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { onBackendModuleRegister } from '#/lib/module';
 import type { Audience } from '#/modules/entities/stream/audiences';

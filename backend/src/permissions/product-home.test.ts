@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type ChannelEntityType, type EntityHierarchy, hierarchy, type ProductEntityType } from 'shared';
 import { makeDeepHierarchy } from 'shared/testing/deep-fixture';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig, type ChannelEntityType, type ProductEntityType } from 'shared';
 import { blocksToMarkdown, escapeMarkdownText } from 'shared/bundle/blocks-to-markdown';

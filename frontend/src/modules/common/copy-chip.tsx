@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { CopyIcon } from 'lucide-react';
 import type { MouseEvent } from 'react';

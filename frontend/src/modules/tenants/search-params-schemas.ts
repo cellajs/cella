@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { zListTenantsQuery } from 'sdk/zod.gen';
 import { tenantKindValues } from 'shared';

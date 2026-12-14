@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ReactNode } from 'react';
 import { NavSheetDivider } from '~/modules/navigation/nav-sheet-divider';

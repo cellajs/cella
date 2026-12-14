@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { ChevronLeftIcon, LoaderCircleIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';

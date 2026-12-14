@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { LayoutGridIcon, Rows4Icon } from 'lucide-react';
 import { ViewToggle, type ViewToggleMode } from '~/modules/common/view-toggle';

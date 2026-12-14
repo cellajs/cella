@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** The first line of a squashed history's baseline, naming the newest folder of the history it replaces. */
 export const baselineLine = (squashed: string) =>

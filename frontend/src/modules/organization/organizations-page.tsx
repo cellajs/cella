@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getMenuSection } from '~/lib/entity-modules';
 import { CenteredPage } from '~/modules/common/page/centered-page';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 declare const kind: unique symbol;
 

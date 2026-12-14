@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ArrayDelta } from 'shared/sync/array-delta';
 

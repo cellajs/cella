@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ChannelEntityType, EntityActionType } from 'shared';
 import { checkAccess, rowToCheck } from 'shared';

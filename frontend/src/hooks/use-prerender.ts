@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 4dfb69a3)
+// review:reviewed by:flipvanhaaren (2026-12-12, 4dfb69a3)
 
 import { type CSSProperties, useEffect, useRef } from 'react';
 import { create } from 'zustand';

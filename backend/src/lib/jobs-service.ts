@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import '#/lib/tracing';
 import { sleep } from 'shared/utils/sleep';

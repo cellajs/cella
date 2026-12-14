@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type * as React from 'react';
 import { useAutoResize } from '~/hooks/use-auto-resize';

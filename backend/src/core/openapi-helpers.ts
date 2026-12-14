@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { toSnakeCase } from 'drizzle-orm/casing';
 import type { SchemaKind } from '#/core/openapi-tag-registry';

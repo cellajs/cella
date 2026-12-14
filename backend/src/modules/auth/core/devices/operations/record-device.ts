@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { baseDb } from '#/db/db';
 import { upsertDevice } from '#/modules/auth/core/devices/devices-queries';

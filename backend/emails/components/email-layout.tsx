@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 4fa5cc4a)
+// review:reviewed by:flipvanhaaren (2026-12-13, 4fa5cc4a)
 
 import { appConfig } from 'shared';
 import type { EmailFrame } from '../frame';

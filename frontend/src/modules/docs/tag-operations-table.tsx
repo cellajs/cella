@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { GenOperationSummary } from 'sdk/docs-types';
 import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';

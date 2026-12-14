@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { faker } from '@faker-js/faker';
 import { chunks } from 'shared/utils/chunks';

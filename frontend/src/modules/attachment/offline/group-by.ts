@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 export function groupBy<T>(items: T[], keyOf: (item: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>();

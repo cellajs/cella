@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, c07c8435)
+// review:reviewed by:flipvanhaaren (2026-12-12, c07c8435)
 
 import { defineConfig, type RolldownOptions } from 'rolldown';
 import { keepOnDisk } from '../shared/src/service/keep-on-disk.ts';

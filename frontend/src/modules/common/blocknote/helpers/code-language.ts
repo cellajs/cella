@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { codeBlockConfig } from 'shared/documents/blocknote-schema-configs';
 import { codeLanguages } from 'shared/file-kind';

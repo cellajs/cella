@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { zListOrganizationsQuery } from 'sdk/zod.gen';
 import { listSearchDefaults, listSearchSchema } from '~/modules/common/search-params-schemas';

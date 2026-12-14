@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { boundHostIdOf, type ChannelEntityType, checkAccessPerRow, type EntityActionType, type ProductEntityType, rowToCheck } from 'shared';
 import type { ActorContext } from '#/core/context';

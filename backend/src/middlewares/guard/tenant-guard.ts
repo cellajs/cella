@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Actor, DbContext } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';

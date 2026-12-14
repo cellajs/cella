@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { gunzipSync, zstdDecompressSync } from 'node:zlib';
 import { Hono } from 'hono';

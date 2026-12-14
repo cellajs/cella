@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { InsertNotificationModel } from '#/modules/notification/notification-db';
 import type { NotificationsSeeded } from './55-notifications.seed';

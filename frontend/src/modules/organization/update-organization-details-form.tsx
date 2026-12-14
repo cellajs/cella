@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { TrashIcon } from 'lucide-react';
 import { type MouseEvent, Suspense, useRef, useState } from 'react';

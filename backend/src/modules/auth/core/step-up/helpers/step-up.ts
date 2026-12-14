@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { isAuthMethodEnabled } from 'shared';
 import type { StepUpProof } from '#/modules/auth/core/auth-methods';

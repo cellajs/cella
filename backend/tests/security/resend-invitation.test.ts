@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { and, eq, sql } from 'drizzle-orm';
 import { inviteMembers, openLinkToken, resendInvitation, resendInvitationWithToken } from 'sdk';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { SSEStreamingApi } from 'hono/streaming';
 import { cdcAwayPing } from 'shared/sync/stream-ping';

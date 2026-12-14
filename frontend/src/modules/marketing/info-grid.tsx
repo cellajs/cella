@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';

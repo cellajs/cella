@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** A one-line subject of at most `max` characters, ending in `…` when cut. */
 export function sanitizeEmailSubject(value: string, max = 150): string {

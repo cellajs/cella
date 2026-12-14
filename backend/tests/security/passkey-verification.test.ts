@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { nanoid } from 'nanoid';
 import { afterEach, describe, expect, it } from 'vitest';

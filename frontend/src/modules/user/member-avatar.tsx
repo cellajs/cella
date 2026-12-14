@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { UserMinimalBase } from 'sdk';
 import { EntityAvatar } from '~/modules/common/entity-avatar';

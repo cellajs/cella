@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { context, ValueType } from '@opentelemetry/api';
 import { suppressTracing } from '@opentelemetry/core';

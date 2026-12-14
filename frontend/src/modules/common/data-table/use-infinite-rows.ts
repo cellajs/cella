@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type InfiniteData, keepPreviousData, type QueryKey, type UseInfiniteQueryOptions, useInfiniteQuery } from '@tanstack/react-query';
 import { listRows } from '~/query/lists/list-data';

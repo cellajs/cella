@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { SSEStreamingApi } from 'hono/streaming';
 import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';

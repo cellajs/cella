@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { EntityType } from 'shared';
 import { createEntityKeys } from '~/query/lists/create-query-keys';

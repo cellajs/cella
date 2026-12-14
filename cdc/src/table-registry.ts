@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getColumns, getTableName } from 'drizzle-orm';
 import { isChannel, isProduct, typedEntries } from 'shared';

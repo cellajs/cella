@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { TKey } from '~/lib/i18n-locales';
 import { DeleteForm } from '~/modules/common/delete-form';

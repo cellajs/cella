@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { StreamSignal } from 'sdk';
 import { type EntityType, hierarchy } from 'shared';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { RefObject } from 'react';
 import { attachmentIdOf } from 'shared/documents/text-from-block';

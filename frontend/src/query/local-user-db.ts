@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { DehydratedState } from '@tanstack/react-query';
 import { Dexie, type EntityTable } from 'dexie';

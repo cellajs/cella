@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import process from 'node:process';
 import { awaitBooksAnswer, requestBooks } from '#/modules/entities/sync-requests';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createExtension, getBlockInfoFromSelection } from '@blocknote/core';
 import { insertOrUpdateBlockForSlashMenu } from '@blocknote/core/extensions';

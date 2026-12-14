@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { context, propagation, trace } from '@opentelemetry/api';
 import type { ReadableSpan } from '@opentelemetry/sdk-trace';

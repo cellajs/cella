@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { TextAlignStartIcon } from 'lucide-react';
 import { useId } from 'react';

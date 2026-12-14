@@ -1,4 +1,4 @@
-<!-- review:flipvanhaaren status:reviewed (2026-12-12, 01aa7b75) -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-12, 01aa7b75) -->
 # sdk
 
 Auto-generated TypeScript SDK for the backend API.

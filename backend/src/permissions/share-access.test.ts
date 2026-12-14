@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig, checkAccess, type ProductEntityType, rowToCheck, visitorViews } from 'shared';
 import { generateId } from 'shared/utils/entity-id';

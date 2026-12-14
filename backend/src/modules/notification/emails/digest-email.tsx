@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { EmailGreeting, EmailLayout, EmailText, SafeHtml } from '../../../../emails/components';
 import { i18n, plainText } from '../../../../emails/i18n';

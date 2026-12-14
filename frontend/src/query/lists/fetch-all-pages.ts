@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { pageSizeCap } from 'shared/sync/sync-pace';
 import type { ListPage } from '~/query/types';

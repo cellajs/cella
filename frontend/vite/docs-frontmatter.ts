@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, c9ea4483)
+// review:reviewed by:flipvanhaaren (2026-12-14, c9ea4483)
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -149,7 +149,7 @@ function parseFrontmatter(source: string): unknown {
 
 /** A review line in Markdown or MDX comments once the commit hook stamped it; an unstamped line records no review yet. */
 const STAMPED_REVIEW_LINE =
-  /^(?:<!--|\{\/\*) review:(?<reviewers>[\w-]+(?:,[\w-]+)*) status:(?<status>partly|reviewed) \((?<date>\d{4}-\d{2}-\d{2}), [0-9a-f]{8}\) (?:-->|\*\/\})$/;
+  /^(?:<!--|\{\/\*) review:(?<status>partly|reviewed) by:(?<reviewers>[\w-]+(?:,[\w-]+)*) \((?<date>\d{4}-\d{2}-\d{2}), [0-9a-f]{8}\) (?:-->|\*\/\})$/;
 
 /** The stamped review of one file, whose review line is its first line or the line under its front matter. */
 function stampedReview(source: string) {

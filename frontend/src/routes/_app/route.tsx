@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, 34a787bd)
+// review:reviewed by:flipvanhaaren (2026-12-14, 34a787bd)
 
 import { createFileRoute } from '@tanstack/react-router';
 import { AppLayout } from '~/modules/common/app/app-layout';

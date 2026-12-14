@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ChannelEntityType } from 'shared';
 import type { ChannelTable } from '#/db/utils/channel-relation-columns';

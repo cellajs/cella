@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PencilIcon, TrashIcon } from 'lucide-react';

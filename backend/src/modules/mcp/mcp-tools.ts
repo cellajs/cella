@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type OpenAPIHono, type RouteConfig, z } from '@hono/zod-openapi';
 import { type AccessScope, type AccessScopedEntityType, accessScopes, type ConfigSwitch, type EntityActionType } from 'shared';

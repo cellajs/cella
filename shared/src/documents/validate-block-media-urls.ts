@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { isRecord } from '../utils/as-record.ts';
 import { type MediaRefContext, parseMediaRef } from './media-ref.ts';

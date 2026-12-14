@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** Default gap between items when no neighbor exists. */
 export const orderGap = 10;

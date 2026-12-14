@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { KeyObject } from 'node:crypto';
 import { yjsTokenTtlMs } from 'shared/documents/yjs-protocol';

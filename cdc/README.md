@@ -1,4 +1,4 @@
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 # CDC
 
 This document covers the pipeline, failures and rebuilds of CDC, the service that reads committed Postgres changes through [logical replication](https://www.postgresql.org/docs/current/logical-replication.html) and turns them into what the sync engine serves.

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { CatchUpMyStreamData } from 'sdk';
 import type { ProductEntityType } from 'shared';

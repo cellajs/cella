@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Suspense } from 'react';
 import { appConfig, isChannel } from 'shared';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { create } from 'zustand';
 import type { AuthStep } from '~/modules/auth/types';

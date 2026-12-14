@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Attachment } from 'sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';

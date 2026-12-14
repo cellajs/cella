@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Executor } from '../lib/db';

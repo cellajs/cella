@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import i18n, { type ParseKeys } from 'i18next';
 import { localeFilesOf, toRuntimeNamespaces } from 'shared/locale-namespaces';

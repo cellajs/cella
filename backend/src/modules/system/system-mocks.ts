@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 export const mockInviteUsersResponse = () => ({ results: [], refusedIds: [], invitationCount: 2 });
 

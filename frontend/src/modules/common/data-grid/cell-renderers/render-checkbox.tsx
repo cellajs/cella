@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useRef } from 'react';
 import { Checkbox } from '~/modules/ui/checkbox';

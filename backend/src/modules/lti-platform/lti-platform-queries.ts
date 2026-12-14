@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { and, asc, eq, getColumns, gt, inArray, isNotNull, sql } from 'drizzle-orm';
 import { type Access, type AccessScope, type ChannelEntityType, hierarchy } from 'shared';

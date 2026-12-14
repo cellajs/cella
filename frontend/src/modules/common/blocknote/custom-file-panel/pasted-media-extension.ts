@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { blockToNode, createExtension, type ExtensionOptions, nodeToBlock } from '@blocknote/core';
 import { Fragment, type Node, Slice } from 'prosemirror-model';

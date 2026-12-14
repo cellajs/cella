@@ -2,7 +2,7 @@
 name: cella-upgrade
 description: Drive a pnpm cella upgrade or analyze for an app forked from the cella template. Covers conflict triage (pinned, both-added tests, fork markers), alignment bookkeeping, silent auto-merge damage checks, and the drift decision matrix that keeps fork friction shrinking instead of growing.
 ---
-<!-- review:flipvanhaaren status:reviewed (2026-12-12, ec03e413) -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-12, ec03e413) -->
 
 # Cella upgrade for a forked app
 
@@ -40,9 +40,9 @@ advances one stage (steps 6 and 7).
    install the newer one first: a CLI before 0.3 has no such stop and merges with the old rules.
 2. The merge uses `cella/cella.config.ts` as it stands, and that file never merges. Before the first
    run, read `git diff <last upgrade commit>..cella-upstream/main -- cella/cella.config.ts` (the commit is
-   `upstream.commit` in `cella/cella.manifest.json`) and copy the `ignored`, `pinned` and
-   `packageJsonKeys` entries that fit the app, then commit. A path upstream newly ignores arrives
-   as ordinary merged files otherwise.
+   `upstream.commit` in `cella/cella.manifest.json`) and copy the `ignored` and `pinned`
+   entries that fit the app, then commit. A path upstream newly ignores arrives as ordinary merged
+   files otherwise.
 3. Once the first run has merged, read the alignments that arrived (`pnpm cella align`, steps 1 and 2
    of the `align` skill) BEFORE resolving conflicts; conflicts usually belong to one of them.
 4. Skim `git log --oneline <old>..cella-upstream/main`. Upstream commits that ADOPT this app's

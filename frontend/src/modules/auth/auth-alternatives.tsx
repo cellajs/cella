@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { ChevronRightIcon, LoaderCircleIcon } from 'lucide-react';
 import { useId } from 'react';

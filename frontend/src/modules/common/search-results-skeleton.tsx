@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Skeleton } from '~/modules/ui/skeleton';
 

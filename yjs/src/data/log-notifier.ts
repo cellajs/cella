@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { YjsDocKey } from 'shared';
 import { chunks } from 'shared/utils/chunks';

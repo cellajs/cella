@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { CatchUpMyStreamResponse } from 'sdk';
 import { appConfig, type ProductEntityType, syncAwayMarginDays } from 'shared';

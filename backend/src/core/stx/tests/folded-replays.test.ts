@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { foldUpdates, type UpdateOps } from 'shared/sync/fold-updates';
 import { formatHlc } from 'shared/sync/hlc';

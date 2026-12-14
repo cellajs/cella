@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { EntityActionType, RowToCheck } from 'shared';
 import type { StreamSignalType } from 'shared/sync/stream-signal-types';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getRedeemedLink } from 'sdk';
 import { afterEach, describe, it } from 'vitest';

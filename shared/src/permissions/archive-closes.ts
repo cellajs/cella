@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { EntityActionType } from '../../types.ts';
 import { type HierarchyOverrides, resolveHierarchy } from './engine/resolve-hierarchy.ts';

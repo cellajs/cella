@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { TimeSpan } from '#/utils/time-span';
 

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { EmailButton, EmailGreeting, EmailLayout, EmailText } from '../../../../emails/components';
 import type { EmailFrame } from '../../../../emails/frame';

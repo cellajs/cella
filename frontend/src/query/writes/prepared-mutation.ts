@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** Method syntax keeps `UseMutationResult` assignable under strictFunctionTypes, by method-parameter bivariance. */
 interface MutationHandles<TData, TVars, TOptions> {

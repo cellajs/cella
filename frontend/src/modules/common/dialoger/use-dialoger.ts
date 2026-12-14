@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ReactNode, RefObject } from 'react';
 import { create } from 'zustand';

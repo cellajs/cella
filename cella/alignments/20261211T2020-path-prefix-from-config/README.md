@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: tests
 grep: pathPrefix
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # The deploy description states no path prefix
 

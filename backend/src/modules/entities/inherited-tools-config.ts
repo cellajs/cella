@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { inArray, sql } from 'drizzle-orm';
 import { hierarchy as appHierarchy, type ChannelEntityType, type EntityHierarchy, resolveHierarchy, toColumnName } from 'shared';

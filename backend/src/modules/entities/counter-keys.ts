@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** The live rows of a type at or below a channel: `e:c:{type}`. */
 export const entityCountPrefix = 'e:c:';

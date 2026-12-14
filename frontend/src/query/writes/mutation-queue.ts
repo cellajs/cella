@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { MutationFilters, QueryClient, QueryKey } from '@tanstack/react-query';
 import type { ProductEntityType } from 'shared';

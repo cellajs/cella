@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig, type OrganizationFlags, type OrganizationSetupConfig } from 'shared';
 

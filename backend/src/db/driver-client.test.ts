@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, describe, expect, it } from 'vitest';

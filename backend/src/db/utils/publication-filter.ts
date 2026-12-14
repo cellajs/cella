@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { AnyPgTable } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';

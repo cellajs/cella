@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { CdcHealthReport, CdcMessage } from '#/lib/cdc-socket';
 import type { CdcOutboundMessage } from '../lib/api-messages';

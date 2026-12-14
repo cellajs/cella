@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 66708f3e)
+// review:reviewed by:flipvanhaaren (2026-12-12, 66708f3e)
 
 import type { ConfigSwitch } from 'shared';
 import { config } from 'shared/config/config.default';

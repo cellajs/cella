@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 export interface BundleLimits {
   /** File entries in one volume: each is an import step of its packing job. */

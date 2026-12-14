@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, cee0cdca)
+// review:reviewed by:flipvanhaaren (2026-12-12, cee0cdca)
 
 import type { AppServiceConfig } from './types.ts';
 

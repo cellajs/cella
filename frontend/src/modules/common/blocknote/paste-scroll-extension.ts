@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createExtension, type ExtensionOptions } from '@blocknote/core';
 import { Plugin, PluginKey } from 'prosemirror-state';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 // Slots a layout visits at most: spans of hundreds of columns over thousands of rows would take the paste minutes.
 const maxSlots = 1_000_000;

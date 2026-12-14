@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { LucideProps } from 'lucide-react';
 import { cn } from '~/utils/cn';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { UserContext } from '#/core/context';
 import { endMyOtherSessions } from '#/modules/auth/account/operations/revoke-my-sessions';

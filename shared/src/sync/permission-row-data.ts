@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { z } from 'zod';
 import { appConfig } from '../config-builder/app-config.ts';

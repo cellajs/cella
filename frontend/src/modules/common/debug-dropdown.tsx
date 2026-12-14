@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig } from 'shared';
 import { drizzleStudioPort, storybookPort } from 'shared/tool-ports';

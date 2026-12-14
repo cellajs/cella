@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type LinkComponentProps, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { RefreshCwIcon } from 'lucide-react';

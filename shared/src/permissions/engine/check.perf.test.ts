@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig, type ChannelEntityType, type EntityRole, hierarchy } from 'shared';
 import { describe, expect, it } from 'vitest';

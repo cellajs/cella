@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { sql } from 'drizzle-orm';
 import { index, snakeCase, text, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';

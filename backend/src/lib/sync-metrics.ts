@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type Span, trace } from '@opentelemetry/api';
 import type { EntityType } from 'shared';

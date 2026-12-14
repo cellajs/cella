@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, c446c943)
+// review:reviewed by:flipvanhaaren (2026-12-12, c446c943)
 
 import { t } from 'i18next';
 import type { z } from 'zod';

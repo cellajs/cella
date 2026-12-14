@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { LogFn } from 'shared/telemetry/pino';

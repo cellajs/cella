@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type HealthResponse, type HealthStatus, statusRank, worstStatus } from 'shared/health-status';
 import type { TKey } from '~/lib/i18n-locales';

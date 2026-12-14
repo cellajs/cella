@@ -1,4 +1,4 @@
-<!-- review:flipvanhaaren status:reviewed (2026-12-12, c5187f1f) -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-12, c5187f1f) -->
 # Locales
 
 [i18next](https://www.i18next.com/), [react-i18next](https://react.i18next.com/), [i18n Ally](https://github.com/lokalise/i18n-ally/wiki).

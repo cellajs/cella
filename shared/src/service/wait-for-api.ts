@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 26583c6d)
+// review:reviewed by:flipvanhaaren (2026-12-12, 26583c6d)
 
 import { context } from '@opentelemetry/api';
 import { suppressTracing } from '@opentelemetry/core';

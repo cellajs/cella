@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { jsonb } from 'drizzle-orm/pg-core';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';

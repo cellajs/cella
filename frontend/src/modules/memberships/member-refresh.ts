@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { isOwnWrite } from '~/lib/own-writes';
 import { memberQueryKeys } from '~/modules/memberships/query';

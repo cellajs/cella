@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 export { buildStx } from '#/core/stx/build-stx';
 /**

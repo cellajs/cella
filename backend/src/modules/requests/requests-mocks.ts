@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { faker } from '@faker-js/faker';
 import { mockListPage, mockPastIsoDate, mockUuid, withFakerSeed } from '#/mocks';

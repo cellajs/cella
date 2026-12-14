@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { isRecord } from 'shared/utils/as-record';
 import { foldText } from 'shared/utils/text-match';

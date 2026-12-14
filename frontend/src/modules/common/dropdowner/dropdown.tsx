@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLatestRef } from '~/hooks/use-latest-ref';

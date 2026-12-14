@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Link } from '@tanstack/react-router';
 import { ListIcon, TableIcon } from 'lucide-react';

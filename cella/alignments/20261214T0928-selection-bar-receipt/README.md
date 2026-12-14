@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: data-receipt
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # The selection bar shows no receipt
 

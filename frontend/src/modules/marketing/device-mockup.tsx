@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useInView } from '~/hooks/use-in-view';
 import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';

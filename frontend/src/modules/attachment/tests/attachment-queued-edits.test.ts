@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { QueryObserver } from '@tanstack/react-query';
 import type { Attachment } from 'sdk';

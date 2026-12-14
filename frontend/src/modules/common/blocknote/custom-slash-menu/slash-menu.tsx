@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { filterSuggestionItems } from '@blocknote/core/extensions';
 import { type DefaultReactSuggestionItem, getDefaultReactSlashMenuItems, SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/react';

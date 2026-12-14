@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { yjsMessageTypes, yjsRefusals } from 'shared/documents/yjs-protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

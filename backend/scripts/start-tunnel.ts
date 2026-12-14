@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { spawn, spawnSync } from 'node:child_process';
 import pc from 'picocolors';

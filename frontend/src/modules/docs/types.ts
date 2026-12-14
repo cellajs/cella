@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { z } from 'zod';
 import type { operationSearchSchema } from '~/modules/docs/search-params-schemas';

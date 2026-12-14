@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { accessScopes, appConfig } from 'shared';
 import type { ResourceRef } from 'shared/oauth-consent';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ReactNode } from 'react';
 import { type LegalSubject, legalConfig } from '~/modules/legal/legal-config';

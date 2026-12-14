@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { UserMinimalBase } from 'sdk';
 import { CellLabel } from '~/modules/common/data-table/columns';

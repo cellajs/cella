@@ -1,4 +1,4 @@
-<!-- review:flipvanhaaren status:reviewed (2026-12-13, fdf1ceee) -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-13, fdf1ceee) -->
 # Emails
 
 Transactional email templates, authored as React components and rendered to static HTML on the server. There is **no runtime dependency on [jsx-email](https://jsx.email/)**: a small subset of jsx-email v3.2.1 (MIT) is vendored under [renderer/](renderer/) and [components/primitives/](components/primitives/).

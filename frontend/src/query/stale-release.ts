@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { checkForUpdate } from '~/utils/app-update';
 

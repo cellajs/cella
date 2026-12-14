@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { z } from '@hono/zod-openapi';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';

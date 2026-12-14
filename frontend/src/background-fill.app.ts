@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 972bda62)
+// review:reviewed by:flipvanhaaren (2026-12-12, 972bda62)
 
 import type { ChannelEntityType } from 'shared';
 import { attachmentsCanonicalOptions } from '~/modules/attachment/query';

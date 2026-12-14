@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { sql } from 'drizzle-orm';
 import { appConfig, buildPolicyIndex, type ConfigSwitch, hierarchy, isSwitchOn, policyMatrix } from 'shared';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** First letter or digit of a name's first and last word; a single word gives one initial, no name gives none. */
 export const getInitials = (name?: string | null) => {

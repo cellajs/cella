@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { Hono } from 'hono';

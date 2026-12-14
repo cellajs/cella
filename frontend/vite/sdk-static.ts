@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, 549feebe)
+// review:reviewed by:flipvanhaaren (2026-12-14, 549feebe)
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';

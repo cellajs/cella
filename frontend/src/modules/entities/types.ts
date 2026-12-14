@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ChannelBase, UserMinimalBase } from 'sdk';
 import type { ChannelEntityType, EntityRole, ProductEntityType } from 'shared';

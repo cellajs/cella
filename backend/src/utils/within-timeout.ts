@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /**
  * Waits at most `ms` for `pending`, which goes on in the background after a timeout.

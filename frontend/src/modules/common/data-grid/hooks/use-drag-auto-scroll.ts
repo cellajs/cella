@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { autoScrollForElements, autoScrollWindowForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element';
 import { type RefObject, useEffect } from 'react';

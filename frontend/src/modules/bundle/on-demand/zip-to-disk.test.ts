@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { unzipSync } from 'fflate';
 import type { BundleTextEntry } from 'shared/bundle/entries';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createContext, type ReactNode, useContext } from 'react';
 import type { DataType, JsonViewerOpenapi } from '~/modules/common/json-viewer/types';

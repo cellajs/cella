@@ -1,4 +1,4 @@
-<!-- review:flipvanhaaren status:reviewed (2026-12-12, 75ad85ce) -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-12, 75ad85ce) -->
 # Vector classes
 
 One class is one review iteration. The scout verifies every path below at the reviewed commit before anyone attacks, because paths move. "Holds" names files in `backend/tests/security/` unless a path says otherwise. The advisory counts come from the intake of 2026-10-28 (362 advisories over 176 direct dependencies). Paths were last verified on 2026-10-29 at main 99b66bbbd (A5, B1, C1, C3, C4, C5 at ddf0595aa; A6, B4, B5, C7, C8, D1 at c19b4138c; G1, G2, H1, H2 at 7f85b820a). In Files, `backend/src/modules/auth/` is written `auth/` where a bullet starts from it. A `Sheets` line names the OWASP cheat sheets a class owns among those an [intake](./intake.md) has read.

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Query } from '@tanstack/react-query';
 import { type ChannelEntityType, isChannel } from 'shared';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useNavigate } from '@tanstack/react-router';
 import { TrashIcon } from 'lucide-react';

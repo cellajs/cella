@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: usage_days, storageLocation, dataSubjects, processingActivities, vatNumber
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # The privacy page describes monitoring only through a listed monitoring service
 

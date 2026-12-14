@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ShadCNComponents } from '@blocknote/shadcn';
 import * as Badge from '~/modules/ui/badge';

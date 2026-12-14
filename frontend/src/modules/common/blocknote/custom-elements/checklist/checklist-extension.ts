@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createExtension, createStore, type ExtensionOptions } from '@blocknote/core';
 

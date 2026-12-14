@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getMe } from 'sdk';
 import { endSession } from '~/modules/auth/end-session';

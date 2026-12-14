@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import '#/modules.app'; // composition root: register modules so seed writes fire their mutation handlers
 import { readdirSync } from 'node:fs';

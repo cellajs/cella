@@ -1,5 +1,5 @@
 # check=skip=InvalidDefaultArgInFrom
-# review:flipvanhaaren status:reviewed (2026-12-11, 65ff655c)
+# review:reviewed by:flipvanhaaren (2026-12-11, 65ff655c)
 
 # Each target is a service's `target` in cella/infra/description.yml; `backend` also serves mcp, oauth and jobs.
 # NODE_VERSION is package.json `engines.node`, the version CI tests; `check=skip` on top lets it have no default.

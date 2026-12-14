@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { PgoutputPlugin } from 'pg-logical-replication';
 import { cdcPublicationName } from '../constants';

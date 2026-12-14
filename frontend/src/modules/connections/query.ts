@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { infiniteQueryOptions, queryOptions, useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';

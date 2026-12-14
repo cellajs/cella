@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { index, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
 import type { FederationKey } from 'shared';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { LoaderCircleIcon, TriangleAlertIcon } from 'lucide-react';
 import type { MouseEventHandler, ReactNode } from 'react';

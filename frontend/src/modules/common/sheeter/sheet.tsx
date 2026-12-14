@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type KeyboardEvent, useRef } from 'react';
 import { dialoger } from '~/modules/common/dialoger/use-dialoger';

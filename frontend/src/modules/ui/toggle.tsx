@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Toggle as TogglePrimitive } from '@base-ui/react/toggle';
 import { cva, type VariantProps } from 'class-variance-authority';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { OrgContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-transaction';

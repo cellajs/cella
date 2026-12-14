@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, ef1c51f7)
+// review:reviewed by:flipvanhaaren (2026-12-13, ef1c51f7)
 
 import type { RequestDetails } from '#/lib/request-details';
 import type { ChatText } from './chat-text';

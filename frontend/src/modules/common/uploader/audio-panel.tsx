@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { MicIcon, SquareIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { TFunction } from 'i18next';
 import { Children, type ReactNode, use } from 'react';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { boolean, index, jsonb, snakeCase, unique, varchar } from 'drizzle-orm/pg-core';
 import { appConfig, type Language, type OrganizationFlags, type OrganizationSetupConfig } from 'shared';

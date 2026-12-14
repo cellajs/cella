@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { FilePanelExtension, FormattingToolbarExtension, SideMenuExtension, SuggestionMenu } from '@blocknote/core/extensions';
 import { useExtension, useExtensionState } from '@blocknote/react';

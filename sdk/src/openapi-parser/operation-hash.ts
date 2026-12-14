@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 6ac1f412)
+// review:reviewed by:flipvanhaaren (2026-12-12, 6ac1f412)
 
 /** Scalar-like operation hash, formatted tag/{tagName}/{METHOD}{path}. */
 export function generateOperationHash(method: string, path: string, tags: string[]): string {

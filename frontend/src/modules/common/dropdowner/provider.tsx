@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { DropdownerDrawer } from '~/modules/common/dropdowner/drawer';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { formatHlc } from 'shared/sync/hlc';
 

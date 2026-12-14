@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { RowToCheck } from './engine/types.ts';
 

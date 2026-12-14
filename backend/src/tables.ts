@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import { type appConfig, hierarchy, type ProductEntityType, type ResourceType } from 'shared';

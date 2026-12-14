@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 1b38b53b)
+// review:reviewed by:flipvanhaaren (2026-12-12, 1b38b53b)
 
 import type { UserConfig } from '@hey-api/openapi-ts';
 import { defineConfig } from '@hey-api/openapi-ts';

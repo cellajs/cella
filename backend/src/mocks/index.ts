@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 export { withFakerSeed } from '#/mocks/faker-seed';
 export { mockBatchResponse } from '#/mocks/mock-batch-response';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';

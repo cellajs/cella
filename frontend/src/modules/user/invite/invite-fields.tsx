@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { PlusIcon } from 'lucide-react';
 import { type ClipboardEvent, useRef } from 'react';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { index, jsonb, primaryKey, snakeCase, varchar } from 'drizzle-orm/pg-core';
 import { maxLength } from '#/db/utils/constraints';

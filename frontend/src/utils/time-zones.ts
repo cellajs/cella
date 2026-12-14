@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 262240f3)
+// review:reviewed by:flipvanhaaren (2026-12-12, 262240f3)
 
 import countries from '#json/countries.json';
 import { regionName } from '~/utils/region-name';

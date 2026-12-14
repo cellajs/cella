@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { defaultToggledState } from '@blocknote/core';
 import { findMatchRanges } from 'shared/utils/text-match';

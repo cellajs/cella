@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type ReactNode, Suspense } from 'react';
 import { usePrerenderSection, usePrerenderTrigger } from '~/hooks/use-prerender';

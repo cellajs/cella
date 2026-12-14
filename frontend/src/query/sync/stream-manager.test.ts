@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { CatchUpMyStreamResponse, StreamChange, StreamSignal } from 'sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

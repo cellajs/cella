@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 0ce89e9a)
+// review:reviewed by:flipvanhaaren (2026-12-12, 0ce89e9a)
 
 import { envFlag, parseEnv } from 'shared/utils/parse-env';
 import { z } from 'zod';

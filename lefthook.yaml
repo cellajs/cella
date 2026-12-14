@@ -1,4 +1,4 @@
-# review:flipvanhaaren status:reviewed (2026-12-11, 8f6d1f03)
+# review:reviewed by:flipvanhaaren (2026-12-11, 8f6d1f03)
 ---
 # Colors render as garbled escapes in VS Code's Source Control and Output panels.
 colors: false

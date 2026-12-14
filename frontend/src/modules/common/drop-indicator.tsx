@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/types';
 import { cn } from '~/utils/cn';

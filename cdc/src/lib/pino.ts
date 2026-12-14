@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createServiceLog } from 'shared/telemetry/pino';
 import { serviceIdentity } from 'shared/telemetry/service-identity';

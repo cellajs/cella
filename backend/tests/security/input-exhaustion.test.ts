@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { eq, inArray } from 'drizzle-orm';
 import { nanoid } from 'nanoid';

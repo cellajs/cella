@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { strFromU8, strToU8, unzipSync } from 'fflate';
 import i18n from 'i18next';

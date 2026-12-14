@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { DbContext } from '#/core/context';
 import { deleteInvitationTokens, deleteSystemInvitationTokens } from '#/modules/auth/core';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { bigint, boolean, index, jsonb, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
 import { tenantPolicy } from '#/db/rls-helpers';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { DbContext } from '#/core/context';
 import { type DigestSection, describeDigestRow } from '#/modules/notification/helpers/render-digest-html';

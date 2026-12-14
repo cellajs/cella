@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { and, eq } from 'drizzle-orm';
 import { getMfaChallenge, openLinkToken, sendMagicLink } from 'sdk';

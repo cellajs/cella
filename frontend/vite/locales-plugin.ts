@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, da9fb479)
+// review:reviewed by:flipvanhaaren (2026-12-14, da9fb479)
 
 import { promises as fsp } from 'node:fs';
 import path from 'node:path';

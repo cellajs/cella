@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import '~/modules/common/match-highlight/match-highlight.css';
 import type { ReactNode } from 'react';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { baseDb } from '#/db/db';
 import { deleteUnheldBroughtAlongMemberships, findHoldersOfUnheldBroughtAlongMemberships } from '#/modules/memberships/memberships-queries';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 type RefusalState = { refusedIds: string[]; refusalReasons: Record<string, string[]> };
 

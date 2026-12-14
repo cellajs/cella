@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 0e77786f)
+// review:reviewed by:flipvanhaaren (2026-12-13, 0e77786f)
 
 import { getTableName } from 'drizzle-orm';
 import type { ProductEntityType } from 'shared';

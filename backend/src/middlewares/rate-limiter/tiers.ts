@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ErrorKey } from '#/core/error';
 import { blockSpentBucket, getRateLimiterInstance, refundAttempt, refuseRateLimited, reserveAttempt } from '#/middlewares/rate-limiter/buckets';

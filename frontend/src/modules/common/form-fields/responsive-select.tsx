@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Fragment, type ReactNode, useState } from 'react';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';

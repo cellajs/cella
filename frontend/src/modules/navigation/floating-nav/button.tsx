@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type ReactNode, type Ref, type TouchEvent, useRef } from 'react';
 import type { IconComponent } from '~/modules/common/icons/types';

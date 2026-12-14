@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type TFunction, t } from 'i18next';
 import type { InviteOutcome } from 'sdk';

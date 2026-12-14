@@ -1,4 +1,4 @@
-# review status:unreviewed
+# review:unreviewed
 # yaml-language-server: $schema=../../node_modules/@cellajs/cli/dist/infra-description.schema.json
 # An app keeps its own lines in description.app.yml beside this file; the engine merges them into this one.
 general:
@@ -185,17 +185,15 @@ runtimeSecrets:
   TRANSLOADIT_SECRET: { description: Transloadit auth secret that signs upload assembly params, services: [backend], group: Transloadit uploads }
   SYSTEM_ADMIN_IP_ALLOWLIST: { description: "System admin IP allowlist ('off' to disable, '*' for any IP, or comma-separated IPv4 addresses)", services: [backend, mcp], group: Admin IP allowlist, secret: false }
 
-stores:
-  primary:
-    kind: postgres-managed
-    secretConsumers:
-      runtime: [backend, mcp, oauth, jobs]
-      # Migrations and the nightly retention job run as the table owner.
-      admin: [backend, jobs]
-      cdc: [cdc]
-      # The relay connects as its own login, yjs_role, and holds no other role's password.
-      yjs: [yjs]
-      ca: [backend, yjs, mcp, cdc, oauth, jobs]
+database:
+  secretConsumers:
+    runtime: [backend, mcp, oauth, jobs]
+    # Migrations and the nightly retention job run as the table owner.
+    admin: [backend, jobs]
+    cdc: [cdc]
+    # The relay connects as its own login, yjs_role, and holds no other role's password.
+    yjs: [yjs]
+    ca: [backend, yjs, mcp, cdc, oauth, jobs]
 
 managedKeys:
   ai:

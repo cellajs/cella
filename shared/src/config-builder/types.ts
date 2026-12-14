@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 12d866e6)
+// review:reviewed by:flipvanhaaren (2026-12-12, 12d866e6)
 
 /** Widens the `true` and `false` the default config's `satisfies` keeps, for a mode file to override. */
 export type WidenBooleans<T> = T extends boolean ? boolean : T extends object ? { [K in keyof T]: WidenBooleans<T[K]> } : T;

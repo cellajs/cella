@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { upperFirst } from '~/modules/docs/helpers/upper-first';
 

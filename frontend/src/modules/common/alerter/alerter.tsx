@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ComponentProps, ComponentType } from 'react';
 import { appAlerts } from '~/alerts.app';

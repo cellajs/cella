@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { resourceLimits } from '../constants';
 import type { PendingEntry } from '../types';

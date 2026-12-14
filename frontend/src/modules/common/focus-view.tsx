@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { ExpandIcon, ShrinkIcon } from 'lucide-react';
 import type { ReactNode } from 'react';

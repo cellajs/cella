@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ComponentType } from 'react';
 import type { FieldValues } from 'react-hook-form';

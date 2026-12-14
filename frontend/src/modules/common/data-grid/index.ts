@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import './style/data-grid.css';
 

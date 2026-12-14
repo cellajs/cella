@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 export { apiErrorSchema } from '#/schemas/api-error-schemas';
 export {

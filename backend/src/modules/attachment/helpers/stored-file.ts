@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { hasCloudFile, isLocalStorageKey } from 'shared/storage-key';
 import { AppError } from '#/core/error';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useEffect } from 'react';
 import { getLocalUserDb } from '~/query/local-user-db';

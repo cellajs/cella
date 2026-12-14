@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, ef007792)
+// review:reviewed by:flipvanhaaren (2026-12-12, ef007792)
 
 export const getRandomColor = () => {
   const letters = '0123456789ABCDEF';

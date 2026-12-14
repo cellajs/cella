@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, dd9693a7)
+// review:reviewed by:flipvanhaaren (2026-12-12, dd9693a7)
 
 import type { GenSchema } from '../docs-types.ts';
 import type { OpenApiSchema, OpenApiSpec } from './types.ts';

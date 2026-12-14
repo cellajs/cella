@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 // biome-ignore lint/style/noRestrictedImports: imperative call from Zustand action, batched seen-flush not eligible for a React Query hook.
 import { markSeen } from 'sdk';

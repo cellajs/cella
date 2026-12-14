@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { activityBus, getEventRow } from '#/lib/activity-bus';
 import { dropCachedSessions } from '#/middlewares/guard/session-cache';

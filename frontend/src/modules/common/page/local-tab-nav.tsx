@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useRef } from 'react';
 import type { AvatarEntity } from '~/modules/common/entity-avatar';

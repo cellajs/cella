@@ -1,4 +1,4 @@
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 # Morph animation
 
 A generative take on the mark: one WebGL2 fragment shader draws a "liquid pixel" cell

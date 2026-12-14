@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createDemo } from 'sdk';
 import { appConfig } from 'shared';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { hashKey, type MutationFunctionContext } from '@tanstack/react-query';
 import { exceedsDeltaBound, foldUpdates } from 'shared/sync/fold-updates';

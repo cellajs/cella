@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { BanIcon, CircleAlertIcon, MailIcon, RotateCcwIcon, XIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';

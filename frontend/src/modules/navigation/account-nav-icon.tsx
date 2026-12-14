@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import type { IconComponent } from '~/modules/common/icons/types';

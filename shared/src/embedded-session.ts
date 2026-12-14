@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** Holds the embedded session's token; even empty, the header makes the API read the embedded session and no other. */
 export const embeddedSessionHeader = 'X-Embedded-Session';

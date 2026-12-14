@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { XIcon } from 'lucide-react';
 import type { ComponentProps, MouseEvent, ReactNode } from 'react';

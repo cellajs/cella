@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type DescriptionBlock, inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import type { TitleLevel } from '~/modules/common/blocknote/types';

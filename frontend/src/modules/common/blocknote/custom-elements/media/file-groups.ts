@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { textFormatOf } from '~/modules/common/blocknote/helpers/text-file';
 

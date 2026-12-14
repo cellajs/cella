@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 4ab7c68d)
+// review:reviewed by:flipvanhaaren (2026-12-13, 4ab7c68d)
 
 import type { JSX } from 'react';
 

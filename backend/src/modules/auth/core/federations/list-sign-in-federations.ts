@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig, type FederationKey, isAuthMethodEnabled } from 'shared';
 import { baseDb } from '#/db/db';

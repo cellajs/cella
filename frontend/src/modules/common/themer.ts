@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useLayoutEffect } from 'react';
 import { appConfig, type Theme } from 'shared';

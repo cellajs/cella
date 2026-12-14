@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** Per documented status, an error type and the `title`, `detail` and extra members `AppError` gives that type. */
 const errorTexts = {

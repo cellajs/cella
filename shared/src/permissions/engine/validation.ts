@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { EntityHierarchy } from '../../config-builder/entity-hierarchy.ts';
 import type { Binding, RowToCheck } from './types.ts';

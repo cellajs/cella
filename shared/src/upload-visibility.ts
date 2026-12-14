@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { uploadTemplates } from '../config/transloadit-config.ts';
 import type { UploadTemplateId } from '../types.ts';

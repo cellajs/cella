@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Attachment } from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';

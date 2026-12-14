@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 615e6c45)
+// review:reviewed by:flipvanhaaren (2026-12-13, 615e6c45)
 
 import type { requestKinds } from '#/modules/requests/requests-db';
 import { EmailLayout, EmailParagraph } from '../components';

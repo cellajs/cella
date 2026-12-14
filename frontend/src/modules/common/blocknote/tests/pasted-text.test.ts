@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';

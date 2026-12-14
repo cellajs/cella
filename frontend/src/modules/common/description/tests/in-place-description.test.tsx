@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 // @vitest-environment jsdom
 import { act, type RefObject, startTransition, useEffect, useImperativeHandle } from 'react';

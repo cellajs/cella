@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig, hierarchy } from 'shared';
 import { isUuid } from 'shared/utils/entity-id';

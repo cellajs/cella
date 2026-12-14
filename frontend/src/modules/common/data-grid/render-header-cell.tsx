@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from 'lucide-react';
 import { cn } from '~/utils/cn';

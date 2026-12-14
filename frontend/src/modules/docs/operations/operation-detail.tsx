@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';

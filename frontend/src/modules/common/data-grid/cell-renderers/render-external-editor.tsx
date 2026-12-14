@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type RefObject, useEffect, useRef } from 'react';
 import type { RenderEditCellProps } from '../types';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { sign } from 'node:crypto';
 import { describe, expect, it } from 'vitest';

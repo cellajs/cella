@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ProductEntityType } from 'shared';
 import { backgroundTierMs } from 'shared/sync/sync-pace';

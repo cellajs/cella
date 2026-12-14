@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ActiveModes, CalculatedColumn, Column, ColumnMergeRule, ColumnWidth, GridMode } from '../types';
 

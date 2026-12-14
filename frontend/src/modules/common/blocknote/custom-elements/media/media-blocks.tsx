@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { audioParse, fileParse, imageParse, videoParse } from '@blocknote/core';
 import { FilePanelExtension } from '@blocknote/core/extensions';

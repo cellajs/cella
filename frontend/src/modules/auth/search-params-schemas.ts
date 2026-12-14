@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { safeRedirectPath } from 'shared/utils/safe-redirect-path';
 import { z } from 'zod';

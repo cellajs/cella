@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { ServerCrashIcon } from 'lucide-react';
 import { type Key, type ReactNode, useState } from 'react';

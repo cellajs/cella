@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { zListUsersQuery } from 'sdk/zod.gen';
 import { z } from 'zod';

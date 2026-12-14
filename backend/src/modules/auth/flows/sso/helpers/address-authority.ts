@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Federation } from '#/modules/auth/core/federations/federations';
 import type { ConnectionModel } from '#/modules/connections/connections-db';

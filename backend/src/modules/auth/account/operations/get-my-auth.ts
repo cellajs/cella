@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import type { UserContext } from '#/core/context';

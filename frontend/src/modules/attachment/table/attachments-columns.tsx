@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Link2Icon, TrashIcon, UserIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';

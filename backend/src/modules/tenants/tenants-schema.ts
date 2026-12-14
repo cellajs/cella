@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { z } from '@hono/zod-openapi';
 import { recordFromKeys, tenantKindValues } from 'shared';

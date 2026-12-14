@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { baseDb } from '#/db/db';
 import { rotatedConnectionKeys } from '#/modules/auth/flows/lti/helpers/connection-key';

@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 21efde96)
+// review:reviewed by:flipvanhaaren (2026-12-12, 21efde96)
 
 const hasIdleCallback = typeof requestIdleCallback === 'function';
 

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { MembersTable } from '~/modules/memberships/members-table/members-table';
 import { useRouteOrganization } from '~/modules/organization/use-route-organization';

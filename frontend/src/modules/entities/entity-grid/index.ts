@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 export { BaseEntityGrid } from '~/modules/entities/entity-grid/base-entity-grid';
 export {

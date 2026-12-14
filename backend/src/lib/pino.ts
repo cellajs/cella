@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createLog, createLogger } from 'shared/telemetry/pino';
 import { env } from '#/env';

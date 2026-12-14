@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type DehydratedState, type DehydrateOptions, dehydrate, hydrate, type Query, type QueryClient } from '@tanstack/react-query';
 import { appConfig } from 'shared';

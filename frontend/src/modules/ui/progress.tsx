@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Progress as ProgressPrimitive } from '@base-ui/react/progress';
 import { cn } from '~/utils/cn';

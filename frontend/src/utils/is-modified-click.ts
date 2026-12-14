@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 396fbf9a)
+// review:reviewed by:flipvanhaaren (2026-12-12, 396fbf9a)
 
 import type { MouseEvent } from 'react';
 

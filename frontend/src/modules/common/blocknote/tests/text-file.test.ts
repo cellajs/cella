@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 // @vitest-environment jsdom
 import { fileKindOf, splitFileName, textFileTypeOf } from 'shared/file-kind';

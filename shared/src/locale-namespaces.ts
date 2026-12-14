@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import namespaces from '../locales/namespaces.json' with { type: 'json' };
 

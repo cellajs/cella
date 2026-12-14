@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import process from 'node:process';
 import i18n, { type InitOptions } from 'i18next';

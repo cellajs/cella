@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig, type ChannelEntityType } from 'shared';
 import { AppError } from '#/core/error';

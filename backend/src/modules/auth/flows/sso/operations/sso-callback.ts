@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { AppError } from '#/core/error';
 import { getFederation, isFederationKey } from '#/modules/auth/core/federations/federations';

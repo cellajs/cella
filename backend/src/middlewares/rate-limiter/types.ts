@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { RateLimiterDrizzle, RateLimiterMemory } from 'rate-limiter-flexible';
 import type { RequestContext } from '#/core/context';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { describe, expect, it } from 'vitest';
 import { memberListQuerySchema } from '#/modules/memberships/memberships-schema';

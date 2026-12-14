@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type ChannelEntityType, type EntityRole, hierarchy } from 'shared';
 import type { ToolsConfig } from 'shared/tools-config';

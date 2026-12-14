@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createElement, Fragment, type ReactNode } from 'react';
 import { appConfig } from 'shared';

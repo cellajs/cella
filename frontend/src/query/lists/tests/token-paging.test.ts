@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import '~/query/tests/query-client-env';
 import { InfiniteQueryObserver, infiniteQueryOptions, QueryClient } from '@tanstack/react-query';

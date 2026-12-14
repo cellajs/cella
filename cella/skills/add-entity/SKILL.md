@@ -2,7 +2,7 @@
 name: add-entity
 description: Add a product or channel entity to an app built from cella. Settles kind, name, parent and roles with the user, declares the entity in the hierarchy, copies the reference module, fills every registration point (the typecheck and the config-driven tests name most of them), keeps each edit where a template sync leaves it alone, and proves the result in the running app.
 ---
-<!-- review:flipvanhaaren status:reviewed (2026-12-12, c8061cd2) -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-12, c8061cd2) -->
 
 # Adding an entity
 

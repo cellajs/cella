@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ComponentType, LazyExoticComponent } from 'react';
 import type { TKey } from '~/lib/i18n-locales';

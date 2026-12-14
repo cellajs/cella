@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { CheckIcon } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';

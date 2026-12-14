@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { LogicalReplicationService } from 'pg-logical-replication';
 import { getIsoDate } from '#/utils/iso-date';

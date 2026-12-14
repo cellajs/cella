@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Tabs as TabsPrimitive } from '@base-ui/react/tabs';
 import { cn } from '~/utils/cn';

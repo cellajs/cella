@@ -1,4 +1,4 @@
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 # Jobs
 
 This document covers the jobs service on [pg-boss](https://github.com/timgit/pg-boss): declaring cron jobs, queues and daemons, the job store and operating it.

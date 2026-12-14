@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 00ded73c)
+// review:reviewed by:flipvanhaaren (2026-12-13, 00ded73c)
 
 import { smallTextStyle, textStyle } from '../styles';
 import { SafeHtml } from './safe-html';

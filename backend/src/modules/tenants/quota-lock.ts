@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { sql } from 'drizzle-orm';
 import type { ChannelEntityType, ProductEntityType } from 'shared';

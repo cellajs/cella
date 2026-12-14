@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { describe, expect, it } from 'vitest';
 import { countDescriptionBlocks, deriveDescription, findSummarySource } from './derive-description-core.ts';

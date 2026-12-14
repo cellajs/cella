@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 032d4ee4)
+// review:reviewed by:flipvanhaaren (2026-12-12, 032d4ee4)
 
 import type { ProductEntityType } from '../types.ts';
 import { appConfig } from './config-builder/app-config.ts';

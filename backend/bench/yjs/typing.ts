@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, d65fd7b3)
+// review:reviewed by:flipvanhaaren (2026-12-13, d65fd7b3)
 
 import { performance } from 'node:perf_hooks';
 import process from 'node:process';

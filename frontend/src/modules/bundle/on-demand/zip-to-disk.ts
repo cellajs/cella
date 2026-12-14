@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Zip, ZipDeflate } from 'fflate';
 import { type BundleTextEntry, bundlePathKey, isSafeBundlePath, utf8Length } from 'shared/bundle/entries';

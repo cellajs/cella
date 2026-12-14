@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useSearchParams } from '~/hooks/use-search-params';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';

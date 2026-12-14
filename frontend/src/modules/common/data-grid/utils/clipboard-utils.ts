@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 export function cellValueToText(value: unknown): string {
   if (value == null) return '';

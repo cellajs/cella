@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { YjsDocRef } from 'shared';
 import { docKey, resourceLimits } from '../constants';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { noPageOrganization } from 'shared/page-organization';
 import { myMembershipsQueryOptions } from '~/modules/me/query';

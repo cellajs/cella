@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createXRoutes, errors, json, xRoute } from '#/core/x-routes';
 import { publicGuard } from '#/middlewares/guard';

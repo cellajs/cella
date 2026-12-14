@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type ComponentProps, type CSSProperties, type RefObject, useEffect, useRef, useState } from 'react';
 import { isProgrammaticScroll } from '~/hooks/scroll-spy-store';

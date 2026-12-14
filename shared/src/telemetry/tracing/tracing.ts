@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type Context, ROOT_CONTEXT, TraceFlags, trace } from '@opentelemetry/api';
 

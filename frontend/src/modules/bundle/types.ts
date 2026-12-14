@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Bundle } from 'sdk';
 import type { ChannelEntityType, ProductEntityType } from 'shared';

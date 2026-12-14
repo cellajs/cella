@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { EntityActionType } from '../../types.ts';
 import { appConfig } from '../config-builder/app-config.ts';

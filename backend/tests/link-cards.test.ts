@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { importLinkImage, resolveLinkCard } from 'sdk';
 import { appConfig } from 'shared';

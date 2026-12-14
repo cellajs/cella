@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { hierarchy } from '../../config/config.default.ts';
 import type { ChannelEntityType, EntityIdColumnKey, EntityType } from '../../types.ts';

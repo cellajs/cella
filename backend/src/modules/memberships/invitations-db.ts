@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { index, snakeCase, unique, uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig, roles } from 'shared';

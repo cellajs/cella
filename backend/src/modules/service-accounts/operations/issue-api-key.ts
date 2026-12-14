@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { accessScopes } from 'shared';
 import type { DbContext } from '#/core/context';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { buildPolicyIndex, type EntityHierarchy, type EntityType, hierarchy, type PolicyMatrix, policyMatrix, resolveHierarchy } from 'shared';
 

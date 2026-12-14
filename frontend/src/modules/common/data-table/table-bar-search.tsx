@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useIsFetching } from '@tanstack/react-query';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';

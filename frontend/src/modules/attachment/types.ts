@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Attachment } from 'sdk';
 import type { ChannelEntityType, EntityIdColumns } from 'shared';

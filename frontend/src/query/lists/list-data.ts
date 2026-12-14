@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { QueryKey } from '@tanstack/react-query';
 import { isRecord } from 'shared/utils/as-record';

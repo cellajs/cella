@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { DB } from '#/db/db';
 import type { ResolvedHome } from '#/permissions/product-home';

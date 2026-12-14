@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import i18n from 'i18next';
 import { ChevronRightIcon, CopyIcon } from 'lucide-react';

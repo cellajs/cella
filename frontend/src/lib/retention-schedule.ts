@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { retentionSchedule } from 'virtual:retention-schedule';
 import { appConfig } from 'shared';

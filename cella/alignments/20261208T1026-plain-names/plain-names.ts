@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /**
  * Codemod: the permission code names its functions and types with the words its comments use.

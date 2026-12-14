@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { SendIcon } from 'lucide-react';
 import { type SubmitEvent, useState } from 'react';

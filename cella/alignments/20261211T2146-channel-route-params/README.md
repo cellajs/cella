@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: paramName, getCreatedChannelRoute, getNearestAncestorRoute
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # A channel route fills two fixed params
 

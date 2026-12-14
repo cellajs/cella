@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { defineBackendModule } from '#/lib/module';
 import { connectionHandlers, organizationConnectionHandlers } from '#/modules/connections/connections-handlers';

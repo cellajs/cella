@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, 17d215a5)
+// review:reviewed by:flipvanhaaren (2026-12-14, 17d215a5)
 
 import { createFileRoute } from '@tanstack/react-router';
 import { withSuspense } from '~/modules/common/with-suspense';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { isBoundRow, isUnpublishedDraft } from 'shared';
 import type { RowData } from '../types';

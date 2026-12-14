@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createRoute, z } from '@hono/zod-openapi';
 import type { MiddlewareHandler } from 'hono';

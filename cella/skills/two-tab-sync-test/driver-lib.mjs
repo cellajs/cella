@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, b6ab8207)
+// review:reviewed by:flipvanhaaren (2026-12-12, b6ab8207)
 
 // Exact name: bench rows are numbered, so "… 2" is also the start of "… 20" and "… 201".
 export const exactText = (text) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);

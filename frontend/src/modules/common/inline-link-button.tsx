@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ComponentProps } from 'react';
 import { Button } from '~/modules/ui/button';

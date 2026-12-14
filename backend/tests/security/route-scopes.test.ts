@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getOrganization, linkAttachmentKeys } from 'sdk';
 import { generateId } from 'shared/utils/entity-id';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { formatBytes } from 'shared/utils/format-bytes';
 import { describe, expect, it } from 'vitest';

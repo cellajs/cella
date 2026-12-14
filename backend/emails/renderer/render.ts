@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, c6fa1318)
+// review:reviewed by:flipvanhaaren (2026-12-13, c6fa1318)
 
 import { jsxToString } from './jsx-to-string.js';
 

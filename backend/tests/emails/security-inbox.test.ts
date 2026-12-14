@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { listRequests, listTenants } from 'sdk';
 import { appConfig } from 'shared';

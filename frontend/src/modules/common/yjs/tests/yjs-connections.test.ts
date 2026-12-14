@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 // @vitest-environment jsdom
 import { createDecoder } from 'lib0/decoding';

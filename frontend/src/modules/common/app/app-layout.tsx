@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Outlet, useParams } from '@tanstack/react-router';
 import { Suspense } from 'react';

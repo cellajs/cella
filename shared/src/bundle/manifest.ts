@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 export const bundleManifestFormat = 'bundle-manifest';
 

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useRender } from '@base-ui/react/use-render';
 import { ChevronRightIcon } from 'lucide-react';

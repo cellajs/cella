@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ActorContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Parser } from 'htmlparser2';
 import { linkCardTextMax } from 'shared/documents/validate-block-media-urls';

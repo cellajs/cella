@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getMe, signInWithTotp, signOut } from 'sdk';
 import { afterEach, describe, expect, it } from 'vitest';

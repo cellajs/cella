@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Uppy } from '@uppy/core';
 import { UppyContextProvider, useDropzone, useUppyEvent, useUppyState } from '@uppy/react';

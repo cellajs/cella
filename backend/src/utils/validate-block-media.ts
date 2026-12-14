@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { EntityType } from 'shared';
 import { nestsTooDeep } from 'shared/documents/document-limits';

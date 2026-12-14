@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type AnyColumn, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';

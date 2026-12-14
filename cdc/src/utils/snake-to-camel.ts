@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** `snake_case` to `camelCase`; only an underscore before a lowercase letter goes. */
 export function snakeToCamel(str: string): string {

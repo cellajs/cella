@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 7729459c)
+// review:reviewed by:flipvanhaaren (2026-12-12, 7729459c)
 
 import { definePluginConfig } from '@hey-api/openapi-ts';
 import { handler } from './plugin';

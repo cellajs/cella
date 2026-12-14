@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appUnloggedTables } from '#/db/product-tables.app';
 import type { SideEffectBlock, SideEffectProducer } from '../types';

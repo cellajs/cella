@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** Raw SQL that Drizzle Kit cannot derive from the schema diff, combined with every other block into one migration. */
 export interface SideEffectBlock {

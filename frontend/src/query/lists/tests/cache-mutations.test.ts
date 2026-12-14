@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';

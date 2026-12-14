@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /**
  * Codemod: a class or custom property that left tailwind.css takes the name that replaces it.

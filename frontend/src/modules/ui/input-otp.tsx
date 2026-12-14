@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { OTPField } from '@base-ui/react/otp-field';
 import { MinusIcon } from 'lucide-react';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { afterEach, beforeEach } from 'vitest';
 import { hierarchy } from '../../config/config.default.ts';

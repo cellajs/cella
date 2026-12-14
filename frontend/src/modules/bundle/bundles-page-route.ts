@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ProductPageRoute } from '~/lib/entity-modules';
 import type { QueryOrgContext } from '~/query/types';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { hierarchy as appHierarchy } from '../../../config/hierarchy-config.ts';
 import type { ChannelEntityType, EntityRole } from '../../../types.ts';

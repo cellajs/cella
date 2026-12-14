@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { MailIcon, MessageSquareIcon, SendIcon } from 'lucide-react';
 import { Suspense } from 'react';

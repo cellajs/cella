@@ -1,4 +1,4 @@
-/* review status:unreviewed */
+/* review:unreviewed */
 @reference "../../styling/tailwind.app.css";
 
 /* A build loads this stylesheet before the main one, and the first mention of a layer sets its rank. Without this

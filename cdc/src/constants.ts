@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** The publication CDC reads, built over the tracked tables by the CDC migration. */
 export const cdcPublicationName = 'cdc_pub';

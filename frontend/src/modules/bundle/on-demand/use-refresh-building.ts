@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useQueries } from '@tanstack/react-query';
 import type { Bundle } from 'sdk';

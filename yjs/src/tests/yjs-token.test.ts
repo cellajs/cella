@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createHmac, generateKeyPairSync, sign } from 'node:crypto';
 import { verifyYjsToken, yjsTokenVerifyKey } from 'shared/documents/yjs-token';

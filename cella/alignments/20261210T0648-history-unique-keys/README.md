@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: seen_by, activitiesTable
 generate: true
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # Seen marks and notifications are unique per user, and activities lose two unread indexes
 

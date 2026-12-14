@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { hierarchy, type OrganizationRole, policyMatrix } from 'shared';
 import { configurePolicyMatrix } from 'shared/testing/policies';

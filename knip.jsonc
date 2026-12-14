@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-11, 368cb1ee)
+// review:reviewed by:flipvanhaaren (2026-12-11, 368cb1ee)
 {
   "$schema": "./node_modules/knip/schema.json",
   // `@testSeam`: a test loads the export through `vi.importActual`, which knip cannot resolve.

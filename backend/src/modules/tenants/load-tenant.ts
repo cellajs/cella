@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { findTenantById } from '#/db/prepared';
 import { loadCachedTenant } from '#/middlewares/guard/tenant-cache';

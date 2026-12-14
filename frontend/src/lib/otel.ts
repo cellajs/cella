@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { context, propagation, trace } from '@opentelemetry/api';
 import { CompositePropagator, W3CBaggagePropagator, W3CTraceContextPropagator } from '@opentelemetry/core';

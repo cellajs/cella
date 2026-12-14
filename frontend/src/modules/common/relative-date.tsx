@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useRelativeDate } from '~/hooks/use-relative-date';
 

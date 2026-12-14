@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, d9f7a333)
+// review:reviewed by:flipvanhaaren (2026-12-13, d9f7a333)
 
 import type { BenchPool, BenchSeed } from '@cellajs/cli/bench';
 import { createPgConnection } from '#/db/create-connection';

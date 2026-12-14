@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 // biome-ignore lint/style/noRestrictedImports: colocated mutation for system-level invite called from stepper flow.

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createRequire } from 'node:module';
 import path from 'node:path';

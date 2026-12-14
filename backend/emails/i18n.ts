@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 32aeaf53)
+// review:reviewed by:flipvanhaaren (2026-12-13, 32aeaf53)
 
 import i18next from 'i18next';
 import { appConfig } from 'shared';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { ChevronDownIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';

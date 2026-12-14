@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { nanoid } from 'nanoid';
 import { type Connection, createConnection, deleteConnection, getMe, listConnections, updateConnection } from 'sdk';

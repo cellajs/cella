@@ -1,4 +1,4 @@
-<!-- review:flipvanhaaren status:reviewed (2026-12-14, 5c121dc3) -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-14, 5c121dc3) -->
 
 # Frontend Vite plugins
 

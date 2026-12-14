@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { SyntaxHighlightingExtension } from '@blocknote/core/extensions';
 import { createBundledHighlighter, type DynamicImportLanguageRegistration, getTokenStyleObject } from '@shikijs/core';

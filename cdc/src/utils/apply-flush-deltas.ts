@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getTableName, sql } from 'drizzle-orm';
 import { chunks } from 'shared/utils/chunks';

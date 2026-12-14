@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 

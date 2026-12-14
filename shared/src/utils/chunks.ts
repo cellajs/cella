@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /**
  * Splits items, in order, into runs of `size`, the last run holding the rest; an empty list gives no run.

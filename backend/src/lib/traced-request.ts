@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createContextKey } from '@opentelemetry/api';
 import type { SpanProcessor } from '@opentelemetry/sdk-trace';

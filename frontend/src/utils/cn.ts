@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 30f3a048)
+// review:reviewed by:flipvanhaaren (2026-12-12, 30f3a048)
 
 import { createCn } from 'cnfast';
 

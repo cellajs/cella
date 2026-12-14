@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { HealthComponent } from '#/lib/health-grades';
 

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { RequestContext, UserContext } from '#/core/context';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';

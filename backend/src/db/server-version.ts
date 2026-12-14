@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** The oldest PostgreSQL release that migrations and tests run on, 17.12; `backend/db/Dockerfile` pins the same. */
 const minimumServerVersionNum = 170_012;

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /**
  * The camelCase columns whose old and new values an activity records in `changes`, by table name.

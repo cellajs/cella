@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { DrizzleQueryError } from 'drizzle-orm';
 import { Client, type ClientConfig, DatabaseError, type QueryResultRow } from 'pg';

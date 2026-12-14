@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** RFC 4648 base32 alphabet; authenticator apps read TOTP secrets in it. */
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';

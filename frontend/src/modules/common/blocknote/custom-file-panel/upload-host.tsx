@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { FilePanelExtension } from '@blocknote/core/extensions';
 import { useBlockNoteEditor, useExtension, useExtensionState } from '@blocknote/react';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { _resetHLC, advanceClock, compareHLC, generateServerHLC, isValidHLC, maxClockSkewMs, parseHLC } from '#/core/stx/hlc';

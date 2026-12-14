@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { DeleteItems, type DeleteItemsProps } from '~/modules/common/delete-items';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';

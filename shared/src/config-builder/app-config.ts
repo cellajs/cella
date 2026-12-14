@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 49730b74)
+// review:reviewed by:flipvanhaaren (2026-12-12, 49730b74)
 
 import { brand } from '../../config/brand.gen.ts';
 import { config as defaultConfig } from '../../config/config.default.ts';

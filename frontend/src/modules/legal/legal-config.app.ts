@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { AccessibilityReview, RetentionRecordLabels, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';
 

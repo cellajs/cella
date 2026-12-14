@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-11, 4a3a07ee)
+// review:reviewed by:flipvanhaaren (2026-12-11, 4a3a07ee)
 
 import { defineConfig } from '@cellajs/cli/config';
 
@@ -9,8 +9,6 @@ export default defineConfig({
   upstreamUrl: 'https://github.com/cellajs/cella.git',
   upstreamBranch: 'main',
   // upstreamTrack: 'release',
-  packageJsonKeys: ['dependencies', 'devDependencies', 'scripts', 'overrides', 'exports', 'engines', 'packageManager'],
-  fileLinkMode: 'file',
 
   // Top-down interaction with forks.
   forks: [

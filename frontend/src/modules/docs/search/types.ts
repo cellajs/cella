@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 export type DocsSearchResultType = 'page' | 'heading' | 'text' | 'operation' | 'schema';
 

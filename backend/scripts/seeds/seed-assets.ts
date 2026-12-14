@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import manifest from './seed-assets.json' with { type: 'json' };
 

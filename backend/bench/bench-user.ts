@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 9ed63c6b)
+// review:reviewed by:flipvanhaaren (2026-12-13, 9ed63c6b)
 
 import { authCookieName, sealAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { sessionToken, totalUsers } from './seeds/ids';

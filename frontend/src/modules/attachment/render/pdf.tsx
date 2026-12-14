@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useEffect, useRef, useState } from 'react';
 import { Document, type DocumentProps, Page, pdfjs } from 'react-pdf';

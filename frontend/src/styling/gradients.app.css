@@ -1,4 +1,4 @@
-/* review:flipvanhaaren status:reviewed (2026-12-12, b4897441) */
+/* review:reviewed by:flipvanhaaren (2026-12-12, b4897441) */
 
 /* The gradient lives in a variable so .rich-veil can paint it a second time, above whatever sits on the backdrop. */
 .rich-gradient {

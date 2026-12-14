@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { SpanStatusCode } from '@opentelemetry/api';
 import type { ReadableSpan } from '@opentelemetry/sdk-trace';

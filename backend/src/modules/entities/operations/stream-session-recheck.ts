@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { baseDb } from '#/db/db';
 import { admitUserMemberships, sessionMemberships } from '#/middlewares/guard/admitted-bindings';

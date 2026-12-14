@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 16b1e6d3)
+// review:reviewed by:flipvanhaaren (2026-12-13, 16b1e6d3)
 
 import { performance } from 'node:perf_hooks';
 import { insertSeedRows, type Vu } from '@cellajs/cli/bench';

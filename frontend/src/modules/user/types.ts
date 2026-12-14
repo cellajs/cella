@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ListUsersResponse } from 'sdk';
 import type { z } from 'zod';

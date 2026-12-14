@@ -1,4 +1,4 @@
-/* review:flipvanhaaren status:reviewed (2026-12-12, 4c365948) */
+/* review:reviewed by:flipvanhaaren (2026-12-12, 4c365948) */
 
 /* The app's own stylesheet, and the one main.tsx loads. It imports the template's first, which puts everything below
    after it: a `@theme` key replaces the template's, an `@utility` or `@custom-variant` joins Tailwind's own, and a plain

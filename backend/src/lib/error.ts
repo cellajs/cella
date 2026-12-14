@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ErrorHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';

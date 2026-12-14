@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { StreamSignalType } from 'shared/sync/stream-signal-types';
 import { accessDecisions, type StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';

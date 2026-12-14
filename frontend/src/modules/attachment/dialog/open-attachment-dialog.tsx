@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type ComponentProps, cloneElement, type ReactElement } from 'react';
 import { AttachmentViewer, type CarouselItemData } from '~/modules/attachment/attachment-viewer';

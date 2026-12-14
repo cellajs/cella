@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createEntityHierarchy, createRoleRegistry } from '../src/config-builder/entity-hierarchy.ts';
 

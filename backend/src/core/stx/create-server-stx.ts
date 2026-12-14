@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { uuidv7 } from 'uuidv7';
 import { isArrayDelta } from '#/core/stx/array-delta';

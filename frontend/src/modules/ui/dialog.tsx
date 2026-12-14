@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { XIcon } from 'lucide-react';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { hierarchy, rowToCheck, rowToCheckFrom } from 'shared';
 import { describe, expect, it } from 'vitest';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ProductEntityType } from '../types.ts';
 import { appConfig } from './config-builder/app-config.ts';

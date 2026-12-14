@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 9e8a36e1)
+// review:reviewed by:flipvanhaaren (2026-12-12, 9e8a36e1)
 
 import { defineConfig, type RolldownOptions } from 'rolldown';
 import { appKeepOnDisk } from '../backend/src/bundle-config.app.ts';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getRouteApi, Outlet } from '@tanstack/react-router';
 import { FocusViewContainer } from '~/modules/common/focus-view';

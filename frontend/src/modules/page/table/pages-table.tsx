@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { BirdIcon } from 'lucide-react';
 import { useState } from 'react';

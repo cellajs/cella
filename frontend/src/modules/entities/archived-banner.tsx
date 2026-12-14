@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { ArchiveIcon, ArchiveRestoreIcon } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';

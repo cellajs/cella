@@ -1,4 +1,4 @@
-# review status:unreviewed
+# review:unreviewed
 name: CI
 
 # Deny by default: each job opts in to the scopes it needs.

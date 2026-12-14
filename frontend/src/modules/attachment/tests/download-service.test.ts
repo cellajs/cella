@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import 'fake-indexeddb/auto';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';

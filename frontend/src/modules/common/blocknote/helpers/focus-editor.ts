@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 

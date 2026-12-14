@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { appConfig } from 'shared';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { lookup } from 'node:dns/promises';
 import http from 'node:http';

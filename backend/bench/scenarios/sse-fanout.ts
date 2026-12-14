@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 915795cd)
+// review:reviewed by:flipvanhaaren (2026-12-13, 915795cd)
 
 import { performance } from 'node:perf_hooks';
 import { defineScenario } from '@cellajs/cli/bench';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getColumns, getTableName, type Table } from 'drizzle-orm';
 import {

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { hierarchy, type ProductEntityType } from 'shared';
 import type { PermissionRowData } from 'shared/sync/permission-row-data';

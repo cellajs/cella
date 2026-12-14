@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { GlobeIcon } from 'lucide-react';
 import type { FieldValues } from 'react-hook-form';

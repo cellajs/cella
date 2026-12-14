@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { GeneratePasskeyChallengeData, GeneratePasskeyChallengeResponse, GetRedeemedLinkResponse } from 'sdk';
 

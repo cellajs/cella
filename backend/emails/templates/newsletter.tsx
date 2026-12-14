@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 4c946106)
+// review:reviewed by:flipvanhaaren (2026-12-13, 4c946106)
 
 import { EmailLayout, EmailText, SafeHtml } from '../components';
 import { i18n } from '../i18n';

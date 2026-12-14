@@ -4,7 +4,7 @@ clientCacheBump: false
 generate: true
 grep: tenantRead, withActorRef
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # Product tables get planner statistics, and a nested read runs without a savepoint
 

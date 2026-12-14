@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** The one audited cast of an object to a string-keyed view, for reading columns the hierarchy names at runtime. */
 export const asRecord = (value: object): Record<string, unknown> => value as Record<string, unknown>;

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ComponentType, ReactNode } from 'react';
 import type { JsonPath } from '~/modules/common/json-viewer/utils';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import Gleap from 'gleap';
 import { useEffect } from 'react';

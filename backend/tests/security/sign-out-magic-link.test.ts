@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { confirmMagicLink, getHeldMagicLink, getRedeemedLink, openLinkToken, revokeMySessions, signOut } from 'sdk';
 import { nanoid } from 'shared/utils/nanoid';

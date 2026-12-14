@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { zListAttachmentsQuery } from 'sdk/zod.gen';
 import { z } from 'zod';

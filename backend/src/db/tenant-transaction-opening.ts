@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { escapeLiteral } from 'pg';
 import { activityContextPrefix } from 'shared/sync/replication';

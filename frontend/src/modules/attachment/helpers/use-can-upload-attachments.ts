@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig, isSwitchOn } from 'shared';
 import type { EnrichedChannel } from '~/modules/entities/types';

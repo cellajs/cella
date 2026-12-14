@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 // https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/key/Key_Values
 const nonInputKeys = new Set([

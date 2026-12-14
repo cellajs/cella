@@ -1,4 +1,4 @@
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 # Tests
 
 All backend tests. See [Testing](../../cella/docs/TESTING.md) for modes, placement rules, and the test database.

@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 5dbaf84d)
+// review:reviewed by:flipvanhaaren (2026-12-13, 5dbaf84d)
 
 import { appConfig } from 'shared';
 import { env } from '#/env';

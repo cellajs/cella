@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { YjsDocRef } from 'shared';
 import type { YjsSeed } from 'shared/documents/yjs-seed';

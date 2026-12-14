@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, 363e6275)
+// review:reviewed by:flipvanhaaren (2026-12-14, 363e6275)
 
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 export interface TreeItem {
   id: string;

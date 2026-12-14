@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { createEntityHierarchy, createRoleRegistry } from '../entity-hierarchy.ts';

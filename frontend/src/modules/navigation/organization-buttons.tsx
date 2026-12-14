@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useMatch } from '@tanstack/react-router';
 import { EllipsisIcon } from 'lucide-react';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ProductEntityType } from 'shared';
 import { checkAccess, rowToCheck, type YjsDocRef } from 'shared';

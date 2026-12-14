@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useRef } from 'react';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';

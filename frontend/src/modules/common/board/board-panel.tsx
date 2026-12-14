@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { MouseEvent, ReactNode } from 'react';
 import { hintFadeIn, hintFadeOut } from '~/modules/common/resizable-panels/resizable-panels';

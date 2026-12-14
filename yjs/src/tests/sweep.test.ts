@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { YjsDocRef } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

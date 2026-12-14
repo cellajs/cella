@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { InlineSearchChips } from '~/modules/common/search-chips/inline-search-chips';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import { buildYjsSeed } from 'shared/documents/yjs-seed';

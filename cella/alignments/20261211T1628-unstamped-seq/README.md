@@ -5,7 +5,7 @@ caughtBy: nothing
 generate: true
 grep: afterId, seq === 0, seq = 0, MAX(seq)
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # A row CDC has not stamped holds a seq of its own below 0, and `afterId` goes
 

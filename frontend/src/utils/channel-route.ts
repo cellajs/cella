@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 9a46b0a3)
+// review:reviewed by:flipvanhaaren (2026-12-12, 9a46b0a3)
 
 import type { LinkComponentProps } from '@tanstack/react-router';
 import { type ChannelEntityType, hierarchy } from 'shared';

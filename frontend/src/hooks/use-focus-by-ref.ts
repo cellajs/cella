@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 774c2e3d)
+// review:reviewed by:flipvanhaaren (2026-12-12, 774c2e3d)
 
 import { useEffect, useRef } from 'react';
 import { isTouchInteraction } from '~/utils/input-modality';

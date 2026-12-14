@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createContext, type ReactNode, useContext } from 'react';
 import { findMatchRanges, foldText, parseTerms, type TextFold } from 'shared/utils/text-match';

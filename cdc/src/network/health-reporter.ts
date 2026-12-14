@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { log } from '../lib/pino';
 import { replicationState } from '../lib/replication-state';

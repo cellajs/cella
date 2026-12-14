@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { ApiError } from '~/lib/api';

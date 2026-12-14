@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { GenComponentSchema, GenOperationSummary } from 'sdk/docs-types';
 

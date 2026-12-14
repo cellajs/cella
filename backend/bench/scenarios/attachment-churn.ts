@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 44f37286)
+// review:reviewed by:flipvanhaaren (2026-12-13, 44f37286)
 
 import { defineScenario } from '@cellajs/cli/bench';
 import type { z } from 'zod';
