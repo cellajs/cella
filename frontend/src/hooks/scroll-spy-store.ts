@@ -17,7 +17,8 @@ let hashWriteBlockedUntil = 0;
 let initTime = 0;
 let pendingScrollTarget: string | null = null;
 let scrollSettleTimer = 0;
-let savedSection = ''; // Cleared in a microtask: only an effect re-run restores the section
+let savedSection = ''; // Cleared in a microtask: only an effect re-run on the same page restores the section
+let registeredPath = ''; // The sections' page: `location` already names the next one when they unregister
 // Section of the last programmatic scroll; stays current until a user scroll, even short of the trigger line
 let pinnedSection = '';
 let topWatchTarget: HTMLElement | Window | null = null;
@@ -209,6 +210,8 @@ const rebuild = () => {
 
 export const registerSections = (ids: readonly string[]) => {
   if (!initTime) initTime = Date.now();
+  if (registeredPath !== location.pathname) savedSection = '';
+  registeredPath = location.pathname;
 
   for (const id of ids) {
     if (!sections.has(id)) sections.set(id, 0);
