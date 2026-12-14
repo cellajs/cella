@@ -12,7 +12,7 @@ import {
   policyMatrix,
 } from 'shared';
 import { coursesMatrixFixture, matrixRow, projectsMatrixFixture } from 'shared/testing/app-matrices';
-import { channelReadGrantsOf, getAllDecisions } from 'shared/testing/policies';
+import { channelReadGrantsOf, getDecision } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppError } from '#/core/error';
 import { baseDb, getSeedDb } from '#/db/db';
@@ -125,7 +125,7 @@ describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, polici
     const reads = (row: ChannelRow) => {
       const columns = { id: row.id, publishedAt: row.publishedAt, ...columnsOf(row) };
       const toCheck = matrixRow({ entityType: channelType, id: row.id, createdBy: row.createdBy, channelIds: row.chain, fields: columns });
-      return getAllDecisions(policies, { bindings: memberships, actorId: 'actor' }, toCheck, { visitorViews: {}, hierarchy }).can.read;
+      return getDecision(policies, { bindings: memberships, actorId: 'actor' }, toCheck, { visitorViews: {}, hierarchy }).can.read;
     };
 
     const listed = await seedDb

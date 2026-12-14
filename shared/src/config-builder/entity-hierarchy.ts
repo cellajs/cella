@@ -50,7 +50,15 @@ interface ProductEntry {
 }
 type EntityEntry = UserEntry | ChannelEntry | ProductEntry;
 
-/** Chain calls to declare entities, then call build(). @see README.md */
+/**
+ * Chain calls to declare entities, then call build(). @see README.md
+ * @typeParam TRoles - The role registry `createRoleRegistry` builds.
+ * @typeParam TChannels - The channel types declared so far.
+ * @typeParam TProducts - The product types declared so far.
+ * @typeParam TParentMap - Each type declared so far to its parent channel type, `null` for the organization.
+ * @typeParam TNullableMap - Each product type declared so far to the union of its nullable ancestors.
+ * @typeParam TRoleMap - Each channel type declared so far to the union of its roles.
+ */
 class EntityHierarchyBuilder<
   TRoles extends { all: readonly string[] },
   TChannels extends string = never,
@@ -84,23 +92,23 @@ class EntityHierarchyBuilder<
   }
 
   /** The tenant spine: required exactly once, before any other channel. */
-  organization<const RO extends readonly RoleFromRegistry<TRoles>[]>(options: {
-    roles: RO;
+  organization<const TChannelRoles extends readonly RoleFromRegistry<TRoles>[]>(options: {
+    roles: TChannelRoles;
     /** Roles whose product grants cover the whole organization. */
-    elevated?: readonly RO[number][];
+    elevated?: readonly TChannelRoles[number][];
     /** Lets an organization start as a draft; see {@link channel}. */
-    drafts?: ChannelDrafts<RO[number]>;
+    drafts?: ChannelDrafts<TChannelRoles[number]>;
     /** The role the invite and API key forms preselect; see {@link channel}. */
-    defaultRole?: RO[number];
+    defaultRole?: TChannelRoles[number];
     /** The role of the organization membership that a membership in a channel below brings along: the last of `roles`. */
-    broughtAlongRole?: RO[number];
+    broughtAlongRole?: TChannelRoles[number];
   }): EntityHierarchyBuilder<
     TRoles,
     TChannels | 'organization',
     TProducts,
     TParentMap & { organization: null },
     TNullableMap,
-    TRoleMap & { organization: RO[number] }
+    TRoleMap & { organization: TChannelRoles[number] }
   > {
     this.validateName('organization');
     this.validateRoles('organization', options.roles);
@@ -114,7 +122,7 @@ class EntityHierarchyBuilder<
       TProducts,
       TParentMap & { organization: null },
       TNullableMap,
-      TRoleMap & { organization: RO[number] }
+      TRoleMap & { organization: TChannelRoles[number] }
     >(
       this.roles,
       this.withEntity('organization', {
@@ -130,19 +138,26 @@ class EntityHierarchyBuilder<
   }
 
   /** A channel below the organization. */
-  channel<N extends string, P extends TChannels, const RO extends readonly RoleFromRegistry<TRoles>[]>(
-    name: N,
+  channel<TName extends string, TParent extends TChannels, const TChannelRoles extends readonly RoleFromRegistry<TRoles>[]>(
+    name: TName,
     options: {
-      parent: P;
-      roles: RO;
+      parent: TParent;
+      roles: TChannelRoles;
       /** Roles whose product grants cover the channel's subtree; other roles grant only rows homed at this channel. */
-      elevated?: readonly RO[number][];
+      elevated?: readonly TChannelRoles[number][];
       /** Lets the channel start as a draft; invitations for `prepareRoles` go out at once, the rest when published. */
-      drafts?: ChannelDrafts<RO[number]>;
+      drafts?: ChannelDrafts<TChannelRoles[number]>;
       /** The role a form preselects, by default the least privileged one; the server never reads it. */
-      defaultRole?: RO[number];
+      defaultRole?: TChannelRoles[number];
     },
-  ): EntityHierarchyBuilder<TRoles, TChannels | N, TProducts, TParentMap & { [K in N]: P }, TNullableMap, TRoleMap & { [K in N]: RO[number] }> {
+  ): EntityHierarchyBuilder<
+    TRoles,
+    TChannels | TName,
+    TProducts,
+    TParentMap & { [K in TName]: TParent },
+    TNullableMap,
+    TRoleMap & { [K in TName]: TChannelRoles[number] }
+  > {
     if (name === 'organization') {
       throw new Error('EntityHierarchy: "organization" is the spine, declare it with organization()');
     }
@@ -155,11 +170,11 @@ class EntityHierarchyBuilder<
     this.validateDefaultRole(name, options.roles, options.defaultRole);
     return new EntityHierarchyBuilder<
       TRoles,
-      TChannels | N,
+      TChannels | TName,
       TProducts,
-      TParentMap & { [K in N]: P },
+      TParentMap & { [K in TName]: TParent },
       TNullableMap,
-      TRoleMap & { [K in N]: RO[number] }
+      TRoleMap & { [K in TName]: TChannelRoles[number] }
     >(
       this.roles,
       this.withEntity(name, {
@@ -222,19 +237,26 @@ class EntityHierarchyBuilder<
    * With `drafts`, a row is its author's alone until published, and its table must carry `publishedAt`.
    * @see README.md
    */
-  product<N extends string, P extends TChannels, const NA extends readonly TChannels[] = []>(
-    name: N,
-    options: { parent: P; nullableAncestors?: NA; drafts?: true },
-  ): EntityHierarchyBuilder<TRoles, TChannels, TProducts | N, TParentMap & { [K in N]: P }, TNullableMap & { [K in N]: NA[number] }, TRoleMap> {
+  product<TName extends string, TParent extends TChannels, const TNullableAncestors extends readonly TChannels[] = []>(
+    name: TName,
+    options: { parent: TParent; nullableAncestors?: TNullableAncestors; drafts?: true },
+  ): EntityHierarchyBuilder<
+    TRoles,
+    TChannels,
+    TProducts | TName,
+    TParentMap & { [K in TName]: TParent },
+    TNullableMap & { [K in TName]: TNullableAncestors[number] },
+    TRoleMap
+  > {
     this.validateName(name);
     this.validateParent(name, options.parent, 'product');
     this.validateNullableAncestors(name, options.parent, options.nullableAncestors);
     return new EntityHierarchyBuilder<
       TRoles,
       TChannels,
-      TProducts | N,
-      TParentMap & { [K in N]: P },
-      TNullableMap & { [K in N]: NA[number] },
+      TProducts | TName,
+      TParentMap & { [K in TName]: TParent },
+      TNullableMap & { [K in TName]: TNullableAncestors[number] },
       TRoleMap
     >(
       this.roles,
@@ -314,7 +336,16 @@ class EntityHierarchyBuilder<
   }
 }
 
-/** A built entity hierarchy: its methods are arrow fields to keep `this` when destructured. */
+/**
+ * A built entity hierarchy: its methods are arrow fields to keep `this` when destructured.
+ * The defaults are an injected hierarchy's, which `resolveHierarchy` narrows.
+ * @typeParam TRoles - The role registry `createRoleRegistry` builds.
+ * @typeParam TChannels - The channel types, the organization included.
+ * @typeParam TProducts - The product types.
+ * @typeParam TParentMap - Each channel and product type to its parent channel type, `null` for the organization.
+ * @typeParam TNullableMap - Each product type to the union of the ancestors its rows may leave unset, `never` for none.
+ * @typeParam TRoleMap - Each channel type to the union of its roles.
+ */
 export class EntityHierarchy<
   TRoles extends { all: readonly string[] } = { all: readonly string[] },
   TChannels extends string = string,

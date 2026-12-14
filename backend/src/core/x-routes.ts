@@ -73,16 +73,14 @@ const withScopes = (requirement: SecurityRequirement, scopes: AccessScope[]): Se
       )
     : [requirement];
 
-/** Typed with every shared error status for `ctx.json(body, status)`; the document lists only the answered ones. */
-type XRoute<R extends Draft> = ReturnType<
-  typeof createRoute<
-    R['path'],
-    Omit<R, ExtensionPropId | 'middleware'> & {
-      responses: Omit<typeof sharedErrorResponses, keyof R['responses']>;
-      middleware: [MiddlewareHandler<GuardChainEnv<R['xGuard']>>];
-    }
-  >
->;
+/**
+ * Typed with every shared error status for `ctx.json(body, status)`; the document lists only the answered ones.
+ * It never reads `createRoute`'s return: a route that breaks that constraint fails at its own `.openapi()` call.
+ */
+type XRoute<R extends Draft> = Omit<R, ExtensionPropId | 'middleware'> & {
+  responses: Omit<typeof sharedErrorResponses, keyof R['responses']>;
+  middleware: [MiddlewareHandler<GuardChainEnv<R['xGuard']>>];
+};
 
 /** The env a route's guards leave for its handler: what each guard `provides` is present. */
 type GuardChainEnv<G extends readonly XMiddlewareHandler[]> = GuardEnv<ProvidedBy<G[number]>>;

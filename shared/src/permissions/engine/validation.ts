@@ -27,7 +27,7 @@ export const validateRowToCheck = (row: RowToCheck, index: number | undefined, e
  * Refuses a binding the engine cannot index.
  * @throws Error naming `Binding[index]`
  */
-export const validateBinding = <T extends Binding>(binding: T, index: number): void => {
+export const validateBinding = (binding: Binding, index: number): void => {
   if (!binding.channelType) {
     throw new Error(`[Permission] Binding[${index}] missing channelType`);
   }

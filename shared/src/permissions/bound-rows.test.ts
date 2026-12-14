@@ -5,7 +5,7 @@ import { policyMatrix } from '../../config/permissions-config.ts';
 import type { ProductBinding } from '../config-builder/types.ts';
 import { checksUnderBindings } from '../testing/policies.ts';
 import type { Access } from './check-access.ts';
-import { getAllDecisions } from './engine/check.ts';
+import { getDecision } from './engine/check.ts';
 import type { Binding, RowToCheck } from './engine/types.ts';
 
 // Any admin reads an attachment, only the creator reads a bundle: a bound file reads for the bundle's creator alone.
@@ -46,16 +46,16 @@ describe('a bound row asked about directly', () => {
   it('is refused for every role, and for row data without the host column or with no id in it', () => {
     const options = { productBindings: bindings };
     for (const asked of [author, otherAdmin, plainMember]) {
-      expect(getAllDecisions(policyMatrix, asked, file(), options).can.read).toBe(false);
-      expect(getAllDecisions(policyMatrix, asked, file({}), options).can.read).toBe(false);
-      expect(getAllDecisions(policyMatrix, asked, file({ bundleId: 42 }), options).can.read).toBe(false);
+      expect(getDecision(policyMatrix, asked, file(), options).can.read).toBe(false);
+      expect(getDecision(policyMatrix, asked, file({}), options).can.read).toBe(false);
+      expect(getDecision(policyMatrix, asked, file({ bundleId: 42 }), options).can.read).toBe(false);
     }
   });
 
   it('is not one when it names no host, or when the row is not written yet', () => {
     const options = { productBindings: bindings };
-    expect(getAllDecisions(policyMatrix, author, file({ bundleId: null }), options).can.read).toBe(true);
-    expect(getAllDecisions(policyMatrix, author, { entityType: 'attachment', channelIds }, options).can.create).toBe(true);
+    expect(getDecision(policyMatrix, author, file({ bundleId: null }), options).can.read).toBe(true);
+    expect(getDecision(policyMatrix, author, { entityType: 'attachment', channelIds }, options).can.create).toBe(true);
   });
 });
 

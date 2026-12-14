@@ -3,7 +3,7 @@
 import { appConfig, type ChannelEntityType, type EntityRole, hierarchy } from 'shared';
 import { describe, expect, it } from 'vitest';
 import { configurePolicyMatrix } from '../../testing/policies.ts';
-import { getAllDecisions } from './check.ts';
+import { getDecision } from './check.ts';
 import type { RowToCheck } from './types.ts';
 
 /** The default organization role: apps with other role names run this file unchanged. */
@@ -79,12 +79,12 @@ describe('Permission batch performance', () => {
 
   it('repeated single checks on a stable array reuse the membership index (memoized)', () => {
     const warmTime = measureAverage(() => {
-      for (const row of rows) getAllDecisions(policies, { bindings }, row);
+      for (const row of rows) getDecision(policies, { bindings }, row);
     });
 
     // A fresh array each call misses the index memo, which is keyed by array identity.
     const coldTime = measureAverage(() => {
-      for (const row of rows) getAllDecisions(policies, { bindings: createMemberships(50) }, row);
+      for (const row of rows) getDecision(policies, { bindings: createMemberships(50) }, row);
     });
 
     const speedup = coldTime / warmTime;

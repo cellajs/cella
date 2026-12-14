@@ -13,7 +13,7 @@ import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const { configureDeepPolicies, deepElevatedHierarchy: nested } = await import('shared/testing/deep-fixture');
-  const { getAllDecisions } = await import('shared/testing/policies');
+  const { getDecision } = await import('shared/testing/policies');
   const editors = new Set(['admin', 'staff', 'owner']);
   const policies = configureDeepPolicies(
     ({ entityType, channels }) => {
@@ -35,7 +35,7 @@ vi.mock('shared', async (importOriginal) => {
       channelIds: Object.fromEntries(nested.getOrderedAncestors(entityType).map((ancestor) => [ancestor, entity[idColumns[ancestor]] ?? null])),
     }),
     checkAccess: (access: { bindings: ActorBinding[]; actorId: string }, action: 'read' | 'update', row: RowToCheck) => {
-      const { can, membership } = getAllDecisions(policies, access, row, { hierarchy: nested });
+      const { can, membership } = getDecision(policies, access, row, { hierarchy: nested });
       return { allowed: can[action], membership };
     },
   };

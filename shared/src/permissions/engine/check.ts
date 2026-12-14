@@ -198,14 +198,15 @@ export interface OrganizationBinding extends Binding {
  * A visitor holds no grant: a share opens one row, never a list.
  * @throws Error for a binding `validateBinding` refuses.
  */
-export const readGrantsOf = <T extends OrganizationBinding>(
+export const readGrantsOf = (
   policies: PolicyMatrix,
-  { bindings }: EngineAccess<T>,
+  { bindings }: EngineAccess<OrganizationBinding>,
   entityType: EntityType,
   organizationId: string,
   overrides?: HierarchyOverrides,
 ): Grant[] => {
-  const inOrganization = ({ channelType, channelId, organizationId: id }: T) => (channelType === 'organization' ? channelId : id) === organizationId;
+  const inOrganization = ({ channelType, channelId, organizationId: id }: OrganizationBinding) =>
+    (channelType === 'organization' ? channelId : id) === organizationId;
   return grantsOf(policies, bindings.filter(inOrganization), entityType, overrides).read;
 };
 
@@ -242,40 +243,18 @@ export const readsWholeChannel = (grants: readonly Grant[], idAt: Partial<Record
     return !condition && notIn.length === 0 && !!id && channelIds.has(id);
   });
 
-/** For an array of rows, the `Map` is keyed by row id, or `_idx:<position>` for a row without one. */
-export function getAllDecisions<T extends Binding>(
+/** Decides validated rows for one access, building a type's grants at its first row. */
+const deciderFor = <T extends Binding>(
   policies: PolicyMatrix,
   access: EngineAccess<T>,
-  rows: RowToCheck,
-  options?: PermissionCheckOptions,
-): PermissionDecision<T>;
-export function getAllDecisions<T extends Binding>(
-  policies: PolicyMatrix,
-  access: EngineAccess<T>,
-  rows: RowToCheck[],
-  options?: PermissionCheckOptions,
-): Map<string, PermissionDecision<T>>;
-export function getAllDecisions<T extends Binding>(
-  policies: PolicyMatrix,
-  access: EngineAccess<T>,
-  rows: RowToCheck | RowToCheck[],
-  options?: PermissionCheckOptions,
-): PermissionDecision<T> | Map<string, PermissionDecision<T>> {
-  const list = Array.isArray(rows) ? rows : [rows];
-  const results = new Map<string, PermissionDecision<T>>();
-  // An empty batch decides nothing and validates no binding.
-  if (list.length === 0) return results;
-
-  const resolvedHierarchy = resolveHierarchy(options);
+  resolvedHierarchy: ResolvedHierarchy,
+  visitorViews: VisitorViews | undefined,
+) => {
   const { hierarchy, orderedChannels } = resolvedHierarchy;
-  list.forEach((row, i) => {
-    validateRowToCheck(row, i, hierarchy);
-  });
-
   const index = getBindingIndex(access.bindings);
 
   const perEntityType = new Map<EntityType, { grants: GrantsByAction; channels: ChannelEntityType[] }>();
-  const decideOne = (row: RowToCheck): PermissionDecision<T> => {
+  return (row: RowToCheck): PermissionDecision<T> => {
     let resolved = perEntityType.get(row.entityType);
     if (!resolved) {
       const channels = orderedChannels(row.entityType);
@@ -283,24 +262,54 @@ export function getAllDecisions<T extends Binding>(
       resolved = { grants: grantsFrom(policyIndex, index.byRole.values(), row.entityType, channels, hierarchy), channels };
       perEntityType.set(row.entityType, resolved);
     }
-    return decide(index, resolved.grants, row, resolved.channels, access, resolvedHierarchy, options?.visitorViews);
+    return decide(index, resolved.grants, row, resolved.channels, access, resolvedHierarchy, visitorViews);
   };
+};
 
-  if (!Array.isArray(rows)) return decideOne(rows);
+/** One actor, one row. */
+export const getDecision = <T extends Binding>(
+  policies: PolicyMatrix,
+  access: EngineAccess<T>,
+  row: RowToCheck,
+  options?: PermissionCheckOptions,
+): PermissionDecision<T> => {
+  const resolvedHierarchy = resolveHierarchy(options);
+  validateRowToCheck(row, undefined, resolvedHierarchy.hierarchy);
+  return deciderFor(policies, access, resolvedHierarchy, options?.visitorViews)(row);
+};
 
+/**
+ * One actor, many rows, in one engine pass.
+ * @returns Keyed by row id, or `_idx:<position>` for a row without one.
+ */
+export const getDecisionsPerRow = <T extends Binding>(
+  policies: PolicyMatrix,
+  access: EngineAccess<T>,
+  rows: RowToCheck[],
+  options?: PermissionCheckOptions,
+): Map<string, PermissionDecision<T>> => {
+  const results = new Map<string, PermissionDecision<T>>();
+  // An empty batch decides nothing and validates no binding.
+  if (rows.length === 0) return results;
+
+  const resolvedHierarchy = resolveHierarchy(options);
+  rows.forEach((row, i) => {
+    validateRowToCheck(row, i, resolvedHierarchy.hierarchy);
+  });
+  const decideOne = deciderFor(policies, access, resolvedHierarchy, options?.visitorViews);
   rows.forEach((row, i) => {
     results.set(row.id ?? `_idx:${i}`, decideOne(row));
   });
   return results;
-}
+};
 
 /**
  * Many actors, one row; an access whose bindings fail `validateBinding` is denied everything without failing the rest.
  * @returns One action record per access, in their order.
  */
-export const getDecisionsForAccesses = <T extends Binding>(
+export const getDecisionsForAccesses = (
   policies: PolicyMatrix,
-  accesses: EngineAccess<T>[],
+  accesses: EngineAccess[],
   row: RowToCheck,
   options?: PermissionCheckOptions,
 ): Record<EntityActionType, boolean>[] => {
@@ -312,7 +321,7 @@ export const getDecisionsForAccesses = <T extends Binding>(
   const policyIndex = buildPolicyIndex(policies, row.entityType);
 
   return accesses.map((access) => {
-    let index: BindingIndex<T>;
+    let index: BindingIndex<Binding>;
     try {
       index = getBindingIndex(access.bindings);
     } catch {

@@ -83,13 +83,6 @@ export type TenantKind = (typeof tenantKindValues)[number];
 /** A tenant cap; `0` allows none. */
 export type RestrictionCap = number | 'unlimited';
 
-/** An organization takes no quota: its tenant holds one. */
-type QuotaKeyOf<T extends ConfigStringArrays> =
-  | Exclude<T['entityTypes'][number] & string, 'organization'>
-  | 'serviceAccount'
-  | 'apiKey'
-  | 'ltiConnection';
-
 /** What a tenant kind takes part in; `Q` is the quota keys. */
 export interface TenantKindConfig<Q extends string = string> {
   /** Shown in admin tenant and organization lists that name no kind. */
@@ -328,20 +321,6 @@ export interface MenuStructureItem<C extends string = string, S extends string =
   parentIdField?: string;
 }
 
-/** The string-array config properties, one generic parameter that keeps their literal types. */
-export interface ConfigStringArrays {
-  entityTypes: readonly string[];
-  channelEntityTypes: readonly string[];
-  productEntityTypes: readonly string[];
-  seenTrackedProductTypes: readonly string[];
-  entityActions: readonly string[];
-  resourceTypes: readonly string[];
-  systemRoles: readonly string[];
-  tokenKinds: readonly string[];
-  languageCodes: readonly string[];
-  uploadTemplateIds: readonly string[];
-}
-
 const singletonSlots = ['account.settings', 'account.preferences', 'home.sections', 'user.profile', 'system.tabs'] as const;
 
 export type SingletonSlot = (typeof singletonSlots)[number];
@@ -389,47 +368,47 @@ export interface MatrixConfig {
   systemRoomId: string;
 }
 
-/** The config an app must satisfy; `T` keeps arrays literal for Drizzle's strict enums. */
-export interface RequiredConfig<T extends ConfigStringArrays = ConfigStringArrays> {
-  entityTypes: T['entityTypes'];
-  channelEntityTypes: T['channelEntityTypes'];
-  productEntityTypes: T['productEntityTypes'];
-  seenTrackedProductTypes: T['seenTrackedProductTypes'];
-  entityIdColumnKeys: { readonly [K in T['entityTypes'][number] & string]: `${K}Id` };
-  entityActions: T['entityActions'];
-  resourceTypes: T['resourceTypes'];
-  productEmbeddings: readonly ProductEmbedding<T['productEntityTypes'][number] & string>[];
+/** The config an app must satisfy; its `satisfies` keeps the literal types the config declares. */
+export interface RequiredConfig {
+  entityTypes: readonly string[];
+  channelEntityTypes: readonly string[];
+  productEntityTypes: readonly string[];
+  seenTrackedProductTypes: readonly string[];
+  entityIdColumnKeys: { readonly [entityType: string]: `${string}Id` };
+  entityActions: readonly string[];
+  resourceTypes: readonly string[];
+  productEmbeddings: readonly ProductEmbedding[];
   /** At most one binding per bound type. */
-  productBindings: readonly ProductBinding<T['productEntityTypes'][number] & string>[];
-  menuStructure: readonly MenuStructureItem<T['channelEntityTypes'][number] & string>[];
-  navigation: NavigationConfig<T['channelEntityTypes'][number] & string>;
-  arrangements: Partial<Record<SlotOf<T['channelEntityTypes'][number] & string>, SlotArrangement>>;
-  attachmentUploadTargets: readonly (T['channelEntityTypes'][number] & string)[];
-  memberCountProductTypes: readonly (T['productEntityTypes'][number] & string)[];
+  productBindings: readonly ProductBinding[];
+  menuStructure: readonly MenuStructureItem[];
+  navigation: NavigationConfig;
+  arrangements: Partial<Record<SlotOf<string>, SlotArrangement>>;
+  attachmentUploadTargets: readonly string[];
+  memberCountProductTypes: readonly string[];
   /** Product types the app leaves out: routes naming one in `xEnabledBy` answer 404. */
-  switchedOffProductTypes: readonly (T['productEntityTypes'][number] & string)[];
+  switchedOffProductTypes: readonly string[];
   /** Product types numbered per home channel, with their share link letter: `/{code}/a7`. */
-  numberedProducts: { readonly [K in T['productEntityTypes'][number] & string]?: string };
+  numberedProducts: { readonly [productType: string]: string | undefined };
   defaultRestrictions: {
     /** Hard caps per tenant. */
-    quotas: Record<QuotaKeyOf<T>, RestrictionCap>;
+    quotas: Record<string, RestrictionCap>;
     /** Points per actor, emails per tenant (resends too); `unlimited` points means the global ceiling. */
     rateLimits: { apiPointsPerHour: RestrictionCap; invitationEmailsPerDay: RestrictionCap };
     /** Members may consent to an unregistered OAuth client by its Client ID Metadata Document. */
     allowUnregisteredClients: boolean;
   };
   selfServiceTenantsPerUser: number;
-  tenantKinds: Record<TenantKind, TenantKindConfig<QuotaKeyOf<T>>>;
+  tenantKinds: Record<TenantKind, TenantKindConfig>;
   demo: DemoConfig;
   retention: RetentionConfig;
 
-  systemRoles: T['systemRoles'];
+  systemRoles: readonly string[];
 
-  tokenKinds: T['tokenKinds'];
+  tokenKinds: readonly string[];
 
-  languageCodes: T['languageCodes'];
+  languageCodes: readonly string[];
 
-  uploadTemplateIds: T['uploadTemplateIds'];
+  uploadTemplateIds: readonly string[];
 
   name: string;
   slug: string;

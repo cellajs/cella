@@ -27,10 +27,10 @@ type MembershipModuleColumns = Partial<
   Omit<InsertMembershipModel, 'id' | 'tenantId' | 'channelType' | 'channelId' | 'userId' | 'role' | EntityIdColumnKey<EntityType>>
 >;
 
-interface MembershipToInsert<T> {
+interface MembershipToInsert {
   userId: string;
   role: MembershipModel['role'];
-  entity: T;
+  entity: MembershipChannel;
   createdBy: ActorId;
   extraFields?: MembershipModuleColumns;
   /** A federation's membership, which no inviter's rank checks: the organization role it brings along is capped. */
@@ -60,10 +60,7 @@ const requireMenuParentMembership = (
  * A caller that locks other users' memberships first locks these in the same statement.
  * @throws AppError 403 `parent_membership_required` from `requireMenuParentMembership`.
  */
-export const insertMemberships = async <T extends MembershipChannel>(
-  ctx: DbContext,
-  { items }: { items: MembershipToInsert<T>[] },
-): Promise<MembershipBase[]> => {
+export const insertMemberships = async (ctx: DbContext, { items }: { items: MembershipToInsert[] }): Promise<MembershipBase[]> => {
   if (!items.length) return [];
 
   for (const [organizationId, inOrganization] of Map.groupBy(items, ({ entity }) => channelIdColumnsOf(entity).organizationId)) {

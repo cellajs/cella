@@ -86,25 +86,34 @@ export type OrganizationRole = ChannelRoleOf<'organization'>;
 /** `EntityIdColumnKey<'organization'>` gives `'organizationId'`. */
 export type EntityIdColumnKey<T extends EntityType> = (typeof appConfig.entityIdColumnKeys)[T];
 
-/** Id-column keys of entity types `TS`, each of type `V`: the generic behind every channel id columns shape. */
-export type EntityIdColumns<TS extends EntityType, V> = { [T in TS as EntityIdColumnKey<T>]: V };
+/** Id-column keys of the entity types `TEntityType`, each of type `TValue`: the generic behind every channel id columns shape. */
+export type EntityIdColumns<TEntityType extends EntityType, TValue> = { [T in TEntityType as EntityIdColumnKey<T>]: TValue };
 
 type HierarchyParentMap = typeof hierarchy._parentMap;
 
-/** Strict ancestor chain: `AncestorChannelType<'task'>` gives `'project' | 'organization'`. */
-export type AncestorChannelType<E extends string> = E extends keyof HierarchyParentMap
-  ? HierarchyParentMap[E] extends infer P extends string
-    ? P | AncestorChannelType<P>
+/** `AncestorChannelType` in the hierarchy whose `_parentMap` is `TParentMap`. */
+export type AncestorOf<TParentMap, TEntityType extends string> = TEntityType extends keyof TParentMap
+  ? TParentMap[TEntityType] extends infer P extends string
+    ? P | AncestorOf<TParentMap, P>
     : never
   : never;
 
+/** Strict ancestor chain: `AncestorChannelType<'task'>` gives `'project' | 'organization'`. */
+export type AncestorChannelType<E extends string> = AncestorOf<HierarchyParentMap, E>;
+
+/** `HomeChannelType` in the hierarchy whose `_parentMap` is `TParentMap`. */
+export type HomeChannelOf<TParentMap, TProductType extends string> = Exclude<AncestorOf<TParentMap, TProductType>, 'organization'>;
+
 /** The channels below the organization a product row may be homed at: `HomeChannelType<'task'>` gives `'project'`. */
-export type HomeChannelType<T extends ProductEntityType> = Exclude<AncestorChannelType<T>, 'organization'>;
+export type HomeChannelType<T extends ProductEntityType> = HomeChannelOf<HierarchyParentMap, T>;
 
 type HierarchyNullableMap = typeof hierarchy._nullableMap;
 
+/** `NullableAncestorType` in the hierarchy whose `_nullableMap` is `TNullableMap`. */
+export type NullableAncestorOf<TNullableMap, TEntityType extends string> = TEntityType extends keyof TNullableMap ? TNullableMap[TEntityType] : never;
+
 /** Variable-depth rows: `NullableAncestorType<'item'>` gives `'project' | 'courseSection'`. */
-export type NullableAncestorType<E extends string> = E extends keyof HierarchyNullableMap ? HierarchyNullableMap[E] : never;
+export type NullableAncestorType<E extends string> = NullableAncestorOf<HierarchyNullableMap, E>;
 
 export type EntityActionType = (typeof appConfig.entityActions)[number];
 

@@ -5,7 +5,7 @@ import type { PolicyCellInput } from '../permissions/types.ts';
 
 /** Kept out of the public barrel: policy configuration without completeness validation, and the raw engine. */
 export { checksUnderBindings } from '../permissions/check-access.ts';
-export { channelReadGrantsOf, getAllDecisions, readGrantsOf } from '../permissions/engine/check.ts';
+export { channelReadGrantsOf, getDecision, readGrantsOf } from '../permissions/engine/check.ts';
 export { configurePolicyMatrix } from '../permissions/policy-matrix.ts';
 
 /**

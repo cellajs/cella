@@ -26,11 +26,7 @@ export const defaultOnInvalid = <TFieldValues extends FieldValues>(errors: Field
 
 const isFieldError = (value: object): value is FieldError => 'message' in value || 'type' in value || 'types' in value;
 
-const collectMessages = <TFieldValues extends FieldValues>(
-  errors: FieldErrors<TFieldValues>,
-  form: HTMLFormElement | undefined,
-  parentFieldName?: string,
-): string[] => {
+const collectMessages = (errors: FieldErrors, form: HTMLFormElement | undefined, parentFieldName?: string): string[] => {
   const messages: string[] = [];
 
   for (const [name, value] of Object.entries(errors)) {
@@ -45,7 +41,7 @@ const collectMessages = <TFieldValues extends FieldValues>(
       const fieldMessages = value.types ? Object.values(value.types) : [value.message];
       for (const message of fieldMessages) messages.push(`${label}: ${resolveErrorMessage(message)}`);
     } else {
-      messages.push(...collectMessages(value as FieldErrors<TFieldValues>, form, fieldName));
+      messages.push(...collectMessages(value as FieldErrors, form, fieldName));
     }
   }
 

@@ -45,8 +45,8 @@ export interface UpdateSenders<TOps, TRow> {
 }
 
 /** A run ends at the first pending mutation that does not fit: a run never passes a queued create or delete. */
-function collectRun<TOps>(
-  variables: UpdateVariables<TOps>,
+function collectRun(
+  variables: UpdateVariables<unknown>,
   { client, mutationKey }: MutationFunctionContext,
   batchable: (ops: Row) => boolean,
 ): RunEntry[] {

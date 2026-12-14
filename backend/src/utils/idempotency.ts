@@ -60,10 +60,10 @@ export async function splitReplayedItems<T extends ReplayTable, I extends { id: 
  * A fresh item the insert skipped that a concurrent attempt of this create committed is a replay; any other is refused.
  * @returns `created` is true when this request inserted a row.
  */
-export async function answerCreate<T extends ReplayTable, I extends { id: string }>(
+export async function answerCreate<T extends ReplayTable>(
   ctx: ActorContext,
   table: T,
-  { replayed, fresh }: ReplaySplit<T, I>,
+  { replayed, fresh }: ReplaySplit<T, { id: string }>,
   inserted: InferSelectModel<T>[],
 ): Promise<{ rows: InferSelectModel<T>[]; refusedIds: string[]; created: boolean }> {
   const insertedIds = new Set(inserted.map((row) => String(row.id)));
@@ -86,9 +86,9 @@ export async function answerCreate<T extends ReplayTable, I extends { id: string
  * Both reads run with `includeDeleted`, the setting of that transaction.
  * @throws AppError 403 when the caller may delete none of the ids and no earlier attempt deleted any.
  */
-export async function splitDeleteByPermission<T extends ReplayTable & { deletedBy: PgColumn; stx: PgColumn }>(
+export async function splitDeleteByPermission(
   ctx: ActorContext,
-  table: T,
+  table: ReplayTable & { deletedBy: PgColumn; stx: PgColumn },
   entityType: ProductEntityType,
   ids: string[],
   stx: Pick<StxBase, 'mutationId'>,

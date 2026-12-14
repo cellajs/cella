@@ -86,13 +86,17 @@ export const contractEntityTypes = (): ReadonlySet<string> => registeredTypes;
 
 /** One registration point per product type for its create and update body schemas. */
 export const evolutionContract = {
-  product<CS extends z.ZodRawShape, U extends z.ZodRawShape, B extends (keyof CS & string) | (keyof U & string) = never>(
+  product<
+    TCreateShape extends z.ZodRawShape,
+    TUpdateOps extends z.ZodRawShape,
+    TBlockField extends (keyof TCreateShape & string) | (keyof TUpdateOps & string) = never,
+  >(
     entityType: ProductEntityType,
     options: {
-      createItem: z.ZodObject<CS>;
-      updateOps: U;
+      createItem: z.ZodObject<TCreateShape>;
+      updateOps: TUpdateOps;
       /** Block-document fields (BlockNote JSON) whose media references are checked on create and update. */
-      blockFields?: readonly B[];
+      blockFields?: readonly TBlockField[];
     },
   ) {
     registeredTypes.add(entityType);

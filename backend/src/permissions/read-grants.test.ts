@@ -27,7 +27,7 @@ import {
   deepRow,
   deepSubtreeHierarchy,
 } from 'shared/testing/deep-fixture';
-import { configurePolicyMatrix, getAllDecisions, inRoleOrder, readGrantsOf } from 'shared/testing/policies';
+import { configurePolicyMatrix, getDecision, inRoleOrder, readGrantsOf } from 'shared/testing/policies';
 import { liveRowColumns } from 'shared/testing/unbound-columns';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
@@ -187,7 +187,7 @@ const rowToCheckOf = (row: ParityRow): RowToCheck => ({
 const engineReadableIds = (scenario: Scenario): Set<string> => {
   const readable = new Set<string>();
   for (const row of parityRows) {
-    const { can } = getAllDecisions(scenario.policies, { bindings: scenario.memberships, actorId: scenario.userId }, rowToCheckOf(row));
+    const { can } = getDecision(scenario.policies, { bindings: scenario.memberships, actorId: scenario.userId }, rowToCheckOf(row));
     if (can.read) readable.add(row.id);
   }
   return readable;
@@ -352,7 +352,7 @@ const deepEngineReadableIds = (scenario: DeepScenario, deepHierarchy: EntityHier
   const readable = new Set<string>();
   for (const row of deepRows) {
     const access = { bindings: scenario.memberships, actorId: scenario.userId };
-    const { can } = getAllDecisions(scenario.policies, access, deepRowToCheckOf(row, scenario.entityType), { hierarchy: deepHierarchy });
+    const { can } = getDecision(scenario.policies, access, deepRowToCheckOf(row, scenario.entityType), { hierarchy: deepHierarchy });
     if (can.read) readable.add(row.id);
   }
   return readable;

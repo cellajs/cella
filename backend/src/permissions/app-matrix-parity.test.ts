@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { pgTable, varchar } from 'drizzle-orm/pg-core';
 import type { Access, EntityHierarchy, PolicyCellInput, PolicyMatrix, ProductEntityType, VisitorViews } from 'shared';
 import { coursesMatrixFixture, type MatrixFixture, matrixRow, projectsMatrixFixture } from 'shared/testing/app-matrices';
-import { configurePolicyMatrix, getAllDecisions, inRoleOrder, readGrantsOf } from 'shared/testing/policies';
+import { configurePolicyMatrix, getDecision, inRoleOrder, readGrantsOf } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
@@ -169,7 +169,7 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: the 
       const engineRows = rows.filter((row) => {
         const shareRow = { ...row, deletedAt: null, shareEndsAt: null };
         const toCheck = matrixRow({ entityType: product, id: row.id, createdBy: row.createdBy, channelIds: row.chain, fields: shareRow });
-        return getAllDecisions(policies, { bindings, ...actor }, toCheck, { visitorViews, hierarchy }).can.read;
+        return getDecision(policies, { bindings, ...actor }, toCheck, { visitorViews, hierarchy }).can.read;
       });
 
       // Cast: the fixture's product types are not the app's.

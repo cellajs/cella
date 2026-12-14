@@ -10,7 +10,7 @@ import { resolveRowHome } from '#/permissions/product-home';
 // Tasks live in projects, which the template's hierarchy lacks: the engine decides on the wide fixture's grants.
 vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
-  const { getAllDecisions } = await import('shared/testing/policies');
+  const { getDecision } = await import('shared/testing/policies');
   const { configureWidePermissions, wideOverrides, wideRow } = await import('shared/testing/wide-fixture');
   const { policyMatrix } = configureWidePermissions(({ entityType, channels }) => {
     if (entityType === 'project') {
@@ -31,7 +31,7 @@ vi.mock('shared', async (importOriginal) => {
   };
   const checkAccess = (access: import('shared').Access, action: import('shared').EntityActionType, row: import('shared').RowToCheck) => {
     const bindings = 'visitor' in access ? [] : access.bindings;
-    const allowed = getAllDecisions(policyMatrix, { bindings }, row, wideOverrides).can[action] && shared.scopeAllows(access, row.entityType, action);
+    const allowed = getDecision(policyMatrix, { bindings }, row, wideOverrides).can[action] && shared.scopeAllows(access, row.entityType, action);
     return { allowed, membership: null };
   };
   return { ...shared, rowToCheck, checkAccess };

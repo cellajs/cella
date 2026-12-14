@@ -2,7 +2,7 @@
 
 import { hierarchy, type PolicyMatrix, policyMatrix, type RowToCheck } from 'shared';
 import { configureDeepPolicies, deepDraftHierarchy, deepRow } from 'shared/testing/deep-fixture';
-import { getAllDecisions } from 'shared/testing/policies';
+import { getDecision } from 'shared/testing/policies';
 import { describe, expect, it } from 'vitest';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { actorMembership } from './tests/actor-membership';
@@ -39,7 +39,7 @@ const project = (publishedAt: string | null): RowToCheck => {
 };
 
 const reads = (memberships: MembershipBase[], publishedAt: string | null = null, actor: { actorId?: string } = {}) =>
-  getAllDecisions(policies, { bindings: memberships, actorId: 'actor', ...actor }, project(publishedAt), { hierarchy: deepDraftHierarchy }).can.read;
+  getDecision(policies, { bindings: memberships, actorId: 'actor', ...actor }, project(publishedAt), { hierarchy: deepDraftHierarchy }).can.read;
 
 describe('the channel draft rule', () => {
   it('reads a published channel by its grants alone', () => {
@@ -67,13 +67,13 @@ describe('the channel draft rule', () => {
   it('refuses a row of a type with drafts that lacks publishedAt, which would read as published', () => {
     const { publishedAt: _, ...narrowed } = project(null).fields ?? {};
     const row = { ...project(null), fields: narrowed };
-    expect(() => getAllDecisions(policies, { bindings: [], actorId: 'actor' }, row, { hierarchy: deepDraftHierarchy })).toThrow(/publishedAt/);
+    expect(() => getDecision(policies, { bindings: [], actorId: 'actor' }, row, { hierarchy: deepDraftHierarchy })).toThrow(/publishedAt/);
   });
 
   it.runIf(hierarchy.canDraft('organization'))('reads a draft organization for its own members alone', () => {
     const organization: RowToCheck = { entityType: 'organization', id: orgId, channelIds: {}, fields: { id: orgId, publishedAt: null } };
     const readsOrganization = (memberships: MembershipBase[]) =>
-      getAllDecisions(policyMatrix, { bindings: memberships, actorId: 'actor' }, organization).can.read;
+      getDecision(policyMatrix, { bindings: memberships, actorId: 'actor' }, organization).can.read;
     expect(readsOrganization([membership('organization', orgId, hierarchy.getDefaultRole('organization'))])).toBe(true);
     expect(readsOrganization([membership('organization', 'org-2', hierarchy.getMostPrivilegedRole('organization'))])).toBe(false);
   });
