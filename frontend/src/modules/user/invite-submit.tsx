@@ -1,7 +1,6 @@
 // review status:unreviewed
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 // biome-ignore lint/style/noRestrictedImports: colocated mutation for system-level invite called from stepper flow.
 import { inviteUsers as baseSystemInvite } from 'sdk';
 import { zInviteMembersBody } from 'sdk/zod.gen';
@@ -9,12 +8,11 @@ import { type ChannelEntityType, hierarchy } from 'shared';
 import { z } from 'zod';
 import { withStepUp } from '~/modules/auth/step-up';
 import { useFormWithDraft } from '~/modules/common/form-draft/use-form-with-draft';
-import { toaster } from '~/modules/common/toaster/toaster';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { sendInBatches } from '~/modules/memberships/query';
 import { useInviteMemberMutation } from '~/modules/memberships/query-mutations';
-import { describeInviteResult, type InviteResultData } from '~/modules/user/invite-result';
+import { inviteFormId, reportInviteSend } from '~/modules/user/invite-result';
 import { pendingSystemInvitesQueryOptions } from '~/modules/user/query';
 import type { InvitePerson } from '~/modules/user/use-invite-list';
 import { formResolver } from '~/utils/form-resolver';
@@ -39,7 +37,7 @@ const defaultInviteRole = (entityType?: ChannelEntityType): InviteFormValues['ro
 
 /** One form for every invite mode of a channel: switching mode keeps the addresses. */
 export const useInviteFormDraft = (entityId?: string, entityType?: ChannelEntityType) =>
-  useFormWithDraft<InviteFormValues>(`invite-users${entityId ? `-${entityId}` : ''}`, {
+  useFormWithDraft<InviteFormValues>(inviteFormId(entityId), {
     formContainerId: inviteDialogId,
     formOptions: {
       resolver: formResolver(inviteFormSchema),
@@ -49,69 +47,41 @@ export const useInviteFormDraft = (entityId?: string, entityType?: ChannelEntity
 
 export type InviteForm = ReturnType<typeof useInviteFormDraft>;
 
-/** The result of a send that stopped part way. */
-export interface InviteReport {
-  text: string;
-  anySent: boolean;
-  unsent: string[];
-}
-
 interface UseInviteSubmitOptions {
   /** Without a channel, the form sends a system invite. */
   channel?: EnrichedChannel;
   /** Addresses the list shows as left out; the report does not name them again. */
   shownOut: string[];
-  /** After a send that left nothing unsent. */
-  onDone: () => void;
-  /** After a send that stopped part way: what it could not send stays in the form, beside the report. */
-  onPartial: (report: InviteReport) => void;
+  /** Runs only while the form is mounted: the mutation reports the result itself. */
+  onSent: (unsent: string[]) => void;
 }
 
 /** Sends a membership invite to `channel`, or a system invite when `channel` is absent. */
-export function useInviteSubmit({ channel, shownOut, onDone, onPartial }: UseInviteSubmitOptions) {
-  const { t } = useTranslation();
+export function useInviteSubmit({ channel, shownOut, onSent }: UseInviteSubmitOptions) {
   const queryClient = useQueryClient();
-
-  const report = (result: InviteResultData) => {
-    const { title, notes, anySent } = describeInviteResult(result, shownOut, t, channel?.name);
-    // A partial send keeps the form, whose alert and tiles already say what waits for a publish
-    const { unsent } = result;
-    if (unsent.length) return onPartial({ text: [title, t('c:invite_result_unsent')].join(' · '), anySent, unsent });
-
-    onDone();
-    const description = notes.join(' ') || undefined;
-    (anySent ? toaster.success : toaster.warning)(title, description ? { description } : undefined);
-  };
 
   const { mutate: membershipInvite, isPending } = useInviteMemberMutation();
   const { mutate: inviteUsers, isPending: isSystemInvitePending } = useMutation({
-    mutationFn: ({ emails }: { emails: string[] }) =>
+    mutationFn: ({ emails }: { emails: string[]; shownOut: string[] }) =>
       sendInBatches(emails, (batch) => withStepUp(() => baseSystemInvite({ body: { emails: batch } }))),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: pendingSystemInvitesQueryOptions().queryKey }),
+    onSuccess: ({ results, unsent }, { emails, shownOut }) => {
+      const rejected = results.flatMap(({ refusedIds }) => refusedIds);
+      const outcomes = emails
+        .filter((email) => !rejected.includes(email) && !unsent.includes(email))
+        .map((email) => ({ email, outcome: 'invite' as const }));
+      reportInviteSend({ outcomes, rejected, unsent, held: false }, shownOut);
+      return queryClient.invalidateQueries({ queryKey: pendingSystemInvitesQueryOptions().queryKey });
+    },
   });
 
   const onSubmit = ({ unparsed: _unparsed, typed: _typed, pasted: _pasted, people: _people, ...body }: InviteFormValues) => {
-    if (!channel) {
-      return inviteUsers(body, {
-        onSuccess: ({ results, unsent }) => {
-          const rejected = results.flatMap(({ refusedIds }) => refusedIds);
-          const outcomes = body.emails
-            .filter((email) => !rejected.includes(email) && !unsent.includes(email))
-            .map((email) => ({ email, outcome: 'invite' as const }));
-          report({ outcomes, rejected, unsent, held: false });
-        },
-      });
-    }
+    const onSuccess = ({ unsent }: { unsent: string[] }) => onSent(unsent);
+    if (!channel) return inviteUsers({ emails: body.emails, shownOut }, { onSuccess });
 
     const path = { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel) };
     const query = { channelId: channel.id, channelType: channel.entityType };
 
-    membershipInvite(
-      { body, path, query, channel },
-      {
-        onSuccess: ({ outcomes, refusedEmails, held, unsent }) => report({ outcomes, rejected: refusedEmails, unsent, held }),
-      },
-    );
+    membershipInvite({ body, path, query, channel, shownOut }, { onSuccess });
   };
 
   return { onSubmit, isPending: isPending || isSystemInvitePending };

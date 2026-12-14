@@ -1,7 +1,10 @@
 // review status:unreviewed
 
-import type { TFunction } from 'i18next';
+import { type TFunction, t } from 'i18next';
 import type { InviteOutcome } from 'sdk';
+import { draftStore } from '~/modules/common/form-draft/draft-store';
+import { toaster } from '~/modules/common/toaster/toaster';
+import type { EnrichedChannel } from '~/modules/entities/types';
 import { outcomeView } from '~/modules/user/use-invite-check';
 import { formatList } from '~/utils/format-list';
 
@@ -46,4 +49,22 @@ export const describeInviteResult = ({ outcomes, rejected, held }: InviteResultD
   if (held && channelName) notes.push(t('c:invite_result_held', { name: channelName }));
 
   return { title, notes, anySent: invited + resent + added > 0 };
+};
+
+/** The draft id of the invite form, one per channel and one for a system invite. */
+export const inviteFormId = (channelId?: string) => `invite-users${channelId ? `-${channelId}` : ''}`;
+
+/** Toasts a send's result and leaves in the form's draft only what it could not send, whether or not the form is still open. */
+export const reportInviteSend = (result: InviteResultData, shownOut: string[], channel?: EnrichedChannel) => {
+  const { title, notes, anySent } = describeInviteResult(result, shownOut, t, channel?.name);
+  const { unsent } = result;
+
+  const drafts = draftStore.getState();
+  const formId = inviteFormId(channel?.id);
+  // A copy: the store freezes what it keeps, and the open form edits `unsent` next.
+  if (unsent.length) drafts.setForm(formId, { ...drafts.getForm(formId), emails: [...unsent], unparsed: [] });
+  else drafts.resetForm(formId);
+
+  const description = [...notes, ...(unsent.length ? [t('c:invite_result_unsent')] : [])].join(' ');
+  (unsent.length || !anySent ? toaster.warning : toaster.success)(title, description ? { description } : undefined);
 };

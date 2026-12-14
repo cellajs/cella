@@ -7,7 +7,6 @@ import type { GetUserResponse } from 'sdk';
 import { appConfig } from 'shared';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { PageHeader } from '~/modules/common/page/header';
-import { toaster } from '~/modules/common/toaster/toaster';
 import { ProfilePictureButton } from '~/modules/user/profile-picture-button';
 import { useUpdateUser } from '~/modules/user/query';
 import { useUserStore } from '~/modules/user/user-store';
@@ -26,9 +25,8 @@ export function UserProfile({ user, organizationId }: UserProfileProps) {
 
   const { mutate: updateUser } = useUpdateUser(user.id);
 
-  const updateCover = (bannerUrl: string) => updateUser({ bannerUrl }, { onSuccess: () => toaster.success(t('c:success.upload_cover')) });
-  const deleteCover = () =>
-    updateUser({ bannerUrl: null }, { onSuccess: () => toaster.success(t('c:success.delete_resource', { resource: t('c:cover') })) });
+  const updateCover = (bannerUrl: string) => updateUser({ bannerUrl }, { toastMessage: t('c:success.upload_cover') });
+  const deleteCover = () => updateUser({ bannerUrl: null }, { toastMessage: t('c:success.delete_resource', { resource: t('c:cover') }) });
 
   return (
     <>

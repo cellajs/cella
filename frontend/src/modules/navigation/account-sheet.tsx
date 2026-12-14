@@ -11,7 +11,7 @@ import { useOnlineManager } from '~/hooks/use-online-manager';
 import { memoryBoot } from '~/lib/memory-boot';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { sheeter } from '~/modules/common/sheeter/use-sheeter';
-import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
+import { toastOffline } from '~/modules/common/toaster/toaster';
 import { TooltipButton } from '~/modules/common/tooltip-button';
 import { openImageUpload } from '~/modules/common/uploader/open-image-upload';
 import { navSheetId } from '~/modules/navigation/nav-sheet';
@@ -84,9 +84,9 @@ export function AccountSheet() {
     openImageUpload({
       templateId: 'banner',
       title: coverLabel,
-      onUploaded: (bannerUrl) => updateUser({ bannerUrl }, { onSuccess: () => toaster.success(t('c:success.upload_cover')) }),
+      onUploaded: (bannerUrl) => updateUser({ bannerUrl }, { toastMessage: t('c:success.upload_cover') }),
       onDelete: user.bannerUrl
-        ? () => updateUser({ bannerUrl: null }, { onSuccess: () => toaster.success(t('c:success.delete_resource', { resource: t('c:cover') })) })
+        ? () => updateUser({ bannerUrl: null }, { toastMessage: t('c:success.delete_resource', { resource: t('c:cover') }) })
         : undefined,
     });
 

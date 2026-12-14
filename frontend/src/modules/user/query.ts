@@ -16,6 +16,7 @@ import {
 import { appConfig } from 'shared';
 import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
+import { toastDeleteResult, toaster } from '~/modules/common/toaster/toaster';
 import { useUpdateSelfMutation } from '~/modules/me/query';
 import { type accountSetValues, usersSearchDefaults } from '~/modules/user/search-params-schemas';
 import type { BaseUser } from '~/modules/user/types';
@@ -63,12 +64,13 @@ const useUserUpdateMutation = () => {
   const queryClient = useQueryClient();
   const listKey = keys.list.base;
 
-  return useMutation<User, ApiError, MutationData<UpdateUserData>>({
+  return useMutation<User, ApiError, MutationData<UpdateUserData> & { toastMessage: string }>({
     mutationKey: keys.update,
     mutationFn: ({ path, body }) => withStepUp(() => updateUser({ path, body })),
-    onSuccess: (updatedUser) => {
+    onSuccess: (updatedUser, { toastMessage }) => {
       cacheUpdate(listKey, [updatedUser]);
       queryClient.invalidateQueries({ queryKey: keys.detail.base });
+      toaster.success(toastMessage);
     },
     onSettled: () => invalidateIfLastMutation(keys.all, listKey),
     gcTime: 1000 * 10,
@@ -81,11 +83,22 @@ export const useUpdateUser = (userId: string) => {
   const selfMutation = useUpdateSelfMutation();
   const adminMutation = useUserUpdateMutation();
 
-  const mutate = (body: UpdateMeData['body'], options?: { onSuccess?: (user: User) => void }) => {
-    if (isSelf) return selfMutation.mutate(body, options);
+  const mutate = (
+    body: UpdateMeData['body'],
+    {
+      toastMessage,
+      onSuccess,
+    }: {
+      /** Toasted by the mutation, also after the caller unmounts. */
+      toastMessage: string;
+      /** Runs only while the caller is still mounted. */
+      onSuccess?: (user: User) => void;
+    },
+  ) => {
+    if (isSelf) return selfMutation.mutate({ body, toastMessage }, { onSuccess });
     // A preference stays the user's own: the system update takes none.
     const { contrast: _contrast, languageCode: _languageCode, newsletter: _newsletter, ...profile } = body;
-    adminMutation.mutate({ path: { userId }, body: profile }, options);
+    adminMutation.mutate({ path: { userId }, body: profile, toastMessage }, { onSuccess });
   };
 
   return { mutate, isPending: selfMutation.isPending || adminMutation.isPending };
@@ -102,6 +115,7 @@ export const useUserDeleteMutation = () => {
       cacheRemove(listKey, deleted);
       const deletedIds = deleted.map(({ id }) => id);
       removeDetailQueriesById(keys.detail.base, deletedIds);
+      toastDeleteResult('c:user', users.length, refusedIds.length);
     },
     onSettled: () => invalidateIfLastMutation(keys.all, listKey),
   });

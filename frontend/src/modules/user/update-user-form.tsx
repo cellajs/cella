@@ -15,7 +15,6 @@ import { SelectLanguage } from '~/modules/common/form-fields/select-language';
 import { SlugFormField } from '~/modules/common/form-fields/slug';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { useOverlayClose } from '~/modules/common/overlay-close';
-import { toaster } from '~/modules/common/toaster/toaster';
 import { Checkbox } from '~/modules/ui/checkbox';
 import { Form, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/field';
 import { Input } from '~/modules/ui/input';
@@ -50,11 +49,10 @@ export function UpdateUserForm({ user }: UpdateUserFormProps) {
   useBeforeUnload(form.isDirty);
 
   const onSubmit = (changes: Partial<FormValues>) => {
+    const toastMessage = isSelf ? t('c:success.profile_updated') : t('c:success.update_resource', { resource: t('c:user') });
     updateUser(changes, {
+      toastMessage,
       onSuccess: (updatedUser) => {
-        const message = isSelf ? t('c:success.profile_updated') : t('c:success.update_resource', { resource: t('c:user') });
-        toaster.success(message);
-
         form.reset(formValuesOf(formSchema, updatedUser));
         overlay?.close();
       },

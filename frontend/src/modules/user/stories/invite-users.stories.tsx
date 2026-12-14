@@ -2,6 +2,7 @@
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import i18n from 'i18next';
+import { useState } from 'react';
 import { hierarchy } from 'shared';
 import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { draftStore } from '~/modules/common/form-draft/draft-store';
@@ -9,6 +10,7 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import type { EnrichedChannel } from '~/modules/entities/types';
 // Registers the organization query keys that a membership invite updates; the app does this at boot.
 import '~/modules/organization/query';
+import { inviteFormId } from '~/modules/user/invite-result';
 import { InviteUsers } from '~/modules/user/invite-users';
 import { withApp } from '~/stories/with-app';
 
@@ -26,6 +28,8 @@ const channel = {
 } as EnrichedChannel;
 
 const requests: { path: string; search: string; body: { emails: string[]; role?: string } }[] = [];
+// A play that replaces it holds every invite's answer until it resolves
+let inviteAnswered = Promise.resolve();
 
 /** The invite forms; `parameters.known` maps an address to the mocked check's outcome, `member` or `resend`. */
 const meta = {
@@ -40,6 +44,7 @@ const meta = {
   ),
   beforeEach: ({ parameters }) => {
     requests.length = 0;
+    inviteAnswered = Promise.resolve();
     draftStore.getState().reset();
     // Story tests run without the app's translations; these are the texts the plays read.
     i18n.addResourceBundle('en', 'c', {
@@ -67,6 +72,7 @@ const meta = {
       if (url.pathname.endsWith('/members:check-invite')) return json({ outcomes });
 
       requests.push({ path: url.pathname, search: url.search, body });
+      await inviteAnswered;
       if (url.pathname.endsWith('/users:invite')) return json({ results: [], refusedIds: [], invitationCount: body.emails.length });
       return json({ results: [], outcomes, refusedEmails: [], held: false });
     });
@@ -300,5 +306,40 @@ export const ShouldCheckTypedBulkText: Story = {
     await expectSummaryShown(canvasElement, i18n.t('c:invite_summary_new', { count: 2 }));
     await expect(canvas.getByRole('textbox')).toHaveValue('');
     await expect(requests).toEqual([]);
+  },
+};
+
+/** The form under a button that unmounts it, as closing the dialog does. */
+function ClosableInviteUsers(props: Parameters<typeof InviteUsers>[0]) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div className="w-[32rem]">
+      <button type="button" onClick={() => setOpen(false)}>
+        Close
+      </button>
+      {open && <InviteUsers {...props} />}
+    </div>
+  );
+}
+
+export const ShouldReportAfterClose: Story = {
+  name: 'when the form closes before a send answers, should still toast the result and clear the draft',
+  tags: playTags,
+  render: (args) => <ClosableInviteUsers {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const { promise, resolve: answer } = Promise.withResolvers<void>();
+    inviteAnswered = promise;
+    await openForm(canvasElement, 'email');
+
+    await userEvent.type(canvas.getByRole('textbox'), 'a@x.com{Enter}');
+    await userEvent.click(canvas.getByRole('button', { name: /^invite/i }));
+    await waitFor(() => expect(requests).toHaveLength(1));
+    await userEvent.click(canvas.getByRole('button', { name: 'Close' }));
+    await expect(draftStore.getState().getForm(inviteFormId())).toMatchObject({ emails: ['a@x.com'] });
+
+    answer();
+    await waitFor(() => expect(toaster.success).toHaveBeenCalledWith(i18n.t('c:invite_result_invited', { count: 1 }), undefined), { timeout: 5000 });
+    await expect(draftStore.getState().getForm(inviteFormId())).toBeUndefined();
   },
 };
