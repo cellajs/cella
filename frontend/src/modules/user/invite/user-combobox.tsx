@@ -18,9 +18,9 @@ import { Badge } from '~/modules/ui/badge';
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxItemIndicator, ComboboxList } from '~/modules/ui/combobox';
 import { skipPasswordManagers } from '~/modules/ui/input';
 import { InputGroupAddon } from '~/modules/ui/input-group';
+import { outcomeView } from '~/modules/user/invite/use-invite-check';
+import type { InvitePerson } from '~/modules/user/invite/use-invite-list';
 import { usersListQueryOptions } from '~/modules/user/query';
-import { outcomeView } from '~/modules/user/use-invite-check';
-import type { InvitePerson } from '~/modules/user/use-invite-list';
 import { cn } from '~/utils/cn';
 import { focusOnMount } from '~/utils/focus-on-mount';
 

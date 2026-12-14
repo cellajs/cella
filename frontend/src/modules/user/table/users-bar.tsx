@@ -12,7 +12,7 @@ import { useRoleSearchFilter } from '~/modules/common/form-fields/use-role-searc
 import { NamedText } from '~/modules/common/named-text';
 import { openDeleteDialog } from '~/modules/common/open-confirm';
 import { DeleteUsers } from '~/modules/user/delete-users';
-import { openInviteDialog } from '~/modules/user/invite-users';
+import { openInviteDialog } from '~/modules/user/invite/invite-users';
 import { pendingSystemInvitesQueryOptions } from '~/modules/user/query';
 import type { BaseUser, UsersSearch } from '~/modules/user/types';
 import { useListQueryTotal } from '~/query/lists/use-list-query-total';

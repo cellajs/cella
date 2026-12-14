@@ -10,10 +10,10 @@ import type { EnrichedChannel } from '~/modules/entities/types';
 import { FormControl, FormItem, FormLabel } from '~/modules/ui/field';
 import { Input, skipPasswordManagers } from '~/modules/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '~/modules/ui/input-group';
-import { isInviteEmail, parseInviteText } from '~/modules/user/invite-text';
-import type { InviteCheck } from '~/modules/user/use-invite-check';
-import type { InviteList } from '~/modules/user/use-invite-list';
-import { UserCombobox } from '~/modules/user/user-combobox';
+import { isInviteEmail, parseInviteText } from '~/modules/user/invite/invite-text';
+import type { InviteCheck } from '~/modules/user/invite/use-invite-check';
+import type { InviteList } from '~/modules/user/invite/use-invite-list';
+import { UserCombobox } from '~/modules/user/invite/user-combobox';
 import { cn } from '~/utils/cn';
 import { focusOnMount } from '~/utils/focus-on-mount';
 
