@@ -24,7 +24,7 @@ export { sessionBaseSchema } from '#/modules/auth/core/sessions/sessions-schema'
 export { countingFactorMethods, type StepUpMethod, type StepUpTier, stepUpWindow } from '#/modules/auth/core/step-up/helpers/step-up';
 export { readStepUp, requireStepUp, stepUpRequired } from '#/modules/auth/core/step-up/operations/read-step-up';
 export { issueHandoffToken, issueTokens, readHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
-export { tokenLinkUrl, tokenPolicies } from '#/modules/auth/core/tokens/token-policies';
+export { type LinkTokenKind, tokenLinkUrl, tokenPolicies } from '#/modules/auth/core/tokens/token-policies';
 export {
   countLiveSystemInvitations,
   deleteInvitationTokens,
