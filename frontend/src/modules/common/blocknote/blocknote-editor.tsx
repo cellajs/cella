@@ -13,6 +13,7 @@ import { type MouseEventHandler, type RefObject, useEffect, useEffectEvent, useI
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { findSummarySource } from 'shared/documents/derive-description-core';
+import { objectKeys } from 'shared/utils/object-keys';
 import type { Awareness } from 'y-protocols/awareness';
 import type { XmlFragment } from 'yjs';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
@@ -55,7 +56,7 @@ import { useYjsUndoManagerFix } from '~/modules/common/blocknote/hooks/use-yjs-u
 import { type PasteContext, pasteByKind } from '~/modules/common/blocknote/paste-handler';
 import { pasteScrollExtension } from '~/modules/common/blocknote/paste-scroll-extension';
 import { syntaxHighlighter } from '~/modules/common/blocknote/syntax-highlighter';
-import { type CommonBlockNoteProps, type CustomBlockNoteEditor, type CustomBlockTypes, isMediaBlockType } from '~/modules/common/blocknote/types';
+import { type CommonBlockNoteProps, type CustomBlockNoteEditor, isMediaBlockType } from '~/modules/common/blocknote/types';
 import { undoSelectionExtension } from '~/modules/common/blocknote/undo-selection-extension';
 import type { DocumentHold } from '~/modules/common/yjs/yjs-connections';
 import { useUIStore } from '~/modules/ui/ui-store';
@@ -107,7 +108,7 @@ interface BlockNoteProps extends CommonBlockNoteProps {
   onEditorReady?: () => void;
 }
 
-const blockTypes = Object.keys(customSchema.blockSpecs) as CustomBlockTypes[];
+const blockTypes = objectKeys(customSchema.blockSpecs);
 
 // A write while a paste uploads takes tens of ms (`settledDocument`): such a write waits for a typing pause.
 const settleDelays = { pauseMs: 400, maxWaitMs: 3000 };

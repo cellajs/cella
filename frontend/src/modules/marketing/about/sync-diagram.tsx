@@ -3,14 +3,15 @@
 import { ArrowRightIcon, DatabaseIcon, MonitorIcon, ServerIcon } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
+import { objectEntries } from 'shared/utils/object-keys';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { useInView } from '~/hooks/use-in-view';
 import type { TKey } from '~/lib/i18n-locales';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { fadeMotion } from '~/modules/common/motion-presets';
 import { SegmentedControl, SegmentedControlItem } from '~/modules/ui/segmented-control';
 import { cn } from '~/utils/cn';
-import { objectEntries } from '~/utils/object-entries';
 
 type SyncMode = 'rest' | 'cdc' | 'yjs' | 'vm';
 
@@ -447,7 +448,7 @@ export function SyncDiagram() {
 
       <AnimatePresence mode="wait">
         <motion.p key={mode} {...fadeMotion} className="max-w-measure text-muted-foreground mx-auto mb-4 text-sm font-light sm:text-center">
-          <Trans t={t} i18nKey={modeText[mode].text as never} components={{ strong: <strong className="text-foreground font-normal" /> }} />
+          <KeyedTrans t={t} i18nKey={modeText[mode].text} components={{ strong: <strong className="text-foreground font-normal" /> }} />
         </motion.p>
       </AnimatePresence>
 

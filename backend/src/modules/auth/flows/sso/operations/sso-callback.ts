@@ -1,7 +1,8 @@
 // review:unreviewed
 
+import { isFederationKey } from 'shared';
 import { AppError } from '#/core/error';
-import { getFederation, isFederationKey } from '#/modules/auth/core/federations/federations';
+import { getFederation } from '#/modules/auth/core/federations/federations';
 import { exchangeFederationCode } from '#/modules/auth/flows/sso/helpers/federation-client';
 import { readStateCookie } from '#/modules/auth/flows/sso/helpers/state-cookie';
 import { completeSsoSignIn } from '#/modules/auth/flows/sso/operations/complete-sso-sign-in';

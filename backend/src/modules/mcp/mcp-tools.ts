@@ -2,6 +2,7 @@
 
 import { type OpenAPIHono, type RouteConfig, z } from '@hono/zod-openapi';
 import { type AccessScope, type AccessScopedEntityType, accessScopes, type ConfigSwitch, type EntityActionType } from 'shared';
+import { isRecord } from 'shared/utils/as-record';
 import type { Env, OrgContext, RequestContext } from '#/core/context';
 import { toolAction, type XMcpTool } from '#/core/openapi-extensions';
 import { createServerStx, createServerStxStamping } from '#/core/stx/create-server-stx';
@@ -54,9 +55,8 @@ function splitStx(schema: z.ZodType): { modelSchema: z.ZodType; withServerStx: (
     return {
       modelSchema: z.object(shape),
       withServerStx: (value) => {
-        const record = value as Record<string, unknown>;
-        const ops = record?.ops;
-        const stx = ops && typeof ops === 'object' ? createServerStxStamping(ops as Record<string, unknown>) : createServerStx();
+        const record: Record<string, unknown> = isRecord(value) ? value : {};
+        const stx = isRecord(record.ops) ? createServerStxStamping(record.ops) : createServerStx();
         return { ...record, stx };
       },
     };
@@ -135,7 +135,7 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
       _meta: { scope, approvalRequired: spec.approvalRequired },
     },
     call: async (ctx, args) => {
-      const record = (args ?? {}) as Record<string, unknown>;
+      const record: Record<string, unknown> = isRecord(args) ? args : {};
       const pick = (keys: string[]) => Object.fromEntries(keys.filter((key) => key in record).map((key) => [key, record[key]]));
       const rest = Object.fromEntries(Object.entries(record).filter(([key]) => !paramKeys.includes(key) && !queryKeys.includes(key)));
       const rawParams = pick(paramKeys);

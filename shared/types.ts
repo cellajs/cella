@@ -8,6 +8,8 @@ export type EntityType = (typeof appConfig.entityTypes)[number];
 
 export type ChannelEntityType = (typeof appConfig.channelEntityTypes)[number];
 
+export type ChannelTypeBelowOrganization = Exclude<ChannelEntityType, 'organization'>;
+
 /** User-generated content; no memberships are assigned on these. */
 export type ProductEntityType = (typeof appConfig.productEntityTypes)[number];
 
@@ -35,6 +37,9 @@ export type MenuSection = MenuStructureItem<MenuStructureEntry['entityType'], No
 export const menuSections: readonly MenuSection[] = appConfig.menuStructure;
 
 export type FederationKey = keyof typeof appConfig.federations & string;
+
+/** Whether the key names a federation of `appConfig.federations`; this deployment may still lack its client. */
+export const isFederationKey = (key: string | null): key is FederationKey => key !== null && Object.hasOwn(appConfig.federations, key);
 
 export type UploadTemplateId = (typeof appConfig.uploadTemplateIds)[number];
 

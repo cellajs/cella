@@ -1,9 +1,10 @@
 // review:unreviewed
 
 import { type ReactNode, Suspense } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { useInView } from '~/hooks/use-in-view';
 import type { TKey } from '~/lib/i18n-locales';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { HeroStack } from '~/modules/marketing/about/hero-stack';
 import { BackgroundCurve } from '~/modules/marketing/background-curve';
 import { useUIStore } from '~/modules/ui/ui-store';
@@ -61,7 +62,7 @@ export function Hero({ title, text, children }: HeroProps) {
           </h1>
           {text && (
             <h2 className="text-foreground mb-8 text-xl leading-8 md:text-2xl md:leading-10 lg:text-xl lg:leading-8 2xl:text-2xl 2xl:leading-10">
-              <Trans t={t} i18nKey={text as never} components={{ em: <em />, strong: <strong /> }} />
+              <KeyedTrans t={t} i18nKey={text} components={{ em: <em />, strong: <strong /> }} />
             </h2>
           )}
           <div>{children}</div>

@@ -3,6 +3,7 @@
 import type { CalculatedColumn } from '../types';
 
 export * from './breakpoint-utils';
+export * from './cell-value';
 export * from './clipboard-utils';
 export * from './dom-utils';
 export * from './event-utils';

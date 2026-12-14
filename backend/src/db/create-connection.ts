@@ -14,6 +14,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import type { Pool } from 'pg';
 import { appConfig } from 'shared';
 import { verifiedPostgresConnection } from 'shared/service/postgres-tls';
+import { isPool } from 'shared/telemetry/pool-metrics';
 import { dbSpanNames, transactionAttributes } from 'shared/telemetry/tracing';
 import { DriverClient, type DriverClientConfig } from '#/db/driver-client';
 
@@ -100,9 +101,6 @@ export const createPgConnection = (
   db.$client.on('error', (error: Error) => console.warn(`Pool ${name} dropped an idle connection: ${error.message}`));
   return db;
 };
-
-/** Whether `client` is a pg Pool, the only client with a `totalCount`; the NODB stub's `$client` is undefined. */
-export const isPool = (client: unknown): client is Pool => typeof client === 'object' && client !== null && 'totalCount' in client;
 
 const transactionTracer = trace.getTracer('app-db');
 

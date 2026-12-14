@@ -1,12 +1,15 @@
 // review:unreviewed
 
 import { useTranslation } from 'react-i18next';
-import type { TKey } from '~/lib/i18n-locales';
 import type { IconComponent } from '~/modules/common/icons/types';
+import type { FeatureCategory, featuresPageItems, SyncCategory, syncPageItems } from '~/modules/marketing/marketing-config';
 import { Badge } from '~/modules/ui/badge';
 
-export interface InfoGridItem<C extends string = string> {
-  id: string;
+/** An id with a title `about:features.<id>` and a text `about:features.<id>.text`. */
+type InfoGridId = (typeof featuresPageItems)[number]['id'] | (typeof syncPageItems)[number]['id'];
+
+export interface InfoGridItem<C extends string = string, I extends string = string> {
+  id: I;
   category: C;
   /** Stack layers rendered as badges after the title. */
   layers?: readonly string[];
@@ -15,16 +18,15 @@ export interface InfoGridItem<C extends string = string> {
 }
 
 interface InfoTileProps {
-  id: string;
-  namespace: string;
+  id: InfoGridId;
   layers?: readonly string[];
   specs?: readonly string[];
 }
 
-function InfoTile({ id, namespace, layers, specs }: InfoTileProps) {
+function InfoTile({ id, layers, specs }: InfoTileProps) {
   const { t } = useTranslation();
-  const title = `about:${namespace}.${id}` as TKey;
-  const text = `about:${namespace}.${id}.text` as TKey;
+  const title = `about:features.${id}` as const;
+  const text = `about:features.${id}.text` as const;
 
   return (
     <div className="bg-card rounded-lg p-3 sm:p-6">
@@ -46,19 +48,17 @@ function InfoTile({ id, namespace, layers, specs }: InfoTileProps) {
   );
 }
 
-interface InfoGridProps<C extends string> {
-  items: InfoGridItem<C>[];
-  /** Translation namespace, e.g. `about:<namespace>.<id>`. */
-  namespace?: string;
+interface InfoGridProps<C extends FeatureCategory | SyncCategory> {
+  items: readonly InfoGridItem<C, InfoGridId>[];
   /** Items group by category under a header with this icon. */
   categoryIcons: Record<C, IconComponent>;
 }
 
 /** Tiles grouped by category, each with its layers and specs as badges. */
-export function InfoGrid<C extends string>({ items, namespace = 'features', categoryIcons }: InfoGridProps<C>) {
+export function InfoGrid<C extends FeatureCategory | SyncCategory>({ items, categoryIcons }: InfoGridProps<C>) {
   const { t } = useTranslation();
 
-  const renderTile = (item: InfoGridItem<C>) => <InfoTile key={item.id} id={item.id} namespace={namespace} layers={item.layers} specs={item.specs} />;
+  const renderTile = (item: InfoGridItem<C, InfoGridId>) => <InfoTile key={item.id} id={item.id} layers={item.layers} specs={item.specs} />;
 
   const categories = items.reduce<C[]>((acc, item) => {
     if (!acc.includes(item.category)) acc.push(item.category);
@@ -74,7 +74,7 @@ export function InfoGrid<C extends string>({ items, namespace = 'features', cate
           <div key={category}>
             <h2 className="mb-6 flex items-center gap-2 pl-3 text-xl font-semibold sm:pl-6">
               <CategoryIcon className="text-muted-foreground size-5" />
-              {t(`about:${namespace}.category_${category}` as TKey)}
+              {t(`about:features.category_${category}` as const)}
             </h2>
             <div className="grid gap-4 md:grid-cols-2">{categoryItems.map(renderTile)}</div>
           </div>

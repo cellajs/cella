@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import type { CalculatedColumn, Column, Maybe } from '../types';
+import { cellValue } from './cell-value';
 
 const wrapTextLineHeight = 20;
 
@@ -77,7 +78,7 @@ export function computeWrapTextRowHeight<R>(
 
     const estimated = column.estimateLines
       ? column.estimateLines(row, { width: getRenderedWidth(column) })
-      : estimateTextLines((row as Record<string, unknown>)[column.key]);
+      : estimateTextLines(cellValue(row, column.key));
     const clamped = Math.min(estimated, cap);
 
     if (clamped > maxLines) maxLines = clamped;

@@ -1,9 +1,8 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import type { FederationKey } from 'shared';
+import { type FederationKey, isFederationKey } from 'shared';
 import { federationKeys } from '#/modules/auth/core/federations/federation-keys';
-import { isFederationKey } from '#/modules/auth/core/federations/federations';
 import { maxLength } from '#/schemas';
 
 /** A federation key of the app's config; `type` keeps the docs to a string and the enum of declared federations. */

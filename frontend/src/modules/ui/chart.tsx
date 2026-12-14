@@ -6,7 +6,8 @@ import type { LegendPayload } from 'recharts/types/component/DefaultLegendConten
 import type { NameType, Payload, ValueType } from 'recharts/types/component/DefaultTooltipContent';
 import type { Props as LegendProps } from 'recharts/types/component/Legend';
 import type { TooltipContentProps } from 'recharts/types/component/Tooltip';
-import { typedEntries } from 'shared';
+import { isRecord } from 'shared/utils/as-record';
+import { objectEntries } from 'shared/utils/object-keys';
 import { cn } from '~/utils/cn';
 
 // Format: { THEME_NAME: CSS_SELECTOR }
@@ -98,7 +99,7 @@ function ChartStyle({ id, config }: { id: string; config: ChartConfig }) {
     <style
       // biome-ignore lint/security/noDangerouslySetInnerHtml: safe since we control content
       dangerouslySetInnerHTML={{
-        __html: typedEntries(themes)
+        __html: objectEntries(themes)
           .map(
             ([theme, prefix]) => `
             ${prefix} [data-chart=${id}] {
@@ -246,16 +247,14 @@ export function ChartLegendContent({ className, hideIcon = false, payload, verti
 }
 
 function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key: string) {
-  if (typeof payload !== 'object' || payload === null) return undefined;
+  if (!isRecord(payload)) return undefined;
 
-  const pl = payload as Record<string, unknown>;
-  const payloadPayload =
-    'payload' in pl && typeof pl.payload === 'object' && pl.payload !== null ? (pl.payload as Record<string, unknown>) : undefined;
+  const payloadPayload = isRecord(payload.payload) ? payload.payload : undefined;
 
   let configLabelKey: string = key;
 
-  if (key in pl && typeof pl[key] === 'string') {
-    configLabelKey = pl[key];
+  if (key in payload && typeof payload[key] === 'string') {
+    configLabelKey = payload[key];
   } else if (payloadPayload && key in payloadPayload && typeof payloadPayload[key] === 'string') {
     configLabelKey = payloadPayload[key];
   }

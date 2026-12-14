@@ -47,6 +47,7 @@ import type {
 } from './types';
 import {
   canExitGrid,
+  cellValue,
   cellValueToText,
   cn,
   computeMergedSlotExtraHeight,
@@ -497,7 +498,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
     const { idx, rowIdx } = selectedPosition;
     const column = columns[idx];
     const row = rows[rowIdx];
-    const value = row[column.key as keyof R];
+    const value = cellValue(row, column.key);
     // A column whose key names no row field copies what it renders.
     const text = cellValueToText(value) || (event.target instanceof Element ? event.target.closest('.rdg-cell')?.textContent : '');
     if (!text) return;

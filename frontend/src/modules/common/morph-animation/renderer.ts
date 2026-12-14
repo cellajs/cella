@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { recordFromKeys } from 'shared';
 import { fragmentSource, vertexSource } from '~/modules/common/morph-animation/shader';
 
 export type MorphVariant = 'single' | 'colony' | 'database';
@@ -78,7 +79,7 @@ export class MorphRenderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly variant: MorphVariant;
   private gl: WebGL2RenderingContext | null = null;
-  private readonly uniforms = {} as Record<UniformName, WebGLUniformLocation | null>;
+  private readonly uniforms: Record<UniformName, WebGLUniformLocation | null> = recordFromKeys(uniformNames, () => null);
   private frameHandle = 0;
   private lastNow = 0;
   private time = Math.random() * 1000;

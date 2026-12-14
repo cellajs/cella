@@ -2,8 +2,9 @@
 
 import type { TFunction } from 'i18next';
 import { Children, type ReactNode, use } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { DrawerLeadContext } from '~/modules/ui/drawer';
 
@@ -80,6 +81,5 @@ export function NamedText({ i18nKey, name, values = {} }: NamedTextProps) {
   );
   if (name !== undefined) interpolated.name = name;
 
-  // `as never`: the prop already checks the key, and Trans cannot represent the union of all keys a second time
-  return <Trans t={t} i18nKey={i18nKey as never} values={interpolated} components={{ strong: <Strong lists={lists} name={name} /> }} />;
+  return <KeyedTrans t={t} i18nKey={i18nKey} values={interpolated} components={{ strong: <Strong lists={lists} name={name} /> }} />;
 }

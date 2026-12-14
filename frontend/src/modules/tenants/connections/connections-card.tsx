@@ -121,9 +121,7 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
                 </Badge>
                 <Select
                   value={connection.status}
-                  onValueChange={(status) =>
-                    update({ path: { tenantId: tenant.id, connectionId: connection.id }, body: { status: status as Connection['status'] } })
-                  }
+                  onValueChange={(status) => update({ path: { tenantId: tenant.id, connectionId: connection.id }, body: { status } })}
                   items={statuses.map((status) => ({ value: status, label: t(`c:${status}`) }))}
                 >
                   <SelectTrigger className="ml-auto w-36">

@@ -1,9 +1,9 @@
 // review:unreviewed
 
-import { appConfig, isAuthMethodEnabled } from 'shared';
+import { appConfig, isAuthMethodEnabled, isFederationKey } from 'shared';
 import type { UserContext } from '#/core/context';
 import { findNewDevices } from '#/modules/auth/core/devices/devices-queries';
-import { isFederationConfigured, isFederationKey } from '#/modules/auth/core/federations/federations';
+import { isFederationConfigured } from '#/modules/auth/core/federations/federations';
 import { sessionLifetime } from '#/modules/auth/core/sessions/operations/create-session';
 import { findUserSessions } from '#/modules/auth/core/sessions/sessions-queries';
 import { findPasskeysByUser } from '#/modules/auth/flows/passkeys/passkeys-queries';

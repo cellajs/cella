@@ -1,11 +1,11 @@
 // review:unreviewed
 
-import type { ChannelEntityType } from 'shared';
+import type { ChannelEntityType, ChannelTypeBelowOrganization } from 'shared';
 import type { ToolsConfig } from 'shared/tools-config';
 import type { ActorBinding, ActorContext } from '#/core/context';
 import { type WithActorRefs, withActorRef } from '#/modules/actors/actor-refs';
 import { readChannelCounts } from '#/modules/entities/entities-queries';
-import type { countsReadableBy } from '#/modules/entities/helpers/channel-counts';
+import type { ReadableChannelCounts } from '#/modules/entities/helpers/channel-counts';
 import { getInheritedToolsConfigs } from '#/modules/entities/inherited-tools-config';
 import { isMembershipRow, type MembershipBaseModel, toMembershipBase } from '#/modules/memberships/helpers/select';
 import type { ChannelRow } from '#/permissions/read-grants';
@@ -17,9 +17,9 @@ interface ResponseInclude {
   membership: boolean;
 }
 
-interface ResponseIncluded {
+export interface ResponseIncluded {
   membership?: MembershipBaseModel;
-  counts?: ReturnType<typeof countsReadableBy>;
+  counts?: ReadableChannelCounts;
 }
 
 /**
@@ -37,7 +37,7 @@ export function toChannelResponse<R extends ResponseRow>(
 ): Promise<WithActorRefs<R> & { included: ResponseIncluded }>;
 export function toChannelResponse<R extends ResponseRow>(
   ctx: ActorContext,
-  channelType: Exclude<ChannelEntityType, 'organization'>,
+  channelType: ChannelTypeBelowOrganization,
   row: R,
   binding: ActorBinding | null,
   include: ResponseInclude,

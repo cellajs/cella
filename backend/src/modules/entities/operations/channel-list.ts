@@ -1,12 +1,12 @@
 // review:unreviewed
 
-import { type ChannelEntityType, type EntityRole, hierarchy } from 'shared';
+import { type ChannelEntityType, type ChannelTypeBelowOrganization, type EntityRole, hierarchy } from 'shared';
 import type { ToolsConfig } from 'shared/tools-config';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { type ChannelListFilters, hiddenChannelIds, ownChannelIds } from '#/modules/entities/channel-list-queries';
 import { readChannelCounts } from '#/modules/entities/entities-queries';
-import type { countsReadableBy } from '#/modules/entities/helpers/channel-counts';
+import type { ReadableChannelCounts } from '#/modules/entities/helpers/channel-counts';
 import { getInheritedToolsConfigs } from '#/modules/entities/inherited-tools-config';
 import { type MembershipBaseModel, toMembershipBase } from '#/modules/memberships/helpers/select';
 import { findMemberPreviewsByChannels, findOrganizationIdsWhereSeen } from '#/modules/memberships/memberships-queries';
@@ -65,7 +65,7 @@ export const resolveChannelListFilters = async (
 
 interface ListedIncluded {
   membership?: MembershipBaseModel;
-  counts?: ReturnType<typeof countsReadableBy>;
+  counts?: ReadableChannelCounts;
   members?: UserMinimalBase[];
 }
 
@@ -82,7 +82,7 @@ export function readChannelListIncluded(
 ): Promise<ListedIncluded[]>;
 export function readChannelListIncluded(
   ctx: UserContext,
-  channelType: Exclude<ChannelEntityType, 'organization'>,
+  channelType: ChannelTypeBelowOrganization,
   rows: ChannelRow[],
   include: string[],
 ): Promise<(ListedIncluded & { inheritedToolsConfig: ToolsConfig })[]>;

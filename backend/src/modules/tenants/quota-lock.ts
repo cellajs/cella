@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
-import type { ChannelEntityType, ProductEntityType } from 'shared';
+import type { ChannelTypeBelowOrganization, ProductEntityType } from 'shared';
 import type { ActorContext, DbContext } from '#/core/context';
 import { countTenantEntityRows } from '#/modules/entities/entities-queries';
 import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
@@ -13,7 +13,7 @@ export async function lockTenantQuota(txCtx: DbContext, { tenantId, key }: { ten
 }
 
 /** An entity type a tenant quota counts: an organization takes none, since its tenant holds one. */
-type QuotaEntityType = Exclude<ChannelEntityType, 'organization'> | ProductEntityType;
+type QuotaEntityType = ChannelTypeBelowOrganization | ProductEntityType;
 
 /**
  * Runs a create's `insert` under the tenant's quota lock: concurrent requests cannot pass the quota together.

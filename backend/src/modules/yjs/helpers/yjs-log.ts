@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { isProduct, type YjsDocKey } from 'shared';
+import { isRecord } from 'shared/utils/as-record';
 
 // Database-free: the relay shares this file through `#/`.
 
@@ -66,8 +67,8 @@ export function decodeLogNotice(payload: string): LogNotice | null {
   } catch {
     return null;
   }
-  if (typeof parsed !== 'object' || parsed === null) return null;
-  const { t, e, i, ids, retired } = parsed as Record<string, unknown>;
+  if (!isRecord(parsed)) return null;
+  const { t, e, i, ids, retired } = parsed;
   if (!isKey(t) || !isKey(e) || !isProduct(e) || !isKey(i)) return null;
   const key = { tenantId: t, entityType: e, entityId: i };
   if (retired === true) return { ...key, retired: true };

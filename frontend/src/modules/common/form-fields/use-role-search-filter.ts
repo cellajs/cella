@@ -1,21 +1,24 @@
 // review:unreviewed
 
 import { useTranslation } from 'react-i18next';
-import { appConfig, type ChannelEntityType, hierarchy } from 'shared';
+import type { appConfig, EntityRole } from 'shared';
 import { oneValueFilter } from '~/modules/common/search-chips/filter-group';
 import type { SearchFilters } from '~/modules/common/search-chips/types';
 
-interface RoleSearchFilterOptions {
-  /** Offers this channel entity's roles; absent offers the system roles. */
-  entityType?: ChannelEntityType;
-  value?: string;
+interface RoleSearchFilterOptions<V extends EntityRole | (typeof appConfig.systemRoles)[number]> {
+  /** A channel entity's roles (`hierarchy.getRoles`) or `appConfig.systemRoles`. */
+  roles: readonly V[];
+  value?: V;
   /** No role selected reads and writes `undefined`. */
-  onChange: (value?: string) => void;
+  onChange: (value?: V) => void;
 }
 
-export function useRoleSearchFilter({ entityType, value, onChange }: RoleSearchFilterOptions): SearchFilters {
+export function useRoleSearchFilter<V extends EntityRole | (typeof appConfig.systemRoles)[number]>({
+  roles,
+  value,
+  onChange,
+}: RoleSearchFilterOptions<V>): SearchFilters {
   const { t } = useTranslation();
-  const roles = entityType ? hierarchy.getRoles(entityType) : appConfig.systemRoles;
   const { group, chips } = oneValueFilter({
     key: 'role',
     label: t('c:role'),

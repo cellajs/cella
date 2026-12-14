@@ -2,9 +2,9 @@
 
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
+import { objectKeys } from 'shared/utils/object-keys';
 import type { z } from 'zod';
 import type { router } from '~/routes/router';
-import { objectKeys } from '~/utils/object-keys';
 
 type RoutesById = keyof typeof router.routesById;
 

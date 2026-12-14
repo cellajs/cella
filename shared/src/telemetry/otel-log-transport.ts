@@ -7,6 +7,7 @@ import { context, trace } from '@opentelemetry/api';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
 import { BatchLogRecordProcessor, LoggerProvider } from '@opentelemetry/sdk-logs';
 import build from 'pino-abstract-transport';
+import { isRecord } from '../utils/as-record.ts';
 import { serviceResource } from './otel-resource.ts';
 
 export interface OtelLogTransportOptions {
@@ -30,8 +31,8 @@ const severityNumbers: Record<number, number> = { 10: 1, 20: 5, 30: 9, 40: 13, 5
 /** A line's `err` or `error` as `exception.*` attributes, typed the way a span's `recordException` types it. */
 export function exceptionAttributes(line: Record<string, unknown>): Attributes {
   const error = line.err ?? line.error;
-  if (!error || typeof error !== 'object') return {};
-  const { code, name, type, message, stack } = error as Record<string, unknown>;
+  if (!isRecord(error)) return {};
+  const { code, name, type, message, stack } = error;
   const exceptionType =
     code !== undefined && code !== null && code !== '' ? String(code) : typeof name === 'string' ? name : typeof type === 'string' ? type : undefined;
   return {

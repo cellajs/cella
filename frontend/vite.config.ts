@@ -17,10 +17,11 @@ import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig, type Plugin } from 'vite';
 import svgr from 'vite-plugin-svgr';
 import rootPkg from '../package.json' with { type: 'json' };
-import { type AppServiceConfig, appBackendServicePaths, appConfig, originEnvName, servicePaths, typedEntries } from '../shared/index.ts';
+import { type AppServiceConfig, appBackendServicePaths, appConfig, originEnvName, servicePaths } from '../shared/index.ts';
 import { checkoutRelease } from '../shared/src/service/checkout-release.ts';
 import { shareLinkPath } from '../shared/src/share-link.ts';
 import { frontendDevPort } from '../shared/src/tool-ports.ts';
+import { objectKeys } from '../shared/src/utils/object-keys.ts';
 import { codeTheme } from './src/utils/code-theme.ts';
 import { changelogReleases } from './vite/changelog-releases.ts';
 import { codeSplitting } from './vite/code-splitting.ts';
@@ -59,9 +60,9 @@ const metadataProxy = (name: 'oauth-authorization-server' | 'oauth-protected-res
 };
 
 const appServiceProxies = Object.fromEntries(
-  typedEntries(appBackendServicePaths).map(([slug, prefix]) => {
+  objectKeys(appBackendServicePaths).map((slug) => {
     const { port }: AppServiceConfig = appConfig.services[slug];
-    return [prefix, { target: `http://localhost:${port}` }] as const;
+    return [appBackendServicePaths[slug], { target: `http://localhost:${port}` }] as const;
   }),
 );
 

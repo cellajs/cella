@@ -2,6 +2,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { appConfig } from 'shared';
+import { asRecord } from 'shared/utils/as-record';
 import { chunks } from 'shared/utils/chunks';
 import { env } from '#/env';
 import { currentRequestDetails } from '#/lib/request-details';
@@ -168,7 +169,7 @@ export const mailer = {
       for (const batch of chunks(lngRecipients, batchSize)) {
         const versions = batch.map((recipient) => {
           const params: Record<string, unknown> = {};
-          for (const key of recipientKeys) params[paramKey(key)] = (recipient as Record<string, unknown>)[key];
+          for (const key of recipientKeys) params[paramKey(key)] = asRecord(recipient)[key];
           // The recipient's address, which a template names through `param('email')`
           params[paramKey('email')] = recipient.email;
           return { to: [{ email: env.SEND_ALL_TO_EMAIL || recipient.email }], params };

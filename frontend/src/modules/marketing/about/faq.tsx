@@ -1,8 +1,9 @@
 // review:unreviewed
 
 import { Link } from '@tanstack/react-router';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { faqsData } from '~/modules/marketing/marketing-config';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '~/modules/ui/accordion';
 
@@ -21,9 +22,9 @@ export function FAQ() {
             <AccordionItem key={faq.id} value={faq.id}>
               <AccordionTrigger className="px-3 text-xl">{t(question)}</AccordionTrigger>
               <AccordionContent className="px-3 pb-8 text-lg">
-                <Trans
+                <KeyedTrans
                   t={t}
-                  i18nKey={answer as never}
+                  i18nKey={answer}
                   components={{
                     Link: (
                       <Link

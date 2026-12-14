@@ -1,6 +1,7 @@
 // review:unreviewed
 
-import { appConfig, isAuthMethodEnabled } from 'shared';
+import { appConfig, isAuthMethodEnabled, nonEmpty } from 'shared';
+import { objectKeys } from 'shared/utils/object-keys';
 import { appDataTypes, appRetentionRecordLabels, appSubprocessors } from '~/modules/legal/legal-config.app';
 import type { LegalTexts, RetentionRecordLabels, RetentionRowWording, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';
 
@@ -50,7 +51,7 @@ export const legalConfig = {
   },
 } as const satisfies LegalTexts;
 
-export const legalSubjects = Object.keys(legalConfig) as [LegalSubject, ...LegalSubject[]];
+export const legalSubjects = nonEmpty(objectKeys(legalConfig));
 
 export const defaultLegalSubject = legalSubjects[0];
 

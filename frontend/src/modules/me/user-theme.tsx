@@ -4,6 +4,7 @@ import { BanIcon, CircleIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { type CSSProperties, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
+import { objectEntries } from 'shared/utils/object-keys';
 import { DropdownSelectItem } from '~/modules/common/dropdowner/dropdown-select-item';
 import { dropdowner } from '~/modules/common/dropdowner/use-dropdowner';
 import type { IconComponent } from '~/modules/common/icons/types';
@@ -12,7 +13,6 @@ import { Button } from '~/modules/ui/button';
 import { Separator } from '~/modules/ui/separator';
 import { uiStore, useUIStore } from '~/modules/ui/ui-store';
 import { cn } from '~/utils/cn';
-import { objectEntries } from '~/utils/object-entries';
 
 interface ThemeItem {
   key: string;

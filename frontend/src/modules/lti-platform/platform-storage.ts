@@ -1,5 +1,7 @@
 // review:unreviewed
 
+import { isRecord } from 'shared/utils/as-record';
+
 /** Values the framed LTI tool put, by origin and then by key; they last as long as the frame. */
 export type PlatformStorage = Map<string, Map<string, string>>;
 
@@ -18,8 +20,6 @@ const supportedSubjects = ['lti.capabilities', 'lti.put_data', 'lti.get_data'];
 
 /** Limits per origin, never below the draft's 500 keys and 4096 bytes; a byte count sums keys and values in UTF-8. */
 export const storageCapacity = { keys: 500, bytes: 64 * 1024, origins: 10 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 const encoder = new TextEncoder();
 const byteLength = (text: string) => encoder.encode(text).length;

@@ -2,9 +2,9 @@
 
 import { liveQuery, type Subscription } from 'dexie';
 import { useSyncExternalStore } from 'react';
+import { objectKeys } from 'shared/utils/object-keys';
 import { type AttachmentBlob, attachmentsDb, type UploadStatus } from '~/modules/attachment/offline/attachments-db';
 import { getLocalUserDb, subscribeLocalUserChange } from '~/query/local-user-db';
-import { objectKeys } from '~/utils/object-keys';
 
 interface BlobUploadInfo {
   hasLocalBlob: boolean;

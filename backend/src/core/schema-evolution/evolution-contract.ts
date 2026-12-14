@@ -6,13 +6,11 @@ import type { ActorContext } from '#/core/context';
 import { requireNoAncestorColumns } from '#/core/openapi-validation';
 import { createUpdateItemSchema, createUpdateSchema } from '#/core/schema-evolution/update-schema';
 import { isArrayDelta } from '#/core/stx/array-delta';
-import { resolveServerUpdateOps, resolveUpdateOps } from '#/core/stx/resolve-update';
+import { resolveServerUpdateOps, resolveUpdateOps, type StxRow } from '#/core/stx/resolve-update';
 import { shareColumns } from '#/db/utils/share-columns';
 import { filterExistingProductIds } from '#/modules/entities/embedding-queries';
 import { type StxBase, stxBaseSchema } from '#/schemas/sync-transaction-schemas';
 import { requireBlockMediaUrls } from '#/utils/validate-block-media';
-
-type AnyRecord = Record<string, unknown>;
 
 const omitKeys = <S extends object, K extends PropertyKey>(shape: S, keys: readonly K[]): Omit<S, K> => {
   const kept = { ...shape };
@@ -56,7 +54,12 @@ const keepIds = (value: unknown, kept: Set<string>): unknown => {
 };
 
 /** Drops from `items` the embedded ids the writer does not read; an id the update's `stored` row holds stays. */
-const keepReadableEmbeddedIds = async <V extends AnyRecord>(ctx: ActorContext, keys: EmbeddedIdKey[], items: V[], stored?: AnyRecord) => {
+const keepReadableEmbeddedIds = async <V extends Record<string, unknown>>(
+  ctx: ActorContext,
+  keys: EmbeddedIdKey[],
+  items: V[],
+  stored?: Record<string, unknown>,
+) => {
   let kept = items;
   for (const { key, embeddedProductType } of keys) {
     const ids = kept.flatMap((item) => namedIds(item[key]));
@@ -109,13 +112,13 @@ export const evolutionContract = {
       normalizeCreateItems: <T extends { stx: StxBase }>(ctx: ActorContext, items: T[]): Promise<T[]> =>
         keepReadableEmbeddedIds(ctx, embeddedKeys, items),
       /** Resolves the ops without the embedded ids the writer does not read. */
-      resolveUpdateOps: async <T extends AnyRecord>(ctx: ActorContext, entity: AnyRecord & { stx: StxBase }, rawOps: T, rawStx: StxBase) => {
+      resolveUpdateOps: async <T extends Record<string, unknown>>(ctx: ActorContext, entity: StxRow, rawOps: T, rawStx: StxBase) => {
         const [ops] = await keepReadableEmbeddedIds(ctx, embeddedKeys, [rawOps], entity);
         return resolveUpdateOps<T>(entity, ops, rawStx);
       },
-      resolveServerUpdateOps: <T extends AnyRecord>(entity: AnyRecord & { stx: StxBase }, rawOps: T) => resolveServerUpdateOps(entity, rawOps),
+      resolveServerUpdateOps: <T extends Record<string, unknown>>(entity: StxRow, rawOps: T) => resolveServerUpdateOps(entity, rawOps),
       /** Refuses (400) a create item or update ops whose `blockFields` reference media outside `organizationId`. */
-      requireBlockFields: (input: AnyRecord, organizationId: string): void => {
+      requireBlockFields: (input: Record<string, unknown>, organizationId: string): void => {
         for (const field of blockFields) {
           const value = input[field];
           if (typeof value === 'string' && value) requireBlockMediaUrls(value, organizationId, entityType, field);

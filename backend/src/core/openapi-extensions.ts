@@ -1,7 +1,9 @@
 // review:unreviewed
 
 import type { MiddlewareHandler } from 'hono';
-import type { AccessScope, AccessScopedEntityType, ConfigSwitch, EntityActionType } from 'shared';
+import type { GenOperationTool } from 'sdk/docs-types';
+import type { AccessScope, ConfigSwitch, EntityActionType } from 'shared';
+import { objectKeys } from 'shared/utils/object-keys';
 import type { Env, GuardContext } from '#/core/context';
 import type { RateLimitPolicy } from '#/middlewares/rate-limiter/types';
 import type { ErrorCode } from '#/schemas/error-response-schemas';
@@ -85,14 +87,7 @@ interface ExtensionEntry {
 }
 
 /** A route opts in as an MCP tool by carrying this; the input schema derives from the route's `request`. */
-export interface XMcpTool {
-  /** What the tool does, written for a model */
-  description: string;
-  /** A hint in `_meta`; the standard annotations follow from the method. */
-  approvalRequired: boolean;
-  /** The entity the route acts on: with the method it names the scope a token needs (`<entity>:read` | `:write`). */
-  entity: AccessScopedEntityType;
-}
+export type XMcpTool = GenOperationTool;
 
 /** The action of an MCP tool, which with the tool's entity names the scope a token needs. */
 export const toolAction = (method: string): EntityActionType => (method.toUpperCase() === 'GET' ? 'read' : 'update');
@@ -136,9 +131,7 @@ export const createMetadataExtensions = (config: XRouteProps): Record<string, un
 
 /** A route's middleware lists by spec key; a list that is not `required` is left out while it is empty. */
 export function createSpecificationExtensions(getValue: (key: MiddlewareExtensionType) => string[]): Partial<SpecificationExtensions> {
-  const keys = (Object.keys(extensionMap) as ExtensionType[]).filter(
-    (key): key is MiddlewareExtensionType => extensionMap[key].kind === 'middleware',
-  );
+  const keys = objectKeys(extensionMap).filter((key): key is MiddlewareExtensionType => extensionMap[key].kind === 'middleware');
   const lists = keys.map((key) => [key, getValue(key)] as const).filter(([key, names]) => extensionMap[key].required || names.length > 0);
   return Object.fromEntries(lists);
 }

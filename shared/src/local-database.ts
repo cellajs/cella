@@ -2,6 +2,7 @@
 
 import process from 'node:process';
 import { config } from '../config/config.default.ts';
+import { objectKeys } from './utils/object-keys.ts';
 
 /** The PostgreSQL containers of `backend/compose.yaml`, by purpose; every checkout of one app shares them. */
 export type LocalDatabase = 'dev' | 'test' | 'testbed';
@@ -29,5 +30,5 @@ export const localDatabaseUrl = (database: LocalDatabase, role: LocalDatabaseRol
 /** The env `backend/compose.yaml` reads: the project name and the host port of each database. */
 export const composeEnv = (): Record<string, string> => ({
   PROJECT_SLUG: config.slug,
-  ...Object.fromEntries((Object.keys(basePorts) as LocalDatabase[]).map((database) => [portEnvNames[database], String(localDatabasePort(database))])),
+  ...Object.fromEntries(objectKeys(basePorts).map((database) => [portEnvNames[database], String(localDatabasePort(database))])),
 });

@@ -2,14 +2,14 @@
 
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import type { TKey } from '~/lib/i18n-locales';
+import { isTKey } from '~/lib/i18n-locales';
 import { Badge } from '~/modules/ui/badge';
 
 /** Labels `<entity>:<read|write>` from the entity's plural: an app's own entity types need no keys of their own. */
 export const scopeLabel = (t: TFunction, scope: string) => {
   const [entity, verb] = scope.split(':');
-  // The plural key is built at runtime, which the typed key union cannot express
-  const resource = t(`c:${entity}_other` as TKey, { defaultValue: entity });
+  const plural = `c:${entity}_other`;
+  const resource = isTKey(plural) ? t(plural) : entity;
   return t(verb === 'read' ? 'c:scope_read' : 'c:scope_write', { resource });
 };
 

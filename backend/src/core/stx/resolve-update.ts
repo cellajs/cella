@@ -7,6 +7,9 @@ import { filterNoOpFields, resolveFieldConflicts } from '#/core/stx/field-versio
 import { advanceClock, generateServerHLC } from '#/core/stx/hlc';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 
+/** A stored row of any product table, with the stx its fields were last written under. */
+export type StxRow = Record<string, unknown> & { stx: StxBase };
+
 type ResolveDeltas<T> = { [K in keyof T]: T[K] extends ArrayDelta | undefined ? string[] | Exclude<T[K], ArrayDelta> : T[K] };
 
 interface ResolvedUpdate<T extends Record<string, unknown>> {
@@ -35,11 +38,7 @@ function prepareOps(entity: Record<string, unknown>, ops: Record<string, unknown
   return { scalarOps: filterNoOpFields(entity, scalarOps), deltaOps };
 }
 
-function resolvePreparedOps<T extends Record<string, unknown>>(
-  entity: Record<string, unknown> & { stx: StxBase },
-  prepared: PreparedOps,
-  stx: StxBase,
-): UpdateResult<T> {
+function resolvePreparedOps<T extends Record<string, unknown>>(entity: StxRow, prepared: PreparedOps, stx: StxBase): UpdateResult<T> {
   const acceptedFields = resolveFieldConflicts(prepared.scalarOps, stx.fieldTimestamps, entity.stx.fieldTimestamps);
 
   const resolvedArrays: Record<string, string[]> = {};
@@ -64,11 +63,7 @@ function resolvePreparedOps<T extends Record<string, unknown>>(
  * Resolves update ops: an online write takes one server HLC, a replay (`stx.replayed`) keeps its client timestamps.
  * An online edit from a device whose clock runs behind is never discarded; a replay can lose to a later edit.
  */
-export function resolveUpdateOps<T extends Record<string, unknown>>(
-  entity: Record<string, unknown> & { stx: StxBase },
-  ops: T,
-  stx: StxBase,
-): UpdateResult<T> {
+export function resolveUpdateOps<T extends Record<string, unknown>>(entity: StxRow, ops: T, stx: StxBase): UpdateResult<T> {
   return stx.replayed ? resolvePreparedOps<T>(entity, prepareOps(entity, ops), stx) : resolveWithServerClock<T>(entity, ops, stx);
 }
 
@@ -77,18 +72,14 @@ export function resolveUpdateOps<T extends Record<string, unknown>>(
  * @param baseStx Keeps a client's mutation and source ids for idempotency and echo recognition; server writes omit it.
  */
 export function resolveServerUpdateOps<T extends Record<string, unknown>>(
-  entity: Record<string, unknown> & { stx: StxBase },
+  entity: StxRow,
   rawOps: T,
   baseStx: StxBase = createServerStx(),
 ): UpdateResult<T> {
   return resolveWithServerClock<T>(entity, rawOps, baseStx);
 }
 
-function resolveWithServerClock<T extends Record<string, unknown>>(
-  entity: Record<string, unknown> & { stx: StxBase },
-  ops: Record<string, unknown>,
-  stx: StxBase,
-): UpdateResult<T> {
+function resolveWithServerClock<T extends Record<string, unknown>>(entity: StxRow, ops: Record<string, unknown>, stx: StxBase): UpdateResult<T> {
   const prepared = prepareOps(entity, ops);
   const scalarFieldNames = Object.keys(prepared.scalarOps);
 

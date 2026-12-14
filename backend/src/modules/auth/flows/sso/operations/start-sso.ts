@@ -1,11 +1,12 @@
 // review:unreviewed
 
 import { generateRandomCodeVerifier, generateRandomNonce, generateRandomState } from 'oauth4webapi';
+import { isFederationKey } from 'shared';
 import { safeRedirectPath } from 'shared/utils/safe-redirect-path';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
-import { type Federation, getFederation, isFederationKey } from '#/modules/auth/core/federations/federations';
+import { type Federation, getFederation } from '#/modules/auth/core/federations/federations';
 import { setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { resolveSession } from '#/modules/auth/core/sessions/operations/resolve-session';
 import { readCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';

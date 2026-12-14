@@ -1,8 +1,8 @@
 // review:unreviewed
 
-import { appConfig, type FederationKey, isAuthMethodEnabled } from 'shared';
+import { appConfig, type FederationKey, isAuthMethodEnabled, isFederationKey } from 'shared';
 import { baseDb } from '#/db/db';
-import { isFederationConfigured, isFederationKey } from '#/modules/auth/core/federations/federations';
+import { isFederationConfigured } from '#/modules/auth/core/federations/federations';
 import { findActiveSsoFederations } from '#/modules/connections/connections-queries';
 
 const dbCtx = { var: { db: baseDb } };

@@ -2,7 +2,8 @@
 
 /// <reference types="vite/client" />
 
-import { appConfig, typedEntries } from 'shared';
+import { appConfig } from 'shared';
+import { objectKeys } from 'shared/utils/object-keys';
 import { describe, expect, it } from 'vitest';
 import { getEmailTemplates } from '#/lib/module';
 import '#/modules.app'; // composition root: registers every module's email templates
@@ -15,9 +16,7 @@ import { accountSecurityEmail } from '../../emails/templates/account-security';
 import type { AnyEmailTemplateDef } from '../../emails/types';
 
 // English is the source of truth for email.* keys.
-const enEmailKeys = typedEntries(enBackend)
-  .map(([key]) => key)
-  .filter((key) => key.startsWith('email.'));
+const enEmailKeys = objectKeys(enBackend).filter((key) => key.startsWith('email.'));
 
 /** A missing translation is fine as long as the fallback produces real text, not a raw key. */
 describe('email translation fallback', () => {

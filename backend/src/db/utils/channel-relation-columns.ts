@@ -6,6 +6,7 @@ import {
   type AncestorChannelType,
   appConfig,
   type ChannelEntityType,
+  type ChannelTypeBelowOrganization,
   type EntityIdColumns,
   type EntityType,
   entityIdColumnName,
@@ -58,7 +59,7 @@ export const channelRelationColumns = <E extends ProductEntityType>(entityType: 
 export const channelRelationConstraints = (
   tableName: string,
   table: Record<string, PgColumn>,
-  entityType: ProductEntityType | Exclude<ChannelEntityType, 'organization'>,
+  entityType: ProductEntityType | ChannelTypeBelowOrganization,
 ) => {
   const ancestors = hierarchy.getOrderedAncestors(entityType);
   const indexes = ancestors
@@ -67,7 +68,7 @@ export const channelRelationConstraints = (
   return [...indexes, ...channelForeignKeys(table, ancestors)];
 };
 
-type MembershipChannelColumns = EntityIdColumns<Exclude<ChannelEntityType, 'organization'> & EntityType, NullableUuid>;
+type MembershipChannelColumns = EntityIdColumns<ChannelTypeBelowOrganization & EntityType, NullableUuid>;
 
 /** Fresh nullable id columns per call, one per sub-organization channel type: two tables never share a builder. */
 export const membershipChannelColumns = (): MembershipChannelColumns => {

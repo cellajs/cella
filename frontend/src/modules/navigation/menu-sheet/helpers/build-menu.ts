@@ -1,15 +1,15 @@
 // review:unreviewed
 
-import { appConfig, type ChannelEntityType, type MenuSection } from 'shared';
+import { appConfig, type ChannelEntityType, type MenuSection, recordFromKeys } from 'shared';
 import type { UserMenuItem } from '~/modules/navigation/types';
 
 function buildInitialMenu<const T extends readonly { entityType: ChannelEntityType }[]>(
   structure: T,
 ): { [K in T[number]['entityType']]: UserMenuItem[] } {
-  type Key = T[number]['entityType'];
-  const acc = {} as { [K in Key]: UserMenuItem[] };
-  for (const { entityType } of structure) acc[entityType as Key] = [];
-  return acc;
+  return recordFromKeys(
+    structure.map(({ entityType }) => entityType),
+    (): UserMenuItem[] => [],
+  );
 }
 
 const baseMenu = buildInitialMenu(appConfig.menuStructure);

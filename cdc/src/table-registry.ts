@@ -1,7 +1,8 @@
 // review:unreviewed
 
 import { getColumns, getTableName } from 'drizzle-orm';
-import { isChannel, isProduct, typedEntries } from 'shared';
+import { isChannel, isProduct } from 'shared';
+import { objectEntries } from 'shared/utils/object-keys';
 import { auditedColumns, channelAuditedColumns } from '#/db/audited-columns';
 import { secretColumnsOf } from '#/db/secret-columns';
 import { unservedColumnsOf } from '#/db/utils/served-columns';
@@ -34,8 +35,8 @@ function auditedColumnsOf(type: string, tableName: string, columnKeys: string[])
 
 function buildTableRegistry(): Map<string, TableMeta> {
   const tracked = [
-    ...typedEntries(entityTables).map(([type, table]) => ({ kind: 'entity' as const, type, table })),
-    ...typedEntries(resourceTables).map(([type, table]) => ({ kind: 'resource' as const, type, table })),
+    ...objectEntries(entityTables).map(([type, table]) => ({ kind: 'entity' as const, type, table })),
+    ...objectEntries(resourceTables).map(([type, table]) => ({ kind: 'resource' as const, type, table })),
   ];
   const registry = new Map<string, TableMeta>();
 

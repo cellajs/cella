@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 import { appConfig } from '../config-builder/app-config.ts';
-import { recordFromKeys } from '../config-builder/utils.ts';
+import { recordFromKeys } from '../utils/object-keys.ts';
 
 /**
  * The columns of a product row that decide who may read it and where it is: all the API reads from a CDC message.

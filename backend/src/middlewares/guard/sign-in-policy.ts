@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { isFederationKey } from 'shared';
 import type { DbContext, UserActor } from '#/core/context';
-import { isFederationKey } from '#/modules/auth/core';
 import { findUserSsoConnection } from '#/modules/connections/connections-queries';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
 

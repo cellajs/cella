@@ -1,7 +1,8 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { appConfig, recordFromKeys, typedEntries } from 'shared';
+import { appConfig, recordFromKeys } from 'shared';
+import { objectKeys } from 'shared/utils/object-keys';
 import { schemaTags } from '#/core/openapi-helpers';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { membershipBaseSchema } from '#/modules/memberships/memberships-schema';
@@ -28,7 +29,7 @@ import { channelToolsConfigSchema } from '#/schemas/tools-config';
 
 const organizationIncludedSchema = channelIncludedSchema('organization');
 
-const organizationFlagKeys = typedEntries(appConfig.defaultOrganizationFlags).map(([key]) => key);
+const organizationFlagKeys = objectKeys(appConfig.defaultOrganizationFlags);
 const organizationFlagsSchema = z.object(recordFromKeys(organizationFlagKeys, () => z.boolean()));
 
 export const organizationSchema = z

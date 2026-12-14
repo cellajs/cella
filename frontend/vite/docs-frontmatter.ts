@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import GithubSlugger from 'github-slugger';
+import { isRecord } from 'shared/utils/as-record';
 import type { Plugin } from 'vite';
 import { parse } from 'yaml';
 import { createUpdatedAtResolver, type UpdatedAtResolver } from './git-updated-at.ts';
@@ -174,7 +175,7 @@ function stampedReview(source: string) {
 
 /** Page `review`: reviewed when every file of its body is, partly when some are, by everyone who reviewed one. */
 function withReview(frontmatter: unknown, bodies: string[]): unknown {
-  const record = frontmatter && typeof frontmatter === 'object' ? frontmatter : {};
+  const record = isRecord(frontmatter) ? frontmatter : {};
   const stamped = bodies.map(stampedReview).filter((review) => review !== undefined);
   if (!stamped.length) return { ...record, review: { status: 'unreviewed' } };
   const whole = stamped.length === bodies.length && stamped.every((review) => review.status === 'reviewed');
@@ -188,7 +189,7 @@ function withReview(frontmatter: unknown, bodies: string[]): unknown {
 
 /** Page `updatedAt`: newest of the frontmatter stamp and the Git dates of the page and its imported documents. */
 function withUpdatedAt(frontmatter: unknown, files: string[], resolver: UpdatedAtResolver): unknown {
-  const record = frontmatter && typeof frontmatter === 'object' ? (frontmatter as Record<string, unknown>) : {};
+  const record: Record<string, unknown> = isRecord(frontmatter) ? frontmatter : {};
   const stamped = typeof record.updatedAt === 'string' ? record.updatedAt : undefined;
   const updatedAt = resolver.resolve(files, stamped);
   return updatedAt ? { ...record, updatedAt } : frontmatter;

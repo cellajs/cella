@@ -1,7 +1,8 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { appConfig, recordFromKeys, typedEntries } from 'shared';
+import { appConfig, recordFromKeys } from 'shared';
+import { objectKeys } from 'shared/utils/object-keys';
 import { schemaTags } from '#/core/openapi-helpers';
 import { createInsertSchema, createSelectSchema } from '#/db/utils/drizzle-schema';
 import { memberCountsSchema } from '#/modules/memberships/helpers/member-counts';
@@ -20,7 +21,7 @@ import {
 } from '#/schemas';
 import { userBaseSchema } from '#/schemas/user-schema-base';
 
-const userFlagKeys = typedEntries(appConfig.defaultUserFlags).map(([key]) => key);
+const userFlagKeys = objectKeys(appConfig.defaultUserFlags);
 export const userFlagsSchema = z.object(recordFromKeys(userFlagKeys, () => z.boolean()));
 
 export const userSchema = createSelectSchema(usersTable, { email: z.email().nullable(), languageCode: languageSchema, userFlags: userFlagsSchema })

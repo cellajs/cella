@@ -5,7 +5,7 @@ import path from 'node:path';
 import { getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { zCreateApiKeyResponse, zCreateServiceAccountResponse } from 'sdk/zod.gen';
-import { typedEntries } from 'shared';
+import { objectKeys } from 'shared/utils/object-keys';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { type SecretColumnTable, secretColumns } from '#/db/secret-columns';
@@ -29,7 +29,7 @@ async function findSecretTables(): Promise<[SecretColumnTable, PgTable][]> {
       for (const value of Object.values(mod)) if (is(value, PgTable)) byName.set(getTableName(value), value);
     }
   }
-  return typedEntries(secretColumns).map(([name]) => {
+  return objectKeys(secretColumns).map((name) => {
     const table = byName.get(name);
     if (!table) throw new Error(`secretColumns names ${name}, which no *-db.ts file declares`);
     return [name, table];

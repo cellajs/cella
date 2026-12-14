@@ -253,8 +253,7 @@ const stripRegexFlagsFromPatterns = (node: unknown): void => {
     for (const item of node) stripRegexFlagsFromPatterns(item);
     return;
   }
-  if (node === null || typeof node !== 'object') return;
-  const obj = node as Record<string, unknown>;
-  if (typeof obj.pattern === 'string') obj.pattern = obj.pattern.replace(flagSuffix, '');
-  for (const v of Object.values(obj)) stripRegexFlagsFromPatterns(v);
+  if (!isRecord(node)) return;
+  if (typeof node.pattern === 'string') node.pattern = node.pattern.replace(flagSuffix, '');
+  for (const v of Object.values(node)) stripRegexFlagsFromPatterns(v);
 };

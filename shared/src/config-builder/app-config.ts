@@ -7,6 +7,7 @@ import { production } from '../../config/config.production.ts';
 import { staging } from '../../config/config.staging.ts';
 import { test } from '../../config/config.test.ts';
 import { tunnel } from '../../config/config.tunnel.ts';
+import { objectEntries, objectKeys, recordFromKeys } from '../utils/object-keys.ts';
 import { shiftByAppIndex, shiftByCheckoutOffset, validateDevPorts } from './dev-ports.ts';
 import { authPath, servicePaths } from './service-paths.ts';
 import type {
@@ -21,7 +22,7 @@ import type {
   ThemeEmailConfig,
   WidenBooleans,
 } from './types.ts';
-import { mergeDeep, recordFromKeys, typedEntries } from './utils.ts';
+import { mergeDeep } from './utils.ts';
 
 type BaseConfig = WidenBooleans<typeof defaultConfig>;
 
@@ -83,7 +84,7 @@ const validateConfig = (config: BaseConfig, name: ConfigMode) => {
     refuse('has.ltiPlatform is on while services.oauth is off: that breaks the authorization flow.');
   }
   // The proxies, mounts and service worker read `servicePaths`, the default config's paths: a mode's own path is served nowhere.
-  for (const [slug, service] of typedEntries(services)) {
+  for (const [slug, service] of objectEntries(services)) {
     const { path }: AppServiceConfig = service;
     const { path: defaultPath }: AppServiceConfig = defaultConfig.services[slug];
     if (path !== defaultPath) refuse(`services.${slug}.path differs from the default config's: a service keeps one path in every mode.`);
@@ -128,7 +129,7 @@ const validateConfig = (config: BaseConfig, name: ConfigMode) => {
 };
 
 // Checked for every mode: a rule only production breaks fails in development and in CI too.
-for (const [name, overrides] of typedEntries(configModes)) validateConfig(mergeDeep(structuredClone(defaultConfig), overrides), name);
+for (const [name, overrides] of objectEntries(configModes)) validateConfig(mergeDeep(structuredClone(defaultConfig), overrides), name);
 
 // The type comes from the default config so literal types survive for Drizzle v1 strict enum typing.
 const merged: BaseConfig = mergeDeep(structuredClone(defaultConfig), configModes[mode]);
@@ -163,7 +164,7 @@ const publicUrl = (slug: UrlBearingService) =>
 const apiAuthUrl = `${origin}${authPath}`;
 
 // `services.<slug>.publicUrl` is derived, never authored: infra reads one map of flags, ports and URLs.
-const urlBearingServices: UrlBearingService[] = ['frontend', ...typedEntries(servicePaths).map(([slug]) => slug)];
+const urlBearingServices: UrlBearingService[] = ['frontend', ...objectKeys(servicePaths)];
 const services: BuiltServices = Object.assign(
   { ...merged.services },
   recordFromKeys(urlBearingServices, (slug) => ({ ...merged.services[slug], publicUrl: publicUrl(slug) })),

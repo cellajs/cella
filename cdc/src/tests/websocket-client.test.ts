@@ -146,14 +146,16 @@ describe('wsClient: since when the API is away', () => {
 });
 
 describe('wsClient.send', () => {
+  const healthMessage = { _control: 'health' as const, payload: { status: 'healthy' as const, reasons: [] } };
+
   it('sends the message as JSON over an open connection', async () => {
     const wsClient = await freshClient();
     wsClient.connect();
     latest().open();
 
-    wsClient.send({ activity: { id: 'a-1' } });
+    wsClient.send(healthMessage);
 
-    expect(latest().sent).toEqual(['{"activity":{"id":"a-1"}}']);
+    expect(latest().sent).toEqual(['{"_control":"health","payload":{"status":"healthy","reasons":[]}}']);
     expect(wsClient.messagesSent).toBe(1);
   });
 
@@ -161,7 +163,7 @@ describe('wsClient.send', () => {
     const wsClient = await freshClient();
     wsClient.connect();
 
-    expect(() => wsClient.send({ activity: { id: 'a-1' } })).toThrow('The API is not reachable');
+    expect(() => wsClient.send(healthMessage)).toThrow('The API is not reachable');
     expect(wsClient.messagesSent).toBe(0);
   });
 
