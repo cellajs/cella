@@ -24,7 +24,9 @@ export const channelEntityTypeSchema = z.enum(appConfig.channelEntityTypes);
 export const productEntityTypeSchema = z.enum(appConfig.productEntityTypes);
 
 /** A zod error param translated when a value fails: schemas are built before the server initializes i18n. */
-export const translatedError = (key: `error:${TemplateErrorKey}`, options: TOptions = {}) => ({ error: () => t(key, options) });
+export const translatedError = (key: `error:${TemplateErrorKey}`, options: TOptions = {}): { error: () => string } => ({
+  error: () => t(key, options),
+});
 
 const lengthError = (name: string, min: number) => translatedError('error:invalid_between_num', { name, min, max: maxLength.field });
 
@@ -139,6 +141,9 @@ export const orderByQuerySchema = <const F extends readonly string[]>(fields: F,
     })
     .openapi({ description: 'A field to order by, then `asc` or `desc`; ascending when left out.', example: fallback });
 };
+
+/** The `sort` and `order` a list query schema's `orderBy` parses to. */
+export type OrderBy<S extends z.ZodType<{ orderBy: { sort: string; order: OrderDirection } }>> = z.infer<S>['orderBy'];
 
 const seqRangeShape = {
   afterSeq: z

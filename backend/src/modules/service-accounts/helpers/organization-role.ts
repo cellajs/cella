@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { type Access, checkAccess, checkRoleAssignment, hierarchy, rowToCheck } from 'shared';
+import { type Access, type CheckableRow, checkAccess, checkRoleAssignment, hierarchy, rowToCheck } from 'shared';
 import type { ActorBinding } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
@@ -17,7 +17,7 @@ export function organizationRole({ bindings }: Pick<ServiceAccountModel, 'bindin
 }
 
 /** Whether `access` may manage a service account bound at `role` in the organization, and so issue its keys. */
-export const mayManageServiceAccount = (access: Access<ActorBinding>, organization: Parameters<typeof rowToCheck>[1], role: string): boolean => {
+export const mayManageServiceAccount = (access: Access<ActorBinding>, organization: CheckableRow, role: string): boolean => {
   const row = rowToCheck('organization', organization);
   return checkAccess(access, 'update', row).allowed && checkRoleAssignment(access, { channel: row, role, action: 'update' });
 };

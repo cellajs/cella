@@ -1,9 +1,18 @@
 // review:unreviewed
 
+import type { OrganizationFlags, OrganizationSetupConfig } from 'shared';
 import type { ActorBinding, ActorContext } from '#/core/context';
-import { toChannelResponse } from '#/modules/entities/operations/to-channel-response';
+import type { WithActorRefs } from '#/modules/actors/actor-refs';
+import { type ResponseIncluded, toChannelResponse } from '#/modules/entities/operations/to-channel-response';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
+
+/** What {@link toOrganizationResponse} answers. */
+export type OrganizationResponse = WithActorRefs<
+  OrganizationModel & { organizationFlags: OrganizationFlags; setupConfig: OrganizationSetupConfig }
+> & {
+  included: ResponseIncluded;
+};
 
 /** An organization as one response answers it (`toChannelResponse`), config defaults merged under its sparse flags and setup config. */
 export const toOrganizationResponse = (
@@ -11,4 +20,4 @@ export const toOrganizationResponse = (
   organization: OrganizationModel,
   binding: ActorBinding | null,
   include: { counts: boolean; membership: boolean },
-) => toChannelResponse(ctx, 'organization', withOrganizationDefaults(organization), binding, include);
+): Promise<OrganizationResponse> => toChannelResponse(ctx, 'organization', withOrganizationDefaults(organization), binding, include);

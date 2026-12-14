@@ -12,13 +12,11 @@ import { nameAfterUpdate } from '#/modules/user/helpers/name-after-update';
 import { findServedUserById, findUserById, updateUser } from '#/modules/user/user-queries';
 import { log } from '#/utils/logger';
 
-type UpdateUserInput = z.infer<typeof systemUserUpdateBodySchema>;
-
 /**
  * A system admin's update of any user; returns the user with their activity times.
  * @throws AppError 404 `not_found` for an unknown id, 409 `slug_exists` for a slug another user holds.
  */
-export async function updateUserOp(ctx: UserContext, id: string, input: UpdateUserInput) {
+export async function updateUserOp(ctx: UserContext, id: string, input: z.infer<typeof systemUserUpdateBodySchema>) {
   const user = ctx.var.user;
 
   // Also answers a user deleted while this request runs: the update or the last read then matches no row.

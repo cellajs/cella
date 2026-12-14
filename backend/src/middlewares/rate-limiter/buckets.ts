@@ -122,6 +122,9 @@ export const setLimiterDatabaseGate = (gate: LimiterDatabaseGate) => {
   databaseGate = gate;
 };
 
+/** An attempt {@link reserveAttempt} counted in `store`, or refused. */
+export type AttemptReservation = { allowed: true; store: LimiterStore; state: RateLimiterRes } | { allowed: false; state: RateLimiterRes };
+
 /**
  * Counts an attempt before the work it bounds runs; a spent budget refuses it without counting or blocking.
  * @param cost - Points the attempt takes: one per item on a bulk route, 1 per request for an outcome tier.
@@ -134,7 +137,7 @@ export const reserveAttempt = async (
   limits: { points: number; duration: number },
   cost = 1,
   debt = 0,
-): Promise<{ allowed: true; store: LimiterStore; state: RateLimiterRes } | { allowed: false; state: RateLimiterRes }> => {
+): Promise<AttemptReservation> => {
   let holder = databaseGate.away() ? (insuranceOf(store) ?? store) : store;
   let taken: RateLimiterRes | null;
   try {

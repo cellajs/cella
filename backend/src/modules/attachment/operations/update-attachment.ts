@@ -12,7 +12,12 @@ import { dispatchMutation } from '#/lib/mutation-bus';
 import { withActorRef, withActorRefs } from '#/modules/actors/actor-refs';
 import { type AttachmentModel, attachmentsTable } from '#/modules/attachment/attachment-db';
 import { updateAttachment } from '#/modules/attachment/attachment-queries';
-import { type attachmentBatchUpdateBodySchema, attachmentContract, type attachmentUpdateStxBodySchema } from '#/modules/attachment/attachment-schema';
+import {
+  type AttachmentResponse,
+  type attachmentBatchUpdateBodySchema,
+  attachmentContract,
+  type attachmentUpdateStxBodySchema,
+} from '#/modules/attachment/attachment-schema';
 import { type RowWrite, updateProductsOp } from '#/modules/entities/operations/update-products';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { log } from '#/utils/logger';
@@ -48,7 +53,7 @@ async function writeAttachmentUpdate(
 }
 
 /** Updates one attachment; it is also the Yjs materializer for a description the relay posts. */
-export async function updateAttachmentOp(ctx: ActorContext, id: string, input: UpdateAttachmentInput) {
+export async function updateAttachmentOp(ctx: ActorContext, id: string, input: UpdateAttachmentInput): Promise<AttachmentResponse> {
   const { attachment, written } = await tenantWrite(ctx, async (txCtx) => {
     const { entity } = await getValidProduct(txCtx, id, 'attachment', 'update', { forUpdate: true });
 
@@ -70,7 +75,10 @@ export async function updateAttachmentOp(ctx: ActorContext, id: string, input: U
 }
 
 /** Updates the attachments of a batch the caller may update, each as {@link updateAttachmentOp} writes it. */
-export async function batchUpdateAttachmentsOp(ctx: ActorContext, items: z.infer<typeof attachmentBatchUpdateBodySchema>) {
+export async function batchUpdateAttachmentsOp(
+  ctx: ActorContext,
+  items: z.infer<typeof attachmentBatchUpdateBodySchema>,
+): Promise<{ results: AttachmentResponse[]; refusedIds: string[] }> {
   const { results, refusedIds } = await updateProductsOp(ctx, { entityType: 'attachment', items, writeRow: writeAttachmentUpdate });
   return {
     results: await withActorRefs(

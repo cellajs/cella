@@ -11,15 +11,17 @@ import { requireClaimValuesFree } from '#/modules/connections/operations/require
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { log } from '#/utils/logger';
 
-type CreateConnectionInput = z.infer<typeof createConnectionBodySchema>;
-
 /**
  * Connects an institution to the tenant.
  * @throws AppError 404 `not_found` for a tenant that does not exist.
  * @throws AppError 400 `sso_not_configured` without the federation's client secret, 409 `resource_already_exists`
  *   when a domain is taken or the tenant already has an SSO connection.
  */
-export async function createConnectionOp(ctx: { var: Pick<UserContext['var'], 'db' | 'user'> }, tenantId: string, input: CreateConnectionInput) {
+export async function createConnectionOp(
+  ctx: { var: Pick<UserContext['var'], 'db' | 'user'> },
+  tenantId: string,
+  input: z.infer<typeof createConnectionBodySchema>,
+) {
   const { federation, name, claimValues, idpEntityIds, status, jitProvisioning } = input;
 
   if (!(await loadTenant(tenantId))) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'tenant' } });

@@ -95,8 +95,9 @@ export const rateLimiter = <M extends RateLimitMode>(
       for (const part of identifiers) {
         const chain = Array.isArray(part) ? part : [part];
         const identifier = chain.find((id) => extractedIdentifiers[id]);
+        const value = identifier && extractedIdentifiers[identifier];
 
-        if (!identifier) {
+        if (!identifier || !value) {
           if (Array.isArray(part) || part === 'ip' || part === 'email') {
             throw new AppError(400, 'invalid_request', 'warn');
           }
@@ -104,7 +105,7 @@ export const rateLimiter = <M extends RateLimitMode>(
         }
 
         // IPv6 counts by its /64: rotating addresses inside that block cannot evade a limit.
-        rateLimitKey += keyPartOf(identifier, extractedIdentifiers[identifier] as string);
+        rateLimitKey += keyPartOf(identifier, value);
       }
 
       // An empty key would share one bucket across all traffic: the limiter is misconfigured.

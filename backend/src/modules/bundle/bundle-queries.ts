@@ -1,6 +1,5 @@
 // review:unreviewed
 
-import type { z } from '@hono/zod-openapi';
 import { and, count, eq, isNull, type SQL } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { ActorContext, DbContext } from '#/core/context';
@@ -8,6 +7,7 @@ import { exactTotal, type ListTotalSource, resolveListTotal } from '#/db/utils/l
 import { servedColumns } from '#/db/utils/served-columns';
 import { bundlesTable, type InsertBundleModel } from '#/modules/bundle/bundle-db';
 import type { bundleListQuerySchema } from '#/modules/bundle/bundle-schema';
+import type { OrderBy } from '#/schemas/common-schemas';
 import { getOrderColumns } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
 import { type SeqRange, seqRangeRead } from '#/utils/seq-range';
@@ -63,7 +63,7 @@ export const updateBundle = async (ctx: DbContext, { id, values }: { id: string;
 
 const bundleOrderColumns = pick(bundlesTable, ['name', 'createdAt']);
 
-interface FindBundlesPageOpts extends Pick<z.infer<typeof bundleListQuerySchema>['orderBy'], 'sort' | 'order'> {
+interface FindBundlesPageOpts extends OrderBy<typeof bundleListQuerySchema> {
   /** The request's organization and the caller's read grants (`listedProductsWhere`), with the list's own filters. */
   filters: SQL[];
   q?: string;

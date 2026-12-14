@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import type { RateLimiterDrizzle, RateLimiterMemory } from 'rate-limiter-flexible';
+import type { GenRateLimitPolicy } from 'sdk/docs-types';
 import type { RequestContext } from '#/core/context';
 import type { ErrorKey } from '#/core/error';
 import type { XMiddlewareHandler } from '#/core/openapi-extensions';
@@ -45,12 +46,7 @@ interface LimiterStatusLists {
 export type RateLimitOptions = Partial<BucketLimits> & LimiterStatusLists;
 
 /** A limiter in the API docs: `duration` and `blockDuration` in seconds; a tenant budget shows its ceiling. */
-export interface RateLimitPolicy {
-  mode: RateLimitMode;
-  points: number;
-  duration: number;
-  blockDuration?: number;
-}
+export type RateLimitPolicy = GenRateLimitPolicy;
 
 /** A route limiter; `keyPrefix` (`<key>_<mode>`) starts the keys of its rows. */
 export interface RateLimiterHandler extends XMiddlewareHandler {

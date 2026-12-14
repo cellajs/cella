@@ -81,8 +81,11 @@ export const canAccess = (access: Access, action: EntityActionType, entityType: 
 export const userAccess = (user: { id: string } | null, memberships: MembershipBase[]): Access =>
   user ? { actorId: user.id, scopes: null, bindings: memberships } : { visitor: true };
 
+/** The check {@link useCan} answers. */
+export type CanCheck = (action: EntityActionType, entityType: EntityType, row: CanRow) => boolean;
+
 /** Asks the permission engine what the user may do; the backend decides. */
-export function useCan({ ignoreArchive }: { ignoreArchive?: boolean } = {}) {
+export function useCan({ ignoreArchive }: { ignoreArchive?: boolean } = {}): CanCheck {
   const access = useUserAccess();
 
   /** Whether the user may take `action` on `row` or on a new `entityType` row homed at it; `user` means its people. */

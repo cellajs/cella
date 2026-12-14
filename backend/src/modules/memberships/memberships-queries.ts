@@ -1,6 +1,5 @@
 // review:unreviewed
 
-import type { z } from '@hono/zod-openapi';
 import { and, count, eq, exists, getColumns, inArray, lte, ne, notExists, or, type SQL, sql } from 'drizzle-orm';
 import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core';
 import { type Access, appConfig, type ChannelEntityType, type EntityRole, menuNestedTypes } from 'shared';
@@ -24,6 +23,7 @@ import { lastSeenOrder, memberSelect, userActorJoin } from '#/modules/user/helpe
 import { usersTable } from '#/modules/user/user-db';
 import type { ChannelRow } from '#/permissions/read-grants';
 import { readableMembershipsWhere } from '#/permissions/visible-people';
+import type { OrderBy } from '#/schemas/common-schemas';
 import { minimalBaseColumns, toMinimalBase, type UserMinimalBase } from '#/schemas/minimal-base';
 import { getOrderColumns } from '#/utils/order-column';
 import { searchFilter } from '#/utils/sql';
@@ -332,7 +332,7 @@ export const updateMembership = async (
   return rows.at(0) ?? null;
 };
 
-interface FindMembersPageOpts extends Pick<z.infer<typeof memberListQuerySchema>['orderBy'], 'sort' | 'order'> {
+interface FindMembersPageOpts extends OrderBy<typeof memberListQuerySchema> {
   organizationId: string;
   channel: ChannelRow;
   channelType: ChannelEntityType;

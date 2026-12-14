@@ -4,7 +4,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { isSpanContextValid, trace } from '@opentelemetry/api';
 import type { Context } from 'hono';
 import type { Env, RequestContext } from '#/core/context';
-import { lookupIp } from '#/lib/geoip';
+import { type IpLookup, lookupIp } from '#/lib/geoip';
 import { requestDevice } from '#/lib/request-device';
 import type { ActivityContext, WriteContext } from '#/modules/activities/activity-messages';
 import { getIp } from '#/utils/get-ip';
@@ -23,7 +23,7 @@ const serverWrites = new AsyncLocalStorage<true>();
 export const runAsServer = <T>(fn: () => T): T => serverWrites.run(true, fn);
 
 /** One GeoIP lookup per request, however many transactions it writes. */
-const ipLookups = new WeakMap<Context<Env>, ReturnType<typeof lookupIp>>();
+const ipLookups = new WeakMap<Context<Env>, Promise<IpLookup>>();
 
 const activeTraceId = (): string | null => {
   const spanContext = trace.getActiveSpan()?.spanContext();

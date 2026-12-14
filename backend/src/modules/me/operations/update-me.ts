@@ -1,12 +1,13 @@
 // review:unreviewed
 
+import type { z } from '@hono/zod-openapi';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { updateStamps } from '#/db/utils/stamps';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { slugIsFree } from '#/modules/entities/operations/check-slug';
 import { deleteReplacedImages } from '#/modules/entities/operations/delete-replaced-images';
-import type { UpdateMeInput } from '#/modules/me/me-schema';
+import type { updateMeBodySchema } from '#/modules/me/me-schema';
 import { nameAfterUpdate } from '#/modules/user/helpers/name-after-update';
 import { readSignedInUser } from '#/modules/user/operations/read-signed-in-user';
 import { updateUser } from '#/modules/user/user-queries';
@@ -15,7 +16,7 @@ import { updateUser } from '#/modules/user/user-queries';
  * Updates the user's own profile and preferences, merging `userFlags` into the stored flags.
  * @throws AppError 409 `slug_exists` for a slug another user holds.
  */
-export async function updateMeOp(ctx: UserContext, input: UpdateMeInput) {
+export async function updateMeOp(ctx: UserContext, input: z.infer<typeof updateMeBodySchema>) {
   const user = ctx.var.user;
 
   const { slug, givenName, familyName } = input;

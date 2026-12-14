@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { type EntityType, isProduct, type ProductEntityType } from 'shared';
 import { type CleanSpanAttributes, cdcSpanNames } from 'shared/telemetry/tracing';
 import { chunks } from 'shared/utils/chunks';
-import { activitiesTable } from '#/modules/activities/activities-db';
+import { type ActivityModel, activitiesTable } from '#/modules/activities/activities-db';
 import { stripEmbeddingReferences } from '../embeddings/embedding-strip';
 import { generateActivityId, type ProductRow, securityEventId, sendMessageToApi, sendProductMessagesToApi } from '../lib/api-messages';
 import { metrics } from '../lib/cdc-metrics';
@@ -13,17 +13,13 @@ import { addCounts, fence, plainCounts } from '../lib/fence';
 import { log } from '../lib/pino';
 import { withSpan } from '../lib/tracing';
 import { wsClient } from '../network/websocket-client';
-import type { CounterDeltas, PendingChange, PendingEntry, SecurityActivity } from '../types';
+import type { CounterDeltas, PendingChange, PendingEntry } from '../types';
 import { applyFlushDeltas } from '../utils/apply-flush-deltas';
 import { isStampable, planFlushDeltas, signalVersionsOf } from '../utils/plan-flush-deltas';
 
 interface PreparedChange {
   change: PendingChange;
   activity: ProductRow['activity'];
-}
-
-interface RecordedSecurityActivity extends SecurityActivity {
-  id: string;
 }
 
 /** Rows per activity insert: a row binds about thirty parameters, and one statement takes 65,535 at most. */
@@ -63,10 +59,7 @@ function productTypeOf({ result: { tableMeta } }: PendingChange): ProductEntityT
  * Records a flush in commit order in one transaction: a redelivered change keeps its activity id and changes nothing.
  * @returns The versions each newly recorded change gave its versioned signals; a redelivered change has none.
  */
-async function recordFlush(
-  prepared: PreparedChange[],
-  securityEvents: RecordedSecurityActivity[],
-): Promise<Map<PendingChange, Record<string, number>>> {
+async function recordFlush(prepared: PreparedChange[], securityEvents: ActivityModel[]): Promise<Map<PendingChange, Record<string, number>>> {
   let counted: CounterDeltas = new Map();
   let signalVersions = new Map<PendingChange, Record<string, number>>();
   const rows = [...prepared.map((item) => item.activity), ...securityEvents];
@@ -123,7 +116,7 @@ export async function recordAndHandOver(transactions: PendingEntry[][]): Promise
 
   // Only a change goes on past the activity rows: a security event reaches no listener of the API.
   const prepared: PreparedChange[] = [];
-  const securityEvents: RecordedSecurityActivity[] = [];
+  const securityEvents: ActivityModel[] = [];
   for (const entry of transactions.flat()) {
     if ('result' in entry) prepared.push({ change: entry, activity: { ...entry.result.activity, id: generateActivityId(entry) } });
     else securityEvents.push({ ...entry.activity, id: securityEventId(entry.lsn) });

@@ -13,10 +13,8 @@ import { listedProductsWhere } from '#/permissions/readable-rows';
 import type { PageWindow } from '#/utils/list-page';
 import { projectTombstones, seqRangeOf } from '#/utils/seq-range';
 
-type GetAttachmentsInput = z.infer<typeof attachmentListQuerySchema>;
-
 /** The attachments the caller may read in the organization; a range read also returns deleted rows, as tombstones. */
-export async function getAttachmentsOp(ctx: OrgContext, input: GetAttachmentsInput, { offset, limit }: PageWindow) {
+export async function getAttachmentsOp(ctx: OrgContext, input: z.infer<typeof attachmentListQuerySchema>, { offset, limit }: PageWindow) {
   const organizationId = ctx.var.organization.id;
   const { q, orderBy, channelId, shared } = input;
   const range = seqRangeOf(input);

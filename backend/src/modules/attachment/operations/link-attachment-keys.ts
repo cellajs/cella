@@ -11,19 +11,26 @@ import { dispatchMutation } from '#/lib/mutation-bus';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { updateAttachment } from '#/modules/attachment/attachment-queries';
-import { type AttachmentKeys, type attachmentLinkKeysBodySchema, attachmentVariantSchema } from '#/modules/attachment/attachment-schema';
+import {
+  type AttachmentKeys,
+  type AttachmentResponse,
+  type attachmentLinkKeysBodySchema,
+  attachmentVariantSchema,
+} from '#/modules/attachment/attachment-schema';
 import { namesUploaderStorage } from '#/modules/attachment/helpers/storage-key';
 import { storedFileSize } from '#/modules/attachment/helpers/stored-file';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { log } from '#/utils/logger';
 
-type LinkAttachmentKeysInput = z.infer<typeof attachmentLinkKeysBodySchema>;
-
 const sameKeys = (a: AttachmentKeys, b: AttachmentKeys) =>
   attachmentVariantSchema.options.every((variant) => (a[variant] ?? null) === (b[variant] ?? null));
 
 /** Links the keys of a file uploaded after its row was created; only its uploader may, and stored keys never change. */
-export async function linkAttachmentKeysOp(ctx: ActorContext, id: string, { keys, convertedContentType }: LinkAttachmentKeysInput) {
+export async function linkAttachmentKeysOp(
+  ctx: ActorContext,
+  id: string,
+  { keys, convertedContentType }: z.infer<typeof attachmentLinkKeysBodySchema>,
+): Promise<AttachmentResponse> {
   const actorId = ctx.var.actor.id;
 
   const linkedRecord = await tenantWrite(ctx, async (txCtx) => {

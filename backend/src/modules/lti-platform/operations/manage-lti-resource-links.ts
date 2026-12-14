@@ -1,7 +1,6 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import type { ChannelEntityType } from 'shared';
 import type { OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { ltiNrps } from '#/lib/lti-vocabulary';
@@ -20,8 +19,13 @@ import {
   insertLtiResourceLink,
   updateLtiResourceLink,
 } from '#/modules/lti-platform/lti-platform-queries';
-import type { listLtiChannelTabsQuerySchema, listLtiInstallationTabsQuerySchema } from '#/modules/lti-platform/lti-platform-schema';
-import type { LtiAudience, LtiResourceLinkModel } from '#/modules/lti-platform/lti-resource-links-db';
+import type {
+  createLtiResourceLinkBodySchema,
+  listLtiChannelTabsQuerySchema,
+  listLtiInstallationTabsQuerySchema,
+  updateLtiResourceLinkBodySchema,
+} from '#/modules/lti-platform/lti-platform-schema';
+import type { LtiResourceLinkModel } from '#/modules/lti-platform/lti-resource-links-db';
 import { channelIdColumnsOf } from '#/modules/memberships/helpers/membership-helpers';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { partitionByPermission } from '#/permissions/split-by-permission';
@@ -139,13 +143,6 @@ export async function getLtiInstallationTabsOp(
   });
 }
 
-interface CreateLtiResourceLinkInput {
-  channelType: ChannelEntityType;
-  channelId: string;
-  installationId: string;
-  audience?: LtiAudience;
-}
-
 /**
  * Places an installation in a channel as a tab that is on; in an LTI context its token then reads the channel's people.
  * @throws AppError 404 `not_found` for no LTI installation of the tenant, the refusal the tab would have
@@ -154,7 +151,7 @@ interface CreateLtiResourceLinkInput {
  */
 export async function createLtiResourceLinkOp(
   ctx: UserContext & OrgContext,
-  { channelType, channelId, installationId, audience = 'members' }: CreateLtiResourceLinkInput,
+  { channelType, channelId, installationId, audience = 'members' }: z.infer<typeof createLtiResourceLinkBodySchema>,
 ) {
   const { tenantId } = ctx.var;
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'update');
@@ -183,7 +180,7 @@ export async function createLtiResourceLinkOp(
  * @throws AppError 404 `not_found` once the link or its installation is gone, the refusal for switching on, and what
  *   `getUpdatableLtiResourceLink` throws.
  */
-export async function updateLtiResourceLinkOp(ctx: UserContext & OrgContext, id: string, changes: { enabled?: boolean; audience?: LtiAudience }) {
+export async function updateLtiResourceLinkOp(ctx: UserContext & OrgContext, id: string, changes: z.infer<typeof updateLtiResourceLinkBodySchema>) {
   const link = await getUpdatableLtiResourceLink(ctx, id);
   const found = await findLtiInstallation(ctx, { id: link.installationId, tenantId: ctx.var.tenantId });
   if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });

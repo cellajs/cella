@@ -1,26 +1,17 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, f10b7815)
 
-import { type EntityRole, hierarchy } from 'shared';
+import { hierarchy } from 'shared';
 import { EmailButton, EmailGreeting, EmailLayout, EmailParagraph } from '../components';
 import { i18n, plainText } from '../i18n';
-import { endingFor, organizationScope, replyToSenderText, senderHtml } from '../shared-texts';
+import { type ChannelEmailStatic, endingFor, organizationScope, replyToSenderText, senderHtml } from '../shared-texts';
 import { defineEmailTemplate, type EmailRecipient, plainParam } from '../types';
-
-interface MemberInviteStatic {
-  senderName: string;
-  /** The inviter's address, which replies reach; shown beside the name. */
-  senderEmail?: string;
-  entityName: string;
-  organizationName?: string;
-  role: EntityRole;
-}
 
 interface MemberInviteRecipient extends EmailRecipient {
   name: string;
   memberInviteLink: string;
 }
 
-const previewStatics: MemberInviteStatic = {
+const previewStatics: ChannelEmailStatic = {
   senderName: 'John Doe',
   senderEmail: 'john.doe@acme.example',
   entityName: 'Acme',
@@ -29,7 +20,7 @@ const previewStatics: MemberInviteStatic = {
 const previewRecipient = { name: 'Emily', memberInviteLink: 'https://example.com/invite' };
 
 /** For existing users; new users get member-invite-with-token. */
-export const memberInviteEmail = defineEmailTemplate<MemberInviteStatic, MemberInviteRecipient>()({
+export const memberInviteEmail = defineEmailTemplate<ChannelEmailStatic, MemberInviteRecipient>()({
   name: 'member-invite',
   translate(lng, { senderName, senderEmail, entityName, organizationName, role }, param = plainParam) {
     const scope = organizationScope(organizationName);

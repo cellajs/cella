@@ -10,7 +10,7 @@ import { storedObjectSize } from '#/lib/object-storage';
 import type { AssemblyOutcome } from '#/lib/transloadit';
 import { type BundleModel, bundlesTable } from '#/modules/bundle/bundle-db';
 import { lockBundle, updateBundle } from '#/modules/bundle/bundle-queries';
-import type { BundleVolumeState, bundleParamSchema } from '#/modules/bundle/bundle-schema';
+import type { BundleVolumeState, bundleParamSchema, ServedBundle } from '#/modules/bundle/bundle-schema';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
@@ -58,7 +58,7 @@ export async function settleBundleVolume(
   ref: BundleRef & { volume: number },
   outcome: VolumeOutcome,
   { bucketName, key }: { bucketName: string; key: string | undefined },
-) {
+): Promise<ServedBundle | undefined> {
   const { tenantId, organizationId, bundleId, volume } = ref;
   if (outcome.kind === 'running') return undefined;
 
@@ -90,7 +90,7 @@ export async function settleBundleVolume(
  * Fails with `timeout` the volumes without an Assembly of a building bundle unchanged for over `idleMs`.
  * @returns The bundle as served; undefined for a bundle that is gone.
  */
-export async function failIdleVolumes(ref: BundleRef, idleMs: number) {
+export async function failIdleVolumes(ref: BundleRef, idleMs: number): Promise<ServedBundle | undefined> {
   return tenantWriteById(ref.tenantId, async (tx) => {
     const ctx = { var: { db: tx } };
     const bundle = await lockBundle(ctx, { id: ref.bundleId, tenantId: ref.tenantId, organizationId: ref.organizationId });

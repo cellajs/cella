@@ -15,7 +15,7 @@ import { signLtiIdToken } from '#/modules/lti-platform/helpers/id-token';
 import { launchCustom, launchNamesRoleService, launchOrigins, launchTargetLinkUri } from '#/modules/lti-platform/helpers/launch-message';
 import { ltiLaunchRoles } from '#/modules/lti-platform/helpers/lti-roles';
 import { ltiIssuerUrl, releasedClaims } from '#/modules/lti-platform/helpers/platform-offer';
-import { findLtiLaunchTarget, findLtiRegistration } from '#/modules/lti-platform/lti-platform-queries';
+import { findLtiLaunchTarget, findLtiRegistration, type LaunchTarget } from '#/modules/lti-platform/lti-platform-queries';
 import { readAsLauncher } from '#/modules/lti-platform/operations/start-lti-launch';
 import { findServedUserById } from '#/modules/user/user-queries';
 import { log } from '#/utils/logger';
@@ -90,8 +90,6 @@ const spendLaunchRecord = async ({ loginHint, messageHint, clientId, sessionId }
   }
   return { personId: record.createdBy, target };
 };
-
-type LaunchTarget = NonNullable<Awaited<ReturnType<typeof findLtiLaunchTarget>>>;
 
 /** Checks again at launch time that the tab opens and that the person may open it. */
 const requireLaunchAllowed = async ({ personId, target }: { personId: string; target: LaunchTarget }) => {

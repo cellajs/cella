@@ -13,7 +13,7 @@ import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { servedRow } from '#/db/utils/served-columns';
 import { hasShareColumns, type ShareTable } from '#/db/utils/share-columns';
 import { withActorRef } from '#/modules/actors/actor-refs';
-import { writeServerUpdate } from '#/modules/entities/operations/move-product';
+import { type ProductResponse, writeServerUpdate } from '#/modules/entities/operations/move-product';
 import type { shareBodySchema, unshareBodySchema } from '#/modules/entities/share-schema';
 import { requireTenantPublicSharing } from '#/modules/tenants/tenant-restrictions';
 import { accessFrom } from '#/permissions/access';
@@ -66,7 +66,12 @@ const servedShareRow = (ctx: ActorContext, table: ShareTable, row: EntityModel<P
  * @throws AppError 404 when the caller cannot read the row.
  * @throws AppError 403 when the caller may not update the row, or its tenant shares nothing.
  */
-export async function shareProductOp(ctx: ActorContext, entityType: ProductEntityType, id: string, input: z.infer<typeof shareBodySchema>) {
+export async function shareProductOp(
+  ctx: ActorContext,
+  entityType: ProductEntityType,
+  id: string,
+  input: z.infer<typeof shareBodySchema>,
+): Promise<{ [entityType: string]: string | ProductResponse; link: string }> {
   const table = shareTableOf(entityType);
   const { link, row } = await tenantWrite(ctx, async (txCtx) => {
     const { entity } = await getValidProduct(txCtx, id, entityType, 'update', { forUpdate: true });
@@ -101,7 +106,12 @@ const mayUpdate = (txCtx: ActorContext, entityType: ProductEntityType, id: strin
  * @returns The row as the write left it, or as stored when the row was not shared.
  * @throws AppError 404 when the caller cannot read the row; 403 when the caller is none of the three.
  */
-export async function unshareProductOp(ctx: ActorContext, entityType: ProductEntityType, id: string, input: z.infer<typeof unshareBodySchema>) {
+export async function unshareProductOp(
+  ctx: ActorContext,
+  entityType: ProductEntityType,
+  id: string,
+  input: z.infer<typeof unshareBodySchema>,
+): Promise<ProductResponse> {
   const table = shareTableOf(entityType);
   const { row } = await tenantWrite(ctx, async (txCtx) => {
     const { entity } = await getValidProduct(txCtx, id, entityType, 'read', { forUpdate: true });

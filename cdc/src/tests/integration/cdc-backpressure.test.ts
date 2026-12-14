@@ -272,7 +272,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     // The second send of the next flush throws, like a socket cut between the two messages.
     let sends = 0;
     const realSend = wsClient.send.bind(wsClient);
-    const send = vi.spyOn(wsClient, 'send').mockImplementation((data: unknown) => {
+    const send = vi.spyOn(wsClient, 'send').mockImplementation((data) => {
       sends += 1;
       if (sends === 2) throw new Error('The API is not reachable');
       realSend(data);

@@ -1,25 +1,24 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, c8fac677)
 
-import { type EntityRole, hierarchy } from 'shared';
+import { hierarchy } from 'shared';
 import { EmailButton, EmailLayout, EmailNote, EmailParagraph } from '../components';
 import { i18n, plainText } from '../i18n';
-import { endingFor, invitePreviewText, linkExpiresText, organizationScope, replyToSenderText, senderHtml } from '../shared-texts';
+import {
+  type ChannelEmailStatic,
+  endingFor,
+  invitePreviewText,
+  linkExpiresText,
+  organizationScope,
+  replyToSenderText,
+  senderHtml,
+} from '../shared-texts';
 import { defineEmailTemplate, type EmailRecipient } from '../types';
-
-interface MemberInviteWithTokenStatic {
-  senderName: string;
-  /** The inviter's address, which replies reach; shown beside the name. */
-  senderEmail?: string;
-  entityName: string;
-  organizationName?: string;
-  role: EntityRole;
-}
 
 interface MemberInviteWithTokenRecipient extends EmailRecipient {
   inviteLink: string;
 }
 
-const previewStatics: MemberInviteWithTokenStatic = {
+const previewStatics: ChannelEmailStatic = {
   senderName: 'John Doe',
   senderEmail: 'john.doe@acme.example',
   entityName: 'Acme',
@@ -28,7 +27,7 @@ const previewStatics: MemberInviteWithTokenStatic = {
 const previewRecipient = { inviteLink: 'https://example.com/invite' };
 
 /** Invites an address without an account, by token and without a greeting; an account gets member-invite. */
-export const memberInviteWithTokenEmail = defineEmailTemplate<MemberInviteWithTokenStatic, MemberInviteWithTokenRecipient>()({
+export const memberInviteWithTokenEmail = defineEmailTemplate<ChannelEmailStatic, MemberInviteWithTokenRecipient>()({
   name: 'member-invite-with-token',
   translate(lng, { senderName, senderEmail, entityName, organizationName, role }) {
     const scope = organizationScope(organizationName);

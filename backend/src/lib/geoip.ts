@@ -73,8 +73,14 @@ export const lookupTargetIp = (ip: string | null | undefined, { mode, sampleIp }
   return ip;
 };
 
+/** What {@link lookupIp} finds of an IP. */
+export interface IpLookup {
+  regionCode: string | null;
+  asn: number | null;
+}
+
 /** ISO-3166 alpha-2 country code and ASN of an IP, each null when unknown or its database is missing; never throws. */
-export const lookupIp = async (ip: string | null | undefined): Promise<{ regionCode: string | null; asn: number | null }> => {
+export const lookupIp = async (ip: string | null | undefined): Promise<IpLookup> => {
   const target = lookupTargetIp(ip, { mode: appConfig.mode, sampleIp: env.GEOIP_DEV_SAMPLE_IP });
   if (!target) return { regionCode: null, asn: null };
   try {

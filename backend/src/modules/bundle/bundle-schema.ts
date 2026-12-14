@@ -5,7 +5,9 @@ import { bundleLimits } from 'shared/bundle/limits';
 import { schemaTags } from '#/core/openapi-helpers';
 import { evolutionContract } from '#/core/schema-evolution/evolution-contract';
 import { createSelectSchema, describeFields } from '#/db/utils/drizzle-schema';
-import { bundleFailures, bundlesTable, bundleVolumeStatuses } from '#/modules/bundle/bundle-db';
+import type { UnservedColumnsOf } from '#/db/utils/served-columns';
+import type { WithActorRefs } from '#/modules/actors/actor-refs';
+import { type BundleModel, bundleFailures, bundlesTable, bundleVolumeStatuses } from '#/modules/bundle/bundle-db';
 import { mockBundleResponse } from '#/modules/bundle/bundle-mocks';
 import {
   channelEntityTypeSchema,
@@ -58,6 +60,12 @@ export const bundleSchema = z.object({ ...bundleSelectSchema.shape, ...auditShap
   example: mockBundleResponse(),
   'x-tags': schemaTags('data', 'bundles', 'cella'),
 });
+
+/** A bundle row less the columns no response carries. */
+export type ServedBundle = Omit<BundleModel, UnservedColumnsOf<typeof bundlesTable>>;
+
+/** A bundle as a write or a single read answers it: its writers as references. */
+export type BundleResponse = WithActorRefs<ServedBundle>;
 
 const bundleCreateBodySchema = z.object({
   id: validUuidSchema,

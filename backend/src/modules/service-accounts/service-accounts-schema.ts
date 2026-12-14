@@ -99,8 +99,5 @@ export const createServiceAccountResponseSchema = z.object({ serviceAccount: ser
 
 export const serviceAccountListQuerySchema = listQuerySchema;
 
-export type CreateServiceAccountInput = z.infer<typeof createServiceAccountBodySchema>;
-export type UpdateServiceAccountInput = z.infer<typeof updateServiceAccountBodySchema>;
-export type CreateApiKeyInput = z.infer<typeof createApiKeyBodySchema>;
 export type ApiKeyInput = z.infer<typeof apiKeyInputSchema>;
 export type ServiceAccountListQuery = z.infer<typeof serviceAccountListQuerySchema>;

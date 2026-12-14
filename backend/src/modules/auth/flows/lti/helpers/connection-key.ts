@@ -65,6 +65,9 @@ export const connectionSigningKey = async (connection: KeyHolder) => {
   return jwk?.kid ? { kid: jwk.kid, key: await importJWK(jwk, alg) } : null;
 };
 
+/** The key {@link connectionSigningKey} finds, with its `kid`. */
+export type SigningKey = NonNullable<Awaited<ReturnType<typeof connectionSigningKey>>>;
+
 /**
  * A connection's keys one rotation step on: the replaced key goes once the newest has signed for `keyOverlap`.
  * @returns Null when no step is due, and when no key decrypts.

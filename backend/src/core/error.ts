@@ -26,7 +26,7 @@ export type ErrorKey = TemplateErrorKey | Exclude<keyof typeof enErrorApp, `${st
  * The `title` of an error body: the type's own text, the same for every occurrence, so it is safe to log.
  * @returns The HTTP reason phrase of `status` for a type without a text.
  */
-export const errorTitle = (type: ErrorKey, status: number) => i18n.t(type, { ns: 'error', defaultValue: STATUS_CODES[status] ?? 'Error' });
+export const errorTitle = (type: ErrorKey, status: number): string => i18n.t(type, { ns: 'error', defaultValue: STATUS_CODES[status] ?? 'Error' });
 
 const resourceLabel = (entityType: string) => i18n.t(entityType, { ns: 'c', defaultValue: entityType });
 

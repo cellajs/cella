@@ -1,6 +1,5 @@
 // review:unreviewed
 
-import type { z } from '@hono/zod-openapi';
 import { and, count, eq, gte, inArray, lt, notInArray, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { TenantKind } from 'shared';
@@ -15,6 +14,7 @@ import { normalizeRestrictions } from '#/modules/tenants/tenant-restrictions';
 import { tenantServesWhere } from '#/modules/tenants/tenant-serving';
 import { type InsertTenantModel, type TenantModel, tenantsTable } from '#/modules/tenants/tenants-db';
 import type { tenantListQuerySchema } from '#/modules/tenants/tenants-schema';
+import type { OrderBy } from '#/schemas/common-schemas';
 import { minimalBaseColumns, toMinimalBase } from '#/schemas/minimal-base';
 import { getIsoDate } from '#/utils/iso-date';
 import { getOrderColumns } from '#/utils/order-column';
@@ -64,7 +64,7 @@ export const tenantKindWhere = (tenantId: AnyPgColumn, kinds: TenantKind[]): SQL
     ? sql`false`
     : sql`EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${inArray(tenantsTable.kind, kinds)})`;
 
-interface FindTenantsPageOpts extends Pick<z.infer<typeof tenantListQuerySchema>['orderBy'], 'sort' | 'order'> {
+interface FindTenantsPageOpts extends OrderBy<typeof tenantListQuerySchema> {
   /** Searches the organization's name and the tenant id. */
   q?: string;
   status?: TenantModel['status'];

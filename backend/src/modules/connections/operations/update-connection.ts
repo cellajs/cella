@@ -9,8 +9,6 @@ import type { updateConnectionBodySchema } from '#/modules/connections/connectio
 import { requireClaimValuesFree } from '#/modules/connections/operations/require-claim-values-free';
 import { log } from '#/utils/logger';
 
-type UpdateConnectionInput = z.infer<typeof updateConnectionBodySchema>;
-
 /**
  * Changes a tenant's SSO connection; its federation never changes.
  * @throws AppError 404 `not_found`, 409 `resource_already_exists` when a new domain is accepted by another connection.
@@ -18,7 +16,7 @@ type UpdateConnectionInput = z.infer<typeof updateConnectionBodySchema>;
 export async function updateConnectionOp(
   ctx: { var: Pick<UserContext['var'], 'db' | 'user'> },
   { id, tenantId }: { id: string; tenantId: string },
-  input: UpdateConnectionInput,
+  input: z.infer<typeof updateConnectionBodySchema>,
 ) {
   const existing = await findConnectionById(ctx, { id, tenantId });
   // These routes manage SSO connections; an LTI connection is its organization admins' to manage.

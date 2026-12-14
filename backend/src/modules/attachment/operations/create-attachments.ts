@@ -11,7 +11,7 @@ import { dispatchMutation } from '#/lib/mutation-bus';
 import { withActorRefs } from '#/modules/actors/actor-refs';
 import { type AttachmentModel, attachmentsTable, type InsertAttachmentModel } from '#/modules/attachment/attachment-db';
 import { insertAttachments } from '#/modules/attachment/attachment-queries';
-import { attachmentContract, type attachmentCreateManyStxBodySchema } from '#/modules/attachment/attachment-schema';
+import { type AttachmentResponse, attachmentContract, type attachmentCreateManyStxBodySchema } from '#/modules/attachment/attachment-schema';
 import { namesUploaderStorage } from '#/modules/attachment/helpers/storage-key';
 import { storedFileSize } from '#/modules/attachment/helpers/stored-file';
 import { insertWithinTenantQuota } from '#/modules/tenants/quota-lock';
@@ -19,8 +19,6 @@ import { resolveRowHome } from '#/permissions/product-home';
 import { answerCreate, splitReplayedItems } from '#/utils/idempotency';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
-
-type CreateAttachmentsInput = z.infer<typeof attachmentCreateManyStxBodySchema>;
 
 const served = (rows: AttachmentModel[]) => rows.map((row) => servedRow(attachmentsTable, row));
 
@@ -31,7 +29,10 @@ const served = (rows: AttachmentModel[]) => rows.map((row) => servedRow(attachme
  * @throws AppError 400 `storage_key` for a key outside the uploader's prefix.
  * @throws AppError 400 `missing_object` for a key that names no stored object.
  */
-export async function createAttachmentsOp(ctx: OrgContext, rawInput: CreateAttachmentsInput) {
+export async function createAttachmentsOp(
+  ctx: OrgContext,
+  rawInput: z.infer<typeof attachmentCreateManyStxBodySchema>,
+): Promise<{ results: AttachmentResponse[]; refusedIds: string[]; created: boolean }> {
   const input = await attachmentContract.normalizeCreateItems(ctx, rawInput);
   const { organization } = ctx.var;
 

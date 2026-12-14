@@ -1,6 +1,5 @@
 // review:unreviewed
 
-import type { z } from '@hono/zod-openapi';
 import { and, count, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { ActorContext, DbContext, OrgContext, TenantOrgIdsContext } from '#/core/context';
@@ -12,6 +11,7 @@ import { attachmentsTable, type InsertAttachmentModel } from '#/modules/attachme
 import type { attachmentListQuerySchema } from '#/modules/attachment/attachment-schema';
 import { productListTotal, productViewCountJoin, productViewCountSelect } from '#/modules/entities/entities-queries';
 import { productCountersTable } from '#/modules/entities/product-counters-db';
+import type { OrderBy } from '#/schemas/common-schemas';
 import { getOrderColumns } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
 import { type SeqRange, seqRangeRead } from '#/utils/seq-range';
@@ -45,7 +45,7 @@ export const findAttachmentsByIds = async (ctx: DbContext & TenantOrgIdsContext,
 
 const attachmentOrderColumns = pick(attachmentsTable, ['name', 'createdAt', 'contentType']);
 
-interface FindAttachmentsPageOpts extends Pick<z.infer<typeof attachmentListQuerySchema>['orderBy'], 'sort' | 'order'> {
+interface FindAttachmentsPageOpts extends OrderBy<typeof attachmentListQuerySchema> {
   /** The request's organization and the caller's read grants (`listedProductsWhere`), with the list's own filters. */
   filters: SQL[];
   /** `filters` holds no filter of the list's own: an unfiltered total can come from the counter. */

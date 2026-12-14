@@ -8,7 +8,7 @@ import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import * as Y from 'yjs';
 import { z } from 'zod';
 import { maxLength } from '#/db/utils/constraints';
-import type { LogNotice, LogRow } from '#/modules/yjs/helpers/yjs-log';
+import type { LogNotice, LogRow, YjsDocumentRead } from '#/modules/yjs/helpers/yjs-log';
 import { classifyUpdate, mergeLog } from '#/modules/yjs/helpers/yjs-state';
 import { docKey, resourceLimits } from '../constants';
 import { appendUpdate, findDocument, findLog, seedDocument } from '../data/storage';
@@ -268,7 +268,7 @@ export function removeSocket(doc: YjsDocKey, ws: CollabSocket): void {
 }
 
 /** Seeds nothing for a description that does not convert: an empty document would replace it at the next write. */
-async function seedFromDescription(doc: YjsDocRef): Promise<Awaited<ReturnType<typeof seedDocument>> | 'unconvertible'> {
+async function seedFromDescription(doc: YjsDocRef): Promise<YjsDocumentRead | null | 'unconvertible'> {
   let unconvertible = false;
   try {
     return await seedDocument(doc, (description) => {

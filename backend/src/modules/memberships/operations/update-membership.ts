@@ -15,13 +15,11 @@ import { getValidChannel } from '#/permissions/get-valid-channel';
 import { countedRole, requireMemberManagement } from '#/permissions/role-assignment';
 import { log } from '#/utils/logger';
 
-type UpdateMembershipInput = z.infer<typeof membershipUpdateBodySchema>;
-
 /**
  * Updates a membership's role, or the member's own hide, mute and menu order; its route admits sessions only.
  * @throws 409 `write_conflict` when the role changed or the membership went after the checks read it.
  */
-export async function updateMembershipOp(ctx: UserContext & OrgContext, membershipId: string, input: UpdateMembershipInput) {
+export async function updateMembershipOp(ctx: UserContext & OrgContext, membershipId: string, input: z.infer<typeof membershipUpdateBodySchema>) {
   const actorId = ctx.var.user.id;
   const { role, hidden, muted, displayOrder } = input;
 

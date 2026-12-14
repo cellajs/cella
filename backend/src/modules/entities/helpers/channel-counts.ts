@@ -30,3 +30,6 @@ export const countsReadableBy = (access: Access<ActorBinding>, channelType: Chan
     activity: readableOf(counts.activity),
   };
 };
+
+/** A channel's counts as {@link countsReadableBy} leaves them for the caller. */
+export type ReadableChannelCounts = ReturnType<typeof countsReadableBy>;

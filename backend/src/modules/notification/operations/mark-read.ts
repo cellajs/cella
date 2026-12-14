@@ -7,10 +7,8 @@ import { sendSignal } from '#/modules/entities/stream/send-signal';
 import { type MarkReadScope, markNotificationsRead } from '#/modules/notification/notification-queries';
 import type { markReadBodySchema } from '#/modules/notification/notification-schema';
 
-type MarkReadInput = z.infer<typeof markReadBodySchema>;
-
 /** Marks the caller's notifications read; an id of another user's row updates nothing. */
-export async function markReadOp(ctx: UserContext, { ids, contextId }: MarkReadInput) {
+export async function markReadOp(ctx: UserContext, { ids, contextId }: z.infer<typeof markReadBodySchema>) {
   const userId = ctx.var.user.id;
   const scope: MarkReadScope = contextId ? { contextId } : ids ? { ids } : { all: true };
   const updated = await markNotificationsRead(ctx, { userId, scope });

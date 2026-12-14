@@ -6,6 +6,7 @@ import { createReactBlockSpec, useExtension, useExtensionState } from '@blocknot
 import i18n from 'i18next';
 import { CloudOffIcon, PlayIcon, Trash2Icon, UploadIcon } from 'lucide-react';
 import { type CSSProperties, type KeyboardEvent, type ReactNode, type PointerEvent as ReactPointerEvent, useEffect, useState } from 'react';
+import type { Attachment } from 'sdk';
 import { mediaBlockConfigs } from 'shared/documents/blocknote-schema-configs';
 import { mediaStorageOrigins } from 'shared/documents/media-ref';
 import { attachmentIdOf, type MediaBlockType } from 'shared/documents/text-from-block';
@@ -20,7 +21,7 @@ import { fileGroupExtension, type MemberLayout } from '~/modules/common/blocknot
 import { FilePreview } from '~/modules/common/blocknote/custom-elements/media/file-preview';
 import { MediaActions } from '~/modules/common/blocknote/custom-elements/media/media-actions';
 import { mediaUploadsExtension, type Uploader, uploadStartOf } from '~/modules/common/blocknote/custom-elements/media/media-uploads-extension';
-import { useMediaFile } from '~/modules/common/blocknote/custom-elements/media/use-media-file';
+import { type MediaFile, useMediaFile } from '~/modules/common/blocknote/custom-elements/media/use-media-file';
 import { openAttachment } from '~/modules/common/blocknote/helpers/open-attachment';
 import { textFormatName } from '~/modules/common/blocknote/helpers/text-file';
 import { titleMaxLength } from '~/modules/common/blocknote/helpers/title-document';
@@ -324,7 +325,7 @@ function usePreviewImage(attachmentId: string | undefined, media: RefContext) {
 }
 
 interface LiveTileState {
-  file: ReturnType<typeof useMediaFile>;
+  file: MediaFile;
   /** Set while the file uploads, here or on the device its `note` names. */
   upload: { note?: string } | null;
   preview: string | undefined;
@@ -459,7 +460,7 @@ function NameField({ block, editor, onDone }: NameFieldProps) {
 }
 
 interface AttachmentNameFieldProps {
-  row: NonNullable<ReturnType<typeof findAttachmentInCache>>;
+  row: Attachment;
   field: Omit<InlineFieldProps, 'onSave'>;
   /** Renames the block; false when it wrote nothing (no name, or a block another client removed). */
   onRename: (name: string) => boolean;

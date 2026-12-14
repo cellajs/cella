@@ -9,10 +9,10 @@ import { requirePreconditionsChecked } from '#/core/preconditions';
 import { resolveServerUpdateOps } from '#/core/stx/resolve-update';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { requestOrganizationWhere } from '#/db/utils/request-organization';
-import { servedRow } from '#/db/utils/served-columns';
+import { servedRow, type UnservedColumnsOf } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
-import { withActorRef } from '#/modules/actors/actor-refs';
+import { type WithActorRefs, withActorRef } from '#/modules/actors/actor-refs';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { resolveRowHome } from '#/permissions/product-home';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
@@ -20,6 +20,9 @@ import { type EntityModel, getEntityTable, type TrackedModel } from '#/tables';
 import { log } from '#/utils/logger';
 
 type UpdatableTable = PgTable & Record<'id' | 'tenantId' | 'organizationId' | 'updatedAt', PgColumn>;
+
+/** A product row as a server-driven write answers it: its writers as references. */
+export type ProductResponse = WithActorRefs<Omit<EntityModel<ProductEntityType>, UnservedColumnsOf<UpdatableTable>>>;
 
 interface ProductWrite {
   entityType: ProductEntityType;
@@ -38,7 +41,7 @@ export async function writeServerUpdate(
   ops: Record<string, unknown>,
   stx: StxBase | undefined,
   columns: Record<string, unknown> = {},
-) {
+): Promise<{ row: EntityModel<ProductEntityType>; written: boolean }> {
   const resolved = resolveServerUpdateOps(entity, ops, stx);
   if (!resolved.changed) {
     requirePreconditionsChecked(txCtx, entityType);
@@ -78,7 +81,13 @@ type MoveValues = (
  * @throws AppError 400 for a destination `validateHomeIds` refuses.
  * @public
  */
-export async function moveProductOp(ctx: OrgContext, entityType: ProductEntityType, id: string, input: MoveInput, moveValues?: MoveValues) {
+export async function moveProductOp(
+  ctx: OrgContext,
+  entityType: ProductEntityType,
+  id: string,
+  input: MoveInput,
+  moveValues?: MoveValues,
+): Promise<ProductResponse> {
   const { stx, ...destination } = input;
   const table: UpdatableTable = getEntityTable(entityType);
 

@@ -1,18 +1,19 @@
 // review:unreviewed
 
+import type { z } from '@hono/zod-openapi';
 import { rowToCheck } from 'shared';
 import type { OrgContext, UserContext } from '#/core/context';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { issueApiKey } from '#/modules/service-accounts/operations/issue-api-key';
 import { countActiveServiceAccounts, insertServiceAccount } from '#/modules/service-accounts/service-accounts-queries';
-import type { CreateServiceAccountInput } from '#/modules/service-accounts/service-accounts-schema';
+import type { createServiceAccountBodySchema } from '#/modules/service-accounts/service-accounts-schema';
 import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { requireRoleAssignment } from '#/permissions/role-assignment';
 import { log } from '#/utils/logger';
 
 /** Creates a service account bound in the organization, at a role the creator may assign (`requireRoleAssignment`). */
-export async function createServiceAccountOp(ctx: UserContext & OrgContext, input: CreateServiceAccountInput) {
+export async function createServiceAccountOp(ctx: UserContext & OrgContext, input: z.infer<typeof createServiceAccountBodySchema>) {
   const { db, tenantId, organizationId } = ctx.var;
   const creatorId = ctx.var.actor.id;
 

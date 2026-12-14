@@ -7,7 +7,7 @@ import { AppError } from '#/core/error';
 import { maxLength } from '#/db/utils/constraints';
 import { type GuardedFetchInit, guardedFetch, isFetchableUrl, parseJson } from '#/lib/guarded-fetch';
 import { lisRoleUri, ltiClaims, ltiNrps, ltiTestUserRole } from '#/lib/lti-vocabulary';
-import { connectionSigningKey } from '#/modules/auth/flows/lti/helpers/connection-key';
+import { connectionSigningKey, type SigningKey } from '#/modules/auth/flows/lti/helpers/connection-key';
 import type { LtiImportIssue } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { ltiIdSchema, profileClaim } from '#/modules/auth/flows/lti/lti-schema';
 import type { LtiConnection } from '#/modules/connections/connections-db';
@@ -63,8 +63,6 @@ export const launchMembershipsUrl = (claims: JWTPayload): string | undefined => 
 
 const readFailed = (reason: string, connection: LtiConnection) =>
   new AppError(400, 'outbound_request_failed', 'warn', { meta: { reason, connectionId: connection.id } });
-
-type SigningKey = NonNullable<Awaited<ReturnType<typeof connectionSigningKey>>>;
 
 /**
  * A `private_key_jwt` client assertion; its audience is an opaque value, never read as an address.

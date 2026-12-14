@@ -2,11 +2,12 @@
 
 import { baseDb } from '#/db/db';
 import { admitUserMemberships, sessionMemberships } from '#/middlewares/guard/admitted-bindings';
-import { findSessionStates, sessionRefusal } from '#/modules/auth/core';
+import { findSessionStates, type SessionState, sessionRefusal } from '#/modules/auth/core';
 import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import { closeStreams, type EndingReason } from '#/modules/entities/helpers/session-streams';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipModel } from '#/modules/memberships/memberships-db';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
 import { log } from '#/utils/logger';
 
@@ -18,9 +19,6 @@ const recheckIntervalMs = 60_000;
 let recheckTimer: ReturnType<typeof setInterval> | null = null;
 let rechecking = false;
 
-type SessionState = Awaited<ReturnType<typeof findSessionStates>>[number];
-type HeldMembership = Awaited<ReturnType<typeof findMembershipsByUserIds>>[number];
-
 /** Why the session ends a stream, or null while it still holds. */
 function staleSessionReason(session: SessionState | undefined): EndingReason | null {
   if (!session) return 'session_deleted';
@@ -30,7 +28,7 @@ function staleSessionReason(session: SessionState | undefined): EndingReason | n
 }
 
 /** The memberships the stream's session acts with now, admitted as `userGuard` admits a request's. */
-async function admittedMemberships(subscriber: StreamSubscriber, session: SessionState, held: HeldMembership[]) {
+async function admittedMemberships(subscriber: StreamSubscriber, session: SessionState, held: MembershipModel[]) {
   const person = { id: subscriber.userId, authMethod: session.authMethod, connectionId: session.connectionId };
   return admitUserMemberships(dbCtx, person, sessionMemberships(held, session));
 }

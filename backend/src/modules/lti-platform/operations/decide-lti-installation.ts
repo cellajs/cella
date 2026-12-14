@@ -13,9 +13,9 @@ import {
   deleteTenantLtiRegistration,
   type LtiInstallationRecord,
   lockLtiInstallation,
-  type UpdateLtiInstallationInput,
   updateLtiInstallation,
 } from '#/modules/lti-platform/lti-platform-queries';
+import type { UpdateLtiInstallationInput } from '#/modules/lti-platform/lti-platform-schema';
 import { toLtiInstallation } from '#/modules/lti-platform/operations/get-lti-installations';
 import { getManagedServiceAccount } from '#/modules/service-accounts/operations/get-managed-service-account';
 import { countActiveServiceAccounts } from '#/modules/service-accounts/service-accounts-queries';

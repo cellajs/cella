@@ -52,7 +52,7 @@ export const organizationQueryOptions = (id: string, tenantId: string) =>
     refetchOnMount: false,
   });
 
-interface OrganizationsListParams extends OrganizationFilters {
+export interface OrganizationsListParams extends OrganizationFilters {
   limit?: number;
 }
 

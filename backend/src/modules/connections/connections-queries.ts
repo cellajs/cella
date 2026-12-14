@@ -125,7 +125,7 @@ export const findConnectionsClaiming = async (ctx: DbContext, { federation, clai
     );
 
 /** How many LTI connections a tenant holds, pending ones included. */
-export const countLtiConnections = (ctx: DbContext, { tenantId }: { tenantId: string }) =>
+export const countLtiConnections = async (ctx: DbContext, { tenantId }: { tenantId: string }): Promise<number> =>
   ctx.var.db.$count(connectionsTable, and(eq(connectionsTable.tenantId, tenantId), eq(connectionsTable.kind, 'lti')));
 
 /** Inserts a connection; refused for a tenant's second SSO connection or a client's second LTI registration. */
@@ -193,11 +193,15 @@ export const findKeyedLtiConnectionIds = async (ctx: DbContext) => {
 };
 
 /** Writes an LTI connection's keys, already encrypted for its row by `connection-key.ts`. */
-export const updateConnectionKeys = (ctx: DbContext, { id, privateJwk, by }: { id: string; privateJwk: string; by: ServiceAccountId }) =>
-  ctx.var.db
+export const updateConnectionKeys = async (
+  ctx: DbContext,
+  { id, privateJwk, by }: { id: string; privateJwk: string; by: ServiceAccountId },
+): Promise<void> => {
+  await ctx.var.db
     .update(connectionsTable)
     .set({ privateJwk, ...updateStamps(by) })
     .where(eq(connectionsTable.id, id));
+};
 
 /** Deletes one tenant's connection; the deleted row, or undefined when the tenant holds no such connection. */
 export const deleteConnection = async (ctx: DbContext, { id, tenantId }: { id: string; tenantId: string }) => {

@@ -123,10 +123,10 @@ export const recordLtiContextMemberships = async (
 const admittedAt = sql`coalesce(${ltiContextMembershipsTable.updatedAt}, ${ltiContextMembershipsTable.createdAt})`;
 
 /** People a member list of the context held, not admitted again since `before`, with their platform subject. */
-export const findLtiContextPeopleBefore = (
+export const findLtiContextPeopleBefore = async (
   ctx: DbContext,
   { context, before }: { context: Pick<LtiContextModel, 'id' | 'tenantId' | 'issuer'>; before: string },
-) =>
+): Promise<{ userId: UserId; subject: string }[]> =>
   ctx.var.db
     .selectDistinct({ userId: membershipsTable.userId, subject: identitiesTable.subject })
     .from(ltiContextMembershipsTable)

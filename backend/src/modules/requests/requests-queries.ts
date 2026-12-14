@@ -1,12 +1,12 @@
 // review:unreviewed
 
-import type { z } from '@hono/zod-openapi';
 import { and, count, eq, getColumns, inArray, isNull, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { writeTransaction } from '#/db/write-transaction';
 import { type RequestModel, requestsTable } from '#/modules/requests/requests-db';
 import type { requestListQuerySchema } from '#/modules/requests/requests-schema';
+import type { OrderBy } from '#/schemas/common-schemas';
 import { getIsoDate } from '#/utils/iso-date';
 import { getOrderColumns } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
@@ -31,7 +31,7 @@ export const insertRequest = async (ctx: DbContext, { email, kind, message }: In
   return rows.at(0);
 };
 
-interface FindRequestsPageOpts extends Pick<z.infer<typeof requestListQuerySchema>['orderBy'], 'sort' | 'order'> {
+interface FindRequestsPageOpts extends OrderBy<typeof requestListQuerySchema> {
   /** Searches the address. */
   q?: string;
   limit: number;

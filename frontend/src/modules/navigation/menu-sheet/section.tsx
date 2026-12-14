@@ -12,7 +12,7 @@ import { CountBadge } from '~/modules/common/count-badge';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { collapseMotion } from '~/modules/common/motion-presets';
 import { TooltipButton } from '~/modules/common/tooltip-button';
-import { useCan } from '~/modules/entities/use-can';
+import { type CanCheck, useCan } from '~/modules/entities/use-can';
 import { FoldingChevron } from '~/modules/navigation/menu-sheet/folding-chevron';
 import { menuListMotion } from '~/modules/navigation/menu-sheet/helpers/menu-list-motion';
 import { foldedToggleLabel, menuGroup } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
@@ -50,7 +50,7 @@ export interface MenuSectionOptions {
 }
 
 /** Checks grants only for a channel whose parent is the organization, the one parent known here. */
-export const mayCreateIn = (can: ReturnType<typeof useCan>, entityType: ChannelEntityType, organizationId?: string) =>
+export const mayCreateIn = (can: CanCheck, entityType: ChannelEntityType, organizationId?: string) =>
   !organizationId ||
   hierarchy.getParent(entityType) !== 'organization' ||
   can('create', entityType, { id: organizationId, entityType: 'organization' });

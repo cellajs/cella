@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import type { z } from '@hono/zod-openapi';
 import type { OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
@@ -8,14 +9,18 @@ import { requireStepUp } from '#/modules/auth/core';
 import { organizationRole } from '#/modules/service-accounts/helpers/organization-role';
 import { getManagedServiceAccount } from '#/modules/service-accounts/operations/get-managed-service-account';
 import { updateServiceAccount } from '#/modules/service-accounts/service-accounts-queries';
-import type { UpdateServiceAccountInput } from '#/modules/service-accounts/service-accounts-schema';
+import type { updateServiceAccountBodySchema } from '#/modules/service-accounts/service-accounts-schema';
 import { log } from '#/utils/logger';
 
 /**
  * Updates name and status; re-enabling asks the same step-up as a new key because it restores the keys' access.
  * @throws AppError 409 `service_account_pending` for a status change of a pending installation.
  */
-export async function updateServiceAccountOp(ctx: UserContext & OrgContext, serviceAccountId: string, input: UpdateServiceAccountInput) {
+export async function updateServiceAccountOp(
+  ctx: UserContext & OrgContext,
+  serviceAccountId: string,
+  input: z.infer<typeof updateServiceAccountBodySchema>,
+) {
   const { account } = await getManagedServiceAccount(ctx, serviceAccountId);
   if (input.status && account.status === 'pending') throw new AppError(409, 'service_account_pending', 'warn', { meta: { serviceAccountId } });
   if (input.status === 'active' && account.status !== 'active') await requireStepUp(ctx, 'factor');

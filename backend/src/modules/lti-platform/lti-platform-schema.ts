@@ -130,6 +130,9 @@ export const updateLtiInstallationBodySchema = z.object({
     ),
 });
 
+/** The grants of an approved installation an update replaces; one left out stays as stored. */
+export type UpdateLtiInstallationInput = z.infer<typeof updateLtiInstallationBodySchema>;
+
 /** The path of one LTI installation in its organization. */
 export const ltiInstallationParamSchema = tenantOrgParamSchema.extend({ ltiInstallationId: validIdSchema });
 

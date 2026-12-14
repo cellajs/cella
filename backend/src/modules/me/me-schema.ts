@@ -90,4 +90,3 @@ export const connectedAppSchema = z
   });
 
 export type ConnectedApp = z.infer<typeof connectedAppSchema>;
-export type UpdateMeInput = z.infer<typeof updateMeBodySchema>;
