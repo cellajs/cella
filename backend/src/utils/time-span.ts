@@ -6,10 +6,13 @@ const unitMs: Record<TimeSpanUnit, number> = { ms: 1, s: 1000, m: 60_000, h: 3_6
 
 /** A duration of time, convertible between units. */
 export class TimeSpan {
-  constructor(
-    public value: number,
-    public unit: TimeSpanUnit,
-  ) {}
+  value: number;
+  unit: TimeSpanUnit;
+
+  constructor(value: number, unit: TimeSpanUnit) {
+    this.value = value;
+    this.unit = unit;
+  }
 
   public milliseconds(): number {
     return this.value * unitMs[this.unit];

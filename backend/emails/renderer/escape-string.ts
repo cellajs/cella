@@ -7,13 +7,13 @@
 
 const matchHtmlRegExp = /["'&<>]/;
 
-enum ASCII {
-  DOUBLE_QUOTE = 34,
-  AMPERSAND = 38,
-  SINGLE_QUOTE = 39,
-  LESS_THAN = 60,
-  GREATER_THAN = 62,
-}
+const ascii = {
+  DOUBLE_QUOTE: 34,
+  AMPERSAND: 38,
+  SINGLE_QUOTE: 39,
+  LESS_THAN: 60,
+  GREATER_THAN: 62,
+} as const;
 
 /**
  * Slightly modified version of React's
@@ -34,19 +34,19 @@ export function escapeString(string: string) {
 
   for ({ index } = match; index < str.length; index++) {
     switch (str.charCodeAt(index)) {
-      case ASCII.DOUBLE_QUOTE:
+      case ascii.DOUBLE_QUOTE:
         escape = '&quot;';
         break;
-      case ASCII.AMPERSAND:
+      case ascii.AMPERSAND:
         escape = '&amp;';
         break;
-      case ASCII.SINGLE_QUOTE:
+      case ascii.SINGLE_QUOTE:
         escape = '&#x27;';
         break;
-      case ASCII.LESS_THAN:
+      case ascii.LESS_THAN:
         escape = '&lt;';
         break;
-      case ASCII.GREATER_THAN:
+      case ascii.GREATER_THAN:
         escape = '&gt;';
         break;
       default:

@@ -68,7 +68,9 @@ class FakeBroadcastChannel {
   static opened: FakeBroadcastChannel | null = null;
   onmessage: ((event: MessageEvent) => void) | null = null;
   posted: unknown[] = [];
-  constructor(public name: string) {
+  name: string;
+  constructor(name: string) {
+    this.name = name;
     FakeBroadcastChannel.opened = this;
   }
   postMessage(message: unknown): void {

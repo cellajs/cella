@@ -51,13 +51,10 @@ class MockProvider {
     url: string,
   ) => FakeSocket;
   private listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+  readonly doc: Y.Doc;
 
-  constructor(
-    _url: string,
-    _room: string,
-    readonly doc: Y.Doc,
-    opts: ProviderOpts,
-  ) {
+  constructor(_url: string, _room: string, doc: Y.Doc, opts: ProviderOpts) {
+    this.doc = doc;
     this.params = { ...opts.params };
     this.socketClass = opts.WebSocketPolyfill;
     providers.push(this);

@@ -60,6 +60,7 @@ describe('guardNavTabs forwards bare-parent and disabled-tab navigations in befo
     } catch (thrown) {
       return (thrown as { options: Record<string, unknown> }).options;
     }
+    return undefined;
   }
 
   const parentMatch: Match = { routeId: '/org', fullPath: '/org', params: {} };

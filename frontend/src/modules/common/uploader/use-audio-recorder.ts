@@ -21,6 +21,7 @@ export function useAudioRecorder() {
 
   useEffect(() => {
     if (recording) return () => URL.revokeObjectURL(recording.url);
+    return undefined;
   }, [recording]);
 
   // Leaving the view mid-recording releases the microphone

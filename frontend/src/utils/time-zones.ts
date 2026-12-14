@@ -106,6 +106,7 @@ export const deviceTimeZone = () => {
   for (const zone of zoneCountries.keys()) {
     if (new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone === device) return zone;
   }
+  return undefined;
 };
 
 export const deviceCountry = () => {

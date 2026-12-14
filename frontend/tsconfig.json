@@ -1,7 +1,7 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "lib": ["es2024", "DOM", "DOM.Iterable"],
+    "lib": ["es2024", "DOM"],
     "types": ["vite/client", "@serwist/vite/typings"],
 
     "allowArbitraryExtensions": true,
@@ -12,6 +12,6 @@
     }
   },
 
-  "include": ["src/**/*", "vite.config.ts", "../shared/*", "script", "vite/**/*"],
-  "exclude": ["**/node_modules", "**/dist", "**/.*/"]
+  "include": ["src/**/*", "vite.config.ts", "vitest.config.ts", "vitest.setup.ts", ".storybook/**/*", "../shared/*", "script", "vite/**/*"],
+  "exclude": ["**/node_modules", "**/dist"]
 }

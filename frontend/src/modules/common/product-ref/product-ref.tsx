@@ -37,7 +37,10 @@ export function ProductRef({ type, number, link, tabIndex, side = 'top', classNa
 
   const handleClick = async (target: HTMLElement) => {
     const text = link();
-    if (!text || !(await copyToClipboard(text))) return toaster.error(t('c:copy_failed'));
+    if (!text || !(await copyToClipboard(text))) {
+      toaster.error(t('c:copy_failed'));
+      return;
+    }
     announce(target, t('c:copied'));
   };
 

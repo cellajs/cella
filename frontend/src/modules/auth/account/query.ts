@@ -103,7 +103,8 @@ export const useCreatePasskeyMutation = () =>
       // The global handler toasts an `ApiError`; a browser failure, a cancelled prompt included, gets a toast here.
       if (error instanceof StepUpDismissedError || error instanceof ApiError) return;
       if (error instanceof WebAuthnError && error.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') {
-        return toaster.info(t('error:passkey_already_registered'));
+        toaster.info(t('error:passkey_already_registered'));
+        return;
       }
       console.error('Error during passkey registration:', error);
       toaster.error(t('error:passkey_registration_failed'));

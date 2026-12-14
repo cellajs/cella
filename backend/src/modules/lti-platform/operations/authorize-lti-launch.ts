@@ -43,13 +43,16 @@ type AuthenticationRequest = z.infer<typeof authenticationRequestSchema>;
 
 /** An error the launch posts back to the registered `redirect_uri` (OpenID Connect Core, section 3.1.2.6). */
 class LaunchError extends Error {
-  constructor(
-    readonly error: string,
-    readonly description: string,
-    /** Logged, never sent: it may say more than the LTI tool may hear. */
-    readonly reason = description,
-  ) {
+  readonly error: string;
+  readonly description: string;
+  /** Logged, never sent: it may say more than the LTI tool may hear. */
+  readonly reason: string;
+
+  constructor(error: string, description: string, reason = description) {
     super(description);
+    this.error = error;
+    this.description = description;
+    this.reason = reason;
   }
 }
 

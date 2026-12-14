@@ -278,11 +278,13 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
       if (id === VIRTUAL_ID) return RESOLVED_ID;
       if (id === SECTIONS_VIRTUAL_ID) return SECTIONS_RESOLVED_ID;
       if (id === SIZES_VIRTUAL_ID) return SIZES_RESOLVED_ID;
+      return undefined;
     },
     load(id) {
       if (id === RESOLVED_ID) return `export const docsIndex = ${JSON.stringify(indexed().index)};`;
       if (id === SECTIONS_RESOLVED_ID) return `export const docsSectionsIndex = ${JSON.stringify(indexed().sections)};`;
       if (id === SIZES_RESOLVED_ID) return `export const docsSizes = ${JSON.stringify(indexed().sizes)};`;
+      return undefined;
     },
     // Only a docs config change in the root index.mdx reloads the app: the app reads the config once.
     configureServer(server) {

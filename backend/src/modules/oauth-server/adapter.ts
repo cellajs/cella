@@ -143,9 +143,11 @@ const hashedModels = new Set(['AuthorizationCode', 'RefreshToken']);
 
 /** `node-oidc-provider`'s adapter over `oidc_payloads`; the `Client` model reads the app's own client tables. */
 export class DrizzleAdapter implements Adapter {
+  private readonly name: string;
   private readonly hashed: boolean;
 
-  constructor(private readonly name: string) {
+  constructor(name: string) {
+    this.name = name;
     this.hashed = hashedModels.has(name);
   }
 

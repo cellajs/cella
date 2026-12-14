@@ -1,11 +1,7 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    // Backend and shared only: the frontend has pre-existing implicit returns to clean up first.
-    "noImplicitOverride": true,
-    "noImplicitReturns": true,
-
-    "lib": ["es2024", "DOM", "DOM.Iterable"],
+    "lib": ["es2024", "DOM"],
 
     "rootDir": "../",
     "sourceMap": true,
@@ -21,6 +17,6 @@
       "#json/*": ["../shared/json/*"],
     },
   },
-  "include": ["src/**/*", "drizzle.config.ts", "emails", "../shared/*", "tests", "scripts", "bench", "../cdc/src/**/*"],
+  "include": ["src/**/*", "drizzle.config.ts", "rolldown.config.ts", "vitest.config.ts", "emails", "../shared/*", "tests", "scripts", "bench", "../cdc/src/**/*"],
   "exclude": ["**/node_modules", "**/dist", "**/.*/"]
 }

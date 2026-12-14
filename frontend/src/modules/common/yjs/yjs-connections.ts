@@ -306,7 +306,7 @@ const ledgerSocket = (ledger: SocketLedger): typeof WebSocket =>
       Object.assign(ledger, freshLedger);
     }
 
-    send(data: Parameters<WebSocket['send']>[0]) {
+    override send(data: Parameters<WebSocket['send']>[0]) {
       super.send(data);
       const subtype = syncSubtype(data);
       // The relay answers each Step2 and Update with `Saved`.

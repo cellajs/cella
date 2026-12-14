@@ -57,6 +57,7 @@ export function GleapSupport() {
 
     window.Gleap?.destroy();
     window.Gleap = undefined;
+    return undefined;
   }, [isOnline]);
 
   return null;

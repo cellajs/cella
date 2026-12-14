@@ -175,9 +175,12 @@ export const parseAssemblyStatus = (text: string): AssemblyStatus | undefined =>
 
 /** An Assembly was refused or unreachable; `code` is Transloadit's error code or the transport's, never params. */
 export class TransloaditError extends Error {
-  constructor(readonly code: string) {
+  readonly code: string;
+
+  constructor(code: string) {
     super(`Transloadit refused or did not answer: ${code}`);
     this.name = 'TransloaditError';
+    this.code = code;
   }
 }
 

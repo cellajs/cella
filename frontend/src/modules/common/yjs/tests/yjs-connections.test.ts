@@ -21,7 +21,10 @@ vi.stubGlobal('WebSocket', FakeSocket);
 
 /** The connection's Awareness; the provider is handed it and creates none of its own. */
 class MockAwareness {
-  constructor(readonly doc: MockDoc) {}
+  readonly doc: MockDoc;
+  constructor(doc: MockDoc) {
+    this.doc = doc;
+  }
   destroy = vi.fn();
 }
 

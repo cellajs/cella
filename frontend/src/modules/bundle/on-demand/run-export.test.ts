@@ -44,10 +44,10 @@ vi.mock('tus-js-client', () => ({
   Upload: class {
     url: string | null = null;
     private timer: ReturnType<typeof setTimeout> | undefined;
-    constructor(
-      _file: Blob,
-      private options: FakeOptions,
-    ) {}
+    private options: FakeOptions;
+    constructor(_file: Blob, options: FakeOptions) {
+      this.options = options;
+    }
     start() {
       const { path } = this.options.metadata;
       const resumed = !!this.options.uploadUrl;

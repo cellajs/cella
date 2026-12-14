@@ -198,15 +198,19 @@ class StoreWriter implements YDocWriter {
   released = false;
 
   readonly key: YDocKey;
+  private readonly scope: YjsDocRef;
+  private readonly db: LocalUserDatabase;
+  private readonly doc: Y.Doc;
+  /** The history the stored rows belong to. */
+  private readonly generation: string;
+  private readonly options: YDocWriterOptions;
 
-  constructor(
-    private readonly scope: YjsDocRef,
-    private readonly db: LocalUserDatabase,
-    private readonly doc: Y.Doc,
-    /** The history the stored rows belong to. */
-    private readonly generation: string,
-    private readonly options: YDocWriterOptions,
-  ) {
+  constructor(scope: YjsDocRef, db: LocalUserDatabase, doc: Y.Doc, generation: string, options: YDocWriterOptions) {
+    this.scope = scope;
+    this.db = db;
+    this.doc = doc;
+    this.generation = generation;
+    this.options = options;
     this.key = { entityType: scope.entityType, entityId: scope.entityId };
     writers.add(this);
     doc.once('destroy', () => this.release());

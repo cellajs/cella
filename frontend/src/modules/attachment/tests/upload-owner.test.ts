@@ -18,12 +18,12 @@ const fake = vi.hoisted(() => ({
 vi.mock('@uppy/transloadit', async () => {
   const { BasePlugin } = await import('@uppy/core');
   class FakeTransloadit extends BasePlugin<PluginOpts & { assemblyOptions: () => Promise<unknown> }, Meta, Body> {
-    id = 'Transloadit';
-    type = 'uploader';
-    install() {
+    override id = 'Transloadit';
+    override type = 'uploader';
+    override install() {
       this.uppy.addUploader(this.run);
     }
-    uninstall() {
+    override uninstall() {
       this.uppy.removeUploader(this.run);
     }
     // Like Transloadit, each assembly stores its files under keys of its own.
