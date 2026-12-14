@@ -1,5 +1,57 @@
 # Changelog
 
+## [0.54.0](https://github.com/cellajs/cella/compare/0.53.0...0.54.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* a conditional write relies on its row lock, channel modules call shared functions, and a bundle starts as building ([#2060](https://github.com/cellajs/cella/issues/2060))
+* the API's internal listener moves to port 4009, and an app can take number 4 ([#2055](https://github.com/cellajs/cella/issues/2055))
+* a phone's table bar moves what it has no room for into the view menu, the create check is requireCanCreate, and bench ids come from a name ([#2054](https://github.com/cellajs/cella/issues/2054))
+* sign-in through GitHub, Google and Microsoft is removed ([#2053](https://github.com/cellajs/cella/issues/2053))
+* useSearchParams takes the list's own search schema, the docs viewer shows more of each schema, and request rows are kept 90 days ([#2051](https://github.com/cellajs/cella/issues/2051))
+* config takes upload limits, service paths and the brought-along role, unstamped rows hold a seq below 0, and tailwind.css drops what another class covers ([#2050](https://github.com/cellajs/cella/issues/2050))
+* the lens system goes, and the API and its client name their release on every request ([#2049](https://github.com/cellajs/cella/issues/2049))
+* a review line in every file, a monitor asks for the app's counts over OTLP, and the seeded admin starts with MFA on ([#2048](https://github.com/cellajs/cella/issues/2048))
+* the app counts' address moves to appConfig.monitoring.countsUrl, and APP_COUNTS_KEY is the only env value ([#2047](https://github.com/cellajs/cella/issues/2047))
+
+### 🎉 New features
+
+* a phone's table bar moves what it has no room for into the view menu, the create check is requireCanCreate, and bench ids come from a name ([#2054](https://github.com/cellajs/cella/issues/2054)) ([6f7bcc2](https://github.com/cellajs/cella/commit/6f7bcc2a1e8b9446cf04320f5d77d62552c706da))
+* a query or transaction span names its request's route and method ([#2057](https://github.com/cellajs/cella/issues/2057)) ([60e5764](https://github.com/cellajs/cella/commit/60e5764251fc6e6cd382738b0f39ee7ff7de8743))
+* a review line in every file, a monitor asks for the app's counts over OTLP, and the seeded admin starts with MFA on ([#2048](https://github.com/cellajs/cella/issues/2048)) ([31318a5](https://github.com/cellajs/cella/commit/31318a571258a4b10368b75c900d91c91d81f73b))
+* sign-in through GitHub, Google and Microsoft is removed ([#2053](https://github.com/cellajs/cella/issues/2053)) ([da1cc3e](https://github.com/cellajs/cella/commit/da1cc3e4bc45d206988a68873fb6c546188fe569))
+* the API's internal listener moves to port 4009, and an app can take number 4 ([#2055](https://github.com/cellajs/cella/issues/2055)) ([07cde71](https://github.com/cellajs/cella/commit/07cde716eedc244bb1515b4736dce0ccd0e9abba))
+* the app counts' address moves to appConfig.monitoring.countsUrl, and APP_COUNTS_KEY is the only env value ([#2047](https://github.com/cellajs/cella/issues/2047)) ([6098a64](https://github.com/cellajs/cella/commit/6098a64ed260962cfde3d9653e86cc47529a4c9a))
+* the jobs service posts the app's counts to a monitor, the CLI moves to 0.15.5, and the docs search highlights what it matches ([#2045](https://github.com/cellajs/cella/issues/2045)) ([33a2f0c](https://github.com/cellajs/cella/commit/33a2f0c0ca075266e409ccf4388c4e550665d987))
+* the lens system goes, and the API and its client name their release on every request ([#2049](https://github.com/cellajs/cella/issues/2049)) ([0895815](https://github.com/cellajs/cella/commit/0895815e77257b6950be5f8a4449c2f07a5b5522))
+
+
+### 🐞 Bug fixes
+
+* an invite, a delete and a profile save report their result after their form closes, and dependencies are updated ([#2061](https://github.com/cellajs/cella/issues/2061)) ([4105e65](https://github.com/cellajs/cella/commit/4105e6516385a99b95686315b26860cb09dc06e1))
+* names in invitation emails stay text that mail apps do not link, and a security email names the connected account ([#2056](https://github.com/cellajs/cella/issues/2056)) ([013a74f](https://github.com/cellajs/cella/commit/013a74f2fcda3f9af67655ce7898190bfd946f88))
+* seven auth review findings: a connected account and its address can be removed, a system admin's sign-in asks for the admin's own factor, and a confirmed invitation keeps its lifetime ([#2052](https://github.com/cellajs/cella/issues/2052)) ([a341956](https://github.com/cellajs/cella/commit/a341956c0647b2cb9658810175c92ce0c1b1c7be))
+
+
+### 🔧 Small improvements
+
+* a conditional write relies on its row lock, channel modules call shared functions, and a bundle starts as building ([#2060](https://github.com/cellajs/cella/issues/2060)) ([c7930ae](https://github.com/cellajs/cella/commit/c7930ae33ace97daeeba8a3860f34ebc20bf2666))
+* config takes upload limits, service paths and the brought-along role, unstamped rows hold a seq below 0, and tailwind.css drops what another class covers ([#2050](https://github.com/cellajs/cella/issues/2050)) ([fe7e96f](https://github.com/cellajs/cella/commit/fe7e96fcda618c95bda4d2dbdb64d0dcc00e3dee))
+* lookups are planned once per connection, lists know an organization's tenant, and an edit takes fewer round trips ([#2058](https://github.com/cellajs/cella/issues/2058)) ([4df15c6](https://github.com/cellajs/cella/commit/4df15c681ee35ee1a5ee9074f50eb3bc65e0bbd1))
+* pnpm sdk runs in one process, the Hanko account export is removed, and the email templates are reviewed ([#2059](https://github.com/cellajs/cella/issues/2059)) ([7125567](https://github.com/cellajs/cella/commit/7125567e5d4e814d4bad259f9b4bd8ea4bb081e3))
+* useSearchParams takes the list's own search schema, the docs viewer shows more of each schema, and request rows are kept 90 days ([#2051](https://github.com/cellajs/cella/issues/2051)) ([6b71dab](https://github.com/cellajs/cella/commit/6b71dab323f8b9db2c688e7071927753cca1db8c))
+
+
+### 🏗️ Build & deps
+
+* vitest runs in CI take every core of the runner ([#2044](https://github.com/cellajs/cella/issues/2044)) ([b4f4c2b](https://github.com/cellajs/cella/commit/b4f4c2b67adc1f8634d7a4c7ad67ea44f79f0018))
+
+
+### 🧪 Tests
+
+* three tests of the release suites follow the code they check ([#2062](https://github.com/cellajs/cella/issues/2062)) ([1d23c84](https://github.com/cellajs/cella/commit/1d23c846803e09255074d08385c11c58bcb26b50))
+
 ## [0.53.0](https://github.com/cellajs/cella/compare/0.52.0...0.53.0) (2026-12-10)
 
 
