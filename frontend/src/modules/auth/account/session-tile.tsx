@@ -2,7 +2,7 @@
 
 import { LogOutIcon, ShieldCheckIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { appConfig, isFederationKey } from 'shared';
+import { appConfig, type FederationKey, isFederationKey } from 'shared';
 import { DeviceTile } from '~/modules/auth/account/device-tile';
 import type { Session } from '~/modules/auth/account/types';
 import { CountryFlag } from '~/modules/common/country-flag';
@@ -38,9 +38,13 @@ interface SessionTileProps {
   loading?: boolean;
 }
 
+/** Federation keys the app declares; `never` for an app without federations, whose record keys are `string`. */
+type DeclaredFederation = string extends FederationKey ? never : FederationKey;
+const isDeclaredFederation = (method: string): method is DeclaredFederation => isFederationKey(method);
+
 export function SessionTile({ session, isCurrentDevice, onRevoke, loading }: SessionTileProps) {
   const { t, i18n } = useTranslation();
-  const authMethodLabel = (method: Session['authMethod']) => (isFederationKey(method) ? appConfig.federations[method].name : t(`c:${method}`));
+  const authMethodLabel = (method: Session['authMethod']) => (isDeclaredFederation(method) ? appConfig.federations[method].name : t(`c:${method}`));
 
   const status = sessionStatus(session);
   const isLive = status === 'current' || status === 'active';
