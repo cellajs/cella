@@ -62,11 +62,11 @@ describe('Merge patch updates', async () => {
       return row.restrictions;
     };
 
-    expect(await patch({ quotas: { organization: 7 }, rateLimits: { invitationEmailsPerDay: 3 } })).toBe(200);
+    expect(await patch({ quotas: { apiKey: 7 }, rateLimits: { invitationEmailsPerDay: 3 } })).toBe(200);
     expect(await patch({ quotas: { user: 9 } })).toBe(200);
-    expect(await stored()).toEqual({ quotas: { organization: 7, user: 9 }, rateLimits: { invitationEmailsPerDay: 3 } });
+    expect(await stored()).toEqual({ quotas: { apiKey: 7, user: 9 }, rateLimits: { invitationEmailsPerDay: 3 } });
 
-    expect(await patch({ quotas: { organization: null } })).toBe(200);
+    expect(await patch({ quotas: { apiKey: null } })).toBe(200);
     expect(await stored()).toEqual({ quotas: { user: 9 }, rateLimits: { invitationEmailsPerDay: 3 } });
   });
 });

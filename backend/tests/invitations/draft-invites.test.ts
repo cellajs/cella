@@ -16,6 +16,7 @@ import { insertRequest } from '#/modules/requests/requests-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { createAccount } from '#/modules/user/operations/create-account';
 import { hashToken } from '#/utils/hash-token';
+import { nameInEmail } from '../../emails/shared-texts';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import {
   createOrganizationAdminUser,
@@ -165,7 +166,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     await publish(organization, await createTestSession(publisher));
 
     const [email] = emailsTo('held@example.com');
-    expect(email.statics.senderName).toBe(admin.name);
+    expect(email.statics.senderName).toBe(nameInEmail(admin.name));
   });
 
   it('lapses a held invitation whose sender lost the role before the publish: the publisher vouches for none', async () => {

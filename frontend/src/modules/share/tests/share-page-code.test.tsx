@@ -109,7 +109,7 @@ describe('share page', () => {
     window.history.pushState(null, '', pageUrl);
     const error = new Error('Failed in an inline script');
     error.stack = '';
-    window.onerror?.(error.message, window.location.href, 1, 1, error);
+    window.dispatchEvent(new ErrorEvent('error', { message: error.message, filename: window.location.href, lineno: 1, colno: 1, error }));
 
     type SentItem = [{ type: string }, { exception?: { values: { stacktrace?: { frames: { filename?: string }[] } }[] } }];
     const sentItems = (): SentItem[] => JSON.parse(JSON.stringify(sentry.sent)).flatMap(([, items]: [unknown, SentItem[]]) => items);
