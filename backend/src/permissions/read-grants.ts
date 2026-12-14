@@ -12,6 +12,7 @@ import {
   hierarchy,
   type RowConditionName,
 } from 'shared';
+import { unhandled } from 'shared/utils/unhandled';
 import { unboundWhere } from '#/db/host-columns';
 import { publishedWhere } from '#/db/utils/draft-rows';
 
@@ -44,6 +45,8 @@ const rowConditionWhere = (name: RowConditionName, table: AnyPgTable, actorId: s
     // A share opens one row by its code, never a list.
     case 'shared':
       return sql`false`;
+    default:
+      return unhandled(name);
   }
 };
 

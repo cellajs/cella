@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { unhandled } from '../utils/unhandled.ts';
 import type { RowToCheck } from './engine/types.ts';
 
 /**
@@ -31,5 +32,7 @@ export const matchesRowCondition = (name: RowConditionName, row: RowForCondition
     // A signed-in actor never reads through a share; the engine's draft rule keeps a draft from a visitor.
     case 'shared':
       return !actor.actorId && !!actor.shareCode && row.shareCode === actor.shareCode && row.deletedAt === null && shareLive(row.shareEndsAt);
+    default:
+      return unhandled(name);
   }
 };

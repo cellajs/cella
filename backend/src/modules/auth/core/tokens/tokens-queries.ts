@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { and, countDistinct, eq, gt, inArray, isNull, or, type SQL } from 'drizzle-orm';
+import { unhandled } from 'shared/utils/unhandled';
 import type { DbContext } from '#/core/context';
 import { servedColumns } from '#/db/utils/served-columns';
 import {
@@ -297,7 +298,7 @@ export type HandoffSpend = { [K in HandoffTokenKind]: { kind: K; rawToken: strin
 const handoffTokenWhere = ({ kind, rawToken }: HandoffRef) => and(eq(tokensTable.secretHash, hashToken(rawToken)), eq(tokensTable.kind, kind));
 
 /** The fields a spend must match as a condition; an `lti-tool-registration` matches by its raw value alone. */
-const matchWhere = (spend: HandoffSpend) => {
+const matchWhere = (spend: HandoffSpend): SQL | undefined => {
   switch (spend.kind) {
     case 'lti-launch':
       return and(eq(tokensTable.id, spend.id), eq(tokensTable.sessionId, spend.sessionId));
@@ -308,6 +309,8 @@ const matchWhere = (spend: HandoffSpend) => {
       return eq(tokensTable.id, spend.id);
     case 'lti-tool-registration':
       return undefined;
+    default:
+      return unhandled(spend);
   }
 };
 

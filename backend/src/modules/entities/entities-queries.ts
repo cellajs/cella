@@ -213,8 +213,7 @@ export const resolveEntity = async <T extends ChannelEntityType | ProductEntityT
   const columns = servedColumns<PgTable>(table);
   const query = ctx.var.db
     .select(columns)
-    // biome-ignore lint/suspicious/noExplicitAny: Drizzle .from() rejects generic table types (https://github.com/drizzle-team/drizzle-orm/issues/4367)
-    .from(table as any)
+    .from(table)
     .where(lookupWhere(table, tenantId, identity));
   const [entity] = await executeNamed(forUpdate ? query.for(isProduct(entityType) ? 'no key update' : 'update') : query);
   return entity as EntityModel<T> | undefined;
@@ -242,8 +241,7 @@ export const resolveEntities = async <T extends ChannelEntityType | ProductEntit
   const columns = servedColumns<PgTable>(table);
   const query = ctx.var.db
     .select(columns)
-    // biome-ignore lint/suspicious/noExplicitAny: Drizzle .from() rejects generic table types (https://github.com/drizzle-team/drizzle-orm/issues/4367)
-    .from(table as any)
+    .from(table)
     .where(lookupWhere(table, tenantId, inArray(table.id, ids)));
   const entities = forUpdate ? await query.orderBy(table.id).for(isProduct(entityType) ? 'no key update' : 'update') : await query;
   return entities as Array<EntityModel<T>>;
@@ -261,12 +259,7 @@ export const slugTaken = async (ctx: DbContext, { slug, ...lookup }: SlugLookup 
   const identity = eq(table.slug, slug);
   const live = hasDeletedAt(table) ? isNull(table.deletedAt) : undefined;
   const where = 'tenantId' in lookup ? lookupWhere(getEntityTable(lookup.entityType), lookup.tenantId, identity) : and(identity, live);
-  const [row] = await ctx.var.db
-    .select({ id: table.id })
-    // biome-ignore lint/suspicious/noExplicitAny: Drizzle .from() rejects generic table types (https://github.com/drizzle-team/drizzle-orm/issues/4367)
-    .from(table as any)
-    .where(where)
-    .limit(1);
+  const [row] = await ctx.var.db.select({ id: table.id }).from(table).where(where).limit(1);
   return !!row;
 };
 

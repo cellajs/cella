@@ -5,6 +5,7 @@ import i18n from 'i18next';
 import { Fragment, Slice } from 'prosemirror-model';
 import type { Selection } from 'prosemirror-state';
 import { appConfig } from 'shared';
+import { unhandled } from 'shared/utils/unhandled';
 import { attachmentAtAddress } from '~/modules/attachment/helpers/attachment-at-address';
 import type { customSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { type AttachmentMedia, insertFiles } from '~/modules/common/blocknote/custom-file-panel/file-insertion';
@@ -106,6 +107,8 @@ const pasteInline = (
       return content.text.trim().includes('\n')
         ? defaultPasteHandler({ prioritizeMarkdownOverHTML: false, plainTextAsMarkdown: false })
         : defaultPasteHandler();
+    default:
+      return unhandled(content);
   }
 };
 

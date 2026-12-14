@@ -198,7 +198,7 @@ export const isLeader = (): boolean => tabCoordinatorStore.getState().isLeader;
 
 export function TabCoordinator() {
   useEffect(() => {
-    initTabCoordinator();
+    initTabCoordinator().catch((error) => console.error('[TabCoordinator] Init failed:', error));
   }, []);
 
   return null;

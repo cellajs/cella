@@ -2,6 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { accessScopes, appConfig, isSwitchOn } from 'shared';
+import { isRecord } from 'shared/utils/as-record';
 import type { OrgContext, RequestContext } from '#/core/context';
 import { toClientError } from '#/lib/error';
 import type { McpTool } from '#/modules/mcp/mcp-tools';
@@ -29,19 +30,25 @@ export interface JsonRpcResponse {
 
 /** Thrown by `tools/call` when the token lacks the tool's scope; the handler answers it with the RFC 6750 challenge. */
 export class InsufficientScopeError extends Error {
-  constructor(
-    readonly scope: string,
-    readonly id: string | number | null,
-  ) {
+  readonly scope: string;
+  readonly id: string | number | null;
+
+  constructor(scope: string, id: string | number | null) {
     super('insufficient_scope');
     this.name = 'InsufficientScopeError';
+    this.scope = scope;
+    this.id = id;
   }
 }
 
 const serverInfo = { name: `${appConfig.name} MCP`, version: appConfig.apiVersion };
 
 const isJsonRpcMessage = (message: unknown): message is JsonRpcMessage =>
-  typeof message === 'object' && message !== null && 'method' in message && typeof message.method === 'string';
+  isRecord(message) &&
+  message.jsonrpc === '2.0' &&
+  typeof message.method === 'string' &&
+  (message.params === undefined || isRecord(message.params)) &&
+  (message.id === undefined || message.id === null || typeof message.id === 'string' || typeof message.id === 'number');
 
 /** The id of a message that is not a request, when it can be read (JSON-RPC 2.0 §5: otherwise null). */
 const readableId = (message: unknown): string | number | null =>
@@ -107,12 +114,14 @@ export async function answerMcpMessage(
 
       const tool = tools.find((candidate) => candidate.name === name);
       if (!tool) return fail(-32602, `Unknown tool: ${name}`);
+      const args = message.params?.arguments;
+      if (args !== undefined && !isRecord(args)) return fail(-32602, 'Invalid params: arguments must be an object');
 
       // A missing scope is a scope step-up naming the scope to ask for, never a plain refusal.
       if (!accessScopes.allows(ctx.var.actor.scopes, tool.entity, tool.action)) throw new InsufficientScopeError(tool.scope, id);
 
       try {
-        const outcome = await tool.call(ctx, message.params?.arguments);
+        const outcome = await tool.call(ctx, args);
         // Permission and domain failures are answers the model can act on, not transport errors.
         if (!outcome.ok) return respond({ content: [{ type: 'text', text: `${outcome.type}: ${outcome.detail}` }], isError: true });
         const { output } = outcome;

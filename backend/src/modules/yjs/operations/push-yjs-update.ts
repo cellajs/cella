@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import type { ProductEntityType } from 'shared';
+import { unhandled } from 'shared/utils/unhandled';
 import type { OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantWrite } from '#/db/tenant-transaction';
@@ -46,5 +47,7 @@ export async function pushYjsUpdateOp(
       throw new AppError(409, 'document_reseeded', 'info', { entityType, meta: { generation: null } });
     case 'reseeded':
       throw new AppError(409, 'document_reseeded', 'info', { entityType, meta: { generation: result.generation } });
+    default:
+      return unhandled(result);
   }
 }

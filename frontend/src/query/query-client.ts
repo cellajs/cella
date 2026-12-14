@@ -11,7 +11,9 @@ import { reportReplacedFields } from '~/query/writes/replaced-fields';
 
 // A static import closes a cycle through on-error and end-session: HMR re-evaluation hits a TDZ error on `onError`.
 const handleError = (error: ApiError | NetworkError, meta: QueryMeta | undefined) =>
-  import('~/query/on-error').then(({ onError }) => onError(error, meta));
+  import('~/query/on-error')
+    .then(({ onError }) => onError(error, meta))
+    .catch((loadError) => console.error('[QueryClient] Error handler failed:', loadError));
 
 // Reads held for the read budget show their wait in a toast, once per budget window.
 onReadsHeld((heldMs) => {

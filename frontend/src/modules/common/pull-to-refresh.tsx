@@ -121,11 +121,13 @@ export function PullToRefresh({ onRefresh, isDisabled }: PullToRefreshProps) {
       setPhase('refreshing');
       sawFetchRef.current = false;
 
-      Promise.resolve(refresh()).finally(() => {
-        // A static route has nothing to refetch: skip the animation and hard-reload.
-        if (!sawFetchRef.current) void reloadApp();
-        else setPhase('exiting');
-      });
+      Promise.resolve(refresh())
+        .finally(() => {
+          // A static route has nothing to refetch: skip the animation and hard-reload.
+          if (!sawFetchRef.current) void reloadApp();
+          else setPhase('exiting');
+        })
+        .catch((error) => console.error('[PullToRefresh] Refresh failed:', error));
     };
 
     // Passive listeners: `overscroll-none` on html and body already turns off the native pull-to-refresh

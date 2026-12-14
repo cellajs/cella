@@ -18,7 +18,7 @@ import {
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import type { AccessContext } from '#/permissions/access';
-import { readableChannelsWhere } from '#/permissions/readable-rows';
+import { type ChannelTable, readableChannelsWhere } from '#/permissions/readable-rows';
 import type { OrderDirection } from '#/schemas/common-schemas';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { type EntityModel, getEntityTable } from '#/tables';
@@ -228,11 +228,10 @@ export async function findOrganizationLtiContexts(
     appConfig.channelEntityTypes.map(async (channelType) => {
       const ids = mapped.flatMap((row) => (row.channelType === channelType ? [row.channelId] : []));
       if (!ids.length) return [];
-      const table = getEntityTable(channelType);
+      const table: ChannelTable = getEntityTable(channelType);
       const readable: EntityModel<typeof channelType>[] = await ctx.var.db
         .select(servedColumns(table))
-        // biome-ignore lint/suspicious/noExplicitAny: Drizzle .from() rejects generic table types (https://github.com/drizzle-team/drizzle-orm/issues/4367)
-        .from(table as any)
+        .from(table)
         .where(and(readableChannelsWhere(ctx, table), inArray(table.id, ids)));
       return readable.map((channel) => pick(channel, channelBaseSchema.keyof().options));
     }),

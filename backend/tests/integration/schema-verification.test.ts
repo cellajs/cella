@@ -2,6 +2,7 @@
 
 import { getTableName, sql, TransactionRollbackError } from 'drizzle-orm';
 import { appConfig, entityIdColumnName, hierarchy } from 'shared';
+import { getRows } from 'shared/testing/test-db';
 import { describe, expect, it } from 'vitest';
 import { baseDb as adminDb, getAdminDb } from '#/db/db';
 import { entityTables } from '#/tables';
@@ -31,12 +32,6 @@ const channelReferenceColumns: ChannelReference[] = [
   ),
   ...membershipChannelTables.flatMap((table) => subOrganizationTypes.map((type) => referenceTo(table, type))),
 ];
-
-function getRows<T = Record<string, unknown>>(result: any): T[] {
-  if (Array.isArray(result)) return result;
-  if (result?.rows && Array.isArray(result.rows)) return result.rows;
-  return [];
-}
 
 // Covers what the release verify (`scripts/db/verify-database.ts`) leaves out, and proves its refusals.
 describe('Schema verification', () => {

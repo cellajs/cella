@@ -29,6 +29,8 @@ export const opensFor = (
       return checkAccess(access, 'update', rowToCheck(channelType, channel)).allowed;
     }
     default:
+      // A stored value outside the union is refused, and a member the switch misses fails the type check here.
+      audience satisfies never;
       return false;
   }
 };

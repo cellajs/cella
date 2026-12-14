@@ -11,7 +11,7 @@ export function useDownloader() {
   const download = async (url: string | Promise<string>, filename?: string) => {
     if (isInProgress) return;
     setIsInProgress(true);
-    const resolved = await url;
+    const resolved = await Promise.resolve(url).catch(() => null);
     const blob = resolved
       ? await fetch(resolved)
           .then((response) => (response.ok ? response.blob() : null))

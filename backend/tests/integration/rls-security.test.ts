@@ -6,7 +6,7 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { appConfig, entityIdColumnName, hierarchy, type ProductEntityType, seenWindowMs } from 'shared';
 import { numberedProductTypes } from 'shared/numbered-products';
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
-import { testAdminRoleDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
+import { getRows, testAdminRoleDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as adminDb, type DbOrTx } from '#/db/db';
 import { membershipImmutableColumns } from '#/db/immutability-triggers';
@@ -242,13 +242,6 @@ async function cleanupTestData() {
   await adminDb.execute(sql`DELETE FROM tenants WHERE id IN (${TEST_TENANT_A}, ${TEST_TENANT_B})`);
 }
 
-/** node-postgres returns QueryResult with .rows; PgAsyncDatabase may return array-like. */
-function getRows<T = Record<string, unknown>>(result: any): T[] {
-  if (Array.isArray(result)) return result;
-  if (result?.rows && Array.isArray(result.rows)) return result.rows;
-  return [];
-}
-
 /** Unwrap DrizzleQueryError to the PG error so trigger/constraint messages can be matched. */
 const unwrapDrizzle = <T>(promise: Promise<T>) =>
   promise.catch((err) => {
@@ -258,12 +251,15 @@ const unwrapDrizzle = <T>(promise: Promise<T>) =>
 /** Avoids an `as unknown as` cast between a transaction and the database. */
 type NodePgTx = Parameters<Parameters<NodePgDatabase['transaction']>[0]>[0];
 
-async function queryAsRuntimeRole<T = Record<string, unknown>>(tenantId: string, queryFn: (tx: NodePgTx) => Promise<unknown>): Promise<T[]> {
-  return runtimeDb.transaction(async (tx) => {
+/** Runs `run` as the runtime role with the tenant set, as a request does. */
+const asRuntimeRole = <R>(tenantId: string, run: (tx: NodePgTx) => Promise<R>): Promise<R> =>
+  runtimeDb.transaction(async (tx) => {
     await tx.execute(sql`SELECT set_config('app.tenant_id', ${tenantId}, true)`);
-    const result = await queryFn(tx);
-    return getRows<T>(result);
+    return run(tx);
   });
+
+async function queryAsRuntimeRole<T = Record<string, unknown>>(tenantId: string, queryFn: (tx: NodePgTx) => Promise<unknown>): Promise<T[]> {
+  return getRows<T>(await asRuntimeRole(tenantId, queryFn));
 }
 
 /**
@@ -500,7 +496,7 @@ const rlsSuiteReady = await (async () => {
 
       it('should allow INSERT as runtime_role', async () => {
         const id = randomUUID();
-        await queryAsRuntimeRole(TEST_TENANT_A, async (tx) => fixture.insert(tx, { id, tenantId: TEST_TENANT_A, createdBy: TEST_USER_A }));
+        await asRuntimeRole(TEST_TENANT_A, async (tx) => fixture.insert(tx, { id, tenantId: TEST_TENANT_A, createdBy: TEST_USER_A }));
         await adminDb.execute(sql.raw(`DELETE FROM ${fixture.table} WHERE id = '${id}'`));
       });
 
@@ -954,7 +950,7 @@ const rlsSuiteReady = await (async () => {
     it.skipIf(numberedProducts.length === 0)('numbers a row the runtime role inserts at 0', async () => {
       const [, numbered] = numberedProducts[0];
       const id = randomUUID();
-      await queryAsRuntimeRole(TEST_TENANT_A, (tx) => numbered.insert(tx, { id, tenantId: TEST_TENANT_A, createdBy: TEST_USER_A }));
+      await asRuntimeRole(TEST_TENANT_A, (tx) => numbered.insert(tx, { id, tenantId: TEST_TENANT_A, createdBy: TEST_USER_A }));
 
       const [row] = getRows<{ number: number }>(await adminDb.execute(sql.raw(`SELECT number FROM ${numbered.table} WHERE id = '${id}'`)));
       await removeRow(numbered.table, id);

@@ -2,6 +2,7 @@
 
 import process from 'node:process';
 import { localDatabaseUrl } from '../local-database.ts';
+import { isRecord } from '../utils/as-record.ts';
 
 /** The database a backend test worker owns, by its `VITEST_POOL_ID`, so files in parallel workers never share rows. */
 export const testWorkerDatabase = (poolId: number | string) => `backend_worker_${poolId}`;
@@ -26,3 +27,10 @@ export const testDatabaseUrl = localDatabaseUrl('test', 'postgres', testDatabase
 export const testRuntimeDatabaseUrl = localDatabaseUrl('test', 'runtime_role', testDatabaseName);
 export const testYjsDatabaseUrl = localDatabaseUrl('test', 'yjs_role', testDatabaseName);
 export const testAdminRoleDatabaseUrl = localDatabaseUrl('test', 'admin_role', testDatabaseName);
+
+/** The rows of a raw query result: node-postgres answers a `QueryResult` with `rows`, another driver an array. */
+export function getRows<T = Record<string, unknown>>(result: unknown): T[] {
+  if (Array.isArray(result)) return result;
+  if (isRecord(result) && Array.isArray(result.rows)) return result.rows;
+  throw new Error('A query result that is neither an array nor an object with rows');
+}

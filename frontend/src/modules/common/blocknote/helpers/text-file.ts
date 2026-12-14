@@ -5,6 +5,7 @@ import i18n from 'i18next';
 import type { MediaRefContext } from 'shared/documents/media-ref';
 import { mediaBlockTypes } from 'shared/documents/text-from-block';
 import { splitFileName, textFileTypeOf } from 'shared/file-kind';
+import { unhandled } from 'shared/utils/unhandled';
 import { isTextFile } from '~/modules/attachment/file-placeholder';
 import { changeWithinLimit, replaceBlock } from '~/modules/common/blocknote/document-guard-extension';
 import { codeBlockLanguage, extensionLanguage, languageExtension, languageName } from '~/modules/common/blocknote/helpers/code-language';
@@ -44,8 +45,11 @@ export const textFormatName = (name: string, mimeType?: string, excerpt?: string
       return i18n.t((textFileTypeOf(name) ?? mimeType ?? '').includes('tab-separated') ? 'c:file_kind_tsv' : 'c:file_kind_csv');
     case 'code':
       return languageName(format.language);
-    default:
+    case 'text':
+    case undefined:
       return undefined;
+    default:
+      return unhandled(format);
   }
 };
 
@@ -147,6 +151,7 @@ const firstMarkdownHeading = (text: string) => {
     if (atx) return headingText(line.slice(atx[0].length));
     if (index > 0 && /^ {0,3}(=+|-+)[ \t]*$/.test(line) && lines[index - 1].trim()) return headingText(lines[index - 1]);
   }
+  return undefined;
 };
 
 const firstHtmlTitle = (text: string) => {
@@ -269,6 +274,8 @@ export const pastedFile = (content: Exclude<InsertedContent, { type: 'html' }>):
       return textFile(toCsv(content.rows), i18n.t('c:pasted_table'), 'csv');
     case 'text':
       return textFile(content.text, i18n.t('c:pasted_text'), 'txt');
+    default:
+      return unhandled(content);
   }
 };
 
@@ -311,6 +318,8 @@ const parsedPaste = (editor: AnyBlockNoteEditor, content: InsertedContent): Inse
       return htmlBlocks(editor, content.html);
     case 'text':
       return paragraphs(content.text);
+    default:
+      return unhandled(content);
   }
 };
 
@@ -434,6 +443,8 @@ const textBlocks = (editor: AnyBlockNoteEditor, format: TextFormat, text: string
       return [codeBlock(text, format.language)];
     case 'text':
       return parsedPaste(editor, classifyText(text));
+    default:
+      return unhandled(format);
   }
 };
 

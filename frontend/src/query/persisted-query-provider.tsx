@@ -41,11 +41,13 @@ export function PersistedQueryProvider({ children }: { children: ReactNode }) {
     const scheduleUploads = () => {
       if (idle !== undefined || !getLocalUserDb()) return;
       idle = scheduleIdle(() => {
-        loadUploadService().then(({ uploadService }) => {
-          if (cancelled) return;
-          service = uploadService;
-          uploadService.start();
-        });
+        loadUploadService()
+          .then(({ uploadService }) => {
+            if (cancelled) return;
+            service = uploadService;
+            uploadService.start();
+          })
+          .catch((error) => console.error('[UploadService] Failed to load:', error));
       }, idleTimeoutMs);
     };
     scheduleUploads();

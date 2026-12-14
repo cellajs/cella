@@ -118,8 +118,9 @@ function BundleTile({ bundle, context }: { bundle: Bundle; context: QueryOrgCont
   const download = (volume: number) => {
     setDownloading(volume);
     bundleDownloadLink({ ...context, bundleId: bundle.id }, volume)
-      .then(saveFromLink, () => toaster.error(t('error:download_failed')))
-      .then(() => setDownloading(null));
+      .then(saveFromLink)
+      .catch(() => toaster.error(t('error:download_failed')))
+      .finally(() => setDownloading(null));
   };
 
   return (
