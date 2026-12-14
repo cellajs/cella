@@ -49,7 +49,7 @@ export function ViewPage({ slug }: { slug: string }) {
     <div className="container">
       <div className="mx-auto flex max-w-4xl justify-center gap-10 lg:max-w-292">
         <div className={cn('min-w-0 flex-1', wide ? 'max-w-292' : 'max-w-208')}>
-          <div id={`${spyPrefix}${pageSectionId}`} className="prose dark:prose-invert max-w-none">
+          <div id={`${spyPrefix}${pageSectionId}`} className="prose max-w-none">
             <h1 className="pt-6">{page.name}</h1>
             <p className="text-muted-foreground text-sm">
               {page.updatedAt && `${t('c:last_edited')} ${dateShort(page.updatedAt)} · `}

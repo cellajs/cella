@@ -36,7 +36,7 @@ export function LegalPage() {
           <div
             key={currentSubject}
             id={`spy-${legalOverviewId}`}
-            className="prose dark:prose-invert bg-background mb-40 min-h-svh max-w-full px-4 pt-4 md:px-8 lg:mx-auto lg:max-w-4xl"
+            className="prose bg-background mb-40 min-h-svh max-w-full px-4 pt-4 md:px-8 lg:mx-auto lg:max-w-4xl"
           >
             <h2 className="pt-8 pb-4 text-2xl font-bold">{t(label)}</h2>
             {/* The route loader resolves the lazy text, so it renders without suspending */}

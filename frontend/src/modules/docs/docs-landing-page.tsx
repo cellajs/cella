@@ -19,7 +19,7 @@ export function DocsLandingPage() {
   return (
     <div className="container">
       <div className="mx-auto max-w-208">
-        <div className="prose dark:prose-invert max-w-none">
+        <div className="prose max-w-none">
           <h1 className="pt-6">{docsConfig.title}</h1>
           {Content && (
             <Suspense fallback={<Spinner className="my-16" />}>

@@ -26,7 +26,7 @@ function LegalDialog({ initialSubject }: { initialSubject: LegalSubject }) {
   return (
     <LegalDialogNavProvider value={setSubject}>
       <Suspense fallback={<Spinner size="lg" className="mt-10" />}>
-        <div className="prose dark:prose-invert max-w-none">
+        <div className="prose max-w-none">
           <SubjectText />
         </div>
       </Suspense>
