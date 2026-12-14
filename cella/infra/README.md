@@ -24,11 +24,7 @@ The engine names no app. This folder is the app's part: its [description](#the-d
 
 **Apply** (`pnpm cella infra apply`) changes the foundation and publishes the **engine image**. That image holds the engine built from your checkout, with the **applied description** of the app.
 
-**Deploy**: the main job's schedule starts a run at the cadence `general.schedule` in [description.yml](description.yml) sets per environment. When the environment's target has no run yet, that run deploys it with the engine's `deploy` task:
-
-```
-cella/node_modules/.bin/cella infra deploy --mode <production|staging> --sha <sha> --retry <n>
-```
+**Deploy**: the main job's schedule starts a run at the cadence `general.schedule` in [description.yml](description.yml) sets per environment. When the environment's target has no run yet, that run deploys it.
 
 It builds a release not built yet, switches every role to a machine of the release and deletes the old ones. A release whose own description of the app differs from the applied one ends **apply needed** and names the fields that differ. Apply from its checkout to start it again.
 
@@ -101,7 +97,7 @@ Stable check `id`s:
 The CLI takes its keys and settings from these files:
 
 - `~/.config/<app>/observer.env`: this machine's observer key, which every checkout and worktree of the app reads and no repository holds.
-- `cella/infra/.env.<mode>`: values of one environment on this machine, which override the ambient environment: a staging run never inherits production values. The CLI writes no key there, and moves an observer key it finds to `observer.env`.
+- `cella/infra/.env.<mode>`: values of one environment on this machine, which override the ambient environment: a staging run never inherits production values. The CLI writes no key there, and refuses a file that sets `SCW_ACCESS_KEY` or `SCW_SECRET_KEY`.
 - `cella/infra/Pulumi.<mode>.yaml`: the environment's Scaleway project, committed as `infra:projectId`.
 - A bare `cella/infra/.env`: never read.
 
@@ -113,7 +109,7 @@ The CLI keeps `.env.<mode>` at `0600`, in case a key was left in it, and drops `
 
 - per service: its machine size, how it is replaced and drained, its load balancer route and env
 - per runtime secret: who makes it and which services receive it
-- the database, the stores and their logins, the app's buckets, the managed keys and the schedule
+- the database and its logins, the app's buckets, the managed keys and the schedule
 
 Each service states its port, and its internal port where it has one. Once the mode's `appConfig` loads, the engine refuses a port that differs from `appConfig.services` in `shared` and names both. A service `appConfig` does not know is not compared, and neither is the proxy's port.
 
@@ -131,9 +127,9 @@ A secret's stored name never changes, since the secret's resources are named by 
 
 The engine checks the file at load and stops with the path of the key it refuses.
 
-The file holds no code of the app's: a store kind or an env value it cannot state becomes an engine field. To point at app code, it uses a reference, `<path>#<export>`: a file under `shared/` or `cella/infra/` and an export of it. The `frontend` service names the proxy's headers this way, as `frontendHeaders` in [frontend-csp.ts](../../shared/src/frontend-csp.ts).
+The file holds no code of the app's: an env value it cannot state becomes an engine field. To point at app code, it uses a reference, `<path>#<export>`: a file under `shared/` or `cella/infra/` and an export of it. The `frontend` service names the proxy's headers this way, as `frontendHeaders` in [frontend-csp.ts](../../shared/src/frontend-csp.ts).
 
-An app keeps its own lines in `cella/infra/description.app.yml`: its own services, secrets and stores, its services in the lists of the template's entries, and a template value it sets differently. The template ships no such file, and an upgrade keeps it as the app wrote it. An editor checks it against `infra-description-app.schema.json`, which its first line names as `description.yml` names its own.
+An app keeps its own lines in `cella/infra/description.app.yml`: its own services, secrets and logins, its services in the lists of the template's entries, and a template value it sets differently. The template ships no such file, and an upgrade keeps it as the app wrote it. An editor checks it against `infra-description-app.schema.json`, which its first line names as `description.yml` names its own.
 
 The engine merges it into `description.yml` before it checks the description:
 
@@ -156,14 +152,9 @@ To add a service:
 5. Ship a Docker image that answers the health path of the engine's [health contract](https://github.com/cellajs/cella-cli/blob/main/src/infra/lib/health-contract.ts) with its release. A worker of the backend's bundle reuses the backend's image: `reusesImageOf: backend`, with its `SERVICE` in `env`.
 6. Run its migrations, if any, in a one-shot `release` step at its machine's boot.
 
-To add a store:
+To add a database login:
 
-1. A new kind of store is engine code: a provisioner in the engine's [resources/stores/](https://github.com/cellajs/cella-cli/tree/main/src/infra/resources/stores) and a `kind` the file accepts.
-2. Add an entry under `stores` in `description.app.yml`.
-
-To add a login to a store:
-
-1. Add it under the store's `logins` in `description.app.yml`, keyed by its SQL role name. It states a `level`, the `variable` its connection string fills and the `services` that read that variable.
+1. Add it under `database.logins` in `description.app.yml`, keyed by its SQL role name. It states a `level`, the `variable` its connection string fills and the `services` that read that variable.
 2. In the app's migrations, take back the rights the level gives that the login must not hold. A level covers every table that exists when the apply sets it. Each release does the same for the template's runtime role.
 3. Apply. The apply makes the login, keeps its password and writes its connection string.
 
@@ -180,7 +171,7 @@ Each change deploys after you apply: both files are part of the applied descript
 
 | Path | What it holds |
 | --- | --- |
-| [description.yml](description.yml) | The [description](#the-description): services, runtime secrets, stores, managed keys, the database and the schedule |
+| [description.yml](description.yml) | The [description](#the-description): services, runtime secrets, the database, managed keys and the schedule |
 | `description.app.yml` | The app's own lines of the description, which the engine merges in. The template ships none |
 | [environments](environments) | What each environment deploys |
 | `Pulumi.yaml`, `Pulumi.<mode>.yaml` | The Pulumi project and each environment's stack file |
@@ -230,7 +221,7 @@ One name per concept across code and docs:
 | **Transloadit key** | The app's `<app>-transloadit` key, which only writes objects of the upload buckets. Kept in Transloadit's Template Credentials. |
 | **app bucket** | A private bucket the app declares under `buckets`, named `<slug>-<id>`. Each of its accesses has a key of its own. |
 | **bucket key** | The `<slug>-<mode>-bucket-<id>-<access>` key of one access to an app bucket, kept in the runtime folder. Its bucket's policy limits it to that bucket. |
-| **login** | A database user the engine makes: the template's three roles, and each one a store's `logins` declares for the app. |
+| **login** | A database user the engine makes: the template's three roles, and each one the app declares under `database.logins`. |
 | **privileged** | A resource only an apply on the operator key changes. |
 | **boot plan** | JSON cloud-init writes for the agent: role, services, links, agent ports. No key and no secret value. |
 | **manifest** | The `manifest` key of a machine's user data: its role, its release and the drain order. |

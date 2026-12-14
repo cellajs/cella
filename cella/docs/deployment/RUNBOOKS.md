@@ -207,7 +207,7 @@ scw rdb privilege set instance-id=<instance-id> region=<region> database-name=<d
 scw rdb privilege set instance-id=<instance-id> region=<region> database-name=<database> user-name=yjs_role permission=readonly
 ```
 
-Set the level of each app login again the same way, as its store's `logins` states it.
+Set the level of each app login again the same way, as `database.logins` states it.
 
 Run `pnpm migrate` right after, with the connection string [open the database](#open-the-database) prints as `DATABASE_ADMIN_URL`. It grants the runtime role and the relay's role their own privileges, as every release does. An app's migrations take back its logins' table rights in the same step. Until it runs, the app reads but writes nothing.
 
