@@ -18,7 +18,7 @@ export interface McpToolDescriptor {
 }
 
 /** The route's JSON body, or the type and detail of the error the route answered with. */
-export type McpToolOutcome = { ok: true; output: unknown } | { ok: false; type: string; detail: string };
+type McpToolOutcome = { ok: true; output: unknown } | { ok: false; type: string; detail: string };
 
 /** A route exposed to MCP clients: named and described by the route, run by the route's own handler. */
 export interface McpTool {

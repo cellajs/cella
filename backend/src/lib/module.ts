@@ -53,7 +53,7 @@ export interface BackendDaemon {
 }
 
 /** A handler app a module mounts. */
-export type BackendRouteApp = Hono<Env>;
+type BackendRouteApp = Hono<Env>;
 
 /** A handler app and its mount path; of two routes that match one request, the first registered answers. */
 export interface BackendRoute {

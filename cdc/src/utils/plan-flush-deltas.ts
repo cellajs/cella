@@ -17,7 +17,7 @@ export interface FlushDeltaPlan {
 }
 
 /** The stampable changes of one organization in one flush, which take consecutive values of its sequence. */
-export interface OrganizationSequenceGroup {
+interface OrganizationSequenceGroup {
   /** The organization whose sequence this group reserves from. */
   orgKey: string;
   /** Stampable changes in WAL order, one sequence value each; seq values are assigned after RETURNING. */

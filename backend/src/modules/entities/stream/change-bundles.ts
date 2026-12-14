@@ -20,7 +20,7 @@ export const changeBundleMs = Math.ceil((readBudget.duration * 1000) / (readBudg
 const maxHeldRows = 5000;
 
 /** One audience's held changes: the shared fields of its first event, each row once, and the end of its interval. */
-interface Bundle {
+interface ChangeBundle {
   event: StreamProductEvent;
   rows: Map<string, { action: ActivityAction; row: ActivityRow }>;
   timer: ReturnType<typeof setTimeout>;
@@ -29,7 +29,7 @@ interface Bundle {
 }
 
 /** Open intervals by audience; an interval stays open while its audience keeps changing. */
-const bundles = new Map<string, Bundle>();
+const bundles = new Map<string, ChangeBundle>();
 let heldRows = 0;
 let closing = false;
 
@@ -38,7 +38,7 @@ const audienceOf = (event: StreamProductEvent, row: object = event) =>
   `${event.organizationId}|${event.entityType}|${hierarchy.resolveHomeId(event.entityType, asRecord(row))}`;
 
 /** Held bundles that a change sent at once must not overtake: its audience's and each moved row's old audience's. */
-function bundlesBefore(event: StreamProductEvent): Bundle[] {
+function bundlesBefore(event: StreamProductEvent): ChangeBundle[] {
   const moved = event.rows.flatMap(({ movedFrom }) => (movedFrom ? [audienceOf(event, movedFrom)] : []));
   return [...new Set([audienceOf(event), ...moved])].flatMap((key) => bundles.get(key) ?? []);
 }
@@ -56,7 +56,7 @@ async function sendFrames(event: StreamProductEvent): Promise<void> {
  * Sends held rows per action in commit order, at most `maxStreamChangeRows` an event: every frame names its rows,
  * and a writer knows its change. Sends start in turn and each writes before it awaits, which keeps stream order.
  */
-function sendHeld(bundle: Bundle): Promise<void>[] {
+function sendHeld(bundle: ChangeBundle): Promise<void>[] {
   const held = [...bundle.rows.values()];
   bundle.rows = new Map();
   heldRows -= held.length;
@@ -71,7 +71,7 @@ function sendHeld(bundle: Bundle): Promise<void>[] {
 }
 
 /** Holds each row once: a later change replaces the earlier, except that an update of a created row stays a create. */
-function hold(bundle: Bundle, event: StreamProductEvent): void {
+function hold(bundle: ChangeBundle, event: StreamProductEvent): void {
   for (const row of event.rows) {
     const held = bundle.rows.get(row.rowData.id);
     if (!held) heldRows++;
@@ -80,11 +80,11 @@ function hold(bundle: Bundle, event: StreamProductEvent): void {
 }
 
 /** Whether an action's held rows fill a frame: sending them now keeps each tick under `maxPendingStreamBytes`. */
-const reachesRowBound = (bundle: Bundle) =>
+const reachesRowBound = (bundle: ChangeBundle) =>
   activityActions.some((action) => [...bundle.rows.values()].filter((entry) => entry.action === action).length >= maxStreamChangeRows);
 
 /** Sends the held rows and starts the next interval; an interval that held nothing returns one send to the burst. */
-function endInterval(key: string, bundle: Bundle): void {
+function endInterval(key: string, bundle: ChangeBundle): void {
   if (bundle.rows.size === 0 && ++bundle.sendsLeft === changeBurst) {
     bundles.delete(key);
     return;
@@ -114,7 +114,12 @@ export async function bundleChange(streamed: StreamProductEvent): Promise<void> 
   const key = audienceOf(event);
   const bundle = bundles.get(key);
   if (!bundle) {
-    const opened: Bundle = { event, rows: new Map(), sendsLeft: changeBurst - 1, timer: setTimeout(() => endInterval(key, opened), changeBundleMs) };
+    const opened: ChangeBundle = {
+      event,
+      rows: new Map(),
+      sendsLeft: changeBurst - 1,
+      timer: setTimeout(() => endInterval(key, opened), changeBundleMs),
+    };
     bundles.set(key, opened);
     await sendFrames(event);
     return;

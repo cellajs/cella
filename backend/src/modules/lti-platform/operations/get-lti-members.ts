@@ -17,7 +17,7 @@ interface LtiToolContext {
   var: OrgContext['var'] & Pick<Env['Variables'], 'ltiInstallation'>;
 }
 
-type LtiMember = z.infer<typeof ltiMembershipContainerSchema>['members'][number];
+type NrpsMember = z.infer<typeof ltiMembershipContainerSchema>['members'][number];
 
 /** How many reads of `limit` people one page makes at most, to fill a page a role filter thins. */
 const maxReads = 10;
@@ -48,7 +48,7 @@ export async function getLtiMembersOp(
 
   const { installation, client } = ltiInstallation;
   const wanted = role && lisRoleUri(role);
-  const members: LtiMember[] = [];
+  const members: NrpsMember[] = [];
   let cursor = after;
   let listed = false;
   for (let reads = 0; reads < maxReads && !listed && members.length < limit; reads++) {

@@ -8,7 +8,7 @@ import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { ltiInstallationsTable } from '#/modules/lti-platform/lti-installations-db';
 import type { LtiToolConfig, UpdateLtiInstallationInput } from '#/modules/lti-platform/lti-platform-schema';
-import { type LtiResourceLinkModel, ltiResourceLinksTable } from '#/modules/lti-platform/lti-resource-links-db';
+import { type InsertLtiResourceLinkModel, type LtiResourceLinkModel, ltiResourceLinksTable } from '#/modules/lti-platform/lti-resource-links-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
@@ -253,14 +253,14 @@ export async function findLtiMembers(ctx: DbContext, { organizationId, channelTy
     .limit(limit);
 }
 
-export async function insertLtiResourceLink(ctx: DbContext, { values }: { values: typeof ltiResourceLinksTable.$inferInsert }) {
+export async function insertLtiResourceLink(ctx: DbContext, { values }: { values: InsertLtiResourceLinkModel }) {
   const [inserted] = await ctx.var.db.insert(ltiResourceLinksTable).values(values).returning();
   return inserted;
 }
 
 export async function updateLtiResourceLink(
   ctx: DbContext,
-  { id, values, by }: { id: string; values: Partial<Pick<typeof ltiResourceLinksTable.$inferInsert, 'enabled' | 'audience'>>; by: ActorId },
+  { id, values, by }: { id: string; values: Partial<Pick<InsertLtiResourceLinkModel, 'enabled' | 'audience'>>; by: ActorId },
 ) {
   const rows = await ctx.var.db
     .update(ltiResourceLinksTable)

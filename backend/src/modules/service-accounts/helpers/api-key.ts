@@ -4,7 +4,7 @@ import { randomInt } from 'node:crypto';
 import { crc32 } from 'node:zlib';
 import { appConfig } from 'shared';
 import type { RequestContext } from '#/core/context';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import type { ApiKeyModel, InsertApiKeyModel } from '#/modules/service-accounts/api-keys-db';
 import { mayManageServiceAccount } from '#/modules/service-accounts/helpers/organization-role';
@@ -104,7 +104,7 @@ export interface KeyWithIssuer {
   apiKey: Pick<ApiKeyModel, 'revokedAt' | 'expiresAt' | 'createdBy'>;
   account: Pick<ServiceAccountModel, 'status' | 'bindings'>;
   organizations: OrganizationModel[];
-  issuerMemberships: MembershipBaseModel[];
+  issuerMemberships: MembershipBase[];
 }
 
 /**

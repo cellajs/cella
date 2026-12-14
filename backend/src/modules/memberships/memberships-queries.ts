@@ -314,7 +314,7 @@ export const deleteUnheldBroughtAlongMemberships = async (ctx: DbContext, { orga
 /** Updates a membership of the request's organization; null when none has the id or its role is not `checkedRole`. */
 export const updateMembership = async (
   ctx: OrgContext,
-  { id, values, checkedRole }: { id: string; values: Partial<typeof membershipsTable.$inferInsert>; checkedRole?: EntityRole },
+  { id, values, checkedRole }: { id: string; values: Partial<InsertMembershipModel>; checkedRole?: EntityRole },
 ) => {
   const rows = await writeTransaction(ctx, ({ var: { db, organizationId } }) =>
     db

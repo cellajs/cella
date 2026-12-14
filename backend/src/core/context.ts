@@ -9,7 +9,7 @@ import type { ServiceAccountId, UserId } from '#/db/utils/ids';
 import type { ProofType } from '#/modules/activities/activities-db';
 import type { AuthMethod, SessionFacts, StepUpMethod } from '#/modules/auth/core';
 import type { LtiInstallationRecord } from '#/modules/lti-platform/lti-platform-queries';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import type { RoleBinding } from '#/modules/service-accounts/service-accounts-schema';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
@@ -22,7 +22,7 @@ import type { UserModel } from '#/modules/user/user-db';
 export interface UserActor {
   kind: 'user';
   id: UserId;
-  bindings: MembershipBaseModel[];
+  bindings: MembershipBase[];
   scopes: readonly AccessScope[] | null;
   authMethod?: AuthMethod | null;
   connectionId?: string | null;
@@ -81,20 +81,20 @@ export interface GuardVariables {
   organization: OrganizationModel & {
     organizationFlags: OrganizationFlags;
     setupConfig: OrganizationSetupConfig;
-    membership: MembershipBaseModel | null;
+    membership: MembershipBase | null;
   };
   organizationId: string;
   /** The organization's archived channel ids (`orgGuard`), which refuse a write in them (`requireUnarchived`). */
   archivedChannelIds: ReadonlySet<string>;
   /** The membership rows `actor.bindings` holds, in the tenants serving this request; a service actor has none. */
-  memberships: (MembershipBaseModel & { createdAt: string; createdBy: string | null })[];
+  memberships: (MembershipBase & { createdAt: string; createdBy: string | null })[];
   session: SessionFacts;
   tenantId: string;
   tenant: TenantModel;
 }
 
 /** The variables each `provides` entry of a guard sets. */
-export interface GuardContextVariables {
+interface GuardContextVariables {
   actor: 'actor' | 'isSystemAdmin';
   public: never;
   session: 'user' | 'session' | 'memberships';

@@ -13,13 +13,13 @@ export async function lockTenantQuota(txCtx: DbContext, { tenantId, key }: { ten
 }
 
 /** An entity type a tenant quota counts: an organization takes none, since its tenant holds one. */
-type QuotaEntityType = ChannelTypeBelowOrganization | ProductEntityType;
+type QuotaInsertEntityType = ChannelTypeBelowOrganization | ProductEntityType;
 
 /**
  * Runs a create's `insert` under the tenant's quota lock: concurrent requests cannot pass the quota together.
  * @throws AppError 403 `restrict_by_app` when the inserted rows pass the quota; the throw rolls the insert back.
  */
-export async function insertWithinTenantQuota<T>(txCtx: ActorContext, entityType: QuotaEntityType, insert: () => Promise<T[]>): Promise<T[]> {
+export async function insertWithinTenantQuota<T>(txCtx: ActorContext, entityType: QuotaInsertEntityType, insert: () => Promise<T[]>): Promise<T[]> {
   const quota = txCtx.var.tenant.restrictions.quotas[entityType];
   if (quota === 'unlimited') return insert();
 

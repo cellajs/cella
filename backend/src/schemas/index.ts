@@ -47,7 +47,7 @@ export {
   validUrlSchema,
   validUuidSchema,
 } from '#/schemas/common-schemas';
-export { type ErrorCode, sharedErrorResponses } from '#/schemas/error-response-schemas';
+export { sharedErrorResponses } from '#/schemas/error-response-schemas';
 export { minimalBaseSchema } from '#/schemas/minimal-base';
 export {
   type CatchupOrganizationSummary,
@@ -59,7 +59,12 @@ export {
   streamCatchupBodySchema,
   streamCatchupResponseSchema,
 } from '#/schemas/stream-schemas';
-export { type BatchResponseEmpty, batchResponseSchema, listPageSchema, productListResponseSchema } from '#/schemas/success-response-schemas';
+/**
+ * An app's batch delete answers with it.
+ * @public
+ */
+export type { BatchResponseEmpty } from '#/schemas/success-response-schemas';
+export { batchResponseSchema, listPageSchema, productListResponseSchema } from '#/schemas/success-response-schemas';
 export {
   idsWithStxBodySchema,
   type StxBase,

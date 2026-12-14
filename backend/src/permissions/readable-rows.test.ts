@@ -16,7 +16,7 @@ import { channelReadGrantsOf, getAllDecisions } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppError } from '#/core/error';
 import { baseDb, getSeedDb } from '#/db/db';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { type OrganizationModel, organizationsTable } from '#/modules/organization/organization-db';
 import { adminDb, createTestOrganization } from '../../tests/helpers';
 import { clearSecurityTestData } from '../../tests/security/helpers';
@@ -116,7 +116,7 @@ describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, polici
         memberships: membershipIdsAt(level).map((id) => actorMembership(level, id, role, channelType === 'organization' ? id : 'org-1')),
       })),
     ),
-    { label: 'no membership', memberships: [] as MembershipBaseModel[] },
+    { label: 'no membership', memberships: [] as MembershipBase[] },
   ];
 
   it.each(cases)('$label', async ({ memberships }) => {

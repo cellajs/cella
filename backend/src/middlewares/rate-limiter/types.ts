@@ -24,7 +24,7 @@ export interface BucketLimits {
 export type LimiterStore = RateLimiterDrizzle | RateLimiterMemory;
 
 /** A bucket a limiter counts in. */
-export interface Bucket {
+interface Bucket {
   store: LimiterStore;
   limits: BucketLimits;
 }
@@ -43,7 +43,7 @@ interface LimiterStatusLists {
   failStatusCodes?: number[];
 }
 
-export type RateLimitOptions = Partial<BucketLimits> & LimiterStatusLists;
+type OutcomeLimits = Partial<BucketLimits> & LimiterStatusLists;
 
 /** A limiter in the API docs: `duration` and `blockDuration` in seconds; a tenant budget shows its ceiling. */
 export type RateLimitPolicy = GenRateLimitPolicy;
@@ -81,7 +81,7 @@ export interface BudgetOpts extends LimiterBaseOpts {
 
 /** The options of a mode that counts by the handler's answer: `success`, `fail` and `failseries`. */
 export interface OutcomeOpts extends LimiterBaseOpts {
-  limits?: RateLimitOptions;
+  limits?: OutcomeLimits;
   /** Recorded for each counted failure; a refused attempt records none, keeping a key's rows within the budget. */
   failureEvent?: SecurityEventType;
 }

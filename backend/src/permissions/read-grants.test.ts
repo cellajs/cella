@@ -33,7 +33,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
 import { canReceiveProductEvent } from '#/modules/entities/helpers/send-to-stream';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
 import { grantsWhere, listedWhere, ownDraftsAmongWhere } from './read-grants';
 import { actorMembership } from './tests/actor-membership';
@@ -138,11 +138,11 @@ const randomPolicies = (random: () => number): PolicyMatrix =>
 
 interface Scenario {
   policies: PolicyMatrix;
-  memberships: MembershipBaseModel[];
+  memberships: MembershipBase[];
   userId: string | undefined;
 }
 
-const membership = (channelType: ChannelEntityType, channelId: string, role: EntityRole): MembershipBaseModel =>
+const membership = (channelType: ChannelEntityType, channelId: string, role: EntityRole): MembershipBase =>
   mockMembershipBase(`mem-${channelType}-${channelId}-${role}`, {
     channelType,
     channelId,
@@ -161,7 +161,7 @@ const randomScenario = (random: () => number): Scenario => {
     };
   }
 
-  const memberships: MembershipBaseModel[] = [];
+  const memberships: MembershipBase[] = [];
   if (random() < 0.4) memberships.push(membership(root, rootId, pick(random, hierarchy.getRoles(root))));
   if (homeType) {
     for (const subId of homeInstances) {
@@ -309,7 +309,7 @@ const deepMembership = (channelType: DeepChannelType, channelId: string, role: s
 
 interface DeepScenario {
   policies: PolicyMatrix;
-  memberships: MembershipBaseModel[];
+  memberships: MembershipBase[];
   userId: string | undefined;
   /** `item` by default; `user` reads the rows as membership rows, whose people a role sees. */
   entityType?: 'item' | 'user';
@@ -317,7 +317,7 @@ interface DeepScenario {
 
 /** The `Access` union gives an anonymous scenario no memberships. */
 const randomDeepScenario = (random: () => number, entityType: 'item' | 'user' = 'item'): DeepScenario => {
-  const memberships: MembershipBaseModel[] = [];
+  const memberships: MembershipBase[] = [];
   if (random() < 0.5) memberships.push(deepMembership('organization', rootId, pick(random, deepChannelRoles.organization)));
   if (random() < 0.5) memberships.push(deepMembership('course', 'c1', pick(random, deepChannelRoles.course)));
   if (random() < 0.3) memberships.push(deepMembership('course', 'c2', pick(random, deepChannelRoles.course)));
@@ -478,8 +478,8 @@ describe('elevated-role parity: home-scoped grants agree between engine and SQL'
 const realMembership = (channelType: ChannelEntityType, channelId: string, role: string, organizationId: string) =>
   actorMembership(channelType, channelId, role, organizationId);
 
-const randomRealScenario = (random: () => number): { memberships: MembershipBaseModel[]; userId: string } => {
-  const memberships: MembershipBaseModel[] = [];
+const randomRealScenario = (random: () => number): { memberships: MembershipBase[]; userId: string } => {
+  const memberships: MembershipBase[] = [];
   if (random() < 0.5) memberships.push(realMembership(root, rootId, pick(random, hierarchy.getRoles(root)), rootId));
   // A grant in a DIFFERENT org must contribute nothing to this org's collection
   if (random() < 0.3) memberships.push(realMembership(root, 'org-other', pick(random, hierarchy.getRoles(root)), 'org-other'));
@@ -526,7 +526,7 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
         .map((m) => `${m.channelType}:${m.channelId}:${m.role}`)
         .join(', ')}; user: ${userId})`;
 
-      const access: Access<MembershipBaseModel> = { actorId: userId, bindings: memberships, scopes: null };
+      const access: Access<MembershipBase> = { actorId: userId, bindings: memberships, scopes: null };
 
       const where = engineRowsWhere(readGrants(access, 'attachment', rootId), userId);
       const fromSql = new Set((await seedDb.select({ id: parityTable.id }).from(parityTable).where(where)).map((r) => r.id));

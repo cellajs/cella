@@ -15,7 +15,7 @@ type SubjectOf<E extends MutationEventType> = E extends `${infer T extends Track
 type MutationContext<E extends MutationEventType> = E extends 'organization.created' ? OrgContext : ActorContext;
 
 /** A row of `T` as a handler gets it: without its table's secret columns. */
-export type HandedRow<T extends TrackedType> = T extends TrackedType ? Omit<TrackedModel<T>, SecretColumnsIn<TrackedTable<T>>> : never;
+type HandedRow<T extends TrackedType> = T extends TrackedType ? Omit<TrackedModel<T>, SecretColumnsIn<TrackedTable<T>>> : never;
 
 /**
  * An event's batched rows: `before` and `after` index-aligned for updates, `before` alone for deletes.

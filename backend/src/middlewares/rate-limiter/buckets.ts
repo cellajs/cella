@@ -13,7 +13,7 @@ import { hashRateLimitIdentifier } from '#/utils/hash-pii';
 import { toRateLimitIp } from '#/utils/ip-subnet';
 import { ambientRequest, log } from '#/utils/logger';
 
-interface RateLimiterOptions {
+interface LimiterStoreOpts {
   keyPrefix: string;
   points: number;
   duration: number;
@@ -27,7 +27,7 @@ const limiterRegistry = new Map<string, LimiterStore>();
 const insurances = new WeakMap<RateLimiterDrizzle, RateLimiterMemory>();
 
 /** The database store for a key prefix, created once; an in-memory insurance limiter covers database outages. */
-export const getRateLimiterInstance = (options: RateLimiterOptions): LimiterStore => {
+export const getRateLimiterInstance = (options: LimiterStoreOpts): LimiterStore => {
   const existing = limiterRegistry.get(options.keyPrefix);
   if (existing) return existing;
 
@@ -105,7 +105,7 @@ const takeAttempt = async (
 };
 
 /** How this process's limiters count in their database store. */
-export interface LimiterDatabaseGate {
+interface LimiterDatabaseGate {
   /** Whether to count in process memory without asking the database. */
   away: () => boolean;
   /** Runs one count in the database; a throw counts the attempt in process memory. */

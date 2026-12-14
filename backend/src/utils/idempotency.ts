@@ -10,7 +10,7 @@ import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { partitionByPermission } from '#/permissions/split-by-permission';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 
-interface ProductTable extends PgTable {
+interface ReplayTable extends PgTable {
   id: PgColumn;
   createdBy: PgColumn;
   deletedAt: PgColumn;
@@ -24,7 +24,7 @@ interface ProductTable extends PgTable {
  * So does the id of a row deleted since, whose insert then writes nothing.
  * @returns The rows found, empty for a new create; a create inserts only the items not among them.
  */
-export async function findReplayedRows<T extends ProductTable>(ctx: ActorContext, table: T, ids: string[]): Promise<InferSelectModel<T>[]> {
+export async function findReplayedRows<T extends ReplayTable>(ctx: ActorContext, table: T, ids: string[]): Promise<InferSelectModel<T>[]> {
   return tenantRead(ctx, (readCtx) =>
     readCtx.var.db
       .select()
@@ -34,14 +34,14 @@ export async function findReplayedRows<T extends ProductTable>(ctx: ActorContext
 }
 
 /** A create's items, split by `splitReplayedItems`. */
-interface ReplaySplit<T extends ProductTable, I extends { id: string }> {
+interface ReplaySplit<T extends ReplayTable, I extends { id: string }> {
   replayed: InferSelectModel<T>[];
   /** Empty when every item is a replay: the create then inserts nothing. */
   fresh: I[];
 }
 
 /** Splits a create's items into the rows an earlier attempt of this create wrote and the items still to insert. */
-export async function splitReplayedItems<T extends ProductTable, I extends { id: string }>(
+export async function splitReplayedItems<T extends ReplayTable, I extends { id: string }>(
   ctx: ActorContext,
   table: T,
   items: I[],
@@ -60,7 +60,7 @@ export async function splitReplayedItems<T extends ProductTable, I extends { id:
  * A fresh item the insert skipped that a concurrent attempt of this create committed is a replay; any other is refused.
  * @returns `created` is true when this request inserted a row.
  */
-export async function answerCreate<T extends ProductTable, I extends { id: string }>(
+export async function answerCreate<T extends ReplayTable, I extends { id: string }>(
   ctx: ActorContext,
   table: T,
   { replayed, fresh }: ReplaySplit<T, I>,
@@ -86,7 +86,7 @@ export async function answerCreate<T extends ProductTable, I extends { id: strin
  * Both reads run with `includeDeleted`, the setting of that transaction.
  * @throws AppError 403 when the caller may delete none of the ids and no earlier attempt deleted any.
  */
-export async function splitDeleteByPermission<T extends ProductTable & { deletedBy: PgColumn; stx: PgColumn }>(
+export async function splitDeleteByPermission<T extends ReplayTable & { deletedBy: PgColumn; stx: PgColumn }>(
   ctx: ActorContext,
   table: T,
   entityType: ProductEntityType,

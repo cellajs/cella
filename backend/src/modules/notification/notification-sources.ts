@@ -12,7 +12,7 @@ import { getProductModule } from '#/lib/module';
 import type { NotificationKind } from '#/modules/notification/notification-kinds';
 import { getEntityTable } from '#/tables';
 
-type ProductTable = AnyPgTable & Record<keyof Pick<ReturnType<typeof productColumns>, 'id' | 'name' | 'description' | 'deletedAt'>, PgColumn>;
+type SubjectTable = AnyPgTable & Record<keyof Pick<ReturnType<typeof productColumns>, 'id' | 'name' | 'description' | 'deletedAt'>, PgColumn>;
 
 /** A notification's subject row; modules return their own rows widened to this. */
 export interface NotificationSubjectRow {
@@ -63,7 +63,7 @@ export function getNotificationSource(entityType: ProductEntityType): Notificati
 
 /** Live, published rows for the ids, with served columns only and the description only when `body` is set. */
 export async function findSubjectRows(source: NotificationSource, tx: DbOrTx, ids: string[], { body = false } = {}) {
-  const table: ProductTable = getEntityTable(source.entityType);
+  const table: SubjectTable = getEntityTable(source.entityType);
   const { description, ...columns } = servedColumns(table);
   const rows = await tx
     .select(body ? { ...columns, description } : columns)
@@ -75,7 +75,7 @@ export async function findSubjectRows(source: NotificationSource, tx: DbOrTx, id
 
 async function loadContextNames(source: NotificationSource, tx: DbOrTx, ids: string[]) {
   if (source.declaration.loadContextNames) return source.declaration.loadContextNames(tx, ids);
-  const table: ProductTable = getEntityTable(source.entityType);
+  const table: SubjectTable = getEntityTable(source.entityType);
   const rows = await tx.select({ id: table.id, name: table.name }).from(table).where(liveRowsWhere(table, ids));
   return new Map(rows.map((row) => [String(row.id), String(row.name ?? '')]));
 }
@@ -114,6 +114,6 @@ export function groupByTenantAndType(refs: SubjectRef[]) {
   return [...groups.values()].map((group) => ({ ...group, ids: [...group.ids] }));
 }
 
-function liveRowsWhere(table: ProductTable, ids: string[]): SQL | undefined {
+function liveRowsWhere(table: SubjectTable, ids: string[]): SQL | undefined {
   return and(inArray(table.id, ids), isNull(table.deletedAt), publishedWhere(table));
 }

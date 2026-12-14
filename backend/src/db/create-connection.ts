@@ -40,7 +40,7 @@ export interface SessionTimeouts {
   idleInTransactionMs?: number;
 }
 
-interface CreatePgConnectionOptions {
+interface CreatePgConnectionOpts {
   max: number;
   /** PEM CA for verified TLS; omit for plain connections (dev/test). */
   sslCa?: string;
@@ -73,7 +73,7 @@ const queryLoggers = new WeakMap<DB, Logger>();
  */
 export const createPgConnection = (
   url: string,
-  { max, sslCa, debug = false, sessionTimeouts, clientDeadlineMs, name = 'database' }: CreatePgConnectionOptions,
+  { max, sslCa, debug = false, sessionTimeouts, clientDeadlineMs, name = 'database' }: CreatePgConnectionOpts,
 ): DB => {
   const logger = debug && appConfig.mode === 'development' ? new DefaultLogger() : undefined;
   const db = pgDrizzle({

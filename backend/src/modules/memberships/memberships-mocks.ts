@@ -8,7 +8,7 @@ import type { InsertMembershipModel, MembershipModel } from '#/modules/membershi
 import { mockActorRef, mockUserBase } from '#/schemas/entity-base-mocks';
 
 /** Declared here: an import from memberships-schema would be circular. */
-type MembershipBase = Omit<MembershipModel, 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy'>;
+type MembershipRowBase = Omit<MembershipModel, 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy'>;
 
 const membershipOrderMap: Map<string, number> = new Map();
 
@@ -59,7 +59,7 @@ const randomRole = (channelType: ChannelEntityType) => {
   return faker.helpers.arrayElement(drawn.length ? drawn : roles);
 };
 
-const generateMembershipBase = (options: MockMembershipBaseOptions = {}): MembershipBase => {
+const generateMembershipBase = (options: MockMembershipBaseOptions = {}): MembershipRowBase => {
   const channelType = options.channelType ?? 'organization';
   const channelId = options.channelId ?? mockUuid();
   return {
@@ -74,7 +74,7 @@ const generateMembershipBase = (options: MockMembershipBaseOptions = {}): Member
     muted: false,
     hidden: false,
     broughtAlong: false,
-  } as MembershipBase;
+  } as MembershipRowBase;
 };
 
 /** A membership row whose ancestor ids come from the channel row, never invented: foreign keys hold. */
@@ -98,11 +98,11 @@ export const mockChannelMembership = (
   }) as InsertMembershipModel;
 
 /** Deterministic membership-base fragment. */
-export const mockMembershipBase = (key = 'membership-base:default', options: MockMembershipBaseOptions = {}): MembershipBase =>
+export const mockMembershipBase = (key = 'membership-base:default', options: MockMembershipBaseOptions = {}): MembershipRowBase =>
   withFakerSeed(key, () => generateMembershipBase(options));
 
 /** The membership a channel's response mock includes: its type, tenant and ancestor ids are the mocked row's own. */
-export const mockMembershipOf = (key: string, channel: ChannelRef & { entityType: ChannelEntityType }): MembershipBase => {
+export const mockMembershipOf = (key: string, channel: ChannelRef & { entityType: ChannelEntityType }): MembershipRowBase => {
   const { entityType: channelType, id: channelId, tenantId } = channel;
   const channelIds: ChannelIdOverrides = {};
   for (const ancestor of hierarchy.getOrderedAncestors(channelType)) {

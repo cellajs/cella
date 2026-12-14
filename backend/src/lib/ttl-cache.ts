@@ -3,7 +3,7 @@
 import { TTLCache as BaseTTLCache } from '@isaacs/ttlcache';
 import { coalesce } from '#/utils/request-coalescing';
 
-interface TTLCacheOptions {
+interface TTLCacheOpts {
   /** Maximum number of entries */
   maxSize: number;
   defaultTtl: number;
@@ -20,7 +20,7 @@ export class TTLCache<T> {
   /** Counts invalidations: a read that started under an earlier count stores nothing. */
   private generation = 0;
 
-  constructor(options: TTLCacheOptions) {
+  constructor(options: TTLCacheOpts) {
     this.defaultTtl = options.defaultTtl;
     this.cache = new BaseTTLCache<string, T>({ max: options.maxSize, ttl: options.defaultTtl });
   }

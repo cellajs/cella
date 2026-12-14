@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { sendMoveOuts } from '#/modules/entities/helpers/send-to-stream';
 import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import type { StreamChange } from '#/schemas';
 import { memberRole } from '../../../../tests/fixtures';
 import { streamSubscriberManager } from './subscriber-manager';
@@ -18,7 +18,7 @@ import type { StreamProductEvent } from './types';
 /** The tests use drafts: the draft veto makes a row unreadable under any app's permission config. */
 const org = 'org-moveout-a';
 
-const membership = (organizationId: string, role: EntityRole, userId: string): MembershipBaseModel =>
+const membership = (organizationId: string, role: EntityRole, userId: string): MembershipBase =>
   ({
     id: `mem-organization-${organizationId}-${role}-${userId}`,
     userId,
@@ -26,9 +26,9 @@ const membership = (organizationId: string, role: EntityRole, userId: string): M
     channelId: organizationId,
     organizationId,
     role,
-  }) as unknown as MembershipBaseModel;
+  }) as unknown as MembershipBase;
 
-const fakeSubscriber = (memberships: MembershipBaseModel[], userId: string) => {
+const fakeSubscriber = (memberships: MembershipBase[], userId: string) => {
   const received: StreamChange[] = [];
   const stream = {
     writeSSE: async ({ data }: { data: string }) => {

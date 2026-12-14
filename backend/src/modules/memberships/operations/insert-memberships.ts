@@ -11,7 +11,7 @@ import {
   menuParentOf,
   organizationMembershipBroughtAlong,
 } from '#/modules/memberships/helpers/membership-helpers';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import type { InsertMembershipModel, MembershipModel } from '#/modules/memberships/memberships-db';
 import {
   findMaxDisplayOrders,
@@ -23,7 +23,7 @@ import { capFederationRole } from '#/permissions/federation-roles';
 import { log } from '#/utils/logger';
 
 /** Membership columns a caller may set: none that identifies the membership or places it in the hierarchy. */
-export type MembershipModuleColumns = Partial<
+type MembershipModuleColumns = Partial<
   Omit<InsertMembershipModel, 'id' | 'tenantId' | 'channelType' | 'channelId' | 'userId' | 'role' | EntityIdColumnKey<EntityType>>
 >;
 
@@ -63,7 +63,7 @@ const requireMenuParentMembership = (
 export const insertMemberships = async <T extends MembershipChannel>(
   ctx: DbContext,
   { items }: { items: MembershipToInsert<T>[] },
-): Promise<MembershipBaseModel[]> => {
+): Promise<MembershipBase[]> => {
   if (!items.length) return [];
 
   for (const [organizationId, inOrganization] of Map.groupBy(items, ({ entity }) => channelIdColumnsOf(entity).organizationId)) {

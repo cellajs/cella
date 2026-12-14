@@ -2,7 +2,7 @@
 
 import type { DefinePlugin } from '@hey-api/openapi-ts';
 
-export interface Config {
+interface Config {
   name: 'tsdoc';
 }
 

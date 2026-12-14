@@ -7,7 +7,7 @@ import { type WithActorRefs, withActorRef } from '#/modules/actors/actor-refs';
 import { readChannelCounts } from '#/modules/entities/entities-queries';
 import type { ReadableChannelCounts } from '#/modules/entities/helpers/channel-counts';
 import { getInheritedToolsConfigs } from '#/modules/entities/inherited-tools-config';
-import { isMembershipRow, type MembershipBaseModel, toMembershipBase } from '#/modules/memberships/helpers/select';
+import { isMembershipRow, type MembershipBase, toMembershipBase } from '#/modules/memberships/helpers/select';
 import type { ChannelRow } from '#/permissions/read-grants';
 
 type ResponseRow = ChannelRow & { createdBy: string | null; updatedBy: string | null; toolsConfig?: ToolsConfig };
@@ -18,7 +18,7 @@ interface ResponseInclude {
 }
 
 export interface ResponseIncluded {
-  membership?: MembershipBaseModel;
+  membership?: MembershipBase;
   counts?: ReadableChannelCounts;
 }
 

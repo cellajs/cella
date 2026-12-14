@@ -2,13 +2,13 @@
 
 import type { SSEStreamingApi } from 'hono/streaming';
 import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 
 /** A signed-in user's subscriber on `topicOrg`'s topic. */
 export const streamSubscriber = (
   userId: string,
   stream: SSEStreamingApi,
-  memberships: MembershipBaseModel[],
+  memberships: MembershipBase[],
   topicOrg: string,
   organizationIds = [topicOrg],
 ): StreamSubscriber => ({

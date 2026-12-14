@@ -5,7 +5,7 @@ import type { ProductEntityType } from 'shared';
 import { productTables } from '#/db/product-tables.app';
 
 /** Who stamps an edit and when the edit was made: a replayed edit keeps its intent time. */
-export interface EditStamp {
+interface EditStamp {
   sourceId: string;
   intentMs: number;
   /** HLC counter within `intentMs`; 0 when unset. */

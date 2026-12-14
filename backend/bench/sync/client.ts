@@ -23,7 +23,7 @@ export const syncHistograms = ['sync.fetch_ms', 'sync.reaction_delay_ms'] as con
 type SyncMetrics = Pick<Vu<(typeof syncCounters)[number], (typeof syncHistograms)[number]>, 'counter' | 'histogram'>;
 
 /** When an announced range is read: at once, in the frontend's spread slot (without its 2 s minimum), or never. */
-export type FetchMode = 'immediate' | 'spread' | 'off';
+type FetchMode = 'immediate' | 'spread' | 'off';
 
 type Row = Record<string, unknown> & { id: string; seq?: number | null; deletedAt?: string | null };
 

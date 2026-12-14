@@ -54,7 +54,7 @@
     "story": "pnpm --filter frontend storybook",
     "studio": "pnpm --filter backend dev:studio",
     "deps:bundle:analyze": "cross-env ANALYZE=true pnpm --filter frontend build",
-    "unused": "knip --dependencies --include files,exports,nsExports"
+    "unused": "knip --dependencies --include files,exports,nsExports,types"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

@@ -31,7 +31,7 @@ import { cn } from '~/utils/cn';
 import { isTouchInteraction } from '~/utils/input-modality';
 import { resolveSearchInput } from '~/utils/recent-searches';
 
-type SearchSelection = DocsSearchResult | HistoryEntry;
+type SelectedResult = DocsSearchResult | HistoryEntry;
 
 export const docsSearchDialogId = 'docs-search';
 
@@ -89,7 +89,7 @@ export function DocsSearch() {
     sheeter.getState().remove(docsSidebarSheetId);
   };
 
-  const handleSelect = (selection: SearchSelection) => {
+  const handleSelect = (selection: SelectedResult) => {
     // History entries re-run their query without navigating.
     if ('kind' in selection) {
       setSearchValue(selection.value);
@@ -110,7 +110,7 @@ export function DocsSearch() {
   const placeholder = activeChipLabel ? t('c:placeholder.search_resource', { resource: activeChipLabel }) : t('c:placeholder.search_docs');
 
   return (
-    <Combobox<SearchSelection>
+    <Combobox<SelectedResult>
       inline
       open
       openOnInputClick={false}

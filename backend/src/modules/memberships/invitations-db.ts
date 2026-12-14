@@ -63,3 +63,4 @@ export const invitationsTable = snakeCase.table(
 );
 
 export type InvitationModel = typeof invitationsTable.$inferSelect;
+export type InsertInvitationModel = typeof invitationsTable.$inferInsert;

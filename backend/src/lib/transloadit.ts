@@ -79,7 +79,7 @@ export const signedUploadParams = (templateId: UploadTemplateId, sub: string, ma
 };
 
 /** One file a bundle volume's packer fetches: a signed link, and the path the file takes inside the zip. */
-export interface BundleImport {
+interface BundleImport {
   url: string;
   path: string;
 }

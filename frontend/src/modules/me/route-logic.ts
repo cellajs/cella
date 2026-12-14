@@ -10,7 +10,7 @@ import { queryClient } from '~/query/query-client';
 import { getErrorInfo } from '~/utils/get-error-info';
 
 /** Toasts the `error` a backend connect redirect appends, then strips it from the URL. */
-export function accountBeforeLoad(search: z.output<typeof accountRouteSearchParamsSchema>): void {
+export function accountBeforeLoad(search: z.infer<typeof accountRouteSearchParamsSchema>): void {
   if (!search.error) return;
   const { title, message } = getErrorInfo({ errorFromQuery: search.error });
   toaster[toastTypeBySeverity[search.severity ?? 'warn']](title, { description: message || undefined });

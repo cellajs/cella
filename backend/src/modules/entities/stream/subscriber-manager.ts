@@ -3,7 +3,7 @@
 import { backgroundTierMs } from 'shared/sync/sync-pace';
 import { dbPoolPressure } from '#/db/db';
 import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 
 /** The topic of a user's own stream events: its membership changes and the end of its sessions. */
 export const userTopic = (userId: string) => `user:${userId}`;
@@ -65,7 +65,7 @@ export const streamSubscriberManager = new StreamSubscriberManager();
  * Updates the memberships that decide every read on a user's open streams in this process.
  * A write may apply it after its commit: the CDC delivery that follows applies it again and changes nothing.
  */
-export function updateStreamMemberships(userId: string, removedIds: string[], added: MembershipBaseModel[] = []): void {
+export function updateStreamMemberships(userId: string, removedIds: string[], added: MembershipBase[] = []): void {
   const replaced = new Set([...removedIds, ...added.map(({ id }) => id)]);
   for (const subscriber of streamSubscriberManager.getByTopic(userTopic(userId))) {
     subscriber.memberships = [...subscriber.memberships.filter(({ id }) => !replaced.has(id)), ...added];

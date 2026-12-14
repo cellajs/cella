@@ -10,16 +10,16 @@ import type { AttachmentPlacement } from '~/modules/attachment/types';
 import type { UploadResults } from '~/modules/common/uploader/types';
 import { createOptimisticRow } from '~/query/writes/create-optimistic';
 
-type UploadedFile = UploadResults<'attachment'>[':original'][number];
+type UploadedOriginal = UploadResults<'attachment'>[':original'][number];
 
-const uploadIdOf = (originalId: UploadedFile['original_id']) => (Array.isArray(originalId) ? originalId[0] : originalId);
+const uploadIdOf = (originalId: UploadedOriginal['original_id']) => (Array.isArray(originalId) ? originalId[0] : originalId);
 
 const variantSteps = uploadTemplates.attachment.use.filter((step) => step !== ':original');
 
 /** Keys of one uploaded original and of the converted, preview and thumbnail variants made from it. */
 export const uploadedFileKeys = (
   result: Partial<UploadResults<'attachment'>>,
-  original: UploadedFile,
+  original: UploadedOriginal,
 ): { keys: Attachment['keys']; convertedContentType: string | null } => {
   const keys: Attachment['keys'] = { original: original.url ?? '' };
   let convertedContentType: string | null = null;

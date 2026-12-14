@@ -8,7 +8,7 @@ import { type ActivityEvent, type ActivityRow, activityBus } from '#/lib/activit
 import { cdcSocket } from '#/lib/cdc-socket';
 import { defineBackendModule } from '#/lib/module';
 import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { memberRole } from '../../../tests/fixtures';
 import { changeBundleMs, changeBurst, closeChangeBundles, sendHeldChanges } from './stream/change-bundles';
 import { streamSubscriberManager } from './stream/subscriber-manager';
@@ -26,8 +26,8 @@ defineBackendModule({
   signals: [{ type: 'membership.changed', audiences: ['user', 'readers'] }],
 });
 
-const membership = (role: EntityRole, userId: string): MembershipBaseModel =>
-  ({ id: `mem-${org}-${userId}`, userId, channelType: 'organization', channelId: org, organizationId: org, role }) as unknown as MembershipBaseModel;
+const membership = (role: EntityRole, userId: string): MembershipBase =>
+  ({ id: `mem-${org}-${userId}`, userId, channelType: 'organization', channelId: org, organizationId: org, role }) as unknown as MembershipBase;
 
 const fakeSubscriber = (userId: string) => {
   const sent: { event?: string; data: string }[] = [];

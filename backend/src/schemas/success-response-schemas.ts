@@ -44,5 +44,8 @@ export const batchResponseSchema = <T extends z.ZodType>(itemSchema?: T) =>
     refusalReasons: z.record(z.string(), z.array(z.string())).optional().describe('Map of reason code to refused ids'),
   });
 
-/** The result of a batch operation that returns no rows: the refused ids, optionally by reason. */
+/**
+ * The result of a batch operation that returns no rows: the refused ids, optionally by reason.
+ * @public
+ */
 export type BatchResponseEmpty = z.infer<ReturnType<typeof batchResponseSchema<z.ZodNever>>>;

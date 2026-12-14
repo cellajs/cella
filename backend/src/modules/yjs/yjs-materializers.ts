@@ -6,7 +6,7 @@ import { getProductModule } from '#/lib/module';
 import type { StxBase } from '#/schemas';
 
 /** The organization context of the editor credited with the write, built like the guards build a request's. */
-export interface YjsMaterializerContext {
+interface YjsMaterializerContext {
   var: OrgContext['var'] & Pick<Env['Variables'], 'user'>;
 }
 

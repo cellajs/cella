@@ -8,7 +8,7 @@ import type { UserId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
-import { type InvitationModel, type InvitationStatus, invitationsTable } from '#/modules/memberships/invitations-db';
+import { type InsertInvitationModel, type InvitationModel, type InvitationStatus, invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import type { invitationListQuerySchema } from '#/modules/memberships/memberships-schema';
 import { organizationsTable } from '#/modules/organization/organization-db';
@@ -149,7 +149,7 @@ export const findOpenOrganizationInvitation = async (ctx: DbContext, { email, or
 };
 
 /** Inserts invitations and returns the ones inserted; a row whose address the channel invited already is skipped. */
-export const insertInvitations = async (ctx: DbContext, { invitations }: { invitations: (typeof invitationsTable.$inferInsert)[] }) => {
+export const insertInvitations = async (ctx: DbContext, { invitations }: { invitations: InsertInvitationModel[] }) => {
   if (!invitations.length) return [];
   return writeTransaction(ctx, (txCtx) =>
     txCtx.var.db

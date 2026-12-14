@@ -6,7 +6,7 @@ export function isCellEditableUtil<R, SR>(column: CalculatedColumn<R, SR>, row: 
   return column.renderEditCell != null && (typeof column.editable === 'function' ? column.editable(row) : column.editable) !== false;
 }
 
-interface GetNextSelectedCellPositionOpts<R, SR> {
+interface GetNextSelectedCellPositionOptions<R, SR> {
   moveNext: boolean;
   cellNavigationMode: CellNavigationMode;
   columns: readonly CalculatedColumn<R, SR>[];
@@ -37,7 +37,7 @@ export function getNextSelectedCellPosition<R, SR>({
   maxRowIdx,
   currentPosition: { idx: currentIdx },
   nextPosition,
-}: GetNextSelectedCellPositionOpts<R, SR>): Position {
+}: GetNextSelectedCellPositionOptions<R, SR>): Position {
   let { idx: nextIdx, rowIdx: nextRowIdx } = nextPosition;
   const columnsCount = columns.length;
 
@@ -72,7 +72,7 @@ export function getNextSelectedCellPosition<R, SR>({
   return { idx: nextIdx, rowIdx: nextRowIdx };
 }
 
-interface CanExitGridOpts {
+interface CanExitGridOptions {
   maxColIdx: number;
   minRowIdx: number;
   maxRowIdx: number;
@@ -80,7 +80,7 @@ interface CanExitGridOpts {
   shiftKey: boolean;
 }
 
-export function canExitGrid({ maxColIdx, minRowIdx, maxRowIdx, selectedPosition: { rowIdx, idx }, shiftKey }: CanExitGridOpts): boolean {
+export function canExitGrid({ maxColIdx, minRowIdx, maxRowIdx, selectedPosition: { rowIdx, idx }, shiftKey }: CanExitGridOptions): boolean {
   const atLastCellInRow = idx === maxColIdx;
   const atFirstCellInRow = idx === 0;
   const atLastRow = rowIdx === maxRowIdx;

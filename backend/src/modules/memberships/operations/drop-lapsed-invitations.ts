@@ -2,7 +2,7 @@
 
 import type { DbContext } from '#/core/context';
 import type { MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import type { InvitationModel } from '#/modules/memberships/invitations-db';
 import { deleteLapsedInvitations } from '#/modules/memberships/invitations-queries';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
@@ -19,7 +19,7 @@ export const invitationSenderId = (invitation: Pick<InvitationModel, 'createdBy'
   invitation.updatedAt === null ? invitation.createdBy : invitation.updatedBy;
 
 /** Invitations whose sender is gone or, judged by `bindings`, may no longer send them. */
-export const findLapsedInvitations = <T extends Judged>(items: T[], bindings: MembershipBaseModel[]): T[] =>
+export const findLapsedInvitations = <T extends Judged>(items: T[], bindings: MembershipBase[]): T[] =>
   items.filter(({ invitation, channel }) => {
     const senderId = invitationSenderId(invitation);
     if (!senderId) return true;

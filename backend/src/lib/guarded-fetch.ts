@@ -29,7 +29,7 @@ export interface ResolvedAddress {
 export type HostResolver = (hostname: string) => Promise<ResolvedAddress[]>;
 
 /** One request to a vetted address, handed to the transport once the host passed the checks. */
-export interface GuardedRequest {
+interface GuardedRequest {
   url: URL;
   /** The addresses to connect to, every one vetted, tried in turn until one connects: the host is never resolved again. */
   targets: ResolvedAddress[];

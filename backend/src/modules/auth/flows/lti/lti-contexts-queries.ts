@@ -18,7 +18,7 @@ import {
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import type { AccessContext } from '#/permissions/access';
-import { type ChannelTable, readableChannelsWhere } from '#/permissions/readable-rows';
+import { type ChannelEntityTable, readableChannelsWhere } from '#/permissions/readable-rows';
 import type { OrderDirection } from '#/schemas/common-schemas';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { type EntityModel, getEntityTable } from '#/tables';
@@ -228,7 +228,7 @@ export async function findOrganizationLtiContexts(
     appConfig.channelEntityTypes.map(async (channelType) => {
       const ids = mapped.flatMap((row) => (row.channelType === channelType ? [row.channelId] : []));
       if (!ids.length) return [];
-      const table: ChannelTable = getEntityTable(channelType);
+      const table: ChannelEntityTable = getEntityTable(channelType);
       const readable: EntityModel<typeof channelType>[] = await ctx.var.db
         .select(servedColumns(table))
         .from(table)

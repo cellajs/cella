@@ -5,7 +5,7 @@ import { rowToCheckFrom } from 'shared';
 import type { StreamSignalType } from 'shared/sync/stream-signal-types';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineBackendModule } from '#/lib/module';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
 import { memberRole } from '../../../../tests/fixtures';
 import { toReaders, toUser } from './audiences';
@@ -26,7 +26,7 @@ defineBackendModule({
   signals: [{ type: testSignalType, audiences: ['user', 'readers'] }],
 });
 
-const openStream = (userId: string, memberships: MembershipBaseModel[] = []) => {
+const openStream = (userId: string, memberships: MembershipBase[] = []) => {
   const frames: { event?: string; data: string }[] = [];
   const stream = {
     writeSSE: async (frame: { event?: string; data: string }) => {

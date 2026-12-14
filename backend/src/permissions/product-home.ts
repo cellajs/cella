@@ -94,7 +94,7 @@ export const refineHomeIds = (entityType: ProductEntityType) => (items: Record<s
 /** A row being created or moved, as its write holds it except for the ancestor columns below the organization. */
 export type RowWithHome = { id: string; organizationId: string; createdBy?: string | null } & Record<string, unknown>;
 
-interface ResolveRowHomeOptions extends HierarchyOverrides {
+interface ResolveRowHomeOpts extends HierarchyOverrides {
   /** For a bound row, its host row as the calling code loaded it: the create check decides through the host. */
   host?: RowToCheck | null;
   /** Looks the home up; by default a home the actor cannot read answers the same 404 as a missing one. */
@@ -122,7 +122,7 @@ export const resolveRowHome = async <T extends ProductEntityType>(
   entityType: T,
   input: Record<string, unknown>,
   row: RowWithHome,
-  { hierarchy = appHierarchy, host, readHome = resolveReadableHome }: ResolveRowHomeOptions = {},
+  { hierarchy = appHierarchy, host, readHome = resolveReadableHome }: ResolveRowHomeOpts = {},
 ): Promise<{ columns: ResolvedHome<T>; home: HomeChannel | null }> => {
   const issue = validateHomeIds(entityType, input, { hierarchy });
   if (issue) throw new AppError(400, issue.type, 'warn', { entityType, meta: { field: String(issue.path[0]) } });

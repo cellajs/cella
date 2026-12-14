@@ -7,7 +7,7 @@ import { coursesMatrixFixture, type MatrixFixture, matrixRow, projectsMatrixFixt
 import { configurePolicyMatrix, getAllDecisions, inRoleOrder, readGrantsOf } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { grantsWhere, listedWhere } from './read-grants';
 
 const seedDb = getSeedDb();
@@ -72,7 +72,7 @@ const pick = <T>(random: () => number, values: readonly T[]): T => {
 interface Scenario {
   policies: PolicyMatrix;
   visitorViews: VisitorViews;
-  access: Access<MembershipBaseModel>;
+  access: Access<MembershipBase>;
   label: string;
 }
 
@@ -109,8 +109,8 @@ const randomScenario = (random: () => number, { hierarchy, permissions }: Matrix
       channelId,
       organizationId,
       role: pick(random, hierarchy.getRoles(channelType)),
-    }) as unknown as MembershipBaseModel;
-  const memberships: MembershipBaseModel[] = [];
+    }) as unknown as MembershipBase;
+  const memberships: MembershipBase[] = [];
   if (random() < 0.5) memberships.push(membership('organization', rootId));
   if (random() < 0.2) memberships.push(membership('organization', 'org-other', 'org-other'));
   for (const level of hierarchy.channelTypes) {
@@ -119,7 +119,7 @@ const randomScenario = (random: () => number, { hierarchy, permissions }: Matrix
   }
 
   const anonymous = random() < 0.08;
-  const access: Access<MembershipBaseModel> = anonymous ? { visitor: true } : { actorId: pick(random, users), bindings: memberships, scopes: null };
+  const access: Access<MembershipBase> = anonymous ? { visitor: true } : { actorId: pick(random, users), bindings: memberships, scopes: null };
   const holds = memberships.map((m) => `${m.channelType}:${m.channelId}:${m.role}`).join(', ');
   return {
     policies,

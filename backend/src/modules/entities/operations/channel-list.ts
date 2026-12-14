@@ -8,7 +8,7 @@ import { type ChannelListFilters, hiddenChannelIds, ownChannelIds } from '#/modu
 import { readChannelCounts } from '#/modules/entities/entities-queries';
 import type { ReadableChannelCounts } from '#/modules/entities/helpers/channel-counts';
 import { getInheritedToolsConfigs } from '#/modules/entities/inherited-tools-config';
-import { type MembershipBaseModel, toMembershipBase } from '#/modules/memberships/helpers/select';
+import { type MembershipBase, toMembershipBase } from '#/modules/memberships/helpers/select';
 import { findMemberPreviewsByChannels, findOrganizationIdsWhereSeen } from '#/modules/memberships/memberships-queries';
 import { accessFrom } from '#/permissions/access';
 import type { ChannelRow } from '#/permissions/read-grants';
@@ -64,7 +64,7 @@ export const resolveChannelListFilters = async (
 };
 
 interface ListedIncluded {
-  membership?: MembershipBaseModel;
+  membership?: MembershipBase;
   counts?: ReadableChannelCounts;
   members?: UserMinimalBase[];
 }

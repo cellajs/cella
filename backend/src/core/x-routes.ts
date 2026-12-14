@@ -59,7 +59,7 @@ const requireDeclaredResponse = async (ctx: RequestContext, operationId: string)
   if (message) throw new AppError(500, 'server_error', 'error', { message });
 };
 
-type RouteOptions = Parameters<typeof createRoute>[0] & XRouteProps & { operationId: string };
+type RouteOpts = Parameters<typeof createRoute>[0] & XRouteProps & { operationId: string };
 
 /** A session is never narrowed: only the API key and the access token schemes carry a route's scope. */
 const scopedSchemes = new Set(['apiKey', 'oauth2']);
@@ -132,7 +132,7 @@ const namesVerb = (operationId: string, verb: string) => {
 };
 
 /** Refuses at load a route that breaks the API's resource conventions (aep.dev). */
-const validateRouteShape = (route: string, { method, path, operationId, request }: RouteOptions) => {
+const validateRouteShape = (route: string, { method, path, operationId, request }: RouteOpts) => {
   const refuse = (problem: string): never => {
     throw new Error(`[routes] ${route}: ${problem}`);
   };
@@ -194,7 +194,7 @@ const pickShared = <C extends ErrorCode>(codes: Iterable<C>): Pick<typeof shared
   Object.fromEntries([...codes].map((code) => [code, sharedErrorResponses[code]])) as Pick<typeof sharedErrorResponses, C>;
 
 /** The error statuses a route's chain answers with before its handler, each with what answers it. */
-const chainErrors = (config: RouteOptions, chain: XMiddlewareHandler[]): Map<ErrorCode, string> => {
+const chainErrors = (config: RouteOpts, chain: XMiddlewareHandler[]): Map<ErrorCode, string> => {
   const owners = new Map<ErrorCode, string>();
   const claim = (code: ErrorCode, owner: string) => {
     if (!owners.has(code)) owners.set(code, owner);
@@ -214,7 +214,7 @@ const chainErrors = (config: RouteOptions, chain: XMiddlewareHandler[]): Map<Err
  * The route's own `middleware` runs after the guards and the preconditions: it may read the actor.
  * @link https://github.com/honojs/middleware/tree/main/packages/zod-openapi#configure-middleware-for-each-endpoint
  */
-export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'path'> & { path: P }>(config: R): XRoute<R> => {
+export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'> & { path: P }>(config: R): XRoute<R> => {
   const route = `${config.operationId} (${config.method} ${config.path})`;
   validateRouteShape(route, config);
   const verb = /\/~([^/]+)$/.exec(config.path)?.[1];
@@ -358,18 +358,18 @@ export const jsonBody = <S extends z.ZodType>(schema: S, example?: z.input<S>): 
 };
 
 /** Route options before `createXRoutes` adds the module's `tags`; `operationId` defaults to the route's key. */
-interface DraftOptions extends Omit<RouteOptions, 'path' | 'operationId' | 'tags'> {
+interface DraftOpts extends Omit<RouteOpts, 'path' | 'operationId' | 'tags'> {
   operationId?: string;
 }
 
-interface Draft extends DraftOptions {
+interface Draft extends DraftOpts {
   path: string;
 }
 
 type XRoutes<T extends Record<string, Draft>> = { [K in keyof T]: XRoute<T[K] & { tags: string[] }> };
 
 /** One route of a `createXRoutes` module: keeps its literal types. */
-export const xRoute = <P extends string, R extends DraftOptions & { path: P }>(config: R) => config;
+export const xRoute = <P extends string, R extends DraftOpts & { path: P }>(config: R) => config;
 
 /** Gives every route the module's `tags`, and an `operationId` of its key unless the draft names one. */
 export const createXRoutes = <T extends Record<string, Draft>>(tags: string[], drafts: T): XRoutes<T> =>

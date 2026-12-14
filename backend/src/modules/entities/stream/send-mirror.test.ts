@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { sendChange } from '#/modules/entities/helpers/send-to-stream';
 import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
 import type { StreamChange } from '#/schemas';
 import { memberRole } from '../../../../tests/fixtures';
@@ -20,10 +20,10 @@ import type { StreamProductEvent } from './types';
 const orgA = 'org-dispatch-a';
 const orgB = 'org-dispatch-b';
 
-const membership = (organizationId: string, role: EntityRole, userId: string): MembershipBaseModel =>
+const membership = (organizationId: string, role: EntityRole, userId: string): MembershipBase =>
   mockMembershipBase(`mem-organization-${organizationId}-${role}-${userId}`, { channelId: organizationId, userId, role });
 
-const fakeSubscriber = (memberships: MembershipBaseModel[], userId: string, organizationIds: string[], topicOrg: string) => {
+const fakeSubscriber = (memberships: MembershipBase[], userId: string, organizationIds: string[], topicOrg: string) => {
   const received: StreamChange[] = [];
   const stream = {
     writeSSE: async ({ data }: { data: string }) => {

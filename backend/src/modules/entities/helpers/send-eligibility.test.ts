@@ -5,7 +5,7 @@ import { liveRowColumns } from 'shared/testing/unbound-columns';
 import { describe, expect, it, vi } from 'vitest';
 import { canReceiveProductEvent, readerFrames, type SubscriberAccess } from '#/modules/entities/helpers/send-to-stream';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { memberRole } from '../../../../tests/fixtures';
 
 // The template grants no `own` read: the mock adds an `own` read to reach the author re-check in `readerFrames`.
@@ -38,7 +38,7 @@ const nullAncestorScopes = Object.fromEntries(
     .map((channelType) => [appConfig.entityIdColumnKeys[channelType], null]),
 );
 
-const membership = (organizationId: string, role: EntityRole, userId: string, malformed = false): MembershipBaseModel =>
+const membership = (organizationId: string, role: EntityRole, userId: string, malformed = false): MembershipBase =>
   ({
     id: `mem-${organizationId}-${role}-${userId}`,
     userId,
@@ -46,7 +46,7 @@ const membership = (organizationId: string, role: EntityRole, userId: string, ma
     channelId: malformed ? '' : organizationId,
     organizationId,
     role,
-  }) as unknown as MembershipBaseModel;
+  }) as unknown as MembershipBase;
 
 const attachmentRow = (id: string, organizationId: string, extra: Record<string, unknown> = {}) => ({
   id,

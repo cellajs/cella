@@ -40,7 +40,7 @@ type SearchableEntityType = (typeof allSearchableEntityTypes)[number];
 // People only while a found person has a profile to open
 const searchableEntityTypes = allSearchableEntityTypes.filter((entityType) => entityType !== 'user' || hasUserProfiles());
 
-type SearchSelection = EnrichedChannel | UserBase | HistoryEntry;
+type SelectedResult = EnrichedChannel | UserBase | HistoryEntry;
 
 type SearchResult = EnrichedChannel | UserBase;
 
@@ -174,7 +174,7 @@ export function AppSearch() {
   };
 
   return (
-    <Combobox<SearchSelection>
+    <Combobox<SelectedResult>
       inline
       open
       openOnInputClick={false}

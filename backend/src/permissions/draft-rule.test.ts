@@ -4,7 +4,7 @@ import { hierarchy, type PolicyMatrix, policyMatrix, type RowToCheck } from 'sha
 import { configureDeepPolicies, deepDraftHierarchy, deepRow } from 'shared/testing/deep-fixture';
 import { getAllDecisions } from 'shared/testing/policies';
 import { describe, expect, it } from 'vitest';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { actorMembership } from './tests/actor-membership';
 
 // The engine's channel draft rule: a draft shows to members of the channel itself and to whoever may update it.
@@ -38,7 +38,7 @@ const project = (publishedAt: string | null): RowToCheck => {
   });
 };
 
-const reads = (memberships: MembershipBaseModel[], publishedAt: string | null = null, actor: { actorId?: string } = {}) =>
+const reads = (memberships: MembershipBase[], publishedAt: string | null = null, actor: { actorId?: string } = {}) =>
   getAllDecisions(policies, { bindings: memberships, actorId: 'actor', ...actor }, project(publishedAt), { hierarchy: deepDraftHierarchy }).can.read;
 
 describe('the channel draft rule', () => {
@@ -72,7 +72,7 @@ describe('the channel draft rule', () => {
 
   it.runIf(hierarchy.canDraft('organization'))('reads a draft organization for its own members alone', () => {
     const organization: RowToCheck = { entityType: 'organization', id: orgId, channelIds: {}, fields: { id: orgId, publishedAt: null } };
-    const readsOrganization = (memberships: MembershipBaseModel[]) =>
+    const readsOrganization = (memberships: MembershipBase[]) =>
       getAllDecisions(policyMatrix, { bindings: memberships, actorId: 'actor' }, organization).can.read;
     expect(readsOrganization([membership('organization', orgId, hierarchy.getDefaultRole('organization'))])).toBe(true);
     expect(readsOrganization([membership('organization', 'org-2', hierarchy.getMostPrivilegedRole('organization'))])).toBe(false);

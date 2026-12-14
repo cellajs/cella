@@ -6,7 +6,7 @@ import type { ExtensionType, ExtensionValueMetadata, SecurityRequirement, XMiddl
 import type { RateLimitPolicy } from '#/middlewares/rate-limiter/types';
 import type { ErrorCode } from '#/schemas/error-response-schemas';
 
-type XMiddlewareOptions<P extends readonly Guarded[], Q extends readonly Guarded[]> = {
+type XMiddlewareOpts<P extends readonly Guarded[], Q extends readonly Guarded[]> = {
   /** The middleware's identifier in the OpenAPI spec. */
   functionName: string;
   /** The label the docs show; `description` holds the text behind it, in plain sentences. */
@@ -51,7 +51,7 @@ type Promised<Q extends readonly Guarded[]> = number extends Q['length'] ? never
  * Its handler sees what `requires` names; the handlers of the routes listing it also see what `provides` names.
  */
 export const xMiddleware = <const P extends readonly Guarded[] = [], const Q extends readonly Guarded[] = []>(
-  options: XMiddlewareOptions<P, Q>,
+  options: XMiddlewareOpts<P, Q>,
   middleware: MiddlewareHandler<GuardEnv<Promised<Q>>>,
 ): XMiddlewareHandler<GuardEnv<Promised<Q>>, P> => {
   const { functionName, type, name, description, errors, requires } = options;
