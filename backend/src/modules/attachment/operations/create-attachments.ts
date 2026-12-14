@@ -16,7 +16,7 @@ import { namesUploaderStorage } from '#/modules/attachment/helpers/storage-key';
 import { storedFileSize } from '#/modules/attachment/helpers/stored-file';
 import { insertWithinTenantQuota } from '#/modules/tenants/quota-lock';
 import { resolveRowHome } from '#/permissions/product-home';
-import { findReplayedRows } from '#/utils/idempotency';
+import { answerCreate, splitReplayedItems } from '#/utils/idempotency';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
@@ -35,10 +35,7 @@ export async function createAttachmentsOp(ctx: OrgContext, rawInput: CreateAttac
   const input = await attachmentContract.normalizeCreateItems(ctx, rawInput);
   const { organization } = ctx.var;
 
-  const ids = input.map((item) => item.id);
-  const replayed = await findReplayedRows(ctx, attachmentsTable, ids);
-  const replayedIds = new Set(replayed.map((row) => row.id));
-  const fresh = input.filter((item) => !replayedIds.has(item.id));
+  const { replayed, fresh } = await splitReplayedItems(ctx, attachmentsTable, input);
   if (fresh.length === 0) return { results: await withActorRefs(ctx, served(replayed)), refusedIds: [], created: false };
 
   const now = getIsoDate();
@@ -51,11 +48,8 @@ export async function createAttachmentsOp(ctx: OrgContext, rawInput: CreateAttac
   const storedSizes = await Promise.all(fresh.map(({ keys }) => storedFileSize(keys, storage.bucketName)));
 
   const createdAttachments = await tenantWrite(ctx, async (txCtx) => {
-    const placeCtx: OrgContext = { var: { ...ctx.var, db: txCtx.var.db } };
     const attachmentsToInsert: InsertAttachmentModel[] = [];
     for (const [index, { stx, draft, ...att }] of fresh.entries()) {
-      attachmentContract.requireBlockFields(att, organization.id);
-
       const values = {
         ...att,
         ...storage,
@@ -70,7 +64,7 @@ export async function createAttachmentsOp(ctx: OrgContext, rawInput: CreateAttac
         stx: buildStx(stx),
       };
       // The ancestor columns come from the home channel's own row.
-      const { columns: placement } = await resolveRowHome(placeCtx, 'attachment', att, values);
+      const { columns: placement } = await resolveRowHome(txCtx, 'attachment', att, values);
       attachmentsToInsert.push({ ...values, ...placement } satisfies InsertAttachmentModel);
     }
 
@@ -82,13 +76,6 @@ export async function createAttachmentsOp(ctx: OrgContext, rawInput: CreateAttac
 
   log.info('Attachments created', { count: createdAttachments.length });
 
-  // A missing id that a concurrent attempt of this create committed is a replay; any other missing id is refused.
-  const insertedIds = new Set(createdAttachments.map((row) => row.id));
-  const missingIds = fresh.map((item) => item.id).filter((id) => !insertedIds.has(id));
-  const committedMeanwhile = missingIds.length > 0 ? await findReplayedRows(ctx, attachmentsTable, missingIds) : [];
-  const committedIds = new Set(committedMeanwhile.map((row) => row.id));
-
-  const attachmentResponses = await withActorRefs(ctx, served([...replayed, ...createdAttachments, ...committedMeanwhile]));
-
-  return { results: attachmentResponses, refusedIds: missingIds.filter((id) => !committedIds.has(id)), created: createdAttachments.length > 0 };
+  const { rows, refusedIds, created } = await answerCreate(ctx, attachmentsTable, { replayed, fresh }, createdAttachments);
+  return { results: await withActorRefs(ctx, served(rows)), refusedIds, created };
 }

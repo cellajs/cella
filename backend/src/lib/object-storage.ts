@@ -29,6 +29,12 @@ export function getS3Client(): S3Client {
   return s3Client;
 }
 
+/** The storage key of a public CDN URL, without a leading slash an upload path may keep; null for any other URL. */
+export function publicKeyOf(url: string): string | null {
+  const base = `${appConfig.s3.publicCDNUrl}/`;
+  return url.startsWith(base) ? url.slice(base.length).replace(/^\/+/, '') : null;
+}
+
 /** Size in bytes of the object stored under `key`, or null when the bucket holds none. */
 export async function storedObjectSize(bucketName: string, key: string): Promise<number | null> {
   try {

@@ -9,10 +9,12 @@ import { applyMergePatch, type MergePatch } from '#/utils/merge-patch';
 /** Quota keys beside the entity types; a new non-entity quota adds its key here. */
 const otherQuotaKeys = ['serviceAccount', 'apiKey', 'ltiConnection'] as const;
 
-type QuotaKey = EntityType | (typeof otherQuotaKeys)[number];
+type QuotaEntityType = Exclude<EntityType, 'organization'>;
 
-/** Every key a tenant quota can name. */
-export const quotaKeys: QuotaKey[] = [...appConfig.entityTypes, ...otherQuotaKeys];
+type QuotaKey = QuotaEntityType | (typeof otherQuotaKeys)[number];
+
+/** Every key a tenant quota can name. An organization takes none: its tenant holds one. */
+export const quotaKeys: QuotaKey[] = [...appConfig.entityTypes.filter((type): type is QuotaEntityType => type !== 'organization'), ...otherQuotaKeys];
 
 /** The restrictions a tenant reads for any field its stored patch leaves out. */
 export const defaultRestrictions = (): Restrictions => {
@@ -39,7 +41,6 @@ export const countedTenantKinds = (): TenantKind[] => tenantKindValues.filter((k
 
 /**
  * Refuses a write past the tenant's quota on `key`.
- * Organizations keep a check of their own, beside their one-per-tenant limit.
  * @throws AppError 403 `restrict_by_app` with the key in `meta.resource` and the cap in `meta.quota`; an entity key
  * also sets `entityType`.
  */

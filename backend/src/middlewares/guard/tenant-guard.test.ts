@@ -3,13 +3,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { findUserSsoConnection } from '#/modules/connections/connections-queries';
 import { holdsMembershipInTenant } from '#/modules/memberships/memberships-queries';
-import { countOrganizationsByTenant } from '#/modules/organization/organization-queries';
+import type { OrganizationModel } from '#/modules/organization/organization-db';
+import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
 import { setAdmittedServiceActor, setAdmittedUserActor } from './admitted-bindings';
 import { clearTenantCache, setTenantCache } from './tenant-cache';
 import { tenantGuard } from './tenant-guard';
 import { thrownBy } from './tests/thrown-by';
 
-vi.mock('#/modules/organization/organization-queries', () => ({ countOrganizationsByTenant: vi.fn() }));
+vi.mock('#/modules/organization/organization-queries', () => ({ findOrganizationByTenant: vi.fn() }));
 vi.mock('#/modules/connections/connections-queries', () => ({ findUserSsoConnection: vi.fn() }));
 vi.mock('#/modules/memberships/memberships-queries', () => ({ holdsMembershipInTenant: vi.fn() }));
 
@@ -70,7 +71,7 @@ describe('tenantGuard', () => {
   beforeEach(() => {
     clearTenantCache();
     setTenantCache(testTenantId, tenantRow());
-    vi.mocked(countOrganizationsByTenant).mockReset().mockResolvedValue(0);
+    vi.mocked(findOrganizationByTenant).mockReset().mockResolvedValue(undefined);
     vi.mocked(findUserSsoConnection)
       .mockReset()
       .mockResolvedValue(undefined as never);
@@ -148,7 +149,8 @@ describe('tenantGuard', () => {
     const creator: Actor = { kind: 'user', id: 'founder', bindings: [], scopes: null };
     expect(await run(await mockCtx({ actor: creator, tenantId: testTenantId }))).toHaveBeenCalled();
 
-    vi.mocked(countOrganizationsByTenant).mockResolvedValue(1);
+    // The guard reads only whether the tenant holds an organization.
+    vi.mocked(findOrganizationByTenant).mockResolvedValue({ id: 'organization1' } as OrganizationModel);
     const error = await runExpectingError(await mockCtx({ actor: creator, tenantId: testTenantId }));
     expect(error.status).toBe(403);
     expect(error.meta).toEqual({ resource: 'tenant' });

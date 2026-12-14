@@ -9,7 +9,7 @@ import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockAttachmentResponse } from '#/modules/attachment/attachment-mocks';
 import { productViewCountSchema } from '#/modules/entities/entities-schema';
 import { shareCodeBodySchema, sharedQuerySchema } from '#/modules/entities/share-schema';
-import { homeFieldsSchema, validateHomeIds } from '#/permissions/product-home';
+import { homeFieldsSchema, refineHomeIds } from '#/permissions/product-home';
 import {
   batchResponseSchema,
   maxLength,
@@ -93,17 +93,7 @@ export const attachmentContract = evolutionContract.product('attachment', {
   blockFields: ['description'],
 });
 
-export const attachmentCreateManyStxBodySchema = attachmentContract.createItemSchema
-  .array()
-  .min(1)
-  .max(50)
-  // One home id per item, where the hierarchy gives attachments a channel to live in.
-  .superRefine((items, ctx) => {
-    items.forEach((item, index) => {
-      const issue = validateHomeIds('attachment', item);
-      if (issue) ctx.addIssue({ code: 'custom', path: [index, ...issue.path], message: issue.message, params: { type: issue.type } });
-    });
-  });
+export const attachmentCreateManyStxBodySchema = attachmentContract.createItemSchema.array().min(1).max(50).superRefine(refineHomeIds('attachment'));
 
 export const attachmentUpdateStxBodySchema = attachmentContract.updateBodySchema;
 

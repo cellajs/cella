@@ -40,9 +40,7 @@ export const mockBundle = (key = 'bundle:default'): BundleModel =>
       fileCount,
       filesMissing: 0,
       totalBytes: bytes,
-      readyAt,
       expiresAt,
-      failure: null,
     };
   });
 
@@ -57,7 +55,7 @@ export const mockBundlesPageResponse = (count = 2) => mockListPage(mockBundleRes
 export const mockCreateBundleBody = () =>
   withFakerSeed('bundle:create-body', () => {
     const { id, name, channel, fileCount, totalBytes } = mockBundle();
-    return { id, name, channel, volumeCount: 1, fileCount, totalBytes, stx: mockStx() };
+    return { id, name, channel: { entityType: channel.entityType, id: channel.id }, volumeCount: 1, fileCount, totalBytes, stx: mockStx() };
   });
 
 export const mockStartBundleVolumeBody = () =>

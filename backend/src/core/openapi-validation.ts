@@ -1,7 +1,7 @@
 // review status:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { appConfig } from 'shared';
+import { appConfig, entityIdColumnKey, hierarchy } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import type { ErrorKey } from '#/core/error';
 import { getRegisteredTags } from '#/core/openapi-tag-registry';
@@ -13,6 +13,18 @@ import { errorResponseComponents, problemJsonType } from '#/schemas/error-respon
  * A test always checks. Development checks unless `SKIP_AUTHORING_CHECKS` is set, as a bench does for its stack.
  */
 export const checksAuthoringRules = appConfig.mode === 'test' || (appConfig.mode === 'development' && !env.SKIP_AUTHORING_CHECKS);
+
+/**
+ * Refuses at load a body that names the id column of a channel above its type: only a `~move` custom method writes
+ * it, after the create check in the destination.
+ */
+export const requireNoAncestorColumns = (entityType: string, body: string, fields: string[]) => {
+  const ancestorColumns: string[] = hierarchy.getOrderedAncestors(entityType).map((ancestor) => entityIdColumnKey(ancestor));
+  const named = fields.filter((field) => ancestorColumns.includes(field));
+  if (named.length) {
+    throw new Error(`[bodies] The ${entityType} ${body} names ${named.join(', ')}, which only a ~move custom method writes. Leave it out.`);
+  }
+};
 
 /** The parts of a generated OpenAPI document these checks read. */
 export type OpenApiDocument = { components?: { schemas?: Record<string, unknown> }; paths?: Record<string, unknown> };

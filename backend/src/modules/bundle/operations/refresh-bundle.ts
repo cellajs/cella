@@ -8,8 +8,8 @@ import { runAsServer } from '#/lib/write-context';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { bundlesTable } from '#/modules/bundle/bundle-db';
 import { findBundleStorage } from '#/modules/bundle/bundle-queries';
-import { getOwnBundle } from '#/modules/bundle/operations/get-bundle';
-import { failIdleVolumes, settleBundleVolume, type VolumeOutcome } from '#/modules/bundle/operations/settle-bundle-volume';
+import { failIdleVolumes, hasIdleVolumes, settleBundleVolume, type VolumeOutcome } from '#/modules/bundle/operations/settle-bundle-volume';
+import { getValidProduct } from '#/permissions/get-valid-product';
 import { log } from '#/utils/logger';
 
 /** How long a volume may pack, or wait for its start in a building bundle, before it fails: a browser may have died. */
@@ -17,34 +17,42 @@ const bundleIdleMs = 60 * 60 * 1000;
 
 /**
  * Settles each uploading volume as its callback would, running as the server: the creator who asked is notified.
- * @throws AppError 404 for a bundle that is not the caller's.
+ * @throws AppError 404 for a bundle the caller may not read.
  */
 export async function refreshBundleOp(ctx: OrgContext, bundleId: string) {
-  const entity = await getOwnBundle(ctx, bundleId);
-  const row = await tenantRead(ctx, (readCtx) => findBundleStorage(readCtx, entity));
+  const { entity, row } = await tenantRead(ctx, async (readCtx) => {
+    const { entity } = await getValidProduct(readCtx, bundleId, 'bundle', 'read');
+    return { entity, row: await findBundleStorage(readCtx, entity) };
+  });
 
   const ref = { tenantId: entity.tenantId, organizationId: entity.organizationId, bundleId: entity.id };
+  const uploading = entity.volumes.flatMap(({ status, startedAt }, index) => {
+    const assembly = row?.assemblies[String(index + 1)];
+    return status === 'uploading' && assembly && startedAt ? [{ volume: index + 1, assembly, startedAt }] : [];
+  });
+  const outcomes = await Promise.all(
+    uploading.map(async ({ volume, assembly, startedAt }) => {
+      let outcome: VolumeOutcome = { kind: 'running' };
+      try {
+        outcome = assemblyOutcome(await readAssemblyStatus(assembly.statusUrl));
+      } catch (error) {
+        log.warn('Bundle volume status unread', { bundleId, volume, error });
+      }
+      if (outcome.kind === 'running' && Date.now() - Date.parse(startedAt) > bundleIdleMs) {
+        outcome = { kind: 'failed', failure: 'timeout' };
+        await cancelAssembly(assembly.statusUrl);
+      }
+      return { volume, outcome };
+    }),
+  );
+
   let bundle = servedRow(bundlesTable, entity);
-  for (const [index, { status }] of entity.volumes.entries()) {
-    const volume = index + 1;
-    const assembly = row?.assemblies[String(volume)];
-    if (status !== 'uploading' || !assembly?.statusUrl) continue;
-
-    let outcome: VolumeOutcome = { kind: 'running' };
-    try {
-      outcome = assemblyOutcome(await readAssemblyStatus(assembly.statusUrl));
-    } catch (error) {
-      log.warn('Bundle volume status unread', { bundleId, volume, error });
-    }
-    if (outcome.kind === 'running' && Date.now() - Date.parse(assembly.startedAt) > bundleIdleMs) {
-      outcome = { kind: 'failed', failure: 'timeout' };
-      await cancelAssembly(assembly.statusUrl);
-    }
-
-    bundle = (await runAsServer(() => settleBundleVolume({ ...ref, volume }, outcome))) ?? bundle;
+  for (const { volume, outcome } of outcomes) {
+    const storage = { bucketName: entity.bucketName, key: entity.keys[String(volume)] };
+    bundle = (await runAsServer(() => settleBundleVolume({ ...ref, volume }, outcome, storage))) ?? bundle;
   }
 
-  if (bundle.status === 'building') {
+  if (hasIdleVolumes(bundle, bundleIdleMs)) {
     bundle = (await runAsServer(() => failIdleVolumes(ref, bundleIdleMs))) ?? bundle;
   }
 

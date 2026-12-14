@@ -2,7 +2,7 @@
 
 import type { HttpBindings } from '@hono/node-server';
 import type { Context } from 'hono';
-import type { AccessScope, OrganizationFlags } from 'shared';
+import type { AccessScope, OrganizationFlags, OrganizationSetupConfig } from 'shared';
 import type { WritePreconditions } from '#/core/preconditions';
 import type { DbOrTx } from '#/db/db';
 import type { ServiceAccountId, UserId } from '#/db/utils/ids';
@@ -67,8 +67,12 @@ export type GuardVariables = {
   actor: Actor;
   user: UserModel;
   isSystemAdmin: boolean;
-  /** `orgGuard` merges the config defaults under the row's sparse flags. */
-  organization: OrganizationModel & { organizationFlags: OrganizationFlags; membership: MembershipBaseModel | null };
+  /** `orgGuard` merges the config defaults under the row's sparse flags and setup config. */
+  organization: OrganizationModel & {
+    organizationFlags: OrganizationFlags;
+    setupConfig: OrganizationSetupConfig;
+    membership: MembershipBaseModel | null;
+  };
   organizationId: string;
   /** The organization's archived channel ids (`orgGuard`), which refuse a write in them (`requireUnarchived`). */
   archivedChannelIds: ReadonlySet<string>;

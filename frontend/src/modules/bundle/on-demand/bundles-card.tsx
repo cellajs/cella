@@ -28,10 +28,7 @@ import { useUserStore } from '~/modules/user/user-store';
 import type { QueryOrgContext } from '~/query/types';
 import { dateShort } from '~/utils/date-short';
 
-const statusTones = { pending: 'muted', building: 'info', ready: 'success', failed: 'destructive' } as const satisfies Record<
-  Bundle['status'],
-  TileTone
->;
+const statusTones = { building: 'info', ready: 'success', failed: 'destructive' } as const satisfies Record<Bundle['status'], TileTone>;
 
 const newestFirst = (a: Bundle, b: Bundle) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0);
 
@@ -102,7 +99,7 @@ function TileMeta({ bundle }: { bundle: Bundle }) {
   const part = { volume: packing.volume, volumes };
 
   if (bundle.status === 'ready') return t('c:export.available_until', { date: dateShort(bundle.expiresAt, 'day') });
-  if (bundle.status === 'failed') return t(`c:export.failure.${bundle.failure ?? 'packing_failed'}`);
+  if (bundle.status === 'failed') return t(`c:export.failure.${bundle.volumes.find(({ failure }) => failure)?.failure ?? 'packing_failed'}`);
   if (bundle.status === 'building' && packing.startedAt)
     return volumes > 1 ? t('c:export.packing_part', { ...part, time: since }) : t('c:export.packing', { time: since });
   if (bundle.status === 'building' && volumes > 1) return t('c:export.waiting_part', part);

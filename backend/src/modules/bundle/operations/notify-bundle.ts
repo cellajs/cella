@@ -34,5 +34,8 @@ export async function notifyBundleOp({ tenantId, organizationId, bundleId, volum
   if (status.assembly_id !== assembly.assemblyId) throw refused('assembly');
   if (row.deletedAt) return;
 
-  await settleBundleVolume({ tenantId, organizationId, bundleId, volume }, assemblyOutcome(status));
+  await settleBundleVolume({ tenantId, organizationId, bundleId, volume }, assemblyOutcome(status), {
+    bucketName: row.bucketName,
+    key: row.keys[String(volume)],
+  });
 }

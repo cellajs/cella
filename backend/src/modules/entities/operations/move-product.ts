@@ -5,7 +5,7 @@ import type { PgColumn, PgTable, PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { ProductEntityType } from 'shared';
 import type { ActorContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { preconditionWhere, requireNoWriteBetween, requirePreconditionsChecked } from '#/core/preconditions';
+import { requirePreconditionsChecked } from '#/core/preconditions';
 import { resolveServerUpdateOps } from '#/core/stx/resolve-update';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { requestOrganizationWhere } from '#/db/utils/request-organization';
@@ -26,7 +26,7 @@ type ProductWrite = { entityType: ProductEntityType; table: UpdatableTable; enti
 /**
  * Writes `ops` to a product row the enclosing transaction holds locked; `columns` go beside `ops`, outside the field clock.
  * @returns The row as written, or as stored when nothing changed, and whether it wrote.
- * @throws AppError 404 when the row left the request's tenant and organization; 412 when a write landed after the precondition check.
+ * @throws AppError 404 when the row left the request's tenant and organization.
  */
 export async function writeServerUpdate(
   txCtx: ActorContext,
@@ -46,12 +46,9 @@ export async function writeServerUpdate(
   const [updated] = await txCtx.var.db
     .update(table)
     .set(values)
-    .where(and(eq(table.id, entity.id), requestOrganizationWhere(txCtx, table), preconditionWhere(txCtx, table)))
+    .where(and(eq(table.id, entity.id), requestOrganizationWhere(txCtx, table)))
     .returning();
-  if (!updated) {
-    requireNoWriteBetween(txCtx, entityType, entity.id);
-    throw new AppError(404, 'not_found', 'warn', { entityType });
-  }
+  if (!updated) throw new AppError(404, 'not_found', 'warn', { entityType });
   // `table` is the table of `entityType`, a link the generic signature cannot state.
   const after = updated as TrackedModel<ProductEntityType>;
   await dispatchMutation(txCtx, `${entityType}.updated`, { before: [entity], after: [after], changedFields: [resolved.acceptedFieldNames] });
@@ -75,7 +72,6 @@ type MoveValues = (
  * @throws AppError 404 for a row or a destination the caller cannot read.
  * @throws AppError 403 for a row the caller may not update or may not create at the destination, a bound row included.
  * @throws AppError 400 for a destination `validateHomeIds` refuses.
- * @throws AppError 412 when a write landed after the precondition check.
  * @public
  */
 export async function moveProductOp(ctx: OrgContext, entityType: ProductEntityType, id: string, input: MoveInput, moveValues?: MoveValues) {
@@ -84,10 +80,9 @@ export async function moveProductOp(ctx: OrgContext, entityType: ProductEntityTy
 
   const { row, written } = await tenantWrite(ctx, async (txCtx) => {
     const { entity } = await getValidProduct(txCtx, id, entityType, 'update', { forUpdate: true });
-    const placeCtx: OrgContext = { var: { ...ctx.var, db: txCtx.var.db } };
-    const { columns } = await resolveRowHome(placeCtx, entityType, destination, entity);
+    const { columns } = await resolveRowHome(txCtx, entityType, destination, entity);
 
-    const ops = { ...(await moveValues?.(placeCtx, entity, columns)), ...columns };
+    const ops = { ...(await moveValues?.(txCtx, entity, columns)), ...columns };
     return writeServerUpdate(txCtx, { entityType, table, entity }, ops, stx);
   });
 

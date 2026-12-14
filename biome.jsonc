@@ -323,7 +323,7 @@
       "includes": [
         "backend/src/modules/**",
         "!**/*.test.ts",
-        "!backend/src/modules/attachment/operations/delete-replaced-images.ts",
+        "!backend/src/modules/entities/operations/delete-replaced-images.ts",
         "!backend/src/modules/bundle/operations/notify-bundle.ts",
         "!backend/src/modules/bundle/operations/settle-bundle-volume.ts",
         "!backend/src/modules/entities/operations/clear-deleted-storage.ts",

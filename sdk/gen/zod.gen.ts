@@ -303,7 +303,7 @@ export const zBundle = z.object({
   deletedAt: z.string().nullable(),
   deletedBy: zActorRef.nullable(),
   seq: z.int().gte(-9007199254740991).lte(9007199254740991),
-  status: z.enum(['pending', 'building', 'ready', 'failed']),
+  status: z.enum(['building', 'ready', 'failed']),
   channel: z.object({
     entityType: z.enum(['organization']),
     id: z.uuid(),
@@ -325,9 +325,7 @@ export const zBundle = z.object({
   fileCount: z.int().gte(-2147483648).lte(2147483647),
   filesMissing: z.int().gte(-2147483648).lte(2147483647),
   totalBytes: z.int().gte(-9007199254740991).lte(9007199254740991),
-  readyAt: z.string().nullable(),
   expiresAt: z.string().nullable(),
-  failure: z.enum(['packing_failed', 'upload_aborted', 'canceled', 'timeout', 'zip_missing']).nullable(),
   organizationId: z.uuid(),
 });
 
@@ -724,7 +722,6 @@ export const zTenant = z.object({
   restrictions: z.object({
     quotas: z.object({
       user: z.union([z.int().gte(0), z.enum(['unlimited'])]),
-      organization: z.union([z.int().gte(0), z.enum(['unlimited'])]),
       attachment: z.union([z.int().gte(0), z.enum(['unlimited'])]),
       bundle: z.union([z.int().gte(0), z.enum(['unlimited'])]),
       serviceAccount: z.union([z.int().gte(0), z.enum(['unlimited'])]),
@@ -1787,7 +1784,6 @@ export const zCreateBundleBody = z.object({
   channel: z.object({
     entityType: z.enum(['organization']),
     id: z.uuid(),
-    name: z.string().max(255),
   }),
   volumeCount: z.int().gte(1).lte(10),
   fileCount: z.int().gte(0).lte(5000),
@@ -3033,35 +3029,32 @@ export const zListOrganizationsResponse = z.object({
   positionLost: z.literal(true).optional(),
 });
 
-export const zBatchCreateOrganizationsBody = z
-  .array(
-    z.object({
-      id: z
-        .string()
-        .max(50)
-        .regex(/^temp-/),
-      name: z
-        .string()
-        .min(1)
-        .max(255)
-        .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/),
-      slug: z
-        .string()
-        .min(2)
-        .max(255)
-        .regex(/^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$/),
-      draft: z.boolean().optional(),
-    }),
-  )
-  .min(1)
-  .max(10);
+export const zBatchCreateOrganizationsBody = z.tuple([
+  z.object({
+    id: z
+      .string()
+      .max(50)
+      .regex(/^temp-/),
+    name: z
+      .string()
+      .min(1)
+      .max(255)
+      .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/),
+    slug: z
+      .string()
+      .min(2)
+      .max(255)
+      .regex(/^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$/),
+    draft: z.boolean().optional(),
+  }),
+]);
 
 export const zBatchCreateOrganizationsPath = z.object({
   tenantId: z.string().max(50),
 });
 
 /**
- * Organizations were created
+ * Organization was created
  */
 export const zBatchCreateOrganizationsResponse = z.object({
   results: z.array(
@@ -3681,7 +3674,6 @@ export const zUpdateTenantBody = z.object({
       quotas: z
         .object({
           user: z.union([z.int().gte(0), z.enum(['unlimited'])]).nullish(),
-          organization: z.union([z.int().gte(0), z.enum(['unlimited'])]).nullish(),
           attachment: z.union([z.int().gte(0), z.enum(['unlimited'])]).nullish(),
           bundle: z.union([z.int().gte(0), z.enum(['unlimited'])]).nullish(),
           serviceAccount: z.union([z.int().gte(0), z.enum(['unlimited'])]).nullish(),

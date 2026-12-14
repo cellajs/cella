@@ -5,7 +5,7 @@ import { xMiddleware } from '#/core/x-middleware';
 import { admissionRefusal } from '#/middlewares/guard/admitted-bindings';
 import { routeTarget } from '#/middlewares/guard/route-target';
 import { holdsMembershipInTenant } from '#/modules/memberships/memberships-queries';
-import { countOrganizationsByTenant } from '#/modules/organization/organization-queries';
+import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusalError } from '#/modules/tenants/tenant-serving';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
@@ -15,7 +15,7 @@ const holdsUnboundFoothold = async (ctx: DbContext, actor: Actor, tenant: Tenant
   if (actor.kind === 'service_account') return false;
   // An embedded session acts only in its connection's tenant, which has an organization.
   if (tenant.createdBy !== actor.id || actor.authMethod === 'lti') return false;
-  return (await countOrganizationsByTenant(ctx, { tenantId: tenant.id })) === 0;
+  return !(await findOrganizationByTenant(ctx, { tenantId: tenant.id }));
 };
 
 /** A membership this sign-in is not admitted with; an embedded session learns of no tenant but its connection's. */

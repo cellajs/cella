@@ -30,7 +30,8 @@ interface CreateOrganizationFormProps {
   callback?: (args: CallbackArgs<Organization>) => void;
 }
 
-const formSchema = zBatchCreateOrganizationsBody.element.omit({ id: true });
+// The body takes one item: a tenant holds one organization.
+const formSchema = zBatchCreateOrganizationsBody.def.items[0].omit({ id: true });
 
 type FormValues = z.infer<typeof formSchema>;
 

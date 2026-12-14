@@ -6,7 +6,7 @@ import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-ca
 import { missingRouteParam } from '#/middlewares/guard/route-target';
 import { isMembershipRow } from '#/modules/memberships/helpers/select';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
-import { loadOrganization } from '#/modules/organization/load-organization';
+import { loadOrganization } from '#/modules/organization/organization-queries';
 
 /**
  * Resolves the URL's organization for anyone bound at or below the organization.

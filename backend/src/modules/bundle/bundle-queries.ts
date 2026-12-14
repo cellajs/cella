@@ -53,18 +53,11 @@ export const countLiveBundlesOf = async (ctx: ActorContext, createdBy: string) =
 };
 
 /**
- * Writes `values` to the bundle the enclosing transaction holds locked; undefined when `where` holds for no row.
+ * Writes `values` to the bundle the enclosing transaction holds locked; undefined when no row has `id`.
  * The row comes back whole, secret column included: pass it through `servedRow` before it answers.
  */
-export const updateBundle = async (
-  ctx: DbContext,
-  { id, values, where }: { id: string; values: PgUpdateSetSource<typeof bundlesTable>; where?: SQL },
-) => {
-  const rows = await ctx.var.db
-    .update(bundlesTable)
-    .set(values)
-    .where(and(eq(bundlesTable.id, id), where))
-    .returning();
+export const updateBundle = async (ctx: DbContext, { id, values }: { id: string; values: PgUpdateSetSource<typeof bundlesTable> }) => {
+  const rows = await ctx.var.db.update(bundlesTable).set(values).where(eq(bundlesTable.id, id)).returning();
   return rows.at(0);
 };
 
@@ -85,7 +78,7 @@ export const findBundlesPage = async (ctx: ActorContext, opts: FindBundlesPageOp
   const { q, sort, order, limit, offset, range } = opts;
   const rangeRead = seqRangeRead(bundlesTable, range);
   const filters = [...opts.filters, ...rangeRead.where];
-  const search = searchFilter([bundlesTable.name, bundlesTable.keywords], q);
+  const search = searchFilter([bundlesTable.name], q);
   if (search) filters.push(search);
 
   const orderBy = rangeRead.orderBy ?? getOrderColumns({ sort, order, columns: bundleOrderColumns, tieBreaker: bundlesTable.id });

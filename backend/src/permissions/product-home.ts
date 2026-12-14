@@ -83,6 +83,14 @@ export const validateHomeIds = (
   return null;
 };
 
+/** A create body's `superRefine`: one home id per item, where the hierarchy gives `entityType` a channel to live in. */
+export const refineHomeIds = (entityType: ProductEntityType) => (items: Record<string, unknown>[], ctx: z.RefinementCtx) => {
+  items.forEach((item, index) => {
+    const issue = validateHomeIds(entityType, item);
+    if (issue) ctx.addIssue({ code: 'custom', path: [index, ...issue.path], message: issue.message, params: { type: issue.type } });
+  });
+};
+
 /** A row being created or moved, as its write holds it except for the ancestor columns below the organization. */
 export type RowWithHome = { id: string; organizationId: string; createdBy?: string | null } & Record<string, unknown>;
 

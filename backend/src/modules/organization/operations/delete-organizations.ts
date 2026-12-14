@@ -3,7 +3,6 @@
 import type { ActorContext } from '#/core/context';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { dispatchMutation } from '#/lib/mutation-bus';
-import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import { applyTenantStatusChange } from '#/modules/tenants/operations/apply-tenant-status-change';
 import { markTenantDeleted } from '#/modules/tenants/operations/mark-tenant-deleted';
 import { splitByPermission } from '#/permissions/split-by-permission';
@@ -18,7 +17,7 @@ export async function deleteOrganizationsOp(ctx: ActorContext, ids: string[]) {
     // The mark and its `organization.deleted` handlers commit together.
     await tenantWrite(ctx, async (txCtx) => {
       await markTenantDeleted(txCtx, { tenantId, by: actor.id });
-      await dispatchMutation(txCtx, 'organization.deleted', { before: allowed.map(withOrganizationDefaults) });
+      await dispatchMutation(txCtx, 'organization.deleted', { before: allowed });
     });
     await applyTenantStatusChange(ctx, tenantId);
   }

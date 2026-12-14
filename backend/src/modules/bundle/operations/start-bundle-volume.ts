@@ -1,30 +1,27 @@
 // review status:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import { appConfig } from 'shared';
+import { appConfig, isBoundRow } from 'shared';
 import { bundlePathKey, isSafeBundlePath, safeFileName } from 'shared/bundle/entries';
 import { bundleLimits } from 'shared/bundle/limits';
 import { bundleReservedPaths } from 'shared/bundle/manifest';
 import { isSignableFile } from 'shared/storage-key';
 import type { ActorContext, DbContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { preconditionWhere, requireNoWriteBetween } from '#/core/preconditions';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { type CreatedAssembly, cancelAssembly, createBundleAssembly, TransloaditError } from '#/lib/transloadit';
 import { withActorRef } from '#/modules/actors/actor-refs';
-import { findAttachmentsByIds } from '#/modules/attachment/attachment-queries';
 import { getFetchUrlFromKey } from '#/modules/attachment/helpers/signed-url';
-import { readableAttachmentIds } from '#/modules/attachment/operations/get-presigned-urls';
 import { type BundleAssembly, type BundleModel, bundlesTable, pendingVolume } from '#/modules/bundle/bundle-db';
 import { findBundleStorage, lockBundle, updateBundle } from '#/modules/bundle/bundle-queries';
-import { type BundleVolumeState, bundleContract, type bundleStartVolumeBodySchema } from '#/modules/bundle/bundle-schema';
+import type { BundleVolumeState, bundleStartVolumeBodySchema } from '#/modules/bundle/bundle-schema';
 import { bundleRequestRefused, bundleStatusRefused, bundleUnavailable, requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-refusals';
 import { bundleNotifyUrl, bundleVolumeKey } from '#/modules/bundle/helpers/bundle-storage';
-import { getOwnBundle } from '#/modules/bundle/operations/get-bundle';
-import { accessFrom } from '#/permissions/access';
+import { getValidProduct } from '#/permissions/get-valid-product';
+import { partitionByPermission } from '#/permissions/split-by-permission';
 import { newHashedToken } from '#/utils/hash-token';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
@@ -52,31 +49,13 @@ const requireSafeFiles = (files: StartVolumeInput['files']) => {
   }
 };
 
-type BundleWrite = Partial<Pick<BundleModel, 'status' | 'volumes' | 'keys'>>;
+type BundleWrite = Partial<Pick<BundleModel, 'volumes' | 'keys' | 'assemblies'>>;
 
-/**
- * Writes a step of the start: its public fields go through the server's update ops and store the server's `stx`.
- * @throws AppError 412 when another write came between the read and `where`.
- */
-async function writeStart(
-  txCtx: ActorContext,
-  bundle: BundleModel,
-  ops: BundleWrite,
-  assemblies: BundleModel['assemblies'],
-  where?: ReturnType<typeof preconditionWhere>,
-) {
-  const resolved = bundleContract.resolveServerUpdateOps(bundle, ops);
-  const values = resolved.changed ? { ...resolved.values, stx: resolved.stx } : {};
-  const updated = await updateBundle(txCtx, { id: bundle.id, values: { ...values, assemblies, ...updateStamps(txCtx.var.actor.id) }, where });
-  if (!updated) {
-    requireNoWriteBetween(txCtx, 'bundle', bundle.id);
-    throw new AppError(404, 'not_found', 'warn', { entityType: 'bundle' });
-  }
-  await dispatchMutation(txCtx, 'bundle.updated', {
-    before: [bundle],
-    after: [updated],
-    changedFields: [resolved.changed ? resolved.acceptedFieldNames : []],
-  });
+/** Writes a step of the start: fields only the server writes, which leave the stored `stx` alone. */
+async function writeStart(txCtx: ActorContext, bundle: BundleModel, values: BundleWrite) {
+  const updated = await updateBundle(txCtx, { id: bundle.id, values: { ...values, ...updateStamps(txCtx.var.actor.id) } });
+  if (!updated) throw new AppError(404, 'not_found', 'warn', { entityType: 'bundle' });
+  await dispatchMutation(txCtx, 'bundle.updated', { before: [bundle], after: [updated] });
   return updated;
 }
 
@@ -95,29 +74,30 @@ interface Claim {
  */
 async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, textCount, textBytes }: StartVolumeInput) {
   return tenantWrite(ctx, async (txCtx): Promise<Claim | { target: { tusUrl: string; assemblyUrl: string; bundle: BundleModel } }> => {
-    const entity = await getOwnBundle(txCtx, bundleId, { forUpdate: true });
+    const { entity } = await getValidProduct(txCtx, bundleId, 'bundle', 'read', { forUpdate: true });
     requireBundlesAvailable();
     // The served row lacks the secret column; the lock above holds the row this read finds
     const bundle = { ...entity, assemblies: (await findBundleStorage(txCtx, entity))?.assemblies ?? {} };
-    if (bundle.status !== 'pending' && bundle.status !== 'building') throw bundleStatusRefused(bundle.status);
+    if (bundle.status !== 'building') throw bundleStatusRefused(bundle.status);
     const current = bundle.volumes[volume - 1];
     if (!current) throw bundleRequestRefused('volume_out_of_range');
 
     const started = bundle.assemblies[String(volume)];
-    if (current.status === 'uploading' && started?.tusUrl && started.statusUrl)
-      return { target: { tusUrl: started.tusUrl, assemblyUrl: started.statusUrl, bundle } };
+    if (current.status === 'uploading' && started) return { target: { tusUrl: started.tusUrl, assemblyUrl: started.statusUrl, bundle } };
     if (current.status !== 'pending') throw bundleStatusRefused(current.status);
     if (Date.now() - Date.parse(bundle.createdAt) > bundleStartWindowMs) throw bundleStatusRefused('start_window_passed');
 
-    const ids = [...new Set(files.map(({ attachmentId }) => attachmentId))];
-    const attachments = ids.length ? await findAttachmentsByIds(txCtx, { ids }) : [];
-    const readable = readableAttachmentIds(accessFrom(ctx), attachments);
-    const byId = new Map(attachments.map((attachment) => [attachment.id, attachment]));
-    // One answer for missing and unreadable files alike, naming none of them
-    const notFound = () => new AppError(404, 'not_found', 'warn', { entityType: 'attachment' });
+    const { allowed } = await partitionByPermission(
+      txCtx,
+      'read',
+      'attachment',
+      files.map(({ attachmentId }) => attachmentId),
+    );
+    const byId = new Map(allowed.map((attachment) => [attachment.id, attachment]));
     const readFiles = files.map((file) => {
       const attachment = byId.get(file.attachmentId);
-      if (!attachment || !readable.has(attachment.id)) throw notFound();
+      // One answer for missing, unreadable and bound files alike, naming none of them
+      if (!attachment || isBoundRow('attachment', attachment)) throw new AppError(404, 'not_found', 'warn', { entityType: 'attachment' });
       return { file, attachment };
     });
     // A readable file no signed URL reaches is left out and counted: the caller could read its row anyway.
@@ -135,7 +115,6 @@ async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, t
 
     const token = newHashedToken();
     const storeKey = bundleVolumeKey(bundle, volume);
-    const startedAt = getIsoDate();
     const claimed: BundleVolumeState = {
       status: 'starting',
       fileCount: files.length,
@@ -143,30 +122,22 @@ async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, t
       filesMissing: files.length - resolved.length,
       bytes,
       failure: null,
-      startedAt,
+      startedAt: getIsoDate(),
     };
-    const written = await writeStart(
-      txCtx,
-      bundle,
-      {
-        status: 'building',
-        volumes: bundle.volumes.with(volume - 1, claimed),
-        keys: { ...bundle.keys, [volume]: storeKey },
-      },
-      { ...bundle.assemblies, [volume]: { tokenHash: token.hash, startedAt } },
-      preconditionWhere(ctx, bundlesTable),
-    );
+    const written = await writeStart(txCtx, bundle, {
+      volumes: bundle.volumes.with(volume - 1, claimed),
+      keys: { ...bundle.keys, [volume]: storeKey },
+    });
     return { bundle: written, volume, files: resolved, storeKey, token };
   });
 }
 
-/** Locks the bundle; undefined when the bundle was deleted or failed meanwhile, or another start took the claim. */
-async function lockHeldClaim(txCtx: DbContext, ctx: OrgContext, { bundle: { id }, volume, token }: Claim) {
+/** Locks the bundle; undefined when the bundle was deleted or its volume left `starting` meanwhile. */
+async function lockHeldClaim(txCtx: DbContext, ctx: OrgContext, { bundle: { id }, volume }: Claim) {
   const bundle = await lockBundle(txCtx, { id, tenantId: ctx.var.tenantId, organizationId: ctx.var.organization.id });
-  const held = bundle?.assemblies[String(volume)];
   const current = bundle?.volumes[volume - 1];
-  if (!bundle || !held || current?.status !== 'starting' || held.tokenHash !== token.hash) return undefined;
-  return { bundle, held, current };
+  if (!bundle || current?.status !== 'starting') return undefined;
+  return { bundle, current };
 }
 
 /** Records the Assembly and marks the volume uploading, only while the claim holds. */
@@ -174,10 +145,11 @@ async function recordAssembly(ctx: OrgContext, claim: Claim, assembly: CreatedAs
   return tenantWrite(ctx, async (txCtx) => {
     const locked = await lockHeldClaim(txCtx, ctx, claim);
     if (!locked) return undefined;
-    const { bundle, held, current } = locked;
-    const recorded: BundleAssembly = { ...held, assemblyId: assembly.assemblyId, statusUrl: assembly.statusUrl, tusUrl: assembly.tusUrl };
+    const { bundle, current } = locked;
+    const { assemblyId, statusUrl, tusUrl } = assembly;
+    const recorded: BundleAssembly = { tokenHash: claim.token.hash, assemblyId, statusUrl, tusUrl };
     const volumes = bundle.volumes.with(claim.volume - 1, { ...current, status: 'uploading' });
-    return writeStart(txCtx, bundle, { volumes }, { ...bundle.assemblies, [claim.volume]: recorded });
+    return writeStart(txCtx, bundle, { volumes, assemblies: { ...bundle.assemblies, [claim.volume]: recorded } });
   });
 }
 
@@ -186,14 +158,13 @@ async function releaseClaim(ctx: OrgContext, claim: Claim) {
   await tenantWrite(ctx, async (txCtx) => {
     const locked = await lockHeldClaim(txCtx, ctx, claim);
     if (!locked) return;
-    const { [String(claim.volume)]: _released, ...assemblies } = locked.bundle.assemblies;
-    await writeStart(txCtx, locked.bundle, { volumes: locked.bundle.volumes.with(claim.volume - 1, pendingVolume) }, assemblies);
+    await writeStart(txCtx, locked.bundle, { volumes: locked.bundle.volumes.with(claim.volume - 1, pendingVolume) });
   });
 }
 
 /**
  * Starts one volume's packing; no transaction waits on Transloadit, and the Assembly params never leave the server.
- * @throws AppError 404 for a bundle the caller did not create, and alike for a missing or unreadable file.
+ * @throws AppError 404 for a bundle the caller may not read, and alike for a missing, unreadable or bound file.
  * @throws AppError 409 `bundle_status` for a bundle that is ready or failed or past its start window.
  * @throws AppError 409 `bundle_status` for a volume another start holds or that is done.
  * @throws AppError 400 `invalid_request` for a refused path, a file named twice or a volume number out of range.

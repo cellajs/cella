@@ -26,26 +26,36 @@ export const splitByPermission = async <K extends ChannelEntityType | ProductEnt
   return split;
 };
 
-/** `splitByPermission` without the 403; `forUpdate` locks every row read until the calling transaction ends. */
+/**
+ * `splitByPermission` without the 403; `forUpdate` locks every row read until the calling transaction ends.
+ * `includeDeleted` names the setting of the transaction the caller holds: a read with that setting joins it without a
+ * savepoint. The lookups leave deleted rows out themselves, whatever the setting.
+ */
 export const partitionByPermission = async <K extends ChannelEntityType | ProductEntityType>(
   ctx: ActorContext,
   action: EntityActionType,
   entityType: K,
   ids: string[],
-  { forUpdate = false }: { forUpdate?: boolean } = {},
+  { forUpdate = false, includeDeleted = false }: { forUpdate?: boolean; includeDeleted?: boolean } = {},
 ) => {
   // The rows carry `createdBy` for the owner relation.
-  const resolved = await tenantRead(ctx, async (readCtx) => {
-    if (forUpdate) await lockBoundHostsOf(readCtx, entityType, ids);
-    return resolveEntities(readCtx, { entityType, ids, tenantId: ctx.var.tenantId, forUpdate });
-  });
+  const resolved = await tenantRead(
+    ctx,
+    async (readCtx) => {
+      if (forUpdate) await lockBoundHostsOf(readCtx, entityType, ids);
+      return resolveEntities(readCtx, { entityType, ids, tenantId: ctx.var.tenantId, forUpdate });
+    },
+    { includeDeleted },
+  );
   // The organization row carries no organizationId; a route without `orgGuard` sets none.
   const { organizationId } = ctx.var;
   const entities = resolved.filter((entity) => !organizationId || !('organizationId' in entity) || entity.organizationId === organizationId);
 
   const rows = entities.map((entity) => rowToCheck(entityType, entity));
   const access = accessFrom(ctx);
-  const hosts = rows.some((row) => boundHostIdOf(row)) ? await tenantRead(ctx, (readCtx) => findBoundHosts(readCtx, rows)) : new Map();
+  const hosts = rows.some((row) => boundHostIdOf(row))
+    ? await tenantRead(ctx, (readCtx) => findBoundHosts(readCtx, rows), { includeDeleted })
+    : new Map();
   const actions = action === 'read' ? [action] : (['read', action] as const);
   const decisions = actions.map((asked) => checkAccessPerRow(access, asked, rows, hosts));
 

@@ -1,31 +1,24 @@
 // review status:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { appConfig, recordFromKeys, roles, typedEntries } from 'shared';
+import { appConfig, recordFromKeys, typedEntries } from 'shared';
 import { schemaTags } from '#/core/openapi-helpers';
-import { evolutionContract } from '#/core/schema-evolution/evolution-contract';
-import { createInsertSchema, createSelectSchema } from '#/db/utils/drizzle-schema';
+import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { membershipBaseSchema } from '#/modules/memberships/memberships-schema';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganizationResponse } from '#/modules/organization/organization-mocks';
 import {
-  booleanTransformSchema,
-  includeQuerySchema,
+  channelListQuerySchema,
   languageSchema,
-  listQuerySchema,
   maxLength,
-  noDuplicateSlugsRefine,
-  orderByQuerySchema,
   regionCodeSchema,
   timeZoneSchema,
-  translatedError,
   validCDNUrlSchema,
   validEmailSchema,
   validNameSchema,
   validSlugSchema,
   validTempIdSchema,
   validUrlSchema,
-  validUuidSchema,
 } from '#/schemas';
 import { channelIncludedSchema } from '#/schemas/channel-included';
 import { auditShape } from '#/schemas/entity-base';
@@ -59,9 +52,9 @@ export const organizationWithMembershipSchema = organizationSchema.extend({
   included: organizationIncludedSchema.extend({ membership: membershipBaseSchema }),
 });
 
-/** The organization's create and update body schemas. */
-export const organizationContract = evolutionContract.channel('organization', {
-  createItem: z.object({
+/** One item: a tenant holds one organization. */
+export const organizationCreateBodySchema = z
+  .object({
     id: validTempIdSchema,
     name: validNameSchema,
     slug: validSlugSchema,
@@ -69,65 +62,37 @@ export const organizationContract = evolutionContract.channel('organization', {
       description:
         'Create unpublished: only its prepare roles are invited until it is published. Ignored unless the hierarchy declares `drafts` for organizations.',
     }),
-  }),
-  updateBody: createInsertSchema(organizationsTable, {
+  })
+  .array()
+  .min(1)
+  .max(1);
+
+export const organizationUpdateBodySchema = z
+  .object({
     slug: validSlugSchema,
     name: validNameSchema,
     shortName: validNameSchema.nullable(),
     regionCode: regionCodeSchema.nullable(),
     timeZone: timeZoneSchema.nullable(),
+    defaultLanguageCode: languageSchema,
     languageCodes: z.array(languageSchema).min(1).max(64),
-    defaultLanguageCode: languageSchema.optional(),
-    websiteUrl: validUrlSchema.nullable(),
     // A union keeps `null` in the spec: the email schema states its own OpenAPI type, which `.nullable()` leaves as is.
     notificationEmail: z.union([validEmailSchema, z.null()]),
+    color: z.string().max(maxLength.field).nullable(),
     thumbnailUrl: validCDNUrlSchema.nullable(),
     bannerUrl: validCDNUrlSchema.nullable(),
+    websiteUrl: validUrlSchema.nullable(),
     welcomeText: z.string().max(maxLength.html).nullable(),
+    chatSupport: z.boolean(),
     organizationFlags: mergePatchSchema(organizationFlagsSchema),
     setupConfig: mergePatchSchema(setupConfigSchema),
     toolsConfig: mergePatchSchema(channelToolsConfigSchema('organization')),
   })
-    .pick({
-      slug: true,
-      name: true,
-      shortName: true,
-      regionCode: true,
-      timeZone: true,
-      defaultLanguageCode: true,
-      languageCodes: true,
-      notificationEmail: true,
-      color: true,
-      thumbnailUrl: true,
-      bannerUrl: true,
-      websiteUrl: true,
-      welcomeText: true,
-      chatSupport: true,
-      organizationFlags: true,
-      setupConfig: true,
-      toolsConfig: true,
-    })
-    .partial(),
-});
+  .partial();
 
 export const organizationPublishResponseSchema = z.object({
   organization: organizationSchema,
   invitationCount: z.number().int().min(0).openapi({ description: 'Invitations held while it was a draft and sent now.' }),
 });
 
-/** Batch create body: refuses duplicate slugs. */
-export const organizationCreateBodySchema = organizationContract.createItemSchema
-  .array()
-  .min(1)
-  .max(10)
-  .refine(noDuplicateSlugsRefine, translatedError('error:duplicate_slugs'));
-
-export const organizationUpdateBodySchema = organizationContract.updateBodySchema;
-
-export const organizationListQuerySchema = listQuerySchema.extend({
-  orderBy: orderByQuerySchema(['id', 'name', 'createdAt', 'displayOrder'], 'displayOrder asc'),
-  memberUserId: validUuidSchema.optional().describe('Lists the organizations in which this user is a member and the caller sees them.'),
-  role: z.enum(roles.all).optional(),
-  excludeHidden: booleanTransformSchema,
-  include: includeQuerySchema,
-});
+export const organizationListQuerySchema = channelListQuerySchema;

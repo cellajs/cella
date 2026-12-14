@@ -27,7 +27,7 @@ type CreateBundleInput = z.infer<typeof bundleCreateBodyStxSchema>;
 export const liveBundlesPerCreator = 10;
 
 /**
- * Creates a pending bundle of `volumeCount` pending volumes.
+ * Creates a bundle of `volumeCount` pending volumes.
  * @returns The bundle, and `created` when this request inserted it.
  * @throws AppError 404 for a channel the caller does not read or outside the organization.
  * @throws AppError 503 `bundle_unavailable` on a server that cannot pack or store a bundle.
@@ -43,19 +43,12 @@ export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInpu
 
   requireBundlesAvailable();
   const { channel } = input;
-  if (channel.entityType === 'organization' && channel.id !== organization.id)
-    throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
-  await getValidChannel(ctx, channel.id, channel.entityType, 'read');
+  const { entity: channelRow } = await getValidChannel(ctx, channel.id, channel.entityType, 'read');
 
   const [inserted] = await tenantWrite(ctx, async (txCtx) => {
-    // Locked before the count: two creates by one person count one after the other.
-    await lockTenantQuota(txCtx, { tenantId: organization.tenantId, key: 'bundle' });
-    if ((await countLiveBundlesOf(txCtx, ctx.var.actor.id)) >= liveBundlesPerCreator) {
-      throw new AppError(403, 'bundle_limit_reached', 'warn', { entityType: 'bundle', meta: { quota: liveBundlesPerCreator } });
-    }
-    const placeCtx: OrgContext = { var: { ...ctx.var, db: txCtx.var.db } };
     const values = {
       ...input,
+      channel: { ...channel, name: channelRow.name },
       volumes: Array.from({ length: volumeCount }, () => ({ ...pendingVolume })),
       bucketName: appConfig.s3.privateBucketName,
       tenantId: organization.tenantId,
@@ -64,7 +57,12 @@ export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInpu
       createdBy: ctx.var.actor.id,
       stx: buildStx(stx),
     };
-    const { columns: placement } = await resolveRowHome(placeCtx, 'bundle', {}, values);
+    const { columns: placement } = await resolveRowHome(txCtx, 'bundle', {}, values);
+    // Locked before the count: two creates by one person count one after the other.
+    await lockTenantQuota(txCtx, { tenantId: organization.tenantId, key: 'bundle' });
+    if ((await countLiveBundlesOf(txCtx, ctx.var.actor.id)) >= liveBundlesPerCreator) {
+      throw new AppError(403, 'bundle_limit_reached', 'warn', { entityType: 'bundle', meta: { quota: liveBundlesPerCreator } });
+    }
     const bundle = { ...values, ...placement } satisfies InsertBundleModel;
 
     const rows = await insertWithinTenantQuota(txCtx, 'bundle', () => insertBundle(txCtx, bundle));

@@ -163,10 +163,6 @@
               "duration": 3600
             }
           },
-          "insertEntityLock": {
-            "name": "Create lock",
-            "description": "One create at a time for each tenant. A second one during that time gets a 409."
-          },
           "linkCardsLimiter": {
             "name": "Link previews",
             "description": "Link cards and image imports for each user.",
@@ -2576,8 +2572,8 @@
           },
           "status": {
             "type": "string",
-            "enum": ["pending", "building", "ready", "failed"],
-            "description": "`pending` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not."
+            "enum": ["building", "ready", "failed"],
+            "description": "`building` until its volumes settle, `ready` once every volume is stored, `failed` once one is not."
           },
           "channel": {
             "type": "object",
@@ -2659,17 +2655,9 @@
             "maximum": 9007199254740991,
             "description": "The planned size until the bundle is ready, then the stored size of its zips."
           },
-          "readyAt": {
-            "type": ["string", "null"]
-          },
           "expiresAt": {
             "type": ["string", "null"],
             "description": "When the bundle and its zips are deleted."
-          },
-          "failure": {
-            "type": ["string", "null"],
-            "enum": ["packing_failed", "upload_aborted", "canceled", "timeout", "zip_missing", null],
-            "description": "Why the bundle failed; null otherwise."
           },
           "organizationId": {
             "type": "string",
@@ -2698,9 +2686,7 @@
           "fileCount",
           "filesMissing",
           "totalBytes",
-          "readyAt",
           "expiresAt",
-          "failure",
           "organizationId"
         ],
         "description": "The record of an export: zips its creator downloads for a few days. Only its creator reads it. The browser composes the entries, the server packs each volume's files without passing them through the API, and the row tells how far that got.",
@@ -2759,9 +2745,7 @@
           "fileCount": 29,
           "filesMissing": 0,
           "totalBytes": 36503099,
-          "readyAt": "2024-03-14T17:29:20.475Z",
-          "expiresAt": "2024-03-21T17:29:20.475Z",
-          "failure": null
+          "expiresAt": "2024-03-21T17:29:20.475Z"
         },
         "x-tags": ["data", "bundles", "cella"]
       },
@@ -4413,18 +4397,6 @@
                       }
                     ]
                   },
-                  "organization": {
-                    "anyOf": [
-                      {
-                        "type": "integer",
-                        "minimum": 0
-                      },
-                      {
-                        "type": "string",
-                        "enum": ["unlimited"]
-                      }
-                    ]
-                  },
                   "attachment": {
                     "anyOf": [
                       {
@@ -4486,7 +4458,7 @@
                     ]
                   }
                 },
-                "required": ["user", "organization", "attachment", "bundle", "serviceAccount", "apiKey", "ltiConnection"],
+                "required": ["user", "attachment", "bundle", "serviceAccount", "apiKey", "ltiConnection"],
                 "description": "Caps per tenant on entities, service accounts, API keys and LTI connections"
               },
               "rateLimits": {
@@ -4608,7 +4580,6 @@
           "expiresAt": null,
           "restrictions": {
             "quotas": {
-              "organization": 1,
               "user": 1000,
               "attachment": 100,
               "bundle": 50,
@@ -10735,9 +10706,7 @@
                       "fileCount": 28,
                       "filesMissing": 0,
                       "totalBytes": 17609718,
-                      "readyAt": "2024-01-05T11:20:13.816Z",
-                      "expiresAt": "2024-01-12T11:20:13.816Z",
-                      "failure": null
+                      "expiresAt": "2024-01-12T11:20:13.816Z"
                     },
                     {
                       "createdAt": "2024-04-21T04:46:46.267Z",
@@ -10794,9 +10763,7 @@
                       "fileCount": 11,
                       "filesMissing": 0,
                       "totalBytes": 28641074,
-                      "readyAt": "2024-04-21T04:48:46.267Z",
-                      "expiresAt": "2024-04-28T04:48:46.267Z",
-                      "failure": null
+                      "expiresAt": "2024-04-28T04:48:46.267Z"
                     }
                   ],
                   "totalSize": 2
@@ -10893,7 +10860,7 @@
         "operationId": "createBundle",
         "tags": ["bundles", "cella", "product"],
         "summary": "Create bundle",
-        "description": "Creates a pending bundle of pending volumes, within the tenant quota and the caller's own cap of live bundles. Its channel is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.",
+        "description": "Creates a bundle of pending volumes, within the tenant quota and the caller's own cap of live bundles. Its channel is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.",
         "x-enabled-by": {
           "product": "bundle"
         },
@@ -10928,8 +10895,7 @@
                 "name": "Hammes Inc export",
                 "channel": {
                   "entityType": "organization",
-                  "id": "14f5eee7-9e4b-49d6-89cc-ed86f7025285",
-                  "name": "Corwin - Huels"
+                  "id": "14f5eee7-9e4b-49d6-89cc-ed86f7025285"
                 },
                 "volumeCount": 1,
                 "fileCount": 29,
@@ -10963,13 +10929,9 @@
                       "id": {
                         "type": "string",
                         "format": "uuid"
-                      },
-                      "name": {
-                        "type": "string",
-                        "maxLength": 255
                       }
                     },
-                    "required": ["entityType", "id", "name"]
+                    "required": ["entityType", "id"]
                   },
                   "volumeCount": {
                     "type": "integer",
@@ -18131,10 +18093,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Lists the organizations in which this user is a member and the caller sees them."
+              "description": "Lists the rows in which this user is a member, in the organizations where the caller sees them."
             },
             "required": false,
-            "description": "Lists the organizations in which this user is a member and the caller sees them.",
+            "description": "Lists the rows in which this user is a member, in the organizations where the caller sees them.",
             "name": "memberUserId",
             "in": "query"
           },
@@ -18379,10 +18341,10 @@
         ],
         "operationId": "batchCreateOrganizations",
         "tags": ["organizations", "cella", "channel"],
-        "summary": "Create organizations",
-        "description": "Creates one or more new organizations within a tenant.",
+        "summary": "Create organization",
+        "description": "Creates the organization of a tenant, which holds one: the body takes one item.",
         "x-guard": ["userGuard", "tenantGuard"],
-        "x-rate-limiter": ["insertEntityLock", "pointsLimiter"],
+        "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {
             "schema": {
@@ -18428,14 +18390,14 @@
                   "required": ["id", "name", "slug"]
                 },
                 "minItems": 1,
-                "maxItems": 10
+                "maxItems": 1
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "Organizations were created",
+            "description": "Organization was created",
             "content": {
               "application/json": {
                 "example": {
@@ -18505,76 +18467,6 @@
                             "bundle": {
                               "created": 1735599495073,
                               "updated": 1735660940149
-                            }
-                          }
-                        }
-                      }
-                    },
-                    {
-                      "createdAt": "2024-02-24T16:36:46.247Z",
-                      "id": "b1c0f7ee-0443-416a-81c9-06c0e6329323",
-                      "entityType": "organization",
-                      "tenantId": "dwpxxb",
-                      "name": "Lemke, Bode and Reichel-Klocko",
-                      "updatedAt": "2024-02-24T16:36:46.247Z",
-                      "slug": "lemke-bode-and-reichel-klocko",
-                      "thumbnailUrl": null,
-                      "bannerUrl": null,
-                      "createdBy": null,
-                      "updatedBy": null,
-                      "publishedAt": "2024-02-24T16:36:46.247Z",
-                      "archived": false,
-                      "toolsConfig": {},
-                      "path": "b1c0f7ee-0443-416a-81c9-06c0e6329323",
-                      "shortName": "Lemke,",
-                      "regionCode": "NR",
-                      "timeZone": "America/Aruba",
-                      "defaultLanguageCode": "en",
-                      "languageCodes": ["en"],
-                      "notificationEmail": "notifications@lemke-bode-and-reichel-klocko.example",
-                      "color": "#2ad39a",
-                      "websiteUrl": "https://lemke-bode-and-reichel-klocko.example",
-                      "welcomeText": "Welcome to Lemke, Bode and Reichel-Klocko!",
-                      "chatSupport": false,
-                      "organizationFlags": {},
-                      "setupConfig": {},
-                      "included": {
-                        "membership": {
-                          "id": "cf273cfa-8287-4b04-b641-897816829f30",
-                          "tenantId": "dwpxxb",
-                          "channelType": "organization",
-                          "channelId": "b1c0f7ee-0443-416a-81c9-06c0e6329323",
-                          "userId": "1af0d0a2-2457-4cac-b90f-6f6a802cd0ef",
-                          "organizationId": "b1c0f7ee-0443-416a-81c9-06c0e6329323",
-                          "role": "admin",
-                          "displayOrder": 44,
-                          "muted": false,
-                          "hidden": false,
-                          "broughtAlong": false
-                        },
-                        "counts": {
-                          "membership": {
-                            "admin": 22,
-                            "member": 122,
-                            "pending": 44,
-                            "total": 144
-                          },
-                          "entities": {
-                            "attachment": 321,
-                            "bundle": 94
-                          },
-                          "entitiesSelf": {
-                            "attachment": 207,
-                            "bundle": 53
-                          },
-                          "activity": {
-                            "attachment": {
-                              "created": 1733935270933,
-                              "updated": null
-                            },
-                            "bundle": {
-                              "created": 1734373051618,
-                              "updated": 1735009637983
                             }
                           }
                         }
@@ -19327,9 +19219,6 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
-          },
-          "409": {
-            "$ref": "#/components/responses/ConflictError"
           },
           "412": {
             "$ref": "#/components/responses/PreconditionFailedError"
@@ -21999,7 +21888,6 @@
                       "expiresAt": null,
                       "restrictions": {
                         "quotas": {
-                          "organization": 1,
                           "user": 1000,
                           "attachment": 100,
                           "bundle": 50,
@@ -22040,7 +21928,6 @@
                       "expiresAt": null,
                       "restrictions": {
                         "quotas": {
-                          "organization": 1,
                           "user": 1000,
                           "attachment": 100,
                           "bundle": 50,
@@ -22227,21 +22114,6 @@
                               }
                             ]
                           },
-                          "organization": {
-                            "anyOf": [
-                              {
-                                "type": "integer",
-                                "minimum": 0
-                              },
-                              {
-                                "type": "string",
-                                "enum": ["unlimited"]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
                           "attachment": {
                             "anyOf": [
                               {
@@ -22396,21 +22268,6 @@
                         "type": ["object", "null"],
                         "properties": {
                           "user": {
-                            "anyOf": [
-                              {
-                                "type": "integer",
-                                "minimum": 0
-                              },
-                              {
-                                "type": "string",
-                                "enum": ["unlimited"]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "organization": {
                             "anyOf": [
                               {
                                 "type": "integer",
@@ -22612,7 +22469,6 @@
                   "expiresAt": null,
                   "restrictions": {
                     "quotas": {
-                      "organization": 1,
                       "user": 1000,
                       "attachment": 100,
                       "bundle": 50,
@@ -22663,7 +22519,6 @@
                   "expiresAt": null,
                   "restrictions": {
                     "quotas": {
-                      "organization": 1,
                       "user": 1000,
                       "attachment": 100,
                       "bundle": 50,

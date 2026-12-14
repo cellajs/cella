@@ -37,13 +37,15 @@ export const resolveChannelInTenant = async <T extends ChannelEntityType>(
 
 /**
  * Checks `action` on a channel entity; `membership` may be null while allowed, for an admin above it.
- * A merging update reads the row `forUpdate` in its write's transaction, or two overlapping merges lose a change.
+ * A write of the row reads it `forUpdate` in its own transaction: no other write commits between this read and the
+ * write, which its `before`, a merge into the row and the request's preconditions each rest on.
  * `ignoreArchive` skips the archive check: only the archive route, a member's removal, an invitation's withdrawal and
  * the invitation list pass it.
  * @throws AppError 404 when the channel is not found or the caller may not read it.
  * @throws AppError 403 `channel_archived` when a channel above it is archived and `action` is no read, or it is
  * archived itself and `action` is no read or delete.
  * @throws AppError 403 `forbidden` when the caller reads the channel but may not perform `action`.
+ * @throws `forUpdate` outside a transaction: the lock would end with the read.
  */
 export const getValidChannel = async <T extends ChannelEntityType>(
   ctx: TenantDbContext & AccessContext & PreconditionContext & ArchiveContext,
@@ -52,6 +54,8 @@ export const getValidChannel = async <T extends ChannelEntityType>(
   action: Exclude<EntityActionType, 'create'>,
   { ignoreArchive = false, ...lookup }: ChannelLookup & { ignoreArchive?: boolean } = {},
 ): Promise<ValidChannelResult<T>> => {
+  const locked = lookup.forUpdate === true;
+  if (locked && '$client' in ctx.var.db) throw new Error('getValidChannel: forUpdate needs the transaction of the write it guards');
   const entity = await resolveChannelInTenant(ctx, entityId, entityType, lookup);
 
   const row = rowToCheck(entityType, entity);
@@ -63,7 +67,7 @@ export const getValidChannel = async <T extends ChannelEntityType>(
 
   const { allowed, membership } = action === 'read' ? read : checkAccess(access, action, row);
   if (!allowed) throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action } });
-  requirePreconditions(ctx, entityType, entity);
+  requirePreconditions(ctx, entityType, entity, { action, locked });
 
   return { entity, membership };
 };

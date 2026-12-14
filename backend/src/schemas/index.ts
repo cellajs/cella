@@ -4,6 +4,7 @@ export { apiErrorSchema } from '#/schemas/api-error-schemas';
 export {
   booleanTransformSchema,
   channelEntityTypeSchema,
+  channelListQuerySchema,
   channelRefSchema,
   cookieSchema,
   csvQuerySchema,
@@ -18,6 +19,9 @@ export {
   locationSchema,
   maxLength,
   maxPageSizeSchema,
+  /** @public */
+  nestedChannelListShape,
+  /** @public */
   noDuplicateSlugsRefine,
   orderByQuerySchema,
   pageQuerySchema,

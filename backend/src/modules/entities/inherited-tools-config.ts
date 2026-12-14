@@ -58,15 +58,14 @@ export function inheritedLayer(
 }
 
 /**
- * Each row's inherited layer, by row id: a response carries it since a reader can lack access to the ancestors.
+ * Each row's inherited layer, aligned with `rows`: a response carries it since a reader can lack access to the ancestors.
  * It never holds an ancestor's arrangement of the ancestor's own pages.
- * @public
  */
 export async function getInheritedToolsConfigs(
   ctx: InheritedLayerContext,
   entityType: ChannelEntityType,
   rows: readonly ArrangedRow[],
-): Promise<Map<string, ToolsConfig>> {
+): Promise<ToolsConfig[]> {
   const known = new Map<string, ToolsConfig>();
   const { organization } = ctx.var;
   if (organization) known.set(organization.id, organization.toolsConfig);
@@ -81,7 +80,7 @@ export async function getInheritedToolsConfigs(
     for (const { id, toolsConfig } of ancestors) known.set(id, toolsConfig);
   }
 
-  return new Map(rows.map((row) => [row.id, inheritedLayer(entityType, row, known)]));
+  return rows.map((row) => inheritedLayer(entityType, row, known));
 }
 
 /**
@@ -94,6 +93,6 @@ export async function getStackedSlotConfig(
   row: ArrangedRow,
   slot: ChannelSlot,
 ): Promise<SlotToolsConfig | undefined> {
-  const inherited = (await getInheritedToolsConfigs(ctx, entityType, [row])).get(row.id);
-  return mergeSlotArrangements(inherited?.[slot], row.toolsConfig?.[slot]);
+  const [inherited] = await getInheritedToolsConfigs(ctx, entityType, [row]);
+  return mergeSlotArrangements(inherited[slot], row.toolsConfig?.[slot]);
 }

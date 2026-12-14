@@ -37,6 +37,8 @@
         "src/db/utils/published-column.ts",
         // Unused by cella itself: an app whose product rows change channel calls it from its `~move` route.
         "src/modules/entities/operations/move-product.ts",
+        // Unused by cella itself, which has no channel below the organization: an app's channel delete route calls it.
+        "src/modules/entities/operations/delete-channels.ts",
         // `pnpm cella bench` runs bench/run.ts, which imports each scenario; data-setup imports every *.bench.ts.
         "bench/run.ts",
         "bench/scenarios/*.ts",

@@ -12,9 +12,8 @@ import { dispatchMutation } from '#/lib/mutation-bus';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { findSession, insertAnonymousUser, startAnonymousSession } from '#/modules/auth/core';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
-import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import { organizationMemberContext } from '#/modules/organization/operations/member-context';
-import { insertOrganizations } from '#/modules/organization/organization-queries';
+import { insertOrganization } from '#/modules/organization/organization-queries';
 import { kindRestrictionsPatch } from '#/modules/tenants/tenant-restrictions';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { countTenantsCreatedSince, findDemoTenant, findTenant, insertTenant, lockDemoCreation } from '#/modules/tenants/tenants-queries';
@@ -48,14 +47,19 @@ async function buildDemo() {
     const tenant = await insertTenant(txCtx, {
       values: { id: tenantId, kind: 'demo', createdBy: userId, expiresAt, restrictions: kindRestrictionsPatch('demo') },
     });
-    const [organization] = await insertOrganizations(txCtx, {
-      orgs: [{ name, shortName: 'Demo', slug: `demo-${handle}`, tenantId, welcomeText: defaultWelcomeText, createdBy: userId }],
+    const organization = await insertOrganization(txCtx, {
+      name,
+      shortName: 'Demo',
+      slug: `demo-${handle}`,
+      tenantId,
+      welcomeText: defaultWelcomeText,
+      createdBy: userId,
     });
     const role = hierarchy.getMostPrivilegedRole('organization');
     await insertMemberships(txCtx, { items: [{ userId, createdBy: userId, role, entity: organization }] });
 
     const memberCtx = await organizationMemberContext(txCtx, { user, tenant, organization });
-    await dispatchMutation(memberCtx, 'organization.created', { after: [withOrganizationDefaults(organization)] });
+    await dispatchMutation(memberCtx, 'organization.created', { after: [organization] });
     return { user, tenant, organization, expiresAt };
   });
 }

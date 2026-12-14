@@ -58,7 +58,6 @@ const bundles = [
     fileCount: 1204,
     filesMissing: 2,
     totalBytes: 4_110_000_000,
-    readyAt: hourAgo,
     expiresAt: inAWeek,
   }),
   bundle('b3', 'Acme 2026-11-28', {
@@ -66,10 +65,9 @@ const bundles = [
     volumes: [volume('stored')],
     fileCount: 120,
     totalBytes: 52_000_000,
-    readyAt: hourAgo,
     expiresAt: inAWeek,
   }),
-  bundle('b4', 'Acme 2026-11-27', { status: 'failed', volumes: [volume('failed', { failure: 'timeout' })], failure: 'timeout' }),
+  bundle('b4', 'Acme 2026-11-27', { status: 'failed', volumes: [volume('failed', { failure: 'timeout' })] }),
 ];
 
 const organization = { id: 'o', tenantId: 't', name: 'Acme', entityType: 'organization' as const };

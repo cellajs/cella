@@ -15,7 +15,6 @@ export interface SecurityEventTypes {
   'authz.denied': true;
   'bundle.requested': true;
   'bundle.downloaded': true;
-  'bundle.deleted': true;
 }
 
 export type SecurityEventType = keyof SecurityEventTypes;

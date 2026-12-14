@@ -20,7 +20,8 @@ export interface ValidProductResult<K extends ProductEntityType> {
 /**
  * Checks `action` on a product; no caller reaches a row outside the request's organization.
  * The tenant and organization checks repeat RLS: the answer is the same with RLS bypassed.
- * A merging update passes `forUpdate`: unlocked, the later of two overlapping writes drops what the earlier merged.
+ * A write of the row passes `forUpdate` in its own transaction: no other write commits between this read and the
+ * write, which its `before`, its field clock and the request's preconditions each rest on.
  * `ignoreArchive` skips the archive check, only for ending a share: an archive must not keep a share open.
  * @throws AppError 404 when the product is not found or the caller may not read it.
  * @throws AppError 403 `channel_archived` when its home channel, or one above it, is archived and `action` is no read.
@@ -62,7 +63,7 @@ export const getValidProduct = async <K extends ProductEntityType>(
   if (action !== 'read' && !allows(action)) {
     throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action } });
   }
-  requirePreconditions(ctx, entityType, entity);
+  requirePreconditions(ctx, entityType, entity, { action, locked: forUpdate });
 
   return { entity };
 };

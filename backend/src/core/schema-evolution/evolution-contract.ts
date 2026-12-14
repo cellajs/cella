@@ -1,8 +1,9 @@
 // review status:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import { appConfig, type ChannelEntityType, entityIdColumnKey, hierarchy, type ProductEntityType } from 'shared';
+import { appConfig, type ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
+import { requireNoAncestorColumns } from '#/core/openapi-validation';
 import { createUpdateItemSchema, createUpdateSchema } from '#/core/schema-evolution/update-schema';
 import { isArrayDelta } from '#/core/stx/array-delta';
 import { resolveServerUpdateOps, resolveUpdateOps } from '#/core/stx/resolve-update';
@@ -26,17 +27,6 @@ const validateNoShareColumns = (entityType: ProductEntityType, body: string, fie
   const named = fields.filter((field) => shareColumnNames.includes(field));
   if (named.length) {
     throw new Error(`[evolutionContract] The ${entityType} ${body} names ${named.join(', ')}, which only ~share and ~unshare write. Leave it out.`);
-  }
-};
-
-/** Refuses at load a body naming an ancestor's id column: `~move` checks a move like a create in the destination. */
-const validateNoAncestorColumns = (entityType: ChannelEntityType | ProductEntityType, body: string, fields: string[]) => {
-  const ancestorColumns: string[] = hierarchy.getOrderedAncestors(entityType).map((ancestor) => entityIdColumnKey(ancestor));
-  const named = fields.filter((field) => ancestorColumns.includes(field));
-  if (named.length) {
-    throw new Error(
-      `[evolutionContract] The ${entityType} ${body} names ${named.join(', ')}, which only a ~move custom method writes. Leave it out.`,
-    );
   }
 };
 
@@ -85,10 +75,10 @@ const keepReadableEmbeddedIds = async <V extends AnyRecord>(ctx: ActorContext, k
 
 const registeredTypes = new Set<string>();
 
-/** The entity types whose module registered its bodies; the registry test compares them with the config. */
+/** The product types whose module registered its bodies; the registry test compares them with the config. */
 export const contractEntityTypes = (): ReadonlySet<string> => registeredTypes;
 
-/** One registration point per entity type for its create and update body schemas. */
+/** One registration point per product type for its create and update body schemas. */
 export const evolutionContract = {
   product<CS extends z.ZodRawShape, U extends z.ZodRawShape, B extends (keyof CS & string) | (keyof U & string) = never>(
     entityType: ProductEntityType,
@@ -102,7 +92,7 @@ export const evolutionContract = {
     registeredTypes.add(entityType);
     validateNoShareColumns(entityType, 'create item', Object.keys(options.createItem.shape));
     validateNoShareColumns(entityType, 'update ops', Object.keys(options.updateOps));
-    validateNoAncestorColumns(entityType, 'update ops', Object.keys(options.updateOps));
+    requireNoAncestorColumns(entityType, 'update ops', Object.keys(options.updateOps));
     const blockFields = options.blockFields ?? [];
     const embeddedKeys = embeddedIdKeys(entityType);
     return {
@@ -129,13 +119,5 @@ export const evolutionContract = {
         }
       },
     };
-  },
-  channel<CS extends z.ZodRawShape, US extends z.ZodRawShape>(
-    entityType: ChannelEntityType,
-    options: { createItem: z.ZodObject<CS>; updateBody: z.ZodObject<US> },
-  ) {
-    registeredTypes.add(entityType);
-    validateNoAncestorColumns(entityType, 'update body', Object.keys(options.updateBody.shape));
-    return { entityType, createItemSchema: options.createItem, updateBodySchema: options.updateBody };
   },
 };

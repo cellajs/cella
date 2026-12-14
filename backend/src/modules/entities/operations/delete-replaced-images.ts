@@ -3,14 +3,12 @@
 import { appConfig } from 'shared';
 import { isOrganizationKey } from 'shared/documents/media-ref';
 import { baseDb } from '#/db/db';
+import { imageFields } from '#/db/storage-columns';
 import { tenantReadById } from '#/db/tenant-transaction';
-import { deleteStoredObjects, isObjectStorageConfigured } from '#/lib/object-storage';
-import { findLiveAttachmentKeys, findNamedImageKeys } from '#/modules/attachment/attachment-queries';
-import { publicKeyOf } from '#/modules/attachment/helpers/storage-key';
+import { deleteStoredObjects, isObjectStorageConfigured, publicKeyOf } from '#/lib/object-storage';
+import { findLiveAttachmentKeys } from '#/modules/attachment/attachment-queries';
+import { findNamedImageKeys } from '#/modules/entities/entities-queries';
 import { log } from '#/utils/logger';
-
-/** The `imageColumns` of db/storage-columns.ts, under their field names on a user or channel row. */
-const imageFields = ['thumbnailUrl', 'bannerUrl'] as const;
 
 type ImageValues = Partial<Record<(typeof imageFields)[number], unknown>>;
 

@@ -4,7 +4,7 @@ import type { z } from '@hono/zod-openapi';
 import { deriveDescription } from 'shared/documents/derive-description-core';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { requireNoWriteBetween, requirePreconditionsChecked } from '#/core/preconditions';
+import { requirePreconditionsChecked } from '#/core/preconditions';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
@@ -22,7 +22,6 @@ type UpdateAttachmentInput = z.infer<typeof attachmentUpdateStxBodySchema>;
 /**
  * Writes one attachment's update in the enclosing transaction, to a row it read locked and checked.
  * @throws AppError 400 for a description with media outside the organization.
- * @throws AppError 412 when another write came between the precondition check and the update.
  * @throws AppError 404 when the update matched no row.
  */
 async function writeAttachmentUpdate(
@@ -44,17 +43,13 @@ async function writeAttachmentUpdate(
     ...updateStamps(txCtx.var.actor.id),
   };
   const updated = await updateAttachment(txCtx, { id: entity.id, values });
-  if (!updated) {
-    requireNoWriteBetween(txCtx, 'attachment', entity.id);
-    throw new AppError(404, 'not_found', 'warn', { entityType: 'attachment' });
-  }
+  if (!updated) throw new AppError(404, 'not_found', 'warn', { entityType: 'attachment' });
   return { updated, changedFields: resolved.acceptedFieldNames };
 }
 
 /** Updates one attachment; it is also the Yjs materializer for a description the relay posts. */
 export async function updateAttachmentOp(ctx: ActorContext, id: string, input: UpdateAttachmentInput) {
   const { attachment, written } = await tenantWrite(ctx, async (txCtx) => {
-    // Locked: the merge below starts from this row, so no other write may commit between the read and the update.
     const { entity } = await getValidProduct(txCtx, id, 'attachment', 'update', { forUpdate: true });
 
     const write = await writeAttachmentUpdate(txCtx, entity, input);

@@ -38,7 +38,7 @@ const bundleVolumeSchema = z.object({
 export type BundleVolumeState = z.infer<typeof bundleVolumeSchema>;
 
 const bundleFieldDescriptions = {
-  status: '`pending` until a volume starts, `building` while one packs, `ready` once every volume is stored, `failed` once one is not.',
+  status: '`building` until its volumes settle, `ready` once every volume is stored, `failed` once one is not.',
   channel: 'What was exported: the organization or one of its channels, which its creator read when the bundle was made.',
   volumes:
     'One zip each, in order: volume `n` is index `n - 1`. `bytes` is the planned size until the zip is stored, then its stored size; `failure` names why that volume failed, and `startedAt` when its start began.',
@@ -47,7 +47,6 @@ const bundleFieldDescriptions = {
     'Files left out of the zips: one the server could not sign, such as a file not uploaded yet, or the packer could not fetch, such as one deleted meanwhile.',
   totalBytes: 'The planned size until the bundle is ready, then the stored size of its zips.',
   expiresAt: 'When the bundle and its zips are deleted.',
-  failure: 'Why the bundle failed; null otherwise.',
 } as const;
 
 const refinements = { channel: bundleChannelSchema, volumes: z.array(bundleVolumeSchema), keys: z.record(z.string(), z.string()) };
@@ -63,7 +62,7 @@ export const bundleSchema = z.object({ ...bundleSelectSchema.shape, ...auditShap
 const bundleCreateBodySchema = z.object({
   id: validUuidSchema,
   name: validNameSchema,
-  channel: bundleChannelSchema,
+  channel: bundleChannelSchema.omit({ name: true }),
   volumeCount: z.number().int().min(1).max(bundleLimits.volumesPerBundle),
   fileCount: z
     .number()
