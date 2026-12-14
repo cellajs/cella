@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: tests
 grep: preconditionWhere, requireNoWriteBetween
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # A conditional write reads its row with a lock: `preconditionWhere` and `requireNoWriteBetween` go
 

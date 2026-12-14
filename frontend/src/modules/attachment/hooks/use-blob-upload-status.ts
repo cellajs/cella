@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { liveQuery, type Subscription } from 'dexie';
 import { useSyncExternalStore } from 'react';

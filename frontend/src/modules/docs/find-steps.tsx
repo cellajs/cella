@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
 import { type KeyboardEvent, useState } from 'react';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Link, useNavigate } from '@tanstack/react-router';
 import { memo, type ReactNode } from 'react';

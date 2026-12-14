@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 type TimeSpanUnit = 'ms' | 's' | 'm' | 'h' | 'd' | 'w';
 

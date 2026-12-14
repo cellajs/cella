@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 // The scale an app develops against: the template keeps 100 small organizations.
 

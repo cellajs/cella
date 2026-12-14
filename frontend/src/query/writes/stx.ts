@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { StxBase } from 'sdk';
 import { formatHlc } from 'shared/sync/hlc';

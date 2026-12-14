@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 4d771bb6)
+// review:reviewed by:flipvanhaaren (2026-12-12, 4d771bb6)
 
 import './lib/tracing'; // the relay's gauges, also where the API process hosts the relay under `singleVM`
 import { waitForApi } from 'shared/service/wait-for-api';

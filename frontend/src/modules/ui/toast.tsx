@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Toast as ToastPrimitive } from '@base-ui/react/toast';
 import { CircleCheckIcon, InfoIcon, LoaderCircleIcon, OctagonXIcon, TriangleAlertIcon, XIcon } from 'lucide-react';

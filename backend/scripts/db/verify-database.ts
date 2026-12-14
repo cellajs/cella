@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getTableName, type SQL, sql } from 'drizzle-orm';
 import { appConfig, toColumnName, visitorViews } from 'shared';

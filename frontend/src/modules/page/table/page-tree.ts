@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { TreeRow } from '~/modules/common/data-table/tree/build-tree';
 import type { DocPage } from '~/modules/page/content';

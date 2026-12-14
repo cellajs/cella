@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ActorContext } from '#/core/context';
 import { servedRow } from '#/db/utils/served-columns';

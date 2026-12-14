@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { IconComponent } from '~/modules/common/icons/types';
 import { cn } from '~/utils/cn';

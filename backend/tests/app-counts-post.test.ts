@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { gzipSync } from 'node:zlib';
 import type { ReadableLogRecord } from '@opentelemetry/sdk-logs';

@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 605a5db5)
+// review:reviewed by:flipvanhaaren (2026-12-12, 605a5db5)
 
 import type { hierarchy, roles } from './config/config.default.ts';
 import { appConfig } from './src/config-builder/app-config.ts';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { StreamChange } from 'sdk';
 import { frontendSpanNames } from 'shared/telemetry/tracing';

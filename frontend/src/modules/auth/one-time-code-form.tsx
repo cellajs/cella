@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useEffect, useState } from 'react';
 import { getBlockPendingUpload, type PendingUpload, subscribePendingUploads } from '~/modules/attachment/helpers/pending-uploads';

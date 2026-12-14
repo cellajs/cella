@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import Autoplay from 'embla-carousel-autoplay';
 import { PauseIcon, PlayIcon } from 'lucide-react';

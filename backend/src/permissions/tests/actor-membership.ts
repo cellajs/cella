@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 

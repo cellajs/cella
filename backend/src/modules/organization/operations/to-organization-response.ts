@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ActorBinding, ActorContext } from '#/core/context';
 import { toChannelResponse } from '#/modules/entities/operations/to-channel-response';

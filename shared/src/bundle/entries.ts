@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 export type BundleTextEntry = { path: string; text: string };
 

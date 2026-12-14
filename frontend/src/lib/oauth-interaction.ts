@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig } from 'shared';
 import type { ConsentDetails } from 'shared/oauth-consent';

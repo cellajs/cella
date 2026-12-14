@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { generateId } from 'shared/utils/entity-id';
 import { generateServerHLC } from '#/core/stx/hlc';

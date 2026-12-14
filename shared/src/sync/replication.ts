@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** The replication slot CDC reads unless `CDC_SLOT_NAME` names another. */
 export const defaultCdcSlotName = 'cdc_slot';

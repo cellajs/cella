@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 interface BatchResponse<T> {
   results: T[];

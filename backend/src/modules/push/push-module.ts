@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { defineBackendModule } from '#/lib/module';
 import { pushHandlers } from '#/modules/push/push-handlers';

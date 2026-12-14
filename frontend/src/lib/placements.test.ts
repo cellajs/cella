@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { assumeNoArrangements, withArrangement } from 'shared/testing/arrangements';
 import { describe, expect, it } from 'vitest';

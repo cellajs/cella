@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 98d89a7c)
+// review:reviewed by:flipvanhaaren (2026-12-13, 98d89a7c)
 
 import pg from 'pg';
 import { appConfig } from 'shared';

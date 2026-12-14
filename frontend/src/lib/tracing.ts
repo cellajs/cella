@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type Span, SpanStatusCode } from '@opentelemetry/api';
 import type { CleanSpanAttributes, SpanData, TraceContext } from 'shared/telemetry/tracing';

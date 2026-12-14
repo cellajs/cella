@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { MembershipBase } from 'sdk';
 import { type ChannelEntityType, hierarchy } from 'shared';

@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, d9f8d2ad)
+// review:reviewed by:flipvanhaaren (2026-12-13, d9f8d2ad)
 
 import pg from 'pg';
 import { dbUrl } from '../config';

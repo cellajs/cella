@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { describe, expect, it } from 'vitest';
 import { isUnpublishedDraft } from './published-rows.ts';

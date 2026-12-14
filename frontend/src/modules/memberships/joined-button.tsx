@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { CheckIcon, UserRoundXIcon, XIcon } from 'lucide-react';
 import type { MouseEvent } from 'react';

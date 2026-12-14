@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { randomInt } from 'node:crypto';
 import { eq, getTableName, sql } from 'drizzle-orm';

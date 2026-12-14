@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { CloudOffIcon, DownloadIcon } from 'lucide-react';
 import { type MouseEvent, Suspense } from 'react';

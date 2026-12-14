@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type MouseEvent, type PointerEvent, useEffect, useRef, useState, type WheelEvent } from 'react';
 

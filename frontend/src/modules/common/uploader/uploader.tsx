@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Trans, useTranslation } from 'react-i18next';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';

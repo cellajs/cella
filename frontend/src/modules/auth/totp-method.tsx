@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';

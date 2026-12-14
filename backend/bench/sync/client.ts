@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 04b03bf4)
+// review:reviewed by:flipvanhaaren (2026-12-13, 04b03bf4)
 
 import { performance } from 'node:perf_hooks';
 import type { SseEvent, Vu } from '@cellajs/cli/bench';

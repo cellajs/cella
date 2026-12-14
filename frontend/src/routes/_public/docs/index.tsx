@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, c6495983)
+// review:reviewed by:flipvanhaaren (2026-12-14, c6495983)
 
 import { createFileRoute } from '@tanstack/react-router';
 import { DocsLandingPage } from '~/modules/docs/docs-landing-page';

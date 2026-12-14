@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 export * from './render-checkbox';
 export * from './render-edit-status';

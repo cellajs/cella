@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type HTMLMotionProps, motion, useReducedMotion } from 'motion/react';
 import { memo } from 'react';

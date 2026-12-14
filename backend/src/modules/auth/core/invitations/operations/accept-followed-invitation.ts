@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { NotificationLinkSearch } from 'shared/notification-link';
 import type { RequestContext } from '#/core/context';

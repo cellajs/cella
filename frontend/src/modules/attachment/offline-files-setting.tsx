@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Slider as SliderPrimitive } from '@base-ui/react/slider';
 import { TriangleAlertIcon } from 'lucide-react';

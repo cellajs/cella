@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: hideable, isChannelHideable, not_hideable
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # A member can hide every channel type
 

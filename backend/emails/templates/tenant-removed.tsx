@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, af2fa025)
+// review:reviewed by:flipvanhaaren (2026-12-13, af2fa025)
 
 import type { DeliveryNoteStatic } from '../chat-text';
 import { EmailLayout, EmailText } from '../components';

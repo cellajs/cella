@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { and, eq } from 'drizzle-orm';
 import { acceptInvitation, listInvitations, listMyInvitations, publishOrganization, resendInvitation } from 'sdk';

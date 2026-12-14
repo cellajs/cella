@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { bigint, jsonb, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
 import { tenantIdLength } from '#/db/utils/constraints';

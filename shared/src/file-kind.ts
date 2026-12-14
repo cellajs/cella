@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 9250e2df)
+// review:reviewed by:flipvanhaaren (2026-12-12, 9250e2df)
 
 /** Kinds a content type sorts a file into; each kind has an icon, a translation and a link preview image. */
 export const fileKindNames = [

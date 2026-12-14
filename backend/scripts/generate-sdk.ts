@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { registerOpenApiDocs, writeOpenApiCache } from '#/core/openapi-registration';
 import { baseApp } from '#/routes';

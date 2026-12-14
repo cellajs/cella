@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { YjsDocKey, YjsDocRef } from 'shared';

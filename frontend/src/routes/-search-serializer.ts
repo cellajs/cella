@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, 9f184dad)
+// review:reviewed by:flipvanhaaren (2026-12-14, 9f184dad)
 
 export const parseSearch = (searchStr: string): Record<string, string> => Object.fromEntries(new URLSearchParams(searchStr));
 

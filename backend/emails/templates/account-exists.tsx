@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, f0e3c1bc)
+// review:reviewed by:flipvanhaaren (2026-12-13, f0e3c1bc)
 
 import { appConfig } from 'shared';
 import { EmailButton, EmailGreeting, EmailLayout, EmailParagraph } from '../components';

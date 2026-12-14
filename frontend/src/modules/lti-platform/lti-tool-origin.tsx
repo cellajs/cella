@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useTranslation } from 'react-i18next';
 import { DateTooltip } from '~/modules/common/date-tooltip';

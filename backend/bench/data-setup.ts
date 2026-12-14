@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, f4e2b32a)
+// review:reviewed by:flipvanhaaren (2026-12-13, f4e2b32a)
 
 import { resolve } from 'node:path';
 import process from 'node:process';

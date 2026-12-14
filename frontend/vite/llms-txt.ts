@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, b5e9c9e4)
+// review:reviewed by:flipvanhaaren (2026-12-14, b5e9c9e4)
 
 import path from 'node:path';
 import { type RepoLinkOptions, relativeRepoLink } from './remark-link-repo-paths.ts';

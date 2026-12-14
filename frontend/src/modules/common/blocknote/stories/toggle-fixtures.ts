@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { toggleButtonSelector } from '~/modules/common/blocknote/helpers/toggle-state';
 

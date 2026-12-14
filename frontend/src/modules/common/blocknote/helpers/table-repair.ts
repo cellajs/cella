@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { rowGroups, tableSlots } from '~/modules/common/blocknote/helpers/table-layout';
 

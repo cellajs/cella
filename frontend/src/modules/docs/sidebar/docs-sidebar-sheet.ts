@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { MouseEvent } from 'react';
 import { type InternalSheet, sheeter } from '~/modules/common/sheeter/use-sheeter';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig } from 'shared';
 import '#/modules.app'; // composition root: registers every backend module, whose route mounts are applied below

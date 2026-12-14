@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type ReactNode, useEffect, useState } from 'react';
 import { computeSpanStats } from 'shared/telemetry/tracing';

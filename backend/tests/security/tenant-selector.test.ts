@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';

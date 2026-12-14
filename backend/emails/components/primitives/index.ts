@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 24a833eb)
+// review:reviewed by:flipvanhaaren (2026-12-13, 24a833eb)
 
 // Vendored subset of jsx-email primitives (v3.2.1, MIT). See ../../README.md for what was kept.
 

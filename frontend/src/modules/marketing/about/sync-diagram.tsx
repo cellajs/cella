@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { ArrowRightIcon, DatabaseIcon, MonitorIcon, ServerIcon } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';

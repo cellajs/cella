@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getTableName } from 'drizzle-orm';
 import { storageColumnsOf } from '#/db/storage-columns';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { InfoIcon, TrashIcon, UploadIcon } from 'lucide-react';
 import { useRef } from 'react';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { cn } from '~/utils/cn';
 import { formatCount } from '~/utils/format-count';

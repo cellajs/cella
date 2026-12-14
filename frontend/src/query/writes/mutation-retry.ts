@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Mutation, QueryClient } from '@tanstack/react-query';
 import { ApiError, gatewayStatuses, isNetworkError, isRateLimited, isUpdateRequired } from '~/lib/api';

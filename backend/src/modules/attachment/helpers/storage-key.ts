@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { isOrganizationKey } from 'shared/documents/media-ref';
 import { isLocalStorageKey } from 'shared/storage-key';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { and, inArray, ne, sql } from 'drizzle-orm';
 import { type ChannelEntityType, checkAccessPerRow, entityIdColumnName, hierarchy, isChannel, rowToCheck } from 'shared';

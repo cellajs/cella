@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { create } from 'zustand';
 import { createJSONStorage, devtools, persist } from 'zustand/middleware';

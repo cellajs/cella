@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { dehydrate, hydrate, MutationObserver, onlineManager, QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

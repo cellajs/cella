@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 const types = ['unauthorized', 'no_session', 'session_expired', 'session_revoked'] as const;
 

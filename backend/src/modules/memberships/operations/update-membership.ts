@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
 import { getHideMoveOrder } from 'shared/utils/display-order';

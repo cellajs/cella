@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { deepHierarchy } from 'shared/testing/deep-fixture';
 import type { SlotToolsConfig, ToolsConfig } from 'shared/tools-config';

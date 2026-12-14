@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, e485af33)
+// review:reviewed by:flipvanhaaren (2026-12-13, e485af33)
 
 import type { BaseProps, JsxEmailComponent } from '../../renderer/types.js';
 

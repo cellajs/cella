@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { execSync } from 'node:child_process';
 import { appConfig } from 'shared';

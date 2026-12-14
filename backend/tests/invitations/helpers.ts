@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { inviteMembers, listMembers } from 'sdk';
 import type { EntityRole } from 'shared';

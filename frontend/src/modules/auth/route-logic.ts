@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type ParsedLocation, redirect } from '@tanstack/react-router';
 import type { z } from 'zod';

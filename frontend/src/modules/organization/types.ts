@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Organization } from 'sdk';
 import type { ChannelEnrichment } from '~/modules/entities/types';

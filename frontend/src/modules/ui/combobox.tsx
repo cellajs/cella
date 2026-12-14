@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
 import { CheckIcon, ChevronDownIcon, XIcon } from 'lucide-react';

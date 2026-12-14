@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { compactVerify, createLocalJWKSet, decodeProtectedHeader } from 'jose';
 import { readLtiKeySet } from '#/lib/lti-key-set';

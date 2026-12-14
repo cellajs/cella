@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { defineBackendModule } from '#/lib/module';
 import { metricHandlers } from '#/modules/metrics/metrics-handlers';

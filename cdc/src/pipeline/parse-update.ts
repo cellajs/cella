@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Pgoutput } from 'pg-logical-replication';
 import { hierarchy, isProduct } from 'shared';

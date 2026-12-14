@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type FileKindName, fileKindOf } from 'shared/file-kind';
 import { isSignableFile } from 'shared/storage-key';

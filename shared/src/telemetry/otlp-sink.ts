@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** The three OpenTelemetry signals a process exports. */
 export type OtlpSignal = 'traces' | 'metrics' | 'logs';

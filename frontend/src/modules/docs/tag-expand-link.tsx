@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Link, type LinkProps } from '@tanstack/react-router';
 import { ChevronDownIcon } from 'lucide-react';

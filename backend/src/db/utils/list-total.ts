@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /**
  * A list's `total`: the page length, an eventually consistent `counter` or an `exact` `COUNT(*)`.

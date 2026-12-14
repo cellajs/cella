@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { BlockNoteSchema, createCodeBlockSpec, defaultStyleSpecs } from '@blocknote/core';
 import { type CustomBlockType, codeBlockConfig } from 'shared/documents/blocknote-schema-configs';

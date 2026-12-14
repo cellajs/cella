@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { OpenAPIHono, type z } from '@hono/zod-openapi';
 import type { ProductEntityType } from 'shared';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type EntityType, hierarchy, type PolicyMatrix, policyMatrix, type RowToCheck } from 'shared';
 import { deepDraftHierarchy, deepEntityTypes } from 'shared/testing/deep-fixture';

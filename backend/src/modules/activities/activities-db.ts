@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { index, jsonb, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
 import { activityActions, appConfig, type TrackedEventType } from 'shared';

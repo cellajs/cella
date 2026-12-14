@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { onModuleRegister } from 'shared/module-registry';
 

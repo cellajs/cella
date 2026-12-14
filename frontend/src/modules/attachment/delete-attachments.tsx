@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Attachment } from 'sdk';
 import { useAttachmentDeleteMutation } from '~/modules/attachment/query';

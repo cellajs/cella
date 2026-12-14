@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ApiError, NetworkError } from '~/lib/api';
 

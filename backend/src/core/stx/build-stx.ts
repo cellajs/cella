@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { advanceClock } from '#/core/stx/hlc';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';

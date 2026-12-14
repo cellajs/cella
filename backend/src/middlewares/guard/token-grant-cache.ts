@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { TTLCache } from '#/lib/ttl-cache';
 import type { UsedGrantRefusal } from '#/modules/oauth-server/grant-policy';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { servicePaths } from '../config-builder/service-paths.ts';
 

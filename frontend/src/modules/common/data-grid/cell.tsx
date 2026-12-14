@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { PencilIcon } from 'lucide-react';
 import { type MouseEvent, memo } from 'react';

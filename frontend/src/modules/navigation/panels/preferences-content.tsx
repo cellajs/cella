@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { MoonIcon, SunIcon } from 'lucide-react';
 import { Suspense } from 'react';

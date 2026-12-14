@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { integer, snakeCase, text, timestamp } from 'drizzle-orm/pg-core';
 

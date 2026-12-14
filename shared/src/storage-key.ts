@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig } from './config-builder/app-config.ts';
 import { isOrganizationKey } from './documents/media-ref.ts';

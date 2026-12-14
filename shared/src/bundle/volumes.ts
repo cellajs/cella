@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type BundleEntry, type BundleFileEntry, type BundleTextEntry, bundlePathKey, byPath, isFileEntry, utf8Length } from './entries.ts';
 import type { BundleLimits } from './limits.ts';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ProductEntityType } from 'shared';
 import { deriveDescriptionFields } from '~/modules/common/description/description-derivation';

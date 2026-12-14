@@ -1,4 +1,4 @@
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 # Sessions and cookies
 
 This document explains how sessions, devices and the auth cookies work.

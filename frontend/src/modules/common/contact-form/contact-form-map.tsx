@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { ArrowUpRightIcon, MilestoneIcon, MinusIcon, PlusIcon } from 'lucide-react';
 import { Map as MapLibreMap, Marker, setWorkerUrl } from 'maplibre-gl';

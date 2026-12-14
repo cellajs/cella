@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type ConfigSwitch, isSwitchOn } from 'shared';
 import { AppError } from '#/core/error';

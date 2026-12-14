@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { AnyValue, Attributes } from '@opentelemetry/api';
 import type { ReadableSpan, SpanProcessor } from '@opentelemetry/sdk-trace';

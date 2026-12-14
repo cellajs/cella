@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type ComponentType, type ReactNode, Suspense } from 'react';
 import { PageSpinner } from '~/modules/common/spinner';

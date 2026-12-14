@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { markdownToHTML } from '@blocknote/core';
 import DOMPurify from 'dompurify';

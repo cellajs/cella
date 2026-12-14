@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig, type ProductEntityType } from 'shared';
 import type { Env, OrgContext } from '#/core/context';

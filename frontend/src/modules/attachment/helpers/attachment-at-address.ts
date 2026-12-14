@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { isOrganizationKey, mediaStorageOrigins } from 'shared/documents/media-ref';
 import { isOriginIn } from 'shared/utils/url-origin';

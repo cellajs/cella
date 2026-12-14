@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { rowToCheck } from 'shared';
 import type { OrgContext, UserContext } from '#/core/context';

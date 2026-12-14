@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { OpenAPIHono, z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';

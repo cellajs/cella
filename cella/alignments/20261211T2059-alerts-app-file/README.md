@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: alertsConfig, AlertConfigEntry
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # The app's alerts move to alerts.app.tsx
 

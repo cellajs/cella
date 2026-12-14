@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import * as decoding from 'lib0/decoding';
 import pg from 'pg';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ChannelEntityType } from 'shared';
 import { settledAfterMountMs, useDelayedFlag } from '~/hooks/use-delayed-flag';

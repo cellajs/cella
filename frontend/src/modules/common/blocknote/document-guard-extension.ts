@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createExtension, createStore, getBlock, nodeToBlock, removeAndInsertBlocks } from '@blocknote/core';
 import i18n from 'i18next';

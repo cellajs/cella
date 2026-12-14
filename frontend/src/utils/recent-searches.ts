@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, f14d0040)
+// review:reviewed by:flipvanhaaren (2026-12-12, f14d0040)
 
 const maxRecentSearches = 5;
 

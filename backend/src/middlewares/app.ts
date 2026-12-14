@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { httpInstrumentationMiddleware } from '@hono/otel';
 import { OpenAPIHono } from '@hono/zod-openapi';

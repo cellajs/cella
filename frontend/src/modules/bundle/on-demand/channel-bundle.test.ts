@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import '~/query/tests/query-client-env';
 import { appConfig } from 'shared';

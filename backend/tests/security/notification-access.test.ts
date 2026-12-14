@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { and, eq, inArray } from 'drizzle-orm';
 import { batchCreateAttachments, type ListNotificationsResponse, listNotifications } from 'sdk';

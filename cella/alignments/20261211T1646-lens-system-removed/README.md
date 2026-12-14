@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: normalizeBody, shared/schema-evolution, defineLens, lens:check, resolveNormalizedUpdateOps, x-client-version
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # The lens system goes: a channel contract loses `normalizeBody`
 

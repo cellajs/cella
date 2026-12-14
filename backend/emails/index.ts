@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 993147dc)
+// review:reviewed by:flipvanhaaren (2026-12-13, 993147dc)
 
 export { accountExistsEmail } from './templates/account-exists';
 export { accountSecurityEmail } from './templates/account-security';

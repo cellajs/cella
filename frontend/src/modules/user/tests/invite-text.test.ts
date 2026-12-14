@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { zInviteMembersBody, zInviteUsersBody } from 'sdk/zod.gen';
 import { describe, expect, it } from 'vitest';

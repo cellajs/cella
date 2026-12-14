@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useJsonViewerContext } from '~/modules/common/json-viewer/context';
 import { jsonViewerTheme } from '~/modules/common/json-viewer/theme';

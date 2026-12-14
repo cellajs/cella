@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { maxWalkedBlockLevels } from '../documents/document-limits.ts';
 import { attachmentIdOf, type DescriptionBlock, type DescriptionInline } from '../documents/text-from-block.ts';

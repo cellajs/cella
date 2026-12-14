@@ -1,4 +1,4 @@
--- review status:unreviewed
+-- review:unreviewed
 -- At the top of the generated migration, above its ALTER TABLE lines.
 -- A tenant whose sign-in policy named providers alone would allow every method afterwards: the migration stops there.
 -- This lists them:

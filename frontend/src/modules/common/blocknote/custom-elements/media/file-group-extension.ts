@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createExtension, createStore } from '@blocknote/core';
 import type { ComputeDropPositionContext } from '@blocknote/core/extensions';

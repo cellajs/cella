@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Preview } from '@storybook/react-vite';
 import { LucideProvider } from 'lucide-react';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import { monitoringService } from '~/modules/legal/legal-config';

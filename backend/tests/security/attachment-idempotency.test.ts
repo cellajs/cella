@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { and, count, eq, isNull } from 'drizzle-orm';
 import { batchCreateAttachments, batchDeleteAttachments } from 'sdk';

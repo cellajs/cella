@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, 71b8872d)
+// review:reviewed by:flipvanhaaren (2026-12-14, 71b8872d)
 
 import { createFileRoute } from '@tanstack/react-router';
 import { OrganizationRouteComponent } from '~/modules/organization/route-components/layout';

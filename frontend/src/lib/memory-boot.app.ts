@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { MemoryBoot } from '~/lib/memory-boot';
 

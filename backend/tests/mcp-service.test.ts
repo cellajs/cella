@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getMcpProtectedResourceMetadata } from 'sdk';
 import { afterAll, describe, expect, it, vi } from 'vitest';

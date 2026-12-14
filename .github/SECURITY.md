@@ -1,4 +1,4 @@
-<!-- review:flipvanhaaren status:reviewed (2026-12-11, 61f0c6e3) -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-11, 61f0c6e3) -->
 # Security Policy
 
 Read more about security in the docs: 

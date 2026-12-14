@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig, hierarchy, pathSegments } from 'shared';
 import { backgroundTierMs } from 'shared/sync/sync-pace';

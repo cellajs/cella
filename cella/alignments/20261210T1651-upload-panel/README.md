@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: UploadDashboard, uppy-styles, upload_multiple, @uppy/dashboard, @uppy/audio
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # Upload panel replaces the Uppy Dashboard
 

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { queryOptions } from '@tanstack/react-query';
 import { type GetPublicCountsResponse, getPublicCounts } from 'sdk';

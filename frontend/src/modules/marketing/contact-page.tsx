@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useTranslation } from 'react-i18next';
 import { ContactForm, ContactMap, useShowContactMap } from '~/modules/common/contact-form/contact-form';

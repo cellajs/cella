@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Dexie } from 'dexie';
 import type { Attachment } from 'sdk';

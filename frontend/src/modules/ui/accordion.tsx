@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Accordion as AccordionPrimitive } from '@base-ui/react/accordion';
 import { ChevronDownIcon } from 'lucide-react';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { and, eq, inArray, like, sql } from 'drizzle-orm';
 import { appConfig } from 'shared';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';

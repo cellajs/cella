@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, a956cbd4)
+// review:reviewed by:flipvanhaaren (2026-12-12, a956cbd4)
 
 import { existsSync } from 'node:fs';
 import { defineConfig } from 'drizzle-kit';

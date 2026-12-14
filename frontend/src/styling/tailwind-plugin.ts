@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, cdfd3bde)
+// review:reviewed by:flipvanhaaren (2026-12-12, cdfd3bde)
 
 import typographyPlugin from '@tailwindcss/typography';
 import { appConfig } from 'shared';

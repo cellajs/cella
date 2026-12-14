@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig } from 'shared';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';

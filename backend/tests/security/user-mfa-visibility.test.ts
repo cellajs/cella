@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getUser, listMembers } from 'sdk';
 import { appConfig } from 'shared';

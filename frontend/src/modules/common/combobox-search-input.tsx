@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { SearchSpinner } from '~/modules/common/search-spinner';
 import { ComboboxPrimitive } from '~/modules/ui/combobox';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type Hook, z } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';

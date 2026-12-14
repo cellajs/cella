@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, c8fac677)
+// review:reviewed by:flipvanhaaren (2026-12-13, c8fac677)
 
 import { type EntityRole, hierarchy } from 'shared';
 import { EmailButton, EmailLayout, EmailNote, EmailParagraph } from '../components';

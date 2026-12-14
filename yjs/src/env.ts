@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 8f81a9df)
+// review:reviewed by:flipvanhaaren (2026-12-12, 8f81a9df)
 
 import { appConfig } from 'shared';
 import { databaseUrlEnv, loadRootEnv, serviceEnvBase } from 'shared/service/service-env';

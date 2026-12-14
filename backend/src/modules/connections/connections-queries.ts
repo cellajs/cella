@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { and, arrayOverlaps, eq, inArray, ne, or } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createHash } from 'node:crypto';
 import { type RouteConfig, z } from '@hono/zod-openapi';

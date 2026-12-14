@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ReactNode } from 'react';
 import { TooltipButton } from '~/modules/common/tooltip-button';

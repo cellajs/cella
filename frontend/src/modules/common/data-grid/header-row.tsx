@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { memo } from 'react';
 import { HeaderCell } from './header-cell';

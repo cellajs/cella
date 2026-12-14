@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getTools } from '~/lib/placements';
 import { meInvitationsQueryOptions } from '~/modules/me/query';

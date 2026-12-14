@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createTotp, generatePasskeyChallenge, generateTotpKey, openLinkToken, signInWithTotp, startSsoFederation, toggleMfa } from 'sdk';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';

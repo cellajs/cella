@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createReactInlineContentSpec } from '@blocknote/react';
 import { mentionConfig } from 'shared/documents/blocknote-schema-configs';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appSecretColumns, appSecretLookingColumns } from '#/db/secret-columns.app';
 import type { productColumns } from '#/db/utils/product-columns';

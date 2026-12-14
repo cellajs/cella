@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { hierarchy, isSeenTracked, type ProductEntityType, seenWindowMs } from 'shared';
 import { matchesUnseenFilters, seenKeys } from '~/modules/seen/helpers';

@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 8ea8466f)
+// review:reviewed by:flipvanhaaren (2026-12-12, 8ea8466f)
 
 import type { ThemeRegistration } from '@shikijs/core';
 

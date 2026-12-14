@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { eq } from 'drizzle-orm';
 import { getSsoEntry, openLinkToken, sendMagicLink, sendSsoRecoveryLink, ssoCallback, startSso, startSsoFederation } from 'sdk';

@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 65da6cde)
+// review:reviewed by:flipvanhaaren (2026-12-12, 65da6cde)
 
 import { type RegisteredRouter, type RouterState, useRouterState } from '@tanstack/react-router';
 

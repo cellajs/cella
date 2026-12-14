@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { FieldValues } from 'react-hook-form';

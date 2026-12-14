@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createMockPinoModule } from 'shared/testing/pino';
 import { vi } from 'vitest';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type AnyPgTable, PgTimestampString, PgTimestampStringBuilder } from 'drizzle-orm/pg-core';
 

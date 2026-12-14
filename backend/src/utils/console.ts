@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import ora, { type Ora } from 'ora';
 import pc from 'picocolors';

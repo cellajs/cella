@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { defineBackendModule } from '#/lib/module';
 import { organizationHandlers, organizationListHandlers } from '#/modules/organization/organization-handlers';

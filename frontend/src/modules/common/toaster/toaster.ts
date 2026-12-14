@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Toast, type ToastManager, type ToastManagerAddOptions } from '@base-ui/react/toast';
 import i18n from 'i18next';

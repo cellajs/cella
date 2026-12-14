@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { RouterProvider } from '@tanstack/react-router';
 import { useOnlineManager } from '~/hooks/use-online-manager';

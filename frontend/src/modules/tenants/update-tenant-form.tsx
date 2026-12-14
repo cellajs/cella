@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { CheckboxGroup } from '@base-ui/react/checkbox-group';
 import { Field } from '@base-ui/react/field';

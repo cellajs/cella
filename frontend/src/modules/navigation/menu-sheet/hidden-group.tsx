@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { ArchiveIcon, ChevronDownIcon, EyeOffIcon } from 'lucide-react';

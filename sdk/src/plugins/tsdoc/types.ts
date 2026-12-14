@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 5da7a407)
+// review:reviewed by:flipvanhaaren (2026-12-12, 5da7a407)
 
 import type { DefinePlugin } from '@hey-api/openapi-ts';
 

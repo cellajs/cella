@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { AncestorChannelIds, RowToCheck } from 'shared';
 import { hierarchy, MissingAncestorError, validateAncestorIds } from 'shared';

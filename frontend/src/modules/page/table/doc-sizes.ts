@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { docsSizes } from 'virtual:docs-sizes';
 import { create } from 'zustand';

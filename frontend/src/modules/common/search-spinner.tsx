@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { SearchIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';

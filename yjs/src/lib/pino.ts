@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 195ae6b3)
+// review:reviewed by:flipvanhaaren (2026-12-13, 195ae6b3)
 
 import { createServiceLog } from 'shared/telemetry/pino';
 import { serviceIdentity } from 'shared/telemetry/service-identity';

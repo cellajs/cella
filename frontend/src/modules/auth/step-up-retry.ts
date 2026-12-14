@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { GetStepUpResponse } from 'sdk';
 import { ApiError } from '~/lib/api';

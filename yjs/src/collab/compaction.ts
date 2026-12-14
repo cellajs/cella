@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { YjsDocRef } from 'shared';
 import { type LogRow, yjsMaxOutsideWriteIds } from '#/modules/yjs/helpers/yjs-log';

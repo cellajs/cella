@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { batchUpdateMax } from 'shared/sync/sync-pace';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';

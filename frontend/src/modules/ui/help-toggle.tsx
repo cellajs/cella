@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { ChevronUpIcon, CircleQuestionMarkIcon } from 'lucide-react';
 import type { ReactNode } from 'react';

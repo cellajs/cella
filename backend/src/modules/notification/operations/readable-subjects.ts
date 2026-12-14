@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Access } from 'shared';
 import { checkAccessPerRow, rowToCheck } from 'shared';

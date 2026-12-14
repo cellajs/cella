@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 634a0bf4)
+// review:reviewed by:flipvanhaaren (2026-12-12, 634a0bf4)
 
 import { useEffect, useState } from 'react';
 import { uiStore } from '~/modules/ui/ui-store';

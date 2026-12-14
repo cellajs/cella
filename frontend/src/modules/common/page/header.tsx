@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Link } from '@tanstack/react-router';
 import { Fragment, type ReactNode } from 'react';

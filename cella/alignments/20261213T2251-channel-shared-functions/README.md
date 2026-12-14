@@ -5,7 +5,7 @@ caughtBy: compiler
 generate: true
 grep: evolutionContract.channel, insertEntityLock, freeSlugs, getInheritedToolsConfigs, insert_in_progress, org_limit_reached, countTenantEntityRows
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # Channel modules call shared functions: the channel contract, `insertEntityLock` and `freeSlugs` go
 

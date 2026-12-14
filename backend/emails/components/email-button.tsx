@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, dd3d3ea9)
+// review:reviewed by:flipvanhaaren (2026-12-13, dd3d3ea9)
 
 import { appConfig } from 'shared';
 import { escapeString } from '../renderer/escape-string';

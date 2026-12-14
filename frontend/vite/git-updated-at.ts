@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, 61a136e4)
+// review:reviewed by:flipvanhaaren (2026-12-14, 61a136e4)
 
 import { execFileSync } from 'node:child_process';
 import { statSync } from 'node:fs';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { FieldValues } from 'react-hook-form';
 import type { BaseFormFieldProps } from '~/modules/common/form-fields/types';

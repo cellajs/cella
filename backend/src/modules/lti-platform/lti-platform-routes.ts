@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { ltiNrps } from '#/lib/lti-vocabulary';

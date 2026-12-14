@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: img-src, frame-src, logoUri, logo_uri, youtube, vimeo, ytimg
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # CSP loads images from the app's own hosts
 

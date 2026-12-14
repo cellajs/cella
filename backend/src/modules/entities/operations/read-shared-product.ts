@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { and, eq } from 'drizzle-orm';
 import { type Access, checkAccess, type ProductEntityType, rowToCheck } from 'shared';

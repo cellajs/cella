@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { cva, type VariantProps } from 'class-variance-authority';
 import useEmblaCarousel, { type UseEmblaCarouselType } from 'embla-carousel-react';

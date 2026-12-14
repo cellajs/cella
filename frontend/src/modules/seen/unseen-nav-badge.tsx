@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { CountBadge } from '~/modules/common/count-badge';
 import { useTotalUnseenCount } from '~/modules/navigation/menu-sheet/helpers/use-menu-item-unseen-count';

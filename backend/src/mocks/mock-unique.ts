@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** Hands out each value a generator makes once, until `resetMockEnforcers`. */
 interface MockUniqueEnforcer {

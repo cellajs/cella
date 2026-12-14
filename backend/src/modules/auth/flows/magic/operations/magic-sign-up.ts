@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { AppError } from '#/core/error';
 import type { Tx } from '#/db/db';

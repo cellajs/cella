@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { describe, expect, it } from 'vitest';
 import { isSafeBundlePath, safeFileName, safePath, takenPaths, uniquePath, utf8Length } from './entries.ts';

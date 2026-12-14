@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { LockIcon } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';

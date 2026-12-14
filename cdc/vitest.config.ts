@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, ef7ba5ca)
+// review:reviewed by:flipvanhaaren (2026-12-12, ef7ba5ca)
 
 import path from 'node:path';
 import { testCdcDatabaseUrl } from 'shared/testing/test-db';

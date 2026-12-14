@@ -1,4 +1,4 @@
-# review:flipvanhaaren status:reviewed (2026-12-11, 7272305d)
+# review:reviewed by:flipvanhaaren (2026-12-11, 7272305d)
 name: PR title
 
 # The squash title is the commit release-please reads; the `main` ruleset requires this job by name.

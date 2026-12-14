@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { checkAccess } from 'shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

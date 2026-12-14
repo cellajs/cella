@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { makeDeepHierarchy } from 'shared/testing/deep-fixture';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

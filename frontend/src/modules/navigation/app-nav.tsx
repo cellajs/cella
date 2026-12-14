@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type StaticDataRouteOption, useRouterState } from '@tanstack/react-router';
 import { useEffect } from 'react';

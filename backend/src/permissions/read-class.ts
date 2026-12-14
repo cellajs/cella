@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createHash } from 'node:crypto';
 import { type Access, type ProductEntityType, readGrants } from 'shared';

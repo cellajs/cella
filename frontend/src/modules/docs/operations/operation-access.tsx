@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Fragment, type ReactNode, useState } from 'react';

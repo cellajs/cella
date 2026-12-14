@@ -1,4 +1,4 @@
-<!-- review:flipvanhaaren status:reviewed (2026-12-12, 179aeb66) -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-12, 179aeb66) -->
 # shared
 
 Shared configuration, types, permissions, translations and utilities used by all packages.

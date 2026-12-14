@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type RefObject, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { getScrollParent, viewportTopOf } from '~/utils/scroll-parent';

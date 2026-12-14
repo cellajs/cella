@@ -1,4 +1,4 @@
-# review:flipvanhaaren status:reviewed (2026-12-11, 0405f655)
+# review:reviewed by:flipvanhaaren (2026-12-11, 0405f655)
 ---
 allowBuilds:
   # Without this verdict pnpm fails a checkout installed before the switch to `lefthook`; remove once all reinstalled.

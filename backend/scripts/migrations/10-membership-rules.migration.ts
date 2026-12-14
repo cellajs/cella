@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { bumpBindingsVersionSQL, bumpBindingsVersionTrigger, keepOrganizationAdminConstraint, keepOrganizationAdminSQL } from '#/db/membership-rules';
 import type { SideEffectBlock, SideEffectProducer } from '../types';

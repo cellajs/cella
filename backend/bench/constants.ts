@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, ab008060)
+// review:reviewed by:flipvanhaaren (2026-12-13, ab008060)
 
 /** How much load each scenario puts on the stack; a copied scenario file varies a run by overriding a value. */
 export const scenarioSettings = {

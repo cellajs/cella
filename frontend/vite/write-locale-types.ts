@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, 8b6ff3c5)
+// review:reviewed by:flipvanhaaren (2026-12-14, 8b6ff3c5)
 
 import path from 'node:path';
 import { writeLocaleTypes } from './locales-plugin.ts';

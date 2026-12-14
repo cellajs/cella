@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-11, 90664ec4)
+// review:reviewed by:flipvanhaaren (2026-12-11, 90664ec4)
 
 import { defineScreenshotsBase, type Page } from '@cellajs/cli/screenshots';
 import { listMyMemberships, listOrganizations } from '../sdk/gen/index.ts';

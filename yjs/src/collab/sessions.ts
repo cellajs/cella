@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import * as encoding from 'lib0/encoding';
 import type { YjsDocKey, YjsDocRef } from 'shared';

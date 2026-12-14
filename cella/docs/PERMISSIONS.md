@@ -1,4 +1,4 @@
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 # Permissions
 
 This document explains Cella's contextual RBAC: how the permission engine answers **may this actor perform this action on this row?** in every route, list, stream and control.

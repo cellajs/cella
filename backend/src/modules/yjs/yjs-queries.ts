@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { and, asc, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 import { type ProductEntityType, toTableName, type YjsDocKey, type YjsDocRef } from 'shared';

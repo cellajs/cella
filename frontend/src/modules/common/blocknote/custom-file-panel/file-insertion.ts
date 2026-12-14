@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { docToBlocks, insertBlocks } from '@blocknote/core';
 import i18n from 'i18next';

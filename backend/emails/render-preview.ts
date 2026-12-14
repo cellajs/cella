@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 2cd6a09b)
+// review:reviewed by:flipvanhaaren (2026-12-13, 2cd6a09b)
 
 import { getEmailTemplates } from '#/lib/module';
 import { emailFrame } from './frame';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { UserContext } from '#/core/context';
 import type { ConnectedApp } from '#/modules/me/me-schema';

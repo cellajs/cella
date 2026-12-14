@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** The default admin, seeded in development. */
 export const defaultAdminUser = {

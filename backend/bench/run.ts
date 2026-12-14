@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 9b730832)
+// review:reviewed by:flipvanhaaren (2026-12-13, 9b730832)
 
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';

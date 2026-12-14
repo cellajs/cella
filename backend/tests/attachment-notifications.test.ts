@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { type ListNotificationsResponse, listNotifications, updateAttachment } from 'sdk';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig, type TokenKind } from 'shared';
 import { TimeSpan } from '#/utils/time-span';

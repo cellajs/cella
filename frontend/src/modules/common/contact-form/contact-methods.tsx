@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { CalendarCheckIcon, CopyIcon, MailIcon, MapPinIcon, PhoneCallIcon } from 'lucide-react';
 import { type MouseEvent, useId } from 'react';

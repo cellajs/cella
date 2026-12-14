@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 56e85bc2)
+// review:reviewed by:flipvanhaaren (2026-12-12, 56e85bc2)
 
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';

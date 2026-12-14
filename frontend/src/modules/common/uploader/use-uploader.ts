@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { UploadTemplateId } from 'shared';
 import { create } from 'zustand';

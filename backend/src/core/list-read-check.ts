@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { hierarchy } from 'shared';
 import { isRecord } from 'shared/utils/as-record';

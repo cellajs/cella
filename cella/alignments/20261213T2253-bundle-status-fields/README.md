@@ -5,7 +5,7 @@ caughtBy: compiler
 generate: true
 grep: readyAt, ready_at, getOwnBundle, bundle.deleted
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # A bundle loses `readyAt`, its own `failure` and the status `pending`
 

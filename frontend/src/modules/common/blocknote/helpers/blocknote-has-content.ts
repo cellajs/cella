@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type CustomBlock, isMediaBlock } from '~/modules/common/blocknote/types';
 

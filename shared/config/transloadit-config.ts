@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, b1130b76)
+// review:reviewed by:flipvanhaaren (2026-12-12, b1130b76)
 
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: ${VAR} placeholders are Transloadit assembly variables
 const thumbnail = {

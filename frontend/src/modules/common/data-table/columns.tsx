@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { BoxIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';

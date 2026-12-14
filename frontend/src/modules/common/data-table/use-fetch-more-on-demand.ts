@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useEffect } from 'react';
 import type { ListPaging } from '~/modules/common/data-table/use-infinite-rows';

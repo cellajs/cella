@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { recordFromKeys } from 'shared';
 import { unboundColumns } from 'shared/testing/unbound-columns';

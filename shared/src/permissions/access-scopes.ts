@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { EntityActionType, EntityType } from '../../types.ts';
 import type { PolicyMatrix } from './types.ts';

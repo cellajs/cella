@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useEffectEvent, useLayoutEffect, useRef } from 'react';
 import type { Omit, RenderEditCellProps } from './types';

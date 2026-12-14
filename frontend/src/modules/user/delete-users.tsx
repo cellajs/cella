@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { DeleteItems, type DeleteItemsProps } from '~/modules/common/delete-items';
 import { useUserDeleteMutation } from '~/modules/user/query';

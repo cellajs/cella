@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { BellIcon, EllipsisIcon, HomeIcon, MenuIcon, SearchIcon, UserIcon } from 'lucide-react';
 import { appConfig } from 'shared';

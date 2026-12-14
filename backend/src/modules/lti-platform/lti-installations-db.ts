@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { jsonb, snakeCase, uuid } from 'drizzle-orm/pg-core';
 import type { AccessScope, ChannelEntityType } from 'shared';

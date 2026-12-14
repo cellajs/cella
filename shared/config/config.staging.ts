@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, d484ebb4)
+// review:reviewed by:flipvanhaaren (2026-12-12, d484ebb4)
 
 import type { DeepPartial } from '../src/config-builder/types.ts';
 import { config } from './config.default.ts';

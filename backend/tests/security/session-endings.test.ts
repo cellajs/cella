@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { eq } from 'drizzle-orm';
 import { batchDeleteUsers, deleteMe, revokeMySessions, signOut, toggleMfa } from 'sdk';

@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-11, 4a3a07ee)
+// review:reviewed by:flipvanhaaren (2026-12-11, 4a3a07ee)
 
 import { defineConfig } from '@cellajs/cli/config';
 

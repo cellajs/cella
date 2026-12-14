@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import MediaThemeSutro from 'player.style/sutro/react';
 import type { MediaPlayerProps } from '~/modules/attachment/render/attachment-render';

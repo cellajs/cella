@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 9f19727c)
+// review:reviewed by:flipvanhaaren (2026-12-13, 9f19727c)
 
 import { appConfig } from 'shared';
 import { smallTextStyle } from '../styles';

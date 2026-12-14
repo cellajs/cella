@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { secretColumns, spreadSecretColumns } from '#/db/secret-columns';
 

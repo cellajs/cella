@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Block } from '@blocknote/core';
 import { describe, expect, it } from 'vitest';

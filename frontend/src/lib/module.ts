@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ModuleConfig } from 'shared/module-registry';
 import type { StreamSignalType } from 'shared/sync/stream-signal-types';

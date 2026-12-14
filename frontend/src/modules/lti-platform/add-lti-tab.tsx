@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useRouter } from '@tanstack/react-router';
 import { BlocksIcon, PlusIcon } from 'lucide-react';

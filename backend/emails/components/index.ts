@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 10a28070)
+// review:reviewed by:flipvanhaaren (2026-12-13, 10a28070)
 
 export { EmailButton } from './email-button';
 export { EmailLayout } from './email-layout';

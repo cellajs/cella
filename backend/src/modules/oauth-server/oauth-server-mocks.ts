@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { mockTenantId, mockUuid, withFakerSeed } from '#/mocks';
 import { protectedResourceMetadata, type ResourceRef } from '#/modules/oauth-server/resources';

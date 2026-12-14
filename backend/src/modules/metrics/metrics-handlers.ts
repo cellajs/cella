@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { appCountsLogger } from 'shared/telemetry/otel';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { InferSelectModel } from 'drizzle-orm';
 import type { ProductEntityType } from 'shared';

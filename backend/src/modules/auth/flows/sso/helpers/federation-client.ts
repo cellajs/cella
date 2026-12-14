@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import * as oauth from 'oauth4webapi';
 import { AppError } from '#/core/error';

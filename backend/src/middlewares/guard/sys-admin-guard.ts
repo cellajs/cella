@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { redactUrl } from 'shared/telemetry/redact-url';
 import { AppError } from '#/core/error';

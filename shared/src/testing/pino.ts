@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Log } from '../telemetry/pino.ts';
 import type { ServiceIdentity } from '../telemetry/service-identity.ts';

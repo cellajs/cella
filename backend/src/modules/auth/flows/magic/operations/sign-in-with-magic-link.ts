@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { buildNotificationPath } from 'shared/notification-link';
 import type { RequestContext } from '#/core/context';

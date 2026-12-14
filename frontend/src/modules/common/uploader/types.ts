@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Uppy, UppyFile, UppyOptions } from '@uppy/core';
 import type { AssemblyResponse, AssemblyResult } from '@uppy/transloadit';

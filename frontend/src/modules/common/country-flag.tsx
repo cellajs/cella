@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ImgHTMLAttributes } from 'react';
 import { useTranslation } from 'react-i18next';

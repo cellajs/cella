@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, 07965062)
+// review:reviewed by:flipvanhaaren (2026-12-14, 07965062)
 
 import { createFileRoute } from '@tanstack/react-router';
 import i18n from 'i18next';

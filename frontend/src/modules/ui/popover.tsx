@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import { cn } from '~/utils/cn';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { generateRandomCodeVerifier, generateRandomNonce, generateRandomState } from 'oauth4webapi';
 import { safeRedirectPath } from 'shared/utils/safe-redirect-path';

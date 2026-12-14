@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useState } from 'react';
 import { getEdgeOrder, getRelativeOrder } from 'shared/utils/display-order';

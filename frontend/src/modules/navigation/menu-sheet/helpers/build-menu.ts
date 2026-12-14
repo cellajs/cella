@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig, type ChannelEntityType, type MenuSection } from 'shared';
 import type { UserMenuItem } from '~/modules/navigation/types';

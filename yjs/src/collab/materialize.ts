@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { YjsDocKey, YjsDocRef } from 'shared';
 import type { YjsRefusal } from 'shared/documents/yjs-protocol';

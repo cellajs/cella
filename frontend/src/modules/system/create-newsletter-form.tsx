@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useMutation } from '@tanstack/react-query';
 import { InfoIcon, SendIcon } from 'lucide-react';

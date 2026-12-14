@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, Suspense } from 'react';

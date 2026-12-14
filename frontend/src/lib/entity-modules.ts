@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ComponentType } from 'react';
 import { appConfig, type ChannelEntityType, isChannel, isProduct, type ProductEntityType } from 'shared';

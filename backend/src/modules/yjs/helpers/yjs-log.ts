@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { isProduct, type YjsDocKey } from 'shared';
 

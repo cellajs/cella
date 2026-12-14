@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import fs from 'node:fs';
 import os from 'node:os';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { entityIdColumnKey, entityIdColumnName } from './entity-id-column.ts';
 

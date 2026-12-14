@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** Reads a response's text up to `maxBytes`; a longer body is cancelled and gives undefined. */
 export const readTextUpTo = async (response: Response, maxBytes: number): Promise<string | undefined> => {

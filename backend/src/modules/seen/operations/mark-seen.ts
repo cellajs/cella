@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { gt, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { SeenTrackedProductType } from 'shared';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { bigint, boolean, index, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';

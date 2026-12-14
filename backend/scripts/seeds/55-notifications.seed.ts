@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { faker } from '@faker-js/faker';
 import { and, desc, eq, inArray, isNull, like, ne } from 'drizzle-orm';

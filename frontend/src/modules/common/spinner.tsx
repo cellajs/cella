@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useDelayedFlag } from '~/hooks/use-delayed-flag';
 import { Spinner as SpinnerIcon } from '~/modules/ui/spinner';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { PaperclipIcon } from 'lucide-react';
 import type { RefObject } from 'react';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { LogRecordExporter, ReadableLogRecord } from '@opentelemetry/sdk-logs';
 import { appConfig, hierarchy } from 'shared';

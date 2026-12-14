@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { yjsTokenPublicKey } from '../documents/yjs-token.ts';
 

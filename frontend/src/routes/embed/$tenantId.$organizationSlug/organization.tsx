@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, e3f32ebd)
+// review:reviewed by:flipvanhaaren (2026-12-14, e3f32ebd)
 
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router';
 import { membersRouteSearchParamsSchema, membersSearchDefaults } from '~/modules/memberships/search-params-schemas';

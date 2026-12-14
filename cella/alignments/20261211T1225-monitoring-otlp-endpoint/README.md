@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: otlp-endpoint, OTEL_EXPORTER_OTLP_ENDPOINT
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # The monitoring config names the OTLP endpoint
 

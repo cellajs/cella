@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { FilePlaceholder } from '~/modules/attachment/file-placeholder';
 import { Avatar, AvatarFallback, AvatarImage } from '~/modules/ui/avatar';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { count, eq } from 'drizzle-orm';
 import { appConfig } from 'shared';

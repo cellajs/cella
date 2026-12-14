@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createEntityHierarchy, type EntityHierarchy, type PolicyCellInput, type ProductEntityType } from 'shared';
 import {

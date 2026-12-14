@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { pause } from '~/utils/wait-for';
 

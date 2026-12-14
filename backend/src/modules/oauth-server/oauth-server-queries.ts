@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { isUuid } from 'shared/utils/entity-id';

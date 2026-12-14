@@ -1,4 +1,4 @@
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 # Testing
 
 This document explains what the [Vitest](https://vitest.dev) suite is for, how to run it and where new tests belong.

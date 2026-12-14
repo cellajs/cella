@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Select as SelectPrimitive } from '@base-ui/react/select';
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react';

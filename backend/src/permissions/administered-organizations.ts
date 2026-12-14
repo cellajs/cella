@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { checkAccessPerRow, rowToCheckFrom } from 'shared';
 import { type AccessContext, accessFrom } from '#/permissions/access';

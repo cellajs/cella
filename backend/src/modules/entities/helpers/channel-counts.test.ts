@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type Access, type AccessScope, appConfig, type ChannelEntityType, checkAccess, hierarchy, isProduct, rowToCheckFrom } from 'shared';
 import { generateId } from 'shared/utils/entity-id';

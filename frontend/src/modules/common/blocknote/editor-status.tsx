@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 export function EditorStatus({ text }: { text: string }) {
   return (

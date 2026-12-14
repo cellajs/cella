@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { boolean, jsonb, type PgColumn, unique, varchar } from 'drizzle-orm/pg-core';
 import type { ChannelEntityType } from 'shared';

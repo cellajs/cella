@@ -5,7 +5,7 @@ caughtBy: compiler
 generate: true
 grep: enabledOAuthProviders, 'oauth', oauth-verification, oauth-connect, oauth-state, oauth_failed, oauth_conflict, oauth_email_exists, unsupported_oauth, oauthIdentities, startOAuthConnect, startGithubOAuth, startGoogleOAuth, startMicrosoftOAuth, githubCallback, GITHUB_CLIENT, GOOGLE_CLIENT, MICROSOFT_CLIENT, MICROSOFT_TENANT_ID, github-user-id
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # Sign-in through GitHub, Google and Microsoft is removed
 

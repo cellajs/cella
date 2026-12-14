@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getTableColumns } from 'drizzle-orm';
 import { appConfig, hierarchy, type ProductEntityType } from 'shared';

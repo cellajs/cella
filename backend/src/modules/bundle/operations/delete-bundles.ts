@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { isSignableKey } from 'shared/storage-key';
 import type { ActorContext } from '#/core/context';

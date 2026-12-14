@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { PgBoss } from 'pg-boss';
 import { testDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';

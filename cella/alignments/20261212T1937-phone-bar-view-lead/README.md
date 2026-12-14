@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: ColumnState
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # A column state says whether a person hid a default column
 

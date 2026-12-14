@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { queryOptions, useSuspenseQueries } from '@tanstack/react-query';
 import type { GenComponentSchema, GenInfoSummary, GenOperationDetail, GenOperationSummary, GenSchemaTagSummary, GenTagSummary } from 'sdk/docs-types';

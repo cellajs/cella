@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';

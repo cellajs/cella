@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createContext, useContext } from 'react';
 import type { SelectHeaderRowEvent, SelectRowEvent } from '../types';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { SQL } from 'drizzle-orm';
 import { PgDialect, pgTable, timestamp, varchar } from 'drizzle-orm/pg-core';

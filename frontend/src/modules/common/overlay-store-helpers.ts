@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type RefObject, useEffect, useEffectEvent, useRef } from 'react';
 import { asRecord } from 'shared/utils/as-record';

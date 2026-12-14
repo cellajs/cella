@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { msUntilBudget, recordReportedBudgets } from '~/lib/reported-budgets';

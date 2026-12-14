@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import '#/lib/tracing';
 import { type ServerType, serve } from '@hono/node-server';

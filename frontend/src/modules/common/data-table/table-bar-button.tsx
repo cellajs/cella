@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { motion } from 'motion/react';
 import type { Ref } from 'react';

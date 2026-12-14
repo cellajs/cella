@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { onlineManager, useSuspenseQuery } from '@tanstack/react-query';
 import { RotateCcwKeyIcon, TrashIcon } from 'lucide-react';

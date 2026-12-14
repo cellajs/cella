@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { MediaRefContext } from 'shared/documents/media-ref';
 import { parseBlocks } from 'shared/documents/text-from-block';

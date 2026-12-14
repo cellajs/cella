@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type ArrayDelta, applyArrayDelta, isArrayDelta } from '#/core/stx/array-delta';
 import { buildStx } from '#/core/stx/build-stx';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip';
 import { useCloseOnEscape } from '~/hooks/use-close-on-escape';

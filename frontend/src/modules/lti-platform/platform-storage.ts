@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** Values the framed LTI tool put, by origin and then by key; they last as long as the frame. */
 export type PlatformStorage = Map<string, Map<string, string>>;

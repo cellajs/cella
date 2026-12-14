@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { EntityHierarchy } from 'shared';
 import { deepHierarchy } from 'shared/testing/deep-fixture';

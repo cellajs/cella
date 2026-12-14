@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { KeyRoundIcon, UnplugIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';

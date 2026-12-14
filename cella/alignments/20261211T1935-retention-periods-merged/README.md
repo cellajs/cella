@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: sessionDaysAfterExpiry, tokenDaysAfterExpiry, apiKeyDaysAfterEnd, oidcPayloadDaysAfterUse, deviceDaysSinceSignIn, pushSubscriptionDaysUnseen, pendingLtiConnectionDays, unfinishedBundleDays, unreferencedItemsDays, unlaunchedLtiAccountDays, deletedItemsDays, deletedTenantDays, rateLimitDaysAfterWindow
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # Retention periods merge into fewer keys
 

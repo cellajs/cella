@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type Access, type ChannelEntityType, checkAccess, checkRoleAssignment, hierarchy, type RoleAssignment, rowToCheck } from 'shared';
 import type { ActorBinding, OrgContext, TenantDbContext } from '#/core/context';

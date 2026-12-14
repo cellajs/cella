@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Checkbox as CheckboxPrimitive } from '@base-ui/react/checkbox';
 import { CheckIcon, MinusIcon } from 'lucide-react';

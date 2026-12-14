@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type ActivityAction, actionToVerb, activityActions, hierarchy, isBoundRow } from 'shared';
 import { readBudget, userReadShare } from 'shared/sync/sync-pace';

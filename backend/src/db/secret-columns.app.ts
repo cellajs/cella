@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /**
  * The app's secret-bearing columns by table name (pinned; apps list theirs), which `secret-columns.ts` adds to its own:

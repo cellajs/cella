@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import i18n, { type InitOptions } from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';

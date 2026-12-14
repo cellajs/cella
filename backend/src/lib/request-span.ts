@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type Attributes, trace } from '@opentelemetry/api';
 import { decodeJwt } from 'jose';

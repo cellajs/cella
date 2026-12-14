@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, 7b38ae57)
+// review:reviewed by:flipvanhaaren (2026-12-14, 7b38ae57)
 
 import type { Plugin } from 'vite';
 import { brand } from '../../shared/config/brand.gen.ts';

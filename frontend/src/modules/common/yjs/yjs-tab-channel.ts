@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getLocalUserDb, subscribeLocalUserChange, type YDocKey } from '~/query/local-user-db';
 

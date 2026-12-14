@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import os from 'node:os';
 import path from 'node:path';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { baseDb } from '#/db/db';
 import type { LogNotice } from '#/modules/yjs/helpers/yjs-log';

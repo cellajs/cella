@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { hierarchy } from '../../config/hierarchy-config.ts';
 import { appConfig } from '../config-builder/app-config.ts';

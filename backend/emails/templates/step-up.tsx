@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, a14b72e6)
+// review:reviewed by:flipvanhaaren (2026-12-13, a14b72e6)
 
 import { EmailGreeting, EmailLayout, EmailParagraph, EmailText } from '../components';
 import { i18n, plainText } from '../i18n';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type QueryClient, type QueryKey, type QueryMeta, replaceEqualDeep, type SkipToken } from '@tanstack/react-query';
 import { hierarchy, type ProductEntityType } from 'shared';

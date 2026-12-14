@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ChannelIdColumns } from 'shared';
 import { appConfig } from 'shared';

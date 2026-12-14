@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { docsIndex } from 'virtual:docs-frontmatter';
 import { type ComponentType, lazy } from 'react';

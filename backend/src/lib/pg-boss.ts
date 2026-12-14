@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type ConstructorOptions, PgBoss } from 'pg-boss';
 import { appConfig } from 'shared';

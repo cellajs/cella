@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import '@blocknote/shadcn/style.css';
 import '~/modules/common/blocknote/styles.css';

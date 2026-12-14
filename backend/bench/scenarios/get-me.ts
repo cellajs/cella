@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, e8d6b483)
+// review:reviewed by:flipvanhaaren (2026-12-13, e8d6b483)
 
 import { defineScenario } from '@cellajs/cli/bench';
 import { benchUser } from '../bench-user';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { PencilLineIcon, RocketIcon } from 'lucide-react';
 import { type ReactNode, useRef } from 'react';

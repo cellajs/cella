@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { BanIcon, CircleIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { type CSSProperties, useRef } from 'react';

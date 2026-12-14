@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { signOut } from 'sdk';
 import { appConfig } from 'shared';

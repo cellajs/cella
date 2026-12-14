@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Context } from 'hono';
 import { embeddedSessionHeader, embeddedSessionParam } from 'shared/embedded-session';

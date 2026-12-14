@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getSerwist } from 'virtual:serwist';
 import { type MutationFilters, onlineManager, useIsMutating } from '@tanstack/react-query';

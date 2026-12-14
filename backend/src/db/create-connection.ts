@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { context, type Span, SpanKind, trace } from '@opentelemetry/api';
 import { DefaultLogger, type Logger } from 'drizzle-orm';

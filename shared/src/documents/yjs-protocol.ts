@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** Relay message types: `Sync` and `Awareness` are y-websocket's; `Generation` precedes each handshake answer. */
 export const yjsMessageTypes = {

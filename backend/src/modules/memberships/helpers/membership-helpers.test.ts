@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type Binding, createEntityHierarchy, mayAssignRole } from 'shared';
 import { getAllDecisions } from 'shared/testing/policies';

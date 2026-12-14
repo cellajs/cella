@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Drawer as DrawerPrimitive } from '@base-ui/react/drawer';
 import { XIcon } from 'lucide-react';

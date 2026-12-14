@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ActivityKind } from '#/modules/activities/activities-db';
 

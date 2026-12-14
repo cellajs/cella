@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Key, ReactElement, ReactNode } from 'react';
 import type { BreakpointKey } from '~/hooks/use-breakpoints';

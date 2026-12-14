@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 62da7452)
+// review:reviewed by:flipvanhaaren (2026-12-13, 62da7452)
 
 import { performance } from 'node:perf_hooks';
 import type { Vu } from '@cellajs/cli/bench';

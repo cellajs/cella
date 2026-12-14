@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { zApiError } from 'sdk/zod.gen';
 import { fileKindNames } from 'shared/file-kind';

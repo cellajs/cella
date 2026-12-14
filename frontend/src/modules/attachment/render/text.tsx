@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useEffect, useState } from 'react';
 import { readTextUpTo } from '~/modules/attachment/helpers/read-text';

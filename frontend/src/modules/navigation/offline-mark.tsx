@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { CloudOffIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';

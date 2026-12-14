@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ReactNode, Ref } from 'react';
 import { FocusBridge, FocusTarget } from '~/modules/navigation/focus-bridge';

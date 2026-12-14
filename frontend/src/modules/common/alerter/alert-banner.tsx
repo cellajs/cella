@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { AnimatePresence, motion } from 'motion/react';
 import type { ComponentProps, ReactNode } from 'react';

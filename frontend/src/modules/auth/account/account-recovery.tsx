@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { KeyRoundIcon, LogOutIcon, SmartphoneIcon, UnplugIcon } from 'lucide-react';
 import { useRef } from 'react';

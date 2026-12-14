@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appBackendServices } from 'shared/config-builder/service-paths';
 

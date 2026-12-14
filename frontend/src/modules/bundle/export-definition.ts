@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ChannelBundleScope, ExportDefinition } from '~/modules/bundle/types';
 

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { actionToVerb, activityActions, appConfig, type EntityType, hierarchy, type ResourceType, rowToCheck, rowToCheckFrom } from 'shared';
 import { type ActivityEvent, activityBus, getEventRow } from '#/lib/activity-bus';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { MDXProvider } from '@mdx-js/react';
 import { Link } from '@tanstack/react-router';

@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 905053dc)
+// review:reviewed by:flipvanhaaren (2026-12-12, 905053dc)
 
 import i18n from 'i18next';
 

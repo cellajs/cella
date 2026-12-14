@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from '@hono/zod-openapi';

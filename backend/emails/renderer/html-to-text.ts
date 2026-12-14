@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 98d668aa)
+// review:reviewed by:flipvanhaaren (2026-12-13, 98d668aa)
 
 import { type ChildNode, isTag, isText } from 'domhandler';
 import { parseDocument } from 'htmlparser2';

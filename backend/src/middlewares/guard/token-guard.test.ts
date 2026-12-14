@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { generateKeyPair, importJWK, SignJWT } from 'jose';
 import { appConfig } from 'shared';

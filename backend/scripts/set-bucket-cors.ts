@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { GetBucketCorsCommand, PutBucketCorsCommand } from '@aws-sdk/client-s3';
 import { appConfig } from 'shared';

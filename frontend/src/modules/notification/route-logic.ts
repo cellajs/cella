@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { redirect } from '@tanstack/react-router';
 import { markNotificationsRead } from 'sdk';

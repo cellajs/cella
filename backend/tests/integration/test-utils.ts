@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';

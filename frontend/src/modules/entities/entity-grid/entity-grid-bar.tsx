@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { QueryKey } from '@tanstack/react-query';
 import { ArrowDownAZIcon, CalendarIcon, MenuIcon } from 'lucide-react';

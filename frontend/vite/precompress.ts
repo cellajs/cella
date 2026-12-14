@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, 948a7ff7)
+// review:reviewed by:flipvanhaaren (2026-12-14, 948a7ff7)
 
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';

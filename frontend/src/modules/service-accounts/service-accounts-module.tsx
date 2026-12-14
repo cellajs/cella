@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { defineFrontendModule } from '~/lib/module';
 import { lazyNamed } from '~/utils/lazy-named';

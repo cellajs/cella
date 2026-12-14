@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { onlineManager, useSuspenseQueries, useSuspenseQuery } from '@tanstack/react-query';
 import { PlusIcon } from 'lucide-react';

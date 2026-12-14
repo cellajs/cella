@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getRouteApi, useLocation } from '@tanstack/react-router';
 import { Suspense } from 'react';

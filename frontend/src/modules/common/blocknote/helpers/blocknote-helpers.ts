@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { BlockNoteEditor } from '@blocknote/core';
 import { parseMediaRef } from 'shared/documents/media-ref';

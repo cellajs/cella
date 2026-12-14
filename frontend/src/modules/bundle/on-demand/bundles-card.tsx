@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { useQuery } from '@tanstack/react-query';
 import { DownloadIcon, PackageIcon } from 'lucide-react';

@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, 65bb15c4)
+// review:reviewed by:flipvanhaaren (2026-12-14, 65bb15c4)
 
 import { redirect } from '@tanstack/react-router';
 import { appConfig } from 'shared';

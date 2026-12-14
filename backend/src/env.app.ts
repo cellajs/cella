@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** The app's own variables (pinned; apps list theirs), which the backend's env schema in `env.ts` spreads after its own. */
 export const appEnvShape = {};

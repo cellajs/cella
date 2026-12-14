@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { ApiError, gatewayStatuses, isNetworkError, isRateLimited } from '~/lib/api';
 import { msUntilBudget, userReadShare } from '~/lib/reported-budgets';

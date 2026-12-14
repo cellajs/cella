@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { CloudOffIcon, LoaderCircleIcon } from 'lucide-react';
 import { type ComponentProps, type ReactNode, Suspense, useEffect, useState } from 'react';

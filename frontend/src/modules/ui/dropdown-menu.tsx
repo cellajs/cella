@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
 import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react';

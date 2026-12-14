@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { onlineManager, useMutation } from '@tanstack/react-query';
 import { MailIcon } from 'lucide-react';

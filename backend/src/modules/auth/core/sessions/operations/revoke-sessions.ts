@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { ChevronsLeftRightIcon, ChevronsRightLeftIcon, GripVerticalIcon } from 'lucide-react';
 import type { ReactNode } from 'react';

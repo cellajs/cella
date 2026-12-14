@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Context } from 'hono';
 import type { AccessScope } from 'shared';

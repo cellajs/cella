@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { lookupIp } from '#/lib/geoip';
 import { requestDevice } from '#/lib/request-device';

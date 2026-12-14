@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { toRuntimeNamespaces } from 'shared/locale-namespaces';
 import enBackend from '../../../shared/locales/en/backend.json';

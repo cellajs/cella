@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Hono } from 'hono';
 import type { Job, Queue, WorkOptions } from 'pg-boss';

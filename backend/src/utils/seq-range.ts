@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Column, SQL } from 'drizzle-orm';
 import { asc, gt, isNull, lte } from 'drizzle-orm';

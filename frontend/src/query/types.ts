@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { DehydratedState, InfiniteData, QueryKey, UseInfiniteQueryOptions } from '@tanstack/react-query';
 import type { ApiError } from '~/lib/api';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createExtension, type ExtensionOptions, type Props } from '@blocknote/core';
 import { onlineManager } from '@tanstack/react-query';

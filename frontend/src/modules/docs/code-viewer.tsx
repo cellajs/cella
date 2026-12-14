@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { HighlighterCore, ThemedToken } from '@shikijs/core';
 import { useEffect, useState } from 'react';

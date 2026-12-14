@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ToastManagerEvent } from '@base-ui/react/toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
 import { cva } from 'class-variance-authority';

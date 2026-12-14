@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, ce4037f5)
+// review:reviewed by:flipvanhaaren (2026-12-14, ce4037f5)
 
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';

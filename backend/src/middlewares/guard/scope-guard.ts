@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type AccessScope, accessScopes } from 'shared';
 import { AppError } from '#/core/error';

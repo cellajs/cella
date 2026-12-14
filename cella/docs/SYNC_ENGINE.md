@@ -1,4 +1,4 @@
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 # Sync engine
 
 This document explains how `product` data and more syncs across clients.

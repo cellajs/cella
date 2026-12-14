@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type Access, type ChannelEntityType, checkAccess, hierarchy, readGrants, readsWholeChannel, rowToCheck } from 'shared';
 import type { ActorBinding } from '#/core/context';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** A spreadsheet cell as a value, which `csvValue` writes as text. */
 export type BundleTableCell = string | number | boolean | Date | readonly string[] | null | undefined;

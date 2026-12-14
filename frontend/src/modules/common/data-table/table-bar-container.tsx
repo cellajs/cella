@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useScrollReset } from '~/modules/common/scroll-reset';

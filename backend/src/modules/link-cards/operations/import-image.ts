@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createHash } from 'node:crypto';
 import { PutObjectCommand } from '@aws-sdk/client-s3';

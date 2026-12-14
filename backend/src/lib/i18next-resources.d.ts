@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { LocaleResources } from '../../../shared/locales/resources.gen';
 

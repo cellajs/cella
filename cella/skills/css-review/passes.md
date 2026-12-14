@@ -1,4 +1,4 @@
-<!-- review:flipvanhaaren status:reviewed (2026-12-12, a420e16a) -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-12, a420e16a) -->
 # The passes
 
 Each pass is one agent over the scope, in this order. It starts from the tool output, reads only flagged files and the components around them, and proves every lead before reporting it. Report, for each finding: `file:line`, the fix, the proof, confidence, whether it breaks an app. Keep rejected leads with their reason, since they become this file's lists of what looks wrong and is fine.

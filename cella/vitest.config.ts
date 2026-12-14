@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-11, 3858967f)
+// review:reviewed by:flipvanhaaren (2026-12-11, 3858967f)
 
 import { defineProject } from 'vitest/config';
 

@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 9a34223f)
+// review:reviewed by:flipvanhaaren (2026-12-12, 9a34223f)
 
 import { existsSync } from 'node:fs';
 import process from 'node:process';

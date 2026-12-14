@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, e8e55f20)
+// review:reviewed by:flipvanhaaren (2026-12-13, e8e55f20)
 
 import { describe, expect, it } from 'vitest';
 import { type PipelineSnapshot, pipelineFindings } from '../cdc-checks';

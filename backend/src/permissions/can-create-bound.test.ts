@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { appConfig, hierarchy, rowToCheck } from 'shared';
 import { describe, expect, it, vi } from 'vitest';

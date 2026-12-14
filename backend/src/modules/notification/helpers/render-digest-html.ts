@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { i18n } from '../../../../emails/i18n';
 import { escapeString } from '../../../../emails/renderer/escape-string';

@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 332c12d3)
+// review:reviewed by:flipvanhaaren (2026-12-13, 332c12d3)
 
 import { type BenchSeed, insertSeedRows } from '@cellajs/cli/bench';
 import type { ListTarget } from '../sync/list-read';

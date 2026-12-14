@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, a9ddc58e)
+// review:reviewed by:flipvanhaaren (2026-12-13, a9ddc58e)
 
 import { nanoid } from 'nanoid';
 import { formatHlc } from 'shared/sync/hlc';

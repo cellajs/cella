@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { index, primaryKey, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
 import type { UserId } from '#/db/utils/ids';

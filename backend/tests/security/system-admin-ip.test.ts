@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { listTenants, signInWithTotp } from 'sdk';
 import { afterEach, describe, expect, it, onTestFinished } from 'vitest';

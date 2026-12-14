@@ -1,4 +1,4 @@
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 # Quickstart
 
 This document explains how you can get started building a modern web app with cella.

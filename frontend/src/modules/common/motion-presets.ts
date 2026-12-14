@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** Props for motion/react; a component's own transition is a constant in its file, never a number in JSX. */
 

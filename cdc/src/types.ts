@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 16bec296)
+// review:reviewed by:flipvanhaaren (2026-12-12, 16bec296)
 
 import type { ActivityModel } from '#/modules/activities/activities-db';
 import type { entityTables, resourceTables } from '#/tables';

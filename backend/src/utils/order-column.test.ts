@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { desc, sql } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';

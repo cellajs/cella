@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ImageAssetContentType } from '#/modules/link-cards/link-cards-schema';
 

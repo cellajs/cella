@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, b78d7483)
+// review:reviewed by:flipvanhaaren (2026-12-13, b78d7483)
 
 import { RateLimiterDrizzle, RateLimiterMemory } from 'rate-limiter-flexible';
 import { rateLimitsTable } from '#/middlewares/rate-limiter/rate-limits-db';

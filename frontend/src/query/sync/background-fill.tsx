@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { InfiniteQueryExecuteOptions, QueryExecuteOptions, QueryKey } from '@tanstack/react-query';
 import { useEffect } from 'react';

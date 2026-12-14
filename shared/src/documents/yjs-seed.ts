@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type Block, BlockNoteEditor, type PartialBlock } from '@blocknote/core';
 import { blocksToYXmlFragment, yDocToBlocks } from '@blocknote/core/yjs';

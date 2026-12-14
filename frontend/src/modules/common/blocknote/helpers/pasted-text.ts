@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { codeBlockLanguage, supportedLanguage } from '~/modules/common/blocknote/helpers/code-language';
 import { tableLayout } from '~/modules/common/blocknote/helpers/table-layout';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { parseBlocks } from 'shared/documents/text-from-block';
 import { generateId } from 'shared/utils/entity-id';

@@ -1,4 +1,4 @@
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 # Observability
 
 This document explains where the services send [OpenTelemetry](https://opentelemetry.io/docs/) traces, metrics and logs, how to instrument a service, and what the health endpoints answer.

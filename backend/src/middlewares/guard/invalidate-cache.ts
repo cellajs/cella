@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { dropCachedApiKeys } from '#/middlewares/guard/api-key-cache';
 import { dropArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';

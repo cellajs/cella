@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Fieldset } from '@base-ui/react/fieldset';
 import { type ReactNode, useId } from 'react';

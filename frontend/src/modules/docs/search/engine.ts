@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { components, create, insertMultiple, search, type Tokenizer } from '@orama/orama';
 import type { GenComponentSchema, GenOperationSummary } from 'sdk/docs-types';

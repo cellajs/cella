@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { ChannelEntityType } from 'shared';
 import type { ChannelRouteEntry } from '~/utils/channel-route';

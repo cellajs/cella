@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { createLogger } from 'shared/telemetry/pino';
 import { describe, expect, it } from 'vitest';

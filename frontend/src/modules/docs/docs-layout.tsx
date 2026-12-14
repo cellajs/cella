@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Outlet, useNavigate } from '@tanstack/react-router';
 import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';

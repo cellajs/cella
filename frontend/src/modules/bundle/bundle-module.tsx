@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import '~/modules/bundle/query';
 import { isSwitchOn } from 'shared';

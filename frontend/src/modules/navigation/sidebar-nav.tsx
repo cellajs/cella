@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { type CSSProperties, Suspense } from 'react';
 import { appConfig } from 'shared';

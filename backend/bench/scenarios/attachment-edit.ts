@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 6d8a325c)
+// review:reviewed by:flipvanhaaren (2026-12-13, 6d8a325c)
 
 import { defineScenario } from '@cellajs/cli/bench';
 import { attachmentEdit } from '../attachment-requests';

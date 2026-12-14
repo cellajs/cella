@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 148fd210)
+// review:reviewed by:flipvanhaaren (2026-12-13, 148fd210)
 
 import process from 'node:process';
 import { Hono } from 'hono';

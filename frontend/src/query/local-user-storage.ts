@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { memoryBoot } from '~/lib/memory-boot';
 import { settleOrReport } from '~/lib/tracing';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { StreamChange } from 'sdk';
 import { appConfig, type ProductEntityType } from 'shared';

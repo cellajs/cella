@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-13, 39da71af)
+// review:reviewed by:flipvanhaaren (2026-12-13, 39da71af)
 
 import type { Vu } from '@cellajs/cli/bench';
 import { benchCookie } from '../bench-user';

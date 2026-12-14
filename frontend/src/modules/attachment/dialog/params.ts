@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { DialogData } from '~/modules/common/dialoger/use-dialoger';
 import { getRouter } from '~/routes/-router-instance';

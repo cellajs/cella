@@ -1,4 +1,4 @@
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 # Changing infrastructure
 
 This document explains how privileged [Pulumi](https://www.pulumi.com/docs/iac/concepts/) changes are reviewed and applied, and how pull requests find the ones still owed.

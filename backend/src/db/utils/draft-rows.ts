@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { isNotNull, type SQL } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';

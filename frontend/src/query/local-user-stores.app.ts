@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { LocalUserStore } from '~/query/local-user-storage';
 

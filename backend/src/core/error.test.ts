@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppError } from '#/core/error';

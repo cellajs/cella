@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-14, 60481a08)
+// review:reviewed by:flipvanhaaren (2026-12-14, 60481a08)
 
 import { createFileRoute } from '@tanstack/react-router';
 import { EmbedLayout } from '~/modules/common/embed/embed-layout';

@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 04bf2301)
+// review:reviewed by:flipvanhaaren (2026-12-12, 04bf2301)
 
 import { t } from 'i18next';
 import { InfoIcon } from 'lucide-react';

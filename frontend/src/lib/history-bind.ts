@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 // Why this binds first: frontend/src/lib/README.md, "History wrappers".
 history.pushState = history.pushState.bind(history);

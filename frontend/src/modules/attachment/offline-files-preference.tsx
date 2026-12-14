@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { Meter } from '@base-ui/react/meter';
 import { ChevronRightIcon, HardDriveDownloadIcon } from 'lucide-react';

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { backgroundTierMs } from 'shared/sync/sync-pace';
 import { dbPoolPressure } from '#/db/db';

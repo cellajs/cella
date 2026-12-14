@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { promisify } from 'node:util';
 import { gzip, zstdCompress } from 'node:zlib';

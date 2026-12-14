@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { UserModel } from '#/modules/user/user-db';
 

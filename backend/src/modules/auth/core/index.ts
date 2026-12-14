@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 /** What the rest of the app may import from the auth module; `backend/tests/auth-boundary.test.ts` enforces it. */
 

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { SessionRevocationReason } from '#/modules/auth/core';
 import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';

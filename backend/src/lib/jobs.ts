@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { SpanStatusCode, trace } from '@opentelemetry/api';
 import type { PgBoss, Queue } from 'pg-boss';

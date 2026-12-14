@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 6dacc665)
+// review:reviewed by:flipvanhaaren (2026-12-12, 6dacc665)
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

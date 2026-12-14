@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { EntityType } from 'shared';
 import { type AvatarEntity, EntityAvatar } from '~/modules/common/entity-avatar';

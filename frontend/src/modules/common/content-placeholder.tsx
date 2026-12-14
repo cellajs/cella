@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { TOptions } from 'i18next';
 import type { ReactNode } from 'react';

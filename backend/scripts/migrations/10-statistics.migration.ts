@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { getTableName } from 'drizzle-orm';
 import { productTables } from '#/db/product-tables.app';

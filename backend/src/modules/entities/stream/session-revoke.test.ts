@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { authEvents } from '#/modules/auth/core/auth-events';

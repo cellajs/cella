@@ -3,7 +3,7 @@ breaking: true
 clientCacheBump: false
 caughtBy: compiler
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # The bundle format loses its manifest reader, the file variant and the generated README
 

@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { GuardContext } from '#/core/context';
 import { AppError } from '#/core/error';

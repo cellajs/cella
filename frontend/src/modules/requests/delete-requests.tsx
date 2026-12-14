@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import type { Request } from 'sdk';
 import { DeleteItems, type DeleteItemsProps } from '~/modules/common/delete-items';

@@ -3,7 +3,7 @@ breaking: false
 clientCacheBump: false
 grep: isSelected, onReplace
 ---
-<!-- review status:unreviewed -->
+<!-- review:unreviewed -->
 
 # A search filter's group and chips come from `oneValueFilter` and `manyValuesFilter`
 

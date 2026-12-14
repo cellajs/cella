@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 const failedQueryPrefix = 'Failed query: ';
 

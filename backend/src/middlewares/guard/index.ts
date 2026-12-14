@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 export * from '#/middlewares/guard/actor-guard';
 export * from '#/middlewares/guard/lti-tool-guard';

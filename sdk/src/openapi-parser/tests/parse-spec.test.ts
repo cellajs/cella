@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { config } from 'shared/config/config.default';
 import { describe, expect, it } from 'vitest';

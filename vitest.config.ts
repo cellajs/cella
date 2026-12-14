@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-11, 7358fb57)
+// review:reviewed by:flipvanhaaren (2026-12-11, 7358fb57)
 
 import { coverageConfigDefaults, defineConfig } from 'vitest/config';
 

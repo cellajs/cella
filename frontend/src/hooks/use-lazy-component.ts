@@ -1,4 +1,4 @@
-// review:flipvanhaaren status:reviewed (2026-12-12, 6ef55b8b)
+// review:reviewed by:flipvanhaaren (2026-12-12, 6ef55b8b)
 
 import { type ComponentType, type LazyExoticComponent, useEffect, useEffectEvent, useState } from 'react';
 import { lazyNamed } from '~/utils/lazy-named';

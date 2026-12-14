@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { listOrganizations } from 'sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

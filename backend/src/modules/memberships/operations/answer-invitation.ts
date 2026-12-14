@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { hierarchy } from 'shared';
 import type { DbContext, UserContext } from '#/core/context';

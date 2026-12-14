@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:unreviewed
 
 import { html } from 'hono/html';
 import { appConfig } from 'shared';
