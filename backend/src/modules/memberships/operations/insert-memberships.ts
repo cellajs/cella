@@ -62,8 +62,8 @@ const requireMenuParentMembership = (
  */
 export const insertMemberships = async <T extends MembershipChannel>(
   ctx: DbContext,
-  { items }: { items: Array<MembershipToInsert<T>> },
-): Promise<Array<MembershipBaseModel>> => {
+  { items }: { items: MembershipToInsert<T>[] },
+): Promise<MembershipBaseModel[]> => {
   if (!items.length) return [];
 
   for (const [organizationId, inOrganization] of Map.groupBy(items, ({ entity }) => channelIdColumnsOf(entity).organizationId)) {

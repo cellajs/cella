@@ -35,7 +35,7 @@ type CustomTooltipProps = Omit<TooltipContentProps<ValueType, NameType>, 'active
     name: string,
     item: Payload<number | string, string>,
     index: number,
-    payload: ReadonlyArray<Payload<number | string, string>>,
+    payload: readonly Payload<number | string, string>[],
   ) => React.ReactNode;
   labelClassName?: string;
   color?: string;

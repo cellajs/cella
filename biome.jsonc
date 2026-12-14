@@ -112,7 +112,8 @@
         // The unsafe fix rewrites `x!.y` to `x?.y`, which changes what runs.
         "noNonNullAssertion": { "level": "error", "fix": "none" },
         "noEnum": "error",
-        "noNamespace": "error"
+        "noNamespace": "error",
+        "useConsistentArrayType": "error"
       },
       "suspicious": {
         "noEvolvingTypes": "error"

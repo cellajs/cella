@@ -234,7 +234,7 @@ export const resolveEntities = async <T extends ChannelEntityType | ProductEntit
     /** Locks the rows in id order: two writes over shared rows wait in turn and never deadlock. */
     forUpdate?: boolean;
   },
-): Promise<Array<EntityModel<T>>> => {
+): Promise<EntityModel<T>[]> => {
   if (!ids.length) return [];
 
   const table: ResolvableTable & { tenantId: PgColumn } = getEntityTable(entityType);
@@ -244,7 +244,7 @@ export const resolveEntities = async <T extends ChannelEntityType | ProductEntit
     .from(table)
     .where(lookupWhere(table, tenantId, inArray(table.id, ids)));
   const entities = forUpdate ? await query.orderBy(table.id).for(isProduct(entityType) ? 'no key update' : 'update') : await query;
-  return entities as Array<EntityModel<T>>;
+  return entities as EntityModel<T>[];
 };
 
 /** The rows a slug must be free among: a channel's tenant, or every user, since a user spans tenants. */
