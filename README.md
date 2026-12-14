@@ -60,10 +60,14 @@ Cella began in December 2023 as a side project to modernize our own web apps. AI
 This AI policy is focused on requiring human understanding and reviewing. We do this in two ways: required reviews before a PR is merged (the best but not enforced pre-v1) and for all files separately. Source files and docs have a line like this: 
 
 ```ts
+// review:unreviewed
+```
+or
+```
 // review:flipvanhaaren status:reviewed (2026-12-11, b064bea7)
 ```
 
-As a reviewer you fill in the review status: `unreviewed`, `partly` or `reviewed`. The name of the reviewer, the date and a fingerprint of the file gets stamped during commit.
+As a reviewer you fill in the review status: `unreviewed`, `partly` or `reviewed`.  Name of reviewer, date and fingerprint of file gets stamped during commit if you replace unreviewed with partly or reviewed.
 
 <!-- review-count -->
 <details>
