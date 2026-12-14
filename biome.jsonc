@@ -109,8 +109,18 @@
         "noDescendingSpecificity": "off",
         "useNodejsImportProtocol": { "level": "error", "fix": "safe" },
         "noProcessEnv": "error",
-        // The unsafe fix rewrites `x!.y` to `x?.y`, which changes what runs: `lint:fix` applies unsafe fixes.
-        "noNonNullAssertion": { "level": "error", "fix": "none" }
+        // The unsafe fix rewrites `x!.y` to `x?.y`, which changes what runs.
+        "noNonNullAssertion": { "level": "error", "fix": "none" },
+        "noEnum": "error",
+        "noNamespace": "error"
+      },
+      "suspicious": {
+        "noEvolvingTypes": "error"
+      },
+      "nursery": {
+        "noRedundantTypeConstituents": "error",
+        "noDuplicateTypeConstituents": "error",
+        "noUselessAwait": "error"
       }
     }
   },

@@ -45,8 +45,6 @@ export type ApiError = {
     | Array<string>
     | boolean
     | null
-    | string
-    | number
     | 'fatal'
     | 'error'
     | 'warn'
