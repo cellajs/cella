@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { index, jsonb, primaryKey, snakeCase, varchar } from 'drizzle-orm/pg-core';
+import type { AdapterPayload } from 'oidc-provider';
 import { maxLength } from '#/db/utils/constraints';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 
@@ -10,7 +11,7 @@ export const oidcPayloadsTable = snakeCase.table(
   {
     id: varchar({ length: maxLength.field }).notNull(),
     type: varchar({ length: 64 }).notNull(),
-    payload: jsonb().$type<Record<string, unknown>>().notNull(),
+    payload: jsonb().$type<AdapterPayload>().notNull(),
     grantId: varchar({ length: maxLength.field }),
     /** The consenting user, lifted from the payload so "Connected apps" and a per-user revoke are index reads. */
     accountId: varchar({ length: maxLength.field }),

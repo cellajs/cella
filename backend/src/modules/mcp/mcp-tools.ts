@@ -75,7 +75,7 @@ function splitStx(schema: z.ZodType): { modelSchema: z.ZodType; withServerStx: (
 
 /** JSON Schema for `tools/list` from the route's input schemas; an object sets `additionalProperties: false`. */
 function toInputSchema(schema: z.ZodType): Record<string, unknown> {
-  const json = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }) as Record<string, unknown>;
+  const json = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' });
   if (json.type === 'object' && json.additionalProperties === undefined) json.additionalProperties = false;
   return json;
 }

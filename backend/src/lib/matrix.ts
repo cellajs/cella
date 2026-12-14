@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
+import type { MatrixMessageContent } from '../../emails/chat-text';
 
 /** A Matrix account the app acts as. */
 export interface MatrixBot {
@@ -85,5 +86,5 @@ export async function readEncryption(bot: MatrixBot, roomId: string): Promise<Ma
  * @param txnId - Unique per message for this token: a retry with the same id never doubles a message.
  * @param content - The `m.room.message` content.
  */
-export const send = (bot: MatrixBot, roomId: string, txnId: string, content: object) =>
+export const send = (bot: MatrixBot, roomId: string, txnId: string, content: MatrixMessageContent) =>
   call(bot, 'PUT', `${roomPath(roomId)}/send/m.room.message/${encodeURIComponent(txnId)}`, sentSchema, content);

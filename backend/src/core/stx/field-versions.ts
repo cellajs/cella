@@ -13,14 +13,14 @@ export function filterNoOpFields<T extends Record<string, unknown>>(stored: Reco
 }
 
 /** Per-field LWW by HLC; a stored stamp that is malformed or beyond the clock skew bound always loses. */
-export function resolveFieldConflicts(
-  incomingFields: Record<string, unknown>,
+export function resolveFieldConflicts<T extends Record<string, unknown>>(
+  incomingFields: T,
   incomingTimestamps: Record<string, string>,
   storedTimestamps: Record<string, string>,
-): Record<string, unknown> {
-  const acceptedFields: Record<string, unknown> = {};
+): Partial<T> {
+  const acceptedFields: Partial<T> = {};
 
-  for (const field of Object.keys(incomingFields)) {
+  for (const field in incomingFields) {
     const incomingHLC = incomingTimestamps[field];
     const storedHLC = storedTimestamps[field];
 

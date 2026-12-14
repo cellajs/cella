@@ -14,10 +14,9 @@ import { queryClient } from '~/query/query-client';
 export const matchesCanonicalHome = (queryKey: readonly unknown[], organizationId: string, homeChannelId: string): boolean =>
   queryKey.length === 4 && queryKey[2] === organizationId && queryKey[3] === homeChannelId;
 
-/** A row the server soft-deleted: its `deletedAt` holds a date. */
-export function isTombstone(row: RowBase): boolean {
-  const { deletedAt } = asRecord(row);
-  return typeof deletedAt === 'string' && deletedAt.length > 0;
+/** A row the server soft-deleted: its `deletedAt` holds a date. A channel row has no `deletedAt`. */
+export function isTombstone(row: RowBase & { deletedAt?: string | null }): boolean {
+  return !!row.deletedAt;
 }
 
 /** Compares only the channel id columns both copies carry: a partial row never reads as moved. */
