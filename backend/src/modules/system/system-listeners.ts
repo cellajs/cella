@@ -18,7 +18,7 @@ const emailSystemRoleChange = async (event: RowActivityEvent) => {
     // On delete the user may already be cascade-deleted; fall back to the raw id
     const user = await findUserById({ var: { db: baseDb } }, { id: systemRole.userId });
 
-    sendSecurityInboxEmail(securityEmailType[event.action], {
+    void sendSecurityInboxEmail(securityEmailType[event.action], {
       role: systemRole.role,
       userEmail: user?.email ?? systemRole.userId,
       timestamp: getIsoDate(),

@@ -46,7 +46,7 @@ function DeleteSelf() {
   const deleteAndSignOut = () =>
     deleteSelf(undefined, {
       onSuccess: () => {
-        navigate({ to: '/auth/sign-out', replace: true, search: { force: true } });
+        void navigate({ to: '/auth/sign-out', replace: true, search: { force: true } });
         overlay?.close();
       },
     });

@@ -1,6 +1,5 @@
 // review:unreviewed
 
-import type { ComponentType, LazyExoticComponent } from 'react';
 import type { TKey } from '~/lib/i18n-locales';
 
 /** First section of each subject; the page wrapper holds its spy anchor to show the subject title on a jump. */
@@ -12,7 +11,6 @@ export interface LegalSectionConfig {
 }
 
 export interface LegalTextConfig {
-  component: LazyExoticComponent<ComponentType>;
   label: string;
   sections: LegalSectionConfig[];
 }

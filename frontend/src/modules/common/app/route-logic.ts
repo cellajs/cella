@@ -35,7 +35,7 @@ export async function startSignedInApp(): Promise<void> {
   await queryClient.query({ ...myMembershipsQueryOptions(), staleTime: 'static' }).catch(() => {});
   if (memoryBoot) return;
   // Start stream early so catchup runs in parallel with route loaders
-  streamManager.connect();
+  void streamManager.connect();
   // Only a 401 disconnects: `disconnect()` also drops the stream's reconnect handlers for good.
   readMe().catch((error) => {
     if (error instanceof ApiError && error.status === 401) streamManager.disconnect();

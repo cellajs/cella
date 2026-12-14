@@ -53,7 +53,7 @@ export function SignInStep() {
 
   useEffect(() => {
     if (!passkeyEnabled) return;
-    isConditionalMediationAvailable().then(setConditionalMediationSupported);
+    void isConditionalMediationAvailable().then(setConditionalMediationSupported);
   }, []);
 
   const startMediation = () => {

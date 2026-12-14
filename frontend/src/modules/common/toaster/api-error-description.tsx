@@ -28,7 +28,7 @@ export function ApiErrorDescription({ message, cause, report }: ApiErrorDescript
       [t('c:docs.request'), [report.method, report.path].filter(Boolean).join(' ')],
       [t('c:timestamp'), report.timestamp],
     ];
-    copyToClipboard(
+    void copyToClipboard(
       lines
         .filter(([, value]) => value)
         .map(([label, value]) => `${label}: ${value}`)

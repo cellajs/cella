@@ -54,7 +54,7 @@ function OrganizationSwitcherMenu({ organization, triggerRef }: OrganizationSwit
 
   const openOrganizationPage = () => {
     if (!navigationStore.getState().keepNavOpen) closeNavSheet();
-    navigate({ ...getChannelRoute(organization), ...pageTopHashNav, resetScroll: false });
+    void navigate({ ...getChannelRoute(organization), ...pageTopHashNav, resetScroll: false });
   };
 
   // A phone's menu sheet would hide the create dialog

@@ -43,6 +43,10 @@ jobs:
       - name: Run Biome and check it has no fix left to apply
         run: pnpm biome check --write --error-on-warnings && pnpm lint:classes && git diff --exit-code
 
+      # A rule that reads types scans the whole project, which an editor's Biome process would keep in memory.
+      - name: Run the lint rules that read types
+        run: pnpm lint:types
+
       - name: Run style checks (terminology / docs / comments / frontend)
         run: pnpm cella style
 
@@ -240,6 +244,13 @@ jobs:
 
       - name: Run the ${{ matrix.suite }} suite
         run: ${{ matrix.run }}
+
+      # Reported until the frontend query core imports no feature module. A count never fails the run.
+      - name: Count value import cycles
+        if: github.event_name == 'schedule' && matrix.suite == 'runtime'
+        run: |
+          count=$(pnpm --silent biome lint --config-path=biome.types.jsonc --only=suspicious/noImportCycles --reporter=github 2>/dev/null | grep -c noImportCycles || true)
+          echo "Value import cycles: $count" >> "$GITHUB_STEP_SUMMARY"
 
   # The release deploy otherwise builds the images first: 0.11.0 and 0.12.1 failed there.
   docker-images:

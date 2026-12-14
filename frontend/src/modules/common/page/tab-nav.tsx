@@ -207,7 +207,7 @@ export function useNavTabRedirect(parentRouteId: string, options: NavTabOptions 
 
   const targetId = target?.id;
   useEffect(() => {
-    if (target) navigate({ to: target.path, params: target.params, replace: true });
+    if (target) void navigate({ to: target.path, params: target.params, replace: true });
   }, [navigate, targetId]);
 }
 

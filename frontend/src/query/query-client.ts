@@ -85,7 +85,7 @@ export const queryClient: QueryClient =
 function applyOnlineState(online: boolean): void {
   console.info(`[Offline] Network: ${online ? 'online' : 'offline'}`);
   if (online) {
-    queryClient.invalidateQueries({ refetchType: 'active', predicate: ({ queryKey }) => !productTypeOf(queryKey) });
+    void queryClient.invalidateQueries({ refetchType: 'active', predicate: ({ queryKey }) => !productTypeOf(queryKey) });
     return;
   }
   for (const { state } of queryClient.getMutationCache().getAll()) if (state.isPaused) flagReplay(state.variables);

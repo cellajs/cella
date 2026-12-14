@@ -29,7 +29,7 @@ export function isAnsweredEcho(id: string, requestId: string | undefined): boole
 /** Member and pending invitation lists of one organization, or of all when `organizationId` is null. */
 export function invalidateMemberQueries(organizationId: string | null): void {
   for (const queryKey of [memberQueryKeys.list.base, ['invites', ...memberQueryKeys.list.base]]) {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey,
       predicate: (query) =>
         !organizationId ||

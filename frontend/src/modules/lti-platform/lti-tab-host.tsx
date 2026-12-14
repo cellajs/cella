@@ -24,7 +24,7 @@ export function LtiTabHost({ channel, tabId }: { channel: EnrichedChannel; tabId
 
   useEffect(() => {
     // Cast: a match's fullPath is a plain string; link paths are the loose LinkComponentProps
-    if (gone && layoutPath) navigate({ to: layoutPath as LinkComponentProps['to'], params: true, replace: true });
+    if (gone && layoutPath) void navigate({ to: layoutPath as LinkComponentProps['to'], params: true, replace: true });
   }, [gone, layoutPath]);
 
   // A click on the open tab launches again: Canvas reloads its page on such a click

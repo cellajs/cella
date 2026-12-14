@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, b134803f)
 
 import { appConfig } from 'shared';
-import { type LinkTokenKind, tokenPolicies } from '#/modules/auth/core';
+import { type LinkTokenKind, tokenPolicies } from '#/modules/auth/core/tokens/token-policies';
 import { TimeSpan } from '#/utils/time-span';
 import { i18n, plainText } from './i18n';
 

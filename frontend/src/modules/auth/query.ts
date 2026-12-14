@@ -115,7 +115,7 @@ export const useSendMagicLinkMutation = () => {
     onError: (error) => {
       const connectionId = error instanceof ApiError && error.type === 'sso_required' ? error.connectionId : undefined;
       if (typeof connectionId !== 'string') return;
-      navigate({ to: '/auth/sso/$connectionId', params: { connectionId }, search: redirect ? { redirect } : {}, replace: true });
+      void navigate({ to: '/auth/sso/$connectionId', params: { connectionId }, search: redirect ? { redirect } : {}, replace: true });
     },
   });
 };

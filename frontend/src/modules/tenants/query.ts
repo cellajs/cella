@@ -81,7 +81,7 @@ export const useSelfCreateTenantMutation = () => {
     mutationKey: tenantQueryKeys.selfCreate,
     mutationFn: () => createTenant(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: tenantQueryKeys.list.base });
+      void queryClient.invalidateQueries({ queryKey: tenantQueryKeys.list.base });
     },
   });
 };
@@ -93,7 +93,7 @@ export const useTenantUpdateMutation = () => {
     mutationKey: tenantQueryKeys.update,
     mutationFn: ({ path, body }) => withStepUp(() => updateTenant({ path, body })),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: tenantQueryKeys.list.base });
+      void queryClient.invalidateQueries({ queryKey: tenantQueryKeys.list.base });
     },
   });
 };
@@ -123,7 +123,7 @@ export const useConnectionCreateMutation = () => {
     mutationKey: connectionQueryKeys.create,
     mutationFn: ({ path, body }) => withStepUp(() => createConnection({ path, body })),
     onSuccess: (_, { path }) => {
-      queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });
+      void queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });
     },
   });
 };
@@ -135,7 +135,7 @@ export const useConnectionUpdateMutation = () => {
     mutationKey: connectionQueryKeys.update,
     mutationFn: ({ path, body }) => withStepUp(() => updateConnection({ path, body })),
     onSuccess: (_, { path }) => {
-      queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });
+      void queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });
     },
   });
 };
@@ -149,7 +149,7 @@ export const useConnectionDeleteMutation = () => {
       await withStepUp(() => deleteConnection({ path }));
     },
     onSuccess: (_, { path }) => {
-      queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });
+      void queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });
     },
   });
 };

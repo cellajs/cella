@@ -167,8 +167,8 @@ export function AppSearch() {
     saveRecentSearch(searchValue);
     saveRecentSelection({ entityType: item.entityType, id: item.id }, (entry) => !memberships || !!resolveRecent(entry));
 
-    if (item.entityType === 'user') navigate({ to: '.', search: (prev) => ({ ...prev, userSheetId: item.id }), resetScroll: false });
-    else navigate({ ...getChannelRoute(item), ...pageTopHashNav, resetScroll: false });
+    if (item.entityType === 'user') void navigate({ to: '.', search: (prev) => ({ ...prev, userSheetId: item.id }), resetScroll: false });
+    else void navigate({ ...getChannelRoute(item), ...pageTopHashNav, resetScroll: false });
 
     dialoger.getState().remove('search');
   };

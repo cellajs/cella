@@ -55,7 +55,7 @@ export function useSearchParams<S extends ListSearchSchema>({ schema, from, save
 
     setCurrentSearch((current) => ({ ...current, ...written }));
     if (saveDataInSearch) {
-      navigate({
+      void navigate({
         replace: true,
         params,
         resetScroll: false,

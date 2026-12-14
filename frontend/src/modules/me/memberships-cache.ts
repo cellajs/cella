@@ -11,7 +11,7 @@ export const findMembership = (memberships: MembershipBase[], entityId: string):
   memberships.find((membership) => membership.channelId === entityId) ?? null;
 
 export function invalidateMemberships(): void {
-  queryClient.invalidateQueries({ queryKey: meKeys.memberships, refetchType: 'active' });
+  void queryClient.invalidateQueries({ queryKey: meKeys.memberships, refetchType: 'active' });
 }
 
 /**

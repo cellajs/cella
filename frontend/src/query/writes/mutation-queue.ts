@@ -53,11 +53,11 @@ export function invalidateIfLastMutation(mutationKey: QueryKey, queryKey: QueryK
   const mutationCache = queryClient.getMutationCache();
   // In `onSettled` the settling mutation still counts as pending: a second pending mutation is a sibling.
   const [settling, sibling] = mutationCache.findAll({ mutationKey, status: 'pending' });
-  queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
+  void queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
   if (sibling) return;
   const refetch = () => queryClient.refetchQueries({ queryKey, type: 'active' });
   if (!settling) {
-    refetch();
+    void refetch();
     return;
   }
 
@@ -65,6 +65,6 @@ export function invalidateIfLastMutation(mutationKey: QueryKey, queryKey: QueryK
   const unsubscribe = mutationCache.subscribe(({ type, mutation }) => {
     if (mutation !== settling || (type !== 'removed' && settling.state.status === 'pending')) return;
     unsubscribe();
-    refetch();
+    void refetch();
   });
 }

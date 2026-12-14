@@ -81,8 +81,8 @@ const restoreMemberLists = (previousLists: MemberListSnapshot[] = []) => {
 };
 
 const invalidateInvites = ({ id: channelId, entityType: channelType, organizationId }: EnrichedChannel) => {
-  queryClient.invalidateQueries({ queryKey: memberQueryKeys.list.similarPending({ channelId, channelType }), refetchType: 'all' });
-  queryClient.invalidateQueries({ queryKey: memberQueryKeys.check(channelId) });
+  void queryClient.invalidateQueries({ queryKey: memberQueryKeys.list.similarPending({ channelId, channelType }), refetchType: 'all' });
+  void queryClient.invalidateQueries({ queryKey: memberQueryKeys.check(channelId) });
   invalidateOnMembershipChange(channelType, channelId, organizationId);
 };
 
@@ -172,7 +172,7 @@ export const useMemberUpdateMutation = () =>
 
       // Role-filtered lists must refetch when the role changes
       if (body.role) {
-        queryClient.invalidateQueries({
+        void queryClient.invalidateQueries({
           queryKey: similarKey,
           predicate: ({ queryKey }) => queryKey.some((part) => typeof part === 'object' && part && 'role' in part && part.role),
           refetchType: 'all',
@@ -185,7 +185,7 @@ export const useMemberUpdateMutation = () =>
     },
     onError: (_, __, context) => {
       // Invalidate memberships to undo the optimistic update.
-      queryClient.invalidateQueries({ queryKey: meKeys.memberships, refetchType: 'active' });
+      void queryClient.invalidateQueries({ queryKey: meKeys.memberships, refetchType: 'active' });
       restoreMemberLists(context?.previousLists);
     },
   });

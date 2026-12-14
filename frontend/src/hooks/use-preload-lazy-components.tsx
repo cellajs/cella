@@ -21,6 +21,6 @@ export async function preloadLazyComponent(lazyComponent: LazyExoticComponent<Co
 // biome-ignore lint/suspicious/noExplicitAny: Any component can be preloaded
 export function usePreloadLazyComponents(components: LazyExoticComponent<ComponentType<any>>[]) {
   useEffect(() => {
-    for (const lazyComponent of components) preloadLazyComponent(lazyComponent);
+    for (const lazyComponent of components) void preloadLazyComponent(lazyComponent);
   }, [components]);
 }

@@ -15,6 +15,6 @@ export function useFetchMoreOnDemand({ demand, paging }: UseFetchMoreOnDemandOpt
   const blocked = !paging?.hasNextPage || !!paging.isFetching || !!paging.error;
   useEffect(() => {
     if (!demand || !fetchMore || blocked) return;
-    fetchMore();
+    void fetchMore();
   }, [demand, fetchMore, blocked]);
 }

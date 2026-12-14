@@ -444,7 +444,7 @@ export function BlockNote({
     if (!blockId) return;
 
     event.preventDefault();
-    openAttachment(editor, blockId, containerRef);
+    void openAttachment(editor, blockId, containerRef);
   };
 
   const editorElement = (

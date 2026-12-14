@@ -132,7 +132,7 @@ export function createEngine(
   const insert = (docs: SearchDoc[]) => {
     for (const doc of docs) docsById.set(doc.id, doc);
     // biome-ignore lint/suspicious/noExplicitAny: Orama's insert generics reject unindexed ride-along fields; runtime stores them fine.
-    insertMultiple(db, docs as any[]);
+    void insertMultiple(db, docs as any[]);
   };
 
   insert(pages.flatMap(pageDocs));

@@ -1,0 +1,33 @@
+// review:unreviewed
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  // Rules that read types make Biome scan the whole project, which an editor's Biome process keeps in memory.
+  // No editor loads this file name: `pnpm lint:types` and CI pass it by path.
+  "extends": ["./biome.jsonc"],
+  "linter": {
+    "rules": {
+      "nursery": {
+        "noFloatingPromises": "error",
+        "noUselessTypeAssertion": "error"
+      },
+      // Counted by the nightly run, which never fails on it.
+      "suspicious": {
+        "noImportCycles": "warn"
+      }
+    }
+  },
+  "overrides": [
+    {
+      // Storybook's `expect` answers a promise, and 88 play functions call it bare. `--only` reports them at the
+      // rule's own level, a notice, which `lint:types` hides.
+      "includes": ["**/*.stories.tsx"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noFloatingPromises": "off"
+          }
+        }
+      }
+    }
+  ]
+}

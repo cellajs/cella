@@ -300,7 +300,7 @@ export function BlockNoteFullHtml({ id, defaultValue, className, dense = false, 
       setRenderState({ html: toFullHtml(resolved, resolvedGroups, arrived) ?? '', items, ready: true, groups: resolvedGroups });
     }
 
-    resolveUrls(blocks);
+    void resolveUrls(blocks);
     return () => {
       cancelled = true;
     };

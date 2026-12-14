@@ -35,7 +35,7 @@ export function ThumbnailCell({ row, tabIndex }: AttachmentCellProps) {
   const { url } = useAttachmentUrl(row, 'thumbnail');
 
   const handleClick = () => {
-    navigate({ to: '.', replace: false, resetScroll: false, search: openAttachmentDialogSearch(id, groupId) });
+    void navigate({ to: '.', replace: false, resetScroll: false, search: openAttachmentDialogSearch(id, groupId) });
   };
 
   return (

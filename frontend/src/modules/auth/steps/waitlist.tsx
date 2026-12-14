@@ -24,7 +24,7 @@ export function WaitlistStep() {
   // Drops the URL's waitlist flag too, which would reopen this form on reload.
   const signIn = () => {
     resetAuthStore();
-    navigate({ search: (prev) => ({ ...prev, waitlist: undefined }), replace: true });
+    void navigate({ search: (prev) => ({ ...prev, waitlist: undefined }), replace: true });
   };
 
   return (

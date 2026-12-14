@@ -48,7 +48,7 @@ export async function resolveAttachmentUrl(
   if (!fileUrl) return null;
 
   const fullAttachment = findAttachmentInCache(attachmentId);
-  if (fullAttachment) downloadService.queueForDownload([fullAttachment]);
+  if (fullAttachment) void downloadService.queueForDownload([fullAttachment]);
 
   return { url: fileUrl, isLocal: false, variant: null };
 }

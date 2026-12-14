@@ -266,7 +266,7 @@ if (process.argv.includes('--watch')) {
   console.info(`${timestamp()} ${checkMark} Watching openapi.cache.json for changes...`);
 
   const shutdown = () => {
-    watcher.close();
+    void watcher.close();
     process.exit(0);
   };
 

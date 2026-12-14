@@ -138,7 +138,7 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect }: AttachmentV
               className="-my-1 shrink-0"
               onClick={() => {
                 const { url, original, filename } = currentItem;
-                download(original ? resolveOriginalFileUrl(original, original.context) : url, filename);
+                void download(original ? resolveOriginalFileUrl(original, original.context) : url, filename);
               }}
             >
               {isInProgress ? <Spinner className="text-foreground-soft size-5" noDelay /> : <DownloadIcon className="size-5" />}

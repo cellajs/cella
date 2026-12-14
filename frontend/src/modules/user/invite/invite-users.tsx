@@ -200,7 +200,7 @@ export function InviteUsers({ channel }: InviteUsersProps) {
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (list.commitTyped() && list.commitPasted()) form.handleSubmit(onSubmit)(event);
+    if (list.commitTyped() && list.commitPasted()) void form.handleSubmit(onSubmit)(event);
   };
 
   const cancel = () => {

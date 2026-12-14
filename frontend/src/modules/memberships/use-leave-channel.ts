@@ -32,12 +32,12 @@ export function useLeaveChannel(channel: ChannelBase, { redirectPath = appConfig
     mutationFn: () => leaveMembership({ body: { channelId: channel.id, channelType: channel.entityType } }),
     onSuccess: () => {
       toaster.success(t('c:success.leave_channel', { name: channel.name }));
-      if (redirectPath !== null) navigate({ to: redirectPath, replace: true });
+      if (redirectPath !== null) void navigate({ to: redirectPath, replace: true });
 
       // Directly remove entity from list cache so menu updates immediately
       const keys = getEntityQueryKeys(channel.entityType);
       cacheRemove(keys.list.base, [channel]);
-      queryClient.invalidateQueries({ queryKey: keys.detail.base });
+      void queryClient.invalidateQueries({ queryKey: keys.detail.base });
 
       // Invalidate memberships so the menu rebuilds
       invalidateMemberships();

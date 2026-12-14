@@ -108,7 +108,7 @@ export const ltiInstallationTabsQueryOptions = (path: QueryOrgContext, installat
 
 /** Patches the cached tabs (`null` removes the link); the server decides which tabs the caller's bar shows. */
 const setCachedResourceLink = (tenantId: string, channelId: string, linkId: string, link: LtiResourceLink | null) => {
-  queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(tenantId, channelId) });
+  void queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(tenantId, channelId) });
   queryClient.setQueryData(ltiPlatformKeys.tabs(tenantId, channelId), (oldData: ListPage<LtiTab> | undefined) => {
     if (!oldData) return oldData;
     const results = oldData.results.map((tab) => {
@@ -117,7 +117,7 @@ const setCachedResourceLink = (tenantId: string, channelId: string, linkId: stri
     });
     return { ...oldData, results };
   });
-  queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.installationTabs(tenantId) });
+  void queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.installationTabs(tenantId) });
 };
 
 /** Returns the address the registration frame opens. */
@@ -146,8 +146,8 @@ export const useDeleteLtiInstallationMutation = () =>
     },
     onSuccess: (_, { path }) => {
       cacheRemove(ltiPlatformKeys.installations(path), [{ id: path.ltiInstallationId }]);
-      queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.tabs(path.tenantId) });
-      queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(path.tenantId) });
+      void queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.tabs(path.tenantId) });
+      void queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(path.tenantId) });
       queryClient.removeQueries({ queryKey: ltiPlatformKeys.installationTabs(path.tenantId, path.ltiInstallationId) });
     },
   });
@@ -161,9 +161,9 @@ export const useSetLtiInstallationStatusMutation = () =>
       const cached = queryClient.getQueryData(ltiInstallationsQueryOptions(path).queryKey)?.results.find((installation) => installation.id === id);
       const updated: LtiInstallation | undefined = cached && { ...cached, status, updatedAt };
       if (updated) cacheUpdate(ltiPlatformKeys.installations(path), [updated]);
-      queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.tabs(path.tenantId) });
-      queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(path.tenantId) });
-      queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.installationTabs(path.tenantId, id) });
+      void queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.tabs(path.tenantId) });
+      void queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(path.tenantId) });
+      void queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.installationTabs(path.tenantId, id) });
     },
   });
 
@@ -181,10 +181,10 @@ export const useUpdateLtiInstallationMutation = () =>
       );
     },
     onSettled: (_data, _error, { path }) => {
-      queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.installations(path) });
-      queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.tabs(path.tenantId) });
-      queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(path.tenantId) });
-      queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.installationTabs(path.tenantId, path.ltiInstallationId) });
+      void queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.installations(path) });
+      void queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.tabs(path.tenantId) });
+      void queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(path.tenantId) });
+      void queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.installationTabs(path.tenantId, path.ltiInstallationId) });
     },
   });
 
@@ -214,7 +214,7 @@ export const useDeleteLtiResourceLinkMutation = () =>
     onSuccess: (_, { path, channelId }) => {
       setCachedResourceLink(path.tenantId, channelId, path.ltiResourceLinkId, null);
       // Removing a disabled LTI tool's last tab drops the tool from the channel's Tabs card
-      queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.tabs(path.tenantId, channelId) });
+      void queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.tabs(path.tenantId, channelId) });
     },
   });
 
@@ -226,6 +226,6 @@ export const useStartLtiLaunchMutation = () =>
     meta: { suppressGlobalErrorToast: true },
     // A 403, 404 or 409 means the tab was removed or closed meanwhile: refetching the tab bars takes the tab off
     onError: (error, { path }) => {
-      if ([403, 404, 409].includes(error.status)) queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(path.tenantId) });
+      if ([403, 404, 409].includes(error.status)) void queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(path.tenantId) });
     },
   });

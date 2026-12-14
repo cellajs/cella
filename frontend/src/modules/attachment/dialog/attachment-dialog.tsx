@@ -58,7 +58,7 @@ export function AttachmentDialog() {
       removeDialog();
       return;
     }
-    navigate({ to: '.', replace: true, resetScroll: false, search: (prev) => ({ ...prev, [attachmentDialogParam]: item.id }) });
+    void navigate({ to: '.', replace: true, resetScroll: false, search: (prev) => ({ ...prev, [attachmentDialogParam]: item.id }) });
   };
 
   const blocking = isLoading || awaitingContext || awaitingGroup || isLoadingSingle;

@@ -23,7 +23,7 @@ export function AttachmentDialogHandler() {
     if (dialoger.getState().get(attachmentUrlDialogId)) return;
 
     const close = () => {
-      navigate({ to: '.', replace: true, resetScroll: false, search: clearAttachmentDialogSearch });
+      void navigate({ to: '.', replace: true, resetScroll: false, search: clearAttachmentDialogSearch });
     };
 
     let cancelled = false;

@@ -103,7 +103,7 @@ export function DocsLayout() {
       () => {
         // The open sidebar sheet closes on its own Escape
         if (isSidebarOpen) return;
-        navigate({ to: '.', search: (prev) => ({ ...prev, operationTag: undefined }), resetScroll: false, replace: true });
+        void navigate({ to: '.', search: (prev) => ({ ...prev, operationTag: undefined }), resetScroll: false, replace: true });
       },
     ],
   ]);

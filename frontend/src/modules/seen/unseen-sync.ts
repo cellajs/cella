@@ -52,7 +52,7 @@ function applyUnfetchableRemovalUnseen(productType: ProductEntityType, entityIds
   const unseen = entityIds.filter((entityId) => !isSeenLocally(entityId)).length;
   if (unseen === 0) return;
   if (channelId) applyUnseenDelta(channelId, productType, -unseen);
-  else queryClient.invalidateQueries({ queryKey: seenKeys.unseenCounts });
+  else void queryClient.invalidateQueries({ queryKey: seenKeys.unseenCounts });
 }
 
 /** Counts each delivered range and each removal that leaves no row; rows no event named ask for the exact recount. */
@@ -64,7 +64,7 @@ export function subscribeUnseenSync(): () => void {
       if (!softDeleted) applyUnfetchableRemovalUnseen(productType, ids, channelId);
     }),
     onRowsMissed(({ productTypes }) => {
-      if (productTypes.some(isSeenTracked)) queryClient.invalidateQueries({ queryKey: seenKeys.unseenCounts });
+      if (productTypes.some(isSeenTracked)) void queryClient.invalidateQueries({ queryKey: seenKeys.unseenCounts });
     }),
   ];
   return () => {

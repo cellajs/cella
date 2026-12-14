@@ -369,7 +369,7 @@ function stopConnection(conn: YjsConnection, reason: YjsStopReason | null, toast
 /** Ends a connection whose edits nothing can save: they are parked, and a notice offering them replaces the toast. */
 function endUnsaveable(conn: YjsConnection, reason: EndReason) {
   const { unsynced } = conn;
-  parkUnsaveable(conn, conn.scope, reason);
+  void parkUnsaveable(conn, conn.scope, reason);
   setUnsynced(conn, false);
   if (reason === 'deleted') patchSession(conn, { deleted: true });
   stopConnection(conn, reason === 'deleted' ? null : reason, !unsynced);

@@ -75,7 +75,7 @@ export const useToggleMfaMutation = () =>
     mutationFn: (body) => withStepUp(() => toggleMfa({ body })),
     onSuccess: (updatedUser, { mfaRequired: isEnabling }) => {
       applyUpdatedSelf(updatedUser);
-      if (isEnabling) queryClient.invalidateQueries({ queryKey: accountKeys.auth });
+      if (isEnabling) void queryClient.invalidateQueries({ queryKey: accountKeys.auth });
       toaster.success(t(updatedUser.mfaRequired ? 'c:mfa_enabled' : 'c:mfa_disabled'));
     },
     gcTime: 1000 * 10,
@@ -182,7 +182,7 @@ export const useRemoveSignInPathMutation = () =>
       await withStepUp(() => ('identityId' in path ? removeMyIdentity({ path }) : removeMyEmail({ path })));
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: accountKeys.auth });
+      void queryClient.invalidateQueries({ queryKey: accountKeys.auth });
       toaster.success(t('c:success.sign_in_path_removed'));
     },
   });

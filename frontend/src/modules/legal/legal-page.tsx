@@ -6,6 +6,7 @@ import { RegisterSpySections } from '~/hooks/use-scroll-spy';
 import { SimpleHeader } from '~/modules/common/simple-header';
 import { LegalAside } from '~/modules/legal/legal-aside';
 import { legalConfig } from '~/modules/legal/legal-config';
+import { legalTextComponents } from '~/modules/legal/legal-text-components';
 import { legalOverviewId } from '~/modules/legal/legal-types';
 import { MarketingLayout } from '~/modules/marketing/layout';
 import { objectEntries } from '~/utils/object-entries';
@@ -17,7 +18,8 @@ export function LegalPage() {
 
   // The route parses the subject, so an unknown one is already the default
   const { subject: currentSubject } = useParams({ from: '/_public/legal/$subject' });
-  const { component: Component, label, sections } = legalConfig[currentSubject];
+  const { label, sections } = legalConfig[currentSubject];
+  const Component = legalTextComponents[currentSubject];
 
   return (
     <MarketingLayout title="c:legal">

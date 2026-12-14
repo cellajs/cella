@@ -23,7 +23,7 @@ import { baseApp as app } from '#/routes';
 import { timestamp } from '#/utils/console';
 
 otel.start();
-otel.verifyConnection();
+void otel.verifyConnection();
 
 if (isAuthMethodEnabled('lti')) validateBroughtAlongRoleOpensNothing();
 if (isAuthMethodEnabled('lti') || isAuthMethodEnabled('sso')) validateLeastRoleAdministersNothing();

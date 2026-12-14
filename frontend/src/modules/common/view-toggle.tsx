@@ -29,7 +29,7 @@ export function ViewToggle<T extends string>({ modes, className }: ViewTogglePro
   const handleValueChange = (value: T) => {
     // Each route types its own `view` values, which this generic toggle cannot name
     const update: Record<string, string> = { view: value };
-    navigate({ to: '.', resetScroll: false, search: (prev) => ({ ...prev, ...update }) });
+    void navigate({ to: '.', resetScroll: false, search: (prev) => ({ ...prev, ...update }) });
   };
 
   return (

@@ -8,6 +8,7 @@ import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { Spinner } from '~/modules/common/spinner';
 import { type LegalSubject, legalConfig } from '~/modules/legal/legal-config';
 import { LegalDialogNavProvider } from '~/modules/legal/legal-cross-link';
+import { legalTextComponents } from '~/modules/legal/legal-text-components';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
@@ -15,7 +16,7 @@ import { tw } from '~/utils/tw';
 function LegalDialog({ initialSubject }: { initialSubject: LegalSubject }) {
   const { t } = useTranslation();
   const [subject, setSubject] = useState(initialSubject);
-  const SubjectText = legalConfig[subject].component;
+  const SubjectText = legalTextComponents[subject];
 
   useEffect(() => {
     dialoger.getState().update('legal', { title: t(legalConfig[subject].label) });
@@ -55,7 +56,7 @@ function LegalNoticeLink({ subject, children }: { subject: LegalSubject; childre
 }
 
 // Fetched while the notice is read, so the dialog opens at full height with no spinner.
-const linkedTexts = [legalConfig.terms.component, legalConfig.privacy.component];
+const linkedTexts = [legalTextComponents.terms, legalTextComponents.privacy];
 
 const noticeKeys = {
   continue: 'c:legal_notice_continue.text',

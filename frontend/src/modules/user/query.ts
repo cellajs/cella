@@ -72,7 +72,7 @@ const useUserUpdateMutation = () => {
     mutationFn: ({ path, body }) => withStepUp(() => updateUser({ path, body })),
     onSuccess: (updatedUser, { toastMessage }) => {
       cacheUpdate(listKey, [updatedUser]);
-      queryClient.invalidateQueries({ queryKey: keys.detail.base });
+      void queryClient.invalidateQueries({ queryKey: keys.detail.base });
       toaster.success(toastMessage);
     },
     onSettled: () => invalidateIfLastMutation(keys.all, listKey),

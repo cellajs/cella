@@ -391,7 +391,7 @@ class StreamManager {
     console.debug(`[${streamName}] Scheduling reconnect in`, Math.round(delay / 1000), 's');
     this.reconnectTimeout = setTimeout(() => {
       this.reconnectTimeout = null;
-      this.connect();
+      void this.connect();
     }, delay);
   }
 
@@ -401,7 +401,7 @@ class StreamManager {
       if (document.visibilityState === 'visible' && isLeader() && !this.isConnected()) {
         console.debug(`[${streamName}] Tab visible, attempting reconnect...`);
         this.sessionRefused = false;
-        this.connect();
+        void this.connect();
       }
     };
     document.addEventListener('visibilitychange', this.visibilityHandler);
@@ -487,7 +487,7 @@ class StreamManager {
   reconnect() {
     this.forgetFailures();
     this.stop();
-    this.connect();
+    void this.connect();
   }
 
   /** Only the `error` status counts against the stream's health: each reconnect runs a catchup. */

@@ -15,7 +15,7 @@ export function RenderText({ src, className }: MediaPlayerProps) {
 
   useEffect(() => {
     let active = true;
-    fetch(src)
+    void fetch(src)
       .then((response) => (response.ok ? readTextUpTo(response, maxTextBytes) : undefined))
       .catch(() => undefined)
       .then((text) => {

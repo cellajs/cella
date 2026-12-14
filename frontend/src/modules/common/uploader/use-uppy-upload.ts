@@ -63,7 +63,7 @@ export function useUppyUpload() {
       }
     };
 
-    initializeUppy();
+    void initializeUppy();
 
     return () => {
       isMounted = false;

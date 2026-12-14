@@ -67,4 +67,7 @@ const startDrizzleStudio = async () => {
   });
 };
 
-startDrizzleStudio();
+startDrizzleStudio().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

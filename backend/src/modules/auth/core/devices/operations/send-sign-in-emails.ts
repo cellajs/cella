@@ -40,7 +40,7 @@ const dbCtx = { var: { db: baseDb } };
 export const sendSignInEmails = ({ user, isSystemAdmin, context, authMethod, newDevice }: SignInEmail) => {
   // Skipped in development, where every local sign-in would email the security inbox.
   if (isSystemAdmin && appConfig.mode !== 'development') {
-    sendSecurityInboxEmail('sysadmin-signin', { email: user.email, ip: context.rawIp ?? 'unknown' });
+    void sendSecurityInboxEmail('sysadmin-signin', { email: user.email, ip: context.rawIp ?? 'unknown' });
   }
 
   if (newDevice) void sendNewSignInEmail({ user, authMethod, newDevice });

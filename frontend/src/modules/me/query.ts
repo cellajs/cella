@@ -99,7 +99,7 @@ export const myMembershipsQueryOptions = () =>
 /** `invitationId` is `null` for a token accept, whose answer names no invitation: the invitation list refetches. */
 const applySettledInvitation = async (invitationId: string | null, action: 'accept' | 'decline') => {
   // An accept can add an organization, and home's create prompt reads that list
-  if (action === 'accept') queryClient.invalidateQueries({ queryKey: getEntityQueryKeys('organization').list.base });
+  if (action === 'accept') void queryClient.invalidateQueries({ queryKey: getEntityQueryKeys('organization').list.base });
   await queryClient.invalidateQueries({ queryKey: meKeys.memberships });
 
   if (invitationId) {
@@ -109,7 +109,7 @@ const applySettledInvitation = async (invitationId: string | null, action: 'acce
       return { ...oldData, results, totalSize: oldData.totalSize - (oldData.results.length - results.length) };
     });
   } else {
-    queryClient.invalidateQueries({ queryKey: meKeys.invites });
+    void queryClient.invalidateQueries({ queryKey: meKeys.invites });
   }
 
   toaster.success(t(action === 'accept' ? 'c:success.accept_invitation' : 'c:success.decline_invitation'));

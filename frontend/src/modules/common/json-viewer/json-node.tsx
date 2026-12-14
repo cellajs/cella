@@ -186,7 +186,7 @@ function CopyNodeButton({ value }: { value: unknown }) {
 
   const handleCopy = (event: MouseEvent) => {
     event.stopPropagation();
-    copyToClipboard(JSON.stringify(value, null, 2));
+    void copyToClipboard(JSON.stringify(value, null, 2));
   };
 
   return (
