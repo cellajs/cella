@@ -28,8 +28,9 @@
   }
 
   /* Once one control is busy it keeps its strength, and the others fade and stop taking the pointer.
-     A keyboard still reaches them: a control whose second action would do harm also takes `disabled`. */
-  [data-slot="auth-layout"] main:has([aria-busy="true"]) :is([data-slot="button"], [data-slot="input"]):not(:disabled, .link-inline) {
+     A keyboard still reaches them: a control whose second action would do harm also takes `disabled`.
+     `:has()` stays on the layout: on `main`, which every page has, each inserted element restyles the whole page. */
+  [data-slot="auth-layout"]:has(main [aria-busy="true"]) main :is([data-slot="button"], [data-slot="input"]):not(:disabled, .link-inline) {
     &[aria-busy="true"] {
       opacity: 1;
     }
