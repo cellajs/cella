@@ -88,7 +88,9 @@ The redirect of the apex never reaches that browser. The visitor clears the site
 
 The sessions list and the new sign-in email show where a sign-in came from: the country and network of its client IP, resolved with DB-IP Lite data under CC BY 4.0. The image ships no data, and a refresh needs no release.
 
-Every deploy refreshes stale data, and so does `pnpm cella infra deploy-now` of the live target. A failed download or a bucket problem costs only the country line. Sign-ins never depend on it. `GEOIP_SOURCE_URL=off` disables the refresh, and a prefix or bucket as its value overrides the source.
+Every deploy that replaces machines refreshes stale data. `pnpm cella infra deploy-now` of the live target replaces none, so it refreshes nothing. To refresh between releases, raise the target's [retry counter](../DEPLOYMENT.md#what-a-deploy-deploys).
+
+A failed download or a bucket problem costs only the country line. Sign-ins never depend on it. `GEOIP_SOURCE_URL=off` disables the refresh, and a prefix or bucket as its value overrides the source.
 
 ## The system room
 
@@ -137,7 +139,7 @@ Open the database when an operator task needs the live database from your laptop
    pnpm cella infra db-close
    ```
 
-While it is open, `pnpm cella infra apply` refuses to run. Close it first: the apply's plan would remove the ACL and keep the endpoint.
+While it is open, `pnpm cella infra apply` offers to close it first, as it would remove the ACL and keep the endpoint. Decline, and nothing is applied.
 
 ## CDC is down
 
