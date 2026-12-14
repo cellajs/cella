@@ -47,10 +47,10 @@ class MockProvider {
   /** The document's text at each `connect` call: what the handshake's Step1 would carry. */
   textAtConnect: string[] = [];
   messageHandlers: ((encoder: unknown, decoder: unknown, provider: unknown, emitSynced: boolean, type: number) => void)[] = [vi.fn()];
-  private socketClass: new (
+  private readonly socketClass: new (
     url: string,
   ) => FakeSocket;
-  private listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+  private readonly listeners = new Map<string, Set<(...args: unknown[]) => void>>();
   readonly doc: Y.Doc;
 
   constructor(_url: string, _room: string, doc: Y.Doc, opts: ProviderOpts) {

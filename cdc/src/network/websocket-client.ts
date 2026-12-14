@@ -21,10 +21,10 @@ type WebSocketState = 'connecting' | 'open' | 'closed' | 'reconnecting';
  */
 class WebSocketClient {
   private ws: WebSocket | null = null;
-  private url: string;
+  private readonly url: string;
   private reconnectAttempt = 0;
   private reconnectTimeout: NodeJS.Timeout | null = null;
-  private waiters: { resolve: () => void; reject: (error: Error) => void }[] = [];
+  private readonly waiters: { resolve: () => void; reject: (error: Error) => void }[] = [];
 
   private closedForGood = false;
 

@@ -45,14 +45,14 @@ class MockProvider {
   wsconnected = false;
   ws: FakeSocket | null = null;
   doc: MockDoc;
-  private socketClass: new (
+  private readonly socketClass: new (
     url: string,
   ) => FakeSocket;
   /** y-websocket's own sync handler, which applies a sync frame to the document. */
   readSync = vi.fn();
   /** Handlers by message type: sync is 0, the relay's generation frame 4, `Saved` 5. */
   messageHandlers: ((encoder: unknown, decoder: unknown, provider: unknown, emitSynced: boolean, type: number) => void)[] = [this.readSync];
-  private listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+  private readonly listeners = new Map<string, Set<(...args: unknown[]) => void>>();
 
   constructor(_url: string, _room: string, doc: MockDoc, opts: ProviderOpts) {
     this.opts = opts;

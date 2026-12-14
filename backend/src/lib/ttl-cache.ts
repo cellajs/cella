@@ -14,7 +14,7 @@ let cacheCount = 0;
 
 /** TTL cache with prefix invalidation: a timer expires entries and eviction takes the soonest-expiring entry. */
 export class TTLCache<T> {
-  private cache: BaseTTLCache<string, T>;
+  private readonly cache: BaseTTLCache<string, T>;
   private readonly defaultTtl: number;
   private readonly flightScope = `ttl-cache:${cacheCount++}`;
   /** Counts invalidations: a read that started under an earlier count stores nothing. */

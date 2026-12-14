@@ -113,7 +113,8 @@
         "noNonNullAssertion": { "level": "error", "fix": "none" },
         "noEnum": "error",
         "noNamespace": "error",
-        "useConsistentArrayType": "error"
+        "useConsistentArrayType": "error",
+        "useReadonlyClassProperties": "error"
       },
       "suspicious": {
         "noEvolvingTypes": "error"

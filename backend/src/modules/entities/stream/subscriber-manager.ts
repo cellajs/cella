@@ -13,10 +13,10 @@ export const organizationTopic = (organizationId: string) => `org:${organization
 
 /** O(1) lookup by topic; a subscriber may register on several topics. */
 class StreamSubscriberManager {
-  private subscribers = new Map<string, StreamSubscriber>();
-  private byTopic = new Map<string, Set<string>>();
+  private readonly subscribers = new Map<string, StreamSubscriber>();
+  private readonly byTopic = new Map<string, Set<string>>();
   /** Every topic each subscriber registered on, so unregister leaves its id in none. */
-  private topicsOf = new Map<string, Set<string>>();
+  private readonly topicsOf = new Map<string, Set<string>>();
 
   register(subscriber: StreamSubscriber, additionalTopics: string[] = []): void {
     this.subscribers.set(subscriber.id, subscriber);

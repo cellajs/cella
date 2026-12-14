@@ -9,8 +9,8 @@ vi.mock('~/query/stale-release', () => ({ markReleaseStale: vi.fn() }));
 
 /** Web Locks fake: a FIFO waiter queue per lock name, and a lock held until its callback's promise settles. */
 class FakeLocks {
-  private held = new Set<string>();
-  private queues = new Map<string, Array<() => void>>();
+  private readonly held = new Set<string>();
+  private readonly queues = new Map<string, Array<() => void>>();
 
   request(name: string, optionsOrCb: unknown, maybeCb?: (lock: unknown) => unknown): Promise<unknown> {
     const opts = (typeof optionsOrCb === 'object' && optionsOrCb !== null ? optionsOrCb : {}) as { ifAvailable?: boolean; signal?: AbortSignal };

@@ -35,7 +35,7 @@ class Metrics {
   slotStatus: string | null = null;
   /** Logical messages from the API dropped since the process started: unparsable or out of place. */
   droppedMessages = 0;
-  private buckets: Bucket[] = [];
+  private readonly buckets: Bucket[] = [];
   private lagInterval: ReturnType<typeof setInterval> | null = null;
   private hasWarned = false;
   private hasGoneUnhealthy = false;

@@ -72,7 +72,7 @@ class FakeEventSource {
   readyState = FakeEventSource.OPEN;
   onopen: (() => void) | null = null;
   onerror: ((event: Event) => void) | null = null;
-  private listeners = new Map<string, Array<(e: MessageEvent) => void>>();
+  private readonly listeners = new Map<string, Array<(e: MessageEvent) => void>>();
 
   constructor(url: string) {
     this.url = url;
