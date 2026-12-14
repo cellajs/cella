@@ -211,7 +211,7 @@
   "try_me": "Try me",
   "why.text_1": "Auth, permissions, UI components, automated SDK & docs, CLI to pull template changes, <featuresLink>and more</featuresLink>.",
   "why.text_2": "Some data is <syncEngineLink>synced in real-time</syncEngineLink> to clients, some is just fetched. All data passes through Postgres, API & React Query.",
-  "why.text_3": "A simple CLI to install and deploy using only EU-based hosting & vendors. GDPR compliant.",
+  "why.text_3": "A CLI to install and deploy using only EU-based hosting & vendors. GDPR compliant.",
   "why.title_1": "Batteries included template",
   "why.title_2": "Selective sync engine",
   "why.title_3": "100% EU-hosted"
