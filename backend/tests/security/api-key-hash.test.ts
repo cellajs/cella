@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
 import { mintApiKey } from '#/modules/service-accounts/helpers/api-key';
 import { adminRole } from '../fixtures';
-import { adminDb, createTestOrganization, type ErrorResponse, expectRefusal } from '../helpers';
+import { adminDb, createTestOrganization, expectRefusal } from '../helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
@@ -36,6 +36,6 @@ describe('API key planted in the database', async () => {
 
     const answer = await call(listAttachments, { path: { tenantId: org.tenantId, organizationId: org.id }, headers: bearerHeaders(key) });
     await expectRefusal(answer, 401, 'unauthorized');
-    expect((answer.error as ErrorResponse).reason).toBe('invalid_api_key');
+    expect(answer.error?.reason).toBe('invalid_api_key');
   });
 });

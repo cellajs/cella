@@ -136,6 +136,8 @@ A host with drafts creates the files its editor uploads before the publish with 
 
 Verify every change (a run, a measurement or a hand check the PR description reports); committing a test is a separate decision. A committed test earns its place by one of four reasons: it proves an attack fails, reproduces a bug that shipped, pins a contract another module or an app depends on, or checks a table-driven rule too wide to eyeball.
 
+A backend test reads an SDK answer through `call()` and `dataOf()`, and a raw answer through the route's schema in `sdk/zod.gen`: it casts no `data`, `error` or `json()`.
+
 Never add a test that mirrors its implementation, and a perf, UI or refactor PR adds none by default. In review, missing coverage outside those reasons is not a finding; a mirror test is. How to judge a test: [Testing](./docs/TESTING.md#goals), and the test modes: [Variants](./docs/TESTING.md#variants).
 
 ## Deploy debugging

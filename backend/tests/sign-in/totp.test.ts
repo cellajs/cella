@@ -23,7 +23,7 @@ import {
   totpCode,
   wrongTotpCode,
 } from '../helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey', 'totp'] });
@@ -41,10 +41,10 @@ describe('TOTP Authentication', async () => {
 
       const sessionCookie = await createTestSession(user);
 
-      const { response: res, data } = await call(generateTotpKey, { headers: { ...defaultHeaders, Cookie: sessionCookie } });
+      const generated = await call(generateTotpKey, { headers: { ...defaultHeaders, Cookie: sessionCookie } });
 
-      expect(res.status).toBe(200);
-      const response = data as { totpUri: string; manualKey: string };
+      expect(generated.response.status).toBe(200);
+      const response = dataOf(generated);
       expect(response.totpUri).toBeTruthy();
       expect(response.manualKey).toBeTruthy();
       expect(response.manualKey).toMatch(/^[A-Z2-7]+=*$/); // Base32 format
@@ -55,12 +55,12 @@ describe('TOTP Authentication', async () => {
 
       const sessionCookie = await createTestSession(user);
 
-      const { response: generateRes, data: generateData } = await call(generateTotpKey, { headers: { ...defaultHeaders, Cookie: sessionCookie } });
+      const generated = await call(generateTotpKey, { headers: { ...defaultHeaders, Cookie: sessionCookie } });
 
-      expect(generateRes.status).toBe(200);
-      const generatedTotp = generateData as { manualKey: string };
+      expect(generated.response.status).toBe(200);
+      const generatedTotp = dataOf(generated);
 
-      const allCookies = `${sessionCookie}; ${setCookiePair(generateRes, 'totp-challenge')}`;
+      const allCookies = `${sessionCookie}; ${setCookiePair(generated.response, 'totp-challenge')}`;
 
       const { response: createRes } = await call(createTotp, {
         body: { code: totpCode(generatedTotp.manualKey) },

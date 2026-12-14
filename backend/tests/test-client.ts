@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import type { ApiError } from 'sdk';
 import { type Client, createClient, createConfig } from 'sdk/client';
 
 interface AppLike {
@@ -18,12 +19,25 @@ export function createTestClient(app: AppLike): Client {
   );
 }
 
-/** Injects the test client with throwOnError: false and responseStyle: 'fields'. */
+// A generic SDK function fits only a parameter typed any.
+type SdkFn = (opts: any) => Promise<unknown>;
+
+/** The 2xx body an SDK function answers: `ThrowOnError` takes its constraint, which adds `undefined`. */
+type SdkData<F extends SdkFn> = NonNullable<Awaited<ReturnType<F>>>;
+
+/** Calls an SDK function through the test client, with throwOnError: false and responseStyle: 'fields'. */
 export function sdk(client: Client) {
-  return async <F extends (opts: any) => Promise<any>>(
+  return async <F extends SdkFn>(
     fn: F,
     opts: Omit<Parameters<F>[0], 'client' | 'throwOnError' | 'responseStyle'>,
-  ): Promise<TestResult> => fn({ ...opts, client, throwOnError: false, responseStyle: 'fields' }) as Promise<TestResult>;
+  ): Promise<TestResult<SdkData<F>, ApiError>> =>
+    fn({ ...opts, client, throwOnError: false, responseStyle: 'fields' }) as Promise<TestResult<SdkData<F>, ApiError>>;
+}
+
+/** The 2xx body of a call. A refusal, or an answer without a body, fails the test with its status and error body. */
+export function dataOf<T>(result: TestResult<T>): T {
+  if (result.data === undefined) throw new Error(`${result.response.status} ${JSON.stringify(result.error)}`);
+  return result.data;
 }
 
 /** The route import is deferred so mocks are set up first. */

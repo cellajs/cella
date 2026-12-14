@@ -9,7 +9,7 @@ import { streamSubscriberManager, userTopic } from '#/modules/entities/stream/su
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders } from '../fixtures';
 import { createSystemAdminUser, createTestSession } from '../helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant } from './helpers';
 import { cancelOpenStreams, expectClosedWith, expectStillOpen, insertSession, openStream } from './session-helpers';
@@ -30,8 +30,8 @@ describe('Deleted organizations', async () => {
     const member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'deleted-member');
     const headers = { ...defaultHeaders, Cookie: member.sessionCookie };
     const organizationIds = async () => {
-      const memberships = (await call(listMyMemberships, { headers })).data as { results: { organizationId: string }[] };
-      const organizations = (await call(listOrganizations, { headers })).data as { results: { id: string }[] };
+      const memberships = dataOf(await call(listMyMemberships, { headers }));
+      const organizations = dataOf(await call(listOrganizations, { headers }));
       return [...memberships.results.map((m) => m.organizationId), ...organizations.results.map((o) => o.id)];
     };
     expect(await organizationIds()).toContain(tenant.organization.id);

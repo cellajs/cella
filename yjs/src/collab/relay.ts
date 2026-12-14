@@ -5,7 +5,6 @@ import * as encoding from 'lib0/encoding';
 import type { YjsDocKey, YjsDocRef } from 'shared';
 import { yjsCloseCodes, yjsMessageTypes, yjsSyncSubtypes } from 'shared/documents/yjs-protocol';
 import { buildYjsSeed } from 'shared/documents/yjs-seed';
-import type { WebSocket } from 'ws';
 import * as Y from 'yjs';
 import { z } from 'zod';
 import { maxLength } from '#/db/utils/constraints';
@@ -19,6 +18,7 @@ import { type CompactionResult, compactDocument } from './compaction';
 import {
   broadcastToCollab,
   type CollabSession,
+  type CollabSocket,
   claimAwarenessClient,
   encodeRefusal,
   endCollab,
@@ -45,7 +45,7 @@ interface AwarenessWindow {
   timer?: ReturnType<typeof setTimeout>;
 }
 
-const awarenessWindows = new WeakMap<WebSocket, AwarenessWindow>();
+const awarenessWindows = new WeakMap<CollabSocket, AwarenessWindow>();
 
 function readMessageType(decoder: decoding.Decoder): number | null {
   try {
@@ -77,12 +77,12 @@ function encodeGeneration(generation: string): Uint8Array {
 }
 
 /** Tells a socket that one more of its Step2 or Update frames was handled. */
-function sendSaved(ws: WebSocket): void {
+function sendSaved(ws: CollabSocket): void {
   if (ws.readyState === ws.OPEN) ws.send(savedFrame);
 }
 
 /** Closes a socket whose frame is refused; the refused frame reaches neither the log nor a peer. */
-export function refuseFrame(doc: YjsDocKey, userId: string, ws: WebSocket, reason = 'Malformed update'): void {
+export function refuseFrame(doc: YjsDocKey, userId: string, ws: CollabSocket, reason = 'Malformed update'): void {
   log.warn(`${reason} refused for ${docKey(doc)}`, { userId });
   ws.close(yjsCloseCodes.BadRequest, reason);
 }
@@ -145,7 +145,7 @@ function encodeAwarenessMessage(entries: AwarenessEntry[]): Uint8Array {
 function relayAwareness(
   ctx: SocketContext,
   collab: CollabSession,
-  ws: WebSocket,
+  ws: CollabSocket,
   rate: AwarenessWindow,
   entries: AwarenessEntry[],
   frame?: Uint8Array,
@@ -170,7 +170,7 @@ function relayAwareness(
 function holdAwareness(
   ctx: SocketContext,
   collab: CollabSession,
-  ws: WebSocket,
+  ws: CollabSocket,
   rate: AwarenessWindow,
   entries: AwarenessEntry[],
   waitMs: number,
@@ -192,13 +192,13 @@ function holdAwareness(
 }
 
 /** Sends a joining socket its session's presence in one frame: peers' cursors show before their next change. */
-export function sendPresence(collab: CollabSession, ws: WebSocket): void {
+export function sendPresence(collab: CollabSession, ws: CollabSocket): void {
   const entries = [...collab.awarenessHolders].map(([clientId, { clock, state }]) => ({ clientId, clock, state }));
   if (entries.length > 0) ws.send(encodeAwarenessMessage(entries));
 }
 
 /** Applies one frame of a socket joined to `doc`, the document its authorization read. */
-export async function applyFrame(ctx: SocketContext, doc: YjsDocRef, ws: WebSocket, data: Uint8Array): Promise<void> {
+export async function applyFrame(ctx: SocketContext, doc: YjsDocRef, ws: CollabSocket, data: Uint8Array): Promise<void> {
   if (data.length < 2) return;
 
   const decoder = decoding.createDecoder(data);
@@ -254,7 +254,7 @@ export async function applyFrame(ctx: SocketContext, doc: YjsDocRef, ws: WebSock
  * Takes a socket out of its session and removes its presence from peers, except a client another socket took over.
  * Each released client gets a null state one clock past the last relayed: peers apply it as the client's own removal.
  */
-export function removeSocket(doc: YjsDocKey, ws: WebSocket): void {
+export function removeSocket(doc: YjsDocKey, ws: CollabSocket): void {
   const rate = awarenessWindows.get(ws);
   if (rate) {
     clearTimeout(rate.timer);
@@ -287,7 +287,7 @@ async function seedFromDescription(doc: YjsDocRef): Promise<Awaited<ReturnType<t
 }
 
 /** Broadcasts the rows the session's sockets lack and marks them seen; returns how many it sent. */
-function relayRows(collab: CollabSession, rows: readonly LogRow[], exclude?: WebSocket): number {
+function relayRows(collab: CollabSession, rows: readonly LogRow[], exclude?: CollabSocket): number {
   let relayed = 0;
   for (const row of rows) {
     if (collab.seen.has(row.id)) continue;
@@ -304,7 +304,7 @@ function relayRows(collab: CollabSession, rows: readonly LogRow[], exclude?: Web
  * Reads the document and relays the rows the session's sockets lack, except to `ws`, which gets the whole state.
  * @returns Null when the document was retired or reseeded, its entity is gone, or its description does not convert.
  */
-async function loadDocumentState(collab: CollabSession, ws?: WebSocket): Promise<{ state: Uint8Array | null; generation: string } | null> {
+async function loadDocumentState(collab: CollabSession, ws?: CollabSocket): Promise<{ state: Uint8Array | null; generation: string } | null> {
   const { doc } = collab;
   let document = await findDocument(doc);
   if (collab.generation !== null && document?.generation !== collab.generation) {
@@ -346,7 +346,7 @@ async function loadDocumentState(collab: CollabSession, ws?: WebSocket): Promise
  * Answers the client's state vector, then sends the relay's: y-websocket's Step2 reply uploads what the relay lacks.
  * Peer frames broadcast during the handshake follow the answer; after an early return the next handshake carries them.
  */
-async function answerStep1(ctx: SocketContext, collab: CollabSession, ws: WebSocket, clientStateVector: Uint8Array): Promise<void> {
+async function answerStep1(ctx: SocketContext, collab: CollabSession, ws: CollabSocket, clientStateVector: Uint8Array): Promise<void> {
   if (ws.readyState !== ws.OPEN) return;
   try {
     Y.decodeStateVector(clientStateVector);
@@ -387,7 +387,7 @@ async function answerStep1(ctx: SocketContext, collab: CollabSession, ws: WebSoc
  * The row counts as seen before its append commits: the notice of the relay's own append relays nothing.
  * @returns True once the update is logged or carried nothing: its sender may be told it is saved.
  */
-async function receiveUpdate(collab: CollabSession, userId: string, ws: WebSocket, update: Uint8Array, rawMessage: Uint8Array): Promise<boolean> {
+async function receiveUpdate(collab: CollabSession, userId: string, ws: CollabSocket, update: Uint8Array, rawMessage: Uint8Array): Promise<boolean> {
   const kind = classifyUpdate(update);
   // A client's Step2 reply carries nothing when it holds nothing the relay lacks.
   if (kind === 'empty') return true;

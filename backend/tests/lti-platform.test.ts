@@ -28,7 +28,7 @@ import { adminRole, defaultHeaders, memberRole, overrideConfig } from './fixture
 import { createTestOrganization, expectRefusal } from './helpers';
 import { startAuthorization, startTestOauthServer, type TestOauthServer } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 import { setTestConfig } from './test-utils';
 
 vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) =>
@@ -66,7 +66,7 @@ describe('LTI platform', async () => {
 
   async function startRegistration({ path, headers }: OrgUser, registrationUrl = toolRegistrationUrl) {
     const answer = await call(startLtiToolRegistration, { path, body: { registrationUrl }, headers });
-    const started = answer.data as { url: string } | undefined;
+    const started = answer.data;
     const url = started ? new URL(started.url) : null;
     return { answer, url, token: url?.searchParams.get('registration_token') ?? '' };
   }
@@ -92,7 +92,7 @@ describe('LTI platform', async () => {
     const toolAdmin = await orgWithUser();
     const platformAdmin = await orgWithUser();
     const link = await call(createLtiRegistrationLink, { path: toolAdmin.path, headers: toolAdmin.headers });
-    const { url } = await startRegistration(platformAdmin, (link.data as { url: string } | undefined)?.url);
+    const { url } = await startRegistration(platformAdmin, link.data?.url);
     expect(url?.searchParams.get('openid_configuration')).toBe(`${appConfig.oauthUrl}/lti/openid-configuration`);
 
     // `oauth` answers in-process, on its own listener, at the addresses the configuration names.
@@ -165,9 +165,7 @@ describe('LTI platform', async () => {
       policy_uri: 'javascript:alert(1)',
     });
     const listed = await call(listLtiInstallations, { path: admin.path, headers: admin.headers });
-    const installation = (listed.data as { results: Record<string, unknown>[] }).results.find(
-      ({ id }) => id === offDomain[ltiToolConfigurationMember].deployment_id,
-    );
+    const installation = dataOf(listed).results.find(({ id }) => id === offDomain[ltiToolConfigurationMember].deployment_id);
     expect(installation).toMatchObject({
       launchOrigins: expect.arrayContaining(['https://login.example.org']),
       keySetOrigin: 'https://keys.example.net',

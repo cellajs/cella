@@ -6,7 +6,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, type ErrorResponse, expectRefusal } from '../helpers';
+import { createTestOrganization, expectRefusal } from '../helpers';
 import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
 import { createAppClient } from '../test-client';
@@ -31,13 +31,13 @@ describe('Product existence (getValidProduct)', async () => {
 
   const read = async (id: string, headers: Record<string, string>) => {
     const response = await baseApp.request(attachmentUrl(id), { headers });
-    return { status: response.status, body: (await response.json()) as ErrorResponse };
+    return { status: response.status, body: await response.json() };
   };
 
   const rename = async (id: string, headers: Record<string, string>) => {
     const stx = mockStxFor('name');
     const response = await baseApp.request(attachmentUrl(id), { method: 'PATCH', headers, body: JSON.stringify({ ops: { name: 'Renamed' }, stx }) });
-    return { status: response.status, body: (await response.json()) as ErrorResponse };
+    return { status: response.status, body: await response.json() };
   };
 
   const issueKey = async (scopes: ('organization:read' | 'attachment:read')[]) =>

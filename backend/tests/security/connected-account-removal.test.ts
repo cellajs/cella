@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { getMyAuth, type MeAuth, removeMyEmail, removeMyIdentity, removeUserIdentities } from 'sdk';
+import { getMyAuth, removeMyEmail, removeMyIdentity, removeUserIdentities } from 'sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
@@ -22,7 +22,7 @@ import {
   sessionsOf,
   waitForEmail,
 } from '../helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { clearDatabase } from '../test-utils';
 
 afterEach(async () => await clearDatabase());
@@ -52,7 +52,7 @@ describe('removing a connected account and its address', async () => {
     const headers = { ...defaultHeaders, Cookie: own.cookie };
 
     // The account page gets the address the connect added.
-    const auth = (await call(getMyAuth, { headers })).data as MeAuth;
+    const auth = dataOf(await call(getMyAuth, { headers }));
     const [address] = auth.secondaryEmails;
     expect(address).toMatchObject({ email: intruderEmail });
 

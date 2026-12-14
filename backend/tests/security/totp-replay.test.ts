@@ -20,7 +20,7 @@ import {
   tokenRowOf,
   totpCode,
 } from '../helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
 import { insertSession } from './session-helpers';
@@ -80,7 +80,7 @@ describe('TOTP replay', async () => {
 
     const generated = await call(generateTotpKey, { headers: { ...defaultHeaders, Cookie: sessionCookie } });
     expect(generated.response.status).toBe(200);
-    const { manualKey } = generated.data as { manualKey: string };
+    const { manualKey } = dataOf(generated);
     const challengeCookie = setCookiePair(generated.response, 'totp-challenge');
 
     const code = totpCode(manualKey);

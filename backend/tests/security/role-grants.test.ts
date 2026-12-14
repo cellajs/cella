@@ -3,6 +3,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import {
+  type ApiError,
   acceptInvitation,
   batchDeleteMembers,
   createApiKey,
@@ -21,10 +22,10 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, type ErrorResponse, expectRefusal } from '../helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRefusal } from '../helpers';
 import { createInvitation, inviteToOrganization } from '../invitations/helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
-import { createAppClient, type TestResult } from '../test-client';
+import { createAppClient, dataOf, type TestResult } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser, orgMembershipOf } from './helpers';
 
 assumeMembersReadPeople();
@@ -53,7 +54,7 @@ interface Fixture {
 
 interface Row {
   act: string;
-  attempt: (fixture: Fixture, actor: User) => Promise<TestResult>;
+  attempt: (fixture: Fixture, actor: User) => Promise<TestResult<unknown, ApiError>>;
   /** What a refused attempt must have left as it was. */
   unchanged: (fixture: Fixture) => Promise<void>;
   /** The status the admin gets for the same attempt. */
@@ -81,13 +82,13 @@ describe('Role grants above the actor', async () => {
     (await db.select({ status: serviceAccountsTable.status }).from(serviceAccountsTable).where(eq(serviceAccountsTable.id, id)))[0]?.status;
 
   const serviceAccount = async (org: Fixture['org'], admin: User, role: OrganizationRole) => {
-    const { data, response } = await call(createServiceAccount, {
+    const created = await call(createServiceAccount, {
       path: { tenantId: org.tenantId, organizationId: org.id },
       body: { name: `${role} bot`, role, apiKey: { name: 'deploy', scopes: 'all' } },
       headers: headers(admin),
     });
-    expect(response.status).toBe(201);
-    return data as { serviceAccount: { id: string }; apiKey: { id: string } };
+    expect(created.response.status).toBe(201);
+    return dataOf(created);
   };
 
   const fixture = async (name: string): Promise<Fixture> => {
@@ -105,7 +106,7 @@ describe('Role grants above the actor', async () => {
     const { serviceAccount: disabled } = await serviceAccount(org, admin, adminRole);
     const path = { tenantId: org.tenantId, organizationId: org.id, serviceAccountId: disabled.id };
     expect((await call(updateServiceAccount, { path, body: { status: 'disabled' }, headers: headers(admin) })).response.status).toBe(200);
-    return { org, admin, otherAdmin, member, invitee, topInvitee, account: account.id, apiKey: apiKey.id, disabledAccount: disabled.id };
+    return { org, admin, otherAdmin, member, invitee, topInvitee, account: account.id, apiKey: apiKey!.id, disabledAccount: disabled.id };
   };
 
   const invite = ({ org }: Fixture, actor: User, email: string, role: EntityRole) => inviteToOrganization(org, [email], role, actor.sessionCookie);
@@ -123,9 +124,9 @@ describe('Role grants above the actor', async () => {
   };
 
   /** Expects the `role_exceeds_actor` refusal: a 403 from the earlier action check fails the row. */
-  const expectRoleRefusal = async ({ response, error }: TestResult) => {
+  const expectRoleRefusal = async ({ response, error }: TestResult<unknown, ApiError>) => {
     await expectRefusal({ response, error }, 403, 'forbidden');
-    expect((error as ErrorResponse).reason).toBe('role_exceeds_actor');
+    expect(error?.reason).toBe('role_exceeds_actor');
   };
 
   describe("must not grant a role above the actor's own", () => {

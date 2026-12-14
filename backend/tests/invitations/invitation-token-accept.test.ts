@@ -24,7 +24,7 @@ import {
   sentEmails,
 } from '../helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 import { createInvitation, readMembersAs } from './helpers';
 
@@ -55,10 +55,10 @@ describe('Accept an invitation token as the signed-in user', async () => {
     const me = await createTestUser(invitedEmail);
     const sessionCookie = await createTestSession(me);
 
-    const { response, data } = await accept([sessionCookie, invitationCookie]);
+    const accepted = await accept([sessionCookie, invitationCookie]);
 
-    expect(response.status).toBe(200);
-    expect((data as { id: string }).id).toBe(organization.id);
+    expect(accepted.response.status).toBe(200);
+    expect(dataOf(accepted).id).toBe(organization.id);
 
     const memberships = await membershipsOf(me.id);
     expect(memberships).toHaveLength(1);

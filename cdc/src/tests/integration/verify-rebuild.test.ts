@@ -50,8 +50,8 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
   /** Keyed by organization id. */
   const homes: Record<string, AttachmentHome> = {};
   let startedAt = '';
-  let WebSocketServer: any;
-  let wss: any = null;
+  let WebSocketServer: typeof import('ws').WebSocketServer;
+  let wss: import('ws').WebSocketServer | null = null;
   let harness: CdcPipelineHarness | null = null;
   /** Whether CDC's loop runs, which the test before may have left either way. */
   let reading = false;
@@ -189,9 +189,10 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
   afterAll(async () => {
     vi.useRealTimers();
     await harness?.stop();
-    if (wss) {
-      for (const client of wss.clients as Set<any>) client.terminate();
-      await new Promise<void>((resolve) => wss.close(() => resolve()));
+    const server = wss;
+    if (server) {
+      for (const client of server.clients) client.terminate();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
     }
     fence.close();
     if (attachmentIds.length) {

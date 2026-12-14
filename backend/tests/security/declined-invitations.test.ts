@@ -2,6 +2,7 @@
 
 import { and, eq } from 'drizzle-orm';
 import { acceptInvitation, acceptInvitationToken, declineInvitation, deleteInvitation } from 'sdk';
+import { zListInvitationsResponse } from 'sdk/zod.gen';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
@@ -18,11 +19,6 @@ import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
-
-interface PendingList {
-  results: { id: string; email: string }[];
-  totalSize: number;
-}
 
 /** A declined invitation is answered: nobody can accept it later, and it neither lists nor counts as pending. */
 describe('Rejected invitations', async () => {
@@ -154,7 +150,7 @@ describe('Rejected invitations', async () => {
       headers: { ...defaultHeaders, Cookie: admin.sessionCookie },
     });
     expect(listed.status).toBe(200);
-    const { results: items, totalSize: total } = (await listed.json()) as PendingList;
+    const { results: items, totalSize: total } = zListInvitationsResponse.parse(await listed.json());
     expect(items.map((item) => item.email)).toEqual(['pending-address@security-test.com']);
     expect(total).toBe(1);
 

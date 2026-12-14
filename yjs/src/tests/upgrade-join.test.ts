@@ -260,7 +260,7 @@ describe('upgrade: a socket joins its document only once authorized', () => {
     await until(() => socketCount(doc) === 2);
 
     // ws still emits frames that arrive after the server started closing; one is replayed on the closing socket.
-    const [, closing] = [...(getCollab(docOf(doc))?.sockets ?? [])];
+    const [, closing] = [...(getCollab(docOf(doc))?.sockets ?? [])].filter((socket) => socket instanceof WsWebSocket);
     closing.close(1000);
     expect(closing.readyState).toBe(WsWebSocket.CLOSING);
     closing.emit('message', Buffer.from(buildAwarenessMessage(awarenessUpdate({ clientId: 3 }))), false);

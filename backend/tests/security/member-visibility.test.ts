@@ -20,7 +20,7 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { planInvites, toInviteOutcome } from '#/modules/memberships/operations/plan-invites';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
 import { createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal } from '../helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
@@ -45,9 +45,6 @@ const assumePeopleRead = (role: EntityRole, read: 0 | 1) => {
 interface Session {
   id: string;
   sessionCookie: string;
-}
-interface Listed {
-  results: { id: string }[];
 }
 /** `viewer` reads; `manager`, an organization admin with the same read of people, invites and manages members. */
 interface Askers {
@@ -101,12 +98,12 @@ describe('who sees whom', async () => {
   /** Whether the asker finds or reaches the person, by operation; `lti-api-access.test.ts` covers `listLtiMembers`. */
   const surfaces: Record<string, (askers: Askers) => Promise<boolean>> = {
     listUsers: async ({ viewer }) => {
-      const { data } = await call(listUsers, { query: {}, headers: headersOf(viewer) });
-      return (data as Listed).results.some(({ id }) => id === target.id);
+      return dataOf(await call(listUsers, { query: {}, headers: headersOf(viewer) })).results.some(({ id }) => id === target.id);
     },
     'listUsers search': async ({ viewer }) => {
-      const { data } = await call(listUsers, { query: { q: 'visibility-target' }, headers: headersOf(viewer) });
-      return (data as Listed).results.some(({ id }) => id === target.id);
+      return dataOf(await call(listUsers, { query: { q: 'visibility-target' }, headers: headersOf(viewer) })).results.some(
+        ({ id }) => id === target.id,
+      );
     },
     getUser: async ({ viewer }) => {
       const answer = await call(getUser, { path: { userId: target.id }, headers: headersOf(viewer) });
@@ -119,7 +116,7 @@ describe('who sees whom', async () => {
     listMembers: async ({ viewer }) => {
       const answer = await call(listMembers, { path: orgPath(), query: channel(), headers: headersOf(viewer) });
       if (answer.response.status !== 200) return refused(answer, 'listMembers');
-      return (answer.data as Listed).results.some(({ id }) => id === target.id);
+      return dataOf(answer).results.some(({ id }) => id === target.id);
     },
     listInvitations: async ({ manager }) => {
       const answer = await call(listInvitations, { path: orgPath(), query: channel(), headers: headersOf(manager) });
@@ -140,7 +137,7 @@ describe('who sees whom', async () => {
       const body = { ids: [member.id] };
       const answer = await call(batchDeleteMembers, { path: orgPath(), query: channel(), body, headers: headersOf(manager) });
       if (answer.response.status !== 200) return refused(answer, 'batchDeleteMembers');
-      return !(answer.data as { refusedIds: string[] }).refusedIds.includes(member.id);
+      return !dataOf(answer).refusedIds.includes(member.id);
     },
     updateMembership: async ({ manager }) => {
       const member = await newMember();
@@ -179,8 +176,8 @@ describe('who sees whom', async () => {
 
     it('always finds themself', async () => {
       const { viewer } = askers;
-      const { data } = await call(listUsers, { query: {}, headers: headersOf(viewer) });
-      expect((data as Listed).results.map(({ id }) => id)).toContain(viewer.id);
+      const listed = dataOf(await call(listUsers, { query: {}, headers: headersOf(viewer) }));
+      expect(listed.results.map(({ id }) => id)).toContain(viewer.id);
       expect((await call(getUser, { path: { userId: viewer.id }, headers: headersOf(viewer) })).response.status).toBe(200);
     });
   });

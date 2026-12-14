@@ -57,7 +57,7 @@ describe('materializeOrphanedLogs', () => {
 
   it('skips a document that has a live session in this process', async () => {
     const live = mockDocRef({ entityId: 'entity-live' });
-    joinCollab(live, mockWebSocket() as never);
+    joinCollab(live, mockWebSocket());
     vi.mocked(findOrphanedLogs).mockResolvedValueOnce([staleRow({ entityId: 'entity-live' })]);
     await materializeOrphanedLogs();
     expect(compactDocument).not.toHaveBeenCalled();
@@ -78,7 +78,7 @@ describe('materializeOrphanedLogs', () => {
 
     // A socket joins after the listing, while the sweep's compaction writes; its handshake takes the document lock.
     const joiner = mockWebSocket();
-    const session = joinCollab(mockDocRef({ entityId: 'entity-joining' }), joiner as never);
+    const session = joinCollab(mockDocRef({ entityId: 'entity-joining' }), joiner);
     const handshake = vi.fn();
     const handshakeDone = withDocumentLock(session, async () => handshake());
     await flushMicrotasks();
@@ -90,7 +90,7 @@ describe('materializeOrphanedLogs', () => {
 
     expect(handshake).toHaveBeenCalledTimes(1);
     expect(getCollab(doc)).toBe(session);
-    expect(session.sockets.has(joiner as never)).toBe(true);
+    expect(session.sockets.has(joiner)).toBe(true);
   });
 
   it('a listing failure is logged and the sweep returns', async () => {

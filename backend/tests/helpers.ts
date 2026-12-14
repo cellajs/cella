@@ -234,10 +234,6 @@ export const insertOrgMembership = (
     ...columns,
   });
 
-export async function parseResponse<T>(response: Response): Promise<T> {
-  return response.json() as Promise<T>;
-}
-
 /** Creates a tenant, then an organization in it; a demo tenant expires a day later. */
 export async function createTestOrganization(
   overrides?: Partial<ReturnType<typeof mockOrganization>>,

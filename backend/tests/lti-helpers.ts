@@ -23,7 +23,7 @@ import { adminRole, defaultHeaders } from './fixtures';
 import { createTestOrganization } from './helpers';
 import { decodeHtml, parseForm, sendLtiAuthenticationRequest } from './oauth-helpers';
 import { createFactorOrgUser } from './security/helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 
 /** Requests the app in-process; the routes load at the first call, after the test file has set its config. */
 export const fetchApp = async (path: string, init?: RequestInit) =>
@@ -72,7 +72,7 @@ export async function placeLtiTool(side: LtiSide, installationId: string) {
   const call = await createAppClient();
   const body = { channelType: 'organization' as const, channelId: side.org.id, installationId };
   const created = await call(createLtiResourceLink, { path: side.path, body, headers: side.headers });
-  return (created.data as { id: string }).id;
+  return dataOf(created).id;
 }
 
 interface FakeLtiTool {
@@ -114,7 +114,7 @@ export async function registerFakeLtiTool(issuer: string, side: LtiSide, request
     body: { registrationUrl: `https://${request[ltiToolConfigurationMember].domain}/register` },
     headers: side.headers,
   });
-  const registrationToken = new URL((started.data as { url: string }).url).searchParams.get('registration_token') ?? '';
+  const registrationToken = new URL(dataOf(started).url).searchParams.get('registration_token') ?? '';
   return fetch(`${issuer}/lti/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${registrationToken}` },
@@ -165,10 +165,10 @@ export async function registerAppAtItself(issuer: string) {
   const link = await call(createLtiRegistrationLink, { path: toolSide.path, headers: toolSide.headers });
   const started = await call(startLtiToolRegistration, {
     path: platformSide.path,
-    body: { registrationUrl: (link.data as { url: string }).url },
+    body: { registrationUrl: dataOf(link).url },
     headers: platformSide.headers,
   });
-  const registrationUrl = new URL((started.data as { url: string }).url);
+  const registrationUrl = new URL(dataOf(started).url);
   const connection = await registerLtiPlatformOp(
     {
       link: registrationUrl.searchParams.get('link') ?? '',
@@ -197,7 +197,7 @@ export async function launchLtiTab(
     path: { ...platformSide.path, ltiResourceLinkId: resourceLinkId },
     headers: { ...defaultHeaders, Cookie: cookie },
   });
-  const startToken = new URL((started.data as { url: string }).url).searchParams.get('token') ?? '';
+  const startToken = new URL(dataOf(started).url).searchParams.get('token') ?? '';
   const initiation = parseForm(await (await fetchApp(`/lti-launches/~initiate-login?token=${startToken}`)).text());
   const platformOrigin = new URL(appConfig.oauthUrl).origin;
   const formPost = (fields: Record<string, string>, origin: string) => ({

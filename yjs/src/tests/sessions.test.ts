@@ -35,10 +35,10 @@ describe('joinCollab / leaveCollab', () => {
     const ctx = uniqueCtx();
     const ws1 = mockWebSocket();
     const ws2 = mockWebSocket();
-    const collab = joinCollab(ctx, ws1 as never);
+    const collab = joinCollab(ctx, ws1);
     expect(collab.sockets.size).toBe(1);
     expect(collab.chain).toBeInstanceOf(Promise);
-    expect(joinCollab(ctx, ws2 as never)).toBe(collab);
+    expect(joinCollab(ctx, ws2)).toBe(collab);
     expect(collab.sockets.size).toBe(2);
   });
 
@@ -46,20 +46,20 @@ describe('joinCollab / leaveCollab', () => {
     const ctx = uniqueCtx();
     const ws1 = mockWebSocket();
     const ws2 = mockWebSocket();
-    joinCollab(ctx, ws1 as never);
-    const collab = joinCollab(ctx, ws2 as never);
-    leaveCollab(ctx, ws1 as never);
+    joinCollab(ctx, ws1);
+    const collab = joinCollab(ctx, ws2);
+    leaveCollab(ctx, ws1);
     expect(collab.finishTimer).toBeUndefined();
-    leaveCollab(ctx, ws2 as never);
+    leaveCollab(ctx, ws2);
     expect(collab.finishTimer).toBeDefined();
   });
 
   it('rejoin during the grace period cancels cleanup', async () => {
     const ctx = uniqueCtx();
     const ws = mockWebSocket();
-    const collab = joinCollab(ctx, ws as never);
-    leaveCollab(ctx, ws as never);
-    joinCollab(ctx, ws as never);
+    const collab = joinCollab(ctx, ws);
+    leaveCollab(ctx, ws);
+    joinCollab(ctx, ws);
     expect(collab.finishTimer).toBeUndefined();
     await vi.advanceTimersByTimeAsync(grace);
     expect(compactDocument).not.toHaveBeenCalled();
@@ -69,10 +69,10 @@ describe('joinCollab / leaveCollab', () => {
   it('must not delete the document row at cleanup: it compacts, keeps the row a returning client shares history with, and forgets the session', async () => {
     const ctx = uniqueCtx();
     const ws = mockWebSocket();
-    const collab = joinCollab(ctx, ws as never);
+    const collab = joinCollab(ctx, ws);
     collab.compactTimer = setTimeout(() => {}, 3000);
     collab.compactDueAt = Date.now() + 10_000;
-    leaveCollab(ctx, ws as never);
+    leaveCollab(ctx, ws);
 
     await vi.advanceTimersByTimeAsync(grace);
 
@@ -86,9 +86,9 @@ describe('joinCollab / leaveCollab', () => {
   it('deletes the rows at cleanup only when the entity is gone', async () => {
     const ctx = uniqueCtx();
     const ws = mockWebSocket();
-    joinCollab(ctx, ws as never);
+    joinCollab(ctx, ws);
     vi.mocked(compactDocument).mockResolvedValueOnce('gone');
-    leaveCollab(ctx, ws as never);
+    leaveCollab(ctx, ws);
     await vi.advanceTimersByTimeAsync(grace);
     expect(retireDocument).toHaveBeenCalledWith(ctx);
     expect(getCollab(ctx)).toBeUndefined();
@@ -101,9 +101,9 @@ describe('joinCollab / leaveCollab', () => {
     ]) {
       const ctx = uniqueCtx();
       const ws = mockWebSocket();
-      joinCollab(ctx, ws as never);
+      joinCollab(ctx, ws);
       fail();
-      leaveCollab(ctx, ws as never);
+      leaveCollab(ctx, ws);
 
       await vi.advanceTimersByTimeAsync(grace);
       expect(retireDocument).not.toHaveBeenCalled();
@@ -117,10 +117,10 @@ describe('joinCollab / leaveCollab', () => {
   it('a failed delete of a gone document still forgets the session', async () => {
     const ctx = uniqueCtx();
     const ws = mockWebSocket();
-    joinCollab(ctx, ws as never);
+    joinCollab(ctx, ws);
     vi.mocked(compactDocument).mockResolvedValueOnce('gone');
     vi.mocked(retireDocument).mockRejectedValueOnce(new Error('db down'));
-    leaveCollab(ctx, ws as never);
+    leaveCollab(ctx, ws);
     await vi.advanceTimersByTimeAsync(grace);
     expect(getCollab(ctx)).toBeUndefined();
   });
@@ -128,14 +128,14 @@ describe('joinCollab / leaveCollab', () => {
   it('cleanup waits for a running locked task and aborts when a client rejoined meanwhile', async () => {
     const ctx = uniqueCtx();
     const ws = mockWebSocket();
-    const collab = joinCollab(ctx, ws as never);
+    const collab = joinCollab(ctx, ws);
     const gate = deferred();
     void withDocumentLock(collab, () => gate.promise);
-    leaveCollab(ctx, ws as never);
+    leaveCollab(ctx, ws);
 
     await vi.advanceTimersByTimeAsync(grace);
     expect(compactDocument).not.toHaveBeenCalled();
-    joinCollab(ctx, ws as never);
+    joinCollab(ctx, ws);
     gate.release();
     await vi.advanceTimersByTimeAsync(0);
 
@@ -147,28 +147,28 @@ describe('joinCollab / leaveCollab', () => {
   it('must not strand a socket that joins while cleanup compacts: the session stays', async () => {
     const ctx = uniqueCtx();
     const ws = mockWebSocket();
-    const collab = joinCollab(ctx, ws as never);
+    const collab = joinCollab(ctx, ws);
     const compaction = deferred();
     vi.mocked(compactDocument).mockImplementationOnce(async () => {
       await compaction.promise;
       return 'ok';
     });
-    leaveCollab(ctx, ws as never);
+    leaveCollab(ctx, ws);
     await vi.advanceTimersByTimeAsync(grace);
     expect(compactDocument).toHaveBeenCalledTimes(1);
 
     // A socket joins after cleanup checked for sockets, while its compaction is still saving.
     const joiner = mockWebSocket();
-    expect(joinCollab(ctx, joiner as never)).toBe(collab);
+    expect(joinCollab(ctx, joiner)).toBe(collab);
     compaction.release();
     await vi.advanceTimersByTimeAsync(0);
 
     // The relay still finds the joiner's session, so its updates are logged and relayed.
     expect(getCollab(ctx)).toBe(collab);
-    expect(collab.sockets.has(joiner as never)).toBe(true);
+    expect(collab.sockets.has(joiner)).toBe(true);
 
     // Positive control: once the joiner leaves, cleanup runs to the end.
-    leaveCollab(ctx, joiner as never);
+    leaveCollab(ctx, joiner);
     await vi.advanceTimersByTimeAsync(grace);
     expect(compactDocument).toHaveBeenCalledTimes(2);
     expect(getCollab(ctx)).toBeUndefined();
@@ -182,24 +182,24 @@ describe('joinCollab / leaveCollab', () => {
       return 'empty';
     });
     const first = mockWebSocket();
-    joinCollab(ctx, first as never);
-    leaveCollab(ctx, first as never);
+    joinCollab(ctx, first);
+    leaveCollab(ctx, first);
     await vi.advanceTimersByTimeAsync(grace);
     expect(compactDocument).toHaveBeenCalledTimes(1);
 
     // A socket joins while cleanup compacts and leaves again, arming a cleanup of its own.
     const passing = mockWebSocket();
-    joinCollab(ctx, passing as never);
-    leaveCollab(ctx, passing as never);
+    joinCollab(ctx, passing);
+    leaveCollab(ctx, passing);
     compaction.release();
     await vi.advanceTimersByTimeAsync(0);
 
     const live = mockWebSocket();
-    const session = joinCollab(ctx, live as never);
+    const session = joinCollab(ctx, live);
     await vi.advanceTimersByTimeAsync(grace * 2);
 
     expect(getCollab(ctx)).toBe(session);
-    expect(session.sockets.has(live as never)).toBe(true);
+    expect(session.sockets.has(live)).toBe(true);
     expect(live.closed).toBeNull();
   });
 
@@ -211,14 +211,14 @@ describe('joinCollab / leaveCollab', () => {
       return 'ok';
     });
     const first = mockWebSocket();
-    const collab = joinCollab(ctx, first as never);
-    leaveCollab(ctx, first as never);
+    const collab = joinCollab(ctx, first);
+    leaveCollab(ctx, first);
     await vi.advanceTimersByTimeAsync(grace);
 
     // The passing socket joins after the compaction read the log: what it logs waits for the next compaction.
     const passing = mockWebSocket();
-    joinCollab(ctx, passing as never);
-    leaveCollab(ctx, passing as never);
+    joinCollab(ctx, passing);
+    leaveCollab(ctx, passing);
     compaction.release();
     await vi.advanceTimersByTimeAsync(0);
     expect(compactDocument).toHaveBeenCalledTimes(1);
@@ -233,16 +233,16 @@ describe('joinCollab / leaveCollab', () => {
   it('must not arm a second cleanup via a leave from a socket that is not in the session', async () => {
     const ctx = uniqueCtx();
     const ws = mockWebSocket();
-    const collab = joinCollab(ctx, ws as never);
-    leaveCollab(ctx, ws as never);
+    const collab = joinCollab(ctx, ws);
+    leaveCollab(ctx, ws);
     const armed = collab.finishTimer;
 
-    leaveCollab(ctx, ws as never);
-    leaveCollab(ctx, mockWebSocket() as never);
+    leaveCollab(ctx, ws);
+    leaveCollab(ctx, mockWebSocket());
     expect(collab.finishTimer).toBe(armed);
 
     // Positive control: a join cancels the one cleanup, and none runs.
-    joinCollab(ctx, mockWebSocket() as never);
+    joinCollab(ctx, mockWebSocket());
     await vi.advanceTimersByTimeAsync(grace * 2);
     expect(compactDocument).not.toHaveBeenCalled();
     expect(getCollab(ctx)).toBe(collab);
@@ -252,24 +252,24 @@ describe('joinCollab / leaveCollab', () => {
     const ctx = uniqueCtx();
     const ours = mockWebSocket();
     const theirs = mockWebSocket();
-    const collab = joinCollab(ctx, ours as never);
-    const other = joinCollab({ ...ctx, tenantId: 'tenant-2', organizationId: 'org-2' }, theirs as never);
+    const collab = joinCollab(ctx, ours);
+    const other = joinCollab({ ...ctx, tenantId: 'tenant-2', organizationId: 'org-2' }, theirs);
     expect(other).not.toBe(collab);
     expect(other.doc.tenantId).toBe('tenant-2');
     broadcastToCollab(collab, new Uint8Array([1, 2, 3]));
     expect(theirs.sent).toHaveLength(0);
     // Positive control: the same tenant's document is the same session, and its members receive the broadcast.
     const peer = mockWebSocket();
-    expect(joinCollab(ctx, peer as never)).toBe(collab);
-    broadcastToCollab(collab, new Uint8Array([4, 5, 6]), ours as never);
+    expect(joinCollab(ctx, peer)).toBe(collab);
+    broadcastToCollab(collab, new Uint8Array([4, 5, 6]), ours);
     expect(peer.sent).toHaveLength(1);
   });
 
   it('holds sync frames for a socket mid-handshake and sends its awareness at once', () => {
     const joining = mockWebSocket();
-    const collab = joinCollab(uniqueCtx(), joining as never);
+    const collab = joinCollab(uniqueCtx(), joining);
     const held: Uint8Array[] = [];
-    collab.handshakes.set(joining as never, held);
+    collab.handshakes.set(joining, held);
     broadcastToCollab(collab, new Uint8Array([0, 2, 7]));
     broadcastToCollab(collab, new Uint8Array([1, 9]));
     // A client hearing nothing for 30 s drops its socket: awareness keeps a slow load's socket open.
@@ -278,7 +278,7 @@ describe('joinCollab / leaveCollab', () => {
   });
 
   it('leave for an unknown session is a no-op', () => {
-    expect(() => leaveCollab(mockDocRef({ entityId: 'nope' }), mockWebSocket() as never)).not.toThrow();
+    expect(() => leaveCollab(mockDocRef({ entityId: 'nope' }), mockWebSocket())).not.toThrow();
   });
 });
 
@@ -288,12 +288,12 @@ describe('live stamps', () => {
     const ws = mockWebSocket();
     // A failed stamp neither fails the join nor stops the next one.
     vi.mocked(stampDocumentLive).mockRejectedValueOnce(new Error('db down'));
-    const collab = joinCollab(ctx, ws as never);
+    const collab = joinCollab(ctx, ws);
     expect(stampDocumentLive).toHaveBeenCalledTimes(1);
     expect(stampDocumentLive).toHaveBeenCalledWith(ctx);
     // A socket joining the open session stamps nothing more.
     const peer = mockWebSocket();
-    joinCollab(ctx, peer as never);
+    joinCollab(ctx, peer);
     expect(stampDocumentLive).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(liveStamp);
@@ -301,8 +301,8 @@ describe('live stamps', () => {
 
     // Idle through its grace period, the session stays live until cleanup forgets it.
     await vi.advanceTimersByTimeAsync(liveStamp / 2);
-    leaveCollab(ctx, ws as never);
-    leaveCollab(ctx, peer as never);
+    leaveCollab(ctx, ws);
+    leaveCollab(ctx, peer);
     await vi.advanceTimersByTimeAsync(grace);
     expect(getCollab(ctx)).toBeUndefined();
     expect(stampDocumentLive).toHaveBeenCalledTimes(2 + grace / liveStamp);
@@ -316,7 +316,7 @@ describe('live stamps', () => {
     const caughtUp = vi.fn();
     setCatchUpHandler(caughtUp);
     try {
-      const collab = joinCollab(uniqueCtx(), mockWebSocket() as never);
+      const collab = joinCollab(uniqueCtx(), mockWebSocket());
       collab.generation = 'gen-1';
       collab.seen.add(7);
       vi.mocked(stampDocumentLive).mockResolvedValueOnce({ exists: true, lastLogId: 7 }).mockResolvedValueOnce({ exists: true, lastLogId: 8 });
@@ -335,7 +335,7 @@ describe('live stamps', () => {
     setCatchUpHandler(caughtUp);
     try {
       vi.mocked(stampDocumentLive).mockResolvedValue({ exists: true, lastLogId: 9 });
-      joinCollab(uniqueCtx(), mockWebSocket() as never);
+      joinCollab(uniqueCtx(), mockWebSocket());
       await vi.advanceTimersByTimeAsync(liveStamp);
       expect(caughtUp).not.toHaveBeenCalled();
     } finally {
@@ -350,8 +350,8 @@ describe('a retired document', () => {
     const ctx = uniqueCtx();
     const ws = mockWebSocket();
     const peer = mockWebSocket();
-    const collab = joinCollab(ctx, ws as never);
-    joinCollab(ctx, peer as never);
+    const collab = joinCollab(ctx, ws);
+    joinCollab(ctx, peer);
     // The first handshake loaded the row; then its entity was deleted, and its notice never arrived.
     collab.generation = 'gen-1';
     vi.mocked(stampDocumentLive).mockResolvedValueOnce({ exists: false, lastLogId: null });
@@ -371,7 +371,7 @@ describe('a retired document', () => {
     const ctx = uniqueCtx();
     const ws = mockWebSocket();
     vi.mocked(stampDocumentLive).mockResolvedValueOnce({ exists: false, lastLogId: null }).mockResolvedValueOnce({ exists: false, lastLogId: null });
-    const collab = joinCollab(ctx, ws as never);
+    const collab = joinCollab(ctx, ws);
     await vi.advanceTimersByTimeAsync(liveStamp);
     expect(stampDocumentLive).toHaveBeenCalledTimes(2);
     expect(getCollab(ctx)).toBe(collab);
@@ -381,7 +381,7 @@ describe('a retired document', () => {
 
 describe('withDocumentLock', () => {
   it('serializes tasks in order and a failed task releases the lock', async () => {
-    const collab = joinCollab(uniqueCtx(), mockWebSocket() as never);
+    const collab = joinCollab(uniqueCtx(), mockWebSocket());
     const order: string[] = [];
     const gate = deferred();
     const first = withDocumentLock(collab, async () => {
@@ -410,12 +410,12 @@ describe('broadcastToCollab', () => {
     const sender = mockWebSocket();
     const peer = mockWebSocket();
     const closed = mockWebSocket({ readyState: 3 });
-    const collab = joinCollab(ctx, sender as never);
-    joinCollab(ctx, peer as never);
-    joinCollab(ctx, closed as never);
+    const collab = joinCollab(ctx, sender);
+    joinCollab(ctx, peer);
+    joinCollab(ctx, closed);
 
     const message = new Uint8Array([1, 2, 3]);
-    broadcastToCollab(collab, message, sender as never);
+    broadcastToCollab(collab, message, sender);
 
     expect(sender.sent).toHaveLength(0);
     expect(peer.sent).toEqual([message]);
@@ -426,8 +426,8 @@ describe('broadcastToCollab', () => {
     const ctx = uniqueCtx();
     const reader = mockWebSocket();
     const silent = mockWebSocket({ bufferedAmount: resourceLimits.socket.maxBufferedBytes + 1 });
-    const collab = joinCollab(ctx, reader as never);
-    joinCollab(ctx, silent as never);
+    const collab = joinCollab(ctx, reader);
+    joinCollab(ctx, silent);
 
     broadcastToCollab(collab, new Uint8Array([1, 2, 3]));
 

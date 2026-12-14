@@ -10,13 +10,10 @@ import {
   getBundle,
   getOrganization,
   joinOrganization,
-  type ListBundlesResponse,
   listBundles,
   listOrganizations,
-  type Organization,
   refreshBundle,
   type StartBundleVolumeData,
-  type StartBundleVolumeResponse,
   startBundleVolume,
 } from 'sdk';
 import { appConfig, buildPolicyIndex, type PolicyIndex, policyMatrix } from 'shared';
@@ -39,7 +36,7 @@ import { fanOutNotifications } from '#/modules/notification/operations/fan-out';
 import { adminRole, assemblyCreatedAnswer, defaultHeaders, memberRole, overrideConfig, transloaditTestKeys } from '../fixtures';
 import { adminDb, createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal } from '../helpers';
 import { insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
 const secret = transloaditTestKeys.TRANSLOADIT_SECRET;
@@ -279,7 +276,7 @@ describe('Bundles', async () => {
     const [sent] = sentAssemblies();
     expect(sent?.params).toContain('a/kept.pdf');
     expect(sent?.params).not.toContain('a/seed.pdf');
-    expect((answer.data as StartBundleVolumeResponse).bundle.volumes[0]).toMatchObject({ fileCount: 2, filesMissing: 1 });
+    expect(dataOf(answer).bundle.volumes[0]).toMatchObject({ fileCount: 2, filesMissing: 1 });
 
     // A file the packer cannot fetch adds one to the `filesMissing` the start counted
     expect((await notify(id, 1, sent?.token ?? '', completed(assemblyId, ['f0001']))).status).toBe(204);
@@ -353,7 +350,7 @@ describe('Bundles', async () => {
     const first = await start(id, body);
     const again = await start(id, body);
 
-    const answer = first.data as StartBundleVolumeResponse;
+    const answer = dataOf(first);
     expect(answer.assemblyUrl).toContain(assemblyId);
     expect(answer.bundle).toMatchObject({ id, status: 'building', keys: { '1': keyOf(id) } });
     expect(answer.bundle.volumes[0]).toMatchObject({ status: 'uploading', fileCount: 1, textCount: 2, bytes: 1300, failure: null });
@@ -473,9 +470,9 @@ describe('Bundles', async () => {
 
     await expectRefusal(await download(), 409, 'bundle_status');
     await notify(id, 1, volume.token, completed(volume.assemblyId));
-    const { data, response } = await download();
-    expect(response.status).toBe(200);
-    const url = new URL((data as { url: string }).url);
+    const downloaded = await download();
+    expect(downloaded.response.status).toBe(200);
+    const url = new URL(dataOf(downloaded).url);
     expect(url.searchParams.get('X-Amz-Expires')).toBe('300');
     expect(url.searchParams.get('response-content-disposition')).toContain('attachment');
 
@@ -514,7 +511,7 @@ describe('Bundles', async () => {
     const { id } = await started();
     const bundlePath = { ...path(), bundleId: id };
     const listed = async (user: { sessionCookie: string }) =>
-      ((await call(listBundles, { path: path(), headers: as(user) })).data as ListBundlesResponse).results.map((row) => row.id);
+      dataOf(await call(listBundles, { path: path(), headers: as(user) })).results.map((row) => row.id);
 
     await expectRefusal(await call(getBundle, { path: bundlePath, headers: as(otherAdmin) }), 404, 'not_found');
     await expectRefusal(await call(refreshBundle, { path: bundlePath, headers: as(otherAdmin) }), 404, 'not_found');
@@ -544,8 +541,8 @@ describe('Bundles', async () => {
     await expectRefusal(await call(refreshBundle, { path: bundlePath, headers: as(sysAdmin) }), 404, 'not_found');
     await expectRefusal(await call(downloadBundle, { path: bundlePath, body: { volume: 1 }, headers: as(sysAdmin) }), 404, 'not_found');
     await expectRefusal(await start(id, { volume: 1, files: [fileOf(draftId)], textCount: 0, textBytes: 0 }, sysAdmin), 404, 'not_found');
-    const { data } = await call(listBundles, { path: path(), headers: as(sysAdmin) });
-    expect((data as ListBundlesResponse).results.map((row) => row.id)).not.toContain(id);
+    const bundles = dataOf(await call(listBundles, { path: path(), headers: as(sysAdmin) }));
+    expect(bundles.results.map((row) => row.id)).not.toContain(id);
 
     // Positive control: its creator downloads it.
     expect((await call(downloadBundle, { path: bundlePath, body: { volume: 1 }, headers: as(creator) })).response.status).toBe(200);
@@ -555,8 +552,8 @@ describe('Bundles', async () => {
     await create();
     const counts = async (user: { sessionCookie: string }) => {
       const query = { include: 'counts' };
-      const read = (await call(getOrganization, { path: path(), query, headers: as(user) })).data as Organization;
-      const list = (await call(listOrganizations, { query, headers: as(user) })).data as { results: Organization[] };
+      const read = dataOf(await call(getOrganization, { path: path(), query, headers: as(user) }));
+      const list = dataOf(await call(listOrganizations, { query, headers: as(user) }));
       return [read.included.counts, list.results.find((row) => row.id === organization.id)?.included.counts];
     };
 

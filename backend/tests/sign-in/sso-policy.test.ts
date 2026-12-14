@@ -30,7 +30,6 @@ import { connectionsTable, type InsertConnectionModel } from '#/modules/connecti
 import { organizationTopic, streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { emailsTable } from '#/modules/user/emails-db';
-import type { StreamCatchupResponse } from '#/schemas';
 import { magicLinkEmail, ssoRequiredEmail } from '../../emails';
 import { defaultHeaders, memberRole } from '../fixtures';
 import {
@@ -50,7 +49,7 @@ import {
 } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
 import { asSession, cancelOpenStreams, expectClosedWith, openStream } from '../security/session-helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey', 'magic', 'sso'] });
@@ -165,8 +164,8 @@ describe("the tenant's sign-in policy", async () => {
     const colleague = await createOrganizationAdminUser(`colleague-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
 
     const listed = async (session: Parameters<typeof createTestSession>[1]) => {
-      const { data } = await call(listUsers, { headers: { ...defaultHeaders, Cookie: await createTestSession(student, session) } });
-      return (data as { results: { id: string }[] }).results.map(({ id }) => id);
+      const data = dataOf(await call(listUsers, { headers: { ...defaultHeaders, Cookie: await createTestSession(student, session) } }));
+      return data.results.map(({ id }) => id);
     };
 
     expect(await listed({ authMethod: 'magic' })).not.toContain(colleague.id);
@@ -184,8 +183,8 @@ describe("the tenant's sign-in policy", async () => {
       const session = asSession(id, cookie);
       await openStream(student.id, session);
       const registered = streamSubscriberManager.getByTopic(organizationTopic(organization.id)).some((s) => s.sessionId === id);
-      const { data } = await call(catchUpMyStream, { body: { views: [] }, headers: session.headers });
-      return { registered, inCatchup: organization.id in (data as StreamCatchupResponse).organizations };
+      const data = dataOf(await call(catchUpMyStream, { body: { views: [] }, headers: session.headers }));
+      return { registered, inCatchup: organization.id in data.organizations };
     };
 
     // REST answers a passkey session `sso_required`: the stream must hand it nothing of the tenant either.
@@ -226,7 +225,7 @@ describe("the tenant's sign-in policy", async () => {
 
     // Read before the federation session below exists: a new app's session schema names no federation.
     const account = await call(getMyAuth, { headers: { ...defaultHeaders, Cookie: await createTestSession(student, { authMethod: 'passkey' }) } });
-    const institutions = (account.data as { institutions: { connectionId: string }[] }).institutions;
+    const institutions = dataOf(account).institutions;
     expect(institutions.map(({ connectionId }) => connectionId)).toEqual([connection.id]);
 
     // Positive control: through the tenant's own connection.
@@ -329,8 +328,8 @@ describe('what the sign-in surfaces read', async () => {
 
   it('lists the federations with a connected institution for the generic entrance', async () => {
     await seed();
-    const { data } = await call(getAuthHealth, { headers: defaultHeaders });
-    expect((data as { federations: { key: string; name: string }[] }).federations).toContainEqual({ key: 'surfconext', name: 'SURFconext' });
+    const data = dataOf(await call(getAuthHealth, { headers: defaultHeaders }));
+    expect(data.federations).toContainEqual({ key: 'surfconext', name: 'SURFconext' });
   });
 
   it("names the invited organization's institution on the invitation data", async () => {
@@ -343,11 +342,13 @@ describe('what the sign-in surfaces read', async () => {
       token: 'invoked',
     });
 
-    const { data } = await call(getRedeemedLink, {
-      path: { kind: 'invitation', id: token.id },
-      headers: { ...defaultHeaders, Cookie: invitationCookie },
-    });
-    expect((data as { ssoConnectionId?: string }).ssoConnectionId).toBe(connection.id);
+    const data = dataOf(
+      await call(getRedeemedLink, {
+        path: { kind: 'invitation', id: token.id },
+        headers: { ...defaultHeaders, Cookie: invitationCookie },
+      }),
+    );
+    expect(data.ssoConnectionId).toBe(connection.id);
   });
 
   it("lists the institutions of the user's organizations on the account page, with every identity the account holds there", async () => {
@@ -356,7 +357,7 @@ describe('what the sign-in surfaces read', async () => {
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
 
     const before = await call(getMyAuth, { headers });
-    expect((before.data as { institutions: unknown[] }).institutions).toEqual([
+    expect(dataOf(before).institutions).toEqual([
       { connectionId: connection.id, name: 'Hogeschool Utrecht', federation: { key: 'surfconext', name: 'SURFconext' }, identities: [] },
     ]);
 
@@ -364,7 +365,7 @@ describe('what the sign-in surfaces read', async () => {
     const own = await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
     const second = await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
     const after = await call(getMyAuth, { headers });
-    const [institution] = (after.data as { institutions: { identities: { id: string }[] }[] }).institutions;
+    const [institution] = dataOf(after).institutions;
     expect(institution.identities.map(({ id }) => id).sort()).toEqual([own.id, second.id].sort());
   });
 });

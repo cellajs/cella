@@ -13,16 +13,7 @@ import { getEntityTable } from '#/tables';
 import { defaultHeaders, memberRole } from './fixtures';
 import { seedEntityHierarchy } from './hierarchy-helpers';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './security/helpers';
-import { createAppClient } from './test-client';
-
-interface Counts {
-  products: Record<string, number>;
-  activity: Record<string, number | null>;
-}
-interface MemberItem {
-  id: string;
-  counts?: Counts;
-}
+import { createAppClient, dataOf } from './test-client';
 
 /** Under the runtime role (`pnpm test:core:runtime`) a count read without the request's tenant sees no rows. */
 describe('member counts (include=counts)', async () => {
@@ -65,14 +56,13 @@ describe('member counts (include=counts)', async () => {
   afterAll(async () => await clearSecurityTestData());
 
   it('counts the rows a member authored in the channel', async () => {
-    const { data, error } = await call(listMembers, {
+    const listed = await call(listMembers, {
       path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id },
       query: { channelId: tenant.organization.id, channelType: 'organization', include: 'counts' },
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
 
-    expect(error).toBeUndefined();
-    const items = (data as { results: MemberItem[] }).results;
+    const items = dataOf(listed).results;
     const member = items.find(({ id }) => id === memberId);
     expect(member?.counts?.products[statType]).toBe(authored);
     expect(member?.counts?.activity[statType]).toEqual(expect.any(Number));

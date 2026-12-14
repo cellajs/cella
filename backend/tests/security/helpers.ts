@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { and, eq, sql } from 'drizzle-orm';
-import { generatePasskeyChallenge, signInWithPasskey } from 'sdk';
+import { type GeneratePasskeyChallengeResponse, generatePasskeyChallenge, signInWithPasskey } from 'sdk';
 import type { EntityRole, TenantKind } from 'shared';
 import { expect } from 'vitest';
 import { baseDb as db, getAdminDb } from '#/db/db';
@@ -10,7 +10,7 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { createOrganizationAdminUser, createTestOrganization, createTestSession, insertPasskey, setCookiePair } from '../helpers';
 import type { PasskeyAssertion } from '../software-passkey';
-import { createAppClient, type TestResult } from '../test-client';
+import { createAppClient, dataOf, type TestResult } from '../test-client';
 import { emptyTables } from '../test-utils';
 
 export interface TestTenant {
@@ -118,10 +118,10 @@ export async function failRequestInserts() {
 export const passkeysOf = (userId: string) => db.select().from(passkeysTable).where(eq(passkeysTable.userId, userId));
 
 /** Reads the challenge, credentials and cookie pair from a passkey challenge route's answer. */
-export function issuedChallenge({ response, data }: TestResult) {
-  expect(response.status).toBe(200);
-  const { challenge, credentials } = data as { challenge: string; credentials: { id: string; transports?: string[] }[] };
-  return { challenge, credentials, credentialIds: credentials.map(({ id }) => id), cookie: setCookiePair(response, 'passkey-challenge') };
+export function issuedChallenge(result: TestResult<GeneratePasskeyChallengeResponse>) {
+  expect(result.response.status).toBe(200);
+  const { challenge, credentials } = dataOf(result);
+  return { challenge, credentials, credentialIds: credentials.map(({ id }) => id), cookie: setCookiePair(result.response, 'passkey-challenge') };
 }
 
 /** Asks for a passkey challenge for `purpose` the way the page does, from a browser holding `cookie`. */

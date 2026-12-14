@@ -116,7 +116,7 @@ describe('LTI registration', async () => {
       path: { tenantId: org.tenantId, organizationId: org.id },
       headers: { ...defaultHeaders, Cookie: user.sessionCookie },
     });
-    const created = answer.data as { url: string } | undefined;
+    const created = answer.data;
     return { org, user, answer, link: created ? (new URL(created.url).searchParams.get('link') ?? '') : '' };
   }
 

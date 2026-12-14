@@ -12,12 +12,11 @@ import { organizationTopic, streamSubscriberManager } from '#/modules/entities/s
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
-import type { StreamCatchupResponse } from '#/schemas';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
 import { createOrganizationAdminUser, createTestUser, insertTestSession } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 import { asSession, cancelOpenStreams, expectClosedWith, expectStillOpen, openStream } from './session-helpers';
 
@@ -68,12 +67,12 @@ describe('A tenant that no longer serves its members', async () => {
     const catchup = await call(catchUpMyStream, { body: { views: [] }, headers: session.headers });
 
     return {
-      people: (people.data as { results: { id: string }[] }).results.map((user) => user.id),
-      organizations: (organizations.data as { results: { id: string }[] }).results.map((org) => org.id),
-      invitations: (invitations.data as { results: { entity: { id: string } }[] }).results.map(({ entity }) => entity.id),
+      people: dataOf(people).results.map((user) => user.id),
+      organizations: dataOf(organizations).results.map((org) => org.id),
+      invitations: dataOf(invitations).results.map(({ entity }) => entity.id),
       uploadToken: uploadToken.response.status,
       streamTopic: streamSubscriberManager.getByTopic(organizationTopic(organization.id)).some((s) => s.sessionId === id),
-      catchup: organization.id in (catchup.data as StreamCatchupResponse).organizations,
+      catchup: organization.id in dataOf(catchup).organizations,
     };
   };
 

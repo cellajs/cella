@@ -70,7 +70,7 @@ import {
 import { assumeMembersReadPeople } from './members-read-people';
 import { embeddedHeaders, embeddedSessionOf, startTestOauthServer, type TestOauthServer } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser, orgMembershipOf } from './security/helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 import { setTestConfig } from './test-utils';
 
 // `ltiContextRole` is a `vi.fn`: whatever role an app maps, the import keeps an absent person below elevated roles.
@@ -252,7 +252,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       const { finished } = await launchLtiTab(oauth.issuer, connected, cookie);
       expect(finished.status).toBe(303);
       const me = await call(getMe, { headers: embeddedHeaders(await embeddedSessionOf(fetchApp, finished)) });
-      return (me.data as { user: { id: string } }).user.id;
+      return dataOf(me).user.id;
     }
 
     /** What an import may write in the LTI tool's tenant: identities, accounts and organization memberships. */
@@ -744,7 +744,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       return new Response(null, { status: 404 });
     };
     const connection = await registerLtiPlatformOp(
-      { link: new URL((link.data as { url: string }).url).searchParams.get('link') ?? '', openid_configuration: platform.configurationUrl },
+      { link: new URL(dataOf(link).url).searchParams.get('link') ?? '', openid_configuration: platform.configurationUrl },
       { transport: answer, resolve: loopback },
     );
     if (!isLtiConnection(connection)) throw new Error('the registration stored no LTI connection');
@@ -869,7 +869,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     const [account] = await db.select().from(serviceAccountsTable).where(eq(serviceAccountsTable.connectionId, side.connection.id));
     expect(account.status).toBe('disabled');
     const listed = await call(listServiceAccounts, { path: side.path, headers: side.headers });
-    expect((listed.data as { results: { id: string }[] }).results.map(({ id }) => id)).not.toContain(account.id);
+    expect(dataOf(listed).results.map(({ id }) => id)).not.toContain(account.id);
     const path = { ...side.path, serviceAccountId: account.id };
     await expectRefusal(await call(updateServiceAccount, { path, body: { status: 'active' }, headers: side.headers }), 404, 'not_found');
     await expectRefusal(await call(createApiKey, { path, body: { name: 'key', scopes: 'all' }, headers: side.headers }), 404, 'not_found');
@@ -1004,7 +1004,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     );
 
     const listed = await call(listLtiContexts, { path: own.path, headers: own.headers });
-    expect((listed.data as { results: unknown[] }).results).toEqual([
+    expect(dataOf(listed).results).toEqual([
       expect.objectContaining({ id: own.context.id, channel: expect.objectContaining({ id: own.org.id }), importReadCount: 1, importIssue: null }),
     ]);
 

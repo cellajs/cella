@@ -40,7 +40,7 @@ import {
   totpCode,
 } from '../helpers';
 import { softwarePasskey } from '../software-passkey';
-import { createAppClient, type TestResult } from '../test-client';
+import { createAppClient, dataOf, type TestResult } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, passkeyChallenge, passkeysOf } from './helpers';
 import {
@@ -270,7 +270,7 @@ describe('account-security routes need a step-up', async () => {
     keepCookiesOf(session, registered.response);
     const created = await minting.createAccount(session);
     expect(created.response.status).toBe(201);
-    const accountId = (created.data as { serviceAccount: { id: string } }).serviceAccount.id;
+    const accountId = dataOf(created).serviceAccount.id;
 
     // A further key for the account needs the step-up as well.
     await expectStepUpRequired(await minting.createKey(await insertStaleSession(minting.admin), accountId));
@@ -297,7 +297,7 @@ describe('account-security routes need a step-up', async () => {
     await insertPasskey(minting.admin);
     const factor = await insertSteppedUpSession(minting.admin, 'passkey');
     const created = await minting.createAccount(factor);
-    const accountId = (created.data as { serviceAccount: { id: string } }).serviceAccount.id;
+    const accountId = dataOf(created).serviceAccount.id;
     const setStatus = (session: TestSession, status: 'active' | 'disabled') =>
       call(updateServiceAccount, { path: { ...minting.path, serviceAccountId: accountId }, body: { status }, headers: session.headers });
 

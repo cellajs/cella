@@ -60,8 +60,8 @@ interface ReceivedMessage {
 
 /** Runs CDC's real subscription loop against a stub API. */
 describe.skipIf(!ready)('CDC backpressure (integration)', () => {
-  let WebSocketServer: any;
-  let wss: any = null;
+  let WebSocketServer: typeof import('ws').WebSocketServer;
+  let wss: import('ws').WebSocketServer | null = null;
   /** Row messages the stub API received, without health reports. */
   let received: ReceivedMessage[] = [];
   let harness: CdcPipelineHarness | null = null;
@@ -79,8 +79,8 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
   async function startStubWs(): Promise<void> {
     await new Promise<void>((resolve) => {
       wss = new WebSocketServer({ port: wsPort });
-      wss.on('connection', (socket: any) => {
-        socket.on('message', (data: any) => {
+      wss.on('connection', (socket) => {
+        socket.on('message', (data) => {
           try {
             const { activity, rows } = JSON.parse(data.toString());
             // Only a row message carries `activity`; a product message lists its `rows`, any other holds one row.
@@ -97,9 +97,10 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
   }
 
   async function stopStubWs(): Promise<void> {
-    if (!wss) return;
-    for (const client of wss.clients as Set<any>) client.terminate();
-    await new Promise<void>((resolve) => wss.close(() => resolve()));
+    const server = wss;
+    if (!server) return;
+    for (const client of server.clients) client.terminate();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
     wss = null;
   }
 

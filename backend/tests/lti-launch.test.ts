@@ -18,7 +18,7 @@ import { createSystemAdminUser, createTestSession, expectRefusal } from './helpe
 import { installFakeLtiTool, type LtiSide, orgWithAdmin, placeLtiTool } from './lti-helpers';
 import { parseForm, sendLtiAuthenticationRequest, startTestOauthServer, type TestOauthServer } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 
 vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) =>
   (await import('./lti-template-answers')).templateLtiContextChannel(await importOriginal()),
@@ -52,7 +52,7 @@ describe('LTI launch', async () => {
       path: { ...org.path, ltiResourceLinkId: resourceLinkId },
       headers: { ...defaultHeaders, Cookie: cookie },
     });
-    const token = new URL((started.data as { url: string }).url).searchParams.get('token') ?? '';
+    const token = new URL(dataOf(started).url).searchParams.get('token') ?? '';
     const page = await baseApp.fetch(new Request(`http://localhost/lti-launches/~initiate-login?token=${token}`));
     return { page, login: parseForm(await page.text()), cookie };
   }
@@ -260,7 +260,7 @@ describe('LTI launch', async () => {
     const linkPath = { ...org.path, ltiResourceLinkId: resourceLinkId };
     const query = { channelType: 'organization' as const, channelId: org.org.id };
     const listed = async (headers: Record<string, string>) =>
-      ((await call(listLtiResourceLinks, { path: org.path, query, headers })).data as { results: { id: string }[] }).results.map(({ id }) => id);
+      dataOf(await call(listLtiResourceLinks, { path: org.path, query, headers })).results.map(({ id }) => id);
 
     // The tenant refuses a system admin who is no member of it, before any tab is read.
     const systemAdmin = await createSystemAdminUser(`lti-${nanoid(8)}@test.com`);

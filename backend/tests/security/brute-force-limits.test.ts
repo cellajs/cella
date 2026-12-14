@@ -19,7 +19,6 @@ import {
   createMfaToken,
   createTestUser,
   createTotpUser,
-  type ErrorResponse,
   emailedLink,
   emailsTo,
   expectRefusal,
@@ -62,7 +61,7 @@ describe('brute-force budgets', async () => {
     const blocked = await request(owner.email);
     expect(blocked.response.status).toBe(429);
     // The sign-in page points at the links already sent by this type.
-    expect((blocked.error as ErrorResponse | undefined)?.type).toBe('magic_link_recently_sent');
+    expect(blocked.error?.type).toBe('magic_link_recently_sent');
     // Each link goes out after its answer.
     await waitForEmail(() => expect(magicLinkEmailsTo(owner.email)).toHaveLength(3));
 

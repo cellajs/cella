@@ -44,7 +44,6 @@ import {
   createTestOrganization,
   createTestSession,
   createTestUser,
-  type ErrorResponse,
   expectRefusal,
   insertTestSession,
 } from '../helpers';
@@ -63,7 +62,7 @@ import {
   startTestOauthServer,
   type TestOauthServer,
 } from '../oauth-helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 import { insertStaleSession, stampSteppedUp } from './session-helpers';
 
@@ -84,8 +83,6 @@ const cimdDocument = {
   grant_types: ['authorization_code', 'refresh_token', 'client_credentials'],
   response_types: ['code'],
 };
-
-const reasonOf = (error: unknown) => (error as ErrorResponse).reason;
 
 const grantRowsOf = (userId: string) =>
   db
@@ -178,7 +175,7 @@ describe('OAuth grants', async () => {
 
       const read = await readAttachments(ctx, access);
       expect(read.response.status).toBe(401);
-      expect(reasonOf(read.error)).toBe('app_not_installed');
+      expect(read.error?.reason).toBe('app_not_installed');
 
       const refused = await refresh(String(rotated.body.refresh_token));
       expect(refused.status).toBe(400);
@@ -199,7 +196,7 @@ describe('OAuth grants', async () => {
 
       const read = await readAttachments(ctx, grant.access);
       expect(read.response.status).toBe(401);
-      expect(reasonOf(read.error)).toBe('grant_revoked');
+      expect(read.error?.reason).toBe('grant_revoked');
     });
 
     it("must not act via a person's token once another process removed their membership, even while its verdict is cached", async () => {
@@ -212,7 +209,7 @@ describe('OAuth grants', async () => {
 
       const read = await readAttachments(ctx, grant.access);
       expect(read.response.status).toBe(401);
-      expect(reasonOf(read.error)).toBe('not_a_member');
+      expect(read.error?.reason).toBe('not_a_member');
     });
 
     it('must not keep a deleted account acting via its grant', async () => {
@@ -230,7 +227,7 @@ describe('OAuth grants', async () => {
       expect(refused.body.error).toBe('invalid_grant');
       const read = await readAttachments(ctx, grant.access);
       expect(read.response.status).toBe(401);
-      expect(reasonOf(read.error)).toBe('grant_revoked');
+      expect(read.error?.reason).toBe('grant_revoked');
     });
 
     it('must not keep an account a system admin deleted acting via its grant', async () => {
@@ -249,7 +246,7 @@ describe('OAuth grants', async () => {
       expect((await refresh(grant.refresh)).body.error).toBe('invalid_grant');
       const read = await readAttachments(ctx, grant.access);
       expect(read.response.status).toBe(401);
-      expect(reasonOf(read.error)).toBe('grant_revoked');
+      expect(read.error?.reason).toBe('grant_revoked');
     });
 
     it('must not refresh the grant of a deleted user via a deletion path that skips the account routes', async () => {
@@ -264,7 +261,7 @@ describe('OAuth grants', async () => {
 
       const read = await readAttachments(ctx, String(rotated.body.access_token));
       expect(read.response.status).toBe(401);
-      expect(reasonOf(read.error)).toBe('unknown_user');
+      expect(read.error?.reason).toBe('unknown_user');
 
       const refused = await refresh(String(rotated.body.refresh_token));
       expect(refused.status).toBe(400);
@@ -284,7 +281,7 @@ describe('OAuth grants', async () => {
 
       const read = await readAttachments(ctx, String(rotated.body.access_token));
       expect(read.response.status).toBe(401);
-      expect(reasonOf(read.error)).toBe('unregistered_clients_not_allowed');
+      expect(read.error?.reason).toBe('unregistered_clients_not_allowed');
 
       const refused = await refresh(String(rotated.body.refresh_token), CIMD_ID);
       expect(refused.status).toBe(400);
@@ -302,7 +299,7 @@ describe('OAuth grants', async () => {
 
       const read = await readAttachments(ctx, grant.access);
       expect(read.response.status).toBe(401);
-      expect(reasonOf(read.error)).toBe('app_not_installed');
+      expect(read.error?.reason).toBe('app_not_installed');
     });
 
     it("must not delete a person's grant via an authorization request that names no resource", async () => {
@@ -332,8 +329,7 @@ describe('OAuth grants', async () => {
       const memberHeaders = { ...defaultHeaders, Cookie: ctx.member.sessionCookie };
       expect((await readAttachments(ctx, grant.access)).response.status).toBe(200);
 
-      const listed = await call(listConnectedApps, { headers: memberHeaders });
-      const [app] = (listed.data as { results: { id: string }[] }).results;
+      const [app] = dataOf(await call(listConnectedApps, { headers: memberHeaders })).results;
       // Someone else who knows the grant's id, here the organization's admin, finds no connected app of their own.
       const notTheirs = await call(deleteConnectedApp, { path: { connectedAppId: app.id }, headers: ctx.adminHeaders });
       expect(notTheirs.response.status).toBe(404);
@@ -344,7 +340,7 @@ describe('OAuth grants', async () => {
 
       const read = await readAttachments(ctx, grant.access);
       expect(read.response.status).toBe(401);
-      expect(reasonOf(read.error)).toBe('grant_revoked');
+      expect(read.error?.reason).toBe('grant_revoked');
     });
 
     it('must not act via an access token after the client revokes its refresh token', async () => {
@@ -363,7 +359,7 @@ describe('OAuth grants', async () => {
 
       const read = await readAttachments(ctx, grant.access);
       expect(read.response.status).toBe(401);
-      expect(reasonOf(read.error)).toBe('grant_revoked');
+      expect(read.error?.reason).toBe('grant_revoked');
     });
 
     it('must not act or refresh via a grant once the connection it was consented through is disabled', async () => {
@@ -387,7 +383,7 @@ describe('OAuth grants', async () => {
 
       const read = await readAttachments(ctx, access);
       expect(read.response.status).toBe(401);
-      expect(reasonOf(read.error)).toBe('connection_inactive');
+      expect(read.error?.reason).toBe('connection_inactive');
 
       const refused = await refresh(String(result.body.refresh_token));
       expect(refused.status).toBe(400);
@@ -422,8 +418,7 @@ describe('OAuth grants', async () => {
 
     it('must not act or mint via a service token after its API key is revoked', async () => {
       const bot = await botWithKey();
-      const second = await call(createApiKey, { path: bot.path, body: { name: 'second', scopes: 'all' }, headers: bot.headers });
-      const secondKey = second.data as { secret: string };
+      const secondKey = dataOf(await call(createApiKey, { path: bot.path, body: { name: 'second', scopes: 'all' }, headers: bot.headers }));
 
       const jwt = await bot.tokenFor(bot.key.secret);
       expect((await bot.read(jwt)).response.status).toBe(200);
@@ -433,7 +428,7 @@ describe('OAuth grants', async () => {
 
       const refused = await bot.read(jwt);
       expect(refused.response.status).toBe(401);
-      expect(reasonOf(refused.error)).toBe('invalid_api_key');
+      expect(refused.error?.reason).toBe('invalid_api_key');
       expect(await bot.mint(bot.key.secret)).toMatchObject(noClient);
       // Positive control: the account and its other key are untouched.
       expect((await bot.read(await bot.tokenFor(secondKey.secret))).response.status).toBe(200);
@@ -449,7 +444,7 @@ describe('OAuth grants', async () => {
 
       const refused = await bot.read(jwt);
       expect(refused.response.status).toBe(401);
-      expect(reasonOf(refused.error)).toBe('service_account_disabled');
+      expect(refused.error?.reason).toBe('service_account_disabled');
     });
 
     it('must not act via a service token once another process revoked its API key', async () => {
@@ -462,7 +457,7 @@ describe('OAuth grants', async () => {
 
       const refused = await bot.read(jwt);
       expect(refused.response.status).toBe(401);
-      expect(reasonOf(refused.error)).toBe('invalid_api_key');
+      expect(refused.error?.reason).toBe('invalid_api_key');
     });
 
     it('must not mint a service token once another process disabled its account', async () => {
@@ -488,7 +483,7 @@ describe('OAuth grants', async () => {
 
       const refused = await bot.read(jwt);
       expect(refused.response.status).toBe(401);
-      expect(reasonOf(refused.error)).toBe('invalid_api_key');
+      expect(refused.error?.reason).toBe('invalid_api_key');
       expect(await bot.mint(bot.key.secret)).toMatchObject(noClient);
     });
 
@@ -512,7 +507,7 @@ describe('OAuth grants', async () => {
         vi.setSystemTime(keyEnd + 1000);
         const refused = await bot.read(jwt);
         expect(refused.response.status).toBe(401);
-        expect(reasonOf(refused.error)).toBe('invalid_api_key');
+        expect(refused.error?.reason).toBe('invalid_api_key');
       } finally {
         vi.useRealTimers();
       }
@@ -524,12 +519,14 @@ describe('OAuth grants', async () => {
       // Positive control: the server's own token names its grant and passes.
       expect((await readAttachments(ctx, grant.access)).response.status).toBe(200);
 
-      const { data } = await call(createServiceAccount, {
-        path: { tenantId: ctx.org.tenantId, organizationId: ctx.org.id },
-        body: { name: 'Sync bot', role: adminRole },
-        headers: ctx.adminHeaders,
-      });
-      const accountId = (data as { serviceAccount: { id: string } }).serviceAccount.id;
+      const created = dataOf(
+        await call(createServiceAccount, {
+          path: { tenantId: ctx.org.tenantId, organizationId: ctx.org.id },
+          body: { name: 'Sync bot', role: adminRole },
+          headers: ctx.adminHeaders,
+        }),
+      );
+      const accountId = created.serviceAccount.id;
 
       // Signed with the server's own key and otherwise well-formed: only the grant and key ids are missing.
       const [signingJwk] = (await readSigningJwks()).keys;
@@ -550,7 +547,7 @@ describe('OAuth grants', async () => {
       ]) {
         const read = await readAttachments(ctx, jwt);
         expect(read.response.status).toBe(401);
-        expect(reasonOf(read.error)).toBe('invalid_token');
+        expect(read.error?.reason).toBe('invalid_token');
       }
     });
   });
@@ -710,7 +707,7 @@ describe('OAuth grants', async () => {
       expect(await grantRowsOf(ctx.member.id)).toEqual([]);
       const read = await readAttachments(ctx, access);
       expect(read.response.status).toBe(401);
-      expect(reasonOf(read.error)).toBe('grant_revoked');
+      expect(read.error?.reason).toBe('grant_revoked');
       expect((await refresh(String(first.body.refresh_token))).body.error).toBe('invalid_grant');
     });
 
@@ -731,7 +728,7 @@ describe('OAuth grants', async () => {
       expect((await refresh(String(rotated.body.refresh_token))).body.error).toBe('invalid_grant');
       const read = await readAttachments(ctx, access);
       expect(read.response.status).toBe(401);
-      expect(reasonOf(read.error)).toBe('grant_revoked');
+      expect(read.error?.reason).toBe('grant_revoked');
     });
 
     /** Holds every consume back a moment, so each racing request has read the unspent row before any spends it. */

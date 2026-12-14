@@ -34,7 +34,7 @@ import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtur
 import { adminDb, expectRefusal, insertOrgMembership } from '../helpers';
 import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createInvitation } from '../invitations/helpers';
-import { createAppClient, type TestResult } from '../test-client';
+import { createAppClient, dataOf, type TestResult } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createSecondOrg, createTestTenant, type TestTenant } from './helpers';
 
@@ -221,13 +221,13 @@ describe('Cross-organization API isolation', async () => {
       });
       expect(created.response.status).toBe(201);
 
-      const { data, response } = await call(batchDeleteAttachments, {
+      const deleted = await call(batchDeleteAttachments, {
         path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id },
         body: { ids: [own, attachmentB.id], stx: { mutationId: generateId(), sourceId: 'cross-org' } },
         headers: headers(attacker),
       });
-      expect(response.status).toBe(200);
-      expect((data as { refusedIds: string[] }).refusedIds).toEqual([attachmentB.id]);
+      expect(deleted.response.status).toBe(200);
+      expect(dataOf(deleted).refusedIds).toEqual([attachmentB.id]);
       expect((await attachmentRow(own)).deletedAt).not.toBeNull();
       expect((await attachmentRow(attachmentB.id)).deletedAt).toBeNull();
     }
@@ -250,13 +250,13 @@ describe('Cross-organization API isolation', async () => {
       const created = await call(batchCreateAttachments, { path, body: [attachmentBody(own, plan)], headers: headers(attacker) });
       expect(created.response.status).toBe(201);
 
-      const { data, response } = await call(batchUpdateAttachments, {
+      const updated = await call(batchUpdateAttachments, {
         path,
         body: [own, ...refused].map((id) => ({ id, ops: { name: 'Renamed by a batch' }, stx: renameStx() })),
         headers: headers(attacker),
       });
-      expect(response.status).toBe(200);
-      expect((data as { refusedIds: string[] }).refusedIds).toEqual(refused);
+      expect(updated.response.status).toBe(200);
+      expect(dataOf(updated).refusedIds).toEqual(refused);
       expect((await attachmentRow(own)).name).toBe('Renamed by a batch');
     }
     expect((await attachmentRow(adminOwned)).name).toBe(adminOwnedName);
@@ -267,9 +267,9 @@ describe('Cross-organization API isolation', async () => {
     const one = await call(getUser, { path: { userId: userB.id }, headers: headers(tenant) });
     await expectRefusal(one, 403, 'forbidden');
     const listedFor = async (as: Session) => {
-      const { data, response } = await call(listUsers, { headers: headers(as) });
-      expect(response.status).toBe(200);
-      return (data as { results: { id: string }[] }).results.map((user) => user.id);
+      const listed = await call(listUsers, { headers: headers(as) });
+      expect(listed.response.status).toBe(200);
+      return dataOf(listed).results.map((user) => user.id);
     };
     expect(await listedFor(tenant)).not.toContain(userB.id);
 

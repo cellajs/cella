@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import { nanoid } from 'nanoid';
+import { zApiError } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defaultHeaders } from '../fixtures';
-import type { ErrorResponse } from '../helpers';
 import { failRequestInserts } from './helpers';
 
 const testMode = appConfig.mode;
@@ -21,7 +21,7 @@ const failQueryIn = async (mode: typeof appConfig.mode) => {
     body: JSON.stringify({ email: `${nanoid(8)}@example.test`, kind: 'contact', message: `failing:${marker}` }),
   });
   const text = await response.text();
-  return { status: response.status, text, marker, body: JSON.parse(text) as ErrorResponse };
+  return { status: response.status, text, marker, body: zApiError.parse(JSON.parse(text)) };
 };
 
 /** A server error's message, with a failed query's SQL and values, reaches a client only in development and tests. */

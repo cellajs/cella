@@ -18,7 +18,7 @@ import { createOauthListener } from '#/modules/oauth-server/server';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { adminRole, defaultHeaders, memberRole } from './fixtures';
 import { CookieJar } from './helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 
 export const { guardedFetch: realGuardedFetch } = await vi.importActual<typeof import('#/lib/guarded-fetch')>('#/lib/guarded-fetch');
 
@@ -39,14 +39,14 @@ export async function serviceAccountWithKey(
   { role = adminRole, scopes = 'all' }: { role?: ServiceAccountBody['role']; scopes?: KeyScopes } = {},
 ) {
   const call = await createAppClient();
-  const { data, response } = await call(createServiceAccount, {
+  const answer = await call(createServiceAccount, {
     path: { tenantId: org.tenantId, organizationId: org.id },
     body: { name: 'Sync bot', role, apiKey: { name: 'key', scopes } },
     headers: { ...defaultHeaders, Cookie: adminCookie },
   });
-  expect(response.status).toBe(201);
-  const created = data as { serviceAccount: { id: string }; apiKey: { id: string; secret: string } };
-  return { clientId: created.serviceAccount.id, clientSecret: created.apiKey.secret, keyId: created.apiKey.id };
+  expect(answer.response.status).toBe(201);
+  const created = dataOf(answer);
+  return { clientId: created.serviceAccount.id, clientSecret: created.apiKey!.secret, keyId: created.apiKey!.id };
 }
 
 /** Registers an OAuth app deployment-wide; registering it again keeps the first row. */
@@ -63,12 +63,12 @@ export async function installApp(org: OrgPath, adminCookie: string, clientId: st
     .where(and(eq(serviceAccountsTable.tenantId, org.tenantId), eq(serviceAccountsTable.oauthClientId, clientId)));
   if (installed) return installed.id;
   const call = await createAppClient();
-  const { data } = await call(createServiceAccount, {
+  const created = await call(createServiceAccount, {
     path: { tenantId: org.tenantId, organizationId: org.id },
     body: { name: 'Portfolio installation', role: memberRole },
     headers: { ...defaultHeaders, Cookie: adminCookie },
   });
-  const installationId = (data as { serviceAccount: { id: string } }).serviceAccount.id;
+  const installationId = dataOf(created).serviceAccount.id;
   await db.update(serviceAccountsTable).set({ oauthClientId: clientId }).where(eq(serviceAccountsTable.id, installationId));
   return installationId;
 }

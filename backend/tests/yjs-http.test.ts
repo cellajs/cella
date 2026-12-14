@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { asc, eq, sql } from 'drizzle-orm';
 import pg from 'pg';
-import { batchDeleteAttachments, type PullYjsDocumentResponse, pullYjsDocument, pushYjsUpdate, updateAttachment } from 'sdk';
+import { batchDeleteAttachments, pullYjsDocument, pushYjsUpdate, updateAttachment } from 'sdk';
 import { appConfig } from 'shared';
 import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
@@ -165,7 +165,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     const { data, response } = await answer;
     expect(response.status).toBe(200);
     if (!data) throw new Error('the pull must answer');
-    const { generation, update, stateVector } = data as PullYjsDocumentResponse;
+    const { generation, update, stateVector } = data;
     return { generation, update: fromBase64url(update), stateVector: fromBase64url(stateVector) };
   };
 

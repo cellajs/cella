@@ -77,7 +77,7 @@ export const Default: Story = {};
 export const ShouldSelectOption: Story = {
   name: 'when an option is selected, should be checked',
   tags: ['!dev', '!autodocs'],
-  play: async ({ canvasElement, step }: any) => {
+  play: async ({ canvasElement, step }) => {
     const canvasBody = within(canvasElement.ownerDocument.body);
     const select = await canvasBody.findByRole('combobox');
 

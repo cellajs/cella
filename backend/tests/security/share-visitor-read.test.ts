@@ -3,7 +3,7 @@
 import { randomInt } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { SSEStreamingApi } from 'hono/streaming';
-import { type OpenAttachmentShareResponse, type PresignAttachmentShareUrlsResponse, type ShareAttachmentResponse, shareAttachment } from 'sdk';
+import { type OpenAttachmentShareResponse, type PresignAttachmentShareUrlsResponse, shareAttachment } from 'sdk';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
@@ -18,7 +18,7 @@ import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders } from '../fixtures';
 import { adminDb } from '../helpers';
 import { insertAttachmentIn, seedAttachmentHome } from '../hierarchy-helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './helpers';
 
@@ -186,7 +186,7 @@ describe('Share visitor read', async () => {
     expect(renewed.response.status).toBe(200);
     const renewedCode = await codeOf(renewedId);
     expect(renewedCode).not.toBe(oldCode);
-    expect((renewed.data as ShareAttachmentResponse).link).toContain(renewedCode);
+    expect(dataOf(renewed).link).toContain(renewedCode);
     expect((await open(live.tenantId, renewedCode as string)).status).toBe(200);
     expect(await bodyOf(await open(live.tenantId, oldCode as string))).toBe(await bodyOf(await open(live.tenantId, newCode())));
   });

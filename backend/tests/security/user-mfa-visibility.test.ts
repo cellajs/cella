@@ -16,7 +16,7 @@ import {
   insertPasskey,
 } from '../helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
@@ -28,11 +28,6 @@ assumeMembersReadPeople();
 interface Session {
   sessionCookie: string;
 }
-interface UserRow {
-  id: string;
-  mfaRequired?: boolean;
-}
-
 /** The MFA setting shows only to the user, a system admin reading the user, or an admin of the user's organization, on `include=mfa`. */
 describe('The MFA setting of other users', async () => {
   const call = await createAppClient();
@@ -49,19 +44,19 @@ describe('The MFA setting of other users', async () => {
   // `include: null` sends no include at all; a default parameter would turn `undefined` back into 'mfa'.
   const readUser = async (as: Session, id = target.id, include: string | null = 'mfa') => {
     const query = include ? { include } : {};
-    const { data, response } = await call(getUser, { path: { userId: id }, query, headers: headers(as) });
-    expect(response.status).toBe(200);
-    return data as UserRow;
+    const read = await call(getUser, { path: { userId: id }, query, headers: headers(as) });
+    expect(read.response.status).toBe(200);
+    return dataOf(read);
   };
 
   const readMembers = async (as: Session, include: string | null = 'mfa') => {
-    const { data, response } = await call(listMembers, {
+    const listed = await call(listMembers, {
       path: { tenantId: organization.tenantId, organizationId: organization.id },
       query: { channelId: organization.id, channelType: 'organization', ...(include && { include }) },
       headers: headers(as),
     });
-    expect(response.status).toBe(200);
-    return (data as { results: UserRow[] }).results;
+    expect(listed.response.status).toBe(200);
+    return dataOf(listed).results;
   };
 
   beforeAll(async () => {

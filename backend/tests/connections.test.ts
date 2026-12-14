@@ -1,13 +1,13 @@
 // review:unreviewed
 
 import { nanoid } from 'nanoid';
-import { type Connection, createConnection, deleteConnection, getMe, listConnections, updateConnection } from 'sdk';
+import { createConnection, deleteConnection, getMe, listConnections, updateConnection } from 'sdk';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { clearSessionCache } from '#/middlewares/guard/session-cache';
 import { isFederationConfigured } from '#/modules/auth/core/federations/federations';
 import { defaultHeaders } from './fixtures';
 import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRefusal } from './helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 import { clearDatabase, setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey', 'sso'] });
@@ -41,9 +41,9 @@ describe('connections, managed per tenant by system admins', async () => {
     const headers = await adminHeaders();
     const organization = await createTestOrganization();
 
-    const { response, data } = await call(createConnection, { path: { tenantId: organization.tenantId }, body: institution, headers });
-    expect(response.status).toBe(201);
-    expect(data).toMatchObject({
+    const created = await call(createConnection, { path: { tenantId: organization.tenantId }, body: institution, headers });
+    expect(created.response.status).toBe(201);
+    expect(created.data).toMatchObject({
       tenantId: organization.tenantId,
       kind: 'sso',
       federation: 'surfconext',
@@ -54,7 +54,7 @@ describe('connections, managed per tenant by system admins', async () => {
     });
 
     const listed = await call(listConnections, { path: { tenantId: organization.tenantId }, headers });
-    expect((listed.data as { results: Connection[] }).results.map(({ id }) => id)).toEqual([(data as Connection).id]);
+    expect(dataOf(listed).results.map(({ id }) => id)).toEqual([dataOf(created).id]);
   });
 
   it('refuses a second SSO connection for the same tenant, and a domain another connection accepts', async () => {
@@ -91,11 +91,11 @@ describe('connections, managed per tenant by system admins', async () => {
   it('updates status, domains and provisioning, keeping domains unique across connections', async () => {
     const headers = await adminHeaders();
     const organization = await createTestOrganization();
-    const { data: created } = await call(createConnection, { path: { tenantId: organization.tenantId }, body: institution, headers });
+    const created = dataOf(await call(createConnection, { path: { tenantId: organization.tenantId }, body: institution, headers }));
     const other = await createTestOrganization();
     await call(createConnection, { path: { tenantId: other.tenantId }, body: { ...institution, claimValues: ['uu.nl'] }, headers });
 
-    const path = { tenantId: organization.tenantId, connectionId: (created as Connection).id };
+    const path = { tenantId: organization.tenantId, connectionId: created.id };
     const updated = await call(updateConnection, { path, body: { status: 'active', jitProvisioning: false, claimValues: ['hu.nl'] }, headers });
     expect(updated.response.status).toBe(200);
     expect(updated.data).toMatchObject({
@@ -112,8 +112,8 @@ describe('connections, managed per tenant by system admins', async () => {
   it('stops a session through a connection while the connection is not active, and lets it act after a re-enable', async () => {
     const headers = await adminHeaders();
     const organization = await createTestOrganization();
-    const { data: created } = await call(createConnection, { path: { tenantId: organization.tenantId }, body: institution, headers });
-    const path = { tenantId: organization.tenantId, connectionId: (created as Connection).id };
+    const created = dataOf(await call(createConnection, { path: { tenantId: organization.tenantId }, body: institution, headers }));
+    const path = { tenantId: organization.tenantId, connectionId: created.id };
     await call(updateConnection, { path, body: { status: 'active' }, headers });
 
     const student = await createTestUser(`student-${nanoid(8)}@hu.nl`);
@@ -133,8 +133,8 @@ describe('connections, managed per tenant by system admins', async () => {
   it('deletes a connection once', async () => {
     const headers = await adminHeaders();
     const organization = await createTestOrganization();
-    const { data: created } = await call(createConnection, { path: { tenantId: organization.tenantId }, body: institution, headers });
-    const path = { tenantId: organization.tenantId, connectionId: (created as Connection).id };
+    const created = dataOf(await call(createConnection, { path: { tenantId: organization.tenantId }, body: institution, headers }));
+    const path = { tenantId: organization.tenantId, connectionId: created.id };
 
     expect((await call(deleteConnection, { path, headers })).response.status).toBe(204);
     await expectRefusal(await call(deleteConnection, { path, headers }), 404, 'not_found');

@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import type { SQL } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Executor } from '../lib/db';
 import type { CounterDeltas } from '../types';
@@ -17,14 +18,14 @@ let upsertReturnValue: Record<string, number> = {};
 
 /** Stands in for the flush's transaction. */
 const db = {
-  execute: vi.fn(async (query: any) => {
-    const chunks = query?.queryChunks ?? [];
+  execute: vi.fn(async (query: SQL) => {
+    const chunks = query.queryChunks;
     const sqlParts = chunks.map((c: any) => c?.value ?? String(c ?? '')).join('');
     if (!sqlParts.includes('channel_counters')) {
       dbOps.push({ type: 'execute', sql: sqlParts });
       return { rows: [], rowCount: 1 };
     }
-    const channelKeys = Object.keys(JSON.parse(chunks.find((c: any) => typeof c === 'string')));
+    const channelKeys = Object.keys(JSON.parse(chunks.find((c: any) => typeof c === 'string')!));
     dbOps.push({ type: 'upsert', channelKeys });
     return { rows: channelKeys.map((channel_key) => ({ channel_key, counts: upsertReturnValue })), rowCount: channelKeys.length };
   }),

@@ -37,7 +37,7 @@ async function sessionWithEdits() {
   // The last editor lost access mid-session: the backend refuses the write credited to them.
   await storage.appendUpdate(ctx, 'user-2', mapUpdate('b', 2));
   const ws = mockWebSocket();
-  const collab = joinCollab(ctx, ws as never);
+  const collab = joinCollab(ctx, ws);
   return { ctx, key, ws, collab };
 }
 
@@ -61,7 +61,7 @@ describe('a refused materialize keeps the edits', () => {
     fetchMock.mockResolvedValue({ ok: false, status: 403 });
     expect(await runCompaction(collab)).toBe('retry');
 
-    leaveCollab(ctx, ws as never);
+    leaveCollab(ctx, ws);
     await vi.advanceTimersByTimeAsync(grace);
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -86,7 +86,7 @@ describe('a refused materialize keeps the edits', () => {
   it('must not lose an orphaned session via a refused materialize in the startup sweep', async () => {
     const { ctx, key, ws } = await sessionWithEdits();
     const collab = getCollab(ctx);
-    leaveCollab(ctx, ws as never);
+    leaveCollab(ctx, ws);
     // The relay crashed before cleanup: only the rows remain.
     if (collab?.finishTimer) clearTimeout(collab.finishTimer);
     storage.findOrphanedLogs.mockResolvedValueOnce([
@@ -111,8 +111,8 @@ const refusalsSent = (ws: MockWebSocket) => ws.sent.map(decodeRefusal).filter((c
 
 async function joinWithHandshake(ctx: ReturnType<typeof mockDocRef>) {
   const ws = mockWebSocket();
-  joinCollab(ctx, ws as never);
-  await applyFrame(mockSocketContext({ requested: ctx }), ctx, ws as never, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
+  joinCollab(ctx, ws);
+  await applyFrame(mockSocketContext({ requested: ctx }), ctx, ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
   return ws;
 }
 
@@ -120,7 +120,7 @@ describe('a document the entity refuses as it stands', () => {
   it('tells every socket of the session once, keeps the log as a retry does, tells a joining socket with its handshake, and tells all again once a window is written', async () => {
     const { ctx, key, ws, collab } = await sessionWithEdits();
     const peer = mockWebSocket();
-    joinCollab(ctx, peer as never);
+    joinCollab(ctx, peer);
 
     fetchMock.mockResolvedValue(answer(413, 'body_too_large'));
     expect(await runCompaction(collab)).toBe('too-large');
@@ -225,7 +225,7 @@ describe('a window the backend could not take', () => {
     const { ctx, ws, collab } = await sessionWithEdits();
     fetchMock.mockResolvedValue(answer(503));
     expect(await runCompaction(collab)).toBe('retry');
-    leaveCollab(ctx, ws as never);
+    leaveCollab(ctx, ws);
     await vi.advanceTimersByTimeAsync(grace);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(getCollab(ctx)).toBeUndefined();
@@ -239,7 +239,7 @@ describe("a deleted entity's rows go", () => {
     const { ctx, key, ws } = await sessionWithEdits();
     fetchMock.mockResolvedValue({ ok: false, status: 410 });
 
-    leaveCollab(ctx, ws as never);
+    leaveCollab(ctx, ws);
     await vi.advanceTimersByTimeAsync(grace);
 
     // Nothing can receive the edits any more, unlike an access refusal (403), which keeps them.

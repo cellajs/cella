@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { type ShareAttachmentResponse, shareAttachment, unshareAttachment, updateAttachment } from 'sdk';
+import { shareAttachment, unshareAttachment, updateAttachment } from 'sdk';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -12,7 +12,7 @@ import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders, memberRole } from '../fixtures';
 import { adminDb, expectRefusal } from '../helpers';
 import { insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './helpers';
 
@@ -78,7 +78,7 @@ describe('Product shares', async () => {
     const shared = await call(shareAttachment, request(live, othersRowId, uploader.sessionCookie));
     expect(shared.response.status).toBe(200);
     const shareCode = (await shareOf(othersRowId))?.shareCode ?? '';
-    const { link, attachment } = shared.data as ShareAttachmentResponse;
+    const { link, attachment } = dataOf(shared);
     expect(link).toContain(shareCode);
     // The response row holds neither the share code nor the sharer: the code travels in the link alone.
     expect(attachment).toMatchObject({ id: othersRowId, shared: true });

@@ -11,7 +11,7 @@ import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { defaultHeaders } from './fixtures';
 import { cleanupEntityHierarchy, insertAttachmentIn, insertAttachmentRow, seedAttachmentHome } from './hierarchy-helpers';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
@@ -32,8 +32,7 @@ describe('Attachment range reads', async () => {
       query,
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
-    const data = result.data as { results: { id: string; seq: number; deletedAt: string | null }[] } | undefined;
-    return { status: result.response.status, items: data?.results ?? [] };
+    return { status: result.response.status, items: result.data?.results ?? [] };
   };
 
   beforeAll(async () => {
@@ -147,7 +146,7 @@ describe('Attachment range reads of unstamped rows', async () => {
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
     expect(result.response.status).toBe(200);
-    return (result.data as { results: { id: string; seq: number }[] }).results;
+    return dataOf(result).results;
   };
 
   beforeAll(async () => {

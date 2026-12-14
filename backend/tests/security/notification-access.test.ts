@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { and, eq, inArray } from 'drizzle-orm';
-import { batchCreateAttachments, type ListNotificationsResponse, listNotifications } from 'sdk';
+import { batchCreateAttachments, listNotifications } from 'sdk';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
@@ -18,7 +18,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders, memberRole } from '../fixtures';
 import { adminDb, emailsTo } from '../helpers';
 import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './helpers';
 
@@ -74,12 +74,12 @@ describe('Notification access', async () => {
   };
 
   const inbox = async (as: { sessionCookie: string }) => {
-    const { data, response } = await call(listNotifications, {
+    const listed = await call(listNotifications, {
       query: { maxPageSize: 30 },
       headers: { ...defaultHeaders, Cookie: as.sessionCookie },
     });
-    expect(response.status).toBe(200);
-    return data as ListNotificationsResponse;
+    expect(listed.response.status).toBe(200);
+    return dataOf(listed);
   };
 
   /** Noon UTC today: the digest's send hour has passed whenever the suite runs. */

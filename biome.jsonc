@@ -526,7 +526,6 @@
       "linter": {
         "rules": {
           "suspicious": {
-            "noExplicitAny": "off",
             "noArrayIndexKey": "off"
           },
           "style": {

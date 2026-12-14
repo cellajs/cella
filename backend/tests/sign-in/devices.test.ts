@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { getMyAuth, type MeAuth, signInWithTotp } from 'sdk';
+import { getMyAuth, signInWithTotp } from 'sdk';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -16,7 +16,7 @@ import { createSession } from '#/modules/auth/core/sessions/operations/create-se
 import { hashDeviceIdForUser } from '#/utils/hash-pii';
 import { defaultHeaders, signUpUser } from '../fixtures';
 import { authCookie, createMfaToken, createTestSession, createTestUser, createTotpUser, sentEmails, setCookiePair } from '../helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
 // New-device emails are under test, not authenticator codes: every TOTP check passes.
@@ -190,10 +190,9 @@ describe('sessions list flags sessions from a new browser', async () => {
   const call = await createAppClient();
 
   const sessionsOf = async (user: { id: string }) => {
-    const { data, response } = await call(getMyAuth, { headers: { ...defaultHeaders, Cookie: await createTestSession(user) } });
-    expect(response.status).toBe(200);
-    // The test client types data as unknown; the SDK already consumed the body.
-    return (data as MeAuth).sessions;
+    const auth = await call(getMyAuth, { headers: { ...defaultHeaders, Cookie: await createTestSession(user) } });
+    expect(auth.response.status).toBe(200);
+    return dataOf(auth).sessions;
   };
 
   it('flags a browser first seen this week, never the first one known', async () => {

@@ -12,15 +12,10 @@ import { adminDb, createOrganizationAdminUser, createSystemAdminUser, createTest
 import { cleanupEntityHierarchy, insertAttachmentIn, seedAttachmentHome } from './hierarchy-helpers';
 import { createInvitation } from './invitations/helpers';
 import { clearSecurityTestData, createTestTenant } from './security/helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
-
-interface Page {
-  results: unknown[];
-  totalSize: number;
-}
 
 /** A list's `totalSize` counts every row, past the page: tables show it as the list's count. */
 describe('List pages', async () => {
@@ -40,7 +35,7 @@ describe('List pages', async () => {
       { maxPageSize: 1, skip: 2 },
     ]) {
       const { data } = await call(listUsers, { query, headers });
-      expect(data as Page).toMatchObject({ results: [expect.anything()], totalSize: 3 });
+      expect(data).toMatchObject({ results: [expect.anything()], totalSize: 3 });
     }
   });
 
@@ -60,7 +55,7 @@ describe('List pages', async () => {
     ]) {
       const query = { channelId: organization.id, channelType: 'organization' as const, ...page };
       const { data } = await call(listInvitations, { path, query, headers });
-      expect(data as Page).toMatchObject({ results: [expect.anything()], totalSize: 3 });
+      expect(data).toMatchObject({ results: [expect.anything()], totalSize: 3 });
     }
   });
 
@@ -73,8 +68,7 @@ describe('List pages', async () => {
     await adminDb.insert(requestsTable).values(emails.map((email) => ({ email, kind: 'waitlist' as const })));
     const read = async (pageToken?: string) => {
       const query = { q: 'paged', orderBy: 'email asc' as const, maxPageSize: pageSize, ...(pageToken && { pageToken }) };
-      const { data } = await call(listRequests, { query, headers });
-      const page = data as { results: { email: string }[]; nextPageToken?: string; positionLost?: true };
+      const page = dataOf(await call(listRequests, { query, headers }));
       return { emails: page.results.map(({ email }) => email), nextPageToken: page.nextPageToken, positionLost: page.positionLost };
     };
     const first = await read();
@@ -152,12 +146,12 @@ describe('List pages', async () => {
     let pageToken: string | undefined;
     do {
       const query = { maxPageSize: 2, ...(pageToken && { pageToken }) };
-      const { data } = await call(listAttachments, {
+      const answer = await call(listAttachments, {
         path: { tenantId: tenant.tenantId, organizationId: organization.id },
         query,
         headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
       });
-      const page = data as (typeof pages)[number];
+      const page = dataOf(answer);
       pages.push(page);
       pageToken = page.nextPageToken;
     } while (pageToken && pages.length < 5);

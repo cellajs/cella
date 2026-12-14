@@ -2,7 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { eq, inArray } from 'drizzle-orm';
-import { type BatchCreateAttachmentsResponse, batchCreateAttachments } from 'sdk';
+import { batchCreateAttachments } from 'sdk';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
@@ -25,7 +25,7 @@ import {
   joinAttachmentHome,
   seedAttachmentHome,
 } from '../hierarchy-helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
@@ -112,14 +112,14 @@ describe('Embedded ids and create homes', async () => {
   });
 
   it('must not store or answer an embedded id of a create that the writer cannot read', async () => {
-    const { data, response } = await call(batchCreateAttachments, {
+    const answer = await call(batchCreateAttachments, {
       path: { tenantId: organization.tenantId, organizationId: organization.id },
       body: [attachmentBody(created[0], plan, { groupId: hidden }), attachmentBody(created[1], plan, { groupId: readable })],
       headers: headers(member),
     });
-    expect(response.status).toBe(201);
+    expect(answer.response.status).toBe(201);
 
-    const answered = (data as BatchCreateAttachmentsResponse).results;
+    const answered = dataOf(answer).results;
     expect(answered.map(({ id, groupId }) => ({ id, groupId }))).toEqual(
       expect.arrayContaining([
         { id: created[0], groupId: null },
@@ -166,7 +166,7 @@ describe('Embedded ids and create homes', async () => {
         headers: headers(member),
       });
       // The members a request echoes or stamps: its id, its path and its time.
-      const { instance: _instance, path: _path, timestamp: _timestamp, ...body } = error as Record<string, unknown>;
+      const { instance: _instance, path: _path, timestamp: _timestamp, ...body } = error!;
       return { status: response.status, body };
     };
 

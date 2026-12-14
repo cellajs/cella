@@ -25,18 +25,10 @@ import { serviceAccountsTable } from '#/modules/service-accounts/service-account
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { hashToken } from '#/utils/hash-token';
 import { adminRole, defaultHeaders, memberRole } from './fixtures';
-import {
-  createSystemAdminUser,
-  createTestOrganization,
-  createTestSession,
-  type ErrorResponse,
-  expectRefusal,
-  membersOf,
-  rawJsonRequest,
-} from './helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal, membersOf, rawJsonRequest } from './helpers';
 import { bearerHeaders } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser, orgMembershipOf } from './security/helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 
 afterEach(async () => await clearSecurityTestData());
 
@@ -54,17 +46,14 @@ describe('Service accounts and API keys', async () => {
 
   async function issueKey(opts: { role?: OrganizationRole; scopes?: Scope[]; expiresAt?: string } = {}) {
     const ctx = await orgWithAdmin();
-    const { data, response } = await call(createServiceAccount, {
+    const answer = await call(createServiceAccount, {
       path: { tenantId: ctx.org.tenantId, organizationId: ctx.org.id },
       body: { name: 'CI bot', role: opts.role ?? memberRole, apiKey: { name: 'deploy', scopes: opts.scopes ?? 'all', expiresAt: opts.expiresAt } },
       headers: ctx.headers,
     });
-    expect(response.status).toBe(201);
-    const created = data as {
-      serviceAccount: { id: string; lastSeenAt: string | null };
-      apiKey: { id: string; secret: string; prefix: string; createdBy: { id: string } | null };
-    };
-    return { ...ctx, account: created.serviceAccount, apiKey: created.apiKey, key: created.apiKey.secret };
+    expect(answer.response.status).toBe(201);
+    const created = dataOf(answer);
+    return { ...ctx, account: created.serviceAccount, apiKey: created.apiKey!, key: created.apiKey!.secret };
   }
 
   it('creates an account and its first key in one step, storing only the hash', async () => {
@@ -146,13 +135,13 @@ describe('Service accounts and API keys', async () => {
 
   it('rolls a key with an overlap window', async () => {
     const { org, account, apiKey, headers } = await issueKey();
-    const { data, response } = await call(createApiKey, {
+    const rolled = await call(createApiKey, {
       path: { tenantId: org.tenantId, organizationId: org.id, serviceAccountId: account.id },
       body: { name: 'deploy v2', rollFrom: apiKey.id, rollOverlapDays: 3 },
       headers,
     });
-    expect(response.status).toBe(201);
-    expect((data as { secret: string }).secret.startsWith(`${appConfig.slug}_sk_`)).toBe(true);
+    expect(rolled.response.status).toBe(201);
+    expect(dataOf(rolled).secret.startsWith(`${appConfig.slug}_sk_`)).toBe(true);
 
     const [old] = await db.select().from(apiKeysTable).where(eq(apiKeysTable.id, apiKey.id));
     expect(old.expiresAt).not.toBeNull();
@@ -163,17 +152,17 @@ describe('Service accounts and API keys', async () => {
   it("gives a rolled key's successor its scopes and expiry", async () => {
     const expiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
     const { org, account, apiKey, headers } = await issueKey({ scopes: ['attachment:read'], expiresAt });
-    const { data, response } = await call(createApiKey, {
+    const rolled = await call(createApiKey, {
       path: { tenantId: org.tenantId, organizationId: org.id, serviceAccountId: account.id },
       body: { name: 'deploy v2', rollFrom: apiKey.id },
       headers,
     });
-    expect(response.status).toBe(201);
+    expect(rolled.response.status).toBe(201);
 
     const [successor] = await db
       .select()
       .from(apiKeysTable)
-      .where(eq(apiKeysTable.id, (data as { id: string }).id));
+      .where(eq(apiKeysTable.id, dataOf(rolled).id));
     expect(successor.scopes).toEqual(['attachment:read']);
     expect(new Date(successor.expiresAt as string).getTime()).toBe(new Date(expiresAt).getTime());
   });
@@ -189,7 +178,7 @@ describe('Service accounts and API keys', async () => {
     const { org, headers, account, key } = await issueKey();
     const list = await call(listServiceAccounts, { path: { tenantId: org.tenantId, organizationId: org.id }, headers });
     expect(list.response.status).toBe(200);
-    expect((list.data as { results: { id: string }[] }).results.map((item) => item.id)).toContain(account.id);
+    expect(dataOf(list).results.map((item) => item.id)).toContain(account.id);
 
     const keys = await call(listApiKeys, { path: { tenantId: org.tenantId, organizationId: org.id, serviceAccountId: account.id }, headers });
     expect(keys.response.status).toBe(200);
@@ -203,7 +192,7 @@ describe('Service accounts and API keys', async () => {
     expect(apiKey.createdBy).toMatchObject({ id: user.id, kind: 'user' });
 
     const keys = await call(listApiKeys, { path: { tenantId: org.tenantId, organizationId: org.id, serviceAccountId: account.id }, headers });
-    const [listed] = (keys.data as { results: { createdBy: { id: string } | null }[] }).results;
+    const [listed] = dataOf(keys).results;
     expect(listed.createdBy).toMatchObject({ id: user.id, kind: 'user' });
   });
 
@@ -218,7 +207,7 @@ describe('Service accounts and API keys', async () => {
     // The guard writes `lastSeenAt` without waiting: the write can finish after the response.
     await vi.waitFor(async () => {
       const list = await call(listServiceAccounts, { path, headers });
-      const items = (list.data as { results: { id: string; lastSeenAt: string | null }[] }).results;
+      const items = dataOf(list).results;
       expect(items.find((item) => item.id === account.id)?.lastSeenAt).not.toBeNull();
     });
   });
@@ -231,7 +220,7 @@ describe('Service accounts and API keys', async () => {
 
     const expired = await read(await issueKey({ expiresAt: new Date(Date.now() - halfAnHour).toISOString() }));
     expect(expired.response.status).toBe(401);
-    expect((expired.error as ErrorResponse).reason).toBe('invalid_api_key');
+    expect(expired.error?.reason).toBe('invalid_api_key');
 
     const live = await read(await issueKey({ expiresAt: new Date(Date.now() + halfAnHour).toISOString() }));
     expect(live.response.status).toBe(200);
@@ -269,7 +258,7 @@ describe('Service accounts and API keys', async () => {
     // Stands in for the 10 seconds another process caches a key.
     dropCachedApiKeys(ada.account.id);
     const demoted = await rename(ada.key);
-    expect({ status: demoted.response.status, reason: (demoted.error as ErrorResponse).reason }).toEqual({ status: 401, reason: 'invalid_api_key' });
+    expect({ status: demoted.response.status, reason: demoted.error?.reason }).toEqual({ status: 401, reason: 'invalid_api_key' });
 
     await db.delete(membershipsTable).where(eq(membershipsTable.id, id));
     dropCachedApiKeys(ada.account.id);
@@ -281,7 +270,7 @@ describe('Service accounts and API keys', async () => {
       headers: { ...defaultHeaders, Cookie: ben.sessionCookie },
     });
     expect(rolled.response.status).toBe(201);
-    expect((await rename((rolled.data as { secret: string }).secret)).response.status).toBe(200);
+    expect((await rename(dataOf(rolled).secret)).response.status).toBe(200);
     expect((await rename(ada.key)).response.status).toBe(401);
   });
 
@@ -299,7 +288,7 @@ describe('Service accounts and API keys', async () => {
     expect(update.response.status).toBe(200);
     const disabledCall = await readAsDisabled();
     expect(disabledCall.response.status).toBe(401);
-    expect((disabledCall.error as ErrorResponse).reason).toBe('service_account_disabled');
+    expect(disabledCall.error?.reason).toBe('service_account_disabled');
   });
 
   it('enforces the tenant quota on accounts', async () => {

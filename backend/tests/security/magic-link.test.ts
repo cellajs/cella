@@ -33,7 +33,7 @@ import {
   tokenRow,
 } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
 
@@ -238,7 +238,7 @@ describe('magic link opened in another browser', async () => {
 
     const pending = await call(getHeldMagicLink, { headers: { ...defaultHeaders, Cookie: held! } });
     expect(pending.response.status).toBe(200);
-    expect((pending.data as { email: string }).email).toBe(user.email);
+    expect(dataOf(pending).email).toBe(user.email);
 
     const confirmed = await call(confirmMagicLink, { headers: { ...defaultHeaders, Cookie: held! } });
     expect(confirmed.response.status).toBe(303);
@@ -442,7 +442,7 @@ describe('magic-link sign-up', async () => {
     expect((await rowsFor(email)).users).toHaveLength(0);
 
     const pending = await call(getHeldMagicLink, { headers: { ...defaultHeaders, Cookie: held } });
-    expect((pending.data as { email: string }).email).toBe(email);
+    expect(dataOf(pending).email).toBe(email);
 
     const confirmed = await call(confirmMagicLink, { headers: { ...defaultHeaders, Cookie: held } });
     expect(confirmed.response.status).toBe(303);
