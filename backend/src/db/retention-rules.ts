@@ -8,7 +8,10 @@ import { channelTables } from '#/db/channel-tables.app';
 import { appSweepRules, productTables } from '#/db/product-tables.app';
 import type { ExpiryRule, SweepRule } from '#/tables';
 
-type PeriodOf = { period: RetentionKey; anchor: RetentionAnchor };
+interface PeriodOf {
+  period: RetentionKey;
+  anchor: RetentionAnchor;
+}
 
 /** A period of `appConfig.retention` as a SQL interval literal; 0 days for none. */
 export const intervalOf = (period: RetentionKey | null) => `interval '${period ? appConfig.retention[period] : 0} days'`;

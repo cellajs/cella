@@ -13,12 +13,12 @@ import { hashRateLimitIdentifier } from '#/utils/hash-pii';
 import { toRateLimitIp } from '#/utils/ip-subnet';
 import { ambientRequest, log } from '#/utils/logger';
 
-type RateLimiterOptions = {
+interface RateLimiterOptions {
   keyPrefix: string;
   points: number;
   duration: number;
   blockDuration?: number;
-};
+}
 
 /** Limiters that share a key prefix share one store and its in-memory state. */
 const limiterRegistry = new Map<string, LimiterStore>();

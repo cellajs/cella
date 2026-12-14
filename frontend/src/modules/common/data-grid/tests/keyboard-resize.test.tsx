@@ -14,7 +14,10 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
-type Row = { id: string; name: string };
+interface Row {
+  id: string;
+  name: string;
+}
 
 const columns: Column<Row>[] = [
   { key: 'name', name: 'Name', resizable: true, minWidth: 80 },

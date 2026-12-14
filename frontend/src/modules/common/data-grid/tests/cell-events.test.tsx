@@ -13,7 +13,10 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
-type Row = { id: number; name: string };
+interface Row {
+  id: number;
+  name: string;
+}
 
 it("a cell handler's stopPropagation and preventDefault reach React's event, so parent handlers see them", () => {
   const parentEvents: { defaultPrevented: boolean }[] = [];

@@ -8,7 +8,11 @@ import type { EnrichedChannel } from '~/modules/entities/types';
 export type MutationData<T> = Omit<T, 'url'>;
 
 /** A list page from the API, or a whole list read page by page; the whole list has no `nextPageToken`. */
-export type ListPage<TItem> = { results: TItem[]; totalSize: number; nextPageToken?: string };
+export interface ListPage<TItem> {
+  results: TItem[];
+  totalSize: number;
+  nextPageToken?: string;
+}
 
 /** A list request's params as its cache key holds them. */
 export type ListFilters<TQuery> = Omit<TQuery, 'pageToken' | 'maxPageSize' | 'skip' | 'afterSeq' | 'untilSeq'>;
@@ -19,7 +23,10 @@ export type PagedList<TItem, TPageParam = PageParam> = InfiniteData<ListPage<TIt
 
 export type ListData<TItem, TPageParam = PageParam> = ListPage<TItem> | PagedList<TItem, TPageParam>;
 
-export type QueryOrgContext = { tenantId: string; organizationId: string };
+export interface QueryOrgContext {
+  tenantId: string;
+  organizationId: string;
+}
 
 /** Filters for a channel's list query; a list ignores the filters it does not take. */
 export interface ChannelListParams {

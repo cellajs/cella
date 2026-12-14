@@ -18,7 +18,9 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 const description = (text: string) =>
   JSON.stringify([{ id: generateId(), type: 'paragraph', props: {}, content: [{ type: 'text', text, styles: {} }], children: [] }]);
 
-type Edited = { stx: { fieldTimestamps: Record<string, string> } };
+interface Edited {
+  stx: { fieldTimestamps: Record<string, string> };
+}
 
 /** Two overlapping updates of one row must not drop each other's field timestamps, which decide which edit wins. */
 describe('Overlapping edits of one attachment', async () => {

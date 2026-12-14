@@ -659,7 +659,10 @@ function watchLocalUserDb<T>(query: (db: LocalUserDatabase) => Promise<T>, empty
 
 export const watchUnsavedYDocs = (onChange: (docs: UnsavedYDoc[]) => void) => watchLocalUserDb(readUnsaved, [], onChange);
 
-type StoredState = { stored: boolean; unsynced: boolean };
+interface StoredState {
+  stored: boolean;
+  unsynced: boolean;
+}
 
 /** Whether a document is stored, and with unsynced edits; undefined while unknown. */
 export function useStoredYDoc(key: YDocKey | undefined): StoredState | undefined {

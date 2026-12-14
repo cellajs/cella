@@ -3,6 +3,7 @@
 import type { ApiError, NetworkError } from '~/lib/api';
 
 /** A type alias: `Register` needs a meta that extends `Record<string, unknown>`, and an interface does not. */
+// biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which TanStack's Register meta asks for
 export type QueryMeta = {
   /** `false` keeps the query out of the persisted cache. Default: true. */
   persist?: boolean;

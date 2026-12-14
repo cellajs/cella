@@ -37,7 +37,10 @@ export interface Tier extends Bucket {
   resetsOnSuccess: boolean;
 }
 
-type LimiterStatusLists = { successStatusCodes?: number[]; failStatusCodes?: number[] };
+interface LimiterStatusLists {
+  successStatusCodes?: number[];
+  failStatusCodes?: number[];
+}
 
 export type RateLimitOptions = Partial<BucketLimits> & LimiterStatusLists;
 

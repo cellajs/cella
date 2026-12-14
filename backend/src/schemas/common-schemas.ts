@@ -150,7 +150,13 @@ const seqRangeShape = {
   untilSeq: integerQuerySchema().optional().describe('Range read: the last sequence value to return. Requires afterSeq.'),
 };
 
-type SeqRangeQuery = { afterSeq?: number; untilSeq?: number; q?: string; pageToken?: string; skip: number };
+interface SeqRangeQuery {
+  afterSeq?: number;
+  untilSeq?: number;
+  q?: string;
+  pageToken?: string;
+  skip: number;
+}
 
 /** A range read pairs both bounds and takes no search, no page token and no skip. */
 const refineSeqRange = ({ afterSeq, untilSeq, q, pageToken, skip }: SeqRangeQuery, ctx: z.RefinementCtx) => {

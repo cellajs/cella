@@ -16,12 +16,12 @@ import { memberInviteEmail } from '../../emails/templates/member-invite';
 import { brevoPlaceholder, type EmailRecipient, type EmailTemplateDef } from '../../emails/types';
 import { memberRole, overrideConfig } from '../fixtures';
 
-type SentBody = {
+interface SentBody {
   subject: string;
   htmlContent: string;
   headers?: Record<string, string>;
   messageVersions: { params: Record<string, string>; textContent: string }[];
-};
+}
 
 const link = 'https://app.example.test/item';
 const unsubscribeLink = 'https://app.example.test/unsubscribe';

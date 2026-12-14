@@ -12,6 +12,7 @@ import { wsClient } from './websocket-client';
 
 const limits = resourceLimits.health;
 
+// biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which the report's loose object asks for
 type HealthDetails = {
   replication: ReplicationStatus;
   lastAckedLsn: string | null;

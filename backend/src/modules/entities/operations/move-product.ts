@@ -21,7 +21,11 @@ import { log } from '#/utils/logger';
 
 type UpdatableTable = PgTable & Record<'id' | 'tenantId' | 'organizationId' | 'updatedAt', PgColumn>;
 
-type ProductWrite = { entityType: ProductEntityType; table: UpdatableTable; entity: EntityModel<ProductEntityType> };
+interface ProductWrite {
+  entityType: ProductEntityType;
+  table: UpdatableTable;
+  entity: EntityModel<ProductEntityType>;
+}
 
 /**
  * Writes `ops` to a product row the enclosing transaction holds locked; `columns` go beside `ops`, outside the field clock.

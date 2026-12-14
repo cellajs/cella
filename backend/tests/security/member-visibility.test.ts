@@ -42,10 +42,18 @@ const assumePeopleRead = (role: EntityRole, read: 0 | 1) => {
   });
 };
 
-type Session = { id: string; sessionCookie: string };
-type Listed = { results: { id: string }[] };
+interface Session {
+  id: string;
+  sessionCookie: string;
+}
+interface Listed {
+  results: { id: string }[];
+}
 /** `viewer` reads; `manager`, an organization admin with the same read of people, invites and manages members. */
-type Askers = { viewer: Session; manager: Session };
+interface Askers {
+  viewer: Session;
+  manager: Session;
+}
 
 const httpMethods = ['get', 'post', 'put', 'patch', 'delete'] as const;
 

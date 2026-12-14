@@ -15,7 +15,11 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 assumeMembersReadPeople();
 
-type MemberRow = { id: string; email: string; membership: Record<string, unknown> };
+interface MemberRow {
+  id: string;
+  email: string;
+  membership: Record<string, unknown>;
+}
 
 /** A members list shows hide, mute and menu order on the caller's row only: each member's view is private. */
 describe("A member's personal view in the members list", async () => {

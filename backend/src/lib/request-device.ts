@@ -3,10 +3,19 @@
 import type { RequestContext } from '#/core/context';
 
 /** A browser as `parseDevice` reads it: fixed labels, null where the headers do not tell. */
-export type RequestDevice = { name: string | null; type: 'mobile' | 'desktop'; os: string | null; browser: string | null };
+export interface RequestDevice {
+  name: string | null;
+  type: 'mobile' | 'desktop';
+  os: string | null;
+  browser: string | null;
+}
 
 /** Raw low-entropy client hint headers Chromium sends on every HTTPS request: Sec-CH-UA, -Mobile and -Platform. */
-export type ClientHints = { brands?: string; mobile?: string; platform?: string };
+export interface ClientHints {
+  brands?: string;
+  mobile?: string;
+  platform?: string;
+}
 
 // First match wins: Edge, Opera and Samsung Internet extend a Chrome UA, which contains "Safari/".
 const browserPatterns: [RegExp, string][] = [

@@ -25,8 +25,17 @@ import {
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
 import { createAppClient } from './test-client';
 
-type Rpc = { jsonrpc: '2.0'; id: number | null; result?: Record<string, unknown>; error?: { code: number; message: string; data?: unknown } };
-type ToolResult = { content: { type: string; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
+interface Rpc {
+  jsonrpc: '2.0';
+  id: number | null;
+  result?: Record<string, unknown>;
+  error?: { code: number; message: string; data?: unknown };
+}
+interface ToolResult extends Record<string, unknown> {
+  content: { type: string; text: string }[];
+  structuredContent?: Record<string, unknown>;
+  isError?: boolean;
+}
 
 const charged = vi.hoisted(() => new Map<string, number>());
 vi.mock('#/middlewares/rate-limiter/core', () => ({

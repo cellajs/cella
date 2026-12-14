@@ -11,12 +11,12 @@ function laterIso(a: string | undefined, b: string | undefined): string | undefi
   return Date.parse(a) >= Date.parse(b) ? a : b;
 }
 
-export type UpdatedAtResolver = {
+export interface UpdatedAtResolver {
   /** Newest of `stamped` and the files' commit dates (else mtimes); undefined with no stamp and no existing file. */
   resolve: (files: string[], stamped?: string) => string | undefined;
   /** Absolute git work-tree root, or null when not inside a repo (probed once). */
   readonly repoRoot: string | null;
-};
+}
 
 /** Builds a resolver for the work tree holding `fromDir`; a file's `git log` reruns only after its mtime changes. */
 export function createUpdatedAtResolver(fromDir: string): UpdatedAtResolver {

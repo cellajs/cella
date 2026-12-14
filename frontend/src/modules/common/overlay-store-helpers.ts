@@ -10,10 +10,17 @@ import { isTouchInteraction } from '~/utils/input-modality';
 /** Element focus returns to on close, read at close time: the ref may resolve to a later DOM node. */
 export type TriggerRef = RefObject<HTMLElement | null>;
 
-type Closable = { onClose?: (isCleanup?: boolean) => void };
+interface Closable {
+  onClose?: (isCleanup?: boolean) => void;
+}
 
 /** `onOpenChange` details of a store overlay, which has no Base UI trigger: Base UI reports only its closes. */
-export type OverlayCloseDetails = { reason: string; event?: Event; cancel: () => void; allowPropagation: () => void };
+export interface OverlayCloseDetails {
+  reason: string;
+  event?: Event;
+  cancel: () => void;
+  allowPropagation: () => void;
+}
 
 /** An option set to undefined keeps its default. */
 export function withDefaults<D extends object, T extends object>(defaults: D, data: T): D & T {

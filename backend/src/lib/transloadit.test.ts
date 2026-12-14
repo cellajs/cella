@@ -13,7 +13,11 @@ import { assemblyCreatedAnswer, overrideConfig, transloaditTestKeys } from '../.
 overrideConfig(env, transloaditTestKeys);
 const secret = transloaditTestKeys.TRANSLOADIT_SECRET;
 
-type Step = { use?: string | readonly string[]; robot?: string; format?: string };
+interface Step {
+  use?: string | readonly string[];
+  robot?: string;
+  format?: string;
+}
 
 /** The format an exported step writes, or null when its output can be the upload as sent. */
 const reencodedFormat = (steps: Record<string, Step>, name: string): string | null => {

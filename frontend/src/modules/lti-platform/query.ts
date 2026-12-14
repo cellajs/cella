@@ -46,7 +46,12 @@ import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { queryClient } from '~/query/query-client';
 import type { ListPage, MutationData, QueryOrgContext } from '~/query/types';
 
-export type ResourceLinkChannel = { id: string; entityType: ChannelEntityType; tenantId: string; organizationId?: string | null };
+export interface ResourceLinkChannel {
+  id: string;
+  entityType: ChannelEntityType;
+  tenantId: string;
+  organizationId?: string | null;
+}
 
 const ltiPlatformKeys = {
   installations: (path: QueryOrgContext) => ['lti-platform', 'installations', path.tenantId, path.organizationId] as const,

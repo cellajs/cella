@@ -10,7 +10,11 @@ import type { CustomUppy } from '~/modules/common/uploader/types';
 import { BackButton } from '~/modules/common/uploader/upload-sources';
 import { Button } from '~/modules/ui/button';
 
-type ButtonProps = { type: 'button'; onClick: () => void; disabled: boolean };
+interface ButtonProps {
+  type: 'button';
+  onClick: () => void;
+  disabled: boolean;
+}
 
 interface CaptureControls {
   status: WebcamStatus;

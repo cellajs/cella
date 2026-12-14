@@ -572,7 +572,10 @@ describe('a paste in the mounted editor', () => {
     const exports = [vi.spyOn(editor, 'blocksToMarkdownLossy'), vi.spyOn(editor, 'blocksToHTMLLossy'), vi.spyOn(editor, 'blocksToFullHTML')];
     await act(async () => paste(editor, text));
 
-    type Tree = { id?: string; children?: Tree[] };
+    interface Tree {
+    id?: string;
+    children?: Tree[] 
+}
     const withoutIds = (blocks: Tree[]): unknown[] => blocks.map(({ id: _id, children, ...block }) => ({ ...block, children: withoutIds(children ?? []) }));
     expect([withoutIds(editor.document), exports.map(({ mock }) => mock.calls.length)]).toEqual([
       withoutIds(blocksForPaste(editor, { type: 'markdown', text }, media)),

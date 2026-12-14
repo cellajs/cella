@@ -10,7 +10,10 @@ import type { RowToCheck } from './engine/types.ts';
 export type RowConditionName = 'own' | 'shared';
 
 /** `actorId` is absent for a visitor; `shareCode` is the share code a visitor presents. */
-export type ConditionActor = { actorId?: string; shareCode?: string };
+export interface ConditionActor {
+  actorId?: string;
+  shareCode?: string;
+}
 
 /** The row fields a condition reads. */
 export type RowForCondition = { createdBy?: string | null } & Record<string, unknown>;

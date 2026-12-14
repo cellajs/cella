@@ -23,8 +23,19 @@ export interface LlmsPage {
   imported: { file: string; source: string }[];
 }
 
-type PageMeta = { title?: string; description?: string; order?: number; hidden?: boolean; draft?: boolean };
-type Entry = { slug: string; parent: string | null; meta: PageMeta & { title: string }; page: LlmsPage };
+interface PageMeta {
+  title?: string;
+  description?: string;
+  order?: number;
+  hidden?: boolean;
+  draft?: boolean;
+}
+interface Entry {
+  slug: string;
+  parent: string | null;
+  meta: PageMeta & { title: string };
+  page: LlmsPage;
+}
 
 const RELATIVE_LINK = /\[([^[\]]*)\]\((\.{1,2}\/[^)\s]+)\)/g;
 const PAGE_LINK = /\]\((\/docs\/page\/[^)#\s]+)(#[^)\s]*)?\)/g;

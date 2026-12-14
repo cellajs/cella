@@ -5,7 +5,13 @@ import { toggleButtonSelector } from '~/modules/common/blocknote/helpers/toggle-
 export const blockProps = { textColor: 'default', backgroundColor: 'default', textAlignment: 'left' };
 export const text = (value: string) => [{ type: 'text', text: value, styles: {} }];
 
-type FixtureBlock = { id: string; type: string; props: Record<string, unknown>; content: unknown; children: FixtureBlock[] };
+interface FixtureBlock {
+  id: string;
+  type: string;
+  props: Record<string, unknown>;
+  content: unknown;
+  children: FixtureBlock[];
+}
 
 const paragraph = (id: string, value: string): FixtureBlock => ({ id, type: 'paragraph', props: blockProps, content: text(value), children: [] });
 

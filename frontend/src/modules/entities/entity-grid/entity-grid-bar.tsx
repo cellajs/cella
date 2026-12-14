@@ -13,10 +13,18 @@ import { gridPreviewLimit } from '~/modules/entities/entity-grid/base-entity-gri
 import { FloatingAction } from '~/modules/navigation/floating-nav/floating-action';
 import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
-type EntityGridBarSearch<TOrderBy extends string> = { q?: string; orderBy: TOrderBy; role?: string };
+interface EntityGridBarSearch<TOrderBy extends string> {
+  q?: string;
+  orderBy: TOrderBy;
+  role?: string;
+}
 
 /** One entry of a grid's sort menu; `value` is the list query's `orderBy`. */
-export type GridSortOption<TOrderBy extends string = string> = { name: TKey; icon: IconComponent; value: TOrderBy };
+export interface GridSortOption<TOrderBy extends string = string> {
+  name: TKey;
+  icon: IconComponent;
+  value: TOrderBy;
+}
 
 /** `displayOrder` is the caller's menu order: only a grid of the caller's own channels offers it. */
 export const gridSortOptions = {

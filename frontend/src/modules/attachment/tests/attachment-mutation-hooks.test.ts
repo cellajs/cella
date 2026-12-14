@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { requiredAttachmentHome } from '~/modules/attachment/tests/attachment-home';
 import { callHook, goOffline, goOnline, mutationsOf, queryClient, resetMutationHooks } from '~/query/tests/mutation-hooks-kit';
 
-type Req = { path: Record<string, string | undefined>; body: Record<string, unknown> | Record<string, unknown>[] };
+interface Req {
+  path: Record<string, string | undefined>;
+  body: Record<string, unknown> | Record<string, unknown>[];
+}
 const { batchCreateAttachments, updateAttachment } = vi.hoisted(() => ({
   batchCreateAttachments: vi.fn(async (_req: Req): Promise<{ results: unknown[]; refusedIds: string[] }> => ({ results: [], refusedIds: [] })),
   updateAttachment: vi.fn(async (_req: Req): Promise<unknown> => ({})),

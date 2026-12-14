@@ -9,7 +9,10 @@ import { findMembershipsByUserIds } from '#/modules/memberships/memberships-quer
 import { accessFrom } from '#/permissions/access';
 import { mayInvite } from '#/permissions/role-assignment';
 
-type Judged = { invitation: InvitationModel; channel: MembershipChannel };
+interface Judged {
+  invitation: InvitationModel;
+  channel: MembershipChannel;
+}
 
 /** The sender an accept rechecks: the last manager who vouched for the invitation (`updatedBy`), else its inviter. */
 export const invitationSenderId = (invitation: Pick<InvitationModel, 'createdBy' | 'updatedAt' | 'updatedBy'>) =>

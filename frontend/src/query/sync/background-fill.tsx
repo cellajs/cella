@@ -19,7 +19,10 @@ import { syncStore } from '~/query/sync/sync-store';
 import { waitFor, whenVisible } from '~/utils/wait-for';
 
 /** Options of a standard or an infinite query. */
-export type BackgroundFillQuery = { queryKey: readonly unknown[]; getNextPageParam?: unknown };
+export interface BackgroundFillQuery {
+  queryKey: readonly unknown[];
+  getNextPageParam?: unknown;
+}
 
 /** Input for building the set of queries to fill for a target entity. */
 export interface BackgroundFillParams {

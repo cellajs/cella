@@ -88,7 +88,10 @@ export type CdcHealthReport = z.infer<typeof cdcHealthReportSchema>;
 const cdcAwayAfterMs = 60_000;
 
 /** `health` is null when the report's shape could not be read. */
-type ReceivedHealthReport = { health: CdcHealthReport | null; receivedAt: Date };
+interface ReceivedHealthReport {
+  health: CdcHealthReport | null;
+  receivedAt: Date;
+}
 
 /** The API's end of the CDC socket, holding one live connection. */
 class CdcSocket {

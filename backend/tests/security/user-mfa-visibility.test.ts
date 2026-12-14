@@ -25,8 +25,13 @@ overrideConfig(appConfig.has, { userProfiles: true });
 
 assumeMembersReadPeople();
 
-type Session = { sessionCookie: string };
-type UserRow = { id: string; mfaRequired?: boolean };
+interface Session {
+  sessionCookie: string;
+}
+interface UserRow {
+  id: string;
+  mfaRequired?: boolean;
+}
 
 /** The MFA setting shows only to the user, a system admin reading the user, or an admin of the user's organization, on `include=mfa`. */
 describe('The MFA setting of other users', async () => {

@@ -12,7 +12,11 @@ import type { CalculatedColumn, RowsChangeData } from '../types';
 /** `pending` while an edit saves, `saved` for `savedShowMs` after the save succeeds. */
 type EditStatus = 'pending' | 'saved';
 
-type Edit<R> = { row: R; columnKey: string; status: EditStatus };
+interface Edit<R> {
+  row: R;
+  columnKey: string;
+  status: EditStatus;
+}
 
 const savedShowMs = 1200;
 

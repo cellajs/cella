@@ -19,7 +19,9 @@ export type ChartConfig = {
   );
 };
 
-type ChartContextProps = { config: ChartConfig };
+interface ChartContextProps {
+  config: ChartConfig;
+}
 
 type CustomTooltipProps = Omit<TooltipContentProps<ValueType, NameType>, 'active'> & {
   active?: boolean;
@@ -41,13 +43,13 @@ type CustomTooltipProps = Omit<TooltipContentProps<ValueType, NameType>, 'active
   color?: string;
 };
 
-type ChartLegendContentProps = {
+interface ChartLegendContentProps {
   className?: string;
   hideIcon?: boolean;
   verticalAlign?: LegendProps['verticalAlign'];
   payload?: LegendPayload[];
   nameKey?: string;
-};
+}
 
 const ChartContext = React.createContext<ChartContextProps | null>(null);
 

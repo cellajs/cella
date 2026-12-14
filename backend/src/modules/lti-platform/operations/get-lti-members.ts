@@ -13,7 +13,9 @@ import type { listLtiMembersQuerySchema, ltiMembershipContainerSchema, ltiMember
 import { accessFrom } from '#/permissions/access';
 import { requirePeopleRead } from '#/permissions/visible-people';
 
-type LtiToolContext = { var: OrgContext['var'] & Pick<Env['Variables'], 'ltiInstallation'> };
+interface LtiToolContext {
+  var: OrgContext['var'] & Pick<Env['Variables'], 'ltiInstallation'>;
+}
 
 type LtiMember = z.infer<typeof ltiMembershipContainerSchema>['members'][number];
 

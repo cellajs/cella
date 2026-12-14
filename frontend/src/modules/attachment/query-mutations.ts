@@ -20,7 +20,10 @@ const placementKeys: readonly string[] = hierarchy
 // Placement keys keep the row's own nullability: a strict ancestor stays `string`, so an optimistic row validates.
 export type CreateAttachmentInput = (Omit<CreateAttachmentItem, 'stx' | PlacementKey> & Partial<Pick<Attachment, PlacementKey>>)[];
 type UpdateAttachmentFields = UpdateAttachmentData['body']['ops'];
-export type UpdateAttachmentVars = { id: string; ops: UpdateAttachmentFields };
+export interface UpdateAttachmentVars {
+  id: string;
+  ops: UpdateAttachmentFields;
+}
 
 export type CreateAttachmentVars = CreateVariables<CreateAttachmentInput[number]>;
 type UpdateAttachmentFullVars = UpdateVariables<UpdateAttachmentFields>;

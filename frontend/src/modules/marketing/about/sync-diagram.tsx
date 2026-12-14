@@ -126,10 +126,16 @@ const vmWorkers = [
   { key: 'cdc', label: 'CDC' },
 ] as const;
 
-type Fold = { nodes: NodeKey[]; edges: string[] };
+interface Fold {
+  nodes: NodeKey[];
+  edges: string[];
+}
 const noFold: Fold = { nodes: [], edges: [] };
 
-type EdgeTiming = { delay: number; duration: number };
+interface EdgeTiming {
+  delay: number;
+  duration: number;
+}
 
 // A line no mode times draws from the start, over the fade time.
 const fallbackTiming: EdgeTiming = { delay: 0, duration: animTimeline.fade };
@@ -196,9 +202,22 @@ const nudgeRuns = 5;
 // Extra room (px) kept between a line end and the icon box edge.
 const edgePadding = 8;
 
-type Point = { x: number; y: number };
-type Line = { x1: number; y1: number; x2: number; y2: number };
-type Geometry = { width: number; height: number; centers: Record<string, Point>; halves: Record<string, { w: number; h: number }> };
+interface Point {
+  x: number;
+  y: number;
+}
+interface Line {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+interface Geometry {
+  width: number;
+  height: number;
+  centers: Record<string, Point>;
+  halves: Record<string, { w: number; h: number }>;
+}
 
 /** The unit vector along `(dx, dy)`; `(0, 0)` for a zero-length one. */
 const unitVector = (dx: number, dy: number) => {

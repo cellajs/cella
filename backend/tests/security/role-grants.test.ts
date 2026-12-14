@@ -29,7 +29,11 @@ import { clearSecurityTestData, createFactorOrgUser, orgMembershipOf } from './h
 
 assumeMembersReadPeople();
 
-type User = { id: string; email: string; sessionCookie: string };
+interface User {
+  id: string;
+  email: string;
+  sessionCookie: string;
+}
 
 interface Fixture {
   org: { id: string; tenantId: string };

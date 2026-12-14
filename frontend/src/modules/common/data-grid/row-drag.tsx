@@ -9,6 +9,7 @@ import type { CellRendererProps, RenderRowProps } from './types';
 import { cn } from './utils/grid-utils';
 
 const rowDragType = 'rdg-row';
+// biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which pragmatic-drag-and-drop's data records ask for
 type RowDragData = { type: typeof rowDragType; rowIdx: number };
 type DropZone = 'top' | 'bottom' | 'center';
 

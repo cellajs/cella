@@ -36,12 +36,15 @@ interface PageReadContext<TKey> extends ListReadContext<TKey> {
 type List = ListPage<RowBase>;
 type Read<TContext> = (context: TContext) => List | Promise<List>;
 
-type ListOptions<T extends { queryKey: QueryKey }> = { queryKey: QueryKey; queryFn?: SkipToken | Read<ListReadContext<T['queryKey']>> };
-type PagedListOptions<T extends { queryKey: QueryKey }> = {
+interface ListOptions<T extends { queryKey: QueryKey }> {
+  queryKey: QueryKey;
+  queryFn?: SkipToken | Read<ListReadContext<T['queryKey']>>;
+}
+interface PagedListOptions<T extends { queryKey: QueryKey }> {
   queryKey: QueryKey;
   getNextPageParam: unknown;
   queryFn?: SkipToken | Read<PageReadContext<T['queryKey']>>;
-};
+}
 type AnyListOptions = ListOptions<{ queryKey: QueryKey }> | PagedListOptions<{ queryKey: QueryKey }>;
 
 /** Query-core cancels a read that took the query's own signal once its last observer leaves, discarding the read. */

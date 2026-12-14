@@ -2,7 +2,9 @@
 
 import { type Client, createClient, createConfig } from 'sdk/client';
 
-type AppLike = { fetch: (req: Request) => Response | Promise<Response> };
+interface AppLike {
+  fetch: (req: Request) => Response | Promise<Response>;
+}
 
 /** SDK call result under throwOnError: false and responseStyle: 'fields'. */
 export type TestResult<TData = unknown, TError = unknown> =

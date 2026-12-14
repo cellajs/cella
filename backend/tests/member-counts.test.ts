@@ -15,8 +15,14 @@ import { seedEntityHierarchy } from './hierarchy-helpers';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './security/helpers';
 import { createAppClient } from './test-client';
 
-type Counts = { products: Record<string, number>; activity: Record<string, number | null> };
-type MemberItem = { id: string; counts?: Counts };
+interface Counts {
+  products: Record<string, number>;
+  activity: Record<string, number | null>;
+}
+interface MemberItem {
+  id: string;
+  counts?: Counts;
+}
 
 /** Under the runtime role (`pnpm test:core:runtime`) a count read without the request's tenant sees no rows. */
 describe('member counts (include=counts)', async () => {

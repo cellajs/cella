@@ -88,8 +88,19 @@ const signingKey = async (kid: string) => {
 
 type SigningKey = Awaited<ReturnType<typeof signingKey>>;
 
-type Member = { user_id: string; roles: string[]; status: string; name?: string; email?: string; picture?: string };
-type Container = { id: string; context: { id: string; label: string; title: string }; members: Member[] };
+interface Member {
+  user_id: string;
+  roles: string[];
+  status: string;
+  name?: string;
+  email?: string;
+  picture?: string;
+}
+interface Container {
+  id: string;
+  context: { id: string; label: string; title: string };
+  members: Member[];
+}
 
 /** The target of a `Link` header's `rel="next"`, as the template's platform writes it. */
 const nextOf = (response: Response) => /<([^>]*)>; rel="next"/.exec(response.headers.get('Link') ?? '')?.[1];

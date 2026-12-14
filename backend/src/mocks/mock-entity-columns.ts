@@ -11,14 +11,14 @@ import { slugFromName } from '#/utils/slug';
 
 type TenantEntityType = Exclude<EntityType, 'user'>;
 
-type MockTenantEntityColumns<T extends TenantEntityType> = {
+interface MockTenantEntityColumns<T extends TenantEntityType> {
   createdAt: string;
   id: string;
   entityType: T;
   tenantId: string;
   name: string;
   updatedAt: string | null;
-};
+}
 
 type MockTenantEntityColumnOptions = Partial<Omit<MockTenantEntityColumns<TenantEntityType>, 'entityType'>>;
 

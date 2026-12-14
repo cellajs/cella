@@ -68,7 +68,11 @@ const confluence = (rows: string) =>
   `<meta charset='utf-8'><div class="pm-table-container"><div class="pm-table-wrapper"><table data-number-column="false" data-layout="default"><colgroup><col style="width: 253px;"><col style="width: 253px;"><col style="width: 253px;"></colgroup><tbody>${rows}</tbody></table></div></div>`;
 const tableText = (rows: string[][]) => rows.map((cells) => cells.join('\t')).join('\n');
 
-type Shape = { text: string; html?: string; markdown?: boolean };
+interface Shape {
+  text: string;
+  html?: string;
+  markdown?: boolean;
+}
 
 const mailchimp = (picture: string) =>
   `<table border="0" cellpadding="0" cellspacing="0" width="100%" id="bodyTable"><tr><td align="center" valign="top" id="bodyCell"><table border="0" cellpadding="0" cellspacing="0" width="100%" class="mcnTextBlock"><tbody class="mcnTextBlockOuter"><tr><td valign="top" class="mcnTextBlockInner"><table align="left" border="0" cellpadding="0" cellspacing="0" width="100%" class="mcnTextContentContainer"><tbody><tr><td valign="top" class="mcnTextContent"><h1>Hello</h1><p>First paragraph with a <a href="https://example.test/x">link</a>.</p></td></tr></tbody></table></td></tr></tbody></table>${picture && `<table border="0" cellpadding="0" cellspacing="0" width="100%" class="mcnImageBlock"><tbody><tr><td class="mcnImageContent">${picture}</td></tr></tbody></table>`}</td></tr></table>`;

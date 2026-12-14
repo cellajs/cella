@@ -20,8 +20,13 @@ import { clearSecurityTestData, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-type Organization = { id: string; tenantId: string };
-type Inviter = { sessionCookie: string };
+interface Organization {
+  id: string;
+  tenantId: string;
+}
+interface Inviter {
+  sessionCookie: string;
+}
 
 /** A tenant emails one address at most once a day, and all its admins together at most its daily cap. */
 describe('Invitation email caps', async () => {

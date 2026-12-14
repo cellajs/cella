@@ -9,7 +9,10 @@ import { cacheRemove, removeDetailQueriesOnceUnobserved } from '~/query/lists/ca
 import { createEntityKeys } from '~/query/lists/create-query-keys';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
-type ChannelRow = { id: string; entityType: ChannelEntityType };
+interface ChannelRow {
+  id: string;
+  entityType: ChannelEntityType;
+}
 
 // An answer without `refusedIds` refused none
 const refusedCountOf = (answer: unknown) =>

@@ -13,7 +13,10 @@ import {
 
 type GroupStoryArgs = AvatarGroupProps & { peopleCount: number };
 
-type Person = { src?: string; initials: string };
+interface Person {
+  src?: string;
+  initials: string;
+}
 function makePeople(n: number): Person[] {
   return Array.from({ length: n }, (_, i) => ({
     src: [

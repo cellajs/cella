@@ -24,7 +24,10 @@ interface ListedContext {
 }
 
 /** A person the context gave memberships; `subject` is their platform's `sub`. */
-type Person = { userId: string; subject: string };
+interface Person {
+  userId: string;
+  subject: string;
+}
 
 const organizationRoles: readonly string[] = hierarchy.getRoles('organization');
 

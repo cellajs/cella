@@ -21,7 +21,11 @@ export type WideRole = 'admin' | 'member' | 'guest';
 export const wideRoles = createRoleRegistry(['admin', 'member', 'guest'] as const);
 
 /** Elevated roles per channel (subtree-wide product grants); `wideHierarchy` declares none. */
-export type WideElevated = { organization?: readonly ('admin' | 'member')[]; workspace?: readonly WideRole[]; project?: readonly WideRole[] };
+export interface WideElevated {
+  organization?: readonly ('admin' | 'member')[];
+  workspace?: readonly WideRole[];
+  project?: readonly WideRole[];
+}
 
 /** Sibling channels, deep products and guest roles; a membership below the organization brings along a `member` one. */
 export const makeWideHierarchy = (elevated: WideElevated = {}) =>

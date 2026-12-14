@@ -55,7 +55,12 @@ onMutation('organization.deleted', async (_ctx, { before = [] }) => {
   deletedOrganizationIds.push(...before.map(({ id }) => id));
 });
 
-type TenantAnswer = { id: string; kind: string; expiresAt: string | null; organization: { id: string; slug: string } };
+interface TenantAnswer {
+  id: string;
+  kind: string;
+  expiresAt: string | null;
+  organization: { id: string; slug: string };
+}
 
 const idsOf = ({ data }: { data: unknown }) => (data as { results: { id: string }[] }).results.map(({ id }) => id);
 

@@ -11,6 +11,7 @@ export type UploadTokenQuery = GetUploadTokenData['query'];
 type UppyBody = Record<string, unknown>;
 
 /** `attachmentId` is the id of the row the file becomes; `offlineUploaded` is true without cloud upload. */
+// biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which Uppy's Meta asks for
 type UppyMeta = { offlineUploaded: boolean; attachmentId?: string };
 
 type TemplateStepKeys<T extends UploadTemplateId> = (typeof uploadTemplates)[T]['use'][number];
@@ -20,7 +21,10 @@ export type CustomUppyFile = UppyFile<UppyMeta, UppyBody>;
 export type CustomUppyOptions = UppyOptions<UppyMeta, UppyBody>;
 
 /** The files one upload takes; `createUppy` adds the size limits of `appConfig.uploads`. */
-export type UploadRestrictions = { allowedFileTypes: string[]; maxNumberOfFiles: number };
+export interface UploadRestrictions {
+  allowedFileTypes: string[];
+  maxNumberOfFiles: number;
+}
 
 export type Plugins = ('webcam' | 'image-editor' | 'audio' | 'screen-capture' | 'url')[];
 

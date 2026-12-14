@@ -16,7 +16,11 @@ import { clearSecurityTestData } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-type Page = { results: { id: string }[]; nextPageToken?: string; totalSize: number };
+interface Page {
+  results: { id: string }[];
+  nextPageToken?: string;
+  totalSize: number;
+}
 
 /**
  * An altered or forged page token, or one sent to another list or with other params, gets a 400 (AEP-158).

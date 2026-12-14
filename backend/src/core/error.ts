@@ -41,7 +41,7 @@ export const resourceErrorTexts = (type: ErrorKey, entityType?: string) => {
   return { title: i18n.t(key, options), text: i18n.t(`${key}.text`, options) || null };
 };
 
-type AppErrorOpts = {
+interface AppErrorOpts {
   entityType?: ErrorSchemaType['entityType'];
   meta?: ErrorMeta;
   originalError?: Error;
@@ -49,7 +49,7 @@ type AppErrorOpts = {
   willRedirect?: boolean;
   /** The body's `detail`, in place of the type's text; on a 5xx it reaches a client only in development and test. */
   message?: ErrorSchemaType['detail'];
-};
+}
 
 /** A structured API error; `name` is the type's title and `message` the detail. */
 export class AppError extends Error {

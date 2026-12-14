@@ -13,7 +13,7 @@ import { log } from '#/utils/logger';
 
 type GeoipKind = 'country' | 'asn';
 
-type GeoipDatabase<T extends MmdbResponse> = {
+interface GeoipDatabase<T extends MmdbResponse> {
   kind: GeoipKind;
   /** Local MMDB path; `${path}.etag` remembers the object version last downloaded. */
   path: string;
@@ -21,7 +21,7 @@ type GeoipDatabase<T extends MmdbResponse> = {
   object: string;
   reader: Reader<T> | null;
   warned: boolean;
-};
+}
 
 const refreshIntervalMs = 24 * 60 * 60 * 1000;
 

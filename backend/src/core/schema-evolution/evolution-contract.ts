@@ -31,7 +31,10 @@ const validateNoShareColumns = (entityType: ProductEntityType, body: string, fie
 };
 
 /** A host body key holding embedded ids: the id array `hostColumn`, or `<hostColumn>Id` for a single reference. */
-type EmbeddedIdKey = { key: string; embeddedProductType: ProductEntityType };
+interface EmbeddedIdKey {
+  key: string;
+  embeddedProductType: ProductEntityType;
+}
 
 const embeddedIdKeys = (entityType: ProductEntityType): EmbeddedIdKey[] =>
   appConfig.productEmbeddings

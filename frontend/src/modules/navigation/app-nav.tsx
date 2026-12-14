@@ -19,7 +19,11 @@ import type { NavItem, NavItemId } from '~/modules/navigation/types';
 
 const { navBar } = appConfig.navigation;
 
-type FloatingNavConfig = { left: NavItemId[]; right: NavItemId[]; ownerPathname?: string };
+interface FloatingNavConfig {
+  left: NavItemId[];
+  right: NavItemId[];
+  ownerPathname?: string;
+}
 
 /** `ownerPathname` resets the floating nav when the page changes. */
 const serializeFloatingNavConfig = (matches: { pathname: string; staticData: StaticDataRouteOption }[]) => {

@@ -28,9 +28,9 @@ import { log } from '#/utils/logger';
 import { pick } from '#/utils/pick';
 
 /** The request fields an invitation answer reads; a sign-in builds it before the user has a session. */
-export type InvitationAnswerContext = {
+export interface InvitationAnswerContext {
   var: Pick<UserContext['var'], 'db' | 'user' | 'memberships'> & Partial<Pick<UserContext['var'], 'session'>>;
-};
+}
 
 /** Reads the invitation an answer is for; `forUpdate` locks it until the enclosing transaction ends. */
 type InvitationLookup = (ctx: DbContext, forUpdate: boolean) => Promise<InvitationModel | undefined>;

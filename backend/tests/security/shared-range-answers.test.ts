@@ -18,7 +18,13 @@ import { clearSecurityTestData, createOrgUser, createTestTenant } from './helper
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-type SchemaNode = { $ref?: string; anyOf?: SchemaNode[]; items?: SchemaNode; properties?: Record<string, SchemaNode>; enum?: unknown[] };
+interface SchemaNode {
+  $ref?: string;
+  anyOf?: SchemaNode[];
+  items?: SchemaNode;
+  properties?: Record<string, SchemaNode>;
+  enum?: unknown[];
+}
 
 /** Two readers of one read class get byte-equal answers to a range read from each `sharedRangeAnswers` route. */
 describe('Shared range answers', async () => {

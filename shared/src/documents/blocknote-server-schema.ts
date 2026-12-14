@@ -26,7 +26,9 @@ type RenderedDom = ReturnType<MentionImplementation['render']>['dom'] & {
   textContent: string | null;
 };
 
-type ServerDocument = { createElement: (tag: string) => RenderedDom };
+interface ServerDocument {
+  createElement: (tag: string) => RenderedDom;
+}
 
 /** `createBlockSpec` requires a render; renders run only on a conversion to HTML, never between blocks and a Y.Doc. */
 const serverDocument = (): ServerDocument => {

@@ -2,7 +2,13 @@
 
 import { useEffect, useEffectEvent } from 'react';
 
-type KeyboardModifiers = { alt: boolean; ctrl: boolean; meta: boolean; mod: boolean; shift: boolean };
+interface KeyboardModifiers {
+  alt: boolean;
+  ctrl: boolean;
+  meta: boolean;
+  mod: boolean;
+  shift: boolean;
+}
 
 type Hotkey = KeyboardModifiers & { key?: string };
 

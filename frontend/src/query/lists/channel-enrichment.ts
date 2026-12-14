@@ -8,7 +8,11 @@ import { isPagedList } from '~/query/lists/list-data';
 import { queryClient } from '~/query/query-client';
 
 /** A cached row of a channel below the organization. */
-type EnrichableChannel = { id: string; organizationId: string; organizationSlug?: string };
+interface EnrichableChannel {
+  id: string;
+  organizationId: string;
+  organizationSlug?: string;
+}
 
 interface EnrichableListData {
   pages: { results: EnrichableChannel[] }[];

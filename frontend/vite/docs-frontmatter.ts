@@ -31,12 +31,25 @@ const FENCED_CODE_BLOCK = /^(```|~~~).*?^\1.*?$/gms;
 const RELATIVE_MD_IMPORT = /^import\s[^\n]*?from\s+['"](\.[^'"]+\.md)['"]/gm;
 
 /** A content heading; `id` is the DOM id with its `spy-` prefix, which the page module strips for the hash. */
-export type DocHeading = { id: string; text: string; depth: number };
-export type DocPageEntry = { frontmatter: unknown; headings: DocHeading[] };
+export interface DocHeading {
+  id: string;
+  text: string;
+  depth: number;
+}
+export interface DocPageEntry {
+  frontmatter: unknown;
+  headings: DocHeading[];
+}
 /** A plaintext body paragraph anchored to its nearest heading (null = intro before the first). */
-export type DocSection = { headingId: string | null; text: string };
+export interface DocSection {
+  headingId: string | null;
+  text: string;
+}
 /** Markdown characters and whitespace-separated words of a page body and the documents it imports. */
-export type DocSize = { chars: number; words: number };
+export interface DocSize {
+  chars: number;
+  words: number;
+}
 
 /** Maps each repo document a wrapper page imports, by repo-relative path, to that page's `/docs/page` route. */
 export function repoDocRouteMap(contentDir: string, repoRoot: string): Record<string, string> {

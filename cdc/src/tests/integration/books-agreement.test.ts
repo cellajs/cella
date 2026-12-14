@@ -139,7 +139,12 @@ const ddl = [
 ];
 
 /** A change as the stream delivers it. */
-type Change = { table: string; tag: 'insert' | 'update' | 'delete'; old?: Row; new?: Row };
+interface Change {
+  table: string;
+  tag: 'insert' | 'update' | 'delete';
+  old?: Row;
+  new?: Row;
+}
 
 /** Rolls the transaction back once the case is through. */
 class Done extends Error {}

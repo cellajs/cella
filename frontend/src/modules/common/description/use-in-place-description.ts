@@ -13,13 +13,19 @@ const maxWarmEditors = 2;
 /** The hook's own warm reason: a checklist toggle waiting for its editor. */
 const toggleReason = 'toggle';
 
-type Point = { x: number; y: number };
+interface Point {
+  x: number;
+  y: number;
+}
 
 /** Where the cursor goes once the editor is live: a click point, or the end of the summary. */
 type Cursor = Point | 'end';
 
 /** The editor's content at a hand-off or toggle, with the description it replaced. */
-type Handoff = { content: string; base: string | null };
+interface Handoff {
+  content: string;
+  base: string | null;
+}
 
 /** Descriptions warm outside editing in this tab, least recently warmed first; each value cools its description. */
 const warmDescriptions = new Map<object, () => void>();

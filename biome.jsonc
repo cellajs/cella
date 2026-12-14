@@ -115,10 +115,8 @@
         "noNamespace": "error",
         "useConsistentArrayType": "error",
         "useReadonlyClassProperties": "error",
-        "useConsistentMethodSignatures": "error"
-      },
-      "suspicious": {
-        "noEvolvingTypes": "error"
+        "useConsistentMethodSignatures": "error",
+        "useConsistentTypeDefinitions": "error"
       },
       "nursery": {
         "noRedundantTypeConstituents": "error",

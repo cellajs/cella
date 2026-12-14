@@ -85,7 +85,12 @@ const htmlTable =
   '<meta charset="utf-8"><style>td{color:red}</style><table><thead><tr><th>Name</th><th>Owner</th></tr></thead><tbody><tr><td>Row 1</td><td>Ana<br>Mei</td></tr></tbody></table>';
 const jetbrains = `<html><body><pre style="font-family:'JetBrains Mono'"><span style="color:#cf8e6d;">export const </span>limit = 40;\n<span>export const</span> max: number = 2;</pre></body></html>`;
 
-type Expected = { type: PastedContent['type']; language?: string; text?: string; rows?: string[][] };
+interface Expected {
+  type: PastedContent['type'];
+  language?: string;
+  text?: string;
+  rows?: string[][];
+}
 
 // biome-ignore format: one case a line reads as a table
 const cases: [string, ReturnType<typeof clipboard>, Expected][] = [

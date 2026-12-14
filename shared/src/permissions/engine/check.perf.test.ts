@@ -9,7 +9,7 @@ import type { RowToCheck } from './types.ts';
 /** The default organization role: apps with other role names run this file unchanged. */
 const memberRole = hierarchy.getDefaultRole('organization');
 
-type TestMembership = {
+interface TestMembership {
   id: string;
   tenantId: string;
   channelType: ChannelEntityType;
@@ -22,7 +22,7 @@ type TestMembership = {
   organizationId: string;
   workspaceId: string | null;
   projectId: string | null;
-};
+}
 
 const policies = configurePolicyMatrix(appConfig.entityTypes, ({ entityType, channels }) => {
   switch (entityType) {

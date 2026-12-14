@@ -35,7 +35,13 @@ const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor'
 const { settledDocument } = await import('~/modules/common/blocknote/custom-file-panel/file-insertion');
 const { changeWithinLimit, measureDocument, replaceBlock } = await import('~/modules/common/blocknote/document-guard-extension');
 
-type Block = { id?: string; type: string; props?: Record<string, unknown>; content?: unknown; children?: Block[] };
+interface Block {
+  id?: string;
+  type: string;
+  props?: Record<string, unknown>;
+  content?: unknown;
+  children?: Block[];
+}
 type Editor = CustomBlockNoteEditor;
 
 const limit = maxDocumentRequestBytes;

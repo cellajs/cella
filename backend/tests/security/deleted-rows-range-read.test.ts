@@ -16,7 +16,13 @@ import { clearSecurityTestData, createOrgUser, createTestTenant } from './helper
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-type SchemaNode = { $ref?: string; anyOf?: SchemaNode[]; items?: SchemaNode; properties?: Record<string, SchemaNode>; enum?: unknown[] };
+interface SchemaNode {
+  $ref?: string;
+  anyOf?: SchemaNode[];
+  items?: SchemaNode;
+  properties?: Record<string, SchemaNode>;
+  enum?: unknown[];
+}
 type Row = Record<string, unknown>;
 
 /** Keys a tombstone may carry: the fields that place a deleted row, never its content. */

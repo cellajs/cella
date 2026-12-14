@@ -8,7 +8,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Env } from '#/core/context';
 import { collectingExporter, defaultHeaders, type ExportedSpan } from './fixtures';
 
-type Answer = { status: number; header: string | null; body: Record<string, unknown> };
+interface Answer {
+  status: number;
+  header: string | null;
+  body: Record<string, unknown>;
+}
 
 /** A user quotes one id for a failed request: the server makes it, and the header, error body and span carry it. */
 describe('request id', () => {

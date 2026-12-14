@@ -24,7 +24,10 @@ export const { guardedFetch: realGuardedFetch } = await vi.importActual<typeof i
 
 type ServiceAccountBody = NonNullable<CreateServiceAccountData['body']>;
 export type KeyScopes = NonNullable<ServiceAccountBody['apiKey']>['scopes'];
-type OrgPath = { id: string; tenantId: string };
+interface OrgPath {
+  id: string;
+  tenantId: string;
+}
 
 /** A machine caller's headers: a bearer API key or access token, without Origin or cookie. */
 export const bearerHeaders = (token: string) => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${token}` });
@@ -202,7 +205,10 @@ export interface AuthorizationInput {
   pkce?: boolean;
 }
 
-type TokenResponse = { status: number; body: Record<string, unknown> };
+interface TokenResponse {
+  status: number;
+  body: Record<string, unknown>;
+}
 
 /** Sends a PKCE authorization request; the first redirect goes to the client (`code`) or to an interaction (`uid`). */
 export async function startAuthorization(issuer: string, input: AuthorizationInput) {

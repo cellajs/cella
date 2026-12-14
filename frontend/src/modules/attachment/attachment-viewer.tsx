@@ -20,7 +20,7 @@ import { Carousel, type CarouselApi, CarouselContent, CarouselItem, CarouselNext
 import { DialogTitle } from '~/modules/ui/dialog';
 import { HelpCollapse } from '~/modules/ui/help-toggle';
 
-export type CarouselItemData = {
+export interface CarouselItemData {
   id: string;
   url: string;
   name?: string;
@@ -36,7 +36,7 @@ export type CarouselItemData = {
   pendingUpload?: PendingUpload;
   /** The file as uploaded, which Download saves; without it, Download saves `url`. */
   original?: { url: string; attachmentId?: string; context: RefContext };
-};
+}
 
 interface AttachmentViewerProps {
   items: CarouselItemData[];

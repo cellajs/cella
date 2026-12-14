@@ -22,7 +22,10 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 assumeMembersReadPeople();
 
-type UserRow = { id: string; role?: string | null };
+interface UserRow {
+  id: string;
+  role?: string | null;
+}
 
 /** Only a system admin sees who holds a system role: a role field, filter or sort would list the system admins. */
 describe('System roles in the user list', async () => {

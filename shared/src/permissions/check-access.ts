@@ -23,7 +23,10 @@ import type { Binding, EngineAccess, RowToCheck } from './engine/types.ts';
  * `actorId` is a user or service account id; `scopes` is the API key's or access token's mask, null for a session.
  * `scopes` is required: a hand-built actor must state its mask and never fails open by omission.
  */
-type ActorFields = { actorId: string; scopes: readonly AccessScope[] | null };
+interface ActorFields {
+  actorId: string;
+  scopes: readonly AccessScope[] | null;
+}
 
 /** Bindings travel with their actor: no call site can pair one user's bindings with another user's actor. */
 export type Access<T extends Binding = Binding> = (ActorFields & { bindings: T[] }) | { visitor: true; shareCode?: string };

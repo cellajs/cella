@@ -6,7 +6,9 @@ import { queryClient } from '~/query/query-client';
 import { queuedUpdateOf, rowIdsOf } from '~/query/writes/mutation-variables';
 
 /** Avoids depending on the generic `Mutation` type. */
-type MutationLike = { state: { status: string; isPaused: boolean; failureCount: number; submittedAt: number } };
+interface MutationLike {
+  state: { status: string; isPaused: boolean; failureCount: number; submittedAt: number };
+}
 
 /** Paused until reconnect; a queued mutation whose attempt failed may already have committed. */
 export const isQueued = (mutation: MutationLike): boolean => mutation.state.status === 'pending' && mutation.state.isPaused;

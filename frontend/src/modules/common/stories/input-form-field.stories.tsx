@@ -4,9 +4,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { FormProvider, useForm } from 'react-hook-form';
 import { InputFormField } from '~/modules/common/form-fields/input';
 
-type StoryFormValues = { title: string };
+interface StoryFormValues {
+  title: string;
+}
 
-type InputStoryProps = {
+interface InputStoryProps {
   label: string;
   description?: string;
   placeholder?: string;
@@ -14,7 +16,7 @@ type InputStoryProps = {
   type?: 'text' | 'email' | 'textarea';
   disabled?: boolean;
   defaultValue?: string;
-};
+}
 
 function InputFormFieldStory({ label, description, placeholder, required, type, disabled, defaultValue = '' }: InputStoryProps) {
   const form = useForm<StoryFormValues>({ defaultValues: { title: defaultValue } });

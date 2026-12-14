@@ -9,7 +9,10 @@ import type { ServedUser } from '#/modules/user/helpers/select';
 import type { InsertUserModel, UserModel } from '#/modules/user/user-db';
 import { mockUserBase } from '#/schemas/entity-base-mocks';
 
-type MockUserOptions = { email?: string; enforceUnique?: boolean };
+interface MockUserOptions {
+  email?: string;
+  enforceUnique?: boolean;
+}
 
 const userSlug = mockUniqueEnforcer();
 const userEmail = mockUniqueEnforcer();

@@ -7,7 +7,7 @@ import { sheetLayerOf } from '~/modules/common/sheeter/sheet-layer';
 
 export type { TriggerRef } from '~/modules/common/overlay-store-helpers';
 
-export type DialogData = {
+export interface DialogData {
   id: number | string;
   triggerRef: TriggerRef;
   description?: ReactNode;
@@ -31,7 +31,7 @@ export type DialogData = {
   onClose?: (isCleanup?: boolean) => void;
   /** Asked on a user's dismissal; true keeps the dialog open. */
   keepOpen?: () => boolean;
-};
+}
 
 export type InternalDialog = DialogData & { open?: boolean; content: ReactNode; containerElement?: HTMLDivElement; layer: HTMLElement | null };
 

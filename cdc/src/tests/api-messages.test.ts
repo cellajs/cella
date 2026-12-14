@@ -44,8 +44,17 @@ describe('generateActivityId', () => {
 });
 
 describe('sendProductMessagesToApi', () => {
-  type SentRow = { activityId: string; actorId: string | null; seq?: number; rowData: Record<string, unknown>; movedFrom?: Record<string, unknown> };
-  type Sent = { activity: Record<string, unknown>; rows: SentRow[] };
+  interface SentRow {
+    activityId: string;
+    actorId: string | null;
+    seq?: number;
+    rowData: Record<string, unknown>;
+    movedFrom?: Record<string, unknown>;
+  }
+  interface Sent {
+    activity: Record<string, unknown>;
+    rows: SentRow[];
+  }
 
   const trace = { traceId: 'test', spanId: 'test' } as never;
   const sent = () => vi.mocked(wsClient.send).mock.calls.map((call) => call[0] as Sent);

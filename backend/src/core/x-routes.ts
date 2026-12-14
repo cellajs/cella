@@ -327,7 +327,10 @@ export const createXRoute = <P extends string, R extends Omit<RouteOptions, 'pat
   return createRoute({ security, ...cleanConfig, responses, middleware, ...specificationExtensions });
 };
 
-type JsonResponse<S extends z.ZodType> = { description: string; content: { 'application/json': { schema: S; example?: z.output<S> } } };
+interface JsonResponse<S extends z.ZodType> {
+  description: string;
+  content: { 'application/json': { schema: S; example?: z.output<S> } };
+}
 
 /**
  * A JSON response; pass `example` only when the schema's own example does not fit, or an inline schema has none.
@@ -341,7 +344,10 @@ export const json = <S extends z.ZodType>(description: string, schema: S, exampl
 /** Shared error responses for the statuses a handler throws; `createXRoute` documents the chain's statuses itself. */
 export const errors = <C extends ErrorCode>(...codes: C[]): Pick<typeof sharedErrorResponses, C> => pickShared(codes);
 
-type JsonBody<S extends z.ZodType> = { required: true; content: { 'application/json': { schema: S; example?: unknown } } };
+interface JsonBody<S extends z.ZodType> {
+  required: true;
+  content: { 'application/json': { schema: S; example?: unknown } };
+}
 
 /** A required JSON request body; an `example` that does not parse with `schema` throws when the module loads. */
 export const jsonBody = <S extends z.ZodType>(schema: S, example?: z.input<S>): JsonBody<S> => {

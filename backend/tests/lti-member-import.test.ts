@@ -90,7 +90,14 @@ assumeMembersReadPeople();
 // The import reads people through the platform side's installed tool, at the least privileged role its tab gives.
 assumeMembersReadPeople(hierarchy.getLeastPrivilegedRole('organization'));
 
-type Member = { user_id: string; roles: string[]; status?: string; name?: string; given_name?: string; family_name?: string };
+interface Member {
+  user_id: string;
+  roles: string[];
+  status?: string;
+  name?: string;
+  given_name?: string;
+  family_name?: string;
+}
 /** A fake platform's page of members, or a `Response` it sends as is. */
 type Page = { members: Member[]; next?: string } | Response;
 

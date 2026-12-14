@@ -30,7 +30,11 @@ import { clearSecurityTestData, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-type User = { id: string; email: string; sessionCookie: string };
+interface User {
+  id: string;
+  email: string;
+  sessionCookie: string;
+}
 
 interface Fixture {
   org: { id: string; tenantId: string; name: string };

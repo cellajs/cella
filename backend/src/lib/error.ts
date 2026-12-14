@@ -60,7 +60,11 @@ export const constraintErrorType = (err: unknown): ErrorKey | undefined => {
   return constraint ? pgConstraintMap[constraint]?.type : undefined;
 };
 
-type PgErrorInfo = { code: string; detail?: string; constraint?: string };
+interface PgErrorInfo {
+  code: string;
+  detail?: string;
+  constraint?: string;
+}
 
 const hasPgCode = (value: unknown): value is PgErrorInfo =>
   typeof value === 'object' && value !== null && 'code' in value && typeof value.code === 'string';

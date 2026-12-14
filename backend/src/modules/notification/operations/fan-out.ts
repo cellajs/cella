@@ -27,7 +27,10 @@ import { isPushSendConfigured, sendNotificationPush } from '#/modules/push/push-
 import { findBoundHosts } from '#/permissions/bound-hosts';
 import { log } from '#/utils/logger';
 
-type Candidate = { userId: string; kind: NotificationKind };
+interface Candidate {
+  userId: string;
+  kind: NotificationKind;
+}
 
 interface EventIds {
   organizationId: string;

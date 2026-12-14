@@ -5,7 +5,10 @@ import { appConfig, tenantKindValues } from 'shared';
 import { ApiError } from '~/lib/api';
 
 /** The served mark of a row whose type has a visitor view. */
-export type ShareMarkFields = { shared: boolean; shareEndsAt: string | null };
+export interface ShareMarkFields {
+  shared: boolean;
+  shareEndsAt: string | null;
+}
 
 /** The fields `~share` and `~unshare` write, which their answer brings into a cached row. */
 export const shareMarkKeys = ['shared', 'shareEndsAt'] satisfies (keyof ShareMarkFields)[];

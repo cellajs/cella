@@ -12,9 +12,15 @@ import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-que
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 /** `refusalReasons` maps a reason to the ids of the rows the batch create rejected. */
-type CreateAnswer<TRow> = { results: TRow[]; refusalReasons?: Record<string, string[]> };
+interface CreateAnswer<TRow> {
+  results: TRow[];
+  refusalReasons?: Record<string, string[]>;
+}
 
-type CreatedChannel = { id: string; included?: { membership?: MembershipBase } | null };
+interface CreatedChannel {
+  id: string;
+  included?: { membership?: MembershipBase } | null;
+}
 
 /** @public */
 export function createdChannelOrThrow<TRow>({ results, refusalReasons }: CreateAnswer<TRow>, entityType: ChannelEntityType): TRow {

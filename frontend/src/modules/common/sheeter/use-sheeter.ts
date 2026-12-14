@@ -6,7 +6,7 @@ import { blurAndStashTrigger, removeAndNotify, type TriggerRef, updateById, with
 
 export type { TriggerRef } from '~/modules/common/overlay-store-helpers';
 
-export type SheetData = {
+export interface SheetData {
   id: string;
   triggerRef: TriggerRef;
   side: 'bottom' | 'top' | 'right' | 'left';
@@ -31,11 +31,13 @@ export type SheetData = {
   /** `false` renders the sheet closed for a later `create` to open; an existing id then stays as it is. */
   open?: boolean;
   onClose?: (isCleanup?: boolean) => void;
-};
+}
 
 export type InternalSheet = SheetData & { content: ReactNode };
 
-type CloseOptions = { isCleanup?: boolean };
+interface CloseOptions {
+  isCleanup?: boolean;
+}
 
 /** A closed `keepMounted` sheet stays in the list with `open: false`; other sheets leave the list. */
 function closeAndNotify(set: (state: { sheets: InternalSheet[] }) => void, sheets: InternalSheet[], toClose: InternalSheet[], opts?: CloseOptions) {

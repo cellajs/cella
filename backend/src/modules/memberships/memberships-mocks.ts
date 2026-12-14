@@ -40,14 +40,14 @@ const membershipChannelIdColumns = (
   return columns;
 };
 
-type MockMembershipBaseOptions = {
+interface MockMembershipBaseOptions {
   channelType?: ChannelEntityType;
   channelId?: string;
   channelIds?: ChannelIdOverrides;
   userId?: string;
   tenantId?: string;
   role?: EntityRole;
-};
+}
 
 /** For an organization, skips the role a channel below brings along, unless no other role is left. */
 const randomRole = (channelType: ChannelEntityType) => {

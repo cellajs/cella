@@ -15,7 +15,10 @@ export type ChannelInvitation = ListInvitationsResponse['results'][number];
 
 export type MemberListSnapshot = [QueryKey, ListData<Member> | undefined];
 
-export type MemberUpdateContext = { previousLists: MemberListSnapshot[]; toastMessage: string };
+export interface MemberUpdateContext {
+  previousLists: MemberListSnapshot[];
+  toastMessage: string;
+}
 
 export type MembershipInviteVariables = MutationData<InviteMembersData> & {
   channel: EnrichedChannel;

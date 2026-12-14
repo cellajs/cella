@@ -16,8 +16,17 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 
-type MemberPreview = { id: string; name: string; slug: string; thumbnailUrl: string | null; entityType: 'user' };
-type OrgListItem = { id: string; included: { members?: MemberPreview[] } };
+interface MemberPreview {
+  id: string;
+  name: string;
+  slug: string;
+  thumbnailUrl: string | null;
+  entityType: 'user';
+}
+interface OrgListItem {
+  id: string;
+  included: { members?: MemberPreview[] };
+}
 
 describe('Organization member previews (include=members)', async () => {
   const call = await createAppClient();

@@ -13,7 +13,9 @@ vi.mock('@tanstack/react-query', async (importOriginal) => ({
 const { queryClient } = await import('~/query/query-client');
 const { notificationKeys, useMarkNotificationsReadMutation } = await import('~/modules/notification/query');
 
-type MarkReadOptions = { onMutate: (body: { ids?: string[] }) => Promise<unknown> };
+interface MarkReadOptions {
+  onMutate: (body: { ids?: string[] }) => Promise<unknown>;
+}
 
 /** The mocked useMutation hands back its options, which the hook's return type does not describe. */
 const options = () => useMarkNotificationsReadMutation() as unknown as MarkReadOptions;

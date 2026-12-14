@@ -29,7 +29,12 @@ const startOver = (client: QueryClient, queryKey: QueryKey, error: ApiError) => 
   setTimeout(() => client.resetQueries({ queryKey, exact: true }));
 };
 
-type TokenPageContext = { pageParam: PageParam; signal: AbortSignal; client: QueryClient; queryKey: QueryKey };
+interface TokenPageContext {
+  pageParam: PageParam;
+  signal: AbortSignal;
+  client: QueryClient;
+  queryKey: QueryKey;
+}
 
 /**
  * A token the server cannot open (`invalid_page_token`) starts the list over from its first page, without a toast.

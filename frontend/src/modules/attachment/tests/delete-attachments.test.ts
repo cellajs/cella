@@ -5,7 +5,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { Attachment } from 'sdk';
 import { describe, expect, it, vi } from 'vitest';
 
-type DeleteFormProps = { onDelete: () => void; allowOffline?: boolean; pending: boolean };
+interface DeleteFormProps {
+  onDelete: () => void;
+  allowOffline?: boolean;
+  pending: boolean;
+}
 const { shown, mutation } = vi.hoisted(() => ({
   shown: {} as { form?: DeleteFormProps },
   // A delete queued offline: its promise settles only once the network is back.

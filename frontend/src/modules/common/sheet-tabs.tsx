@@ -5,7 +5,11 @@ import { type ReactNode, Suspense, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
 
-export type SheetTab = { id: string; label: TKey; element: ReactNode };
+export interface SheetTab {
+  id: string;
+  label: TKey;
+  element: ReactNode;
+}
 
 // The underline glides after the pressed tab's content starts to render
 const glideTransition = { type: 'spring', duration: 0.4, bounce: 0, delay: 0.1 } as const;

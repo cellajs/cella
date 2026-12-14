@@ -19,7 +19,10 @@ import { clearSecurityTestData, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-type Created = { results: { id: string; createdBy: { id: string } | null }[]; refusedIds: string[] };
+interface Created {
+  results: { id: string; createdBy: { id: string } | null }[];
+  refusedIds: string[];
+}
 
 /**
  * Row and mutation ids travel in sync payloads, where another member can learn them.

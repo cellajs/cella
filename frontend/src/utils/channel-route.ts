@@ -10,13 +10,13 @@ import { findInCache } from '~/query/lists/find-in-list-cache';
 import { channelRouteConfig, embeddedChannelRouteConfig } from '~/routes-config.app';
 
 /** A static map: the router types `to` from each literal `path`, which a runtime registry would widen to `string`. */
-export type ChannelRouteEntry = {
+export interface ChannelRouteEntry {
   /**
    * The tabbed layout route: its `beforeLoad` picks the tab from the channel's stored arrangement.
    * Its params are `$tenantId`, `$organizationSlug` and, below the organization, the channel's own `$slug`.
    */
   path: string;
-};
+}
 
 /** Scrolls a forward navigation to the page header (`id="pt"`); back and forward keep their cached scroll. */
 export const pageTopHashNav: { hash: string; hashScrollIntoView: ScrollIntoViewOptions } = {
@@ -24,10 +24,18 @@ export const pageTopHashNav: { hash: string; hashScrollIntoView: ScrollIntoViewO
   hashScrollIntoView: { block: 'start', behavior: 'instant' },
 };
 
-export type EntityRoute = { to: LinkComponentProps['to']; params: LinkComponentProps['params']; search: LinkComponentProps['search'] };
+export interface EntityRoute {
+  to: LinkComponentProps['to'];
+  params: LinkComponentProps['params'];
+  search: LinkComponentProps['search'];
+}
 
 /** A channel's route with its params and search still readable; `EntityRoute` is what a `Link` takes. */
-export type ChannelRoute = { to: EntityRoute['to']; params: Record<string, string>; search: Record<string, string> };
+export interface ChannelRoute {
+  to: EntityRoute['to'];
+  params: Record<string, string>;
+  search: Record<string, string>;
+}
 
 export const getChannelRoute = (item: EnrichedChannel): EntityRoute => resolveChannelRoute(item);
 

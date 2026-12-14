@@ -6,7 +6,7 @@ import { type TriggerRef, withDefaults } from '~/modules/common/overlay-store-he
 
 type DropdownKind = 'menu' | 'panel';
 
-export type DropdownData = {
+export interface DropdownData {
   id: string;
   /** Pressing this trigger again closes the dropdown. */
   triggerRef: TriggerRef;
@@ -21,7 +21,7 @@ export type DropdownData = {
   lead?: ReactNode;
   /** Runs once when the dropdown closes, also when another dropdown replaces it. */
   onClose?: () => void;
-};
+}
 
 export type InternalDropdown = DropdownData & {
   key: number;

@@ -66,7 +66,7 @@ export const sentEmails = () =>
     recipients.map((recipient) => ({
       template,
       statics: statics as Record<string, unknown>,
-      recipient: recipient as Record<string, unknown> & { email: string },
+      recipient: recipient as typeof recipient & Record<string, unknown>,
     })),
   );
 

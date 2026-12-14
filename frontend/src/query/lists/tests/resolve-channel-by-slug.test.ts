@@ -8,7 +8,11 @@ vi.mock('@tanstack/react-router', () => ({ redirect: (to: unknown) => ({ redirec
 const { queryClient } = await import('~/query/query-client');
 const { resolveChannelBySlug } = await import('~/query/lists/resolve-channel-by-slug');
 
-type Channel = { id: string; slug: string; included?: { counts?: { membership: { pending: number } } } };
+interface Channel {
+  id: string;
+  slug: string;
+  included?: { counts?: { membership: { pending: number } } };
+}
 
 const detailKey = (id: string) => ['organization', 'detail', id] as const;
 const listRow: Channel = { id: 'org-1', slug: 'acme' };

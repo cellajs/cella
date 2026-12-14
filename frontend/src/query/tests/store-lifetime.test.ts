@@ -14,7 +14,9 @@ const sources = import.meta.glob<string>(['../../**/*.{ts,tsx}', '!../../**/*.te
 });
 const modules = import.meta.glob<Record<string, unknown>>(['../../**/*.{ts,tsx}', '!../../**/*.test.{ts,tsx}', '!../../**/tests/**']);
 
-type PersistedStore = { persist: { getOptions: () => { name?: string } } };
+interface PersistedStore {
+  persist: { getOptions: () => { name?: string } };
+}
 const isPersisted = (value: unknown): value is PersistedStore =>
   (typeof value === 'function' || typeof value === 'object') && !!value && 'persist' in value;
 

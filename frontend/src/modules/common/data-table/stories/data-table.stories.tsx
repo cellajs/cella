@@ -8,7 +8,10 @@ import { reorderColumn } from '~/modules/common/data-table/reorder-column';
 import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
 import { uiStore } from '~/modules/ui/ui-store';
 
-type Row = { id: string; name: string };
+interface Row {
+  id: string;
+  name: string;
+}
 
 const columns: ColumnOrColumnGroup<Row>[] = [{ key: 'name', name: 'Name' }];
 

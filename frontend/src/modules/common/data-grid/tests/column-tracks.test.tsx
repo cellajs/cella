@@ -14,7 +14,9 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
-type Row = { id: string };
+interface Row {
+  id: string;
+}
 
 const cases: { name: string; columns: Column<Row>[]; widths?: [string, number][]; tracks: string }[] = [
   {

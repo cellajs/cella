@@ -19,7 +19,10 @@ import { clearSecurityTestData, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-type PendingList = { results: { id: string; email: string }[]; totalSize: number };
+interface PendingList {
+  results: { id: string; email: string }[];
+  totalSize: number;
+}
 
 /** A declined invitation is answered: nobody can accept it later, and it neither lists nor counts as pending. */
 describe('Rejected invitations', async () => {

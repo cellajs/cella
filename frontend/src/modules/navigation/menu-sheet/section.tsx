@@ -35,7 +35,7 @@ import { useCurrentUser } from '~/modules/user/user-store';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
-export type MenuSectionOptions = {
+export interface MenuSectionOptions {
   label: TKey;
   entityType: ChannelEntityType;
   /** `organizationId` is set when the create flow starts from one organization's menu sheet. */
@@ -47,7 +47,7 @@ export type MenuSectionOptions = {
   collapsible?: false;
   /** A badge rendered as a sibling of the row's avatar; `label` adds to the row's accessible name. */
   rowMark?: (item: UserMenuItem, isCompact: boolean) => { badge: ReactNode; label: TKey } | undefined;
-};
+}
 
 /** Checks grants only for a channel whose parent is the organization, the one parent known here. */
 export const mayCreateIn = (can: ReturnType<typeof useCan>, entityType: ChannelEntityType, organizationId?: string) =>

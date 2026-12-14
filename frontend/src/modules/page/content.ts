@@ -80,7 +80,7 @@ const defaultDocsConfig: DocsConfig = {
 };
 
 /** `id`, `parentId`, `name` and `displayOrder` match the page entity shape the sidebar and tree helpers expect. */
-export type DocPage = {
+export interface DocPage {
   id: string;
   parentId: string | null;
   name: string;
@@ -96,7 +96,7 @@ export type DocPage = {
   review: DocReview;
   depth: number;
   headings: DocHeading[];
-};
+}
 
 /** The page's own spy section, current until the first heading. The slash keeps this id apart from heading slugs. */
 export const pageSectionId = 'page/intro';

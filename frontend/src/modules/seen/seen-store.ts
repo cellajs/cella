@@ -12,7 +12,13 @@ import { reportCriticalError } from '~/lib/tracing';
 import { applyUnseenDelta } from '~/modules/seen/unseen-delta';
 import { idbKvStorage } from '~/query/idb-kv-storage';
 
-export type SeenMeta = { tenantId: string; organizationId: string; channelId: string; productType: ProductEntityType; productId: string };
+export interface SeenMeta {
+  tenantId: string;
+  organizationId: string;
+  channelId: string;
+  productType: ProductEntityType;
+  productId: string;
+}
 
 interface SeenBatch {
   tenantId: string;

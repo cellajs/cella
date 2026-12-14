@@ -5,7 +5,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 /** `ease` tracks a critically damped spring; a glide on the compositor needs no delay for the page mount. */
 const glideTiming: KeyframeAnimationOptions = { duration: 400, easing: 'ease' };
 
-type Geometry = { x: number; width: number };
+interface Geometry {
+  x: number;
+  width: number;
+}
 
 const measure = (marker: HTMLElement): Geometry => ({ x: (marker.parentElement?.offsetLeft ?? 0) + marker.offsetLeft, width: marker.offsetWidth });
 

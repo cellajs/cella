@@ -18,10 +18,10 @@ assumeMembersReadPeople();
 // Member previews list the organization's top role: the viewer holds that role to appear in a preview.
 const [previewedRole] = hierarchy.getRoles('organization');
 
-type OrgList = {
+interface OrgList {
   results: { id: string; included: { members?: { id: string }[]; counts?: unknown } }[];
   totalSize: number;
-};
+}
 
 /** Another user's profile lists only the organizations where the viewer sees that user. */
 describe("Another user's organizations, where the caller sees them (memberUserId)", async () => {

@@ -428,7 +428,11 @@ const rlsSuiteReady = await (async () => {
 
   describe('Unseen counts (seen-tracking RLS regression)', () => {
     // RLS hides every row from a `runtime_role` read with no tenant set: unseen reads must run with tenant context.
-    type UnseenRow = { channelId: string; productType: string; unseenCount: number };
+    interface UnseenRow {
+      channelId: string;
+      productType: string;
+      unseenCount: number;
+    }
     const trackedProduct = iterableRlsProducts.find(([type]) => (appConfig.seenTrackedProductTypes as readonly string[]).includes(type));
     const [trackedType, trackedFixture] = trackedProduct ?? [undefined, undefined];
     const cutoff = () => new Date(Date.now() - seenWindowMs).toISOString();

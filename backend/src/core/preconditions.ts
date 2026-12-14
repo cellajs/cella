@@ -17,28 +17,33 @@ type SingleEntityType = ChannelEntityType | ProductEntityType;
 type TagList = '*' | { opaque: string; weak: boolean }[];
 
 /** A write's `If-Match` and `If-None-Match`, set by the middleware for the read of the row its path names. */
-export type WritePreconditions = {
+export interface WritePreconditions {
   entityType: SingleEntityType;
   /** The path's id param before validation, lowercased like stored ids. */
   id: string;
   ifMatch?: TagList;
   ifNoneMatch?: TagList;
   evaluated: boolean;
-};
+}
 
 /** The authorizing read: the action it asked for, and whether it holds the row lock (`forUpdate` in the write's transaction). */
-export type PreconditionRead = { action: string; locked: boolean };
+export interface PreconditionRead {
+  action: string;
+  locked: boolean;
+}
 
-export type PreconditionContext = { var: Pick<Env['Variables'], 'preconditions'> };
+export interface PreconditionContext {
+  var: Pick<Env['Variables'], 'preconditions'>;
+}
 
 /** What `createXRoute` reads off a route that acts on one channel or product. */
-export type PreconditionTarget = {
+export interface PreconditionTarget {
   entityType: SingleEntityType;
   param: string;
   write: boolean;
   /** The route's 200 is the entity itself and carries the entity tag. */
   representation: boolean;
-};
+}
 
 /** The strong entity tag of a row version: every write moves `updatedAt`. */
 const entityTag = (entityType: string, id: string, updatedAt: string | null) =>

@@ -10,7 +10,7 @@ import { queryClient } from '~/query/query-client';
 import type { RouteCause } from '~/routes/-router-instance';
 import { rewriteUrlToSlug } from '~/utils/rewrite-url-to-slug';
 
-type ResolveChannelBySlugConfig<T extends { id: string; slug: string }, TParams extends Record<string, string>, TQueryKey extends QueryKey> = {
+interface ResolveChannelBySlugConfig<T extends { id: string; slug: string }, TParams extends Record<string, string>, TQueryKey extends QueryKey> {
   params: TParams;
   /** The param that holds the channel's id or slug, rewritten to the slug once the channel resolves. */
   slugParam: keyof TParams;
@@ -22,7 +22,7 @@ type ResolveChannelBySlugConfig<T extends { id: string; slug: string }, TParams 
   fetchBySlug: () => Promise<T>;
   /** The router's: `enter` refetches a stale cached entry in the background, and an entry this call seeded refetches on any cause. */
   cause: RouteCause;
-};
+}
 
 /** Rewrites the URL to the resolved channel's slug, and redirects to /home when the param resolves to nothing. */
 export async function resolveChannelBySlug<

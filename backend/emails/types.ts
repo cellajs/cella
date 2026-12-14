@@ -6,7 +6,10 @@ import type { SafeHtmlPolicy } from './components/safe-html';
 import type { EmailFrame } from './frame';
 
 /** The fields every recipient has; a template's recipient type adds the values its component shows. */
-export type EmailRecipient = { email: string; lng: string };
+export interface EmailRecipient {
+  email: string;
+  lng: string;
+}
 
 /** A recipient field beyond the base ones: the mailer sends each as a Brevo param. */
 type RecipientKey<TRecipient extends EmailRecipient> = Exclude<keyof TRecipient, keyof EmailRecipient>;

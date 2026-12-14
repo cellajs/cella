@@ -8,7 +8,10 @@ import { cn } from '~/utils/cn';
 
 const autoOpenDelayMs = 5000;
 
-type CodeFile = { name: string; lines: string[] };
+interface CodeFile {
+  name: string;
+  lines: string[];
+}
 
 const numbered = (files: CodeFile[]) => files.map(({ name, lines }) => ({ name, lines: lines.map((text, index) => ({ number: index + 1, text })) }));
 

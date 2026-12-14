@@ -64,7 +64,10 @@ export const uncaughtIn = (run: () => void) => {
   return uncaught;
 };
 
-type Inline = { text?: string; content?: Inline[] };
+interface Inline {
+  text?: string;
+  content?: Inline[];
+}
 /** The text of inline content, link text included; a string is returned as is. */
 export const textOf = (content: unknown): string =>
   Array.isArray(content) ? content.map((part: Inline) => part.text ?? textOf(part.content)).join('') : typeof content === 'string' ? content : '';

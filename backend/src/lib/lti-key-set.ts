@@ -33,7 +33,10 @@ interface LtiSigner {
 }
 
 /** `good` is the last set read whole; `read` is the last read, in flight or settled, which concurrent callers share. */
-type KeySetState = { good?: { keySet: JSONWebKeySet; readAt: number }; read?: { promise: Promise<JSONWebKeySet>; startedAt: number } };
+interface KeySetState {
+  good?: { keySet: JSONWebKeySet; readAt: number };
+  read?: { promise: Promise<JSONWebKeySet>; startedAt: number };
+}
 
 /** Per signer and address, in this process. */
 const keySets = new Map<string, KeySetState>();

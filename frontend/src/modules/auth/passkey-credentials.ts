@@ -47,7 +47,10 @@ export const startConditionalMediation = async (onCredential: (data: Conditional
   onCredential({ assertion, purpose: 'authentication' });
 };
 
-export type ConditionalMediationResult = { assertion: AuthenticationResponseJSON; purpose: 'authentication' };
+export interface ConditionalMediationResult {
+  assertion: AuthenticationResponseJSON;
+  purpose: 'authentication';
+}
 
 export const getPasskeyRegistrationCredential = async () => {
   // The user's passkeys, so an authenticator that holds one already refuses to register a second.

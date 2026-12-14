@@ -15,7 +15,9 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 
 const quoteIdent = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
 
-type ExecutableDb = { execute: (query: ReturnType<typeof sql>) => Promise<unknown> };
+interface ExecutableDb {
+  execute: (query: ReturnType<typeof sql>) => Promise<unknown>;
+}
 
 /** Inserts every channel row the plan declares; the organization row must already exist. */
 export async function seedEntityHierarchy(

@@ -26,12 +26,12 @@ import { findInCache } from '~/query/lists/find-in-list-cache';
 import { queryClient } from '~/query/query-client';
 
 /** A cached channel or product row, also read by its ancestor id columns. */
-export type CanRow = {
+export interface CanRow {
   id: string;
   entityType: ChannelEntityType | ProductEntityType;
   createdBy?: Pick<ActorRef, 'id'> | null;
   archived?: boolean;
-};
+}
 
 // A new row's id matches no membership: one fixed id spares minting an id per call.
 const newRowId = 'new';

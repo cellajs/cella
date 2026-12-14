@@ -11,7 +11,9 @@ vi.mock('~/utils/wait-for', async (importOriginal) => {
   return { ...actual, waitFor: () => Promise.resolve(), pause: (_ms: number, signal?: AbortSignal) => actual.pause(0, signal) };
 });
 
-type Row = { id: string };
+interface Row {
+  id: string;
+}
 type Page<T> = ListPage<T> & { positionLost?: true };
 
 const rowsOf = (count: number, prefix = 'row') => Array.from({ length: count }, (_, i) => ({ id: `${prefix}-${String(i).padStart(5, '0')}` }));

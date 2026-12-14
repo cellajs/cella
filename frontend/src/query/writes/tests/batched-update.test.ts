@@ -6,8 +6,13 @@ import { ApiError } from '~/lib/api';
 import { type QueuedUpdateItem, sendQueuedUpdates } from '~/query/writes/batched-update';
 import type { UpdateVariables } from '~/query/writes/mutation-variables';
 
-type Ops = { name: string };
-type Row = { id: string; name: string };
+interface Ops {
+  name: string;
+}
+interface Row {
+  id: string;
+  name: string;
+}
 
 const update = (id: string, name: string): UpdateVariables<Ops> => ({
   tenantId: 'ten-1',
@@ -69,7 +74,11 @@ describe('sendQueuedUpdates', () => {
   });
 });
 
-type FoldOps = { name?: string; note?: string; labels?: { add: string[]; remove: string[] } };
+interface FoldOps {
+  name?: string;
+  note?: string;
+  labels?: { add: string[]; remove: string[] };
+}
 type FoldRow = { id: string } & Record<string, unknown>;
 
 /** An update that paused offline: the client flags it `replayed`, and its stamps decide each field on the server. */

@@ -14,7 +14,9 @@ import type { channelRefSchema } from '#/schemas';
 
 type InviteOutcome = z.infer<typeof inviteOutcomeSchema>;
 
-type PlanContext = { var: Pick<OrgContext['var'], 'db' | 'organizationId'> & AccessContext['var'] };
+interface PlanContext {
+  var: Pick<OrgContext['var'], 'db' | 'organizationId'> & AccessContext['var'];
+}
 type CheckInvitesInput = z.infer<typeof membershipCheckBodySchema> & z.infer<typeof channelRefSchema>;
 type StoredInvitation = Awaited<ReturnType<typeof findInvitationsByEmails>>[number];
 

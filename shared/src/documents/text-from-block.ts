@@ -17,15 +17,21 @@ export const attachmentIdOf = (props: { attachmentId?: unknown; url?: unknown } 
 };
 
 /** One inline item: styled text, a link with its words in `content`, or a custom node such as a mention. */
-export type DescriptionInline = { type?: string; text?: unknown; href?: unknown; content?: unknown; props?: Record<string, unknown> };
+export interface DescriptionInline {
+  type?: string;
+  text?: unknown;
+  href?: unknown;
+  content?: unknown;
+  props?: Record<string, unknown>;
+}
 
 /** A stored block, loose enough that BlockNote's `Block` and the editor's blocks both fit it. */
-export type DescriptionBlock = {
+export interface DescriptionBlock {
   type: string;
   props?: Record<string, unknown>;
   content?: DescriptionInline[] | { type: 'tableContent'; rows: { cells: unknown[] }[] };
   children?: DescriptionBlock[];
-};
+}
 
 const commonHostSuffixes = new Set(['com', 'org', 'net', 'io', 'app', 'dev', 'co', 'ai', 'nl']);
 

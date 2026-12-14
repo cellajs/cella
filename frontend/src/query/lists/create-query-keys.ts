@@ -11,7 +11,7 @@ export function productTypeOf(key: unknown): ProductEntityType | undefined {
 }
 
 /** The default `TFiltered` fits both `createEntityKeys` and `createProductKeys`, whose filtered builders differ. */
-export type EntityKeys<TFiltered extends (...args: never[]) => QueryKey = (...args: never[]) => QueryKey> = {
+export interface EntityKeys<TFiltered extends (...args: never[]) => QueryKey = (...args: never[]) => QueryKey> {
   all: [EntityType];
   list: {
     base: [EntityType, 'list'];
@@ -25,7 +25,7 @@ export type EntityKeys<TFiltered extends (...args: never[]) => QueryKey = (...ar
   create: [EntityType, 'create'];
   update: [EntityType, 'update'];
   delete: [EntityType, 'delete'];
-};
+}
 
 /** True when a view may read the live home list; unusable for a feed whose default answer applies a server filter. */
 export const isDefaultListView = (filters: Record<string, unknown>, defaults: Record<string, unknown>): boolean =>

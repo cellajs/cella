@@ -23,7 +23,10 @@ import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-type RenameItem = { id: string; name: string };
+interface RenameItem {
+  id: string;
+  name: string;
+}
 
 const dispatched: { updated: MutationRows<'attachment.updated'>[]; deleted: MutationRows<'attachment.deleted'>[] } = {
   updated: [],

@@ -79,7 +79,11 @@ describe('CSV', () => {
 
 describe('what "Put in" and a failed paste put in', () => {
   type Blocks = NonNullable<ReturnType<Parameters<typeof withinPutInLimits>[1]>>;
-  type Cell = { type: 'tableCell'; content: string; props: { colspan: number; rowspan: number } };
+  interface Cell {
+    type: 'tableCell';
+    content: string;
+    props: { colspan: number; rowspan: number };
+  }
   const paragraphs = (count: number): Blocks => Array.from({ length: count }, () => ({ type: 'paragraph' }));
   const table = (rows: number, columns: number): Blocks => [
     { type: 'table', content: { type: 'tableContent', rows: Array.from({ length: rows }, () => ({ cells: Array<string>(columns).fill('') })) } },

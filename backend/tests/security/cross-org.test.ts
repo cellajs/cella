@@ -43,7 +43,9 @@ overrideConfig(appConfig.has, { userProfiles: true });
 
 const renameStx = () => mockStxFor('name');
 
-type Session = { sessionCookie: string };
+interface Session {
+  sessionCookie: string;
+}
 const notFound = { status: 404, type: 'not_found' };
 const forbidden = { status: 403, type: 'forbidden' };
 

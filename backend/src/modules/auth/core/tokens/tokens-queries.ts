@@ -281,7 +281,10 @@ const handedOff = <T extends { id: string; tenantId: string | null }>(row: T) =>
   return { ...row, tenantId: row.tenantId };
 };
 
-export type HandoffRef = { kind: HandoffTokenKind; rawToken: string };
+export interface HandoffRef {
+  kind: HandoffTokenKind;
+  rawToken: string;
+}
 
 /** What a spend of each handoff kind matches besides its raw value; a new handoff kind names those fields here. */
 interface HandoffMatches {

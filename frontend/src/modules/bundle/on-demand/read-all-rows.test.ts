@@ -12,7 +12,12 @@ vi.mock('~/utils/wait-for', async (importOriginal) => {
 
 const { readAllRows } = await import('~/modules/bundle/on-demand/read-all-rows');
 
-type Row = { id: string; seq: number; deletedAt: string | null; publishedAt?: string | null };
+interface Row {
+  id: string;
+  seq: number;
+  deletedAt: string | null;
+  publishedAt?: string | null;
+}
 
 /** The server's rows, and a write before each range chunk it serves. */
 const server = { rows: [] as Row[], chunksServed: 0, beforeChunk: (_served: number) => {} };

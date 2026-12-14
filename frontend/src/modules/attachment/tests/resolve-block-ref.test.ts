@@ -13,7 +13,11 @@ vi.mock('~/modules/attachment/offline/storage-service', () => ({
   attachmentStorage: { getSharedBlobUrl: async () => null, createBlobUrlWithVariant: async () => null },
 }));
 vi.mock('~/modules/attachment/offline/download-service', () => ({ downloadService: { queueForDownload: vi.fn() } }));
-type Row = { id: string; keys: { original: string }; createdBy: { id: string; name: string } | null };
+interface Row {
+  id: string;
+  keys: { original: string };
+  createdBy: { id: string; name: string } | null;
+}
 const cachedRows = new Map<string, Row>();
 const fetchedRows = new Map<string, Row>();
 const fetchAttachment = vi.fn(async (_tenantId: string, _organizationId: string, id: string) => fetchedRows.get(id) ?? null);

@@ -10,7 +10,11 @@ import { isReplayed, queuedUpdateOf, type UpdateVariables } from '~/query/writes
 
 type Row = Record<string, unknown>;
 
-export type QueuedUpdateItem = { id: string; ops: Row; stx: Row };
+export interface QueuedUpdateItem {
+  id: string;
+  ops: Row;
+  stx: Row;
+}
 
 /** One row's part of a request: what is sent for it, and the variables of each queued update that is folded into it. */
 interface RunEntry {

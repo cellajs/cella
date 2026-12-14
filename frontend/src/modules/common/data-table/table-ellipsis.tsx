@@ -22,7 +22,11 @@ export type EllipsisOption<T> = {
 );
 
 /** A row with a `name` and an `entityType` is named above the mobile drawer's rows. */
-export type EllipsisRow = { id: string; name?: string | null; entityType?: EntityType };
+export interface EllipsisRow {
+  id: string;
+  name?: string | null;
+  entityType?: EntityType;
+}
 
 interface TableEllipsisProps<T> {
   row: T;

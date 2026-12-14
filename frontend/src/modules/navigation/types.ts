@@ -17,7 +17,10 @@ export type MenuItemDragData = DraggableItemData<UserMenuItem, 'menuItem'>;
 export type NavItemId = (typeof navItems)[number]['id'];
 
 /** A result opened from AppSearch, by reference: the query cache holds the entity. */
-export type RecentSelection = { entityType: ChannelEntityType | 'user'; id: string };
+export interface RecentSelection {
+  entityType: ChannelEntityType | 'user';
+  id: string;
+}
 
 /** `isActive` while the item's sheet is open; `className` positions the badge per bar. */
 export interface NavBadgeProps {
@@ -25,7 +28,7 @@ export interface NavBadgeProps {
   className?: string;
 }
 
-export type NavItem = {
+export interface NavItem {
   id: NavItemId;
   icon: IconComponent;
   type: 'base' | 'floating' | 'footer' | 'hidden';
@@ -38,4 +41,4 @@ export type NavItem = {
   badge?: ComponentType<NavBadgeProps>;
   /** Renders at the button's bottom right; `className` positions it per bar. */
   mark?: ComponentType<{ className?: string }>;
-};
+}

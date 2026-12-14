@@ -5,9 +5,14 @@ import type { ComponentProps } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { AvatarFormField } from '~/modules/common/form-fields/avatar';
 
-type AvatarStoryValues = { thumbnailUrl: string | null };
+interface AvatarStoryValues {
+  thumbnailUrl: string | null;
+}
 
-type AvatarStoryProps = { entity: ComponentProps<typeof AvatarFormField>['entity']; defaultUrl?: string | null };
+interface AvatarStoryProps {
+  entity: ComponentProps<typeof AvatarFormField>['entity'];
+  defaultUrl?: string | null;
+}
 
 function AvatarFormFieldStory({ entity, defaultUrl = null }: AvatarStoryProps) {
   const form = useForm<AvatarStoryValues>({ defaultValues: { thumbnailUrl: defaultUrl } });

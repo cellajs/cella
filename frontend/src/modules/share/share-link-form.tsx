@@ -22,7 +22,10 @@ interface ShareLinkFormProps {
 }
 
 /** A link with the version of the row it was answered for. */
-type HeldLink = { link: string; updatedAt: string | null };
+interface HeldLink {
+  link: string;
+  updatedAt: string | null;
+}
 
 /** The local calendar day of `date`, in the format a date input reads. */
 const inputDay = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);

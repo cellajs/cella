@@ -17,7 +17,10 @@ import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-type Page = { results: unknown[]; totalSize: number };
+interface Page {
+  results: unknown[];
+  totalSize: number;
+}
 
 /** A list's `totalSize` counts every row, past the page: tables show it as the list's count. */
 describe('List pages', async () => {

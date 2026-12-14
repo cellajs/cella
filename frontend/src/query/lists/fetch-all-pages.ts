@@ -4,7 +4,11 @@ import { pageSizeCap } from 'shared/sync/sync-pace';
 import type { ListPage } from '~/query/types';
 
 /** At most one of `skip` and `pageToken` is set. */
-export type PageRequest = { maxPageSize: number; skip?: number; pageToken?: string };
+export interface PageRequest {
+  maxPageSize: number;
+  skip?: number;
+  pageToken?: string;
+}
 
 /**
  * Pages past the first page's `totalSize` read on by token: a total that trails the list truncates nothing.

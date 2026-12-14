@@ -24,7 +24,7 @@ const tenantRow = (status = 'active', authMethods: string[] = []) =>
 const membership = (tenantId: string) =>
   ({ tenantId, channelType: 'organization', channelId: 'org-1', organizationId: 'org-1', role: 'member', userId: 'u1' }) as never;
 
-type Actor = {
+interface Actor {
   kind: 'user' | 'service_account';
   id: string;
   bindings: unknown[];
@@ -32,7 +32,7 @@ type Actor = {
   tenantId?: string;
   authMethod?: string | null;
   connectionId?: string;
-};
+}
 
 /** The context the actor's guard leaves behind, with its bindings admitted per tenant. */
 const mockCtx = async (opts: { actor?: Actor; isSystemAdmin?: boolean; tenantId?: string | undefined }) => {

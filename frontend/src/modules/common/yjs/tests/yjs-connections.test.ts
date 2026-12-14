@@ -119,7 +119,10 @@ let tokenObservers = 1;
 /** Each entity's token query state: its token, and the token route's error from its last failed fetch. */
 const tokenStates = new Map<string, { data?: string; error: unknown }>();
 /** A query cache event, in the fields a connection reads. */
-type CacheEvent = { type: string; query: { queryHash: string; state: unknown } };
+interface CacheEvent {
+  type: string;
+  query: { queryHash: string; state: unknown };
+}
 const cacheWatches = new Set<(event: CacheEvent) => void>();
 /** Settles a token fetch like react-query: a token clears the error, and a failure keeps the token. */
 const settleToken = (entityId: string, answer: { token: string } | { error: unknown }) => {

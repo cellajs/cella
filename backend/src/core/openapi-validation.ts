@@ -27,7 +27,10 @@ export const requireNoAncestorColumns = (entityType: string, body: string, field
 };
 
 /** The parts of a generated OpenAPI document these checks read. */
-export type OpenApiDocument = { components?: { schemas?: Record<string, unknown> }; paths?: Record<string, unknown> };
+export interface OpenApiDocument {
+  components?: { schemas?: Record<string, unknown> };
+  paths?: Record<string, unknown>;
+}
 
 /** Rewrites the generated document into its published form. */
 export const normalizeOpenApiDocument = (doc: OpenApiDocument) => {
@@ -64,7 +67,9 @@ const documentCustomMethods = (doc: OpenApiDocument) => {
   doc.paths = Object.fromEntries(Object.entries(doc.paths).map(([path, item]) => [clientPath(path), item]));
 };
 
-type RequestBodyNode = { content?: Record<string, unknown> };
+interface RequestBodyNode {
+  content?: Record<string, unknown>;
+}
 
 const fieldOperationBodies = new WeakSet<object>();
 
@@ -166,14 +171,14 @@ export const undeclaredResponseMembers = (operationId: string, status: number, b
   return `${operationId} answered ${status} with ${members.slice(0, 5).join(', ')}, which its response schema does not declare: select the served columns (servedColumns, servedRow), or declare the field.`;
 };
 
-type SchemaNode = {
+interface SchemaNode {
   $ref?: string;
   allOf?: SchemaNode[];
   properties?: Record<string, unknown>;
   additionalProperties?: unknown;
   example?: unknown;
   'x-tags'?: unknown;
-};
+}
 
 /** The fields a schema node declares; undefined when it takes `additionalProperties`, which no example exceeds. */
 const declaredFields = (node: SchemaNode | undefined, schemas: Record<string, SchemaNode>): Set<string> | undefined => {
@@ -221,7 +226,11 @@ export const validateOpenApiDocument = (doc: OpenApiDocument) => {
   }
 };
 
-type ResponseNode = { $ref?: string; description?: string; content?: Record<string, { schema?: { $ref?: string } }> };
+interface ResponseNode {
+  $ref?: string;
+  description?: string;
+  content?: Record<string, { schema?: { $ref?: string } }>;
+}
 
 /** Replaces each shared error response the generator inlines with a `$ref` to its component. */
 const foldErrorResponses = (doc: OpenApiDocument) => {
