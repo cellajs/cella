@@ -19,7 +19,7 @@ import { DeleteMemberships } from '~/modules/memberships/delete-memberships';
 import type { MembersTableProps } from '~/modules/memberships/members-table/members-table';
 import { fetchMembersForExport } from '~/modules/memberships/query';
 import type { Member, MembersSearch } from '~/modules/memberships/types';
-import { openInviteDialog } from '~/modules/user/invite-users';
+import { openInviteDialog } from '~/modules/user/invite/invite-users';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 

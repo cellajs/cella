@@ -10,8 +10,8 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import type { EnrichedChannel } from '~/modules/entities/types';
 // Registers the organization query keys that a membership invite updates; the app does this at boot.
 import '~/modules/organization/query';
-import { inviteFormId } from '~/modules/user/invite-result';
-import { InviteUsers } from '~/modules/user/invite-users';
+import { inviteFormId } from '~/modules/user/invite/invite-result';
+import { InviteUsers } from '~/modules/user/invite/invite-users';
 import { withApp } from '~/stories/with-app';
 
 // An app's channel type can carry more fields; the invite forms read only these.

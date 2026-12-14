@@ -12,9 +12,9 @@ import { channelOrganizationId } from '~/modules/entities/channel-organization-i
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { sendInBatches } from '~/modules/memberships/query';
 import { useInviteMemberMutation } from '~/modules/memberships/query-mutations';
-import { inviteFormId, reportInviteSend } from '~/modules/user/invite-result';
+import { inviteFormId, reportInviteSend } from '~/modules/user/invite/invite-result';
+import type { InvitePerson } from '~/modules/user/invite/use-invite-list';
 import { pendingSystemInvitesQueryOptions } from '~/modules/user/query';
-import type { InvitePerson } from '~/modules/user/use-invite-list';
 import { formResolver } from '~/utils/form-resolver';
 
 export const inviteDialogId = 'invite-users';

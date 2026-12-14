@@ -22,7 +22,7 @@ import type {
   MemberUpdateContext,
   UpdateMembershipVariables,
 } from '~/modules/memberships/types';
-import { reportInviteSend } from '~/modules/user/invite-result';
+import { reportInviteSend } from '~/modules/user/invite/invite-result';
 import { getCurrentUser } from '~/modules/user/user-store';
 import { cancelKeepingMark } from '~/query/lists/cache-mutations';
 import { forEachListQuery, isPagedList, listRows, mapListRows } from '~/query/lists/list-data';

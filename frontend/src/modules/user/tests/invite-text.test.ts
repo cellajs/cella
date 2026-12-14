@@ -2,7 +2,7 @@
 
 import { zInviteMembersBody, zInviteUsersBody } from 'sdk/zod.gen';
 import { describe, expect, it } from 'vitest';
-import { parseInviteText } from '~/modules/user/invite-text';
+import { parseInviteText } from '~/modules/user/invite/invite-text';
 
 const accepted = [
   'user@example.com',

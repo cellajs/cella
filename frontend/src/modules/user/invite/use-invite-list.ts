@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import type { InviteOutcome } from 'sdk';
-import type { InviteForm } from '~/modules/user/invite-submit';
-import { isInviteEmail, parseInviteText } from '~/modules/user/invite-text';
+import type { InviteForm } from '~/modules/user/invite/invite-submit';
+import { isInviteEmail, parseInviteText } from '~/modules/user/invite/invite-text';
 
 /** Someone picked by name; `outcome` from the search's check places them until the list's own check answers. */
 export type InvitePerson = { id: string; name: string; email: string; entityType: 'user'; thumbnailUrl?: string | null; outcome?: InviteOutcome };

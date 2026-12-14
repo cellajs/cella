@@ -10,8 +10,8 @@ import { useDebounce } from '~/hooks/use-debounce';
 import type { TileTone } from '~/modules/common/expandable-tile';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { inviteCheckQueryOptions } from '~/modules/memberships/query';
-import { declineHoldEnd } from '~/modules/user/decline-hold';
-import type { InvitePerson } from '~/modules/user/use-invite-list';
+import { declineHoldEnd } from '~/modules/user/invite/decline-hold';
+import type { InvitePerson } from '~/modules/user/invite/use-invite-list';
 
 /** What an invite does with an address: `new` sends a first invitation, `again` sends the email again. */
 export type InviteGroupKey = 'fix' | 'unchecked' | 'new' | 'again' | 'out';

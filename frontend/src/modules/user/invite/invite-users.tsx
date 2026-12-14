@@ -22,11 +22,11 @@ import type { EnrichedChannel } from '~/modules/entities/types';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
 import { Form, FormField, FormItem, FormLabel } from '~/modules/ui/field';
-import { InviteBulkField, InviteEmailField, type InviteFieldProps, InviteSearchField } from '~/modules/user/invite-fields';
-import { InviteGroups } from '~/modules/user/invite-groups';
-import { type InviteForm, inviteDialogId, useInviteFormDraft, useInviteSubmit } from '~/modules/user/invite-submit';
-import { useInviteCheck } from '~/modules/user/use-invite-check';
-import { useInviteList } from '~/modules/user/use-invite-list';
+import { InviteBulkField, InviteEmailField, type InviteFieldProps, InviteSearchField } from '~/modules/user/invite/invite-fields';
+import { InviteGroups } from '~/modules/user/invite/invite-groups';
+import { type InviteForm, inviteDialogId, useInviteFormDraft, useInviteSubmit } from '~/modules/user/invite/invite-submit';
+import { useInviteCheck } from '~/modules/user/invite/use-invite-check';
+import { useInviteList } from '~/modules/user/invite/use-invite-list';
 import { focusOnMount } from '~/utils/focus-on-mount';
 import { tw } from '~/utils/tw';
 
