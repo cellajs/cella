@@ -2,7 +2,7 @@
 
 import type { CalculatedColumn } from '../types';
 
-export const renderMeasuringCells = <R, SR>(viewportColumns: readonly CalculatedColumn<R, SR>[]) =>
+export const renderMeasuringCells = <TRow,>(viewportColumns: readonly CalculatedColumn<TRow>[]) =>
   viewportColumns.map(({ key, idx, minWidth, maxWidth }) => (
     <div
       key={key}

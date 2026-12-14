@@ -6,15 +6,15 @@ import { bodyCellFocusRing, getCellClassname, getCellStyle, onEditorNavigation }
 
 const canUsePostTask = typeof scheduler !== 'undefined' && typeof scheduler.postTask === 'function';
 
-interface EditCellProps<R, SR> extends Omit<RenderEditCellProps<R, SR>, 'onRowChange' | 'onClose'> {
+interface EditCellProps<TRow> extends Omit<RenderEditCellProps<TRow>, 'onRowChange' | 'onClose'> {
   rowIdx: number;
-  onRowChange: (row: R, commitChanges: boolean, shouldFocusCell: boolean) => void;
+  onRowChange: (row: TRow, commitChanges: boolean, shouldFocusCell: boolean) => void;
   closeEditor: (shouldFocusCell: boolean) => void;
   navigate: (event: React.KeyboardEvent<HTMLDivElement>) => void;
 }
 
 /** Commits on an outside mousedown before blur unmounts the editor; a scheduled task commits if propagation stops. */
-export function EditCell<R, SR>({ column, row, rowIdx, onRowChange, closeEditor, navigate }: EditCellProps<R, SR>) {
+export function EditCell<TRow>({ column, row, rowIdx, onRowChange, closeEditor, navigate }: EditCellProps<TRow>) {
   const captureEventRef = useRef<MouseEvent | undefined>(undefined);
   const abortControllerRef = useRef<AbortController>(undefined);
   const frameRequestRef = useRef<number>(undefined);
@@ -77,7 +77,7 @@ export function EditCell<R, SR>({ column, row, rowIdx, onRowChange, closeEditor,
     else if (onEditorNavigation(event)) navigate(event);
   }
 
-  function onEditorRowChange(row: R, commitChangesAndFocus = false) {
+  function onEditorRowChange(row: TRow, commitChangesAndFocus = false) {
     onRowChange(row, commitChangesAndFocus, commitChangesAndFocus);
   }
 

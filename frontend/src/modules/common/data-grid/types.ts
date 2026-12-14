@@ -38,13 +38,13 @@ export interface ColumnModeOverrides {
   readonly merge?: Maybe<ColumnMergeRule>;
 }
 
-export interface MergedSlot<TRow, TSummaryRow = unknown> {
-  readonly column: CalculatedColumn<TRow, TSummaryRow>;
+export interface MergedSlot<TRow> {
+  readonly column: CalculatedColumn<TRow>;
   readonly className?: Maybe<string>;
   readonly width?: Maybe<number | string>;
 }
 
-export type MergedSlots<TRow, TSummaryRow = unknown> = Readonly<Record<TileSide, readonly MergedSlot<TRow, TSummaryRow>[]>>;
+export type MergedSlots<TRow> = Readonly<Record<TileSide, readonly MergedSlot<TRow>[]>>;
 
 export interface Position {
   readonly idx: number;
@@ -56,7 +56,7 @@ interface EstimateLinesContext {
   readonly width: number;
 }
 
-export interface Column<TRow, TSummaryRow = unknown> {
+export interface Column<TRow> {
   readonly name: string | ReactElement;
   /** Shown in place of the name in a header narrower than 6rem; a string name moves to the header's tooltip. */
   readonly icon?: Maybe<IconComponent>;
@@ -72,11 +72,11 @@ export interface Column<TRow, TSummaryRow = unknown> {
   readonly cellClass?: Maybe<string | ((row: TRow) => Maybe<string>)>;
   readonly headerCellClass?: Maybe<string>;
 
-  readonly renderCell?: Maybe<(props: RenderCellProps<TRow, TSummaryRow>) => ReactNode>;
-  readonly renderHeaderCell?: Maybe<(props: RenderHeaderCellProps<TRow, TSummaryRow>) => ReactNode>;
+  readonly renderCell?: Maybe<(props: RenderCellProps<TRow>) => ReactNode>;
+  readonly renderHeaderCell?: Maybe<(props: RenderHeaderCellProps<TRow>) => ReactNode>;
 
   /** Setting it makes the column editable. */
-  readonly renderEditCell?: Maybe<(props: RenderEditCellProps<TRow, TSummaryRow>) => ReactNode>;
+  readonly renderEditCell?: Maybe<(props: RenderEditCellProps<TRow>) => ReactNode>;
   /** Without `renderEditCell`, a text input edits the cell. */
   readonly editable?: Maybe<boolean | ((row: TRow) => boolean)>;
   readonly resizable?: Maybe<boolean>;
@@ -109,7 +109,7 @@ export interface Column<TRow, TSummaryRow = unknown> {
   }>;
 }
 
-export interface CalculatedColumn<TRow, TSummaryRow = unknown> extends Column<TRow, TSummaryRow> {
+export interface CalculatedColumn<TRow> extends Column<TRow> {
   readonly idx: number;
   readonly width: ColumnWidth;
   readonly minWidth: number;
@@ -117,17 +117,17 @@ export interface CalculatedColumn<TRow, TSummaryRow = unknown> extends Column<TR
   readonly resizable: boolean;
   readonly sortable: boolean;
   readonly focusable: boolean;
-  readonly renderCell: (props: RenderCellProps<TRow, TSummaryRow>) => ReactNode;
-  readonly renderHeaderCell: (props: RenderHeaderCellProps<TRow, TSummaryRow>) => ReactNode;
+  readonly renderCell: (props: RenderCellProps<TRow>) => ReactNode;
+  readonly renderHeaderCell: (props: RenderHeaderCellProps<TRow>) => ReactNode;
   /** Columns merged in by an active `modes` rule. Set only on host columns; merged columns leave the grid's columns. */
-  readonly mergedSlots?: Maybe<MergedSlots<TRow, TSummaryRow>>;
+  readonly mergedSlots?: Maybe<MergedSlots<TRow>>;
 }
 
 /** The name apps import column lists by; the grid has no column groups. */
-export type ColumnOrColumnGroup<R, SR = unknown> = Column<R, SR>;
+export type ColumnOrColumnGroup<TRow> = Column<TRow>;
 
-export interface RenderCellProps<TRow, TSummaryRow = unknown> {
-  column: CalculatedColumn<TRow, TSummaryRow>;
+export interface RenderCellProps<TRow> {
+  column: CalculatedColumn<TRow>;
   row: TRow;
   rowIdx: number;
   isCellEditable: boolean;
@@ -136,49 +136,49 @@ export interface RenderCellProps<TRow, TSummaryRow = unknown> {
   onRowChange: (row: TRow) => void;
 }
 
-export interface RenderEditCellProps<TRow, TSummaryRow = unknown> {
-  column: CalculatedColumn<TRow, TSummaryRow>;
+export interface RenderEditCellProps<TRow> {
+  column: CalculatedColumn<TRow>;
   row: TRow;
   rowIdx: number;
   onRowChange: (row: TRow, commitChanges?: boolean) => void;
   onClose: (commitChanges?: boolean, shouldFocusCell?: boolean) => void;
 }
 
-export interface RenderHeaderCellProps<TRow, TSummaryRow = unknown> {
-  column: CalculatedColumn<TRow, TSummaryRow>;
+export interface RenderHeaderCellProps<TRow> {
+  column: CalculatedColumn<TRow>;
   sortDirection: SortDirection | undefined;
   priority: number | undefined;
   tabIndex: number;
 }
 
-interface BaseCellRendererProps<TRow, TSummaryRow = unknown> extends Omit<React.ComponentProps<'div'>, 'children'> {
-  onCellClick?: CellMouseEventHandler<TRow, TSummaryRow>;
+interface BaseCellRendererProps<TRow> extends Omit<React.ComponentProps<'div'>, 'children'> {
+  onCellClick?: CellMouseEventHandler<TRow>;
   rowIdx: number;
   selectCell: (position: Position, options?: SelectCellOptions) => void;
 }
 
-export interface CellRendererProps<TRow, TSummaryRow> extends BaseCellRendererProps<TRow, TSummaryRow> {
-  column: CalculatedColumn<TRow, TSummaryRow>;
+export interface CellRendererProps<TRow> extends BaseCellRendererProps<TRow> {
+  column: CalculatedColumn<TRow>;
   row: TRow;
   isCellSelected: boolean;
-  onRowChange: (column: CalculatedColumn<TRow, TSummaryRow>, rowIdx: number, newRow: TRow) => void;
+  onRowChange: (column: CalculatedColumn<TRow>, rowIdx: number, newRow: TRow) => void;
 }
 
 export type CellEvent<E extends React.SyntheticEvent<HTMLDivElement>> = E & { preventGridDefault: () => void; isGridDefaultPrevented: () => boolean };
 
 export type CellMouseEvent = CellEvent<React.MouseEvent<HTMLDivElement>>;
 
-export interface CellMouseArgs<TRow, TSummaryRow = unknown> {
-  column: CalculatedColumn<TRow, TSummaryRow>;
+export interface CellMouseArgs<TRow> {
+  column: CalculatedColumn<TRow>;
   row: TRow;
   rowIdx: number;
   selectCell: (enableEditor?: boolean) => void;
 }
 
-export type CellMouseEventHandler<R, SR> = Maybe<(args: CellMouseArgs<NoInfer<R>, NoInfer<SR>>, event: CellMouseEvent) => void>;
+export type CellMouseEventHandler<TRow> = Maybe<(args: CellMouseArgs<NoInfer<TRow>>, event: CellMouseEvent) => void>;
 
-interface BaseRenderRowProps<TRow, TSummaryRow = unknown> extends BaseCellRendererProps<TRow, TSummaryRow> {
-  viewportColumns: readonly CalculatedColumn<TRow, TSummaryRow>[];
+interface BaseRenderRowProps<TRow> extends BaseCellRendererProps<TRow> {
+  viewportColumns: readonly CalculatedColumn<TRow>[];
   rowIdx: number;
   selectedCellIdx: number | undefined;
   isRowSelectionDisabled: boolean;
@@ -186,14 +186,14 @@ interface BaseRenderRowProps<TRow, TSummaryRow = unknown> extends BaseCellRender
   gridRowStart: number;
 }
 
-export interface RenderRowProps<TRow, TSummaryRow = unknown> extends BaseRenderRowProps<TRow, TSummaryRow> {
+export interface RenderRowProps<TRow> extends BaseRenderRowProps<TRow> {
   row: TRow;
   /** Reserved row height in pixels; cells read it from `--rdg-row-height`, and wrapping text may outgrow it. */
   height: number;
   animateReorder?: boolean;
   selectedCellEditor: ReactElement<RenderEditCellProps<TRow>> | undefined;
-  onRowChange: (column: CalculatedColumn<TRow, TSummaryRow>, rowIdx: number, newRow: TRow) => void;
-  renderCell: (key: Key, props: CellRendererProps<TRow, TSummaryRow>) => ReactNode;
+  onRowChange: (column: CalculatedColumn<TRow>, rowIdx: number, newRow: TRow) => void;
+  renderCell: (key: Key, props: CellRendererProps<TRow>) => ReactNode;
 }
 
 /** A row's place in its tree, set on each row per the APG treegrid pattern. */
@@ -207,9 +207,9 @@ export interface TreeRowAttributes {
   'aria-setsize': number;
 }
 
-export interface RowsChangeData<R, SR = unknown> {
+export interface RowsChangeData<TRow> {
   indexes: number[];
-  column: CalculatedColumn<R, SR>;
+  column: CalculatedColumn<TRow>;
 }
 
 export interface SelectRowEvent<TRow> {
@@ -230,9 +230,9 @@ export interface SortColumn {
 export type CellNavigationMode = 'NONE' | 'CHANGE_ROW';
 type SortDirection = 'ASC' | 'DESC';
 
-export interface Renderers<TRow, TSummaryRow> {
-  renderCell?: Maybe<(key: Key, props: CellRendererProps<TRow, TSummaryRow>) => ReactNode>;
-  renderRow?: Maybe<(key: Key, props: RenderRowProps<TRow, TSummaryRow>) => ReactNode>;
+export interface Renderers<TRow> {
+  renderCell?: Maybe<(key: Key, props: CellRendererProps<TRow>) => ReactNode>;
+  renderRow?: Maybe<(key: Key, props: RenderRowProps<TRow>) => ReactNode>;
   noRowsFallback?: Maybe<ReactNode>;
 }
 

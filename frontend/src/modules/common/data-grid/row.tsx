@@ -9,7 +9,7 @@ import { cn } from './utils/grid-utils';
 // A subgrid row keeps the root grid's column tracks and gives drag and drop a hit-test box.
 const rowClassname = 'rdg-row group/row col-span-full grid grid-cols-subgrid aria-selected:bg-accent aria-selected:hover:bg-accent';
 
-function Row<R, SR>({
+function Row<TRow>({
   className,
   rowIdx,
   gridRowStart,
@@ -27,7 +27,7 @@ function Row<R, SR>({
   animateReorder,
   style,
   ...props
-}: RenderRowProps<R, SR>) {
+}: RenderRowProps<TRow>) {
   const reducedMotion = useReducedMotion();
 
   className = cn(rowClassname, `rdg-row-${rowIdx % 2 === 0 ? 'even' : 'odd'}`, className);
@@ -86,4 +86,4 @@ function Row<R, SR>({
 }
 
 const RowComponent = memo(Row) as typeof Row;
-export const defaultRenderRow = <R, SR>(key: React.Key, props: RenderRowProps<R, SR>) => <RowComponent key={key} {...props} />;
+export const defaultRenderRow = <TRow,>(key: React.Key, props: RenderRowProps<TRow>) => <RowComponent key={key} {...props} />;

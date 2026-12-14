@@ -5,15 +5,15 @@ import { floor, max, min } from '../utils/grid-utils';
 
 const unmeasuredRowCount = 30;
 
-interface ViewportRowsArgs<R> {
-  rows: readonly R[];
-  rowHeight: number | ((row: R) => number);
+interface ViewportRowsArgs<TRow> {
+  rows: readonly TRow[];
+  rowHeight: number | ((row: TRow) => number);
   clientHeight: number;
   scrollTop: number;
   enableVirtualization: boolean;
   measured: boolean;
   /** Height a rendered row was measured at; `undefined` positions the row at its estimate. */
-  getMeasuredHeight?: (row: R, rowIdx: number) => number | undefined;
+  getMeasuredHeight?: (row: TRow, rowIdx: number) => number | undefined;
 }
 
 interface RowPosition {
@@ -46,7 +46,7 @@ function buildTemplate(tracks: Iterable<string>) {
   return template;
 }
 
-export function useViewportRows<R>({
+export function useViewportRows<TRow>({
   rows,
   rowHeight,
   clientHeight,
@@ -54,7 +54,7 @@ export function useViewportRows<R>({
   enableVirtualization,
   measured,
   getMeasuredHeight,
-}: ViewportRowsArgs<R>) {
+}: ViewportRowsArgs<TRow>) {
   const layout = useMemo(() => {
     if (typeof rowHeight === 'number') {
       return {

@@ -48,22 +48,22 @@ function setRowDropEdge(rowEl: HTMLElement, zone: DropZone | null, prevRowElRef:
   prevRowElRef.current = el;
 }
 
-export interface RowDragConfig<R> {
+export interface RowDragConfig<TRow> {
   onRowReorder: (fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => void;
   onRowReparent?: (fromIdx: number, toIdx: number) => void;
   /** Runs per zone on every drag move: keep it O(1) or O(depth). */
   canDropRow?: (args: { fromIdx: number; toIdx: number; zone: 'top' | 'bottom' | 'center' }) => boolean;
-  renderRowDragPreview?: (row: R) => ReactNode;
+  renderRowDragPreview?: (row: TRow) => ReactNode;
 }
 
-interface RowDropTargetProps<R, SR> extends RenderRowProps<R, SR> {
+interface RowDropTargetProps<TRow> extends RenderRowProps<TRow> {
   rowKey: Key;
-  config: RowDragConfig<R>;
-  renderRow: (key: Key, props: RenderRowProps<R, SR>) => ReactNode;
+  config: RowDragConfig<TRow>;
+  renderRow: (key: Key, props: RenderRowProps<TRow>) => ReactNode;
 }
 
 /** Drop indicators update a data attribute on the row, not React state. */
-export function RowDropTarget<R, SR>({ rowKey, config, renderRow, ...props }: RowDropTargetProps<R, SR>) {
+export function RowDropTarget<TRow>({ rowKey, config, renderRow, ...props }: RowDropTargetProps<TRow>) {
   // Callback ref: the React Compiler skips a component that passes a ref object to a function during render
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   // Last row element marked with `data-drop-edge`, cleared when the pointer reaches another row.
@@ -148,7 +148,7 @@ export function RowDropTarget<R, SR>({ rowKey, config, renderRow, ...props }: Ro
 /** A control inside a handle cell registers here to become the row's only drag source. */
 export const RowDragHandleContext = createContext<((handle: HTMLElement | null) => void) | null>(null);
 
-export function RowDragCell<R, SR>({ rowIdx, row, column, className, config, ...props }: CellRendererProps<R, SR> & { config: RowDragConfig<R> }) {
+export function RowDragCell<TRow>({ rowIdx, row, column, className, config, ...props }: CellRendererProps<TRow> & { config: RowDragConfig<TRow> }) {
   const ref = useRef<HTMLDivElement>(null);
   // `isDragging` flips twice per drag: this state never updates per mousemove.
   const [isDragging, setIsDragging] = useState(false);

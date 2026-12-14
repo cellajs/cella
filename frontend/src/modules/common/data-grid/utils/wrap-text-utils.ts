@@ -62,11 +62,11 @@ function tierToHeight(tier: number, baseHeight: number, lineHeight = wrapTextLin
   return Math.max(baseHeight, tier * lineHeight + padding);
 }
 
-export function computeWrapTextRowHeight<R>(
+export function computeWrapTextRowHeight<TRow>(
   baseHeight: number,
-  columns: readonly CalculatedColumn<R, unknown>[],
-  row: R,
-  getRenderedWidth: (column: CalculatedColumn<R, unknown>) => number,
+  columns: readonly CalculatedColumn<TRow>[],
+  row: TRow,
+  getRenderedWidth: (column: CalculatedColumn<TRow>) => number,
   lineHeight = wrapTextLineHeight,
   padding = wrapTextPadding,
 ): number {
@@ -87,5 +87,4 @@ export function computeWrapTextRowHeight<R>(
   return tierToHeight(snapToTier(maxLines), baseHeight, lineHeight, padding);
 }
 
-export const hasWrapTextColumns = <R, SR>(columns: readonly Column<R, SR>[]): boolean =>
-  columns.some((col) => resolveWrapTextLines(col.wrapText) > 0);
+export const hasWrapTextColumns = <TRow>(columns: readonly Column<TRow>[]): boolean => columns.some((col) => resolveWrapTextLines(col.wrapText) > 0);

@@ -2,21 +2,21 @@
 
 import type { CalculatedColumn, CellNavigationMode, Position } from '../types';
 
-export function isCellEditableUtil<R, SR>(column: CalculatedColumn<R, SR>, row: R): boolean {
+export function isCellEditableUtil<TRow>(column: CalculatedColumn<TRow>, row: TRow): boolean {
   return column.renderEditCell != null && (typeof column.editable === 'function' ? column.editable(row) : column.editable) !== false;
 }
 
-interface GetNextSelectedCellPositionOptions<R, SR> {
+interface GetNextSelectedCellPositionOptions<TRow> {
   moveNext: boolean;
   cellNavigationMode: CellNavigationMode;
-  columns: readonly CalculatedColumn<R, SR>[];
+  columns: readonly CalculatedColumn<TRow>[];
   minRowIdx: number;
   maxRowIdx: number;
   currentPosition: Position;
   nextPosition: Position;
 }
 
-function findNextFocusableColumn<R, SR>(columns: readonly CalculatedColumn<R, SR>[], startIdx: number, direction: 1 | -1): number {
+function findNextFocusableColumn<TRow>(columns: readonly CalculatedColumn<TRow>[], startIdx: number, direction: 1 | -1): number {
   let idx = startIdx;
   const maxIdx = columns.length - 1;
 
@@ -29,7 +29,7 @@ function findNextFocusableColumn<R, SR>(columns: readonly CalculatedColumn<R, SR
   return direction === 1 ? maxIdx + 1 : -1;
 }
 
-export function getNextSelectedCellPosition<R, SR>({
+export function getNextSelectedCellPosition<TRow>({
   moveNext,
   cellNavigationMode,
   columns,
@@ -37,7 +37,7 @@ export function getNextSelectedCellPosition<R, SR>({
   maxRowIdx,
   currentPosition: { idx: currentIdx },
   nextPosition,
-}: GetNextSelectedCellPositionOptions<R, SR>): Position {
+}: GetNextSelectedCellPositionOptions<TRow>): Position {
   let { idx: nextIdx, rowIdx: nextRowIdx } = nextPosition;
   const columnsCount = columns.length;
 

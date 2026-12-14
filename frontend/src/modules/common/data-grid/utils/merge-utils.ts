@@ -14,7 +14,7 @@ interface ResolvedWidthOverrides {
   maxWidth?: number;
 }
 
-export function resolveModeOverrides<R, SR>(column: Column<R, SR>, activeModes: ActiveModes): ResolvedWidthOverrides {
+export function resolveModeOverrides<TRow>(column: Column<TRow>, activeModes: ActiveModes): ResolvedWidthOverrides {
   const resolved: ResolvedWidthOverrides = {};
   for (const mode of modePrecedence) {
     if (!activeModes[mode]) continue;
@@ -28,14 +28,14 @@ export function resolveModeOverrides<R, SR>(column: Column<R, SR>, activeModes: 
 }
 
 /** Aligns the host header's name over the cell's main content; `undefined` while a left slot sizes to its content. */
-export function getMergedHeaderPadding<R, SR>(column: CalculatedColumn<R, SR>): string | undefined {
+export function getMergedHeaderPadding<TRow>(column: CalculatedColumn<TRow>): string | undefined {
   const left = column.mergedSlots?.left;
   if (!left?.length || left.some(({ width }) => width == null)) return undefined;
   const widths = left.map(({ width }) => (typeof width === 'number' ? `${width}px` : width));
   return `calc(var(--spacing) * 2 * ${left.length + 1} + ${widths.join(' + ')})`;
 }
 
-export function resolveMergeRule<R, SR>(column: Column<R, SR>, activeModes: ActiveModes): ColumnMergeRule | undefined {
+export function resolveMergeRule<TRow>(column: Column<TRow>, activeModes: ActiveModes): ColumnMergeRule | undefined {
   for (let i = modePrecedence.length - 1; i >= 0; i--) {
     const mode = modePrecedence[i];
     if (!activeModes[mode]) continue;
@@ -58,7 +58,7 @@ export function warnInvalidMergeRule(columnKey: string, into: string): void {
 }
 
 /** Left and right slots render inline and add no row height. */
-export function computeMergedSlotExtraHeight<R, SR>(columns: readonly CalculatedColumn<R, SR>[]): number {
+export function computeMergedSlotExtraHeight<TRow>(columns: readonly CalculatedColumn<TRow>[]): number {
   let extra = 0;
   for (const column of columns) {
     const slots = column.mergedSlots;

@@ -8,7 +8,7 @@ import { renderHeaderCell } from '../render-header-cell';
 import type { ActiveModes, CalculatedColumn, Column, ColumnMergeRule, ColumnWidth, MergedSlot, TileSide } from '../types';
 import { breakpointOrder, clampColumnWidth, resolveMergeRule, resolveModeOverrides, warnInvalidMergeRule } from '../utils/grid-utils';
 
-type MutableCalculatedColumn<R, SR> = { -readonly [P in keyof CalculatedColumn<R, SR>]: CalculatedColumn<R, SR>[P] };
+type MutableCalculatedColumn<TRow> = { -readonly [P in keyof CalculatedColumn<TRow>]: CalculatedColumn<TRow>[P] };
 
 const defaultColumnWidth = 'auto';
 const defaultColumnMinWidth = 50;
@@ -16,28 +16,28 @@ const defaultColumnMinWidth = 50;
 const sortableIconMinWidth = 56;
 const defaultActiveModes: ActiveModes = { compact: false, mobile: false };
 
-interface CalculatedColumnsArgs<R, SR> {
-  rawColumns: readonly Column<R, SR>[];
-  getColumnWidth: (column: CalculatedColumn<R, SR>) => ColumnWidth;
+interface CalculatedColumnsArgs<TRow> {
+  rawColumns: readonly Column<TRow>[];
+  getColumnWidth: (column: CalculatedColumn<TRow>) => ColumnWidth;
   currentBreakpoint?: BreakpointKey;
   activeModes?: ActiveModes;
 }
 
-export function useCalculatedColumns<R, SR>({
+export function useCalculatedColumns<TRow>({
   rawColumns,
   getColumnWidth,
   currentBreakpoint = 'lg',
   activeModes = defaultActiveModes,
-}: CalculatedColumnsArgs<R, SR>) {
+}: CalculatedColumnsArgs<TRow>) {
   // Resizing is of no use on touch devices.
   const isMobile = currentBreakpoint === 'xs' || currentBreakpoint === 'sm';
 
   const columns = useMemo(() => {
-    const columns: MutableCalculatedColumn<R, SR>[] = [];
-    const slotColumns: { column: MutableCalculatedColumn<R, SR>; rule: ColumnMergeRule }[] = [];
+    const columns: MutableCalculatedColumn<TRow>[] = [];
+    const slotColumns: { column: MutableCalculatedColumn<TRow>; rule: ColumnMergeRule }[] = [];
 
     const bp = breakpointOrder[currentBreakpoint];
-    const isVisibleAtBreakpoint = (column: Column<R, SR>): boolean => {
+    const isVisibleAtBreakpoint = (column: Column<TRow>): boolean => {
       if (column.minBreakpoint && bp < breakpointOrder[column.minBreakpoint]) return false;
       if (column.maxBreakpoint && bp > breakpointOrder[column.maxBreakpoint]) return false;
       return true;
@@ -71,7 +71,7 @@ export function useCalculatedColumns<R, SR>({
       const sortable = rawColumn.sortable ?? false;
       const minWidth = overrides.minWidth ?? rawColumn.minWidth ?? defaultColumnMinWidth;
 
-      const column: MutableCalculatedColumn<R, SR> = {
+      const column: MutableCalculatedColumn<TRow> = {
         ...rawColumn,
         idx: 0,
         focusable: rawColumn.focusable ?? true,
@@ -114,7 +114,7 @@ export function useCalculatedColumns<R, SR>({
           const orderB = b.rule.order ?? Number.POSITIVE_INFINITY;
           return orderA === orderB ? 0 : orderA - orderB;
         });
-        const mergedSlots: Record<TileSide, MergedSlot<R, SR>[]> = { top: [], right: [], bottom: [], left: [] };
+        const mergedSlots: Record<TileSide, MergedSlot<TRow>[]> = { top: [], right: [], bottom: [], left: [] };
         for (const { column, rule } of hostSlots) {
           // Slot columns share the host's idx to keep row-change metadata in bounds.
           column.idx = host.idx;

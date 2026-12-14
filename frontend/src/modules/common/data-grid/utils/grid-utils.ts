@@ -16,7 +16,7 @@ export * from './wrap-text-utils';
 
 export const { min, max, floor, sign } = Math;
 
-export function clampColumnWidth<R, SR>(width: number, { minWidth, maxWidth }: CalculatedColumn<R, SR>): number {
+export function clampColumnWidth<TRow>(width: number, { minWidth, maxWidth }: CalculatedColumn<TRow>): number {
   const clampedWidth = max(width, minWidth);
 
   if (typeof maxWidth === 'number' && maxWidth >= minWidth) return min(clampedWidth, maxWidth);

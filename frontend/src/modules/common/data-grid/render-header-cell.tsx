@@ -4,7 +4,7 @@ import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from 'lucide-react';
 import { cn } from '~/utils/cn';
 import type { RenderHeaderCellProps } from './types';
 
-export function renderHeaderCell<R, SR>({ column, sortDirection }: RenderHeaderCellProps<R, SR>) {
+export function renderHeaderCell<TRow>({ column, sortDirection }: RenderHeaderCellProps<TRow>) {
   const { icon: Icon } = column;
   const SortIcon = sortDirection === 'DESC' ? ArrowDownIcon : sortDirection === 'ASC' ? ArrowUpIcon : ChevronsUpDownIcon;
 
