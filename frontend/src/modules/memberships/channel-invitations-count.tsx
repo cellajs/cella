@@ -5,6 +5,7 @@ import i18n from 'i18next';
 import { Suspense, useRef, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Organization } from 'sdk';
+import { isRecord } from 'shared/utils/as-record';
 import type { TriggerRef } from '~/modules/common/dialoger/use-dialoger';
 import { NamedText } from '~/modules/common/named-text';
 import { sheeter } from '~/modules/common/sheeter/use-sheeter';
@@ -17,8 +18,8 @@ import { lazyNamed } from '~/utils/lazy-named';
 
 const ChannelInvitationsList = lazyNamed(() => import('~/modules/memberships/channel-invitations-list'), 'ChannelInvitationsList');
 
-const hasIncluded = (channel: EnrichedChannel): channel is EnrichedChannel & Pick<Organization, 'included'> => 'included' in channel;
-const countsOf = (channel?: EnrichedChannel) => (channel && hasIncluded(channel) ? channel.included.counts : undefined);
+const hasIncluded = (channel: unknown): channel is Pick<Organization, 'included'> => isRecord(channel) && isRecord(channel.included);
+const countsOf = (channel: unknown) => (hasIncluded(channel) ? channel.included.counts : undefined);
 
 /** Starts no fetch: the detail refetch after a membership change updates this value. */
 function useCachedDetail({ entityType, id }: EnrichedChannel) {
@@ -30,7 +31,7 @@ function useCachedDetail({ entityType, id }: EnrichedChannel) {
       queryClient.getQueryCache().subscribe((event) => {
         if (event.query.queryHash === keyHash) onStoreChange();
       }),
-    () => queryClient.getQueryData<EnrichedChannel>(queryKey),
+    () => queryClient.getQueryData(queryKey),
   );
 }
 

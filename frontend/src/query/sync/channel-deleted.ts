@@ -9,7 +9,7 @@ import { invalidateMemberQueries } from '~/modules/memberships/member-refresh';
 import { cacheRemove, removeDetailQueriesOnceUnobserved } from '~/query/lists/cache-mutations';
 import { invalidateEmbeddingHosts } from '~/query/lists/embedding-hosts';
 import { getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
-import { forEachListQuery, listRows } from '~/query/lists/list-data';
+import { forEachListQuery, isRow, listRows } from '~/query/lists/list-data';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import { invalidateUndelivered } from '~/query/sync/fetch-prioritizer';
@@ -28,7 +28,7 @@ function removeAtOrInside(entityType: EntityType, channelId: string): RowBase[] 
   forEachListQuery(keys.list.base, (_, data) => {
     for (const row of listRows(data)) collect(row);
   });
-  for (const [, detail] of queryClient.getQueriesData<RowBase>({ queryKey: keys.detail.base })) if (detail) collect(detail);
+  for (const [, detail] of queryClient.getQueriesData({ queryKey: keys.detail.base })) if (isRow(detail)) collect(detail);
   if (found.size === 0) return [];
 
   cacheRemove(keys.list.base, [...found.values()]);

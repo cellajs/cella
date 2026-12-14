@@ -3,7 +3,7 @@
 import { createExtension, type ExtensionOptions } from '@blocknote/core';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { type AttachmentMedia, insertFiles } from '~/modules/common/blocknote/custom-file-panel/file-insertion';
-import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
+import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 
 const pluginKey = new PluginKey('file-entry');
 
@@ -33,7 +33,7 @@ const filesOf = (data: DataTransfer | null): File[] => {
 };
 
 /** A drop above a block's middle goes before it; a drop on no block goes after the last block. */
-const dropTarget = (editor: AnyBlockNoteEditor, event: DragEvent) => {
+const dropTarget = (editor: CustomBlockNoteEditor, event: DragEvent) => {
   const element = event.target instanceof Element ? event.target.closest('[data-id]') : null;
   const blockId = element?.getAttribute('data-id');
   if (!element || !blockId) {

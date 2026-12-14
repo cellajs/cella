@@ -2,9 +2,9 @@
 
 import { createExtension, type ExtensionOptions } from '@blocknote/core';
 import { Plugin, PluginKey } from 'prosemirror-state';
-import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
+import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 
-type EditorView = NonNullable<AnyBlockNoteEditor['prosemirrorView']>;
+type EditorView = NonNullable<CustomBlockNoteEditor['prosemirrorView']>;
 
 const pluginKey = new PluginKey('paste-scroll');
 

@@ -6,7 +6,7 @@ import { asRecord, isRecord } from 'shared/utils/as-record';
 import { writeKeepingMark } from '~/query/lists/cache-mutations';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { findInCache } from '~/query/lists/find-in-list-cache';
-import { forEachListQuery, mapListRows } from '~/query/lists/list-data';
+import { forEachListQuery, isRow, mapListRows } from '~/query/lists/list-data';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 
@@ -45,8 +45,8 @@ function patchHostCaches(
     writeKeepingMark(queryKey, () => patched);
   });
 
-  for (const [queryKey, host] of queryClient.getQueriesData<RowBase>({ queryKey: keys.detail.base })) {
-    if (!host) continue;
+  for (const [queryKey, host] of queryClient.getQueriesData({ queryKey: keys.detail.base })) {
+    if (!isRow(host)) continue;
     const patched = patchSingleHost(host, hostColumn, updateSet, removeSet, freshEmbedded);
     writeKeepingMark(queryKey, () => patched);
   }

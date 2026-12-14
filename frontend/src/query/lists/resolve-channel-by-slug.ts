@@ -43,7 +43,7 @@ export async function resolveChannelBySlug<
     const options = detailQueryOptions(cached.id);
 
     // Seeds the detail for an instant read, stamped never fetched: a list row lacks the detail's counts.
-    const seeded = !queryClient.getQueryData<T>(options.queryKey);
+    const seeded = !queryClient.getQueryData(options.queryKey);
     if (seeded) writeKeepingMark<T>(options.queryKey, () => cached, { updatedAt: 0 });
 
     // Offline too, a static read answers the detail the seed wrote without running its query

@@ -12,7 +12,7 @@ import { attachmentAtAddress } from '~/modules/attachment/helpers/attachment-at-
 import { flagUploading, isFlaggedUploading } from '~/modules/common/blocknote/custom-elements/media/media-uploads-extension';
 import { type AttachmentMedia, insertFiles } from '~/modules/common/blocknote/custom-file-panel/file-insertion';
 import { mediaAsLines, mediaLine, pictureTaker, type TakenPicture } from '~/modules/common/blocknote/helpers/pasted-media';
-import type { AnyBlockNoteEditor, InsertedBlock, InsertedBlocks } from '~/modules/common/blocknote/types';
+import type { CustomBlock, CustomBlockNoteEditor, InsertedBlock, InsertedBlocks } from '~/modules/common/blocknote/types';
 
 const pluginKey = new PluginKey('pasted-media');
 
@@ -44,7 +44,8 @@ const convertSlice = (slice: Slice, ctx: MediaRefContext, convert: (blocks: Inse
     content.forEach((node) => {
       if (node.type.isInGroup('bnBlock') && holdsRefusedMedia(node, ctx)) {
         changed = true;
-        for (const block of convert([nodeToBlock(node, node)])) nodes.push(blockToNode(block, node.type.schema));
+        const refused: CustomBlock = nodeToBlock(node, node);
+        for (const block of convert([refused])) nodes.push(blockToNode(block, node.type.schema));
         return;
       }
       const inner = node.isTextblock || node.isLeaf || node.type.isInGroup('bnBlock') ? undefined : convertContent(node.content);
@@ -105,7 +106,7 @@ interface BroughtPicture extends TakenPicture {
 }
 
 // One upload for a paste's pictures: their blocks go in after the first place, then each moves to its picture's place.
-const uploadAtPlaces = async (editor: AnyBlockNoteEditor, brought: BroughtPicture[], media: AttachmentMedia) => {
+const uploadAtPlaces = async (editor: CustomBlockNoteEditor, brought: BroughtPicture[], media: AttachmentMedia) => {
   const read = await Promise.all(brought.map(({ file }) => file));
   flagUploading(
     editor,
@@ -131,7 +132,8 @@ const uploadAtPlaces = async (editor: AnyBlockNoteEditor, brought: BroughtPictur
   // The upload's blocks, in order and waiting for their files; none when the document guard refused them.
   const uploads: string[] = [];
   for (let next = editor.getNextBlock(first.id); next && uploads.length < placed.length; next = editor.getNextBlock(next)) {
-    if (!isFlaggedUploading(editor, next.id) || next.props.url || next.props.name !== placed[uploads.length].file.name) break;
+    const props: Record<string, unknown> = next.props;
+    if (!isFlaggedUploading(editor, next.id) || props.url || props.name !== placed[uploads.length].file.name) break;
     uploads.push(next.id);
   }
   editor.transact(() => {
@@ -166,7 +168,7 @@ export const pastedMediaExtension = createExtension(({ editor, options }: Extens
             const media = options.getMedia();
             const take = pictureTaker(appConfig.uploads.maxFilesPerUpload);
             const brought: BroughtPicture[] = [];
-            const placeOf = (block: InsertedBlock) => {
+            const placeOf = (block: InsertedBlock): InsertedBlocks | undefined => {
               const picture = take(block);
               if (!picture) return undefined;
               const id = crypto.randomUUID();

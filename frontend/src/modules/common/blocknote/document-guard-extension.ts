@@ -8,7 +8,7 @@ import type { EditorView } from 'prosemirror-view';
 import { bracketDepth, documentRequestBytes, maxBlockDepth, maxDocumentRequestBytes } from 'shared/documents/document-limits';
 import { ySyncPluginKey, yUndoPluginKey } from 'y-prosemirror';
 import { excerptLength } from '~/modules/common/blocknote/helpers/pasted-text';
-import type { AnyBlockNoteEditor, InsertedBlocks } from '~/modules/common/blocknote/types';
+import type { CustomBlock, CustomBlockNoteEditor, InsertedBlocks } from '~/modules/common/blocknote/types';
 import { toaster } from '~/modules/common/toaster/toaster';
 
 /** Levels blocks may nest to in the editor; a top-level block is level 1. */
@@ -85,7 +85,8 @@ export const measureDocument = (doc: PMNode): DocumentMeasure => {
 };
 
 /** The request bytes an editor's document may still grow by before the server refuses it. */
-export const documentRoom = (editor: AnyBlockNoteEditor) => Math.max(0, maxDocumentRequestBytes - measureDocument(editor.prosemirrorState.doc).bytes);
+export const documentRoom = (editor: CustomBlockNoteEditor) =>
+  Math.max(0, maxDocumentRequestBytes - measureDocument(editor.prosemirrorState.doc).bytes);
 
 export type DocumentChange = (tr: Transaction) => void;
 
@@ -93,7 +94,7 @@ export type DocumentChange = (tr: Transaction) => void;
 export const replaceBlock =
   (id: string, blocks: InsertedBlocks): DocumentChange =>
   (tr) => {
-    const block = getBlock(tr.doc, id);
+    const block: CustomBlock | undefined = getBlock(tr.doc, id);
     if (block) removeAndInsertBlocks(tr, [id], [...blocks, ...block.children]);
   };
 
@@ -120,7 +121,7 @@ export const withinDocumentLimit = (state: EditorState, changes: DocumentChange[
 };
 
 /** Makes `changes`, a transaction each, if they pass `withinDocumentLimit`; false when nothing changed. */
-export const changeWithinLimit = (editor: AnyBlockNoteEditor, changes: DocumentChange[]) => {
+export const changeWithinLimit = (editor: CustomBlockNoteEditor, changes: DocumentChange[]) => {
   if (!withinDocumentLimit(documentState(editor.prosemirrorState), changes)) return false;
   // Measured as a whole: the guard would judge the first of them with what the later ones take out still in
   for (const change of changes) editor.transact((tr) => change(tr.setMeta(documentGuardKey, 'measured')));

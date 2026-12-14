@@ -22,7 +22,7 @@ import { type RefContext, resolveOriginalFileUrl } from '~/modules/attachment/he
 import { fileGroupExtension } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
 import { openAttachment } from '~/modules/common/blocknote/helpers/open-attachment';
 import { blocksForText, putInBlocks, putInLimits, type TextFormat, textFormatOf } from '~/modules/common/blocknote/helpers/text-file';
-import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
+import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 import { DropdownActionItem, DropdownActionSeparator } from '~/modules/common/dropdowner/dropdown-action-item';
 import { dropdowner } from '~/modules/common/dropdowner/use-dropdowner';
 import type { IconComponent } from '~/modules/common/icons/types';
@@ -34,7 +34,7 @@ interface FileRef {
 }
 
 // One undo brings the file back. The download stops at the byte limit even when the block claims a smaller size.
-const putIn = async (editor: AnyBlockNoteEditor, { id, props }: FileRef, format: TextFormat, media: RefContext) => {
+const putIn = async (editor: CustomBlockNoteEditor, { id, props }: FileRef, format: TextFormat, media: RefContext) => {
   const url = await resolveOriginalFileUrl(props, media);
   const response = url ? await fetch(url).catch(() => null) : null;
   const text = response?.ok ? await readTextUpTo(response, putInLimits.bytes).catch(() => null) : null;
@@ -54,7 +54,7 @@ const putInActions: Record<TextFormat['type'], { icon: IconComponent; label: TKe
 
 interface MediaActionsProps {
   block: FileRef;
-  editor: AnyBlockNoteEditor;
+  editor: CustomBlockNoteEditor;
   onEdit: (field: 'name' | 'caption') => void;
   /** On a tile: adds a download button, out of the Tab order when `grouped` (the menu holds Download too). */
   tile?: 'grouped' | 'lone';

@@ -13,6 +13,9 @@ export const isListPage = (data: unknown): data is ListPage<unknown> =>
 export const isPagedList = (data: unknown): data is PagedList<unknown> =>
   isRecord(data) && Array.isArray(data.pages) && data.pages.every(isListPage) && Array.isArray(data.pageParams);
 
+/** A cached detail: a record with a string `id`. */
+export const isRow = (data: unknown): data is RowBase => isRecord(data) && typeof data.id === 'string';
+
 /**
  * A row a later page repeats shows once, on the earlier page: a row entering ahead of a page shifts later pages.
  * Given `unknown` data, the caller vouches for `TItem`: the guards check the container, never its rows.

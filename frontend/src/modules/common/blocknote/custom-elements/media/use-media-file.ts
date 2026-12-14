@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { getBlockPendingUpload, type PendingUpload, subscribePendingUploads } from '~/modules/attachment/helpers/pending-uploads';
-import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
+import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 
 /** `gone`: the reference resolves to no file (deleted, denied, refused by the media grammar). */
 export type MediaFile = { status: 'loading' } | { status: 'ready'; src: string } | { status: 'pending'; pending: PendingUpload } | { status: 'gone' };
 
 /** Resolves again when a file still on its uploader's device arrives. */
-export function useMediaFile(editor: AnyBlockNoteEditor, url: string, attachmentId: string): MediaFile {
+export function useMediaFile(editor: CustomBlockNoteEditor, url: string, attachmentId: string): MediaFile {
   const [file, setFile] = useState<MediaFile>({ status: 'loading' });
 
   useEffect(() => {

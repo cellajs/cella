@@ -15,9 +15,9 @@ export type CustomBlock = typeof customSchema.Block;
 // biome-ignore lint/suspicious/noExplicitAny: schema-agnostic editor type
 export type AnyBlockNoteEditor = BlockNoteEditor<any, any, any>;
 
-/** Blocks for any editor to insert; a parsed block carries an id of its own. */
-export type InsertedBlocks = Parameters<AnyBlockNoteEditor['insertBlocks']>[0];
-export type InsertedBlock = InsertedBlocks[number];
+/** A block to insert; a parsed block carries an id of its own. */
+export type InsertedBlock = typeof customSchema.PartialBlock;
+export type InsertedBlocks = InsertedBlock[];
 
 export type CustomBlockTypes = CustomBlock['type'];
 export type CustomBlockMediaTypes = Extract<CustomBlockTypes, MediaBlockType>;

@@ -16,6 +16,7 @@ import {
   seqOf,
 } from '~/query/lists/entity-query-registry';
 import { findInCache } from '~/query/lists/find-in-list-cache';
+import { isRow } from '~/query/lists/list-data';
 import type { RowBase } from '~/query/lists/types';
 import { isTombstone, spliceRowsIntoLists } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
@@ -43,8 +44,8 @@ export function removeEntityDetailsBelow(entityType: ProductEntityType, channelI
   const keys = getEntityQueryKeys(entityType);
   const columns = hierarchy.getOrderedAncestors(entityType).map((type) => appConfig.entityIdColumnKeys[type]);
   const below = queryClient
-    .getQueriesData<RowBase>({ queryKey: keys.detail.base })
-    .flatMap(([, row]) => (row && columns.some((column) => asRecord(row)[column] === channelId) ? [row.id] : []));
+    .getQueriesData({ queryKey: keys.detail.base })
+    .flatMap(([, row]) => (isRow(row) && columns.some((column) => asRecord(row)[column] === channelId) ? [row.id] : []));
   removeDetailQueriesOnceUnobserved(keys.detail.base, below);
 }
 
