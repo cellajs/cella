@@ -231,7 +231,7 @@ export function ResizablePanelGroup({
       panelsRef.current.map((panel) => [panel.id, { width: panel.element.getBoundingClientRect().width, collapsed: isCollapsed(panel) }]),
     );
     clearTimeout(glideRef.current?.timer);
-    glideRef.current ??= { closing: new Set(), timer: 0 };
+    if (!glideRef.current) glideRef.current = { closing: new Set(), timer: 0 };
     const run = glideRef.current;
     container.setAttribute('data-gliding', '');
     change();
