@@ -82,7 +82,10 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
       wss.on('connection', (socket) => {
         socket.on('message', (data) => {
           try {
-            const { activity, rows } = JSON.parse(data.toString());
+            const { activity, rows } = JSON.parse(data.toString()) as {
+              activity?: { id: string; subjectId: string };
+              rows?: { activityId: string; rowData: { id: string } }[];
+            };
             // Only a row message carries `activity`; a product message lists its `rows`, any other holds one row.
             if (!activity) return;
             if (rows) received.push({ activityIds: rows.map((row: any) => row.activityId), rowIds: rows.map((row: any) => row.rowData.id) });

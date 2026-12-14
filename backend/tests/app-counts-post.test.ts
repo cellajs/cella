@@ -107,7 +107,7 @@ describe('app counts', async () => {
       [organizationIds.second]: ['Brugwachter', { [memberRole]: 1 }, { [lastType]: 2 }],
       [organizationIds.empty]: ['Stille Kamer', {}, {}],
     } as const;
-    const sent: AppCountsBody = JSON.parse(text);
+    const sent = JSON.parse(text) as AppCountsBody;
     expect(sent).toEqual({
       // The demo's account counts in no total; an account in no tenant does.
       userCount: 3,
@@ -157,7 +157,7 @@ describe('app counts', async () => {
     const escaped = JSON.stringify(text);
     expect(Buffer.byteLength(escaped)).toBeLessThanOrEqual(3 * 1024 * 1024);
     expect(gzipSync(escaped).length).toBeLessThanOrEqual(900 * 1024);
-    const sent: AppCountsBody = JSON.parse(text);
+    const sent = JSON.parse(text) as AppCountsBody;
     expect(sent).toMatchObject({ userCount: 90_000, organizationCount: 6000 });
     const ids = sent.organizations.map(([id]) => id);
     expect(ids.length).toBeGreaterThan(500);

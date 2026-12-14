@@ -110,7 +110,7 @@ describe('share page', () => {
     window.dispatchEvent(new ErrorEvent('error', { message: error.message, filename: window.location.href, lineno: 1, colno: 1, error }));
 
     type SentItem = [{ type: string }, { exception?: { values: { stacktrace?: { frames: { filename?: string }[] } }[] } }];
-    const sentItems = (): SentItem[] => JSON.parse(JSON.stringify(sentry.sent)).flatMap(([, items]: [unknown, SentItem[]]) => items);
+    const sentItems = (): SentItem[] => (JSON.parse(JSON.stringify(sentry.sent)) as [unknown, SentItem[]][]).flatMap(([, items]) => items);
     await vi.waitFor(() => expect(sentItems().some(([{ type }]) => type === 'event')).toBe(true));
 
     const [, event] = sentItems().find(([{ type }]) => type === 'event') ?? [];

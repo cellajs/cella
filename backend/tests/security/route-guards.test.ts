@@ -135,7 +135,7 @@ describe('Route guards', async () => {
     // Positive control: the system role passes the guard on each route; a later guard or validation may still refuse.
     for (const operation of sysAdminOnly) {
       const answer = await request(operation, sysAdmin.sessionCookie);
-      const body: { type?: unknown } | undefined = await answer.json().catch(() => undefined);
+      const body = (await answer.json().catch(() => undefined)) as { type?: unknown } | undefined;
       expect(body?.type, nameOf(operation)).not.toBe('no_sysadmin');
     }
   });
@@ -171,7 +171,7 @@ describe('Route guards', async () => {
         headers: key.headers,
         body: operation.method === 'GET' ? undefined : '{}',
       });
-      const { type, reason } = await answer.json();
+      const { type, reason } = (await answer.json()) as { type?: unknown; reason?: unknown };
       expect({ status: answer.status, type, reason }, nameOf(operation)).toEqual({ status: 403, type: 'forbidden', reason: 'insufficient_scope' });
     }
   });

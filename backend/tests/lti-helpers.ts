@@ -31,10 +31,14 @@ export const fetchApp = async (path: string, init?: RequestInit) =>
 
 /** The storage exchange a login or launch page carries in its body. */
 export const pageExchange = (page: string) => {
-  const exchange: { subject: string; key: string; value?: string; next?: string; origin: string; target?: string } = JSON.parse(
-    decodeHtml(/data-exchange="([^"]*)"/.exec(page)?.[1] ?? '{}'),
-  );
-  return exchange;
+  return JSON.parse(decodeHtml(/data-exchange="([^"]*)"/.exec(page)?.[1] ?? '{}')) as {
+    subject: string;
+    key: string;
+    value?: string;
+    next?: string;
+    origin: string;
+    target?: string;
+  };
 };
 
 /** Resolves every host to the loopback address, where the test listeners answer. */

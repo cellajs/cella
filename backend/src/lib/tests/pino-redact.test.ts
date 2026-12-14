@@ -15,7 +15,7 @@ const collectLog = (obj: object): Record<string, unknown> => {
     destination: { write: (line: string) => lines.push(line) },
   });
   logger.info(obj);
-  return JSON.parse(lines[0]!);
+  return JSON.parse(lines[0]!) as Record<string, unknown>;
 };
 
 describe('backend log redaction paths', () => {

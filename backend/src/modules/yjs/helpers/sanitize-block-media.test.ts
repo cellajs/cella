@@ -12,6 +12,11 @@ const attachmentId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c';
 const image = (url: string) => ({ id: '1', type: 'image', props: { url, caption: '' }, content: [], children: [] });
 const paragraph = () => ({ id: '2', type: 'paragraph', props: {}, content: [], children: [] });
 
+interface StoredBlock {
+  props: Record<string, unknown>;
+  children: StoredBlock[];
+}
+
 describe('sanitizeBlockMediaUrls', () => {
   it('passes an attachment id and an own-organization key through unchanged (positive control)', () => {
     const description = JSON.stringify([paragraph(), image(attachmentId), image(ownKey)]);
@@ -50,7 +55,7 @@ describe('sanitizeBlockMediaUrls', () => {
     const result = sanitizeBlockMediaUrls(description, ctx);
 
     expect(result.sanitized).toBe(true);
-    expect(JSON.parse(result.description)[0].children[0].props.url).toBe('');
+    expect((JSON.parse(result.description) as StoredBlock[])[0].children[0].props.url).toBe('');
   });
 
   it('blanks a media block whose props is not an object, and one hidden under a node without a string type', () => {
@@ -62,7 +67,7 @@ describe('sanitizeBlockMediaUrls', () => {
     const result = sanitizeBlockMediaUrls(description, ctx);
 
     expect(result.sanitized).toBe(true);
-    const [mediaBlock, oddNode] = JSON.parse(result.description);
+    const [mediaBlock, oddNode] = JSON.parse(result.description) as StoredBlock[];
     expect(mediaBlock.props).toEqual({ url: '' });
     expect(oddNode.children[0].props.url).toBe('');
     expect(sanitizeBlockMediaUrls(result.description, ctx).sanitized).toBe(false);

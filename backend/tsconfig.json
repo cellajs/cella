@@ -1,7 +1,7 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "lib": ["es2024", "DOM"],
+    "lib": ["es2024"],
 
     "rootDir": "../",
     "sourceMap": true,
@@ -17,6 +17,6 @@
       "#json/*": ["../shared/json/*"],
     },
   },
-  "include": ["src/**/*", "drizzle.config.ts", "rolldown.config.ts", "vitest.config.ts", "emails", "../shared/*", "tests", "scripts", "bench", "../cdc/src/**/*"],
+  "include": ["src/**/*", "drizzle.config.ts", "rolldown.config.ts", "vitest.config.ts", "emails", "../shared/*", "tests", "scripts", "bench", "../cdc/src/**/*", "../shared/src/boundary.d.ts"],
   "exclude": ["**/node_modules", "**/dist", "**/.*/"]
 }

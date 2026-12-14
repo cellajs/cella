@@ -28,8 +28,8 @@ const EmailPreview = ({ lng, placeholders }: EmailPreviewArgs) => {
   useEffect(() => {
     fetch(`${devEmails}/list`)
       .then(readOk)
-      .then((res) => res.json())
-      .then((list: { names: string[] }) => setNames(list.names))
+      .then((res) => res.json() as Promise<{ names: string[] }>)
+      .then((list) => setNames(list.names))
       .catch((err) => setError(err.message));
   }, []);
 

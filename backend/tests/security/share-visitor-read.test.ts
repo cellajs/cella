@@ -122,7 +122,7 @@ describe('Share visitor read', async () => {
     expect(opened.headers.get('Cache-Control')).toBe('private, no-store');
 
     const body = await bodyOf(opened);
-    const view: OpenAttachmentShareResponse = JSON.parse(body);
+    const view = JSON.parse(body) as OpenAttachmentShareResponse;
     expect(view).toMatchObject({ id: sharedId, name: 'Plan', filename: 'plan.pdf', variants: ['original'] });
     expect([...new Set(body.match(uuidPattern))]).toEqual([sharedId]);
     for (const leak of [live.tenantId, live.organization.id, code]) expect(body).not.toContain(leak);
@@ -154,14 +154,14 @@ describe('Share visitor read', async () => {
   });
 
   it("must not sign a file of the share's organization beyond the shared row", async () => {
-    const signed: PresignAttachmentShareUrlsResponse = await (await presign(live.tenantId, code, [sharedId, siblingId])).json();
+    const signed = (await (await presign(live.tenantId, code, [sharedId, siblingId])).json()) as PresignAttachmentShareUrlsResponse;
     expect(signed.results.map(({ attachmentId }) => attachmentId)).toEqual([sharedId]);
     expect(signed.refusedIds).toEqual([siblingId]);
   });
 
   it("must not sign a file under a share for more than 15 minutes, nor past the share's end", async () => {
     const expiryOf = async (shareCode: string, id: string) => {
-      const signed: PresignAttachmentShareUrlsResponse = await (await presign(live.tenantId, shareCode, [id])).json();
+      const signed = (await (await presign(live.tenantId, shareCode, [id])).json()) as PresignAttachmentShareUrlsResponse;
       const params = new URL(signed.results[0]?.url ?? '').searchParams;
       const signedAt = (params.get('X-Amz-Date') ?? '').replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, '$1-$2-$3T$4:$5:$6Z');
       const lifetime = Number(params.get('X-Amz-Expires'));

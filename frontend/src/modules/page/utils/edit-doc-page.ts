@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { isRecord } from 'shared/utils/as-record';
 import { toaster } from '~/modules/common/toaster/toaster';
 import type { DocRenderMode } from '~/modules/page/content';
 
@@ -25,7 +26,7 @@ export async function editDocPage(slug: string, ops: DocEditOps): Promise<void> 
     });
     if (!response.ok) {
       const detail = await response.json().catch(() => null);
-      throw new Error(detail?.error ?? `Request failed (${response.status})`);
+      throw new Error(isRecord(detail) && typeof detail.error === 'string' ? detail.error : `Request failed (${response.status})`);
     }
   } catch (error) {
     toaster.error(error instanceof Error ? error.message : 'Failed to save page');

@@ -30,7 +30,11 @@ describe('request id', () => {
     // Without a session `/me` answers 401 with an error body; the second request brings an id of its own.
     for (const headers of [defaultHeaders, { ...defaultHeaders, 'X-Request-Id': 'caller-chosen-id' }]) {
       const response = await asTracedPort(() => baseApp.request('/me', { headers }));
-      answers.push({ status: response.status, header: response.headers.get('X-Request-Id'), body: await response.json() });
+      answers.push({
+        status: response.status,
+        header: response.headers.get('X-Request-Id'),
+        body: (await response.json()) as Record<string, unknown>,
+      });
     }
 
     // A dispatch into the app from inside a request's span, like an MCP tool call.

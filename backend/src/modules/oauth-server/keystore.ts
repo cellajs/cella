@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { createPrivateKey, createPublicKey } from 'node:crypto';
+import { z } from '@hono/zod-openapi';
 import { and, eq, lt, sql } from 'drizzle-orm';
 import { calculateJwkThumbprint, createLocalJWKSet, errors, exportJWK, generateKeyPair, importJWK, type JWK, type JWTVerifyGetKey } from 'jose';
 import { baseDb, type DbOrTx } from '#/db/db';
@@ -12,6 +13,8 @@ import { TimeSpan } from '#/utils/time-span';
 
 const alg = 'RS256';
 const encryptionPurpose = 'signing-key';
+/** A signing key row decrypted: a private JWK whose members `importJWK` and `publicHalf` read. */
+const storedJwkSchema = z.record(z.string(), z.unknown());
 const verifyCacheMs = 5 * 60 * 1000;
 /** A key is published this long before it signs and after it stops: far beyond the verify cache and one-hour tokens. */
 const rotationPeriod = new TimeSpan(30, 'd');
@@ -76,7 +79,9 @@ export async function rotateSigningKeys(): Promise<boolean> {
 export async function readSigningJwks(): Promise<{ keys: JWK[] }> {
   const rows = await baseDb.select().from(signingKeysTable);
   const order: Record<SigningKeyModel['status'], number> = { current: 0, next: 1, previous: 2 };
-  const keys = rows.sort((a, b) => order[a.status] - order[b.status]).map((row): JWK => JSON.parse(decryptData(row.privateJwk, encryptionPurpose)));
+  const keys = rows
+    .sort((a, b) => order[a.status] - order[b.status])
+    .map((row): JWK => storedJwkSchema.parse(JSON.parse(decryptData(row.privateJwk, encryptionPurpose))));
   return { keys };
 }
 

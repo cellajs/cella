@@ -130,7 +130,7 @@ export async function embeddedSessionOf(fetchApp: AppFetch, finished: Response) 
   const cookie = browserKeyCookieOf(finished)?.pair ?? '';
   const redeemed = await redeemHandoff(fetchApp, handoffCodeOf(finished), cookie);
   expect(redeemed.status).toBe(200);
-  const { token }: { token: string } = await redeemed.json();
+  const { token } = (await redeemed.json()) as { token: string };
   return { cookie, token };
 }
 
@@ -261,7 +261,7 @@ export async function authorizationCode(
   });
   jar.absorb(decision);
   if (decision.status !== 200) {
-    return { code: null, verifier, consent, failure: { status: decision.status, body: await decision.json() } };
+    return { code: null, verifier, consent, failure: { status: decision.status, body: (await decision.json()) as Record<string, unknown> } };
   }
   const { redirectUrl } = (await decision.json()) as { redirectUrl: string };
 
@@ -276,7 +276,7 @@ export async function authorizationCode(
     const again = /\/oauth\/interaction\/([^/?]+)$/.exec(next)?.[1];
     if (again) {
       const why = await fetch(`${origin}/oauth/interaction/${again}/details`, { headers: { Cookie: jar.header() } });
-      throw new Error(`Provider asked for another interaction: ${JSON.stringify((await why.json()).prompt)}`);
+      throw new Error(`Provider asked for another interaction: ${JSON.stringify(((await why.json()) as { prompt: unknown }).prompt)}`);
     }
     if (next.startsWith(input.redirectUri)) {
       const params = new URL(next).searchParams;

@@ -243,7 +243,7 @@ describe('spendCookieToken', () => {
     const cookie = authCookie('mfa-challenge', rawToken);
 
     const responses = await Promise.all([request('/spend/mfa-challenge', [cookie], 'POST'), request('/spend/mfa-challenge', [cookie], 'POST')]);
-    const spent = await Promise.all(responses.map(async (response) => (await response.json()).spent));
+    const spent = await Promise.all(responses.map(async (response) => ((await response.json()) as { spent: unknown }).spent));
 
     expect(spent.filter(Boolean)).toEqual([expect.objectContaining({ id: token.id, userId: user.id })]);
     expect(spent.filter((row) => row === null)).toHaveLength(1);
@@ -266,12 +266,12 @@ describe('spendCookieToken', () => {
     const { token, rawToken } = await issueToken(ctx, { kind: 'invitation', email: address() });
 
     const byRawValue = await request('/spend/invitation', [authCookie('invitation', rawToken)], 'POST');
-    expect((await byRawValue.json()).spent).toBeNull();
+    expect(await byRawValue.json()).toMatchObject({ spent: null });
     expect(await rowOf(token.id)).toBeDefined();
 
     const cookie = setCookiePair(await request(`/open/invitation/${rawToken}`), 'invitation');
     const bySingleUse = await request('/spend/invitation', [cookie], 'POST');
-    expect((await bySingleUse.json()).spent).toMatchObject({ id: token.id });
+    expect(await bySingleUse.json()).toMatchObject({ spent: { id: token.id } });
     expect(await rowOf(token.id)).toBeUndefined();
   });
 
@@ -286,7 +286,7 @@ describe('spendCookieToken', () => {
     expect(cookieChange(rolledBack, 'mfa-challenge')).toBeUndefined();
 
     const retried = await request('/spend/mfa-challenge', [cookie], 'POST');
-    expect((await retried.json()).spent).toMatchObject({ id: token.id });
+    expect(await retried.json()).toMatchObject({ spent: { id: token.id } });
     expect(cookieChange(retried, 'mfa-challenge')).toBe('cleared');
     expect(await rowOf(token.id)).toBeUndefined();
   });
@@ -297,7 +297,7 @@ describe('spendCookieToken', () => {
     await expire(token.id);
 
     const response = await request('/spend/mfa-challenge', [authCookie('mfa-challenge', rawToken)], 'POST');
-    expect((await response.json()).spent).toBeNull();
+    expect(await response.json()).toMatchObject({ spent: null });
     expect(await rowOf(token.id)).toBeUndefined();
   });
 });

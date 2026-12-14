@@ -45,7 +45,7 @@ describe('a create refused after a reload', () => {
       .execute(typed)
       .catch(() => {});
     // What the persister stores of the paused create, through JSON as on disk
-    const stored = JSON.parse(JSON.stringify(dehydrate(sent)));
+    const stored = JSON.parse(JSON.stringify(dehydrate(sent))) as ReturnType<typeof dehydrate>;
 
     const reloaded = new QueryClient();
     createDefaults(reloaded, () => Promise.reject(new Error('Forbidden')));

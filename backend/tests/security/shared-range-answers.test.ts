@@ -100,7 +100,7 @@ describe('Shared range answers', async () => {
     const written = await fetchRange(writer.sessionCookie);
     expect(written.status).toBe(200);
     const writerBody = await written.text();
-    expect(JSON.parse(writerBody).results).toHaveLength(2);
+    expect((JSON.parse(writerBody) as { results: unknown[] }).results).toHaveLength(2);
     // The reader shares the writer's class: the reader's fetch right after takes the kept answer.
     expect((await fetchRange(reader.sessionCookie)).headers.get('x-range-answer')).toBe('kept');
 

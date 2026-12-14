@@ -389,7 +389,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     await writing;
 
     const stored = async () => {
-      const { orgs } = JSON.parse((await db.kv.get('sync'))!.value).state;
+      const { orgs } = (JSON.parse((await db.kv.get('sync'))!.value) as { state: { orgs: Record<string, unknown> } }).state;
       return { rows: await db.queries.count(), orgs: Object.keys(orgs) };
     };
     expect(await stored()).toEqual({ rows: 1, orgs: ['org-1'] });

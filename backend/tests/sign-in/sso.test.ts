@@ -134,7 +134,7 @@ describe('SSO sign-in through an institution', async () => {
 
   const stateOf = (response: Response) => new URL(response.headers.get('location') ?? 'http://x').searchParams.get('state') ?? '';
   const statePayload = (state: string) => {
-    const payload = JSON.parse(mockCookieStore.get('sso-state') ?? '{}');
+    const payload = JSON.parse(mockCookieStore.get('sso-state') ?? '{}') as Record<string, unknown>;
     expect(payload.state).toBe(state);
     return payload;
   };

@@ -104,8 +104,8 @@ describe('Passkey Authentication', async () => {
       const listed = await rawJsonRequest('/auth/me', sessionCookie);
 
       const fields = Object.keys(passkeySchema.shape).sort();
-      expect(Object.keys(created.body).sort()).toEqual(fields);
-      expect(listed.body.passkeys.map((passkey: object) => Object.keys(passkey).sort())).toEqual([fields]);
+      expect(Object.keys(created.body as object).sort()).toEqual(fields);
+      expect((listed.body as { passkeys: object[] }).passkeys.map((passkey) => Object.keys(passkey).sort())).toEqual([fields]);
     });
   });
 

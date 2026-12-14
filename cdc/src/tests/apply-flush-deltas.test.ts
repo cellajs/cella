@@ -25,7 +25,7 @@ const db = {
       dbOps.push({ type: 'execute', sql: sqlParts });
       return { rows: [], rowCount: 1 };
     }
-    const channelKeys = Object.keys(JSON.parse(chunks.find((c: any) => typeof c === 'string')!));
+    const channelKeys = Object.keys(JSON.parse(chunks.find((c: any) => typeof c === 'string')!) as Record<string, unknown>);
     dbOps.push({ type: 'upsert', channelKeys });
     return { rows: channelKeys.map((channel_key) => ({ channel_key, counts: upsertReturnValue })), rowCount: channelKeys.length };
   }),

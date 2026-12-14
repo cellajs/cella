@@ -117,7 +117,7 @@ describe('Bundles', async () => {
         const form = init?.body;
         if (!(form instanceof FormData)) throw new Error('An Assembly create sends a form');
         const params = String(form.get('params'));
-        const notifyUrl = new URL(JSON.parse(params).notify_url);
+        const notifyUrl = new URL((JSON.parse(params) as { notify_url: string }).notify_url);
         return { params, expected: form.get('num_expected_upload_files'), token: notifyUrl.searchParams.get('token') ?? '' };
       });
 

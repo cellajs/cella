@@ -79,7 +79,11 @@ describe('bundle volume Assembly', () => {
 
   it('waits for the text entries, counts every file against its cap, and reports to the volume', async () => {
     const form = await createdForm();
-    const params = JSON.parse(String(form.get('params')));
+    const params = JSON.parse(String(form.get('params'))) as {
+      auth: { max_number_of_files: number; max_size: number };
+      notify_url: string;
+      notification_payload: string[];
+    };
     expect(form.get('num_expected_upload_files')).toBe('3');
     expect(params.auth.max_number_of_files).toBe(input.imports.length + input.textCount);
     expect(params.auth.max_size).toBeGreaterThan(input.textBytes + Buffer.byteLength(String(form.get('params'))));

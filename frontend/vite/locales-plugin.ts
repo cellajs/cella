@@ -22,7 +22,9 @@ const readLanguage = async (srcDir: string, language: string): Promise<Record<st
   const entries = await fsp.readdir(path.join(srcDir, language), { withFileTypes: true }).catch(() => []);
   const names = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.json')).map((entry) => entry.name);
   const files = await Promise.all(
-    names.map(async (name) => [path.basename(name, '.json'), JSON.parse(await fsp.readFile(path.join(srcDir, language, name), 'utf8'))] as const),
+    names.map(
+      async (name) => [path.basename(name, '.json'), JSON.parse(await fsp.readFile(path.join(srcDir, language, name), 'utf8')) as Resources] as const,
+    ),
   );
   return Object.fromEntries(files);
 };

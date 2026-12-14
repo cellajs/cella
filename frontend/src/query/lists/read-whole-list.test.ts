@@ -23,7 +23,7 @@ const rowsOf = (count: number, prefix = 'row') => Array.from({ length: count }, 
 /** Mimics `readListPage` (backend/src/utils/list-page.ts) with an unsealed token; `cap` is the list's largest page. */
 const servePage = <T extends Row>(list: T[], { maxPageSize: asked, skip = 0, pageToken }: PageRequest, cap: number): Page<T> => {
   const maxPageSize = Math.min(asked, cap);
-  const position: { offset: number; anchors: string[] } = pageToken ? JSON.parse(pageToken) : { offset: 0, anchors: [] };
+  const position = pageToken ? (JSON.parse(pageToken) as { offset: number; anchors: string[] }) : { offset: 0, anchors: [] };
   const reach = skip || !position.anchors.length ? 0 : Math.min(10, position.offset);
   const start = position.offset + skip - reach;
   const items = list.slice(start, start + reach + maxPageSize + 1);

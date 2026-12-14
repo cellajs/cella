@@ -423,7 +423,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     const both = `${embedded.cookie}; ${member.sessionCookie}`;
 
     const me = (headers: Record<string, string>) => fetchApp('/me', { headers });
-    const userOf = async (headers: Record<string, string>) => (await (await me(headers)).json()).user;
+    const userOf = async (headers: Record<string, string>) => ((await (await me(headers)).json()) as { user: { id: string } }).user;
     const embeddedUser = await userOf(embeddedHeaders({ token: embedded.token, cookie: both }));
     expect(embeddedUser.id).not.toBe(member.id);
     expect((await userOf({ Cookie: both })).id).toBe(member.id);
@@ -446,7 +446,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       body: '{}',
     });
     expect(tenant.status).toBe(403);
-    expect((await tenant.json()).type).toBe('anonymous_session_restricted');
+    expect(await tenant.json()).toMatchObject({ type: 'anonymous_session_restricted' });
 
     const deleted = await call(deleteLtiConnection, {
       path: { tenantId: connected.org.tenantId, organizationId: connected.org.id, connectionId: connected.connection.id },

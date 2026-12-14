@@ -36,7 +36,7 @@ const captureSends = () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_url: string, init?: RequestInit) => {
-      bodies.push(JSON.parse(String(init?.body)));
+      bodies.push(JSON.parse(String(init?.body)) as SentBody);
       return new Response(null, { status: 201 });
     }),
   );

@@ -64,7 +64,7 @@ const fakePlatform = (configuration = platformConfiguration(), { clientId = `cli
       return Response.json(configuration);
     }
     if (method === 'POST' && url.href === configuration.registration_endpoint) {
-      const request = JSON.parse(body ?? '{}');
+      const request = JSON.parse(body ?? '{}') as Record<string, unknown> & { jwks_uri: string };
       const { baseApp } = await import('#/routes');
       const keySet = await baseApp.request(new URL(request.jwks_uri).pathname);
       registrations.push({ authorization: headers.Authorization, body: request, keySetStatus: keySet.status });
@@ -157,7 +157,7 @@ describe('LTI registration', async () => {
       const transport: GuardedTransport = async ({ url, method, body }) => {
         if (method === 'GET' && url.href === canvas.configurationUrl) return Response.json(canvas.configuration);
         if (method !== 'POST' || url.href !== canvas.configuration.registration_endpoint) return new Response(null, { status: 404 });
-        requests.push(JSON.parse(body ?? '{}'));
+        requests.push(JSON.parse(body ?? '{}') as Record<string, Record<string, unknown>>);
         return Response.json(canvas.registration, { status: 201 });
       };
       const { link } = await mintLink();
@@ -204,7 +204,7 @@ describe('LTI registration', async () => {
     const listed: unknown[] = [];
     const refusing: GuardedTransport = async ({ url, method, body }) => {
       if (method === 'GET' && url.href === configurationUrl) return Response.json(platformConfiguration());
-      keySets.push(JSON.parse(body ?? '{}').jwks_uri);
+      keySets.push((JSON.parse(body ?? '{}') as { jwks_uri: string }).jwks_uri);
       const path = { tenantId: org.tenantId, organizationId: org.id };
       listed.push((await call(listLtiConnections, { path, headers: { ...defaultHeaders, Cookie: user.sessionCookie } })).data);
       return Response.json({ error: 'invalid_client_metadata' }, { status: 400 });

@@ -27,7 +27,7 @@ const fakeSubscriber = (memberships: MembershipBase[], userId: string, organizat
   const received: StreamChange[] = [];
   const stream = {
     writeSSE: async ({ data }: { data: string }) => {
-      received.push(JSON.parse(data));
+      received.push(JSON.parse(data) as StreamChange);
     },
   } as unknown as SSEStreamingApi;
 

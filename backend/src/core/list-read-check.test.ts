@@ -37,7 +37,7 @@ describe('a list page of entity rows', () => {
     const app = await listApp();
     const response = await app.request(`/rows/${productType}`);
     expect(response.status).toBe(500);
-    expect((await response.json()).message).toContain(`${productType} rows`);
+    expect(await response.json()).toMatchObject({ message: expect.stringContaining(`${productType} rows`) });
     if (otherProductType) expect((await app.request(`/rows/${productType}?viewed=${otherProductType}`)).status).toBe(500);
   });
 

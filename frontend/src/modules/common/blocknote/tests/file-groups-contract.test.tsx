@@ -75,7 +75,7 @@ const document = JSON.stringify([
   paragraph('end'),
 ]);
 // The last of the ten: past two rows at every column count
-const hiddenImageId = JSON.parse(document)[13].props.url;
+const hiddenImageId = (JSON.parse(document) as { props: { url: string } }[])[13].props.url;
 
 const tileAttribute = /^data-(file-group|span-|row-end-|natural-shape)/;
 

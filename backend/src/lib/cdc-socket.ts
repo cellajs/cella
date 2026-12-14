@@ -150,8 +150,8 @@ class CdcSocket {
     try {
       const parsed = JSON.parse(data);
 
-      if (parsed?._control) {
-        this.receiveControlMessage(parsed);
+      if (isRecord(parsed) && typeof parsed._control === 'string' && parsed._control) {
+        this.receiveControlMessage({ _control: parsed._control, payload: parsed.payload });
         return;
       }
 
@@ -159,7 +159,8 @@ class CdcSocket {
 
       if (!result.success) {
         this.parseErrors++;
-        const preview = { type: parsed?.activity?.type, action: parsed?.activity?.action };
+        const activity = isRecord(parsed) && isRecord(parsed.activity) ? parsed.activity : undefined;
+        const preview = { type: activity?.type, action: activity?.action };
         log.error('CDC message schema validation failed - message dropped', { errors: result.error.issues, preview });
         return;
       }

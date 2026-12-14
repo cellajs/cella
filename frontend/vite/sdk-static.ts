@@ -4,9 +4,11 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 import { buildDocsFiles } from '../../sdk/src/openapi-parser/docs-files.ts';
+import type { OpenApiSpec } from '../../sdk/src/openapi-parser/types.ts';
 
 const sdkGenDir = resolve(import.meta.dirname, '../../sdk/gen');
 const specPath = join(sdkGenDir, 'openapi.json');
+const readSpec = () => JSON.parse(readFileSync(specPath, 'utf-8')) as OpenApiSpec;
 
 /** The generated SDK files the docs pages fetch. */
 const sdkFiles = ['openapi.json', 'zod.gen.ts', 'types.gen.ts'];
@@ -18,7 +20,7 @@ let docsCache: { mtimeMs: number; files: Map<string, string> } | undefined;
 const docsFiles = (): Map<string, string> => {
   if (!existsSync(specPath)) return new Map();
   const { mtimeMs } = statSync(specPath);
-  if (docsCache?.mtimeMs !== mtimeMs) docsCache = { mtimeMs, files: buildDocsFiles(JSON.parse(readFileSync(specPath, 'utf-8'))) };
+  if (docsCache?.mtimeMs !== mtimeMs) docsCache = { mtimeMs, files: buildDocsFiles(readSpec()) };
   return docsCache.files;
 };
 
@@ -32,7 +34,7 @@ export const sdkStatic = (): Plugin => ({
   load(id) {
     if (id !== resolvedRetentionId) return;
     this.addWatchFile(specPath);
-    const schedule = existsSync(specPath) ? JSON.parse(readFileSync(specPath, 'utf-8'))['x-retention'] : undefined;
+    const schedule = existsSync(specPath) ? readSpec()['x-retention'] : undefined;
     if (!schedule) this.error(`${specPath} has no x-retention: run pnpm sdk`);
     return `export const retentionSchedule = ${JSON.stringify(schedule)};`;
   },

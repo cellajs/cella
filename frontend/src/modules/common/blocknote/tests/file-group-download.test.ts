@@ -49,7 +49,7 @@ const fileBlocks = (files: FileSpec[]): CustomBlock[] =>
         children: [],
       })),
     ),
-  );
+  ) as CustomBlock[];
 
 const serve = (name: string, text: string, spec: Partial<FileSpec> = {}): FileSpec => {
   const url = `https://cdn.test/${encodeURIComponent(name)}-${++counter}`;

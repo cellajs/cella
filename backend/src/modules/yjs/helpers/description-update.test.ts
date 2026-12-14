@@ -47,7 +47,12 @@ describe('buildYjsSeed', () => {
       { id: 'p2', type: 'paragraph', props: {}, content: [{ type: 'mention', props: { id: 'user-1', name: 'Ada' } }], children: [] },
       { id: 'c1', type: 'checklistItem', props: { checked: true }, content: [{ type: 'text', text: 'Done', styles: {} }], children: [] },
     ];
-    const restored = JSON.parse(stateToBlocksJson(seedState(JSON.stringify(blocks))));
+    const restored = JSON.parse(stateToBlocksJson(seedState(JSON.stringify(blocks)))) as {
+      id: string;
+      type: string;
+      props: Record<string, unknown>;
+      content: unknown[];
+    }[];
     expect(restored.map((block: { id: string; type: string }) => [block.id, block.type])).toEqual([
       ['p1', 'paragraph'],
       ['p2', 'paragraph'],

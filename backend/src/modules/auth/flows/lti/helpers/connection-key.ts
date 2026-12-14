@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { z } from '@hono/zod-openapi';
 import { calculateJwkThumbprint, exportJWK, generateKeyPair, importJWK, type JWK } from 'jose';
 import type { ConnectionModel } from '#/modules/connections/connections-db';
 import { decryptData, encryptData } from '#/utils/data-encryption';
@@ -27,6 +28,9 @@ interface ConnectionKey {
 
 type KeyHolder = Pick<ConnectionModel, 'id' | 'privateJwk'>;
 
+/** What `connections.privateJwk` decrypts to; a JWK's members are checked where they are read. */
+const connectionKeysSchema = z.array(z.object({ jwk: z.record(z.string(), z.unknown()), mintedAt: z.string() }));
+
 const newKey = async (): Promise<ConnectionKey> => {
   const { privateKey } = await generateKeyPair(alg, { extractable: true });
   const jwk = await exportJWK(privateKey);
@@ -42,7 +46,7 @@ export const mintConnectionKey = async (connectionId: string) => encryptKeys(con
 const keysOf = ({ id, privateJwk }: KeyHolder): ConnectionKey[] => {
   if (!privateJwk) return [];
   try {
-    return JSON.parse(decryptData(privateJwk, encryptionPurpose(id)));
+    return connectionKeysSchema.parse(JSON.parse(decryptData(privateJwk, encryptionPurpose(id))));
   } catch (err) {
     log.error('LTI connection key does not decrypt', { connectionId: id, err });
     return [];

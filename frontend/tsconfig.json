@@ -12,6 +12,6 @@
     }
   },
 
-  "include": ["src/**/*", "vite.config.ts", "vitest.config.ts", "vitest.setup.ts", ".storybook/**/*", "../shared/*", "script", "vite/**/*"],
+  "include": ["src/**/*", "vite.config.ts", "vitest.config.ts", "vitest.setup.ts", ".storybook/**/*", "../shared/*", "script", "vite/**/*", "../shared/src/boundary.d.ts", "../shared/src/boundary.dom.d.ts"],
   "exclude": ["**/node_modules", "**/dist"]
 }

@@ -175,7 +175,13 @@ if (import.meta.main) {
       throw new Error(`${appShapePermissionsEdit.file} no longer holds \`${appShapePermissionsEdit.from}\`: adjust write-template-config.ts.`);
     }
     // create-cella edits these paths in a new app: a rename the manifest misses breaks the scaffolder.
-    const { remove, empty, copy, link, edit } = JSON.parse(readFileSync(join(repoRoot, 'cella/create-cella.json'), 'utf8'));
+    const { remove, empty, copy, link, edit } = JSON.parse(readFileSync(join(repoRoot, 'cella/create-cella.json'), 'utf8')) as {
+      remove: string[];
+      empty: string[];
+      copy: Record<string, string>;
+      link: Record<string, string>;
+      edit: Record<string, string>;
+    };
     const manifestPaths: string[] = [...remove, ...empty, ...Object.keys(copy), ...Object.keys(link), ...Object.values<string>(edit)];
     const missing = manifestPaths.filter((path) => !existsSync(join(repoRoot, path)));
     if (missing.length) throw new Error(`cella/create-cella.json names paths the template lacks: ${missing.join(', ')}.`);

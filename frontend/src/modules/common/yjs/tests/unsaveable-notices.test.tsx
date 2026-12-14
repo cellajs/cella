@@ -142,7 +142,7 @@ describe('parking edits that can never be saved', () => {
       await act(async () => root?.unmount());
       const container = await renderActions();
       await act(async () => button(container, 'c:copy_text').click());
-      expect(JSON.parse(copyBlocksToClipboard.mock.calls[i][0] as string)[0].content[0].text).toBe(text);
+      expect((JSON.parse(copyBlocksToClipboard.mock.calls[i][0] as string) as { content: { text: string }[] }[])[0].content[0].text).toBe(text);
     }
   });
 });

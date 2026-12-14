@@ -56,7 +56,10 @@ describe('Health endpoint', () => {
     const res = await fetchHealth('?depth=full');
     const text = await res.text();
     expect(text).not.toContain('job_marker');
-    expect(JSON.parse(text).components.jobs).toMatchObject({ status: 'degraded', reason: 'jobs_unreadable' });
+    expect((JSON.parse(text) as { components: Record<string, unknown> }).components.jobs).toMatchObject({
+      status: 'degraded',
+      reason: 'jobs_unreadable',
+    });
   });
 
   it("must not show a CDC flush failure's query text in the unauthenticated diagnostics", async () => {
@@ -75,7 +78,7 @@ describe('Health endpoint', () => {
     try {
       const text = await (await fetchHealth('?depth=full')).text();
       expect(text).not.toContain('cdc_marker');
-      expect(JSON.parse(text).components.cdc).toEqual({ status: 'degraded', reason: 'reading_again' });
+      expect((JSON.parse(text) as { components: Record<string, unknown> }).components.cdc).toEqual({ status: 'degraded', reason: 'reading_again' });
     } finally {
       cdcSocket.close();
     }

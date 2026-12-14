@@ -816,7 +816,7 @@ describe("the form's document while a paste waits for its upload", () => {
     const settled = writes.length;
     type('T');
     expect(writes).toHaveLength(settled + 1);
-    expect(texts(JSON.parse(writes.at(-1) as string))).toEqual(['T']);
+    expect(texts(JSON.parse(writes.at(-1) as string) as Parameters<typeof texts>[0])).toEqual(['T']);
     // Now the form holds the editor's document, and the next keys wait for a pause
     type('o');
     expect(writes).toHaveLength(settled + 1);
