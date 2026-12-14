@@ -15,7 +15,10 @@ interface MemberAddedStatic {
   role: EntityRole;
 }
 
-type MemberAddedRecipient = EmailRecipient & { name: string; entityLink: string };
+interface MemberAddedRecipient extends EmailRecipient {
+  name: string;
+  entityLink: string;
+}
 
 const previewStatics: MemberAddedStatic = {
   senderName: 'John Doe',

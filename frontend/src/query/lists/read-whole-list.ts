@@ -59,7 +59,9 @@ export async function readRequest<T>(send: () => Promise<T>, signal?: AbortSigna
 }
 
 /** The backend sets `positionLost` when a page read by token may not start where the previous page ended. */
-type ReadPage<T> = ListPage<T> & { positionLost?: true };
+interface ReadPage<T> extends ListPage<T> {
+  positionLost?: true;
+}
 
 type FetchPage<T> = (page: PageRequest, signal?: AbortSignal) => Promise<ReadPage<T>>;
 

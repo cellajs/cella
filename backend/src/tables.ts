@@ -15,8 +15,12 @@ import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { usersTable } from '#/modules/user/user-db';
 
-type TableWithId = AnyPgTable & { id: PgColumn };
-export type TableWithIdAndSlug = TableWithId & { slug: PgColumn };
+interface TableWithId extends AnyPgTable {
+  id: PgColumn;
+}
+export interface TableWithIdAndSlug extends TableWithId {
+  slug: PgColumn;
+}
 /** A table the entity resolvers read by id, or by slug when it has one. */
 export type ResolvableTable = TableWithId | TableWithIdAndSlug;
 

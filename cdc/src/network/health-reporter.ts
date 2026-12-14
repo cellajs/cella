@@ -9,7 +9,9 @@ import { wsClient } from './websocket-client';
 const healthReportIntervalMs = 15_000;
 
 /** CDC's grade, which the API passes on, and the generation of the books. */
-export type HealthReport = HealthGrade & { generation: number };
+export interface HealthReport extends HealthGrade {
+  generation: number;
+}
 
 let timer: NodeJS.Timeout | null = null;
 

@@ -6,7 +6,9 @@ import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import type { Member } from '~/modules/memberships/types';
 
-type MentionMenuItem = DefaultReactSuggestionItem & { id: string };
+interface MentionMenuItem extends DefaultReactSuggestionItem {
+  id: string;
+}
 
 const getMentionMenuItems = (members: Member[], editor: CustomBlockNoteEditor, query: string): MentionMenuItem[] => {
   const typed = query.toLowerCase();

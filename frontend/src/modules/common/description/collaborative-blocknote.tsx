@@ -26,35 +26,33 @@ type PassthroughProps = Omit<
   'collaboration' | 'defaultValue' | 'updateData' | 'id' | 'fillStatus' | 'editable' | 'files'
 >;
 
-type CollaborativeBlockNoteProps = PassthroughProps &
-  YjsDocRef & {
-    /**
-     * Unconditional update permission, which the relay checks again.
-     * Without it no token is fetched and no connection opens.
-     */
-    canEdit: boolean;
-    /** Stored description blocks: the source of truth outside a collaborative session. */
-    description: string | null;
-    /** Commits the editor's document: a cache patch while collaborative, a REST write for a type with Yjs off. */
-    updateData: (description: string, collaborative: boolean) => Promise<void> | void;
-    /** Shown while there is no live editor; `null` renders nothing. */
-    waitingFallback?: ReactNode;
-    /** The document's ids and its entity id as `documentKey` fill the rest. */
-    files?: Pick<DocumentFiles, 'zipName' | 'opensPreview'>;
-    /**
-     * Where connecting and offline show: by default a tag under the description's end, out of the flow.
-     * `host` shows nothing but a screen reader's status: the host reads `useDescriptionConnection`.
-     */
-    connectionStatus?: 'tag' | 'host';
-  };
+interface CollaborativeBlockNoteProps extends PassthroughProps, YjsDocRef {
+  /**
+   * Unconditional update permission, which the relay checks again.
+   * Without it no token is fetched and no connection opens.
+   */
+  canEdit: boolean;
+  /** Stored description blocks: the source of truth outside a collaborative session. */
+  description: string | null;
+  /** Commits the editor's document: a cache patch while collaborative, a REST write for a type with Yjs off. */
+  updateData: (description: string, collaborative: boolean) => Promise<void> | void;
+  /** Shown while there is no live editor; `null` renders nothing. */
+  waitingFallback?: ReactNode;
+  /** The document's ids and its entity id as `documentKey` fill the rest. */
+  files?: Pick<DocumentFiles, 'zipName' | 'opensPreview'>;
+  /**
+   * Where connecting and offline show: by default a tag under the description's end, out of the flow.
+   * `host` shows nothing but a screen reader's status: the host reads `useDescriptionConnection`.
+   */
+  connectionStatus?: 'tag' | 'host';
+}
 
-type CollaborativeHostProps = PassthroughProps &
-  Pick<CollaborativeBlockNoteProps, 'updateData' | 'description'> & {
-    files: DocumentFiles;
-    scope: YjsDocRef;
-    staticView: ReactNode;
-    connectionStatus: 'tag' | 'host';
-  };
+interface CollaborativeHostProps extends PassthroughProps, Pick<CollaborativeBlockNoteProps, 'updateData' | 'description'> {
+  files: DocumentFiles;
+  scope: YjsDocRef;
+  staticView: ReactNode;
+  connectionStatus: 'tag' | 'host';
+}
 
 /** Delay before "connecting" shows: a connection quicker than this swaps to the editor with no tag shown. */
 const connectingNoticeMs = 1_000;

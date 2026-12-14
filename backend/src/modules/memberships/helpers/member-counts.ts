@@ -26,12 +26,12 @@ import { entityTables, getEntityTable } from '#/tables';
 type MemberCountProductType = (typeof appConfig.memberCountProductTypes)[number];
 
 /** Columns every counted product table carries; only a table with drafts has `publishedAt`. */
-type MemberCountTable = AnyPgTable & {
+interface MemberCountTable extends AnyPgTable {
   createdBy: PgColumn;
   deletedAt: PgColumn;
   createdAt: PgColumn;
   publishedAt?: PgColumn;
-};
+}
 
 const memberCountTable = (productType: MemberCountProductType): MemberCountTable =>
   entityTables[productType as keyof typeof entityTables] as MemberCountTable;

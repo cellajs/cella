@@ -9,10 +9,10 @@ import type { RowBase } from '~/query/lists/types';
 import { isTombstone } from '~/query/lists/write-rows';
 import type { QueryOrgContext } from '~/query/types';
 
-type RowScope = QueryOrgContext & {
+interface RowScope extends QueryOrgContext {
   /** Narrows the read to this channel's subtree; without it, the read covers the whole organization. */
   channelId?: string;
-};
+}
 
 interface ReadAllRowsOptions {
   signal: AbortSignal;

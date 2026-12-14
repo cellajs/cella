@@ -57,7 +57,11 @@ function showsTabsInMenu(slot: Slot): boolean {
   return surface === 'tabs' && isChannel(entityType) && channelTabsInMenu(entityType);
 }
 
-type NavCandidate = PlacementDescriptor & { order: number; path: PageTab['path']; params: PageTab['params'] };
+interface NavCandidate extends PlacementDescriptor {
+  order: number;
+  path: PageTab['path'];
+  params: PageTab['params'];
+}
 
 const toolParam = (params: unknown) => (params as { tool?: string } | undefined)?.tool;
 

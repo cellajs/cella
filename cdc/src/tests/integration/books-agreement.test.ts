@@ -101,7 +101,9 @@ vi.mock('#/tables', async () => {
   };
 });
 
-type SyntheticTable = AnyPgTable & { id: AnyPgColumn };
+interface SyntheticTable extends AnyPgTable {
+  id: AnyPgColumn;
+}
 type Row = Record<string, unknown> & { id: string };
 
 const tables = (await import('#/tables')) as unknown as {

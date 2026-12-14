@@ -24,7 +24,9 @@ import { tokenPaging } from '~/query/lists/infinite-query-options';
 import type { ListFilters } from '~/query/types';
 
 type RequestFilters = ListFilters<NonNullable<ListRequestsData['query']>>;
-type RequestsListParams = RequestFilters & { limit?: number };
+interface RequestsListParams extends RequestFilters {
+  limit?: number;
+}
 
 const requestsKeys = {
   table: {

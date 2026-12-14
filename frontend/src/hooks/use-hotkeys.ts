@@ -10,7 +10,9 @@ interface KeyboardModifiers {
   shift: boolean;
 }
 
-type Hotkey = KeyboardModifiers & { key?: string };
+interface Hotkey extends KeyboardModifiers {
+  key?: string;
+}
 
 const modifierKeys = ['alt', 'ctrl', 'meta', 'shift', 'mod'];
 

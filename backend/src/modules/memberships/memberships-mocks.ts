@@ -19,7 +19,10 @@ export const getMembershipOrderOffset = (channelId: string): number => {
   return offset;
 };
 
-type ChannelRef = { id: string; tenantId: string } & Partial<ChannelIdColumns>;
+interface ChannelRef extends Partial<ChannelIdColumns> {
+  id: string;
+  tenantId: string;
+}
 type ChannelIdOverrides = Partial<ChannelIdColumns>;
 
 /** An `ancestorId` that invents ids suits a wire mock only: in a database row those ids violate foreign keys. */

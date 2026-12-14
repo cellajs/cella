@@ -52,7 +52,9 @@ export const organizationQueryOptions = (id: string, tenantId: string) =>
     refetchOnMount: false,
   });
 
-type OrganizationsListParams = OrganizationFilters & { limit?: number };
+interface OrganizationsListParams extends OrganizationFilters {
+  limit?: number;
+}
 
 /** Leaves out `include`: queries with and without counts share one list key. */
 const withDefaults = ({

@@ -10,7 +10,10 @@ import type { DraggableItemData } from '~/utils/get-draggable-item-data';
 
 export type UserMenu = Record<MenuSection['entityType'], UserMenuItem[]>;
 
-export type UserMenuItem = EnrichedChannel & { membership: MembershipBase; submenu?: UserMenuItem[] };
+export interface UserMenuItem extends EnrichedChannel {
+  membership: MembershipBase;
+  submenu?: UserMenuItem[];
+}
 
 export type MenuItemDragData = DraggableItemData<UserMenuItem, 'menuItem'>;
 

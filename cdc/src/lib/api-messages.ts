@@ -15,7 +15,9 @@ import { resolveChannelKey } from '../utils/plan-flush-deltas';
 type ProductMessageInput = Extract<CdcMessageInput, { rows: unknown }>;
 
 /** An activity with the id its flush gave it. */
-type RecordedActivity = CdcActivity & { id: string };
+interface RecordedActivity extends CdcActivity {
+  id: string;
+}
 
 type SentActivity = Omit<RecordedActivity, keyof typeof auditOnlyColumns>;
 
@@ -31,17 +33,19 @@ type RowActivityColumns = 'actorId' | 'changedFields' | 'stx';
 type CdcMessageRow = Omit<ProductMessageInput['rows'][number], RowActivityColumns> & Pick<CdcActivity, RowActivityColumns>;
 
 /** The message of a non-product row, sent whole. */
-type CdcRowMessage = Omit<Exclude<CdcMessageInput, { rows: unknown }>, 'activity'> & { activity: SentActivity };
+interface CdcRowMessage extends Omit<Exclude<CdcMessageInput, { rows: unknown }>, 'activity'> {
+  activity: SentActivity;
+}
 
 /** The message of one audience's product rows; the API derives the change frames from the rows. */
-type CdcProductMessage = Omit<ProductMessageInput, 'activity' | 'rows'> & {
+interface CdcProductMessage extends Omit<ProductMessageInput, 'activity' | 'rows'> {
   activity: Omit<SentActivity, PerRowActivityColumns | 'organizationId' | 'tenantId'> & {
     entityType: ProductEntityType;
     organizationId: string;
     tenantId: string;
   };
   rows: CdcMessageRow[];
-};
+}
 
 /** What CDC sends the API for a change: the envelope `cdcMessageSchema` takes, the activity as CDC records it. */
 export type CdcOutboundMessage = CdcRowMessage | CdcProductMessage;

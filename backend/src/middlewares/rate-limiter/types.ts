@@ -53,7 +53,10 @@ export interface RateLimitPolicy {
 }
 
 /** A route limiter; `keyPrefix` (`<key>_<mode>`) starts the keys of its rows. */
-export type RateLimiterHandler = XMiddlewareHandler & { keyPrefix: string; buckets: Bucket[] };
+export interface RateLimiterHandler extends XMiddlewareHandler {
+  keyPrefix: string;
+  buckets: Bucket[];
+}
 
 interface LimiterBaseOpts {
   /** Function name override for OpenAPI documentation (defaults to `${key}Limiter`) */

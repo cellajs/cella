@@ -33,7 +33,12 @@ export interface DialogData {
   keepOpen?: () => boolean;
 }
 
-export type InternalDialog = DialogData & { open?: boolean; content: ReactNode; containerElement?: HTMLDivElement; layer: HTMLElement | null };
+export interface InternalDialog extends DialogData {
+  open?: boolean;
+  content: ReactNode;
+  containerElement?: HTMLDivElement;
+  layer: HTMLElement | null;
+}
 
 interface DialogStoreState {
   dialogs: InternalDialog[];

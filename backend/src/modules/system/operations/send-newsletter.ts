@@ -11,7 +11,9 @@ import type { sendNewsletterBodySchema } from '#/modules/system/system-schema';
 import { log } from '#/utils/logger';
 import { newsletterEmail } from '../../../../emails';
 
-type SendNewsletterInput = z.infer<typeof sendNewsletterBodySchema> & { toSelf: boolean };
+interface SendNewsletterInput extends z.infer<typeof sendNewsletterBodySchema> {
+  toSelf: boolean;
+}
 
 /**
  * Emails subscribed members of `organizationIds` who hold one of `roles`, or only the sender for a preview (`toSelf`).

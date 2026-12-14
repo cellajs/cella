@@ -49,7 +49,10 @@ export const deleteAttachmentsMutationFn = async ({ tenantId, organizationId, ro
   batchDeleteAttachments({ path: { tenantId, organizationId }, body: { ids: rows.map((row) => row.id), stx } });
 
 /** Without `shareEndsAt`, a running share keeps its end date. */
-export type ShareAttachmentVars = QueryOrgContext & { id: string; shareEndsAt?: string | null };
+export interface ShareAttachmentVars extends QueryOrgContext {
+  id: string;
+  shareEndsAt?: string | null;
+}
 
 // Minting the stx here is minting it at the edit: a share never queues.
 // Its variables carry no stx: the persister stores no share to replay.

@@ -65,7 +65,12 @@ export type ServedConnection = Omit<ConnectionModel, 'privateJwk'>;
 export type InsertConnectionModel = typeof connectionsTable.$inferInsert;
 
 /** An LTI connection with its issuer, client id and LTI config present. */
-export type LtiConnection = ConnectionModel & { kind: 'lti'; issuer: string; clientId: string; config: LtiConnectionConfig };
+export interface LtiConnection extends ConnectionModel {
+  kind: 'lti';
+  issuer: string;
+  clientId: string;
+  config: LtiConnectionConfig;
+}
 
 /** Whether a row is a registered LTI connection with its config; a `pending` LTI connection has no client id. */
 export const isLtiConnection = <T extends ServedConnection>(row: T): row is T & Pick<LtiConnection, 'kind' | 'issuer' | 'clientId' | 'config'> =>

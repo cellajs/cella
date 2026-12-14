@@ -57,7 +57,9 @@ export interface DocumentFiles {
 }
 
 /** The file context an editor hands its upload panels and paste handlers. */
-export type EditorMedia = Pick<DocumentFiles, 'organizationId' | 'tenantId'> & { upload?: MediaUpload };
+export interface EditorMedia extends Pick<DocumentFiles, 'organizationId' | 'tenantId'> {
+  upload?: MediaUpload;
+}
 
 export interface CommonBlockNoteProps {
   id: string;

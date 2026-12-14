@@ -27,7 +27,9 @@ export async function loadChannelTabGrants(channel: CanRow): Promise<PlacementGr
 }
 
 /** A list row may come without its writer or its stored arrangement. */
-type TabsChannel = EnrichedChannel & ArrangedChannel & { createdBy?: ActorRef | null };
+interface TabsChannel extends EnrichedChannel, ArrangedChannel {
+  createdBy?: ActorRef | null;
+}
 
 export function useChannelTabOptions(channel: TabsChannel): NavTabOptions {
   const can = useCan({ ignoreArchive: true });

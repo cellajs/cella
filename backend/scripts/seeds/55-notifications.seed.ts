@@ -32,7 +32,10 @@ const mentionBodies = [
 ];
 
 type SubjectTable = AnyPgTable & Record<'id' | 'organizationId' | 'createdAt' | 'deletedAt' | 'description' | 'updatedAt' | 'updatedBy', PgColumn>;
-type SubjectRow = NotificationSubjectRow & { tenantId: string; createdAt: string };
+interface SubjectRow extends NotificationSubjectRow {
+  tenantId: string;
+  createdAt: string;
+}
 
 /** Input of the app's `seedAppNotifications`: the admin and the admin's memberships. */
 export interface NotificationsSeeded {

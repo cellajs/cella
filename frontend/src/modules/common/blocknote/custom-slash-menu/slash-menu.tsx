@@ -32,7 +32,9 @@ const baseBlockNoteTypeToKeys = {
   divider: ['divider'],
 } satisfies Record<CustomBlockTypes, SlashItemKeys[]>;
 
-type SlashItem = DefaultReactSuggestionItem & { key: SlashItemKeys };
+interface SlashItem extends DefaultReactSuggestionItem {
+  key: SlashItemKeys;
+}
 
 /** `indexed` comes first, picked by the digit keys (at most nine), then `rest`. */
 interface OrderedSlashItems {

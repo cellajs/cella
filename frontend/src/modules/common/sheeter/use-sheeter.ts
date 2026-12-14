@@ -33,7 +33,9 @@ export interface SheetData {
   onClose?: (isCleanup?: boolean) => void;
 }
 
-export type InternalSheet = SheetData & { content: ReactNode };
+export interface InternalSheet extends SheetData {
+  content: ReactNode;
+}
 
 interface CloseOptions {
   isCleanup?: boolean;

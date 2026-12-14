@@ -13,11 +13,11 @@ interface Device {
   browser: string | null;
 }
 
-type DeviceTileProps = Omit<ExpandableTileProps, 'icon' | 'title'> & {
+interface DeviceTileProps extends Omit<ExpandableTileProps, 'icon' | 'title'> {
   device: Device;
   /** Marks what the device holds, such as a passkey. */
   iconBadge?: IconComponent;
-};
+}
 
 export function DeviceTile({ device, iconBadge, details, ...props }: DeviceTileProps) {
   const { t } = useTranslation();

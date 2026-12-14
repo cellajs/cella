@@ -20,7 +20,9 @@ import { DriverClient, type DriverClientConfig } from '#/db/driver-client';
 // CDC and the Yjs relay import this: it imports no `#/env` and opens no pool at module load.
 
 /** A drizzle client on a node-postgres pool. */
-export type DB = NodePgDatabase & { $client: NodePgClient };
+export interface DB extends NodePgDatabase {
+  $client: NodePgClient;
+}
 
 type TxOf<D extends { transaction: (...args: never[]) => unknown }> = Parameters<Parameters<D['transaction']>[0]>[0];
 

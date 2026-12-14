@@ -15,7 +15,9 @@ interface MemberInviteWithTokenStatic {
   role: EntityRole;
 }
 
-type MemberInviteWithTokenRecipient = EmailRecipient & { inviteLink: string };
+interface MemberInviteWithTokenRecipient extends EmailRecipient {
+  inviteLink: string;
+}
 
 const previewStatics: MemberInviteWithTokenStatic = {
   senderName: 'John Doe',

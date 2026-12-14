@@ -22,7 +22,9 @@ interface PreparedChange {
   activity: ProductRow['activity'];
 }
 
-type RecordedSecurityActivity = SecurityActivity & { id: string };
+interface RecordedSecurityActivity extends SecurityActivity {
+  id: string;
+}
 
 /** Rows per activity insert: a row binds about thirty parameters, and one statement takes 65,535 at most. */
 const activityChunkSize = 1000;

@@ -20,13 +20,13 @@ import { cn } from '~/utils/cn';
 // The shape of a stored slug: the input lowercases typing, like the API does with an upper-case slug.
 const slugPattern = /^[a-z0-9]+(-{1,3}[a-z0-9]+)*$/;
 
-type SlugFormFieldProps = Omit<BaseFormFieldProps<{ slug: string }>, 'name' | 'control'> & {
+interface SlugFormFieldProps extends Omit<BaseFormFieldProps<{ slug: string }>, 'name' | 'control'> {
   /** Checks the slug's availability while it is typed; without it the submit's answer names a taken slug. */
   checkIn?: { tenantId: string; entityType: ChannelEntityType };
   nameValue?: string;
   description?: string;
   prefix?: string;
-};
+}
 
 /** Derives the slug from `nameValue` until the user edits it, and checks its availability in `checkIn`. */
 export function SlugFormField({ label, required = true, disabled, description, nameValue, checkIn, prefix }: SlugFormFieldProps) {

@@ -11,7 +11,9 @@ interface SystemInviteStatic {
   senderEmail?: string;
 }
 
-type SystemInviteRecipient = EmailRecipient & { inviteLink: string };
+interface SystemInviteRecipient extends EmailRecipient {
+  inviteLink: string;
+}
 
 /** System-level invitation, for an address without an account: it greets no one. */
 export const systemInviteEmail = defineEmailTemplate<SystemInviteStatic, SystemInviteRecipient>()({

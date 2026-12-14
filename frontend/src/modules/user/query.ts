@@ -30,7 +30,10 @@ import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 type UserFilters = ListFilters<NonNullable<ListUsersData['query']>>;
 /** Route params: `accounts` replaces `includeAnonymous`, which the request derives from it. */
-type UsersListParams = Omit<UserFilters, 'includeAnonymous'> & { accounts?: (typeof accountSetValues)[number][]; limit?: number };
+interface UsersListParams extends Omit<UserFilters, 'includeAnonymous'> {
+  accounts?: (typeof accountSetValues)[number][];
+  limit?: number;
+}
 
 const keys = { ...createEntityKeys<UserFilters>('user'), pendingSystemInvites: ['user', 'pendingSystemInvites'] as const };
 

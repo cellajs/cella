@@ -56,9 +56,13 @@ const newHashedCode = () => {
 };
 
 /** A new token's fields; issuing sets its secret and expiry, and its id when the caller gives none. */
-export type NewToken = { kind: AddressedTokenKind; email: string } & Partial<
-  Omit<InsertTokenModel, 'kind' | 'email' | 'tenantId' | 'secretHash' | 'singleUseToken' | 'expiresAt' | 'redeemedAt' | 'createdAt'>
->;
+export interface NewToken
+  extends Partial<
+    Omit<InsertTokenModel, 'kind' | 'email' | 'tenantId' | 'secretHash' | 'singleUseToken' | 'expiresAt' | 'redeemedAt' | 'createdAt'>
+  > {
+  kind: AddressedTokenKind;
+  email: string;
+}
 
 /**
  * Issues tokens; the database holds only the hash of each raw value.

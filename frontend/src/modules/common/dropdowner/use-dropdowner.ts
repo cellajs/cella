@@ -23,7 +23,7 @@ export interface DropdownData {
   onClose?: () => void;
 }
 
-export type InternalDropdown = DropdownData & {
+export interface InternalDropdown extends DropdownData {
   key: number;
   content: ReactNode;
   /** Contents `push` replaced, newest last; `back` returns to the newest. */
@@ -32,7 +32,7 @@ export type InternalDropdown = DropdownData & {
   triggerLabel?: string;
   align: 'start' | 'center' | 'end';
   kind: DropdownKind;
-};
+}
 
 /** How long a trigger shows its done mark, in ms. */
 const doneDuration = 1400;

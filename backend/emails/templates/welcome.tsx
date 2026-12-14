@@ -8,7 +8,9 @@ import { i18n, plainText } from '../i18n';
 import { smallTextStyle } from '../styles';
 import { defineEmailTemplate, type EmailRecipient, plainParam } from '../types';
 
-type WelcomeRecipient = EmailRecipient & { name: string };
+interface WelcomeRecipient extends EmailRecipient {
+  name: string;
+}
 
 const appName = appConfig.name;
 

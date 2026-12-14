@@ -64,7 +64,9 @@ export const getNearestAncestorRoute = (channel: EnrichedChannel & { organizatio
 };
 
 /** An inbox row's `contextId` is null when the subject has no grouping context. */
-export type ProductLocation = Omit<NotificationLinkSearch, 'nid' | 'contextId'> & { contextId?: string | null };
+export interface ProductLocation extends Omit<NotificationLinkSearch, 'nid' | 'contextId'> {
+  contextId?: string | null;
+}
 
 /** Sets `param` and `hostParam`: the router strips a search param the target route's `validateSearch` leaves out. */
 function getSubjectSearch({ productType, subjectId, contextId }: ProductLocation): Record<string, string> {

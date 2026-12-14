@@ -55,7 +55,7 @@ export type SecurityRequirement = Record<string, string[]>;
  * A list of them holds handlers whose envs differ, which `any` admits.
  */
 // biome-ignore lint/suspicious/noExplicitAny: a Hono `Context` of one env fits no other
-export type XMiddlewareHandler<E extends Env = any, P extends readonly GuardContext[] = readonly GuardContext[]> = MiddlewareHandler<E> & {
+export interface XMiddlewareHandler<E extends Env = any, P extends readonly GuardContext[] = readonly GuardContext[]> extends MiddlewareHandler<E> {
   /** Unset on a middleware `createXRoute` derives from a route's declaration: no list names it. */
   __extensionType?: ExtensionType;
   __description?: string;
@@ -64,7 +64,7 @@ export type XMiddlewareHandler<E extends Env = any, P extends readonly GuardCont
   __provides?: P;
   __requires?: readonly GuardContext[];
   __limiters?: XMiddlewareHandler[];
-};
+}
 
 type MiddlewareExtensionType = { [K in ExtensionType]: (typeof extensionMap)[K]['kind'] extends 'middleware' ? K : never }[ExtensionType];
 

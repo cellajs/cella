@@ -16,7 +16,9 @@ import type { LtiConnection } from '#/modules/connections/connections-db';
 export type PlatformFetchOpts = Pick<GuardedFetchInit, 'resolve' | 'transport'>;
 
 /** Fetch options of a member read, and a `signal` that aborts the read, also mid-page. */
-export type ReadLtiMembersOpts = PlatformFetchOpts & { signal?: AbortSignal };
+export interface ReadLtiMembersOpts extends PlatformFetchOpts {
+  signal?: AbortSignal;
+}
 
 /** Page size (`limit`): a page of long rows stays under the guarded fetch's size cap. */
 const membersPageSize = 50;

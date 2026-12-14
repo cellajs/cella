@@ -106,7 +106,7 @@ export interface BlockNoteContentApi {
   discardPendingWrite: () => void;
 }
 
-type BlockNoteProps = CommonBlockNoteProps & {
+interface BlockNoteProps extends CommonBlockNoteProps {
   updateData: (strBlocks: string) => void;
   autoFocus?: boolean;
   /** Calls `updateData` on every change; otherwise only on blur, Escape or Cmd+Enter. */
@@ -114,7 +114,7 @@ type BlockNoteProps = CommonBlockNoteProps & {
   collaboration?: CollaborationBundle;
   contentApiRef?: RefObject<BlockNoteContentApi | null>;
   onEditorReady?: () => void;
-};
+}
 
 const blockTypes = Object.keys(customSchema.blockSpecs) as CustomBlockTypes[];
 

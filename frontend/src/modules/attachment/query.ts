@@ -71,7 +71,11 @@ const handleError = createResourceError('attachment');
 /** Invalidates the org lists; active ones refetch only when no other attachment mutation is pending. */
 const invalidateOrgLists = (organizationId: string) => invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
 
-type AttachmentsListParams = AttachmentFilters & { tenantId: string; organizationId: string; limit?: number };
+interface AttachmentsListParams extends AttachmentFilters {
+  tenantId: string;
+  organizationId: string;
+  limit?: number;
+}
 
 export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
   const {

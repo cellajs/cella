@@ -358,9 +358,13 @@ export const jsonBody = <S extends z.ZodType>(schema: S, example?: z.input<S>): 
 };
 
 /** Route options before `createXRoutes` adds the module's `tags`; `operationId` defaults to the route's key. */
-type DraftOptions = Omit<RouteOptions, 'path' | 'operationId' | 'tags'> & { operationId?: string };
+interface DraftOptions extends Omit<RouteOptions, 'path' | 'operationId' | 'tags'> {
+  operationId?: string;
+}
 
-type Draft = DraftOptions & { path: string };
+interface Draft extends DraftOptions {
+  path: string;
+}
 
 type XRoutes<T extends Record<string, Draft>> = { [K in keyof T]: XRoute<T[K] & { tags: string[] }> };
 

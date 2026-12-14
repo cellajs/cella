@@ -6,11 +6,11 @@ import type { ApiError } from '~/lib/api';
 import type { ColumnOrColumnGroup as GridColumnOrColumnGroup } from '~/modules/common/data-grid';
 
 /** Grid columns with a required `key`; the grid filters out hidden entries. */
-export type ColumnOrColumnGroup<TData> = GridColumnOrColumnGroup<TData> & {
+export interface ColumnOrColumnGroup<TData> extends GridColumnOrColumnGroup<TData> {
   key: string;
   /** The CSV cell; without it the export writes the row field named by `key`. */
   exportValue?: (row: TData) => string | number | null | undefined;
-};
+}
 
 /** A table's columns with their visibility toggles, as `useColumnVisibility` returns them. */
 export interface ColumnState<TRow> {

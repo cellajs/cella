@@ -23,7 +23,10 @@ export interface GroupDownloadOptions {
   onProgress: (bytes: number) => void;
 }
 
-type FetchedFile = ZipFile & { bytes: Uint8Array<ArrayBuffer>; type: string };
+interface FetchedFile extends ZipFile {
+  bytes: Uint8Array<ArrayBuffer>;
+  type: string;
+}
 
 // Of what a group holds, only SVG shrinks under deflate: pictures, video, PDF and Office files are compressed already
 const deflates = (name: string, mimeType: string) => mimeType === 'image/svg+xml' || (!mimeType && /\.svg$/i.test(name));

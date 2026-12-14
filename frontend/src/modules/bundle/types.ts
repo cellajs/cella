@@ -48,7 +48,11 @@ export interface BundleSectionTable {
   cells: (row: RowBase, context: BundleSectionContext) => readonly BundleTableCell[];
 }
 
-export type ChannelBundleScope = QueryOrgContext & { entityType: ChannelEntityType; id: string; name: string };
+export interface ChannelBundleScope extends QueryOrgContext {
+  entityType: ChannelEntityType;
+  id: string;
+  name: string;
+}
 
 /** A product type's live rows read so far. */
 export interface ChannelBundleProgress {

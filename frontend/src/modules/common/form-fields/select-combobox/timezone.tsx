@@ -9,7 +9,10 @@ import type { BaseFormFieldProps } from '~/modules/common/form-fields/types';
 import { regionName } from '~/utils/region-name';
 import { countryTimeZones, deviceTimeZone, timeZoneTable } from '~/utils/time-zones';
 
-type TimezoneOption = ComboboxOption & { city: string; subtitle: string };
+interface TimezoneOption extends ComboboxOption {
+  city: string;
+  subtitle: string;
+}
 
 type TimezoneFormFieldProps<TFieldValues extends FieldValues> = BaseFormFieldProps<TFieldValues> & {
   /** The picked country code: its zones are suggested, else the device's zone is. */

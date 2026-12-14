@@ -32,7 +32,9 @@ export interface ChannelModuleConfig {
   bundleSection?: BundleSection;
 }
 
-export type ChannelReadParams = QueryOrgContext & { id: string };
+export interface ChannelReadParams extends QueryOrgContext {
+  id: string;
+}
 
 export interface ProductModuleConfig {
   entityType: ProductEntityType;
@@ -62,7 +64,9 @@ export interface VisitorViewProps {
 }
 
 /** `hash` names the section a link scrolls to. */
-export type ProductPageRoute = ChannelRoute & { hash?: string };
+export interface ProductPageRoute extends ChannelRoute {
+  hash?: string;
+}
 
 const channels = new Map<ChannelEntityType, ChannelModuleConfig>();
 const products = new Map<ProductEntityType, ProductModuleConfig>();

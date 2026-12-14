@@ -30,7 +30,9 @@ import { tokenPaging } from '~/query/lists/infinite-query-options';
 import type { ListFilters, MutationData } from '~/query/types';
 
 /** The list's filters as the route holds them: the kinds as a list, which the request joins with commas. */
-type TenantFilters = Omit<ListFilters<NonNullable<ListTenantsData['query']>>, 'kind'> & { kind?: TenantKind[] };
+interface TenantFilters extends Omit<ListFilters<NonNullable<ListTenantsData['query']>>, 'kind'> {
+  kind?: TenantKind[];
+}
 
 /** Tenants are resources, not entities: their query keys are written by hand. */
 const tenantQueryKeys = {

@@ -20,7 +20,12 @@ export interface EnginePage {
 /** Indexed fields; display-only fields ride along on the documents unindexed. */
 const searchSchema = { kind: 'enum', pageId: 'string', title: 'string', content: 'string', path: 'string', tags: 'enum[]' } as const;
 
-type SearchDoc = Omit<DocsSearchResult, 'type'> & { kind: DocsSearchResultType; content: string; path: string; tags: string[] };
+interface SearchDoc extends Omit<DocsSearchResult, 'type'> {
+  kind: DocsSearchResultType;
+  content: string;
+  path: string;
+  tags: string[];
+}
 
 const maxHits = 60;
 const maxChildRows = 5;

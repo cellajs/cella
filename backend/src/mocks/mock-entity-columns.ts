@@ -38,7 +38,7 @@ const mockTenantEntityColumns = <T extends TenantEntityType>(
   };
 };
 
-type MockProductColumns<T extends ProductEntityType> = MockTenantEntityColumns<T> & {
+interface MockProductColumns<T extends ProductEntityType> extends MockTenantEntityColumns<T> {
   stx: StxBase;
   description: string | null;
   keywords: string;
@@ -47,7 +47,7 @@ type MockProductColumns<T extends ProductEntityType> = MockTenantEntityColumns<T
   deletedAt: string | null;
   deletedBy: string | null;
   seq: number;
-};
+}
 
 type MockProductColumnOptions = Partial<Omit<MockProductColumns<ProductEntityType>, 'entityType'>>;
 
@@ -70,7 +70,7 @@ export const mockProductColumns = <T extends ProductEntityType>(entityType: T, o
 /** Mirrors `shareColumns`, for a row that is not shared. */
 export const mockShareColumns = () => ({ shareCode: null, shared: false, sharedBy: null, shareEndsAt: null });
 
-type MockChannelColumns<T extends ChannelEntityType> = MockTenantEntityColumns<T> & {
+interface MockChannelColumns<T extends ChannelEntityType> extends MockTenantEntityColumns<T> {
   slug: string;
   thumbnailUrl: string | null;
   bannerUrl: string | null;
@@ -80,11 +80,11 @@ type MockChannelColumns<T extends ChannelEntityType> = MockTenantEntityColumns<T
   archived: boolean;
   toolsConfig: ToolsConfig;
   path: string | null;
-};
+}
 
-type MockChannelColumnOptions = Partial<Omit<MockChannelColumns<ChannelEntityType>, 'entityType' | 'path'>> & {
+interface MockChannelColumnOptions extends Partial<Omit<MockChannelColumns<ChannelEntityType>, 'entityType' | 'path'>> {
   channelIds?: Partial<EntityIdColumns<ChannelEntityType, string>>;
-};
+}
 
 /** Mirrors `channelColumns`, generated `path` included; `channelIds` serve only to compute `path`. */
 export const mockChannelColumns = <T extends ChannelEntityType>(entityType: T, options: MockChannelColumnOptions = {}): MockChannelColumns<T> => {

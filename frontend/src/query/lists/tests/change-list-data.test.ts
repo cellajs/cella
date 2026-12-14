@@ -8,7 +8,9 @@ import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import type { ListPage, PagedList } from '~/query/types';
 
-type Row = RowBase & { name?: string };
+interface Row extends RowBase {
+  name?: string;
+}
 
 const rows = (...ids: string[]): Row[] => ids.map((id) => ({ id }));
 const ids = (items: Row[]) => items.map((row) => row.id);

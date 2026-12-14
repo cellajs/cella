@@ -28,7 +28,10 @@ const kindOfTag = Object.fromEntries(Object.entries(wireTags).map(([kind, tag]) 
 type KeyMode = 'live' | 'test';
 
 /** What a well-formed key of this app says about itself. */
-export type ParsedApiKey = Pick<InsertApiKeyModel, 'prefix' | 'last4' | 'hash'> & { kind: ApiKeyKind; mode: KeyMode };
+export interface ParsedApiKey extends Pick<InsertApiKeyModel, 'prefix' | 'last4' | 'hash'> {
+  kind: ApiKeyKind;
+  mode: KeyMode;
+}
 
 const toBase62 = (n: number, length: number): string => {
   let out = '';

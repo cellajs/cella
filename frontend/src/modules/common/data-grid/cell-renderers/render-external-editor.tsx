@@ -6,10 +6,10 @@ import type { RenderEditCellProps } from '../types';
 /** Keeps the cell content visible while edit mode lasts, which is a single frame. */
 export const externalEditorOptions = { editorType: 'text', displayCellContent: true, commitOnOutsideClick: false } as const;
 
-type Props<TRow> = Pick<RenderEditCellProps<TRow>, 'onClose'> & {
+interface Props<TRow> extends Pick<RenderEditCellProps<TRow>, 'onClose'> {
   /** Receives the grid cell, to which the sheet or dialog returns focus. */
   open: (cell: HTMLElement | null) => void;
-};
+}
 
 /** Opens a sheet or dialog editor and leaves edit mode at once: the editor persists its own changes. */
 export function RenderExternalEditor<TRow>({ open, onClose }: Props<TRow>) {

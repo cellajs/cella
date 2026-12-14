@@ -11,7 +11,9 @@ interface NewsletterStatic {
   testEmail?: boolean;
 }
 
-type NewsletterRecipient = EmailRecipient & { unsubscribeLink: string };
+interface NewsletterRecipient extends EmailRecipient {
+  unsubscribeLink: string;
+}
 
 export const newsletterEmail = defineEmailTemplate<NewsletterStatic, NewsletterRecipient>()({
   name: 'newsletter',

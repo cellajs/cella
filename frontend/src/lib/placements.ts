@@ -92,7 +92,10 @@ export type Tool = { [S in Slot]: ToolFor<S> }[Slot];
 export type { Slot };
 
 /** Render context erased, which lets every slot family share one map. */
-type RegisteredTool = PlacementDescriptor & { slot: string; render: (context: never) => ReactNode };
+interface RegisteredTool extends PlacementDescriptor {
+  slot: string;
+  render: (context: never) => ReactNode;
+}
 
 const bySlot = new Map<string, RegisteredTool[]>();
 
@@ -136,7 +139,9 @@ export function getSlotDescriptors(slot: string): (PlacementDescriptor & { slot:
   return bySlot.get(slot) ?? [];
 }
 
-type Arrangeable = Pick<PlacementDescriptor, 'id' | 'requires' | 'visibleTo' | 'locked'> & { order: number };
+interface Arrangeable extends Pick<PlacementDescriptor, 'id' | 'requires' | 'visibleTo' | 'locked'> {
+  order: number;
+}
 
 /** Puts back the `stored` ids that `arranged` lacks, each after every id stored before it; a leading id goes first. */
 export function keepUnshownIds(stored: readonly string[], arranged: readonly string[]): string[] {

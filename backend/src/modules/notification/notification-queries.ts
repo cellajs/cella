@@ -142,7 +142,9 @@ export type NotificationInsert = Required<
 >;
 
 /** A row the fan-out wrote, with its id. */
-export type WrittenNotification = NotificationInsert & { id: string };
+export interface WrittenNotification extends NotificationInsert {
+  id: string;
+}
 
 /**
  * Skips a recipient already notified of the subject: a CDC redelivery, an edit or a republish tells nobody twice.

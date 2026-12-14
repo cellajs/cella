@@ -20,12 +20,17 @@ export interface MemberUpdateContext {
   toastMessage: string;
 }
 
-export type MembershipInviteVariables = MutationData<InviteMembersData> & {
+export interface MembershipInviteVariables extends MutationData<InviteMembersData> {
   channel: EnrichedChannel;
   /** Addresses the form showed as left out before the send, which the result does not name again. */
   shownOut: string[];
-};
+}
 
-export type UpdateMembershipVariables = MutationData<UpdateMembershipData> & { channelId: string; channelType: ChannelEntityType };
+export interface UpdateMembershipVariables extends MutationData<UpdateMembershipData> {
+  channelId: string;
+  channelType: ChannelEntityType;
+}
 
-export type DeleteMembershipsVariables = MutationData<BatchDeleteMembersData> & { members: Member[] };
+export interface DeleteMembershipsVariables extends MutationData<BatchDeleteMembersData> {
+  members: Member[];
+}

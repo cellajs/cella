@@ -188,7 +188,9 @@ const decide = <T extends Binding>(
 };
 
 /** A binding that names its organization. */
-export type OrganizationBinding = Binding & { organizationId: string };
+export interface OrganizationBinding extends Binding {
+  organizationId: string;
+}
 
 /**
  * Grants for the product or `user` rows the row check admits in one organization, product drafts and bound rows aside.

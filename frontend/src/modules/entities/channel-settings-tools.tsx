@@ -72,7 +72,9 @@ function ArchiveChannelForm({ channel, descendants, close }: ArchiveChannelFormP
 }
 
 /** With `include=counts` the row tells how many channels are inside it. */
-type ArchiveCardChannel = EnrichedChannel & { included?: { counts?: { entities?: Partial<Record<ChannelEntityType | ProductEntityType, number>> } } };
+interface ArchiveCardChannel extends EnrichedChannel {
+  included?: { counts?: { entities?: Partial<Record<ChannelEntityType | ProductEntityType, number>> } };
+}
 
 interface ArchiveToolCardProps {
   channel: ArchiveCardChannel;

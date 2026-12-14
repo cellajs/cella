@@ -9,7 +9,11 @@ interface DigestStatic {
 }
 
 /** `sectionsHtml` is HTML Brevo prints as is; `renderSectionsHtml` and `describeDigestRow` escape its user text. */
-type DigestRecipient = EmailRecipient & { name: string; sectionsHtml: string; unsubscribeLink: string };
+interface DigestRecipient extends EmailRecipient {
+  name: string;
+  sectionsHtml: string;
+  unsubscribeLink: string;
+}
 
 /** The daily or weekly digest: a recipient's unread notifications in sections per channel. */
 export const digestEmail = defineEmailTemplate<DigestStatic, DigestRecipient>()({

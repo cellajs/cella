@@ -5,13 +5,23 @@ import { isRecord } from 'shared/utils/as-record';
 import type { DehydratedMutation, QueryOrgContext } from '~/query/types';
 
 /** A create of one or more rows, each under the id the client gave it. */
-export type CreateVariables<TRow> = QueryOrgContext & { data: TRow[]; stx: StxBase };
+export interface CreateVariables<TRow> extends QueryOrgContext {
+  data: TRow[];
+  stx: StxBase;
+}
 
 /** An update of one row: `ops` holds the changed fields, `stx` their stamps. */
-export type UpdateVariables<TOps> = QueryOrgContext & { id: string; ops: TOps; stx: StxBase };
+export interface UpdateVariables<TOps> extends QueryOrgContext {
+  id: string;
+  ops: TOps;
+  stx: StxBase;
+}
 
 /** A delete of rows, each as the cache held it, so a refusal can put it back. */
-export type DeleteVariables<TRow> = QueryOrgContext & { rows: TRow[]; stx: StxBase };
+export interface DeleteVariables<TRow> extends QueryOrgContext {
+  rows: TRow[];
+  stx: StxBase;
+}
 
 type Row = Record<string, unknown>;
 
@@ -20,7 +30,12 @@ const rowsIn = (value: unknown): Row[] => (Array.isArray(value) ? value.filter(i
 /** The rows of a queued create. */
 export const createRowsOf = (variables: unknown): Row[] => (isRecord(variables) ? rowsIn(variables.data) : []);
 
-type QueuedUpdate = Partial<QueryOrgContext> & { id: string; ops: Row; stx: Row; fieldTimestamps: Record<string, string> };
+interface QueuedUpdate extends Partial<QueryOrgContext> {
+  id: string;
+  ops: Row;
+  stx: Row;
+  fieldTimestamps: Record<string, string>;
+}
 
 const stringOrUndefined = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 

@@ -11,7 +11,9 @@ import {
   AvatarOverflowIndicator,
 } from '~/modules/ui/avatar';
 
-type GroupStoryArgs = AvatarGroupProps & { peopleCount: number };
+interface GroupStoryArgs extends AvatarGroupProps {
+  peopleCount: number;
+}
 
 interface Person {
   src?: string;

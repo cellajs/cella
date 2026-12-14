@@ -122,9 +122,9 @@ describe('useMemberUpdateMutation', () => {
     previousLists: unknown[];
     toastMessage: string;
   }
-  type UpdateOptions = Options<typeof variables, Context> & {
+  interface UpdateOptions extends Options<typeof variables, Context> {
     onSuccess: (data: MembershipBase, vars: typeof variables, context: Context) => Promise<void>;
-  };
+  }
   const options = () => optionsOf<UpdateOptions>(useMemberUpdateMutation);
 
   it('onSuccess: a memberships read that started before a hide and lands after it keeps the hide, also for a caller awaiting it', async () => {

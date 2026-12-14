@@ -29,7 +29,9 @@ export const media = {
   upload: { mediaMode: 'private-attachment' as const, persist: vi.fn() },
 };
 
-type MountedView = HTMLElement & { editor: { schema: { cached: { blockNoteEditor: CustomBlockNoteEditor } } } };
+interface MountedView extends HTMLElement {
+  editor: { schema: { cached: { blockNoteEditor: CustomBlockNoteEditor } } };
+}
 
 export const editorIn = (container: ParentNode) => {
   const editor = container.querySelector<MountedView>('.ProseMirror')?.editor.schema.cached.blockNoteEditor;

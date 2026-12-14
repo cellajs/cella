@@ -16,7 +16,9 @@ import { hashToken } from '#/utils/hash-token';
 import { getIsoDate, isoDateAgo } from '#/utils/iso-date';
 
 /** A token row of an addressed kind, without its secret hashes: they never leave this module. */
-export type TokenModel = Omit<UnsafeTokenModel, 'secretHash' | 'singleUseToken' | 'email'> & { email: string };
+export interface TokenModel extends Omit<UnsafeTokenModel, 'secretHash' | 'singleUseToken' | 'email'> {
+  email: string;
+}
 
 const tokenColumns = servedColumns(tokensTable);
 
@@ -109,7 +111,10 @@ export const updateTokenUser = async (ctx: DbContext, { id, userId }: { id: stri
   return updated && addressed(updated);
 };
 
-type ReplacingToken = { kind: AddressedTokenKind; email: string } & Partial<Pick<InsertTokenModel, 'userId' | 'invitationId' | 'sessionId'>>;
+interface ReplacingToken extends Partial<Pick<InsertTokenModel, 'userId' | 'invitationId' | 'sessionId'>> {
+  kind: AddressedTokenKind;
+  email: string;
+}
 
 /** Per kind, the subject whose earlier tokens of that kind a new token deletes; undefined deletes nothing. */
 const replacedTokensWhere = {

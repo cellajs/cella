@@ -28,7 +28,7 @@ type BaseConfig = WidenBooleans<typeof defaultConfig>;
 type UrlBearingService = 'frontend' | keyof typeof servicePaths;
 type BuiltServices = BaseConfig['services'] & Record<UrlBearingService, { publicUrl: string }>;
 
-type Config = Omit<BaseConfig, 's3' | 'services' | 'company' | 'repositoryUrl' | 'ltiAsksEmail' | 'theme'> & {
+interface Config extends Omit<BaseConfig, 's3' | 'services' | 'company' | 'repositoryUrl' | 'ltiAsksEmail' | 'theme'> {
   s3: S3Config;
   services: BuiltServices;
   company: CompanyConfig;
@@ -47,7 +47,7 @@ type Config = Omit<BaseConfig, 's3' | 'services' | 'company' | 'repositoryUrl' |
   yjsUrl: string;
   mcpUrl: string;
   oauthUrl: string;
-};
+}
 
 export const configModes = { development, tunnel, staging, production, test } satisfies Record<ConfigMode, DeepPartial<typeof defaultConfig>>;
 

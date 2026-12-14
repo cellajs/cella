@@ -18,7 +18,10 @@ import { channelTables } from '#/db/channel-tables.app';
 type NotNullUuid = ReturnType<ReturnType<typeof uuid>['notNull']>;
 type NullableUuid = ReturnType<typeof uuid>;
 /** A channel table, with the columns a sub-organization id column references. */
-export type ChannelTable = AnyPgTable & { id: PgColumn; tenantId: PgColumn };
+export interface ChannelTable extends AnyPgTable {
+  id: PgColumn;
+  tenantId: PgColumn;
+}
 
 /** Called only while drizzle builds constraints, which makes the channel-product import cycle harmless. */
 const channelTable = (channelType: ChannelEntityType): ChannelTable => channelTables[channelType]();

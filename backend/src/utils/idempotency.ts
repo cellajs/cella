@@ -10,7 +10,13 @@ import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { partitionByPermission } from '#/permissions/split-by-permission';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 
-type ProductTable = PgTable & { id: PgColumn; createdBy: PgColumn; deletedAt: PgColumn; tenantId: PgColumn; organizationId: PgColumn };
+interface ProductTable extends PgTable {
+  id: PgColumn;
+  createdBy: PgColumn;
+  deletedAt: PgColumn;
+  tenantId: PgColumn;
+  organizationId: PgColumn;
+}
 
 /**
  * The rows an earlier attempt of this create wrote, read by client id: the answer does not wait for CDC.

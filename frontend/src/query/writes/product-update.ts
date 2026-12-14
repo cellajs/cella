@@ -20,7 +20,12 @@ import { queuedUpdateOf, type UpdateVariables } from '~/query/writes/mutation-va
 import { createStxForUpdate } from '~/query/writes/stx';
 import { createResourceError } from '~/utils/resource-error';
 
-type ProductRow = RowBase & { entityType: ProductEntityType; organizationId: string; stx?: unknown; updatedAt?: string | null };
+interface ProductRow extends RowBase {
+  entityType: ProductEntityType;
+  organizationId: string;
+  stx?: unknown;
+  updatedAt?: string | null;
+}
 
 interface ProductUpdateConfig<TOps, TRow> extends UpdateSenders<TOps, TRow> {
   keys: EntityKeys & { all: [ProductEntityType] };

@@ -14,7 +14,9 @@ vi.mock('~/utils/wait-for', async (importOriginal) => {
 interface Row {
   id: string;
 }
-type Page<T> = ListPage<T> & { positionLost?: true };
+interface Page<T> extends ListPage<T> {
+  positionLost?: true;
+}
 
 const rowsOf = (count: number, prefix = 'row') => Array.from({ length: count }, (_, i) => ({ id: `${prefix}-${String(i).padStart(5, '0')}` }));
 
@@ -282,7 +284,9 @@ describe('readWholeList', () => {
   });
 });
 
-type KeyedRow = Row & { key: number };
+interface KeyedRow extends Row {
+  key: number;
+}
 
 const mulberry32 = (seed: number) => {
   let state = seed;

@@ -13,7 +13,11 @@ import { isoDateAgo } from '#/utils/iso-date';
 import { TimeSpan } from '#/utils/time-span';
 
 /** The columns the seen queries read off a product table resolved at runtime. */
-export type SeenProductTable = AnyPgTable & { id: PgColumn; organizationId: PgColumn; createdAt: PgColumn };
+export interface SeenProductTable extends AnyPgTable {
+  id: PgColumn;
+  organizationId: PgColumn;
+  createdAt: PgColumn;
+}
 
 /** Where the seen window starts now: a row older than `seenWindowMs`, the client's window too, is never unseen. */
 export const seenWindowStart = () => isoDateAgo(new TimeSpan(seenWindowMs, 'ms'));
