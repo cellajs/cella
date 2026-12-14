@@ -57,7 +57,7 @@ Last updated Dec 11, 2026
 
 Cella began in December 2023 as a side project to modernize our own web apps. AI agents help us write most new code and docs from early 2026. Lots of code and all decisions are made by humans. That said, you can consider this project to be using AI beyond code assistance: to iterate more quickly until we approach v1.
 
-This AI policy is focused on requiring human understanding and reviewing. We do this in two ways: required reviews before a PR is merged (the best but not enforced pre-v1) and for all files separately. Source files and docs have a line like this:
+Our AI policy is about requiring full understanding and reviewing. We do this in two ways: required reviews before a PR is merged (the best but not enforced pre-v1) and for all files separately. Source files and docs have a line like this:
 
 ```ts
 // review:unreviewed
