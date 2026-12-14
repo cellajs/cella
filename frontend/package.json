@@ -116,7 +116,6 @@
     "cross-env": "^10.1.0",
     "fake-indexeddb": "^6.2.9",
     "github-slugger": "^2.0.0",
-    "hono": "^5.0.2",
     "jsdom": "^31.2.0",
     "oxc-transform-react": "0.156.0",
     "playwright": "^1.66.0",
