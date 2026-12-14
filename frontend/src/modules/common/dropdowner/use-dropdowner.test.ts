@@ -12,7 +12,7 @@ const trigger = (): RefObject<HTMLButtonElement | null> => {
   return ref;
 };
 
-const dropdown = (id: string, data: Partial<DropdownData> = {}): DropdownData => ({ id, triggerRef: trigger(), ...data });
+const dropdown = (id: string): DropdownData => ({ id, triggerRef: trigger() });
 
 const isDone = (ref: TriggerRef) => ref.current?.hasAttribute('data-dropdowner-done');
 

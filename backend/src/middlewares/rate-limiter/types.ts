@@ -80,11 +80,13 @@ export interface BudgetOpts extends LimiterBaseOpts {
 }
 
 /** The options of a mode that counts by the handler's answer: `success`, `fail` and `failseries`. */
-export interface OutcomeOpts extends LimiterBaseOpts {
+interface OutcomeOpts extends LimiterBaseOpts {
   limits?: OutcomeLimits;
   /** Recorded for each counted failure; a refused attempt records none, keeping a key's rows within the budget. */
   failureEvent?: SecurityEventType;
 }
 
-/** Every option a limiter takes, whatever its mode. */
-export type RateLimiterOpts = BudgetOpts & OutcomeOpts;
+/** A limiter's mode, key, identifiers and the options its mode takes. */
+export type RateLimiterArgs =
+  | [mode: 'limit', key: string, identifiers: RateLimitKeyPart[], opts?: BudgetOpts]
+  | [mode: Exclude<RateLimitMode, 'limit'>, key: string, identifiers: RateLimitKeyPart[], opts?: OutcomeOpts];

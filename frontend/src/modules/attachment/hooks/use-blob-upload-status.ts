@@ -8,31 +8,13 @@ import { getLocalUserDb, subscribeLocalUserChange } from '~/query/local-user-db'
 
 interface BlobUploadInfo {
   hasLocalBlob: boolean;
-  isUploaded: boolean;
-  isUploading: boolean;
-  isFailed: boolean;
-  isPending: boolean;
-  isLocalOnly: boolean;
+  status: UploadStatus;
 }
 
 /** No local blob means the attachment is cloud-only, which is the "done" state for the UI. */
-const defaultUploadInfo: BlobUploadInfo = {
-  hasLocalBlob: false,
-  isUploaded: true,
-  isUploading: false,
-  isFailed: false,
-  isPending: false,
-  isLocalOnly: false,
-};
+const defaultUploadInfo: BlobUploadInfo = { hasLocalBlob: false, status: 'uploaded' };
 
-const toUploadInfo = (uploadStatus: UploadStatus): BlobUploadInfo => ({
-  hasLocalBlob: true,
-  isUploaded: uploadStatus === 'uploaded',
-  isUploading: uploadStatus === 'uploading',
-  isFailed: uploadStatus === 'failed',
-  isPending: uploadStatus === 'pending',
-  isLocalOnly: uploadStatus === 'local-only',
-});
+const toUploadInfo = (status: UploadStatus): BlobUploadInfo => ({ hasLocalBlob: true, status });
 
 const uploadedInfo = toUploadInfo('uploaded');
 

@@ -13,6 +13,7 @@ import { getCloudUrl } from '~/modules/attachment/file-url';
 import { isPendingUpload, pendingUploadMessage } from '~/modules/attachment/helpers/pending-uploads';
 import { useAttachmentUrl } from '~/modules/attachment/hooks/use-attachment-url';
 import { useBlobUploadStatus } from '~/modules/attachment/hooks/use-blob-upload-status';
+import type { UploadStatus } from '~/modules/attachment/offline/attachments-db';
 import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
 import { findAttachmentInCache } from '~/modules/attachment/query';
 import { liveCellRef } from '~/modules/common/data-grid/cell-renderers';
@@ -46,39 +47,30 @@ export function ThumbnailCell({ row, tabIndex }: AttachmentCellProps) {
   );
 }
 
+const uploadBadges = {
+  uploading: { Icon: LoaderIcon, tooltip: 'c:uploading' },
+  pending: { Icon: CloudUploadIcon, tooltip: 'c:pending_upload' },
+  failed: { Icon: CircleAlertIcon, tooltip: 'c:upload_failed' },
+  'local-only': { Icon: CloudOffIcon, tooltip: 'c:local_only' },
+} as const satisfies Record<Exclude<UploadStatus, 'uploaded'>, { Icon: IconComponent; tooltip: string }>;
+
 /** Shows this device's upload of the file; a file only another device holds shows in the download column. */
 function UploadStatusBadge({ row }: Pick<AttachmentCellProps, 'row'>) {
   const { t } = useTranslation();
-  const { isUploaded, isUploading, isFailed, isPending, isLocalOnly } = useBlobUploadStatus(row.id);
+  const { status } = useBlobUploadStatus(row.id);
 
-  if (isUploaded) return null;
-
-  let Icon: IconComponent;
-  let tooltip: string;
-
-  if (isUploading) {
-    Icon = LoaderIcon;
-    tooltip = t('c:uploading');
-  } else if (isPending) {
-    Icon = CloudUploadIcon;
-    tooltip = t('c:pending_upload');
-  } else if (isFailed) {
-    Icon = CircleAlertIcon;
-    tooltip = t('c:upload_failed');
-  } else if (isLocalOnly) {
-    Icon = CloudOffIcon;
-    tooltip = t('c:local_only');
-  } else {
-    return null;
-  }
+  // A status stored by another build has no badge.
+  const badge = status === 'uploaded' ? undefined : uploadBadges[status];
+  if (!badge) return null;
+  const { Icon, tooltip } = badge;
 
   return (
     <div
-      className={cn('absolute -right-0.5 -bottom-0.5 rounded-full p-0.5', isFailed ? 'bg-destructive' : 'bg-muted-foreground')}
+      className={cn('absolute -right-0.5 -bottom-0.5 rounded-full p-0.5', status === 'failed' ? 'bg-destructive' : 'bg-muted-foreground')}
       data-tooltip="true"
-      data-tooltip-content={tooltip}
+      data-tooltip-content={t(tooltip)}
     >
-      <Icon className={cn('text-background size-2.5', isUploading && 'animate-spin')} />
+      <Icon className={cn('text-background size-2.5', status === 'uploading' && 'animate-spin')} />
     </div>
   );
 }

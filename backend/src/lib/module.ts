@@ -33,12 +33,14 @@ export type BackendQueueHandler = (jobs: Job<Record<string, unknown>>[]) => Prom
  * A module's queue, worked by the jobs service when it has a `handler`, else by another service.
  * A dead-letter queue named here must be declared as a queue too.
  */
-export interface BackendQueue extends Omit<Queue, 'name' | 'notify'> {
-  name: string;
-  handler?: BackendQueueHandler;
-  /** pg-boss work options for `handler`; `notify` wake-ups are on. */
-  work?: Omit<WorkOptions, 'includeMetadata' | 'transactional' | 'perJobResults'>;
-}
+export type BackendQueue = Omit<Queue, 'name' | 'notify'> & { name: string } & (
+    | {
+        handler: BackendQueueHandler;
+        /** pg-boss work options for `handler`; `notify` wake-ups are on. */
+        work?: Omit<WorkOptions, 'includeMetadata' | 'transactional' | 'perJobResults'>;
+      }
+    | { handler?: never; work?: never }
+  );
 
 type DaemonStop = () => unknown;
 

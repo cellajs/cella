@@ -7,16 +7,15 @@ import type { IconComponent } from '~/modules/common/icons/types';
 import { Button, glassClass } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-export interface AuthAlternative {
+/** A link (`href`) or a button (`onClick`). */
+export type AuthAlternative = {
   id: string;
   icon: IconComponent;
   label: string;
   shortLabel?: string;
   meta?: string;
-  href?: string;
-  onClick?: () => void;
   loading?: boolean;
-}
+} & ({ href: string; onClick?: never } | { onClick: () => void; href?: never });
 
 /** What the other ways in say they do: sign in, or continue into an invitation or a sign-up. */
 export type AuthVerb = 'sign_in' | 'continue';

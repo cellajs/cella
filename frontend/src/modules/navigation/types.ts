@@ -31,17 +31,19 @@ export interface NavBadgeProps {
   className?: string;
 }
 
-export interface NavItem {
+/** A press runs the item's `action`, follows its `href` or toggles its `sheet`: it has exactly one. */
+export type NavItem = {
   id: NavItemId;
   icon: IconComponent;
   type: 'base' | 'floating' | 'footer' | 'hidden';
-  sheet?: () => ReactNode;
-  action?: (ref: RefObject<HTMLButtonElement | null>) => void;
-  href?: string;
   /** Draws the icon in place of `icon` alone, which it receives; `className` holds the base icon classes. */
   iconComponent?: ComponentType<{ className?: string; icon: IconComponent }>;
   /** Renders over the button. */
   badge?: ComponentType<NavBadgeProps>;
   /** Renders at the button's bottom right; `className` positions it per bar. */
   mark?: ComponentType<{ className?: string }>;
-}
+} & (
+  | { action: (ref: RefObject<HTMLButtonElement | null>) => void; href?: never; sheet?: never }
+  | { href: string; action?: never; sheet?: never }
+  | { sheet: () => ReactNode; action?: never; href?: never }
+);

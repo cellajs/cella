@@ -13,17 +13,7 @@ import {
 } from '#/middlewares/rate-limiter/buckets';
 import { adoptDbCount, localCount, maxWindowMs, takeDebt, tryFastConsume, windowSecondsLeft } from '#/middlewares/rate-limiter/points-cache';
 import { blockSecondsOf, reserveTiers, settleTiers, slowTier } from '#/middlewares/rate-limiter/tiers';
-import type {
-  BudgetOpts,
-  Outcome,
-  OutcomeOpts,
-  RateLimiterHandler,
-  RateLimiterOpts,
-  RateLimitKeyPart,
-  RateLimitMode,
-  RateLimitPolicy,
-  Tier,
-} from '#/middlewares/rate-limiter/types';
+import type { Outcome, RateLimiterArgs, RateLimiterHandler, RateLimitPolicy, Tier } from '#/middlewares/rate-limiter/types';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 
 const defaultOptions = {
@@ -39,34 +29,14 @@ const defaultOptions = {
  * Each mode counts an attempt before the handler runs: a parallel burst reaches the handler at most `points` times.
  * @param key - Rate-limit namespace.
  */
-export const rateLimiter = <M extends RateLimitMode>(
-  mode: M,
-  key: string,
-  identifiers: RateLimitKeyPart[],
-  opts?: M extends 'limit' ? BudgetOpts : OutcomeOpts,
-): RateLimiterHandler => {
-  const options: RateLimiterOpts = opts ?? {};
-  const {
-    limits,
-    functionName,
-    name,
-    description,
-    refusalType,
-    exempt,
-    getConsumePoints,
-    getPointsBudget,
-    countsInProcess,
-    reportsBudget,
-    failureEvent,
-  } = options;
+export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs): RateLimiterHandler => {
+  const { limits, functionName, name, description, refusalType, exempt } = opts ?? {};
   const config = { ...defaultOptions, ...limits };
   const keyPrefix = `${key}_${mode}`;
-  const fastPath = mode === 'limit' && countsInProcess === true;
+  const fastPath = mode === 'limit' && opts?.countsInProcess === true;
   /** The limiter's window, at most the hour the in-process counter keeps an idle key. */
   const windowMs = config.duration * 1000;
   if (fastPath && windowMs > maxWindowMs) throw new Error(`${keyPrefix}: counting in process needs a window of at most an hour`);
-  if (mode === 'limit' && limits?.blockDuration) throw new Error(`${keyPrefix}: a limit refuses until its window ends; a block needs a fail mode`);
-  if (reportsBudget && mode !== 'limit') throw new Error(`${keyPrefix}: only a limit reports its budget`);
   const isFailMode = mode === 'fail' || mode === 'failseries';
   const store = getRateLimiterInstance({ ...config, keyPrefix });
   const policy: RateLimitPolicy = { mode, points: config.points, duration: config.duration };
@@ -117,6 +87,7 @@ export const rateLimiter = <M extends RateLimitMode>(
       }
 
       if (mode === 'limit') {
+        const { getConsumePoints, getPointsBudget, reportsBudget } = opts ?? {};
         // Clamp the tenant budget per request: the store, shared by every limiter with this prefix, stays unchanged.
         const consumePoints = getConsumePoints ? await getConsumePoints(ctx) : 1;
         const tenantBudget = getPointsBudget ? getPointsBudget(ctx) : null;
@@ -162,6 +133,7 @@ export const rateLimiter = <M extends RateLimitMode>(
       const status = ctx.var.errorStatus ?? ctx.res.status;
       const outcome: Outcome = config.failStatusCodes.includes(status) ? 'fail' : config.successStatusCodes.includes(status) ? 'success' : 'other';
       const lockedOut = await settleTiers(reservation, outcome);
+      const failureEvent = opts?.failureEvent;
       if (outcome === 'fail' && failureEvent) {
         const { user } = ctx.var;
         await recordSecurityEvent(failureEvent, {

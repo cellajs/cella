@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from '#/core/context';
 import { getAdminDb } from '#/db/db';
 import { rateLimitsTable } from '#/middlewares/rate-limiter/rate-limits-db';
-import type { RateLimiterOpts, RateLimitMode } from '#/middlewares/rate-limiter/types';
+import type { BudgetOpts, RateLimitMode } from '#/middlewares/rate-limiter/types';
 
 // Undo the setup.ts mock: these tests drive the real middleware against the real database store.
 vi.unmock('#/middlewares/rate-limiter/core');
@@ -25,10 +25,12 @@ function guardedRoute(
   mode: RateLimitMode,
   status: Answer,
   limits: typeof budget = budget,
-  opts: Pick<RateLimiterOpts, 'getPointsBudget' | 'countsInProcess' | 'reportsBudget'> = {},
+  opts: Pick<BudgetOpts, 'getPointsBudget' | 'countsInProcess' | 'reportsBudget'> = {},
 ) {
   const getConsumePoints = (ctx: Context<Env>) => Number(ctx.req.header('x-cost') ?? 1);
-  const limiter = rateLimiter(mode, `burst_${nanoid(8)}`, ['ip'], { limits, getConsumePoints, ...opts });
+  const key = `burst_${nanoid(8)}`;
+  const limiter =
+    mode === 'limit' ? rateLimiter(mode, key, ['ip'], { limits, getConsumePoints, ...opts }) : rateLimiter(mode, key, ['ip'], { limits });
   const app = new Hono<Env>();
   app.onError(appErrorHandler);
   let reached = 0;
