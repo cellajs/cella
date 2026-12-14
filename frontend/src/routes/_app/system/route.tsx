@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-14, 0a6dbf6b)
 
 import { createFileRoute } from '@tanstack/react-router';
 import { guardNavTabs } from '~/modules/common/page/tab-nav';

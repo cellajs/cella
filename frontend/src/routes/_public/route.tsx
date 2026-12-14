@@ -1,4 +1,4 @@
-// review status:unreviewed
+// review:flipvanhaaren status:reviewed (2026-12-14, 6cacc053)
 
 import { createFileRoute } from '@tanstack/react-router';
 import { publicLayoutBeforeLoad } from '~/modules/auth/route-logic';
