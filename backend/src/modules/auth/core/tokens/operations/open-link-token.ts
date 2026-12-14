@@ -48,7 +48,8 @@ const holdLink = async (ctx: RequestContext, kind: HeldLinkKind, rawToken: strin
   const target = await holdLinkToken(ctx, kind, rawToken)
     .then((redeemed) => (redeemed ? redeemedTarget(redeemed) : `${appConfig.frontendUrl}/auth/confirm-link/${kind}`))
     .catch((err) => appOnceAccepted(ctx, err));
-  return ctx.redirect(target, 302);
+  // Every target is a page on `appConfig.frontendUrl`.
+  return ctx.redirect(target, 302); // nosec
 };
 
 // A redeemed invitation link opens the sign-in page on its confirm step.

@@ -82,5 +82,6 @@ export const startSso = async (ctx: SsoStartContext, target: SsoTarget) => {
 
   log.info('User redirected to federation', { authMethod: federation.key, kind });
 
-  return ctx.redirect(url.toString(), 302);
+  // The URL is the authorization endpoint of a federation in `appConfig.federations`.
+  return ctx.redirect(url.toString(), 302); // nosec
 };
