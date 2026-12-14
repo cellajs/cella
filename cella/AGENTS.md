@@ -1,4 +1,4 @@
-<!-- review:flipvanhaaren status:reviewed (2026-12-11, 3c9c1e64) -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-11, 3c9c1e64) -->
 # Cella agent guidelines (AGENTS.md)
 
 ## Project summary
@@ -145,6 +145,7 @@ A deploy that never serves its new version almost always hit a boot-time crash, 
 
 - Use `git` and `gh`. Conventional Commits: `feat:`, `fix:`, `chore:`, `refactor:`.
 - PRs: concise description, linked issues, passing checks, scoped changes.
+- **Review line**: the line at the top of a file records what a person read of it, and `pnpm check` and the commit hook add it to a new file as `review:unreviewed`. Only a person raises the status: an agent never writes one, and leaves a stamped line as it is when it changes the file.
 - **PR size**: a PR that adds more lines than it removes ends its description with a `## Size` section: the table `pnpm cella stats --since origin/main --md` prints, then one line per kind that grew saying what those lines are for (for source, how much is comments; for tests, which of the four reasons in [Testing](#testing) each new test file serves). Lines without a reason are the first to cut. An app's upgrade PR leaves the section out: its lines are upstream's.
 
 ## Worktrees

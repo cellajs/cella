@@ -1,4 +1,4 @@
-<!-- review:flipvanhaaren status:reviewed (2026-12-11, 9c4f8c5b) -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-11, 9c4f8c5b) -->
 <div align="center">
 
   <img alt="screenshot" src="./frontend/public/static/marketing/screenshots/readme-screenshot-dark.webp#gh-dark-mode-only" />
@@ -64,7 +64,7 @@ This AI policy is focused on requiring human understanding and reviewing. We do 
 ```
 or
 ```
-// review:flipvanhaaren status:reviewed (2026-12-11, b064bea7)
+// review:reviewed by:flipvanhaaren (2026-12-11, b064bea7)
 ```
 
 As a reviewer you fill in the review status: `unreviewed`, `partly` or `reviewed`.  Name of reviewer, date and fingerprint of file gets stamped during commit if you replace unreviewed with partly or reviewed.
@@ -78,7 +78,7 @@ As a reviewer you fill in the review status: `unreviewed`, `partly` or `reviewed
 | frontend | 1,440 | 207 | 0 | 14% |
 | backend | 1,260 | 100 | 0 | 8% |
 | shared | 200 | 32 | 0 | 16% |
-| cella | 140 | 39 | 0 | 27% |
+| cella | 150 | 39 | 0 | 27% |
 | cdc | 80 | 3 | 0 | 4% |
 | yjs | 50 | 10 | 0 | 20% |
 | sdk | 16 | 14 | 0 | 88% |
