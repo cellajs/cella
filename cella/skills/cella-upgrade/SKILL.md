@@ -99,12 +99,13 @@ file.
 
 1. `pnpm generate` if any `*-db.ts` changed (drive the drizzle TTY prompt with expect; verify
    RENAME vs DROP+ADD in the generated SQL).
-2. `pnpm generate:routes` if the upgrade added, moved or removed a route file: `routeTree.gen.ts` is
-   app-owned and only regenerates from Vite or this script.
+2. `pnpm sdk`, then `pnpm --filter frontend build`. The build imports the SDK, and it writes the
+   app-owned `routeTree.gen.ts`, which the typecheck reads. Vite writes that tree before it bundles:
+   a build that fails on app code has still brought it up to date.
 3. Before trusting typecheck, delete stale caches: `find . -name "*.tsbuildinfo" -not -path "*/node_modules/*" -delete`.
 4. `pnpm check` until clean, then the root `pnpm test` (full mode, what CI runs: a package's own
-   `pnpm test` runs core mode and skips integration suites such as yjs), `pnpm test:storybook`,
-   `pnpm unused` and `pnpm --filter frontend build`.
+   `pnpm test` runs core mode and skips integration suites such as yjs), `pnpm test:storybook` and
+   `pnpm unused`. Build again if a fix since step 2 touched the frontend.
 
 ## 5. Alignment bookkeeping
 

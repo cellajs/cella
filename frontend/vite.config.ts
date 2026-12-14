@@ -30,7 +30,6 @@ import { indexHtml } from './vite/index-html.ts';
 import { localesPlugin } from './vite/locales-plugin.ts';
 import { precompress } from './vite/precompress.ts';
 import { remarkLinkRepoPaths, remarkStripRepoDocH1 } from './vite/remark-link-repo-paths.ts';
-import { routerOptions } from './vite/router-options.ts';
 import { sdkStatic } from './vite/sdk-static.ts';
 import { webManifest } from './vite/web-manifest.ts';
 
@@ -138,7 +137,14 @@ export default defineConfig({
       },
     },
     // Must run before `react()`.
-    tanstackRouter(routerOptions),
+    tanstackRouter({
+      target: 'react',
+      autoCodeSplitting: true,
+      routesDirectory: 'src/routes',
+      generatedRouteTree: 'src/routes/routeTree.gen.ts',
+      // Helpers beside the routes without the `-` prefix: the router and the generated tree
+      routeFileIgnorePattern: '(router\\.ts|routeTree\\.gen\\.ts)$',
+    }),
     // Compiles content and repository Markdown to React before the React plugin; MDX pages import the repo docs.
     {
       enforce: 'pre' as const,

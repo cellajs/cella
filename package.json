@@ -28,7 +28,6 @@
     "docker:down": "pnpm --filter backend docker:down",
     "stop": "node shared/scripts/stop-stack.ts",
     "generate": "pnpm --filter backend generate",
-    "generate:routes": "node frontend/vite/generate-routes.ts",
     "sdk": "cd backend && cross-env NODB=true tsx scripts/generate-sdk.ts",
     "dev": "pnpm --reporter=append-only -r --parallel --stream run \"/^dev(:[a-z]+)?$/\"",
     "tunnel": "cross-env APP_MODE=tunnel pnpm dev",
@@ -58,14 +57,14 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
-    "@cellajs/cli": "^0.16.0",
+    "@cellajs/cli": "^0.16.4",
     "@vitest/coverage-v8": "^5.1.2",
     "cross-env": "^10.1.0",
-    "knip": "^6.54.0",
+    "knip": "^6.55.0",
     "lefthook": "^2.3.2",
     "tsx": "^4.23.15",
     "typescript": "6.0.3",
     "vitest": "^5.1.2"
   },
-  "packageManager": "pnpm@11.29.0"
+  "packageManager": "pnpm@11.29.1"
 }

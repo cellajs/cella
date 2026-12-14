@@ -57,8 +57,6 @@
       // Imported by the apps: no import in cella is no reason to delete one of these.
       // board-layout.tsx also keeps board-drag.ts and resizable-panels.tsx reachable.
       "entry": [
-        // The root `generate:routes` runs it across the workspace boundary, which knip cannot follow.
-        "vite/generate-routes.ts",
         // Vendored shadcn chart, kept whole for an app that wants it; nothing in cella renders its legend parts.
         "src/modules/ui/chart.tsx",
         "src/modules/common/board/board-layout.tsx",
