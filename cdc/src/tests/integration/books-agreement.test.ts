@@ -101,7 +101,9 @@ vi.mock('#/tables', async () => {
   };
 });
 
-type SyntheticTable = AnyPgTable & { id: AnyPgColumn };
+interface SyntheticTable extends AnyPgTable {
+  id: AnyPgColumn;
+}
 type Row = Record<string, unknown> & { id: string };
 
 const tables = (await import('#/tables')) as unknown as {
@@ -139,7 +141,12 @@ const ddl = [
 ];
 
 /** A change as the stream delivers it. */
-type Change = { table: string; tag: 'insert' | 'update' | 'delete'; old?: Row; new?: Row };
+interface Change {
+  table: string;
+  tag: 'insert' | 'update' | 'delete';
+  old?: Row;
+  new?: Row;
+}
 
 /** Rolls the transaction back once the case is through. */
 class Done extends Error {}

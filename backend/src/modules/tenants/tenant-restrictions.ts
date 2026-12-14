@@ -14,7 +14,7 @@ type QuotaEntityType = Exclude<EntityType, 'organization'>;
 type QuotaKey = QuotaEntityType | (typeof otherQuotaKeys)[number];
 
 /** Every key a tenant quota can name. An organization takes none: its tenant holds one. */
-export const quotaKeys: QuotaKey[] = [...appConfig.entityTypes.filter((type): type is QuotaEntityType => type !== 'organization'), ...otherQuotaKeys];
+export const quotaKeys: QuotaKey[] = [...appConfig.entityTypes.filter((type) => type !== 'organization'), ...otherQuotaKeys];
 
 /** The restrictions a tenant reads for any field its stored patch leaves out. */
 export const defaultRestrictions = (): Restrictions => {

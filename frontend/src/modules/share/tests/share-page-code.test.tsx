@@ -49,8 +49,6 @@ const sdk = vi.hoisted(() => ({
 }));
 vi.mock('sdk', async (importOriginal) => ({ ...(await importOriginal<typeof import('sdk')>()), ...sdk }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 const code = '7q2xk9m4p8wz';
 const pagePath = '/share/tn8k2q/attachment';
 const pageUrl = `${pagePath}#code=${code}`;
@@ -112,7 +110,7 @@ describe('share page', () => {
     window.dispatchEvent(new ErrorEvent('error', { message: error.message, filename: window.location.href, lineno: 1, colno: 1, error }));
 
     type SentItem = [{ type: string }, { exception?: { values: { stacktrace?: { frames: { filename?: string }[] } }[] } }];
-    const sentItems = (): SentItem[] => JSON.parse(JSON.stringify(sentry.sent)).flatMap(([, items]: [unknown, SentItem[]]) => items);
+    const sentItems = (): SentItem[] => (JSON.parse(JSON.stringify(sentry.sent)) as [unknown, SentItem[]][]).flatMap(([, items]) => items);
     await vi.waitFor(() => expect(sentItems().some(([{ type }]) => type === 'event')).toBe(true));
 
     const [, event] = sentItems().find(([{ type }]) => type === 'event') ?? [];

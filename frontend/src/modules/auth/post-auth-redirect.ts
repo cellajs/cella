@@ -20,6 +20,6 @@ export function useNavigateAfterAuth() {
   const { redirect, tokenId } = useSearch({ strict: false });
   return () => {
     authStore.getState().setSignedIn(true);
-    navigate({ to: resolvePostAuthRedirect(redirect, tokenId), replace: true });
+    void navigate({ to: resolvePostAuthRedirect(redirect, tokenId), replace: true });
   };
 }

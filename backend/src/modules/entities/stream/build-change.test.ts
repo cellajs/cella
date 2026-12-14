@@ -3,7 +3,7 @@
 import { generateId } from 'shared/utils/entity-id';
 import { describe, expect, it, vi } from 'vitest';
 import type { ActivityRow } from '#/lib/activity-bus';
-import type { StreamProductEvent } from '#/modules/entities/stream/types';
+import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
 
 // The template declares no product embedding: the test adds one for a change to carry a hint.
 vi.mock('shared', async (importOriginal) => {
@@ -32,9 +32,8 @@ const row = (id: string, seq: number, deletedAt: string | null = null): Activity
   movedFrom: null,
 });
 
-/** A product event; the cast covers the activity columns the builder passes through unread. */
 const event = (action: 'create' | 'update' | 'delete', rows: ActivityRow[]) =>
-  ({
+  mockProductEvent({
     type: `attachment.${action}d`,
     action,
     entityType: 'attachment',
@@ -44,7 +43,7 @@ const event = (action: 'create' | 'update' | 'delete', rows: ActivityRow[]) =>
     rowData: null,
     rows,
     trace: null,
-  }) as unknown as StreamProductEvent;
+  });
 
 /** A client learns of a change to an embedded row only from the hint, which names every row of the message. */
 describe('buildStreamChange: the propagation hint of an embedded product', () => {

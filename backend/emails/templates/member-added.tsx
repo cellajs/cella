@@ -1,23 +1,17 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, 0c5e8afd)
 
-import { type EntityRole, hierarchy } from 'shared';
+import { hierarchy } from 'shared';
 import { EmailButton, EmailGreeting, EmailLayout, EmailParagraph } from '../components';
 import { i18n, plainText } from '../i18n';
-import { organizationScope, replyToSenderText, senderHtml } from '../shared-texts';
+import { type ChannelEmailStatic, organizationScope, replyToSenderText, senderHtml } from '../shared-texts';
 import { defineEmailTemplate, type EmailRecipient, plainParam } from '../types';
 
-interface MemberAddedStatic {
-  senderName: string;
-  /** Address of the person who added the member; replies reach it and it shows beside the name. */
-  senderEmail?: string;
-  entityName: string;
-  organizationName?: string;
-  role: EntityRole;
+interface MemberAddedRecipient extends EmailRecipient {
+  name: string;
+  entityLink: string;
 }
 
-type MemberAddedRecipient = EmailRecipient & { name: string; entityLink: string };
-
-const previewStatics: MemberAddedStatic = {
+const previewStatics: ChannelEmailStatic = {
   senderName: 'John Doe',
   senderEmail: 'john.doe@acme.example',
   entityName: 'Acme',
@@ -25,7 +19,7 @@ const previewStatics: MemberAddedStatic = {
 };
 const previewRecipient = { name: 'Emily', entityLink: 'https://example.com/acme' };
 
-export const memberAddedEmail = defineEmailTemplate<MemberAddedStatic, MemberAddedRecipient>()({
+export const memberAddedEmail = defineEmailTemplate<ChannelEmailStatic, MemberAddedRecipient>()({
   name: 'member-added',
   translate(lng, { senderName, senderEmail, entityName, organizationName, role }, param = plainParam) {
     const scope = organizationScope(organizationName);

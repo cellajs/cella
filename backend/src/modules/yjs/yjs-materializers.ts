@@ -6,7 +6,9 @@ import { getProductModule } from '#/lib/module';
 import type { StxBase } from '#/schemas';
 
 /** The organization context of the editor credited with the write, built like the guards build a request's. */
-export type YjsMaterializerContext = { var: OrgContext['var'] & Pick<Env['Variables'], 'user'> };
+interface YjsMaterializerContext {
+  var: OrgContext['var'] & Pick<Env['Variables'], 'user'>;
+}
 
 /** The entity's update op, called inside `yjsMaterializeWindow`, which marks the row's write as the relay's. */
 export type YjsMaterializer = (ctx: YjsMaterializerContext, id: string, input: { ops: { description: string }; stx: StxBase }) => Promise<unknown>;

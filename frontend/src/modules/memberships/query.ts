@@ -21,8 +21,12 @@ import type { ListFilters } from '~/query/types';
 type ChannelInvitationsParams = Pick<ListInvitationsData['query'], 'channelId' | 'channelType'> & ListInvitationsData['path'];
 type MemberFilters = ListFilters<ListMembersData['query']>;
 type MembersParams = MemberFilters & ListMembersData['path'];
-type ChannelInvitationsListParams = ChannelInvitationsParams & { limit?: number };
-type MembersListParams = MembersParams & { limit?: number };
+interface ChannelInvitationsListParams extends ChannelInvitationsParams {
+  limit?: number;
+}
+interface MembersListParams extends MembersParams {
+  limit?: number;
+}
 
 const keys = {
   list: {
@@ -60,7 +64,9 @@ export const sendInBatches = async <T>(emails: string[], send: (batch: string[])
   return { results, unsent: [] as string[] };
 };
 
-type InviteCheckChannel = Pick<ChannelBase, 'id' | 'entityType' | 'tenantId'> & { organizationId?: string | null };
+interface InviteCheckChannel extends Pick<ChannelBase, 'id' | 'entityType' | 'tenantId'> {
+  organizationId?: string | null;
+}
 
 /** A system invite has no channel and checks nothing. */
 export const inviteCheckQueryOptions = (channel: InviteCheckChannel | undefined, emails: string[]) =>

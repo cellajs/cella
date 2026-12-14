@@ -3,7 +3,7 @@
 import { randomInt } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { SSEStreamingApi } from 'hono/streaming';
-import { type OpenAttachmentShareResponse, type PresignAttachmentShareUrlsResponse, type ShareAttachmentResponse, shareAttachment } from 'sdk';
+import { type OpenAttachmentShareResponse, type PresignAttachmentShareUrlsResponse, shareAttachment } from 'sdk';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
@@ -11,14 +11,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { sendChange } from '#/modules/entities/helpers/send-to-stream';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
+import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
 import { streamSubscriber } from '#/modules/entities/stream/tests/stream-subscriber';
-import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
 import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders } from '../fixtures';
 import { adminDb } from '../helpers';
 import { insertAttachmentIn, seedAttachmentHome } from '../hierarchy-helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './helpers';
 
@@ -122,7 +122,7 @@ describe('Share visitor read', async () => {
     expect(opened.headers.get('Cache-Control')).toBe('private, no-store');
 
     const body = await bodyOf(opened);
-    const view: OpenAttachmentShareResponse = JSON.parse(body);
+    const view = JSON.parse(body) as OpenAttachmentShareResponse;
     expect(view).toMatchObject({ id: sharedId, name: 'Plan', filename: 'plan.pdf', variants: ['original'] });
     expect([...new Set(body.match(uuidPattern))]).toEqual([sharedId]);
     for (const leak of [live.tenantId, live.organization.id, code]) expect(body).not.toContain(leak);
@@ -154,14 +154,14 @@ describe('Share visitor read', async () => {
   });
 
   it("must not sign a file of the share's organization beyond the shared row", async () => {
-    const signed: PresignAttachmentShareUrlsResponse = await (await presign(live.tenantId, code, [sharedId, siblingId])).json();
+    const signed = (await (await presign(live.tenantId, code, [sharedId, siblingId])).json()) as PresignAttachmentShareUrlsResponse;
     expect(signed.results.map(({ attachmentId }) => attachmentId)).toEqual([sharedId]);
     expect(signed.refusedIds).toEqual([siblingId]);
   });
 
   it("must not sign a file under a share for more than 15 minutes, nor past the share's end", async () => {
     const expiryOf = async (shareCode: string, id: string) => {
-      const signed: PresignAttachmentShareUrlsResponse = await (await presign(live.tenantId, shareCode, [id])).json();
+      const signed = (await (await presign(live.tenantId, shareCode, [id])).json()) as PresignAttachmentShareUrlsResponse;
       const params = new URL(signed.results[0]?.url ?? '').searchParams;
       const signedAt = (params.get('X-Amz-Date') ?? '').replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, '$1-$2-$3T$4:$5:$6Z');
       const lifetime = Number(params.get('X-Amz-Expires'));
@@ -186,7 +186,7 @@ describe('Share visitor read', async () => {
     expect(renewed.response.status).toBe(200);
     const renewedCode = await codeOf(renewedId);
     expect(renewedCode).not.toBe(oldCode);
-    expect((renewed.data as ShareAttachmentResponse).link).toContain(renewedCode);
+    expect(dataOf(renewed).link).toContain(renewedCode);
     expect((await open(live.tenantId, renewedCode as string)).status).toBe(200);
     expect(await bodyOf(await open(live.tenantId, oldCode as string))).toBe(await bodyOf(await open(live.tenantId, newCode())));
   });
@@ -217,7 +217,7 @@ describe('Share visitor read', async () => {
       streamSubscriberManager.register(streamSubscriber(live.user.id, stream, [membership], live.organization.id));
 
       // The event CDC builds for the write, with the whole row image, `shareCode` included.
-      const event = {
+      const event = mockProductEvent({
         ...row,
         type: 'attachment.updated',
         action: 'update',
@@ -236,7 +236,7 @@ describe('Share visitor read', async () => {
           },
         ],
         trace: null,
-      } as unknown as StreamProductEvent;
+      });
       await sendChange(event);
 
       expect(received.length).toBeGreaterThan(0);

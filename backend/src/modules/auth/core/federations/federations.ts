@@ -14,9 +14,6 @@ export interface Federation extends FederationConfig {
   redirectUri: string;
 }
 
-/** Whether the key names a federation of `appConfig.federations`; this deployment may still lack its client. */
-export const isFederationKey = (key: string | null): key is FederationKey => key !== null && Object.hasOwn(appConfig.federations, key);
-
 const clientOf = (key: FederationKey) => {
   const values: Record<string, unknown> = env;
   const read = (suffix: string) => {

@@ -2,7 +2,7 @@
 
 import type { Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/types';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { type CSSProperties, type Dispatch, type SetStateAction, useState } from 'react';
+import { type Dispatch, type SetStateAction, useState } from 'react';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { reorderColumn } from '~/modules/common/data-table/reorder-column';
 import { type Column, type ColumnWidths, DataGrid, type DataGridProps, type SortColumn } from '../data-grid';
@@ -476,7 +476,7 @@ export const ShouldPinHeaderBelowStickyStack: Story = {
   render: function Render(args) {
     return (
       // Stands in for the parent a StickyBox publishes its height on.
-      <div style={{ '--sticky-stack-nav': '48px' } as CSSProperties} data-testid="stack-host">
+      <div style={{ '--sticky-stack-nav': '48px' }} data-testid="stack-host">
         <DataGrid {...args} rows={largeData} />
       </div>
     );

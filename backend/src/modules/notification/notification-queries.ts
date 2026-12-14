@@ -6,7 +6,7 @@ import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
-import { type MembershipBaseModel, toMembershipBase } from '#/modules/memberships/helpers/select';
+import { type MembershipBase, toMembershipBase } from '#/modules/memberships/helpers/select';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
 import {
@@ -142,7 +142,9 @@ export type NotificationInsert = Required<
 >;
 
 /** A row the fan-out wrote, with its id. */
-export type WrittenNotification = NotificationInsert & { id: string };
+export interface WrittenNotification extends NotificationInsert {
+  id: string;
+}
 
 /**
  * Skips a recipient already notified of the subject: a CDC redelivery, an edit or a republish tells nobody twice.
@@ -168,7 +170,7 @@ export async function insertNotificationsIgnoringDuplicates(
 }
 
 /** Always the identified variant: these are known users, never the anonymous actor. */
-type UserAccess = Extract<Access<MembershipBaseModel>, { actorId: string }>;
+type UserAccess = Extract<Access<MembershipBase>, { actorId: string }>;
 
 /**
  * Builds `Access` for any user, connected or not; an id that names no user, such as a service account, gets none.

@@ -11,17 +11,20 @@ export type DropdownData = {
   /** Pressing this trigger again closes the dropdown. */
   triggerRef: TriggerRef;
   align?: 'start' | 'center' | 'end';
-  /** 'menu' is Base UI's Menu with arrow keys and typeahead; 'panel' (default) is a Popover with a focus trap. */
-  kind?: DropdownKind;
   /** Bypasses the 300ms guard against a reopen from the same trigger, for openers with no click to debounce. */
   programmatic?: boolean;
-  /** Merged onto a 'menu' popup only. */
-  popupClassName?: string;
   /** Names what the dropdown acts on, above its rows in the mobile drawer; the desktop popup shows none. */
   lead?: ReactNode;
   /** Runs once when the dropdown closes, also when another dropdown replaces it. */
   onClose?: () => void;
-};
+} & (
+  | {
+      /** 'menu' is Base UI's Menu with arrow keys and typeahead; 'panel' (default) is a Popover with a focus trap. */
+      kind: 'menu';
+      popupClassName?: string;
+    }
+  | { kind?: 'panel'; popupClassName?: never }
+);
 
 export type InternalDropdown = DropdownData & {
   key: number;
@@ -45,7 +48,8 @@ interface DropdownStoreState {
   done: { trigger: HTMLElement; label: string; open: boolean; key: number } | null;
 
   create: (content: ReactNode, data: DropdownData) => string;
-  update: (updates: Partial<InternalDropdown>) => void;
+  /** `kind` decides `popupClassName`: an update changes neither. */
+  update: (updates: Partial<Omit<InternalDropdown, 'kind' | 'popupClassName'>>) => void;
   /** Shows `content` in the open dropdown; `back` returns to the content it replaced. */
   push: (content: ReactNode) => void;
   back: () => void;

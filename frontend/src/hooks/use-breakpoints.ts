@@ -2,16 +2,20 @@
 
 import { useSyncExternalStore } from 'react';
 import { appConfig } from 'shared';
+import { objectKeys } from 'shared/utils/object-keys';
 
-const breakpoints: { [key: string]: string } = appConfig.theme.screenSizes;
-const sortedBreakpoints = Object.keys(breakpoints).sort((a, b) => Number.parseInt(breakpoints[a], 10) - Number.parseInt(breakpoints[b], 10));
+const breakpoints = appConfig.theme.screenSizes;
+
+export type BreakpointKey = keyof typeof breakpoints;
+
+const sortedBreakpoints = objectKeys(breakpoints).sort((a, b) => Number.parseInt(breakpoints[a], 10) - Number.parseInt(breakpoints[b], 10));
 
 // Media queries track the CSS variants, which `innerWidth` can miss on mobile; jsdom has no matchMedia
 const mediaQueries = new Map(
   sortedBreakpoints.map((breakpoint) => [breakpoint, window.matchMedia?.(`(min-width: ${breakpoints[breakpoint]})`) ?? null] as const),
 );
 
-function matchesBreakpoint(breakpoint: string) {
+function matchesBreakpoint(breakpoint: BreakpointKey) {
   const query = mediaQueries.get(breakpoint);
   if (query) return query.matches;
   return window.innerWidth >= Number.parseInt(breakpoints[breakpoint], 10);
@@ -48,12 +52,8 @@ function subscribe(callback: () => void) {
 
 const getSnapshot = () => currentBreakpoint;
 
-export type BreakpointKey = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
-
-export const useCurrentBreakpoint = (enableReactivity = true): BreakpointKey => {
-  const breakpointState = useSyncExternalStore(enableReactivity ? subscribe : () => () => {}, getSnapshot);
-  return breakpointState as BreakpointKey;
-};
+export const useCurrentBreakpoint = (enableReactivity = true): BreakpointKey =>
+  useSyncExternalStore(enableReactivity ? subscribe : () => () => {}, getSnapshot);
 
 const useBreakpointIndex = (enableReactivity = true) => sortedBreakpoints.indexOf(useCurrentBreakpoint(enableReactivity));
 

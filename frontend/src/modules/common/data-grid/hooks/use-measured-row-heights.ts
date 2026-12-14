@@ -8,14 +8,14 @@ const heightTolerance = 0.5;
 /** aria-rowindex of the first row: 1-based, after the header row. */
 const firstRowAriaIndex = 2;
 
-interface MeasuredRowHeightsArgs<R> {
+interface MeasuredRowHeightsArgs<TRow> {
   gridRef: RefObject<HTMLDivElement | null>;
-  rows: readonly R[];
+  rows: readonly TRow[];
   /** Estimated height per row; a measured height that equals it is not stored. */
-  rowHeight: number | ((row: R) => number);
+  rowHeight: number | ((row: TRow) => number);
   enabled: boolean;
   /** Keys the cache: a height stays with its row when rows sort, filter or arrive. */
-  getRowKey: (row: R) => unknown;
+  getRowKey: (row: TRow) => unknown;
   /** The cache starts over when any of these change: the heights were measured for other columns or widths. */
   resetKeys: readonly unknown[];
 }
@@ -28,7 +28,7 @@ interface HeightCache {
 const sameKeys = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((key, index) => Object.is(key, b[index]));
 
 /** Keeps a row's measured height after it leaves the render window: the estimate would make rows below it jump. */
-export function useMeasuredRowHeights<R>({ gridRef, rows, rowHeight, enabled, getRowKey, resetKeys }: MeasuredRowHeightsArgs<R>) {
+export function useMeasuredRowHeights<TRow>({ gridRef, rows, rowHeight, enabled, getRowKey, resetKeys }: MeasuredRowHeightsArgs<TRow>) {
   const [cache, setCache] = useState<HeightCache>(() => ({ resetKeys, heights: new Map() }));
   const heights = sameKeys(cache.resetKeys, resetKeys) ? cache.heights : null;
 
@@ -111,7 +111,7 @@ export function useMeasuredRowHeights<R>({ gridRef, rows, rowHeight, enabled, ge
     }
   });
 
-  const getMeasuredHeight = (row: R) => heights?.get(getRowKey(row));
+  const getMeasuredHeight = (row: TRow) => heights?.get(getRowKey(row));
 
   return { getMeasuredHeight: enabled ? getMeasuredHeight : undefined, renderWindowRef };
 }

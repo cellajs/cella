@@ -45,5 +45,7 @@ export const tenantsTable = snakeCase.table(
 );
 
 /** A tenant as read, its stored restrictions laid over the config (`normalizeRestrictions`). */
-export type TenantModel = Omit<typeof tenantsTable.$inferSelect, 'restrictions'> & { restrictions: Restrictions };
+export interface TenantModel extends Omit<typeof tenantsTable.$inferSelect, 'restrictions'> {
+  restrictions: Restrictions;
+}
 export type InsertTenantModel = typeof tenantsTable.$inferInsert;

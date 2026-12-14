@@ -7,6 +7,7 @@ const findOrganizationContext = (matches: RouterState<RegisteredRouter['routeTre
   for (const { context } of matches) {
     if (context && 'organizationId' in context) return context;
   }
+  return undefined;
 };
 
 /** Selects primitives: match context is rebuilt on every navigation, also on a search-only one. */

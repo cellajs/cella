@@ -22,11 +22,14 @@ import { runBetweenFlushes } from './collect-message';
 
 const { countTimeoutMs, verifyTimeoutMs, verifyRetryMs, verifyHourUtc, requestPollMs } = resourceLimits.books;
 
-type Incident = typeof syncIncidentsTable.$inferInsert;
+type InsertIncidentModel = typeof syncIncidentsTable.$inferInsert;
 
-type IncidentReason = Incident['reason'];
+type IncidentReason = InsertIncidentModel['reason'];
 
-type IncidentDetails = Pick<Incident, 'positionFrom' | 'error' | 'xid' | 'discardedChanges' | 'corrections' | 'unrecordedFrom' | 'unrecordedUntil'>;
+type IncidentDetails = Pick<
+  InsertIncidentModel,
+  'positionFrom' | 'error' | 'xid' | 'discardedChanges' | 'corrections' | 'unrecordedFrom' | 'unrecordedUntil'
+>;
 
 /**
  * Compares stored counters with a snapshot count from the tables; a forward-only counter may be ahead, never behind.

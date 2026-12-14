@@ -17,7 +17,9 @@ export interface ObservedPool {
   load: () => Promise<unknown>;
 }
 
-const isPool = (value: unknown): value is PoolCounts => typeof value === 'object' && value !== null && 'totalCount' in value && 'options' in value;
+/** Whether `value` is a pg Pool; a backend run without a database (NODB) has an undefined client. */
+export const isPool = (value: unknown): value is PoolCounts =>
+  typeof value === 'object' && value !== null && 'totalCount' in value && 'options' in value;
 
 /** Reports a pool's connections by the database client conventions. */
 export function registerPoolMetrics(meter: Meter, { name, load }: ObservedPool): void {

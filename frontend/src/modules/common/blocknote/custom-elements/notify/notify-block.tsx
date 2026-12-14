@@ -4,8 +4,8 @@ import { insertOrUpdateBlockForSlashMenu } from '@blocknote/core/extensions';
 import { createReactBlockSpec } from '@blocknote/react';
 import i18n from 'i18next';
 import { CircleAlertIcon, CircleCheckIcon, CircleXIcon, InfoIcon, MessageCircleIcon } from 'lucide-react';
-import { typedEntries } from 'shared';
 import { type NotifyType, notifyConfig } from 'shared/documents/blocknote-schema-configs';
+import { objectEntries } from 'shared/utils/object-keys';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 import type { IconComponent } from '~/modules/common/icons/types';
 import {
@@ -44,7 +44,7 @@ export const notifyBlock = createReactBlockSpec(notifyConfig, {
             <DropdownMenuGroup>
               <DropdownMenuLabel>{i18n.t('c:notify_type')}</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              {typedEntries(notifyOptions).map(([value, { icon: OptionIcon, titleKey }]) => (
+              {objectEntries(notifyOptions).map(([value, { icon: OptionIcon, titleKey }]) => (
                 <DropdownMenuItem
                   key={value}
                   className="min-h-8 p-1"

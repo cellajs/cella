@@ -7,7 +7,10 @@ import { SearchRowIcon } from '~/modules/common/search-row-icon';
 import { ComboboxGroup, ComboboxGroupLabel, ComboboxItem } from '~/modules/ui/combobox';
 
 /** A picked history row, which re-runs its query in place. */
-export type HistoryEntry = { kind: 'history'; value: string };
+export interface HistoryEntry {
+  kind: 'history';
+  value: string;
+}
 
 export const isHistoryEntry = (selection: object): selection is HistoryEntry => 'kind' in selection && selection.kind === 'history';
 

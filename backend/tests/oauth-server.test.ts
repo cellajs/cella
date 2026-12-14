@@ -22,7 +22,7 @@ import {
   type TestOauthServer,
 } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 
 describe('OAuth authorization server', async () => {
   const call = await createAppClient();
@@ -213,7 +213,7 @@ describe('OAuth authorization server', async () => {
 
     const listed = await call(listConnectedApps, { headers });
     expect(listed.response.status).toBe(200);
-    const { results: items } = listed.data as { results: { id: string; scopes: string[]; resources: string[] }[] };
+    const { results: items } = dataOf(listed);
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ id: grantId, resources: [resource] });
     expect(items[0].scopes.sort()).toEqual(['attachment:read', 'attachment:write']);

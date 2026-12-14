@@ -20,6 +20,7 @@ import {
 } from '#/modules/auth/core/tokens/token-policies';
 import type { InsertTokenModel } from '#/modules/auth/core/tokens/tokens-db';
 import {
+  type DeleteSessionCodeTokenOpts,
   deleteHandoffToken,
   deleteReplacedTokens,
   deleteSessionCodeToken,
@@ -56,9 +57,13 @@ const newHashedCode = () => {
 };
 
 /** A new token's fields; issuing sets its secret and expiry, and its id when the caller gives none. */
-export type NewToken = { kind: AddressedTokenKind; email: string } & Partial<
-  Omit<InsertTokenModel, 'kind' | 'email' | 'tenantId' | 'secretHash' | 'singleUseToken' | 'expiresAt' | 'redeemedAt' | 'createdAt'>
->;
+export interface NewToken
+  extends Partial<
+    Omit<InsertTokenModel, 'kind' | 'email' | 'tenantId' | 'secretHash' | 'singleUseToken' | 'expiresAt' | 'redeemedAt' | 'createdAt'>
+  > {
+  kind: AddressedTokenKind;
+  email: string;
+}
 
 /**
  * Issues tokens; the database holds only the hash of each raw value.
@@ -303,17 +308,12 @@ export const issueCodeToken = async ({ kind, userId, email, sessionId }: IssueCo
   return { token, code: rawToken };
 };
 
-interface SpendCodeTokenOpts {
-  kind: CodeTokenKind;
-  sessionId: string;
-  code: string;
-}
-
 /**
  * Spends the session's emailed code of `kind` when `code` matches; the caller's rate limiter counts the misses.
  * @returns The spent token, or null for a wrong, expired or never issued code.
  */
-export const spendCodeToken = async (opts: SpendCodeTokenOpts): Promise<TokenModel | null> => (await deleteSessionCodeToken(dbCtx, opts)) ?? null;
+export const spendCodeToken = async (opts: DeleteSessionCodeTokenOpts): Promise<TokenModel | null> =>
+  (await deleteSessionCodeToken(dbCtx, opts)) ?? null;
 
 /** With `by-caller` the caller deletes the cookie, after its transaction commits when the spend runs in `txCtx`. */
 type SpendCookieTokenOpts = { deleteCookie: 'now' } | { deleteCookie: 'by-caller'; txCtx?: DbContext };

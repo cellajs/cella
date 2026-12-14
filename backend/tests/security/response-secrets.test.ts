@@ -4,7 +4,8 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
-import { typedEntries } from 'shared';
+import { zCreateApiKeyResponse, zCreateServiceAccountResponse } from 'sdk/zod.gen';
+import { objectKeys } from 'shared/utils/object-keys';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { type SecretColumnTable, secretColumns } from '#/db/secret-columns';
@@ -28,7 +29,7 @@ async function findSecretTables(): Promise<[SecretColumnTable, PgTable][]> {
       for (const value of Object.values(mod)) if (is(value, PgTable)) byName.set(getTableName(value), value);
     }
   }
-  return typedEntries(secretColumns).map(([name]) => {
+  return objectKeys(secretColumns).map((name) => {
     const table = byName.get(name);
     if (!table) throw new Error(`secretColumns names ${name}, which no *-db.ts file declares`);
     return [name, table];
@@ -71,9 +72,9 @@ describe('Secret columns in responses', async () => {
 
   const serviceAccounts = () => `/tenants/${organization.tenantId}/organizations/${organization.id}/service-accounts`;
 
-  const sendAndKeep = async (path: string, init: { method: string; body?: unknown }, keep: (body: Record<string, unknown>) => void) => {
+  const sendAndKeep = async (path: string, init: { method: string; body?: unknown }, keep: (body: unknown) => void) => {
     const result = await rawJsonRequest(path, admin.sessionCookie, init);
-    if (result.status < 300) keep(result.body as Record<string, unknown>);
+    if (result.status < 300) keep(result.body);
     return result;
   };
 
@@ -109,8 +110,9 @@ describe('Secret columns in responses', async () => {
           serviceAccounts(),
           { method: 'POST', body: { name: 'CI bot', role: memberRole, apiKey: { name: 'deploy', scopes: 'all' } } },
           (body) => {
-            serviceAccountId = (body.serviceAccount as { id: string }).id;
-            apiKeyId = (body.apiKey as { id: string }).id;
+            const created = zCreateServiceAccountResponse.parse(body);
+            serviceAccountId = created.serviceAccount.id;
+            apiKeyId = created.apiKey!.id;
           },
         ),
       status: 201,
@@ -121,7 +123,7 @@ describe('Secret columns in responses', async () => {
       tables: ['api_keys'],
       send: () =>
         sendAndKeep(`${serviceAccounts()}/${serviceAccountId}/api-keys`, { method: 'POST', body: { name: 'rolled', rollFrom: apiKeyId } }, (body) => {
-          rolledKeyId = body.id as string;
+          rolledKeyId = zCreateApiKeyResponse.parse(body).id;
         }),
       status: 201,
       shows: () => [rolledKeyId],

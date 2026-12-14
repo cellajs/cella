@@ -16,9 +16,6 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 
-type MemberPreview = { id: string; name: string; slug: string; thumbnailUrl: string | null; entityType: 'user' };
-type OrgListItem = { id: string; included: { members?: MemberPreview[] } };
-
 describe('Organization member previews (include=members)', async () => {
   const call = await createAppClient();
   let tenant: TestTenant;
@@ -29,8 +26,7 @@ describe('Organization member previews (include=members)', async () => {
 
   const readOrganizations = async (query: Record<string, string | number> = {}) => {
     const result = await call(listOrganizations, { query, headers: { ...defaultHeaders, Cookie: tenant.sessionCookie } });
-    const data = result.data as { results: OrgListItem[]; totalSize: number } | undefined;
-    return { status: result.response.status, items: data?.results ?? [], total: data?.totalSize ?? 0 };
+    return { status: result.response.status, items: result.data?.results ?? [], total: result.data?.totalSize ?? 0 };
   };
 
   const insertMembership = async (userId: string, orgId: string, role: EntityRole, createdAt: string, tenantId: string = tenant.tenantId) => {

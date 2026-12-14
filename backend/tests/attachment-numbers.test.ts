@@ -5,6 +5,7 @@ import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
+import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { adminDb, createTestOrganization, createTestUser } from './helpers';
 import { insertAttachmentIn, seedAttachmentHome } from './hierarchy-helpers';
 import { clearDatabase } from './test-utils';
@@ -12,7 +13,7 @@ import { clearDatabase } from './test-utils';
 afterEach(async () => await clearDatabase());
 
 describe('attachment numbers', () => {
-  let organization: Awaited<ReturnType<typeof createTestOrganization>>;
+  let organization: OrganizationModel;
   let userId: string;
   let plan: TestEntityHierarchyPlan;
 

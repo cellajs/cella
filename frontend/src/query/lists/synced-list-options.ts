@@ -36,12 +36,15 @@ interface PageReadContext<TKey> extends ListReadContext<TKey> {
 type List = ListPage<RowBase>;
 type Read<TContext> = (context: TContext) => List | Promise<List>;
 
-type ListOptions<T extends { queryKey: QueryKey }> = { queryKey: QueryKey; queryFn?: SkipToken | Read<ListReadContext<T['queryKey']>> };
-type PagedListOptions<T extends { queryKey: QueryKey }> = {
+interface ListOptions<T extends { queryKey: QueryKey }> {
+  queryKey: QueryKey;
+  queryFn?: SkipToken | Read<ListReadContext<T['queryKey']>>;
+}
+interface PagedListOptions<T extends { queryKey: QueryKey }> {
   queryKey: QueryKey;
   getNextPageParam: unknown;
   queryFn?: SkipToken | Read<PageReadContext<T['queryKey']>>;
-};
+}
 type AnyListOptions = ListOptions<{ queryKey: QueryKey }> | PagedListOptions<{ queryKey: QueryKey }>;
 
 /** Query-core cancels a read that took the query's own signal once its last observer leaves, discarding the read. */
@@ -199,8 +202,8 @@ function withCachedRows(results: RowBase[], cachedPage: RowBase[], ids: Set<stri
 }
 
 /** A later page of a refetch has no copy: a sealed token never repeats. */
-const cachedCopyOf = (cached: PagedList<RowBase>, pageParam: PageParam): RowBase[] =>
-  cached.pages.find((_, index) => cached.pageParams[index] === pageParam)?.results ?? [];
+const cachedCopyOf = (cached: PagedList<unknown>, pageParam: PageParam): RowBase[] =>
+  listRows<RowBase>(cached.pages.find((_, index) => cached.pageParams[index] === pageParam));
 
 /**
  * A row a mutation held during the read shows as the cache holds it, or not at all when a delete removed it.
@@ -209,17 +212,17 @@ const cachedCopyOf = (cached: PagedList<RowBase>, pageParam: PageParam): RowBase
 function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, atStart: PendingRows, atEnd: PendingRows, pageParam?: PageParam): List {
   const cached = client.getQueryData(queryKey);
   const pending = union(atStart, atEnd);
-  if ((!isListPage<RowBase>(cached) && !isPagedList<RowBase>(cached)) || !pending.ids.size) return read;
+  if ((!isListPage(cached) && !isPagedList(cached)) || !pending.ids.size) return read;
 
   const cachedRows = new Map(
-    listRows(cached)
+    listRows<RowBase>(cached)
       .filter(({ id }) => pending.ids.has(id))
       .map((row) => [row.id, row]),
   );
   const hidden = new Set(read.results.filter(({ id }) => pending.deleted.has(id) && !cachedRows.has(id)).map(({ id }) => id));
   const results = read.results.flatMap((row) => (hidden.has(row.id) ? [] : [cachedRows.get(row.id) ?? row]));
   if (pageParam !== undefined) {
-    const page = withCachedRows(results, isPagedList<RowBase>(cached) ? cachedCopyOf(cached, pageParam) : [], pending.created);
+    const page = withCachedRows(results, isPagedList(cached) ? cachedCopyOf(cached, pageParam) : [], pending.created);
     return { ...read, results: page, totalSize: read.totalSize + page.length - read.results.length };
   }
 

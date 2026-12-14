@@ -9,19 +9,11 @@ import { withCollaboration } from '@blocknote/core/yjs';
 import { EmojiPickerController, FilePanelController, useCreateBlockNote, useExtensionState } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
 import i18n from 'i18next';
-import {
-  type CSSProperties,
-  type MouseEventHandler,
-  type RefObject,
-  useEffect,
-  useEffectEvent,
-  useImperativeHandle,
-  useLayoutEffect,
-  useRef,
-} from 'react';
+import { type MouseEventHandler, type RefObject, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { findSummarySource } from 'shared/documents/derive-description-core';
+import { objectKeys } from 'shared/utils/object-keys';
 import type { Awareness } from 'y-protocols/awareness';
 import type { XmlFragment } from 'yjs';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
@@ -64,7 +56,7 @@ import { useYjsUndoManagerFix } from '~/modules/common/blocknote/hooks/use-yjs-u
 import { type PasteContext, pasteByKind } from '~/modules/common/blocknote/paste-handler';
 import { pasteScrollExtension } from '~/modules/common/blocknote/paste-scroll-extension';
 import { syntaxHighlighter } from '~/modules/common/blocknote/syntax-highlighter';
-import { type CommonBlockNoteProps, type CustomBlockNoteEditor, type CustomBlockTypes, isMediaBlockType } from '~/modules/common/blocknote/types';
+import { type CommonBlockNoteProps, type CustomBlockNoteEditor, isMediaBlockType } from '~/modules/common/blocknote/types';
 import { undoSelectionExtension } from '~/modules/common/blocknote/undo-selection-extension';
 import type { DocumentHold } from '~/modules/common/yjs/yjs-connections';
 import { useUIStore } from '~/modules/ui/ui-store';
@@ -106,7 +98,7 @@ export interface BlockNoteContentApi {
   discardPendingWrite: () => void;
 }
 
-type BlockNoteProps = CommonBlockNoteProps & {
+interface BlockNoteProps extends CommonBlockNoteProps {
   updateData: (strBlocks: string) => void;
   autoFocus?: boolean;
   /** Calls `updateData` on every change; otherwise only on blur, Escape or Cmd+Enter. */
@@ -114,9 +106,9 @@ type BlockNoteProps = CommonBlockNoteProps & {
   collaboration?: CollaborationBundle;
   contentApiRef?: RefObject<BlockNoteContentApi | null>;
   onEditorReady?: () => void;
-};
+}
 
-const blockTypes = Object.keys(customSchema.blockSpecs) as CustomBlockTypes[];
+const blockTypes = objectKeys(customSchema.blockSpecs);
 
 // A write while a paste uploads takes tens of ms (`settledDocument`): such a write waits for a typing pause.
 const settleDelays = { pauseMs: 400, maxWaitMs: 3000 };
@@ -444,7 +436,7 @@ export function BlockNote({
     if (!blockId) return;
 
     event.preventDefault();
-    openAttachment(editor, blockId, containerRef);
+    void openAttachment(editor, blockId, containerRef);
   };
 
   const editorElement = (
@@ -454,7 +446,7 @@ export function BlockNote({
       ref={containerRef}
       className={cn(dense && 'bn-dense', titlePlaceholder && 'bn-title-placeholder', className)}
       // The block-0 title placeholder rides a CSS var: BlockNote's own placeholders are per block type (styles.css)
-      {...(titlePlaceholder && { style: { '--bn-title-placeholder': JSON.stringify(titlePlaceholder) } as CSSProperties })}
+      {...(titlePlaceholder && { style: { '--bn-title-placeholder': JSON.stringify(titlePlaceholder) } })}
       shadCNComponents={shadCNComponents}
       sideMenu={false}
       slashMenu={false}

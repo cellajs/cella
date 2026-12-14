@@ -1,28 +1,18 @@
 // review:unreviewed
 
-import {
-  type BatchCreateAttachmentsResponse,
-  batchCreateAttachments,
-  getAttachment,
-  type ListAttachmentsResponse,
-  listAttachments,
-  type PresignAttachmentUrlsResponse,
-  presignAttachmentUrls,
-} from 'sdk';
+import { batchCreateAttachments, getAttachment, listAttachments, presignAttachmentUrls } from 'sdk';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { ActorContext } from '#/core/context';
-import { baseDb } from '#/db/db';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { publishDraftAttachments } from '#/modules/attachment/attachment-queries';
 import { getIsoDate } from '#/utils/iso-date';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { createTestOrganization } from '../helpers';
 import { attachmentBody, insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, createFactorOrgUser } from './helpers';
+import { clearSecurityTestData, createFactorOrgUser, orgContextOf } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
@@ -40,14 +30,14 @@ describe('Draft attachments', async () => {
   const as = (user: { sessionCookie: string }) => ({ ...defaultHeaders, Cookie: user.sessionCookie });
 
   const listedIds = async (user: { sessionCookie: string }) => {
-    const { data } = await call(listAttachments, { path: path(), headers: as(user) });
-    return (data as ListAttachmentsResponse).results.map(({ id }) => id);
+    return dataOf(await call(listAttachments, { path: path(), headers: as(user) })).results.map(({ id }) => id);
   };
   const getStatus = async (user: { sessionCookie: string }, attachmentId: string) =>
     (await call(getAttachment, { path: { ...path(), attachmentId }, headers: as(user) })).response.status;
   const signedIds = async (user: { sessionCookie: string }, attachmentId: string) => {
-    const { data } = await call(presignAttachmentUrls, { path: path(), body: { items: [{ attachmentId, variant: 'original' }] }, headers: as(user) });
-    return (data as PresignAttachmentUrlsResponse).results.map((result) => result.attachmentId);
+    return dataOf(
+      await call(presignAttachmentUrls, { path: path(), body: { items: [{ attachmentId, variant: 'original' }] }, headers: as(user) }),
+    ).results.map((result) => result.attachmentId);
   };
 
   beforeAll(async () => {
@@ -58,13 +48,13 @@ describe('Draft attachments', async () => {
     await joinAttachmentHome(organization, home, member.id);
 
     const keys = { original: `${organization.id}/${uploader.id}/answers.pdf` };
-    const { data, response } = await call(batchCreateAttachments, {
+    const created = await call(batchCreateAttachments, {
       path: path(),
       body: [attachmentBody(draftId, home, { keys, draft: true })],
       headers: as(uploader),
     });
-    expect(response.status).toBe(201);
-    expect((data as BatchCreateAttachmentsResponse).results[0]?.publishedAt).toBeNull();
+    expect(created.response.status).toBe(201);
+    expect(dataOf(created).results[0]?.publishedAt).toBeNull();
     await insertAttachmentIn(home, { id: membersDraftId, tenantId: organization.tenantId, createdBy: member.id, publishedAt: null });
   });
 
@@ -83,10 +73,8 @@ describe('Draft attachments', async () => {
   });
 
   it("publishes the uploader's own drafts for every reader and leaves another's", async () => {
-    // Mocks a publishing host write's context: the request's tenant and actor, inside the tenant transaction.
-    const ctx = {
-      var: { db: baseDb, tenantId: organization.tenantId, organizationId: organization.id, actor: { id: uploader.id } },
-    } as unknown as ActorContext;
+    // A publishing host write's context: the uploader's, inside the tenant transaction.
+    const ctx = await orgContextOf(organization, uploader.id);
     const { after } = await tenantWrite(ctx, (txCtx) => publishDraftAttachments(txCtx, { ids: [draftId, membersDraftId], now: getIsoDate() }));
 
     expect(after.map(({ id }) => id)).toEqual([draftId]);

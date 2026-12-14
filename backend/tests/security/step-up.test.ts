@@ -25,7 +25,7 @@ import {
   totpCode,
   wrongTotpCode,
 } from '../helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, issuedChallenge, passkeyChallenge } from './helpers';
 import { askStepUpCode, asSession, insertStaleSession, keepCookiesOf, type TestSession } from './session-helpers';
@@ -41,7 +41,7 @@ describe('step-up', async () => {
   const call = await createAppClient();
 
   const stateOf = async (session: TestSession, tier: Tier = 'account') =>
-    (await call(getStepUp, { query: { tier }, headers: session.headers })).data as { steppedUp: boolean; methods: string[] };
+    dataOf(await call(getStepUp, { query: { tier }, headers: session.headers }));
 
   const passkeyHolder = async (label: string) => {
     const user = await createTestUser(`${label}@security-test.com`);

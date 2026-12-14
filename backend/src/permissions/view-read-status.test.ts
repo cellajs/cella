@@ -11,7 +11,7 @@ import {
 } from 'shared/testing/deep-fixture';
 import { readGrantsOf } from 'shared/testing/policies';
 import { describe, expect, it } from 'vitest';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { actorMembership } from './tests/actor-membership';
 import { viewReadStatus } from './view-read-status';
 
@@ -23,7 +23,7 @@ const membership = (channelType: DeepChannelType, channelId: string, role: strin
 
 interface StatusOpts {
   read?: (channelType: DeepChannelType, role: string) => PolicyCellInput;
-  memberships?: MembershipBaseModel[];
+  memberships?: MembershipBase[];
   hierarchy?: EntityHierarchy;
 }
 

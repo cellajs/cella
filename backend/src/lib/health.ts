@@ -4,7 +4,7 @@ import process from 'node:process';
 import { appConfig } from 'shared';
 import { getEventLoopDelayMs } from 'shared/service/event-loop-monitor';
 import { createHealthApp, type FullHealth } from 'shared/service/health-app';
-import { isPool } from '#/db/create-connection';
+import { isPool } from 'shared/telemetry/pool-metrics';
 import { baseDb } from '#/db/db';
 import { databaseAnswers } from '#/db/driver-client';
 import { env } from '#/env';
@@ -22,7 +22,7 @@ const databaseCache = new TTLCache<{ connected: boolean; latencyMs: number | nul
 
 /** Checks the database on a connection of its own: a frozen server counts as unreachable at the check's deadline. */
 function checkDatabase(): Promise<{ connected: boolean; latencyMs: number | null }> {
-  const pool: unknown = baseDb.$client;
+  const pool = baseDb.$client;
   if (!isPool(pool)) return Promise.resolve({ connected: false, latencyMs: null });
   return databaseCache.load('database', async () => {
     const startedAt = Date.now();

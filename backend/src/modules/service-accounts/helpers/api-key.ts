@@ -4,7 +4,7 @@ import { randomInt } from 'node:crypto';
 import { crc32 } from 'node:zlib';
 import { appConfig } from 'shared';
 import type { RequestContext } from '#/core/context';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import type { ApiKeyModel, InsertApiKeyModel } from '#/modules/service-accounts/api-keys-db';
 import { mayManageServiceAccount } from '#/modules/service-accounts/helpers/organization-role';
@@ -27,8 +27,14 @@ const kindOfTag = Object.fromEntries(Object.entries(wireTags).map(([kind, tag]) 
 
 type KeyMode = 'live' | 'test';
 
+const isWireTag = (value: string): value is WireTag => Object.hasOwn(kindOfTag, value);
+const isKeyMode = (value: string): value is KeyMode => value === 'live' || value === 'test';
+
 /** What a well-formed key of this app says about itself. */
-export type ParsedApiKey = Pick<InsertApiKeyModel, 'prefix' | 'last4' | 'hash'> & { kind: ApiKeyKind; mode: KeyMode };
+export interface ParsedApiKey extends Pick<InsertApiKeyModel, 'prefix' | 'last4' | 'hash'> {
+  kind: ApiKeyKind;
+  mode: KeyMode;
+}
 
 const toBase62 = (n: number, length: number): string => {
   let out = '';
@@ -66,8 +72,8 @@ export function mintApiKey(kind: ApiKeyKind): { key: string; parsed: ParsedApiKe
 export function parseApiKey(key: string): ParsedApiKey | null {
   const match = keyPattern.exec(key);
   if (!match) return null;
-  // A RegExp match types every group as a string; `keyPattern` admits only the wire tags and modes above.
-  const [, tag, mode, secret, checksum] = match as unknown as [string, WireTag, KeyMode, string, string];
+  const [, tag, mode, secret, checksum] = match;
+  if (!isWireTag(tag) || !isKeyMode(mode)) return null;
   const body = `${appConfig.slug}_${tag}_${mode}_${secret}`;
   if (checksumOf(body) !== checksum) return null;
   return {
@@ -98,7 +104,7 @@ export interface KeyWithIssuer {
   apiKey: Pick<ApiKeyModel, 'revokedAt' | 'expiresAt' | 'createdBy'>;
   account: Pick<ServiceAccountModel, 'status' | 'bindings'>;
   organizations: OrganizationModel[];
-  issuerMemberships: MembershipBaseModel[];
+  issuerMemberships: MembershipBase[];
 }
 
 /**

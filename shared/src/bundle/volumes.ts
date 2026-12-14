@@ -16,9 +16,17 @@ export type VolumeRefusal = 'too_many_volumes' | 'too_many_text_entries' | 'text
 /** The volumes, or why the bundle cannot be packed; `path` names the entry the refusal is about, if any. */
 export type VolumePlan = { volumes: BundleVolume[] } | { refusal: VolumeRefusal; path?: string };
 
-type Sized = { entry: BundleEntry; bytes: number };
+interface Sized {
+  entry: BundleEntry;
+  bytes: number;
+}
 
-type Tally = { files: number; texts: number; textBytes: number; bytes: number };
+interface Tally {
+  files: number;
+  texts: number;
+  textBytes: number;
+  bytes: number;
+}
 
 const topFolder = (path: string) => {
   const slash = path.indexOf('/');

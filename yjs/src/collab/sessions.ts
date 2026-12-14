@@ -9,18 +9,21 @@ import { retireDocument, stampDocumentLive } from '../data/storage';
 import { log } from '../lib/pino';
 import { type CompactionResult, compactDocument } from './compaction';
 
+/** What the collab modules read of a socket; the connection handler keeps the whole `ws` socket. */
+export type CollabSocket = Pick<WebSocket, 'readyState' | 'OPEN' | 'bufferedAmount' | 'send' | 'close'>;
+
 /** What this relay keeps in memory for a document while editors are connected and until its finish. */
 export interface CollabSession {
   /** Read from the entity row; compaction, materialize and finish act in it as the system, never as a joiner. */
   doc: YjsDocRef;
-  sockets: Set<WebSocket>;
+  sockets: Set<CollabSocket>;
   /**
    * Frames held for sockets awaiting their handshake answer, sent right after it: a client drops sync frames sent
    * before the answer, and an update committed after the answer's read is in no part of it.
    */
-  handshakes: Map<WebSocket, Uint8Array[]>;
+  handshakes: Map<CollabSocket, Uint8Array[]>;
   /** Awareness client id → its holding socket, user and last relayed entry; no other user's socket relays that id. */
-  awarenessHolders: Map<number, { ws: WebSocket; userId: string; clock: number; state: string }>;
+  awarenessHolders: Map<number, { ws: CollabSocket; userId: string; clock: number; state: string }>;
   /** Document lock: loads, compactions and finishes run one at a time through this chain. */
   chain: Promise<unknown>;
   /** The row's generation at the first handshake, null before; a row gone or reseeded since ends the session. */
@@ -98,7 +101,7 @@ function stampLive(collab: CollabSession): void {
 }
 
 /** Stamps the row live now and periodically: no relay's sweep takes an idle session's document for an orphan. */
-function openCollab(doc: YjsDocRef, sockets: WebSocket[]): CollabSession {
+function openCollab(doc: YjsDocRef, sockets: CollabSocket[]): CollabSession {
   const collab: CollabSession = {
     doc,
     sockets: new Set(sockets),
@@ -118,7 +121,7 @@ function openCollab(doc: YjsDocRef, sockets: WebSocket[]): CollabSession {
 }
 
 /** Adds an authorized socket to the session; every joiner brings the same `doc`, read from the entity row. */
-export function joinCollab(doc: YjsDocRef, ws: WebSocket): CollabSession {
+export function joinCollab(doc: YjsDocRef, ws: CollabSocket): CollabSession {
   const collab = collabSessions.get(docKey(doc));
   if (!collab) return openCollab(doc, [ws]);
 
@@ -215,7 +218,7 @@ export interface ReleasedClient {
  * Removes a socket and returns the awareness clients it held; the last leave arms a finish after a grace period.
  * A session leaves the map only with no client and no timer armed: the relay always finds a joined socket's session.
  */
-export function leaveCollab(doc: YjsDocKey, ws: WebSocket): ReleasedClient[] {
+export function leaveCollab(doc: YjsDocKey, ws: CollabSocket): ReleasedClient[] {
   const key = docKey(doc);
   const collab = collabSessions.get(key);
   // A socket that never joined the session in the map, or left it already, changes nothing.
@@ -247,7 +250,7 @@ export function leaveCollab(doc: YjsDocKey, ws: WebSocket): ReleasedClient[] {
   return released;
 }
 
-function heldClientCount(collab: CollabSession, ws: WebSocket): number {
+function heldClientCount(collab: CollabSession, ws: CollabSocket): number {
   let held = 0;
   for (const holder of collab.awarenessHolders.values()) if (holder.ws === ws) held++;
   return held;
@@ -260,7 +263,7 @@ function heldClientCount(collab: CollabSession, ws: WebSocket): number {
  */
 export function claimAwarenessClient(
   collab: CollabSession,
-  ws: WebSocket,
+  ws: CollabSocket,
   userId: string,
   entry: { clientId: number; clock: number; state: string },
 ): 'relay' | 'drop' | 'refuse' {
@@ -300,7 +303,7 @@ export function recordRefusal(collab: CollabSession, result: CompactionResult): 
 }
 
 /** Sends a frame to every open socket but `exclude`; a slow socket is closed, and its client reconnects and reloads. */
-export function broadcastToCollab(collab: CollabSession, message: Uint8Array, exclude?: WebSocket): void {
+export function broadcastToCollab(collab: CollabSession, message: Uint8Array, exclude?: CollabSocket): void {
   for (const socket of collab.sockets) {
     if (socket === exclude || socket.readyState !== socket.OPEN) continue;
     if (socket.bufferedAmount > resourceLimits.socket.maxBufferedBytes) {

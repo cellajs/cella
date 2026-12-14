@@ -20,7 +20,7 @@ const addedFiles: { meta: Record<string, unknown> }[] = [];
 vi.mock('@uppy/transloadit', () => ({ default: class {} }));
 vi.mock('@uppy/core', () => ({
   Uppy: class {
-    private handlers = new Map<string, (payload: unknown) => void>();
+    private readonly handlers = new Map<string, (payload: unknown) => void>();
     use() {
       return this;
     }

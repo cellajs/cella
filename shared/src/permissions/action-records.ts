@@ -2,7 +2,7 @@
 
 import type { EntityActionType } from '../../types.ts';
 import { appConfig } from '../config-builder/app-config.ts';
-import { recordFromKeys } from '../config-builder/utils.ts';
+import { recordFromKeys } from '../utils/object-keys.ts';
 
 /** A record over `appConfig.entityActions`, in its order, with each action's value from `valueFn`. */
 export const createActionRecord = <T>(valueFn: (action: EntityActionType) => T): Record<EntityActionType, T> =>

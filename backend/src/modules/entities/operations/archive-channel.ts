@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import type { z } from '@hono/zod-openapi';
 import { and, inArray, ne, sql } from 'drizzle-orm';
 import { type ChannelEntityType, checkAccessPerRow, entityIdColumnName, hierarchy, isChannel, rowToCheck } from 'shared';
 import type { OrgContext } from '#/core/context';
@@ -8,17 +9,11 @@ import { tenantWrite } from '#/db/tenant-transaction';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
+import type { channelArchiveBodySchema } from '#/modules/entities/entities-schema';
 import { accessFrom } from '#/permissions/access';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import type { TrackedModel } from '#/tables';
 import { log } from '#/utils/logger';
-
-interface ArchiveChannelInput {
-  channelType: ChannelEntityType;
-  channelId: string;
-  includeDescendants?: boolean;
-  archived: boolean;
-}
 
 type ChannelRows = TrackedModel<ChannelEntityType>[];
 
@@ -51,7 +46,10 @@ const writeArchived = async (txCtx: OrgContext, channelType: ChannelEntityType, 
  * The writes and their `<type>.updated` handlers commit together.
  * @throws The refusals of `getValidChannel` for `update`, which skips the archive check here alone.
  */
-export async function archiveChannelOp(ctx: OrgContext, { channelType, channelId, includeDescendants = false, archived }: ArchiveChannelInput) {
+export async function archiveChannelOp(
+  ctx: OrgContext,
+  { channelType, channelId, includeDescendants = false, archived }: z.infer<typeof channelArchiveBodySchema> & { archived: boolean },
+) {
   const { tenantId, organizationId } = ctx.var;
   const access = accessFrom(ctx);
 
@@ -59,7 +57,11 @@ export async function archiveChannelOp(ctx: OrgContext, { channelType, channelId
     ctx,
     async (txCtx) => {
       const tx = txCtx.var.db;
-      const { entity: channel } = await getValidChannel(txCtx, channelId, channelType, 'update', { forUpdate: true, ignoreArchive: true });
+      // The type argument widens `channelType`, which is `never` in an app without a channel below the organization.
+      const { entity: channel } = await getValidChannel<ChannelEntityType>(txCtx, channelId, channelType, 'update', {
+        forUpdate: true,
+        ignoreArchive: true,
+      });
 
       const changedIds: string[] = [];
       const refusedIds: string[] = [];

@@ -9,20 +9,23 @@ import { cacheRemove, removeDetailQueriesOnceUnobserved } from '~/query/lists/ca
 import { createEntityKeys } from '~/query/lists/create-query-keys';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
-type ChannelRow = { id: string; entityType: ChannelEntityType };
+interface DeletableChannel {
+  id: string;
+  entityType: ChannelEntityType;
+}
 
 // An answer without `refusedIds` refused none
 const refusedCountOf = (answer: unknown) =>
   answer && typeof answer === 'object' && 'refusedIds' in answer && Array.isArray(answer.refusedIds) ? answer.refusedIds.length : 0;
 
-interface DeleteChannelsProps<TRow extends ChannelRow> extends Pick<DeleteItemsProps<TRow, TRow[]>, 'onDeleted'> {
+interface DeleteChannelsProps<TRow extends DeletableChannel> extends Pick<DeleteItemsProps<TRow, TRow[]>, 'onDeleted'> {
   /** Channels of one type, at least one. */
   channels: TRow[];
   /** Deletes rows that share one organization, or one tenant when they are organizations. */
   send: (channels: TRow[]) => Promise<unknown>;
 }
 
-export function DeleteChannels<TRow extends ChannelRow>({ channels, send, ...props }: DeleteChannelsProps<TRow>) {
+export function DeleteChannels<TRow extends DeletableChannel>({ channels, send, ...props }: DeleteChannelsProps<TRow>) {
   const keys = createEntityKeys(channels[0].entityType);
   const resource = `c:${channels[0].entityType}` as const;
 

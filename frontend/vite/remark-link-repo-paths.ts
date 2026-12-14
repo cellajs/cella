@@ -33,7 +33,12 @@ export function relativeRepoLink(
   return `${repoUrl.replace(/\/+$/, '')}/blob/main/${rel}${suffix}`;
 }
 
-type MdNode = { type: string; value?: string; url?: string; children?: MdNode[] };
+interface MdNode {
+  type: string;
+  value?: string;
+  url?: string;
+  children?: MdNode[];
+}
 
 // `dir/file.ext` with a known source extension, optionally `:12` or `:12-20`.
 const PATH_RE = /^([\w.][\w./-]*\.(?:tsx?|jsx?|mjs|cjs|json|ya?ml|css|md|sh|toml))(?::(\d+)(?:-(\d+))?)?$/;

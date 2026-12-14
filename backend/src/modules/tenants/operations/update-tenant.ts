@@ -16,13 +16,11 @@ import type { updateTenantBodySchema } from '#/modules/tenants/tenants-schema';
 import { log } from '#/utils/logger';
 import { applyMergePatch } from '#/utils/merge-patch';
 
-type UpdateTenantInput = z.infer<typeof updateTenantBodySchema>;
-
 /**
  * Updates a tenant's status, end, sign-in policy or restrictions.
  * @throws AppError 404 `not_found` for an unknown tenant.
  */
-export async function updateTenantOp(ctx: UserContext, tenantId: string, updates: UpdateTenantInput) {
+export async function updateTenantOp(ctx: UserContext, tenantId: string, updates: z.infer<typeof updateTenantBodySchema>) {
   const { restrictions: restrictionsUpdate, ...otherUpdates } = updates;
 
   const { existing, updated, statusChanged, policyChanged } = await ctx.var.db.transaction(async (tx) => {

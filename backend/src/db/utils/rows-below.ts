@@ -11,11 +11,11 @@ import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 export function rowsBelowWhere(table: AnyPgTable, entityType: ProductEntityType, channelId: string | undefined): SQL | undefined {
   if (!channelId) return undefined;
 
-  const columns = getColumns(table) as Record<string, PgColumn | undefined>;
+  const columns: Partial<Record<string, PgColumn>> = getColumns(table);
   const matches = hierarchy
     .getOrderedAncestors(entityType)
     .map((ancestor) => columns[appConfig.entityIdColumnKeys[ancestor]])
-    .filter((column): column is PgColumn => column !== undefined)
+    .filter((column) => column !== undefined)
     .map((column) => eq(column, channelId));
 
   if (matches.length === 0) return undefined;

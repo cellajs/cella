@@ -261,16 +261,18 @@ function MoveBlockItems({ editor, block, onMoved }: MoveBlockItemsProps) {
 
 const blockTypeSwitchTypes: CustomBlockTypes[] = ['heading', 'paragraph', 'bulletListItem', 'numberedListItem', 'checklistItem'];
 
+type SwitchTypeItem = BlockTypeSelectItem & { type: CustomBlockTypes };
+
 const getBlockTypeItems = (
   editor: CustomBlockNoteEditor,
   allowedTypes: CustomBlockTypes[],
   headingLevels: CustomBlockNoteMenuProps['headingLevels'],
-): BlockTypeSelectItem[] => {
+): SwitchTypeItem[] => {
   const switchTypes: readonly string[] = blockTypeSwitchTypes.filter((type) => allowedTypes.includes(type));
   const isAllowedPlainHeading = (props: BlockTypeSelectItem['props']) =>
     !props?.isToggleable && headingLevels.some((level) => level === props?.level);
   return [...blockTypeSelectItems(editor), getChecklistTypeItem()].filter(
-    ({ type, props }) => switchTypes.includes(type) && (type !== 'heading' || isAllowedPlainHeading(props)),
+    (item): item is SwitchTypeItem => switchTypes.includes(item.type) && (item.type !== 'heading' || isAllowedPlainHeading(item.props)),
   );
 };
 
@@ -290,8 +292,8 @@ function BlockTypeItems({ editor, block, allowedTypes, headingLevels }: BlockTyp
   const items = getBlockTypeItems(editor, allowedTypes, headingLevels);
   if (!editor.isEditable || !items.some((item) => item.type === block.type)) return null;
 
-  const switchType = (item: BlockTypeSelectItem) => {
-    editor.updateBlock(block, { type: item.type as CustomBlock['type'], props: item.props });
+  const switchType = (item: SwitchTypeItem) => {
+    editor.updateBlock(block, { type: item.type, props: item.props });
     sideMenu.unfreezeMenu();
     // Refocus the editor so the open side menu does not block the blur update.
     setTimeout(() => focusEditor(editor, block.id), 0);

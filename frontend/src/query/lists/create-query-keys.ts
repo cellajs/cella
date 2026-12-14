@@ -2,6 +2,7 @@
 
 import type { QueryKey } from '@tanstack/react-query';
 import { type EntityType, isProduct, type ProductEntityType } from 'shared';
+import { isRecord } from 'shared/utils/as-record';
 
 const keyHead = (key: unknown): string | undefined => (Array.isArray(key) && typeof key[0] === 'string' ? key[0] : undefined);
 
@@ -11,7 +12,7 @@ export function productTypeOf(key: unknown): ProductEntityType | undefined {
 }
 
 /** The default `TFiltered` fits both `createEntityKeys` and `createProductKeys`, whose filtered builders differ. */
-export type EntityKeys<TFiltered extends (...args: never[]) => QueryKey = (...args: never[]) => QueryKey> = {
+export interface EntityKeys<TFiltered extends (...args: never[]) => QueryKey = (...args: never[]) => QueryKey> {
   all: [EntityType];
   list: {
     base: [EntityType, 'list'];
@@ -25,14 +26,14 @@ export type EntityKeys<TFiltered extends (...args: never[]) => QueryKey = (...ar
   create: [EntityType, 'create'];
   update: [EntityType, 'update'];
   delete: [EntityType, 'delete'];
-};
+}
 
 /** True when a view may read the live home list; unusable for a feed whose default answer applies a server filter. */
 export const isDefaultListView = (filters: Record<string, unknown>, defaults: Record<string, unknown>): boolean =>
   Object.entries(filters).every(([key, value]) => value === undefined || value === '' || value === defaults[key]);
 
 /** The only object segment of a list key is its filter set. */
-export const isFilterSegment = (segment: unknown): segment is Record<string, unknown> => typeof segment === 'object' && segment !== null;
+export const isFilterSegment = isRecord;
 
 /** Sync splices rows into home lists; a cross-home or server-filtered list uses a filtered key and is invalidated. */
 export const createEntityKeys = <TFilters extends object>(

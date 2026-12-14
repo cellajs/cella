@@ -6,10 +6,10 @@ import { parseBlocks } from 'shared/documents/text-from-block';
 import { getPublicFileUrl } from '~/modules/attachment/file-url';
 import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { checkedExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';
-import { type CustomBlock, type CustomBlockMediaTypes, isMediaBlock } from '~/modules/common/blocknote/types';
+import { type CustomBlock, type CustomBlockMediaTypes, type CustomBlockNoteEditor, isMediaBlock } from '~/modules/common/blocknote/types';
 
 // One shared headless editor: `BlockNoteEditor.create()` is too expensive per call.
-let headlessEditor: ReturnType<typeof BlockNoteEditor.create> | null = null;
+let headlessEditor: CustomBlockNoteEditor | null = null;
 export const getHeadlessEditor = () => {
   if (!headlessEditor) headlessEditor = BlockNoteEditor.create({ schema: customSchema, _headless: true, extensions: [checkedExtension()] });
   return headlessEditor;
@@ -50,8 +50,8 @@ const mediaForExport = (block: Extract<CustomBlock, { type: CustomBlockMediaType
   const caption = block.props.caption;
   const children = block.children.flatMap((child) => blockForExport(child, options));
   return [
-    { ...block, props: { ...block.props, url, caption: '', ...preview }, children } as ExportBlock,
-    ...(caption ? [{ type: 'paragraph', content: [{ type: 'text', text: caption, styles: { italic: true } }] } as ExportBlock] : []),
+    { ...block, props: { ...block.props, url, caption: '', ...preview }, children },
+    ...(caption ? [{ type: 'paragraph', content: [{ type: 'text', text: caption, styles: { italic: true } }] } satisfies ExportBlock] : []),
   ];
 };
 
@@ -61,9 +61,8 @@ const blockForExport = (block: CustomBlock, options: ExportOptions): ExportBlock
   // BlockNote's own checklist item, which Markdown writes as `- [x]` and HTML as a checkbox in a list
   if (block.type === 'checklistItem') return [{ type: 'checkListItem', props: { checked: block.props.checked }, content: block.content, children }];
   // A Markdown table needs a header row: the first row becomes the header
-  if (block.type === 'table' && !block.content.headerRows)
-    return [{ ...block, content: { ...block.content, headerRows: 1 }, children } as ExportBlock];
-  return [{ ...block, children } as ExportBlock];
+  if (block.type === 'table' && !block.content.headerRows) return [{ ...block, content: { ...block.content, headerRows: 1 }, children }];
+  return [{ ...block, children }];
 };
 
 /** Converts blocks for a copy to other apps, keeping todos, files, captions and table headers. */

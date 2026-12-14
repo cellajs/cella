@@ -67,7 +67,9 @@ function show(type?: ToastSeverity) {
 /** Shows a toast and returns its id: `toaster(message)` plain, `toaster.<severity>(message)` with an icon. */
 export const toaster = Object.assign(show(), { success: show('success'), info: show('info'), warning: show('warning'), error: show('error'), close });
 
-export const toastOffline = () => toaster.warning(i18n.t('c:action.offline.text'));
+export const toastOffline = (): void => {
+  toaster.warning(i18n.t('c:action.offline.text'));
+};
 
 /** Toasts how many of `total` rows a delete removed and how many it refused. */
 export const toastDeleteResult = (resource: TKey, total: number, refused = 0) => {

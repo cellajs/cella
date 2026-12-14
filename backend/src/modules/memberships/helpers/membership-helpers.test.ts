@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { type Binding, createEntityHierarchy, mayAssignRole } from 'shared';
-import { getAllDecisions } from 'shared/testing/policies';
+import { getDecision } from 'shared/testing/policies';
 import { configureWidePermissions, makeWideHierarchy, type WideRole, wideBinding, wideRoles, wideRow } from 'shared/testing/wide-fixture';
 import { describe, expect, it } from 'vitest';
 
@@ -29,7 +29,7 @@ describe("must not hand out a role above the inviter's own on a channel", () => 
 
   const mayAssign = (inviter: Binding[], role: WideRole) => {
     const options = { hierarchy };
-    const allows = (bindings: Binding[]) => getAllDecisions(policyMatrix, { bindings }, project, options).can.update;
+    const allows = (bindings: Binding[]) => getDecision(policyMatrix, { bindings }, project, options).can.update;
     return mayAssignRole({ bindings: inviter }, { channel: project, role, action: 'update' }, allows, options);
   };
 

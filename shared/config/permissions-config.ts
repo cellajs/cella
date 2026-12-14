@@ -2,6 +2,7 @@
 
 import { appConfig } from '../src/config-builder/app-config.ts';
 import { configurePermissions } from '../src/permissions/policy-matrix.ts';
+import { unhandled } from '../src/utils/unhandled.ts';
 
 // Access policies per entity type: `1` = allowed, `0`/omitted = denied. Elevation vs. self rows,
 // product home rows, visitorView and row conditions are all explained in cella/docs/PERMISSIONS.md.
@@ -30,5 +31,7 @@ export const { policyMatrix, visitorViews, accessScopes } = configurePermissions
       channels.organization.admin({ read: 1 });
       channels.organization.member({ read: 1 });
       break;
+    default:
+      unhandled(entityType);
   }
 });

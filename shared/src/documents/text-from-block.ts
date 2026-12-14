@@ -2,6 +2,7 @@
 
 import { isRecord } from '../utils/as-record.ts';
 import { isUuid } from '../utils/entity-id.ts';
+import { parseJson } from '../utils/parse-json.ts';
 
 /** Block types that hold one file: its reference in the `url` prop, its file name in `name`. */
 const mediaBlockTypeNames = ['audio', 'video', 'image', 'file'] as const;
@@ -17,15 +18,23 @@ export const attachmentIdOf = (props: { attachmentId?: unknown; url?: unknown } 
 };
 
 /** One inline item: styled text, a link with its words in `content`, or a custom node such as a mention. */
-export type DescriptionInline = { type?: string; text?: unknown; href?: unknown; content?: unknown; props?: Record<string, unknown> };
+export interface DescriptionInline {
+  type?: string;
+  text?: unknown;
+  href?: unknown;
+  content?: unknown;
+  styles?: unknown;
+  props?: Record<string, unknown>;
+}
 
 /** A stored block, loose enough that BlockNote's `Block` and the editor's blocks both fit it. */
-export type DescriptionBlock = {
+export interface DescriptionBlock {
+  id?: unknown;
   type: string;
   props?: Record<string, unknown>;
   content?: DescriptionInline[] | { type: 'tableContent'; rows: { cells: unknown[] }[] };
   children?: DescriptionBlock[];
-};
+}
 
 const commonHostSuffixes = new Set(['com', 'org', 'net', 'io', 'app', 'dev', 'co', 'ai', 'nl']);
 
@@ -137,15 +146,14 @@ export const searchableTextFromBlock = (block: DescriptionBlock): string => {
 /** `searchableTextFromBlock` of every block, joined by spaces. */
 export const searchableTextFromBlocks = (blocks: DescriptionBlock[]): string => blocks.map(searchableTextFromBlock).filter(Boolean).join(' ').trim();
 
-/** Blocks of a stored document; null for an absent, HTML or malformed body. */
+/**
+ * Blocks of a stored document; null for an absent, HTML or malformed body.
+ * Its entries are cast unchecked: the media check has to walk a node of any shape, and each reader tolerates one.
+ */
 export const parseBlocks = (description: string | null | undefined): DescriptionBlock[] | null => {
   if (!description) return null;
-  try {
-    const parsed: unknown = JSON.parse(description);
-    return Array.isArray(parsed) ? (parsed as DescriptionBlock[]) : null;
-  } catch {
-    return null;
-  }
+  const parsed = parseJson(description);
+  return Array.isArray(parsed) ? (parsed as DescriptionBlock[]) : null;
 };
 
 /** The block with fresh ids down its children: every document starts from the same `initialBlockId`. */

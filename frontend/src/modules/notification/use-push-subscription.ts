@@ -40,7 +40,7 @@ export function usePushSubscription() {
   useEffect(() => {
     if (!isPushSupported()) return;
     let cancelled = false;
-    (async () => {
+    void (async () => {
       try {
         const [{ publicKey }, registration] = await Promise.all([fetchPushVapid(), navigator.serviceWorker.ready]);
         if (cancelled || !publicKey) return;

@@ -3,9 +3,9 @@
 /** Runs tasks one at a time in enqueue order; a failing task reports and does not block the next. */
 export interface SerialQueue {
   /** Resolves once the task has run (or was skipped because the queue closed). Never rejects. */
-  enqueue(task: () => Promise<void> | void): Promise<void>;
+  enqueue: (task: () => Promise<void> | void) => Promise<void>;
   /** Drops every task not yet started; running tasks finish. */
-  close(): void;
+  close: () => void;
   /** Tasks waiting to run. */
   readonly size: number;
   /** True once `close` ran: no task starts after it. */

@@ -4,7 +4,7 @@ import type { z } from '@hono/zod-openapi';
 import type { ChannelEntityType, EntityRole } from 'shared';
 import type { OrgContext, UserContext } from '#/core/context';
 import { menuParentOf } from '#/modules/memberships/helpers/membership-helpers';
-import { findInvitationsByEmails } from '#/modules/memberships/invitations-queries';
+import { findInvitationsByEmails, type StoredInvitation } from '#/modules/memberships/invitations-queries';
 import { findInviteeAccounts } from '#/modules/memberships/memberships-queries';
 import type { inviteOutcomeSchema, membershipCheckBodySchema } from '#/modules/memberships/memberships-schema';
 import { type AccessContext, accessFrom } from '#/permissions/access';
@@ -14,9 +14,10 @@ import type { channelRefSchema } from '#/schemas';
 
 type InviteOutcome = z.infer<typeof inviteOutcomeSchema>;
 
-type PlanContext = { var: Pick<OrgContext['var'], 'db' | 'organizationId'> & AccessContext['var'] };
+interface PlanContext {
+  var: Pick<OrgContext['var'], 'db' | 'organizationId'> & AccessContext['var'];
+}
 type CheckInvitesInput = z.infer<typeof membershipCheckBodySchema> & z.infer<typeof channelRefSchema>;
-type StoredInvitation = Awaited<ReturnType<typeof findInvitationsByEmails>>[number];
 
 /** What an invite does with one address, and the row the invite acts on; only the outcome goes on the wire. */
 export type PlannedAddress =

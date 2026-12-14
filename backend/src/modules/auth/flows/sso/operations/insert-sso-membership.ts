@@ -13,11 +13,11 @@ import { findTenant } from '#/modules/tenants/tenants-queries';
 import { capFederationRole } from '#/permissions/federation-roles';
 import { log } from '#/utils/logger';
 
-type InsertSsoMembershipOpts = Pick<SsoSignInFacts, 'federation' | 'connection' | 'claims'> & {
+interface InsertSsoMembershipOpts extends Pick<SsoSignInFacts, 'federation' | 'connection' | 'claims'> {
   userId: string;
   /** The organization of the connection's tenant. */
   organization: OrganizationModel;
-};
+}
 
 /** Inserts an SSO sign-in's membership in the tenant's organization; without a free seat the user gets none. */
 export const insertSsoMembership = async (ctx: DbContext, { userId, organization, federation, connection, claims }: InsertSsoMembershipOpts) => {

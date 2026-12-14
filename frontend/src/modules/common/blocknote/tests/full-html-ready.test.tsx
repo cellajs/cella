@@ -15,8 +15,6 @@ vi.mock('~/modules/attachment/dialog/open-attachment-dialog', () => ({ openAttac
 
 const { BlockNoteFullHtml } = await import('~/modules/common/blocknote/full-html');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 /** Lets the first pass (a microtask) and the resolved pass (a promise chain) settle. */
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
 

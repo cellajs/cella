@@ -25,6 +25,7 @@ import type { IconComponent } from '~/modules/common/icons/types';
 import type { InfoCard } from '~/modules/marketing/about/info-cards';
 import type { PricingPlan } from '~/modules/marketing/about/pricing';
 import type { ShowcaseItem } from '~/modules/marketing/about/showcase';
+import type { StandardsItem } from '~/modules/marketing/about/standards';
 import type { FooterLinkProps } from '~/modules/marketing/footer';
 import type { InfoGridItem } from '~/modules/marketing/info-grid';
 
@@ -88,18 +89,18 @@ export const stackItems = [
   { id: 'yjs' },
   { id: 'opentelemetry' },
   { id: 'pulumi' },
-];
+] as const;
 
 // About - Standards (two-column spec sheet on /about): each row reads `about:standards.<id>`; a name and version stay untranslated.
 
-export const standardsItems: { id: string; name: string; version?: string }[] = [
+export const standardsItems = [
   { id: 'openapi', name: 'OpenAPI', version: '3.1' },
   { id: 'mcp', name: 'MCP' },
   { id: 'oauth', name: 'OAuth', version: '2.1' },
   { id: 'lti', name: 'LTI', version: '1.3' },
   { id: 'oidc', name: 'OpenID Connect' },
   { id: 'otel', name: 'OpenTelemetry' },
-];
+] as const satisfies readonly StandardsItem[];
 
 // Features page (/features): each item reads `about:features.<id>` and `about:features.<id>.text`.
 
@@ -114,7 +115,7 @@ export const featureCategoryIcons = {
   data: DatabaseIcon,
 } as const satisfies Record<FeatureCategory, IconComponent>;
 
-export const featuresPageItems: InfoGridItem<FeatureCategory>[] = [
+export const featuresPageItems = [
   // Data modelling
   { id: 'entity_hierarchy', category: 'data' },
   // Optional built-in product entities (can be removed in apps)
@@ -151,7 +152,7 @@ export const featuresPageItems: InfoGridItem<FeatureCategory>[] = [
   // Performance & observability
   { id: 'otel', category: 'performance', specs: ['OTLP', 'W3C Trace Context'] },
   { id: 'load_testing', category: 'performance' },
-];
+] as const satisfies readonly InfoGridItem<FeatureCategory>[];
 
 // Sync engine page (/sync-engine): the features page's keys, its own categories, and `layers` badges for where each capability runs.
 
@@ -167,10 +168,10 @@ export const syncCategoryIcons = {
 export type SyncLayer = 'client' | 'api' | 'cdc' | 'yjs';
 
 export interface SyncPageItem extends InfoGridItem<SyncCategory> {
-  layers: SyncLayer[];
+  layers: readonly SyncLayer[];
 }
 
-export const syncPageItems: SyncPageItem[] = [
+export const syncPageItems = [
   // Realtime & collaboration
   { id: 'live_changes', category: 'realtime', layers: ['cdc', 'api', 'client'] },
   { id: 'yjs_collaboration', category: 'realtime', layers: ['yjs', 'api', 'client'] },
@@ -201,26 +202,26 @@ export const syncPageItems: SyncPageItem[] = [
   { id: 'one_failure_path', category: 'resilience', layers: ['cdc'] },
   { id: 'api_never_waits', category: 'resilience', layers: ['api'] },
   { id: 'verified_books', category: 'resilience', layers: ['cdc', 'api', 'client'] },
-];
+] as const satisfies readonly SyncPageItem[];
 
 // About - Cards
 
-export const cards: InfoCard[] = [
+export const cards = [
   { name: 'Transloadit', country: 'DE', url: 'transloadit.com', id: 'transloadit' },
   { name: 'Scaleway', country: 'FR', url: 'scaleway.com', id: 'scaleway' },
   { name: 'Tracy', country: 'NL', url: 'tracy.eu', id: 'tracy' },
   { name: 'Brevo', country: 'FR', url: 'brevo.com', id: 'brevo' },
   { name: 'Matrix', country: 'GB', url: 'matrix.org', id: 'matrix', invert: true },
   { name: 'Gleap', country: 'AT', url: 'gleap.io', id: 'gleap' },
-];
+] as const satisfies readonly InfoCard[];
 
-// About - Pricing plan
+// About - Pricing plan: each plan reads `about:pricing.title_<id>`, `about:pricing.text_<id>` and `about:pricing.plan_<id>.*`.
 
-export const pricingPlans: PricingPlan[] = [
-  { id: 'donate', action: 'contact_us', featureCount: 5 },
-  { id: 'build', action: 'waitlist_request', featureCount: 4, className: 'ring-4 ring-primary/5', popular: true },
-  { id: 'partner', action: 'contact_us', featureCount: 3 },
-];
+export const pricingPlans = [
+  { id: 1, action: 'contact_us', featureCount: 5 },
+  { id: 2, action: 'waitlist_request', featureCount: 4, className: 'ring-4 ring-primary/5', popular: true },
+  { id: 3, action: 'contact_us', featureCount: 3 },
+] as const satisfies readonly PricingPlan[];
 
 // About - FAQ
 
@@ -238,9 +239,9 @@ export const counts = [
   { id: 'organization', title: 'c:organization_other', icon: Building2Icon },
 ] as const satisfies readonly { id: keyof GetPublicCountsResponse; title: TKey; icon: IconComponent }[];
 
-// About - Why
+// About - Why: each item reads `about:why.title_<id>` and `about:why.text_<id>`.
 
-export const whyItems = [{ id: 'implementation-ready' }, { id: 'prebuilt-endpoints' }, { id: 'dedicated-community' }];
+export const whyItems = [{ id: 1 }, { id: 2 }, { id: 3 }] as const;
 
 /** A WebP slide at `/static/marketing/<path>`; `name` is its alt text. */
 const screenshot = (path: string, name: string): CarouselItemData => ({
@@ -264,13 +265,13 @@ export const whyDarkSlides = [
   screenshot('screenshots/docs-operations-dark.webp', 'API documentation'),
 ];
 
-// About - Showcase
+// About - Showcase: each item reads `about:showcase.title_<id>` and `about:showcase.text_<id>`.
 
-export const showcaseItems: ShowcaseItem[] = [
+export const showcaseItems = [
   {
-    id: 'raak',
+    id: 1,
     url: 'https://www.raak.dev',
     lightItems: [screenshot('showcases/raak-1.webp', 'raak board'), screenshot('showcases/raak-2.webp', 'raak task')],
     darkItems: [screenshot('showcases/raak-1-dark.webp', 'raak board'), screenshot('showcases/raak-2-dark.webp', 'raak task')],
   },
-];
+] as const satisfies readonly ShowcaseItem[];

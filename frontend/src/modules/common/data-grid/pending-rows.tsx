@@ -7,12 +7,12 @@ import { cn, getCellClassname, getCellStyle } from './utils/style-utils';
 /** Bar widths cycle by row: the bars differ in length like lines of text. */
 const barWidths = ['w-3/5', 'w-2/5', 'w-2/3', 'w-1/2'];
 
-interface PendingRowsProps<R, SR> {
-  columns: readonly CalculatedColumn<R, SR>[];
+interface PendingRowsProps<TRow> {
+  columns: readonly CalculatedColumn<TRow>[];
   count: number;
 }
 
-export function PendingRows<R, SR>({ columns, count }: PendingRowsProps<R, SR>) {
+export function PendingRows<TRow>({ columns, count }: PendingRowsProps<TRow>) {
   const rowIdxs = Array.from({ length: count }, (_, rowIdx) => rowIdx);
   return rowIdxs.map((rowIdx) => (
     // Grid row 1 is the header

@@ -11,7 +11,7 @@ export function mockGetRegisteredEntityTypes(): string[] {
 }
 
 export function makeInfiniteData(items: { id: string; slug?: string; organizationId?: string }[]) {
-  return { pages: [{ results: items }], pageParams: [undefined] };
+  return { pages: [{ results: items, totalSize: items.length }], pageParams: [undefined] };
 }
 
 /** The deep-path import stays unmocked under `vi.mock('shared')`: traversal runs the real class. */

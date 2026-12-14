@@ -6,14 +6,16 @@ import { createRoot } from 'react-dom/client';
 import { expect, it } from 'vitest';
 import { DataGrid } from '../data-grid';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
   disconnect() {}
 };
 
-type Row = { id: number; name: string };
+interface Row {
+  id: number;
+  name: string;
+}
 
 it("a cell handler's stopPropagation and preventDefault reach React's event, so parent handlers see them", () => {
   const parentEvents: { defaultPrevented: boolean }[] = [];

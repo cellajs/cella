@@ -128,7 +128,7 @@ export function useResolvedAttachments(items: ResolvableItem[]): ResolvedAttachm
       }
     };
 
-    resolveAll();
+    void resolveAll();
     return () => {
       cancelled = true;
       if (retryTimer) clearTimeout(retryTimer);

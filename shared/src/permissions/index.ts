@@ -21,11 +21,11 @@ export { mayAssignRole, type RoleAssignment } from './engine/role-assignment.ts'
 export type { AncestorChannelIds, Binding, ChannelIdColumns, RowToCheck } from './engine/types.ts';
 export { MissingAncestorError } from './missing-ancestor-error.ts';
 export type { PermissionsConfigResult } from './policy-matrix.ts';
-// Test-only, off this barrel and exported by `shared/testing/policies`: `configurePolicyMatrix`, `getAllDecisions`,
+// Test-only, off this barrel and exported by `shared/testing/policies`: `configurePolicyMatrix`, `getDecision`,
 // `readGrantsOf`, `channelReadGrantsOf` and `checksUnderBindings`.
 export { configurePermissions, getEntityPolicies } from './policy-matrix.ts';
 export type { RowConditionName } from './row-conditions.ts';
 export { isRowCondition } from './row-conditions.ts';
-export { peopleToCheck, rowToCheck, rowToCheckFrom } from './row-to-check.ts';
+export { type CheckableRow, peopleToCheck, rowToCheck, rowToCheckFrom } from './row-to-check.ts';
 export type { PolicyCallback, PolicyCell, PolicyCellInput, PolicyMatrix, VisitorViews } from './types.ts';
 export { validateAncestorIds } from './validate-ancestor-ids.ts';

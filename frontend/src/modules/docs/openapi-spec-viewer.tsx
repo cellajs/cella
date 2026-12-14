@@ -99,7 +99,7 @@ function JsonActions({ data, className }: JsonActionsProps) {
   const { download, isInProgress } = useDownloader();
 
   const handleCopy = () => {
-    copyToClipboard(JSON.stringify(data, null, 2));
+    void copyToClipboard(JSON.stringify(data, null, 2));
     toaster.success(t('c:success.copy_resource', { resource: t('c:docs.openapi_json') }));
   };
 

@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import type { RateLimiterDrizzle, RateLimiterMemory } from 'rate-limiter-flexible';
+import type { GenRateLimitPolicy } from 'sdk/docs-types';
 import type { RequestContext } from '#/core/context';
 import type { ErrorKey } from '#/core/error';
 import type { XMiddlewareHandler } from '#/core/openapi-extensions';
@@ -23,7 +24,7 @@ export interface BucketLimits {
 export type LimiterStore = RateLimiterDrizzle | RateLimiterMemory;
 
 /** A bucket a limiter counts in. */
-export interface Bucket {
+interface Bucket {
   store: LimiterStore;
   limits: BucketLimits;
 }
@@ -37,20 +38,21 @@ export interface Tier extends Bucket {
   resetsOnSuccess: boolean;
 }
 
-type LimiterStatusLists = { successStatusCodes?: number[]; failStatusCodes?: number[] };
-
-export type RateLimitOptions = Partial<BucketLimits> & LimiterStatusLists;
-
-/** A limiter in the API docs: `duration` and `blockDuration` in seconds; a tenant budget shows its ceiling. */
-export interface RateLimitPolicy {
-  mode: RateLimitMode;
-  points: number;
-  duration: number;
-  blockDuration?: number;
+interface LimiterStatusLists {
+  successStatusCodes?: number[];
+  failStatusCodes?: number[];
 }
 
+type OutcomeLimits = Partial<BucketLimits> & LimiterStatusLists;
+
+/** A limiter in the API docs: `duration` and `blockDuration` in seconds; a tenant budget shows its ceiling. */
+export type RateLimitPolicy = GenRateLimitPolicy;
+
 /** A route limiter; `keyPrefix` (`<key>_<mode>`) starts the keys of its rows. */
-export type RateLimiterHandler = XMiddlewareHandler & { keyPrefix: string; buckets: Bucket[] };
+export interface RateLimiterHandler extends XMiddlewareHandler {
+  keyPrefix: string;
+  buckets: Bucket[];
+}
 
 interface LimiterBaseOpts {
   /** Function name override for OpenAPI documentation (defaults to `${key}Limiter`) */
@@ -78,11 +80,13 @@ export interface BudgetOpts extends LimiterBaseOpts {
 }
 
 /** The options of a mode that counts by the handler's answer: `success`, `fail` and `failseries`. */
-export interface OutcomeOpts extends LimiterBaseOpts {
-  limits?: RateLimitOptions;
+interface OutcomeOpts extends LimiterBaseOpts {
+  limits?: OutcomeLimits;
   /** Recorded for each counted failure; a refused attempt records none, keeping a key's rows within the budget. */
   failureEvent?: SecurityEventType;
 }
 
-/** Every option a limiter takes, whatever its mode. */
-export type RateLimiterOpts = BudgetOpts & OutcomeOpts;
+/** A limiter's mode, key, identifiers and the options its mode takes. */
+export type RateLimiterArgs =
+  | [mode: 'limit', key: string, identifiers: RateLimitKeyPart[], opts?: BudgetOpts]
+  | [mode: Exclude<RateLimitMode, 'limit'>, key: string, identifiers: RateLimitKeyPart[], opts?: OutcomeOpts];

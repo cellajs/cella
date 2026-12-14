@@ -10,3 +10,10 @@ console.warn = vi.fn();
 
 // Node 25+ defines a global `localStorage` that zustand persist crashes on unless --localstorage-file is set.
 if (typeof window === 'undefined') delete (globalThis as { localStorage?: unknown }).localStorage;
+
+declare global {
+  /** React reads it: `true` says the tests wrap their updates in `act`. */
+  var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
+}
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;

@@ -26,24 +26,23 @@ const changedKeys = (values: FieldValues, defaults: FieldValues = {}) =>
   Object.keys(values).filter((key) => JSON.stringify(values[key]) !== JSON.stringify(defaults[key]));
 
 /** A create form submits through `handleSubmit`, an update form through `handleChanges`. */
-// biome-ignore lint/suspicious/noExplicitAny: Can be any form context
-export function useFormWithDraft<TFieldValues extends FieldValues = FieldValues, TContext = any>(
+export function useFormWithDraft<TFieldValues extends FieldValues = FieldValues>(
   formId: string,
   options?: {
-    formOptions?: UseFormProps<TFieldValues, TContext>;
+    formOptions?: UseFormProps<TFieldValues>;
     /** The element that gets `.unsaved-changes`; default `formId`. */
     formContainerId?: string;
     /** Runs after a draft written from outside loads, to remount an editor that reads its value only at creation. */
     onDraftLoad?: () => void;
   },
-): UseFormReturn<TFieldValues, TContext, TFieldValues> & { isDirty: boolean; loading: boolean; handleChanges: HandleChanges<TFieldValues> } {
+): UseFormReturn<TFieldValues> & { isDirty: boolean; loading: boolean; handleChanges: HandleChanges<TFieldValues> } {
   const { formOptions, formContainerId, onDraftLoad } = options || {};
 
   const getDraftForm = useDraftStore((state) => state.getForm);
   const setDraftForm = useDraftStore((state) => state.setForm);
   const resetDraftForm = useDraftStore((state) => state.resetForm);
 
-  const form = useForm<TFieldValues, TContext, TFieldValues>(formOptions);
+  const form = useForm<TFieldValues>(formOptions);
 
   const [loading, setLoading] = useState(true);
   const isResettingRef = useRef(false);

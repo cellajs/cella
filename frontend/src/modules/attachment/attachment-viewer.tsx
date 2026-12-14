@@ -20,7 +20,7 @@ import { Carousel, type CarouselApi, CarouselContent, CarouselItem, CarouselNext
 import { DialogTitle } from '~/modules/ui/dialog';
 import { HelpCollapse } from '~/modules/ui/help-toggle';
 
-export type CarouselItemData = {
+export interface CarouselItemData {
   id: string;
   url: string;
   name?: string;
@@ -36,7 +36,7 @@ export type CarouselItemData = {
   pendingUpload?: PendingUpload;
   /** The file as uploaded, which Download saves; without it, Download saves `url`. */
   original?: { url: string; attachmentId?: string; context: RefContext };
-};
+}
 
 interface AttachmentViewerProps {
   items: CarouselItemData[];
@@ -138,7 +138,7 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect }: AttachmentV
               className="-my-1 shrink-0"
               onClick={() => {
                 const { url, original, filename } = currentItem;
-                download(original ? resolveOriginalFileUrl(original, original.context) : url, filename);
+                void download(original ? resolveOriginalFileUrl(original, original.context) : url, filename);
               }}
             >
               {isInProgress ? <Spinner className="text-foreground-soft size-5" noDelay /> : <DownloadIcon className="size-5" />}

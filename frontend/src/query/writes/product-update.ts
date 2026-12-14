@@ -20,7 +20,12 @@ import { queuedUpdateOf, type UpdateVariables } from '~/query/writes/mutation-va
 import { createStxForUpdate } from '~/query/writes/stx';
 import { createResourceError } from '~/utils/resource-error';
 
-type ProductRow = RowBase & { entityType: ProductEntityType; organizationId: string; stx?: unknown; updatedAt?: string | null };
+interface ProductRow extends RowBase {
+  entityType: ProductEntityType;
+  organizationId: string;
+  stx?: unknown;
+  updatedAt?: string | null;
+}
 
 interface ProductUpdateConfig<TOps, TRow> extends UpdateSenders<TOps, TRow> {
   keys: EntityKeys & { all: [ProductEntityType] };
@@ -46,10 +51,11 @@ export function withQueuedEdits<TRow extends RowBase>(updateKey: readonly unknow
   }, row);
 }
 
-export function patchRow<TRow extends ProductRow>(entityType: ProductEntityType, id: string, ops: object): TRow | undefined {
-  const previous = findInCache<TRow>(entityType, id);
+export function patchRow(entityType: ProductEntityType, id: string, ops: object): ProductRow | undefined {
+  const previous = findInCache<ProductRow>(entityType, id);
   if (!previous) return previous;
-  overwriteRows([{ ...withOps(previous, ops), updatedAt: new Date().toISOString() }]);
+  const patched = { ...withOps(previous, ops), updatedAt: new Date().toISOString() };
+  overwriteRows([patched]);
   patchEmbeddingHostsOf(entityType, [id], 'update');
   return previous;
 }
@@ -64,8 +70,8 @@ export function restoreRow(previous: ProductRow): boolean {
 }
 
 /** Merges the answered row over the cached one and its embedded copies; an uncached row stays out of the cache. */
-export function writeAnsweredRow<TRow extends ProductRow>(answered: TRow, fields: AnswerFields): void {
-  const cached = findInCache<TRow>(answered.entityType, answered.id);
+export function writeAnsweredRow(answered: ProductRow, fields: AnswerFields): void {
+  const cached = findInCache<ProductRow>(answered.entityType, answered.id);
   if (!cached) return;
   overwriteRows([mergeAnsweredRow({ ...fields, cached, answered })]);
   patchEmbeddingHostsOf(answered.entityType, [answered.id], 'update');
@@ -78,7 +84,7 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
   single,
   many,
   batchable,
-}: ProductUpdateConfig<TOps, TRow>): UseMutationOptions<TRow, ApiError, UpdateVariables<TOps>, { previous: TRow | undefined }> {
+}: ProductUpdateConfig<TOps, TRow>): UseMutationOptions<TRow, ApiError, UpdateVariables<TOps>, { previous: ProductRow | undefined }> {
   const [entityType] = keys.all;
   const handleError = createResourceError(entityType);
 
@@ -90,7 +96,7 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
     onMutate: async ({ id, ops }) => {
       // A list read under way keeps the rows of pending mutations as cached; a detail read would replace the edit.
       await cancelKeepingMark(keys.detail.byId(id));
-      return { previous: patchRow<TRow>(entityType, id, ops) };
+      return { previous: patchRow(entityType, id, ops) };
     },
     onError: (error, _variables, context) => {
       // Deleted while the update was under way: nothing to report.

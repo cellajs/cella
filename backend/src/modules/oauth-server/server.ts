@@ -72,15 +72,15 @@ export function createOauthListener(provider: Provider): Listener {
     const url = req.url ?? '/';
     if (url === '/health' || url.startsWith('/health?') || url === `${oauthMount}/health` || url.startsWith(`${oauthMount}/health?`)) {
       req.url = url.replace(oauthMount, '');
-      health(req, res);
+      void health(req, res);
       return;
     }
     if (url.startsWith(`${oauthMount}/interaction/`)) {
-      interactions(req, res);
+      void interactions(req, res);
       return;
     }
     if (url.startsWith(`${oauthMount}/lti/`)) {
-      lti(req, res);
+      void lti(req, res);
       return;
     }
     if (url === oauthMount || url.startsWith(`${oauthMount}/`) || url.startsWith(`${oauthMount}?`)) {

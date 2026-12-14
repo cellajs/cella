@@ -18,13 +18,16 @@ import { createOauthListener } from '#/modules/oauth-server/server';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { adminRole, defaultHeaders, memberRole } from './fixtures';
 import { CookieJar } from './helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 
 export const { guardedFetch: realGuardedFetch } = await vi.importActual<typeof import('#/lib/guarded-fetch')>('#/lib/guarded-fetch');
 
 type ServiceAccountBody = NonNullable<CreateServiceAccountData['body']>;
 export type KeyScopes = NonNullable<ServiceAccountBody['apiKey']>['scopes'];
-type OrgPath = { id: string; tenantId: string };
+interface OrgPath {
+  id: string;
+  tenantId: string;
+}
 
 /** A machine caller's headers: a bearer API key or access token, without Origin or cookie. */
 export const bearerHeaders = (token: string) => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${token}` });
@@ -36,14 +39,14 @@ export async function serviceAccountWithKey(
   { role = adminRole, scopes = 'all' }: { role?: ServiceAccountBody['role']; scopes?: KeyScopes } = {},
 ) {
   const call = await createAppClient();
-  const { data, response } = await call(createServiceAccount, {
+  const answer = await call(createServiceAccount, {
     path: { tenantId: org.tenantId, organizationId: org.id },
     body: { name: 'Sync bot', role, apiKey: { name: 'key', scopes } },
     headers: { ...defaultHeaders, Cookie: adminCookie },
   });
-  expect(response.status).toBe(201);
-  const created = data as { serviceAccount: { id: string }; apiKey: { id: string; secret: string } };
-  return { clientId: created.serviceAccount.id, clientSecret: created.apiKey.secret, keyId: created.apiKey.id };
+  expect(answer.response.status).toBe(201);
+  const created = dataOf(answer);
+  return { clientId: created.serviceAccount.id, clientSecret: created.apiKey!.secret, keyId: created.apiKey!.id };
 }
 
 /** Registers an OAuth app deployment-wide; registering it again keeps the first row. */
@@ -60,12 +63,12 @@ export async function installApp(org: OrgPath, adminCookie: string, clientId: st
     .where(and(eq(serviceAccountsTable.tenantId, org.tenantId), eq(serviceAccountsTable.oauthClientId, clientId)));
   if (installed) return installed.id;
   const call = await createAppClient();
-  const { data } = await call(createServiceAccount, {
+  const created = await call(createServiceAccount, {
     path: { tenantId: org.tenantId, organizationId: org.id },
     body: { name: 'Portfolio installation', role: memberRole },
     headers: { ...defaultHeaders, Cookie: adminCookie },
   });
-  const installationId = (data as { serviceAccount: { id: string } }).serviceAccount.id;
+  const installationId = dataOf(created).serviceAccount.id;
   await db.update(serviceAccountsTable).set({ oauthClientId: clientId }).where(eq(serviceAccountsTable.id, installationId));
   return installationId;
 }
@@ -127,7 +130,7 @@ export async function embeddedSessionOf(fetchApp: AppFetch, finished: Response) 
   const cookie = browserKeyCookieOf(finished)?.pair ?? '';
   const redeemed = await redeemHandoff(fetchApp, handoffCodeOf(finished), cookie);
   expect(redeemed.status).toBe(200);
-  const { token }: { token: string } = await redeemed.json();
+  const { token } = (await redeemed.json()) as { token: string };
   return { cookie, token };
 }
 
@@ -202,7 +205,10 @@ export interface AuthorizationInput {
   pkce?: boolean;
 }
 
-type TokenResponse = { status: number; body: Record<string, unknown> };
+interface TokenResponse {
+  status: number;
+  body: Record<string, unknown>;
+}
 
 /** Sends a PKCE authorization request; the first redirect goes to the client (`code`) or to an interaction (`uid`). */
 export async function startAuthorization(issuer: string, input: AuthorizationInput) {
@@ -255,7 +261,7 @@ export async function authorizationCode(
   });
   jar.absorb(decision);
   if (decision.status !== 200) {
-    return { code: null, verifier, consent, failure: { status: decision.status, body: await decision.json() } };
+    return { code: null, verifier, consent, failure: { status: decision.status, body: (await decision.json()) as Record<string, unknown> } };
   }
   const { redirectUrl } = (await decision.json()) as { redirectUrl: string };
 
@@ -270,7 +276,7 @@ export async function authorizationCode(
     const again = /\/oauth\/interaction\/([^/?]+)$/.exec(next)?.[1];
     if (again) {
       const why = await fetch(`${origin}/oauth/interaction/${again}/details`, { headers: { Cookie: jar.header() } });
-      throw new Error(`Provider asked for another interaction: ${JSON.stringify((await why.json()).prompt)}`);
+      throw new Error(`Provider asked for another interaction: ${JSON.stringify(((await why.json()) as { prompt: unknown }).prompt)}`);
     }
     if (next.startsWith(input.redirectUri)) {
       const params = new URL(next).searchParams;

@@ -6,7 +6,9 @@ import { queryClient } from '~/query/query-client';
 import { queuedUpdateOf, rowIdsOf } from '~/query/writes/mutation-variables';
 
 /** Avoids depending on the generic `Mutation` type. */
-type MutationLike = { state: { status: string; isPaused: boolean; failureCount: number; submittedAt: number } };
+interface MutationLike {
+  state: { status: string; isPaused: boolean; failureCount: number; submittedAt: number };
+}
 
 /** Paused until reconnect; a queued mutation whose attempt failed may already have committed. */
 export const isQueued = (mutation: MutationLike): boolean => mutation.state.status === 'pending' && mutation.state.isPaused;
@@ -51,11 +53,11 @@ export function invalidateIfLastMutation(mutationKey: QueryKey, queryKey: QueryK
   const mutationCache = queryClient.getMutationCache();
   // In `onSettled` the settling mutation still counts as pending: a second pending mutation is a sibling.
   const [settling, sibling] = mutationCache.findAll({ mutationKey, status: 'pending' });
-  queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
+  void queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
   if (sibling) return;
   const refetch = () => queryClient.refetchQueries({ queryKey, type: 'active' });
   if (!settling) {
-    refetch();
+    void refetch();
     return;
   }
 
@@ -63,6 +65,6 @@ export function invalidateIfLastMutation(mutationKey: QueryKey, queryKey: QueryK
   const unsubscribe = mutationCache.subscribe(({ type, mutation }) => {
     if (mutation !== settling || (type !== 'removed' && settling.state.status === 'pending')) return;
     unsubscribe();
-    refetch();
+    void refetch();
   });
 }

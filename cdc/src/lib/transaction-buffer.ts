@@ -51,12 +51,12 @@ export class TransactionBuffer {
   /** Kept changes; each takes `commitEndLsn` at the COMMIT. */
   private keptChanges: Omit<PendingChange, 'commitEndLsn'>[] = [];
 
-  private deletedChannelIds = new Set<string>();
+  private readonly deletedChannelIds = new Set<string>();
 
   private suppressedCount = 0;
 
   /** Changes of the current transaction per table, kept or suppressed. */
-  private tableCounts = new Map<string, number>();
+  private readonly tableCounts = new Map<string, number>();
 
   /** What the suppressed deletes take off the row counts, per channel key. */
   private cascadeCounts: CounterDeltas = new Map();
@@ -64,9 +64,9 @@ export class TransactionBuffer {
   /** Set while the current transaction is discarded. */
   private discarded: DiscardedTransaction | null = null;
 
-  private onKeptChanges: (changes: PendingChange[]) => Promise<void>;
+  private readonly onKeptChanges: (changes: PendingChange[]) => Promise<void>;
 
-  private maxChanges: number;
+  private readonly maxChanges: number;
 
   constructor(
     onKeptChanges: (changes: PendingChange[]) => Promise<void>,

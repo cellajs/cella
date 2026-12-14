@@ -7,14 +7,15 @@ import { expect, it } from 'vitest';
 import { DataGrid } from '../data-grid';
 import type { Column } from '../types';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
   disconnect() {}
 };
 
-type Row = { id: string };
+interface Row {
+  id: string;
+}
 
 const cases: { name: string; columns: Column<Row>[]; widths?: [string, number][]; tracks: string }[] = [
   {

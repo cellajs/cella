@@ -63,7 +63,7 @@ const meta = {
     });
     const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const request = input instanceof Request ? input : new Request(input, init);
-      const body = await request.json();
+      const body = (await request.json()) as (typeof requests)[number]['body'];
       const url = new URL(request.url);
       const json = (data: unknown) => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
 

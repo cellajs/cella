@@ -20,9 +20,9 @@ export interface PastedMediaOptions extends MediaRefContext {
 }
 
 // The props a parse gives: the line reads back from Markdown as the same block. Its id lets a paste find it again.
-const lineProps = { backgroundColor: 'default', textColor: 'default', textAlignment: 'left' };
+const lineProps = { backgroundColor: 'default', textColor: 'default', textAlignment: 'left' } as const;
 const textOf = (text: string) => ({ type: 'text' as const, text, styles: {} });
-const line = (content: Extract<InsertedBlock['content'], unknown[]>) => ({
+const line = (content: Extract<InsertedBlock['content'], unknown[]>): InsertedBlock & { id: string } => ({
   id: crypto.randomUUID(),
   type: 'paragraph',
   props: lineProps,
@@ -33,7 +33,7 @@ const line = (content: Extract<InsertedBlock['content'], unknown[]>) => ({
 const fromHost = { image: 'c:image_from_host', video: 'c:video_from_host', audio: 'c:audio_from_host', file: 'c:file_from_host' } as const;
 
 const propsOf = (block: InsertedBlock) => {
-  const props = isRecord(block.props) ? block.props : {};
+  const props: Record<string, unknown> = isRecord(block.props) ? block.props : {};
   const text = (key: string) => (typeof props[key] === 'string' ? props[key].trim() : '');
   return { url: text('url'), name: text('name'), caption: text('caption'), previewWidth: props.previewWidth };
 };
@@ -61,7 +61,8 @@ export const mediaAsLines = (blocks: InsertedBlocks, options: PastedMediaOptions
     if (!isRefusedMediaBlock(block, ctx)) return [{ ...block, children }];
     const { url, caption, previewWidth } = propsOf(block);
     const attachment = attachmentAt?.(url);
-    if (attachment) return [{ ...block, props: { ...block.props, url: attachment, attachmentId: attachment }, children }];
+    // A refused block is a media block: the spread props belong to its own type
+    if (attachment) return [{ ...block, props: { ...block.props, url: attachment, attachmentId: attachment }, children } as InsertedBlock];
     // An email's open tracker or a spacer: its address tells its sender who opened the email
     if (previewWidth === 1) return children;
     const brought = /^(data|blob):/i.test(url) ? bringIn?.(block) : undefined;

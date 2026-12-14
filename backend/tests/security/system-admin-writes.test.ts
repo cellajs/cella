@@ -37,7 +37,7 @@ import {
   totpCode,
 } from '../helpers';
 import { softwarePasskey } from '../software-passkey';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { clearDatabase } from '../test-utils';
 import { orgMembershipOf, passkeyChallenge, passkeysOf } from './helpers';
 import { asSession, keepCookiesOf, stampSteppedUp, stepUpByEmail, type TestSession } from './session-helpers';
@@ -69,10 +69,10 @@ describe('System admin writes', async () => {
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };
 
     const ids = [otherAdmin.id, admin.id, lastAdmin.id, user.id];
-    const { data, response } = await call(batchDeleteUsers, { body: { ids }, headers });
+    const deleted = await call(batchDeleteUsers, { body: { ids }, headers });
 
-    expect(response.status).toBe(200);
-    const { refusedIds } = data as { refusedIds: string[] };
+    expect(deleted.response.status).toBe(200);
+    const { refusedIds } = dataOf(deleted);
     expect(new Set(refusedIds)).toEqual(new Set([otherAdmin.id, admin.id, lastAdmin.id]));
     expect(await getUserByEmail(otherAdmin.email)).toHaveLength(1);
     expect(await getUserByEmail(admin.email)).toHaveLength(1);

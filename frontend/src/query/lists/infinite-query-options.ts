@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { isRecord } from 'shared/utils/as-record';
 import { ApiError } from '~/lib/api';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import { isPagedList, listRows } from '~/query/lists/list-data';
@@ -29,7 +30,12 @@ const startOver = (client: QueryClient, queryKey: QueryKey, error: ApiError) => 
   setTimeout(() => client.resetQueries({ queryKey, exact: true }));
 };
 
-type TokenPageContext = { pageParam: PageParam; signal: AbortSignal; client: QueryClient; queryKey: QueryKey };
+interface TokenPageContext {
+  pageParam: PageParam;
+  signal: AbortSignal;
+  client: QueryClient;
+  queryKey: QueryKey;
+}
 
 /**
  * A token the server cannot open (`invalid_page_token`) starts the list over from its first page, without a toast.
@@ -67,8 +73,10 @@ export function refetchOnMountForIncluded(include: string | undefined) {
   const wanted = listIncludes.filter((part) => include?.split(',').includes(part));
   if (!wanted.length) return true;
   return ({ state }: { state: { data?: unknown } }): boolean | 'always' => {
-    const firstRow = isPagedList<{ included?: Record<string, unknown>; counts?: unknown }>(state.data) ? listRows(state.data)[0] : undefined;
-    return firstRow && wanted.some((part) => firstRow.included?.[part] === undefined && (part !== 'counts' || firstRow.counts === undefined))
+    const firstRow = isPagedList(state.data) ? listRows(state.data)[0] : undefined;
+    if (!isRecord(firstRow)) return true;
+    const { included, counts } = firstRow;
+    return wanted.some((part) => (!isRecord(included) || included[part] === undefined) && (part !== 'counts' || counts === undefined))
       ? 'always'
       : true;
   };

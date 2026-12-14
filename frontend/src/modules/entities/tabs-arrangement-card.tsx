@@ -159,13 +159,13 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
 
   const toggleHidden = (id: string, visible: boolean) => {
     const nextHidden = rows.filter((row) => !row.lti && (row.id === id ? !visible : !row.visible)).map((row) => row.id);
-    persistSlot({ order: orderOf(rows.map((row) => row.id)), hidden: nextHidden });
+    void persistSlot({ order: orderOf(rows.map((row) => row.id)), hidden: nextHidden });
   };
 
   const reorder = (ids: string[]) => {
     const order = orderOf(ids);
     setDraft({ order, persistedOrderKey });
-    persistSlot({ order, hidden: [...hidden] });
+    void persistSlot({ order, hidden: [...hidden] });
   };
 
   const onRowReorder = (fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => {

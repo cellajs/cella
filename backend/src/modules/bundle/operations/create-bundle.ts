@@ -12,7 +12,7 @@ import { recordSecurityEvent } from '#/modules/activities/record-security-event'
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { bundlesTable, type InsertBundleModel, pendingVolume } from '#/modules/bundle/bundle-db';
 import { countLiveBundlesOf, insertBundle } from '#/modules/bundle/bundle-queries';
-import { bundleContract, type bundleCreateBodyStxSchema } from '#/modules/bundle/bundle-schema';
+import { type BundleResponse, bundleContract, type bundleCreateBodyStxSchema } from '#/modules/bundle/bundle-schema';
 import { requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-refusals';
 import { insertWithinTenantQuota, lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { getValidChannel } from '#/permissions/get-valid-channel';
@@ -20,8 +20,6 @@ import { resolveRowHome } from '#/permissions/product-home';
 import { findReplayedRows } from '#/utils/idempotency';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
-
-type CreateBundleInput = z.infer<typeof bundleCreateBodyStxSchema>;
 
 /** Live bundles one person holds at once: the tenant's quota is shared, and one person must not fill it. */
 export const liveBundlesPerCreator = 10;
@@ -34,7 +32,10 @@ export const liveBundlesPerCreator = 10;
  * @throws AppError 403 `restrict_by_app` past the tenant's quota, `bundle_limit_reached` past `liveBundlesPerCreator`.
  * @throws AppError 409 `resource_already_exists` when the id names a row that is not the caller's live bundle.
  */
-export async function createBundleOp(ctx: OrgContext, rawInput: CreateBundleInput) {
+export async function createBundleOp(
+  ctx: OrgContext,
+  rawInput: z.infer<typeof bundleCreateBodyStxSchema>,
+): Promise<{ bundle: BundleResponse; created: boolean }> {
   const [{ stx, volumeCount, ...input }] = await bundleContract.normalizeCreateItems(ctx, [rawInput]);
   const { organization } = ctx.var;
 

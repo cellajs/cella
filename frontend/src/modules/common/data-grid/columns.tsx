@@ -37,8 +37,8 @@ function SelectFormatter(props: RenderCellProps<unknown>) {
   );
 }
 
-// biome-ignore lint/suspicious/noExplicitAny: SelectColumn is row-shape agnostic; consumers narrow via Column<Row, SR>.
-export const SelectColumn: Column<any, any> = {
+// biome-ignore lint/suspicious/noExplicitAny: SelectColumn is row-shape agnostic; consumers narrow via Column<Row>.
+export const SelectColumn: Column<any> = {
   key: selectColumnKey,
   name: '',
   width: 35,

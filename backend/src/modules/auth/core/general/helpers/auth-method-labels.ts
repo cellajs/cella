@@ -1,7 +1,8 @@
 // review:unreviewed
 
-import { appConfig } from 'shared';
+import { appConfig, type FederationKey, recordFromKeys } from 'shared';
 import type { AuthMethod } from '#/modules/auth/core/auth-methods';
+import { federationKeys } from '#/modules/auth/core/federations/federation-keys';
 
 const builtInLabels = {
   passkey: 'Passkey',
@@ -10,9 +11,9 @@ const builtInLabels = {
   email: 'Email',
   anonymous: 'Anonymous',
   lti: 'Platform launch',
-};
+} as const satisfies Record<Exclude<AuthMethod, FederationKey>, string>;
 
-const federationLabels = Object.fromEntries(Object.entries(appConfig.federations).map(([key, federation]) => [key, federation.name]));
+const federationLabels = recordFromKeys(federationKeys, (key) => appConfig.federations[key].name);
 
 /** Sign-in method labels keyed by method slug, which an identity stores as its provider. */
-export const authMethodLabels = { ...builtInLabels, ...federationLabels } as Record<AuthMethod, string>;
+export const authMethodLabels: Record<AuthMethod, string> = { ...builtInLabels, ...federationLabels };

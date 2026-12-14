@@ -14,8 +14,19 @@ afterEach(clearSecurityTestData);
 
 const httpMethods = ['get', 'post', 'patch', 'delete'] as const;
 
-type Operation = { operationId?: string; 'x-guard'?: string[]; 'x-anonymous'?: boolean; 'x-enabled-by'?: unknown };
-type UserLevelOperation = { operationId: string; method: string; path: string; admits: boolean; switched: boolean };
+interface Operation {
+  operationId?: string;
+  'x-guard'?: string[];
+  'x-anonymous'?: boolean;
+  'x-enabled-by'?: unknown;
+}
+interface UserLevelOperation {
+  operationId: string;
+  method: string;
+  path: string;
+  admits: boolean;
+  switched: boolean;
+}
 
 /** Error types a route answers, before any guard, when the test config switches it off. */
 const switchedOff = new Set(['route_not_found', 'forbidden_auth_method']);

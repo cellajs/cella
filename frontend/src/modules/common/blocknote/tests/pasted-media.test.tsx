@@ -93,7 +93,12 @@ const paste = (editor: Editor, data: Record<string, string>, files: File[] = [])
 
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 
-type Part = { type: string; text?: string; href?: string; content?: Part[] };
+interface Part {
+  type: string;
+  text?: string;
+  href?: string;
+  content?: Part[];
+}
 /** One line per block: its type, its text and its link's address; nested blocks follow, one `>` deeper. */
 const lines = (blocks: { type?: string; content?: unknown; children?: unknown[] }[], depth = ''): string[] =>
   blocks.flatMap((block) => {

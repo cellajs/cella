@@ -93,7 +93,7 @@ describe('seed and materialize round-trip', () => {
 
   it('seeds one empty paragraph for no description, and throws on one that is not a blocks array', () => {
     for (const description of [null, '', '[]']) {
-      expect(JSON.parse(stateToBlocksJson(seedState(description))).map((b: { type: string }) => b.type)).toEqual(['paragraph']);
+      expect((JSON.parse(stateToBlocksJson(seedState(description))) as { type: string }[]).map((b) => b.type)).toEqual(['paragraph']);
     }
     // The relay logs these and seeds the empty document.
     expect(() => seedState('not json')).toThrow();

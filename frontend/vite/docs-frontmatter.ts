@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import GithubSlugger from 'github-slugger';
+import { isRecord } from 'shared/utils/as-record';
 import type { Plugin } from 'vite';
 import { parse } from 'yaml';
 import { createUpdatedAtResolver, type UpdatedAtResolver } from './git-updated-at.ts';
@@ -31,12 +32,25 @@ const FENCED_CODE_BLOCK = /^(```|~~~).*?^\1.*?$/gms;
 const RELATIVE_MD_IMPORT = /^import\s[^\n]*?from\s+['"](\.[^'"]+\.md)['"]/gm;
 
 /** A content heading; `id` is the DOM id with its `spy-` prefix, which the page module strips for the hash. */
-export type DocHeading = { id: string; text: string; depth: number };
-export type DocPageEntry = { frontmatter: unknown; headings: DocHeading[] };
+export interface DocHeading {
+  id: string;
+  text: string;
+  depth: number;
+}
+export interface DocPageEntry {
+  frontmatter: unknown;
+  headings: DocHeading[];
+}
 /** A plaintext body paragraph anchored to its nearest heading (null = intro before the first). */
-export type DocSection = { headingId: string | null; text: string };
+export interface DocSection {
+  headingId: string | null;
+  text: string;
+}
 /** Markdown characters and whitespace-separated words of a page body and the documents it imports. */
-export type DocSize = { chars: number; words: number };
+export interface DocSize {
+  chars: number;
+  words: number;
+}
 
 /** Maps each repo document a wrapper page imports, by repo-relative path, to that page's `/docs/page` route. */
 export function repoDocRouteMap(contentDir: string, repoRoot: string): Record<string, string> {
@@ -161,7 +175,7 @@ function stampedReview(source: string) {
 
 /** Page `review`: reviewed when every file of its body is, partly when some are, by everyone who reviewed one. */
 function withReview(frontmatter: unknown, bodies: string[]): unknown {
-  const record = frontmatter && typeof frontmatter === 'object' ? frontmatter : {};
+  const record = isRecord(frontmatter) ? frontmatter : {};
   const stamped = bodies.map(stampedReview).filter((review) => review !== undefined);
   if (!stamped.length) return { ...record, review: { status: 'unreviewed' } };
   const whole = stamped.length === bodies.length && stamped.every((review) => review.status === 'reviewed');
@@ -175,7 +189,7 @@ function withReview(frontmatter: unknown, bodies: string[]): unknown {
 
 /** Page `updatedAt`: newest of the frontmatter stamp and the Git dates of the page and its imported documents. */
 function withUpdatedAt(frontmatter: unknown, files: string[], resolver: UpdatedAtResolver): unknown {
-  const record = frontmatter && typeof frontmatter === 'object' ? (frontmatter as Record<string, unknown>) : {};
+  const record: Record<string, unknown> = isRecord(frontmatter) ? frontmatter : {};
   const stamped = typeof record.updatedAt === 'string' ? record.updatedAt : undefined;
   const updatedAt = resolver.resolve(files, stamped);
   return updatedAt ? { ...record, updatedAt } : frontmatter;
@@ -244,8 +258,7 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
       if (/^index\.mdx?$/.test(relative)) config = JSON.stringify(parsed);
 
       // Draft and hidden pages, and the root index (docs config and landing body), never reach the search corpus.
-      const { draft, hidden } = (frontmatter ?? {}) as { draft?: boolean; hidden?: boolean };
-      if (/^index\.mdx?$/.test(relative) || draft || hidden) continue;
+      if (/^index\.mdx?$/.test(relative) || (isRecord(frontmatter) && (frontmatter.draft || frontmatter.hidden))) continue;
       // Bare anchor ids: consumers navigate via hashes, which drop the DOM prefix.
       const bareSections = sections.map((s) => ({ ...s, headingId: s.headingId ? s.headingId.replace(ID_PREFIX, '') : null }));
       sectionEntries.push([key, bareSections] as const);
@@ -278,11 +291,13 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
       if (id === VIRTUAL_ID) return RESOLVED_ID;
       if (id === SECTIONS_VIRTUAL_ID) return SECTIONS_RESOLVED_ID;
       if (id === SIZES_VIRTUAL_ID) return SIZES_RESOLVED_ID;
+      return undefined;
     },
     load(id) {
       if (id === RESOLVED_ID) return `export const docsIndex = ${JSON.stringify(indexed().index)};`;
       if (id === SECTIONS_RESOLVED_ID) return `export const docsSectionsIndex = ${JSON.stringify(indexed().sections)};`;
       if (id === SIZES_RESOLVED_ID) return `export const docsSizes = ${JSON.stringify(indexed().sizes)};`;
+      return undefined;
     },
     // Only a docs config change in the root index.mdx reloads the app: the app reads the config once.
     configureServer(server) {

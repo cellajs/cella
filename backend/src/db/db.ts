@@ -3,7 +3,8 @@
 import type { PoolClient } from 'pg';
 import { appConfig } from 'shared';
 import { resolvePostgresSslCa } from 'shared/service/postgres-tls';
-import { createPgConnection, type DB, isPool, type SessionTimeouts } from '#/db/create-connection';
+import { isPool } from 'shared/telemetry/pool-metrics';
+import { createPgConnection, type DB, type SessionTimeouts } from '#/db/create-connection';
 import { migrateSessionTimeouts } from '#/db/migrate-timeouts';
 import { env } from '#/env';
 import { ambientRequest } from '#/utils/logger';
@@ -49,7 +50,7 @@ export const dbPoolPressure = (): number => {
  * @param onError - Attached before hand-out: an unhandled error on a checked-out client ends the process.
  */
 export const openDedicatedConnection = async (onError: (error: Error) => void): Promise<PoolClient> => {
-  const pool: unknown = baseDb.$client;
+  const pool = baseDb.$client;
   if (!isPool(pool)) throw new Error('A dedicated database connection needs the runtime pg pool');
   const client = await pool.connect();
   client.on('error', onError);

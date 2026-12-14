@@ -3,7 +3,7 @@
 /** Hands out each value a generator makes once, until `resetMockEnforcers`. */
 interface MockUniqueEnforcer {
   /** Calls `generate` until it returns an unused value; throws after `maxRetries` repeats or `maxTime` ms. */
-  enforce<T>(generate: () => T, limits?: { maxTime?: number; maxRetries?: number }): T;
+  enforce: <T>(generate: () => T, limits?: { maxTime?: number; maxRetries?: number }) => T;
 }
 
 const usedValueSets = new Set<Set<string>>();

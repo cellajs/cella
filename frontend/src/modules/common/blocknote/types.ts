@@ -15,9 +15,9 @@ export type CustomBlock = typeof customSchema.Block;
 // biome-ignore lint/suspicious/noExplicitAny: schema-agnostic editor type
 export type AnyBlockNoteEditor = BlockNoteEditor<any, any, any>;
 
-/** Blocks for any editor to insert; a parsed block carries an id of its own. */
-export type InsertedBlocks = Parameters<AnyBlockNoteEditor['insertBlocks']>[0];
-export type InsertedBlock = InsertedBlocks[number];
+/** A block to insert; a parsed block carries an id of its own. */
+export type InsertedBlock = typeof customSchema.PartialBlock;
+export type InsertedBlocks = InsertedBlock[];
 
 export type CustomBlockTypes = CustomBlock['type'];
 export type CustomBlockMediaTypes = Extract<CustomBlockTypes, MediaBlockType>;
@@ -43,7 +43,7 @@ export type MediaUpload =
     };
 
 /** Where a document's files live, and how its file groups download and its media open. */
-export type DocumentFiles = {
+export interface DocumentFiles {
   /** Storage prefix of the document's media: its organization id, or `systemUploadPrefix` for a system document. */
   organizationId: string;
   /** Resolves private files; an attachment upload mode needs it. */
@@ -54,12 +54,14 @@ export type DocumentFiles = {
   documentKey?: string;
   /** A click on media opens the attachment carousel, default false. */
   opensPreview?: boolean;
-};
+}
 
 /** The file context an editor hands its upload panels and paste handlers. */
-export type EditorMedia = Pick<DocumentFiles, 'organizationId' | 'tenantId'> & { upload?: MediaUpload };
+export interface EditorMedia extends Pick<DocumentFiles, 'organizationId' | 'tenantId'> {
+  upload?: MediaUpload;
+}
 
-export type CommonBlockNoteProps = {
+export interface CommonBlockNoteProps {
   id: string;
   /** The stored blocks, as a JSON string. */
   defaultValue?: string;
@@ -96,7 +98,7 @@ export type CommonBlockNoteProps = {
   onCmdEnter?: () => void;
   /** Shows above an editable document that the description is nearly full or full. Default true. */
   fillStatus?: boolean;
-};
+}
 
 export interface CustomBlockNoteMenuProps {
   editor: CustomBlockNoteEditor;

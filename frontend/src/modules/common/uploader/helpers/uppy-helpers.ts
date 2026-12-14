@@ -164,8 +164,8 @@ const prepareFilesForOffline = async (
   toaster.info(t('c:saved_on_this_device'));
 
   const localFiles = files.map((file) => {
-    const basename = file.meta.name?.replace(`.${file.extension}`, '');
-    const type = file.type?.split('/')[0] || 'file';
+    const basename = file.meta.name.replace(`.${file.extension}`, '');
+    const type = file.type.split('/')[0] || 'file';
 
     const userMeta = Object.fromEntries(Object.entries(file.meta || {}).map(([key, value]) => [key, String(value)]));
 

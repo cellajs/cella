@@ -38,7 +38,7 @@ const { fetchRangeAndPatch } = await import('~/query/sync/cache-ops');
 // The synthetic 'task' type exists only in this file's shared mock, hence the cast.
 const task = 'task' as ProductEntityType;
 
-type TaskRow = {
+interface TaskRow {
   id: string;
   organizationId: string;
   projectId: string;
@@ -46,7 +46,7 @@ type TaskRow = {
   description: string | null;
   summary?: string;
   stx: { mutationId: string; sourceId: string; fieldTimestamps: Record<string, string> };
-};
+}
 
 const keys = createEntityKeys<{ q?: string }>(task);
 const detailKey = keys.detail.byId('task-1');

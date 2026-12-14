@@ -11,7 +11,13 @@ const { queryClient } = await import('~/query/query-client');
 const { registerDescriptionDerivation } = await import('~/modules/common/description/description-derivation');
 const { patchCollaborativeDescription } = await import('~/modules/common/description/description-updater');
 
-type Row = { id: string; organizationId: string; description: string | null; summary: string; name: string };
+interface Row {
+  id: string;
+  organizationId: string;
+  description: string | null;
+  summary: string;
+  name: string;
+}
 
 const keys = createEntityKeys('attachment');
 registerEntityQueryKeys(keys);

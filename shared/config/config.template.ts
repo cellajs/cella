@@ -86,7 +86,9 @@ export const config = {
   menuStructure: [{ entityType: 'organization', nestedType: null } as const],
 
   /** Nav bar, how the menu groups channels and where page tabs show: `NavigationConfig`. */
-  navigation: { navBar: true, menu: 'all', pageTabs: {} } as NavigationConfig<(typeof hierarchy.channelTypes)[number]>,
+  navigation: { navBar: true, menu: 'all', pageTabs: {} } satisfies NavigationConfig<(typeof hierarchy.channelTypes)[number]> as NavigationConfig<
+    (typeof hierarchy.channelTypes)[number]
+  >,
 
   /**
    * The placements each slot shows, by id: `order` puts tabs on a channel's bar or sections on a
@@ -359,7 +361,7 @@ export const config = {
     maxFileSize: 10 * 1024 * 1024,
     maxTotalSize: 1024 * 1024 * 1024,
     allowedContentTypes: [] as string[],
-    excludedContentTypes: ['video/*'] as string[],
+    excludedContentTypes: ['video/*'],
     downloadConcurrency: 2,
     downloadRetryAttempts: 3,
     uploadRetryAttempts: 3,

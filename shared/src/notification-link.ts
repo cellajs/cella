@@ -2,6 +2,7 @@
 
 import { z } from 'zod';
 import { appConfig } from './config-builder/app-config.ts';
+import { objectKeys } from './utils/object-keys.ts';
 
 /** Frontend route that resolves a notification link to its subject's channel route. */
 const notificationLinkPath = '/n';
@@ -24,7 +25,7 @@ export type NotificationLinkSearch = z.infer<typeof notificationLinkSearchSchema
 /** The link's path with its search, for a redirect that stays in the frontend. */
 export function buildNotificationPath(search: NotificationLinkSearch): string {
   const params = new URLSearchParams();
-  for (const key of Object.keys(notificationLinkSearchSchema.shape) as (keyof NotificationLinkSearch)[]) {
+  for (const key of objectKeys(notificationLinkSearchSchema.shape)) {
     const value = search[key];
     if (value !== undefined) params.set(key, value);
   }

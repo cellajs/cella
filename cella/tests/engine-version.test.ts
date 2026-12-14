@@ -7,9 +7,10 @@ import { describe, expect, it } from 'vitest';
 const repoRoot = path.resolve(import.meta.dirname, '../..');
 
 const cliRange = (manifest: string): string | undefined => {
-  const pkg: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> } = JSON.parse(
-    readFileSync(path.join(repoRoot, manifest), 'utf8'),
-  );
+  const pkg = JSON.parse(readFileSync(path.join(repoRoot, manifest), 'utf8')) as {
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+  };
   return pkg.dependencies?.['@cellajs/cli'] ?? pkg.devDependencies?.['@cellajs/cli'];
 };
 

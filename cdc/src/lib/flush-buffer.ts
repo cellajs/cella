@@ -24,10 +24,10 @@ export class FlushBuffer {
   private turns = 0;
   private closedByFailure = false;
 
-  private recordAndHandOver: (transactions: PendingEntry[][]) => Promise<void>;
-  private acknowledge: (position: string) => Promise<void>;
-  private windowMs: number;
-  private batchSize: number;
+  private readonly recordAndHandOver: (transactions: PendingEntry[][]) => Promise<void>;
+  private readonly acknowledge: (position: string) => Promise<void>;
+  private readonly windowMs: number;
+  private readonly batchSize: number;
 
   /** Called after a flush that left nothing pending. */
   onDrained: (() => void) | null = null;

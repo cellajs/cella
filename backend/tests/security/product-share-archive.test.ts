@@ -5,19 +5,15 @@ import { shareAttachment } from 'sdk';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ActorContext } from '#/core/context';
-import { baseDb } from '#/db/db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { shareProductOp, unshareProductOp } from '#/modules/entities/operations/share-product';
-import { membershipsTable } from '#/modules/memberships/memberships-db';
-import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders, memberRole } from '../fixtures';
 import { adminDb } from '../helpers';
 import { insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './helpers';
+import { clearSecurityTestData, createOrgUser, createTestTenant, orgContextOf, type TestTenant } from './helpers';
 
 // No archive closes an organization, where the template homes its shareable type: this mock lets an archive close it.
 vi.mock('shared', async (importOriginal) => {
@@ -50,20 +46,10 @@ describe('Product shares in an archived home', async () => {
     return row;
   };
 
-  // A stand-in for the guards' context: only the fields the operations read, with the row's home archived.
+  // The member's context with the row's home archived.
   const archivedContext = async (userId: string) => {
-    const bindings = await baseDb.select().from(membershipsTable).where(eq(membershipsTable.userId, userId));
-    const [tenant] = await adminDb.select().from(tenantsTable).where(eq(tenantsTable.id, live.tenantId));
-    return {
-      var: {
-        actor: { kind: 'user', id: userId, bindings, scopes: null },
-        db: baseDb,
-        tenant,
-        tenantId: live.tenantId,
-        organizationId: live.organization.id,
-        archivedChannelIds: archivedHome,
-      },
-    } as unknown as ActorContext;
+    const ctx = await orgContextOf(live.organization, userId);
+    return { var: { ...ctx.var, archivedChannelIds: archivedHome } };
   };
 
   beforeAll(async () => {

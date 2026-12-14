@@ -10,7 +10,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { usersTable } from '#/modules/user/user-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { createTestOrganization } from '../helpers';
-import { createAppClient, type TestResult } from '../test-client';
+import { createAppClient, dataOf, type TestResult } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createFactorOrgUser, createOrgUser } from './helpers';
 
@@ -82,7 +82,7 @@ describe('Columns outside the body pick', async () => {
     const factorHeaders = { ...defaultHeaders, Cookie: factorAdmin.sessionCookie };
     const created = await call(createServiceAccount, { path, body: { name: 'CI bot', role: memberRole }, headers: factorHeaders });
     expect(created.response.status).toBe(201);
-    const id = (created.data as { serviceAccount: { id: string } }).serviceAccount.id;
+    const id = dataOf(created).serviceAccount.id;
     const select = async () => (await db.select().from(serviceAccountsTable).where(eq(serviceAccountsTable.id, id)))[0];
     const before = await select();
 

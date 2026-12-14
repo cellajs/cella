@@ -9,7 +9,7 @@ import type { ServiceAccountId, UserId } from '#/db/utils/ids';
 import type { ProofType } from '#/modules/activities/activities-db';
 import type { AuthMethod, SessionFacts, StepUpMethod } from '#/modules/auth/core';
 import type { LtiInstallationRecord } from '#/modules/lti-platform/lti-platform-queries';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import type { RoleBinding } from '#/modules/service-accounts/service-accounts-schema';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
@@ -19,51 +19,61 @@ import type { UserModel } from '#/modules/user/user-db';
  * A user acting through a session (`scopes: null`, unmasked) or a delegated token (the token's scopes).
  * `authMethod` and `connectionId` name the sign-in behind the session or token; null when a token predates the claim.
  */
-export type UserActor = {
+export interface UserActor {
   kind: 'user';
   id: UserId;
-  bindings: MembershipBaseModel[];
+  bindings: MembershipBase[];
   scopes: readonly AccessScope[] | null;
   authMethod?: AuthMethod | null;
   connectionId?: string | null;
-};
+}
 
 /** A service account behind an API key or access token; `scopes` is the key's or token's mask. */
-export type ServiceActor = {
+export interface ServiceActor {
   kind: 'service_account';
   id: ServiceAccountId;
   tenantId: string;
   bindings: RoleBinding[];
   scopes: readonly AccessScope[];
-};
+}
 
 /** The actor a request runs as; `id` is what provenance columns and the engine's `own` condition compare against. */
 export type Actor = UserActor | ServiceActor;
 export type ActorBinding = Actor['bindings'][number];
 
 /** Minimal context for query functions that only need a database connection. */
-export type DbContext = { var: Pick<Env['Variables'], 'db'> };
+export interface DbContext {
+  var: Pick<Env['Variables'], 'db'>;
+}
 
 /** A connection and the tenant whose rows a lookup reads, taken from the guard, a tenant transaction or a row. */
-export type TenantDbContext = { var: Pick<Env['Variables'], 'db'> & Pick<GuardVariables, 'tenantId'> };
+export interface TenantDbContext {
+  var: Pick<Env['Variables'], 'db'> & Pick<GuardVariables, 'tenantId'>;
+}
 
 /** The ids `tenantGuard` and `orgGuard` set, without an actor; a cross-tenant route sets neither. */
-export type TenantOrgIdsContext = { var: Partial<Pick<GuardVariables, 'tenantId' | 'organizationId'>> };
+export interface TenantOrgIdsContext {
+  var: Partial<Pick<GuardVariables, 'tenantId' | 'organizationId'>>;
+}
 
 /** Someone acting inside a tenant by any proof, an API key or an access token included, without a user row. */
-export type ActorContext = {
+export interface ActorContext {
   var: Pick<GuardVariables, 'actor' | 'tenantId' | 'tenant'> &
     Pick<Env['Variables'], 'db' | 'preconditions' | 'organization' | 'organizationId' | 'archivedChannelIds'>;
-};
+}
 
 /** An actor inside a resolved organization: what `orgGuard` guarantees. */
-export type OrgContext = { var: ActorContext['var'] & Pick<GuardVariables, 'organization' | 'organizationId' | 'archivedChannelIds'> };
+export interface OrgContext {
+  var: ActorContext['var'] & Pick<GuardVariables, 'organization' | 'organizationId' | 'archivedChannelIds'>;
+}
 
 /** A signed-in user; the tenant and organization fields are set only behind `tenantGuard` and `orgGuard`. */
-export type UserContext = { var: Omit<Env['Variables'], 'requestId'> & Pick<GuardVariables, GuardContextVariables['actor' | 'session']> };
+export interface UserContext {
+  var: Omit<Env['Variables'], 'requestId'> & Pick<GuardVariables, GuardContextVariables['actor' | 'session']>;
+}
 
 /** Request variables a guard sets: a handler's `ctx.var` holds each only behind the guard that sets it. */
-export type GuardVariables = {
+export interface GuardVariables {
   actor: Actor;
   user: UserModel;
   isSystemAdmin: boolean;
@@ -71,26 +81,26 @@ export type GuardVariables = {
   organization: OrganizationModel & {
     organizationFlags: OrganizationFlags;
     setupConfig: OrganizationSetupConfig;
-    membership: MembershipBaseModel | null;
+    membership: MembershipBase | null;
   };
   organizationId: string;
   /** The organization's archived channel ids (`orgGuard`), which refuse a write in them (`requireUnarchived`). */
   archivedChannelIds: ReadonlySet<string>;
   /** The membership rows `actor.bindings` holds, in the tenants serving this request; a service actor has none. */
-  memberships: (MembershipBaseModel & { createdAt: string; createdBy: string | null })[];
+  memberships: (MembershipBase & { createdAt: string; createdBy: string | null })[];
   session: SessionFacts;
   tenantId: string;
   tenant: TenantModel;
-};
+}
 
 /** The variables each `provides` entry of a guard sets. */
-export type GuardContextVariables = {
+interface GuardContextVariables {
   actor: 'actor' | 'isSystemAdmin';
   public: never;
   session: 'user' | 'session' | 'memberships';
   tenant: 'tenantId' | 'tenant';
   organization: 'organization' | 'organizationId' | 'archivedChannelIds';
-};
+}
 
 /** What a guard sets for the guards after it; only `publicGuard` sets `public`, only `userGuard` sets `session`. */
 export type GuardContext = keyof GuardContextVariables;
@@ -106,7 +116,7 @@ export type GuardEnv<C extends GuardContext> = Env & { Variables: Pick<GuardVari
 export type RequestContext = Context<{ Bindings: HttpBindings; Variables: any }> & { var: Env['Variables'] };
 
 /** Request variables before any guard ran, which `DbContext`, `ActorContext`, `OrgContext` and `UserContext` narrow. */
-export type Env = {
+export interface Env {
   Variables: Partial<GuardVariables> & {
     /** Step-up methods that would unlock the session's system role; unset when the role counts or is absent. */
     systemRoleStepUpMethods?: StepUpMethod[];
@@ -131,4 +141,4 @@ export type Env = {
   };
   /** @link https://hono.dev/docs/getting-started/nodejs#access-the-raw-node-js-apis */
   Bindings: HttpBindings;
-};
+}

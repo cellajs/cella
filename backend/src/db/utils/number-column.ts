@@ -8,12 +8,11 @@ import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 export const numberColumn = { number: integer().notNull().default(0) };
 
 /** Home channel id, matching the numbering trigger: the COALESCE of the ancestors when the deepest is nullable. */
-const homeChannelId = (table: object, entityType: ProductEntityType): PgColumn | SQL => {
-  const columns = table as Record<string, PgColumn>;
-  const [deepest, ...outer] = hierarchy.getOrderedAncestors(entityType).map((type) => columns[appConfig.entityIdColumnKeys[type]]);
+const homeChannelId = (table: Record<string, PgColumn>, entityType: ProductEntityType): PgColumn | SQL => {
+  const [deepest, ...outer] = hierarchy.getOrderedAncestors(entityType).map((type) => table[appConfig.entityIdColumnKeys[type]]);
   return deepest.notNull || !outer.length ? deepest : sql`coalesce(${sql.join([deepest, ...outer], sql`, `)})`;
 };
 
 /** Numbers are unique per home channel, except 0, which unnumbered rows share. */
-export const homeNumberIndex = (tableName: string, table: { number: PgColumn }, entityType: ProductEntityType) =>
+export const homeNumberIndex = (tableName: string, table: { number: PgColumn } & Record<string, PgColumn>, entityType: ProductEntityType) =>
   uniqueIndex(`${tableName}_home_number_unique`).on(homeChannelId(table, entityType), table.number).where(sql`${table.number} > 0`);

@@ -9,8 +9,8 @@ vi.mock('~/query/stale-release', () => ({ markReleaseStale: vi.fn() }));
 
 /** Web Locks fake: a FIFO waiter queue per lock name, and a lock held until its callback's promise settles. */
 class FakeLocks {
-  private held = new Set<string>();
-  private queues = new Map<string, Array<() => void>>();
+  private readonly held = new Set<string>();
+  private readonly queues = new Map<string, Array<() => void>>();
 
   request(name: string, optionsOrCb: unknown, maybeCb?: (lock: unknown) => unknown): Promise<unknown> {
     const opts = (typeof optionsOrCb === 'object' && optionsOrCb !== null ? optionsOrCb : {}) as { ifAvailable?: boolean; signal?: AbortSignal };
@@ -46,7 +46,7 @@ class FakeLocks {
   private grant(name: string, callback: (lock: unknown) => unknown): Promise<unknown> {
     this.held.add(name);
     const result = Promise.resolve(callback({ name }));
-    result.finally(() => {
+    void result.finally(() => {
       this.held.delete(name);
       this.queues.get(name)?.shift()?.();
     });
@@ -68,7 +68,9 @@ class FakeBroadcastChannel {
   static opened: FakeBroadcastChannel | null = null;
   onmessage: ((event: MessageEvent) => void) | null = null;
   posted: unknown[] = [];
-  constructor(public name: string) {
+  name: string;
+  constructor(name: string) {
+    this.name = name;
     FakeBroadcastChannel.opened = this;
   }
   postMessage(message: unknown): void {
@@ -120,7 +122,7 @@ describe('tab coordinator leadership', () => {
     const otherHold = new Promise<void>((resolve) => {
       releaseOther = resolve;
     });
-    fakeLocks.request(leaderLockName, () => otherHold);
+    void fakeLocks.request(leaderLockName, () => otherHold);
 
     await initTabCoordinator();
     expect(isLeader()).toBe(false);
@@ -172,7 +174,7 @@ describe('what the leader tells the other tabs', () => {
     // Another tab leads now: this tab follows without a stream and hears what was posted.
     releaseTabLeadership();
     await tick();
-    fakeLocks.request(leaderLockName, () => new Promise<void>(() => {}));
+    void fakeLocks.request(leaderLockName, () => new Promise<void>(() => {}));
     await initTabCoordinator();
     expect(isLeader()).toBe(false);
 
@@ -192,7 +194,7 @@ describe('what the leader tells the other tabs', () => {
       handled.push(message);
     });
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    fakeLocks.request(leaderLockName, () => new Promise<void>(() => {}));
+    void fakeLocks.request(leaderLockName, () => new Promise<void>(() => {}));
     await initTabCoordinator();
 
     receive(signal('bad'));
@@ -227,7 +229,7 @@ describe('what the leader tells the other tabs', () => {
     releaseTabLeadership();
     await tick();
     let releaseOther: () => void = () => {};
-    fakeLocks.request(leaderLockName, () => new Promise<void>((resolve) => (releaseOther = resolve)));
+    void fakeLocks.request(leaderLockName, () => new Promise<void>((resolve) => (releaseOther = resolve)));
     await initTabCoordinator();
     receive({ type: 'sync-health', health: down });
 

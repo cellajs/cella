@@ -44,10 +44,7 @@ export const useAlertStore = create<AlertStoreState>()(
           // Version 2 stores no down alert: a reload never shows an outage that has ended.
           version: 2,
           migrate: (persisted) => ({
-            alertsSeen:
-              isRecord(persisted) && Array.isArray(persisted.alertsSeen)
-                ? persisted.alertsSeen.filter((id): id is string => typeof id === 'string')
-                : [],
+            alertsSeen: isRecord(persisted) && Array.isArray(persisted.alertsSeen) ? persisted.alertsSeen.filter((id) => typeof id === 'string') : [],
           }),
           name: 'alerts',
           skipHydration: true,

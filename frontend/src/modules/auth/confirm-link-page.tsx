@@ -21,7 +21,7 @@ export function ConfirmLinkPage() {
       onError: (error) => {
         if (!(error instanceof ApiError)) return navigate({ to: '/auth/error', search: { error: 'network_error' }, replace: true });
         const tokenId = typeof error.tokenId === 'string' ? error.tokenId : undefined;
-        navigate({ to: '/auth/error', search: { error: error.type, severity: error.severity, tokenId }, replace: true });
+        return navigate({ to: '/auth/error', search: { error: error.type, severity: error.severity, tokenId }, replace: true });
       },
     });
 

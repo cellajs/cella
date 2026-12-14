@@ -36,7 +36,7 @@ describe('getValidProduct request scope', () => {
 
   const row = (overrides: Record<string, unknown> = {}) => ({
     id: 'att-1',
-    entityType: 'attachment',
+    entityType: 'attachment' as const,
     tenantId: tenant,
     organizationId: org,
     ...overrides,
@@ -45,9 +45,7 @@ describe('getValidProduct request scope', () => {
   beforeEach(() => {
     vi.mocked(tenantRead).mockClear();
     vi.mocked(resolveEntity).mockReset();
-    vi.mocked(checkAccess)
-      .mockReset()
-      .mockReturnValue({ allowed: true } as ReturnType<typeof checkAccess>);
+    vi.mocked(checkAccess, { partial: true }).mockReset().mockReturnValue({ allowed: true });
   });
 
   it('throws 500 before any lookup when the route set no tenant or organization scope', async () => {
@@ -59,20 +57,20 @@ describe('getValidProduct request scope', () => {
   });
 
   it('reads a foreign-organization row as 404', async () => {
-    vi.mocked(resolveEntity).mockResolvedValue(row({ organizationId: 'org-b' }) as never);
+    vi.mocked(resolveEntity, { partial: true }).mockResolvedValue(row({ organizationId: 'org-b' }));
     await expect(getValidProduct(ctx(), 'att-1', 'attachment', 'read')).rejects.toMatchObject({ status: 404, type: 'not_found' });
     expect(checkAccess).not.toHaveBeenCalled();
   });
 
   it('returns 403 when the row is in scope and readable but the engine denies the action', async () => {
-    vi.mocked(resolveEntity).mockResolvedValue(row() as never);
-    vi.mocked(checkAccess).mockImplementation((_access, action) => ({ allowed: action === 'read' }) as ReturnType<typeof checkAccess>);
+    vi.mocked(resolveEntity, { partial: true }).mockResolvedValue(row());
+    vi.mocked(checkAccess, { partial: true }).mockImplementation((_access, action) => ({ allowed: action === 'read' }));
     await expect(getValidProduct(ctx(), 'att-1', 'attachment', 'update')).rejects.toMatchObject({ status: 403, type: 'forbidden' });
   });
 
   it('reads a row the engine denies reading as 404, whatever the action', async () => {
-    vi.mocked(resolveEntity).mockResolvedValue(row() as never);
-    vi.mocked(checkAccess).mockReturnValue({ allowed: false } as ReturnType<typeof checkAccess>);
+    vi.mocked(resolveEntity, { partial: true }).mockResolvedValue(row());
+    vi.mocked(checkAccess, { partial: true }).mockReturnValue({ allowed: false });
     for (const action of ['read', 'update', 'delete'] as const) {
       await expect(getValidProduct(ctx(), 'att-1', 'attachment', action)).rejects.toMatchObject({ status: 404, type: 'not_found' });
     }
@@ -80,7 +78,7 @@ describe('getValidProduct request scope', () => {
 
   it('returns the row when it is in scope and allowed, reading through the tenant read helper', async () => {
     const entity = row();
-    vi.mocked(resolveEntity).mockResolvedValue(entity as never);
+    vi.mocked(resolveEntity, { partial: true }).mockResolvedValue(entity);
     await expect(getValidProduct(ctx(), 'att-1', 'attachment', 'read')).resolves.toEqual({ entity });
     expect(tenantRead).toHaveBeenCalledTimes(1);
   });

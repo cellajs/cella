@@ -36,7 +36,11 @@ class Board {
   canvas?: HTMLElement;
   update?: (next: Partial<BoardState>) => void;
 
-  constructor(readonly initial: BoardState) {}
+  readonly initial: BoardState;
+
+  constructor(initial: BoardState) {
+    this.initial = initial;
+  }
 
   private get panels() {
     return [...(this.canvas?.querySelectorAll<HTMLElement>('[data-panel]') ?? [])];

@@ -92,7 +92,7 @@ export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntity
 
       {isLimited ? (
         <div className="mt-4 flex justify-center">
-          <Button variant="ghost" onClick={preview?.onExpand}>
+          <Button variant="ghost" onClick={preview.onExpand}>
             {expandLabel}
           </Button>
         </div>

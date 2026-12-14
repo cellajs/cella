@@ -26,11 +26,11 @@ export type CompactionResult = 'empty' | 'retired' | 'reseeded' | MaterializeRes
 /** Callbacks through which a live session follows its compaction. */
 export interface CompactionObserver {
   /** Called with the rows the merge holds, oldest first, before any of them folds. */
-  read?(rows: readonly LogRow[]): void;
+  read?: (rows: readonly LogRow[]) => void;
   /** Rows deleted from the log: folded into the base, or discarded because no merge accepts them. */
-  removed?(ids: number[]): void;
+  removed?: (ids: number[]) => void;
   /** Called once the entity holds the window, even when the fold that follows overlaps and the result is `retry`. */
-  saved?(): void;
+  saved?: () => void;
 }
 
 /**

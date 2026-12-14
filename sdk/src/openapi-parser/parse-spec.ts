@@ -316,7 +316,7 @@ export function parseOpenApiSpec(spec: OpenApiSpec): ParsedOpenApiSpec {
     const resolvedSchema = resolveSchema(schemaValue, spec);
 
     const xTags = schemaValue['x-tags'];
-    const declaredTags = Array.isArray(xTags) ? (xTags as unknown[]).filter((t): t is string => typeof t === 'string') : [];
+    const declaredTags = Array.isArray(xTags) ? (xTags as unknown[]).filter((t) => typeof t === 'string') : [];
     const schemaTag = declaredTags.find((t) => schemaTagNameSet.has(t)) ?? defaultSchemaTag;
     schemaTagCounts.set(schemaTag, (schemaTagCounts.get(schemaTag) ?? 0) + 1);
 

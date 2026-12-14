@@ -31,7 +31,7 @@ export function AcceptInvitationStep({ tokenData, user }: { tokenData: RedeemedL
   const open = () => {
     if (!invitation) return leave();
     const { tenantId, organizationId, channelId, channelType } = invitation;
-    navigate({ to: '/n', search: { tenantId, organizationId, channelId, channelType }, replace: true });
+    return navigate({ to: '/n', search: { tenantId, organizationId, channelId, channelType }, replace: true });
   };
 
   const { mutate: accept, isPending, error } = useAcceptInvitationTokenMutation();

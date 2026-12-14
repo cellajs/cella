@@ -17,9 +17,9 @@ export type OpenApiOperation = OpenAPIV3_1.OperationObject;
 export type { OpenApiTagKind };
 
 /** Tag object plus `x-kind` and `x-parent`, which carry the OpenAPI 3.2 tag fields in a 3.1 document. */
-export type OpenApiTag = OpenAPIV3_1.TagObject & {
+export interface OpenApiTag extends OpenAPIV3_1.TagObject {
   'x-kind'?: OpenApiTagKind;
   'x-parent'?: string;
   /** On a schema-kind tag: marks the fallback bucket for a schema whose `x-tags` name no schema-kind tag. */
   'x-default'?: boolean;
-};
+}

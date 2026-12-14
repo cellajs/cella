@@ -37,8 +37,6 @@ const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-reg
 const { createEntityKeys } = await import('~/query/lists/create-query-keys');
 const { queryClient } = await import('~/query/query-client');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 registerEntityQueryKeys(createEntityKeys('attachment'));
 const db = bindLocalUserDb('user-notices');
 
@@ -144,7 +142,7 @@ describe('parking edits that can never be saved', () => {
       await act(async () => root?.unmount());
       const container = await renderActions();
       await act(async () => button(container, 'c:copy_text').click());
-      expect(JSON.parse(copyBlocksToClipboard.mock.calls[i][0] as string)[0].content[0].text).toBe(text);
+      expect((JSON.parse(copyBlocksToClipboard.mock.calls[i][0] as string) as { content: { text: string }[] }[])[0].content[0].text).toBe(text);
     }
   });
 });

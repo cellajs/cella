@@ -16,7 +16,7 @@ export type RowWrite<M> = { updated: M; changedFields: string[] } | null;
 export type RowWriter<K extends ProductEntityType, I> = (txCtx: ActorContext, row: EntityModel<K>, item: I) => Promise<RowWrite<EntityModel<K>>>;
 
 /** What became of one item of a batch update; `id` is the item's id as the request spells it. */
-export type RowOutcome<M> =
+type RowOutcome<M> =
   | { outcome: 'written'; id: string; before: M; row: M; changedFields: string[] }
   | { outcome: 'unchanged'; id: string; row: M }
   | { outcome: 'refused'; id: string };

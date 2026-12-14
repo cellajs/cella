@@ -6,8 +6,8 @@ import type { CalculatedColumn, ColumnWidths, ResizedWidth } from '../types';
 import { clampColumnWidth } from '../utils/grid-utils';
 
 /** A resize pins the column it moves to a pixel width; every other column keeps its own track. */
-export function useColumnWidths<R, SR>(
-  columns: readonly CalculatedColumn<R, SR>[],
+export function useColumnWidths<TRow>(
+  columns: readonly CalculatedColumn<TRow>[],
   templateColumns: readonly string[],
   gridRef: React.RefObject<HTMLDivElement | null>,
   columnWidths: ColumnWidths,
@@ -46,7 +46,7 @@ export function useColumnWidths<R, SR>(
     setColumnToAutoResize(null);
   });
 
-  function handleColumnResize(column: CalculatedColumn<R, SR>, nextWidth: ResizedWidth) {
+  function handleColumnResize(column: CalculatedColumn<TRow>, nextWidth: ResizedWidth) {
     if (nextWidth === 'max-content') {
       setColumnToAutoResize({ key: column.key, width: nextWidth });
       return;

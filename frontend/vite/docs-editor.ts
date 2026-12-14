@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
+import { isRecord } from 'shared/utils/as-record';
 import type { Connect, Plugin } from 'vite';
 import { parse, stringify } from 'yaml';
 import type { DocEditOps } from '../src/modules/page/utils/edit-doc-page.ts';
@@ -29,8 +30,8 @@ function isIndexFile(file: string): boolean {
 /** Merges `patch` into the source's YAML frontmatter, adding a block when missing; `undefined` values are skipped. */
 export function applyFrontmatter(source: string, patch: Record<string, unknown>): string {
   const match = FRONTMATTER_BLOCK.exec(source);
-  const current = match ? ((parse(match[1]) as Record<string, unknown> | null) ?? {}) : {};
-  const next = { ...current };
+  const current: unknown = match ? parse(match[1]) : null;
+  const next: Record<string, unknown> = isRecord(current) ? { ...current } : {};
   for (const [key, value] of Object.entries(patch)) {
     if (value !== undefined) next[key] = value;
   }

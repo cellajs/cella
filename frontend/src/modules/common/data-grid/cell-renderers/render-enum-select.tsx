@@ -11,13 +11,13 @@ import type { RenderEditCellProps } from '../types';
 /** No outside-click commit: a click in the portaled popover would commit the edit twice. */
 export const enumSelectEditorOptions = { editorType: 'select', commitOnOutsideClick: false, displayCellContent: true } as const;
 
-type Props<TRow, TValue extends string> = Pick<RenderEditCellProps<TRow>, 'column' | 'onRowChange' | 'onClose'> & {
+interface Props<TRow, TValue extends string> extends Pick<RenderEditCellProps<TRow>, 'column' | 'onRowChange' | 'onClose'> {
   row: TRow;
   options: readonly TValue[];
   renderOption: (value: TValue) => ReactNode;
   currentValue: TValue;
   setValue: (row: TRow, value: TValue) => TRow;
-};
+}
 
 /** Pair the column with `enumSelectEditorOptions`. */
 export function RenderEnumSelect<TRow extends { id: string; name?: string | null }, TValue extends string>({

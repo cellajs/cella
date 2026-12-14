@@ -12,10 +12,8 @@ import { listedProductsWhere } from '#/permissions/readable-rows';
 import type { PageWindow } from '#/utils/list-page';
 import { projectTombstones, seqRangeOf } from '#/utils/seq-range';
 
-type GetBundlesInput = z.infer<typeof bundleListQuerySchema>;
-
 /** A page of the bundles the caller may read in the organization. */
-export async function getBundlesOp(ctx: OrgContext, input: GetBundlesInput, { offset, limit }: PageWindow) {
+export async function getBundlesOp(ctx: OrgContext, input: z.infer<typeof bundleListQuerySchema>, { offset, limit }: PageWindow) {
   const { q, orderBy } = input;
   const range = seqRangeOf(input);
 

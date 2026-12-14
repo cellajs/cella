@@ -1,6 +1,7 @@
 // review:unreviewed
 
-import { appConfig, type FederationKey } from 'shared';
+import { appConfig } from 'shared';
+import { objectKeys } from 'shared/utils/object-keys';
 
 /** The keys of `appConfig.federations` in config order, read at load (after the test setup adds its own). */
-export const federationKeys = Object.keys(appConfig.federations) as FederationKey[];
+export const federationKeys = objectKeys(appConfig.federations);

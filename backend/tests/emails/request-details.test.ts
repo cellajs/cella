@@ -11,7 +11,10 @@ import { magicLinkEmail } from '../../emails/templates/magic-link';
 import { memberInviteEmail } from '../../emails/templates/member-invite';
 import { overrideConfig } from '../fixtures';
 
-type SentBody = { htmlContent: string; headers?: Record<string, string> };
+interface SentBody {
+  htmlContent: string;
+  headers?: Record<string, string>;
+}
 
 const requestId = 'f1c2d3e4-0000-4000-8000-000000000001';
 const firefoxOnMac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14.5; rv:131.0) Gecko/20100101 Firefox/131.0';
@@ -33,7 +36,7 @@ const captureSends = () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_url: string, init?: RequestInit) => {
-      bodies.push(JSON.parse(String(init?.body)));
+      bodies.push(JSON.parse(String(init?.body)) as SentBody);
       return new Response(null, { status: 201 });
     }),
   );

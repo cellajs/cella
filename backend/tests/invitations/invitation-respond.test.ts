@@ -137,7 +137,7 @@ describe('Invitation response', async () => {
     const { status, body } = await rawJsonRequest(path, await createTestSession(invitedUser), { method: 'POST' });
 
     expect(status).toBe(200);
-    expect(Object.keys(body).sort()).toEqual(channelBaseSchema.keyof().options.toSorted());
+    expect(Object.keys(body as object).sort()).toEqual(channelBaseSchema.keyof().options.toSorted());
   });
 
   it("retires a declined invitation's emailed link", async () => {

@@ -2,7 +2,7 @@
 
 import { randomInt } from 'node:crypto';
 import { eq, getTableName, sql } from 'drizzle-orm';
-import { type ShareAttachmentResponse, shareAttachment } from 'sdk';
+import { shareAttachment } from 'sdk';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
@@ -13,7 +13,7 @@ import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders } from '../fixtures';
 import { adminDb } from '../helpers';
 import { insertAttachmentIn, seedAttachmentHome } from '../hierarchy-helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './helpers';
 
@@ -55,7 +55,7 @@ describe('Share links', async () => {
     code = (await adminDb.select({ shareCode: attachmentsTable.shareCode }).from(attachmentsTable).where(eq(attachmentsTable.id, sharedId)))[0]
       ?.shareCode as string;
     label = `a${await numberOf(sharedId)}`;
-    expect((shared.data as ShareAttachmentResponse).link.endsWith(`/${code}/${label}`)).toBe(true);
+    expect(dataOf(shared).link.endsWith(`/${code}/${label}`)).toBe(true);
 
     const share = (shareEndsAt: string | null = null) => ({ shareCode: newCode(), shared: true, shareEndsAt });
     const ended = share(new Date(Date.now() - 60_000).toISOString());

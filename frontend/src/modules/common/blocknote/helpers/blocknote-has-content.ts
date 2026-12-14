@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { getParsedContent } from '~/modules/common/blocknote/helpers/blocknote-helpers';
 import { type CustomBlock, isMediaBlock } from '~/modules/common/blocknote/types';
 
 /** True for a block that holds text, a file, a link or table text, itself or at any depth below it. */
@@ -16,8 +17,9 @@ const blockHasContent = (block: CustomBlock): boolean => {
 };
 
 export const blocknoteHasContent = (strBlocks: string): boolean => {
+  // A node that is no block throws in the walk: it holds no content.
   try {
-    return (JSON.parse(strBlocks) as CustomBlock[]).some(blockHasContent);
+    return getParsedContent(strBlocks)?.some(blockHasContent) ?? false;
   } catch {
     return false;
   }

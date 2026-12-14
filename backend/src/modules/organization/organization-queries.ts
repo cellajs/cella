@@ -1,6 +1,5 @@
 // review:unreviewed
 
-import type { z } from '@hono/zod-openapi';
 import { and, eq, inArray, ne, notExists, notInArray } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { hierarchy } from 'shared';
@@ -15,6 +14,7 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { type InsertOrganizationModel, organizationsTable } from '#/modules/organization/organization-db';
 import type { organizationListQuerySchema } from '#/modules/organization/organization-schema';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
+import type { OrderBy } from '#/schemas/common-schemas';
 import { getIsoDate } from '#/utils/iso-date';
 import type { PageWindow } from '#/utils/list-page';
 import { getOrderColumns } from '#/utils/order-column';
@@ -110,7 +110,7 @@ export const publishOrganization = (ctx: TenantDbContext, { id, actorId }: { id:
   return updateOrganization(ctx, { id, values: { publishedAt: at, ...updateStamps(actorId, at) } });
 };
 
-type ListedOrganizationsOpts = ChannelListFilters & Pick<z.infer<typeof organizationListQuerySchema>['orderBy'], 'sort' | 'order'>;
+type ListedOrganizationsOpts = ChannelListFilters & OrderBy<typeof organizationListQuerySchema>;
 
 /** A page of the live organizations the caller reads among `filters`, in the list's order, and their total. */
 export const findListedOrganizations = async (ctx: UserContext, { sort, order, ...filters }: ListedOrganizationsOpts, page: PageWindow) => {

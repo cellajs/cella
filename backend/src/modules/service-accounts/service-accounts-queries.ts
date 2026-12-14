@@ -22,7 +22,9 @@ interface InTenantOpts {
 }
 
 /** A service account with the last-seen time its `actors` row holds. */
-export type ServiceAccountWithLastSeen = ServiceAccountModel & { lastSeenAt: string | null };
+export interface ServiceAccountWithLastSeen extends ServiceAccountModel {
+  lastSeenAt: string | null;
+}
 
 /** `lastSeenAt` comes from the `actors` row, outside CDC. */
 const serviceAccountSelect = { ...getColumns(serviceAccountsTable), lastSeenAt: actorsTable.lastSeenAt };

@@ -17,13 +17,11 @@ const addressEmailLimits = { points: 1, duration: 60 * 60 * 24 };
 const addressEmails = getRateLimiterInstance({ keyPrefix: 'requestFormEmail', ...addressEmailLimits });
 const mayEmail = async (email: string) => (await reserveAttempt(addressEmails, keyPartOf('email', email), addressEmailLimits)).allowed;
 
-type CreateRequestInput = z.infer<typeof requestCreateBodySchema>;
-
 /**
  * Stores a waitlist, info or contact request and confirms it by email; a waitlist request from an account's address
  * is not stored. The form never tells whether an address has an account or is listed already.
  */
-export async function createRequestOp(ctx: DbContext, input: CreateRequestInput) {
+export async function createRequestOp(ctx: DbContext, input: z.infer<typeof requestCreateBodySchema>) {
   // The body schema trims and lowercases the address.
   const { email: normalizedEmail, kind, message } = input;
   const lng = appConfig.defaultLanguageCode;

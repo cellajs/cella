@@ -3,7 +3,7 @@
 import { TTLCache as BaseTTLCache } from '@isaacs/ttlcache';
 import { coalesce } from '#/utils/request-coalescing';
 
-interface TTLCacheOptions {
+interface TTLCacheOpts {
   /** Maximum number of entries */
   maxSize: number;
   defaultTtl: number;
@@ -14,13 +14,13 @@ let cacheCount = 0;
 
 /** TTL cache with prefix invalidation: a timer expires entries and eviction takes the soonest-expiring entry. */
 export class TTLCache<T> {
-  private cache: BaseTTLCache<string, T>;
+  private readonly cache: BaseTTLCache<string, T>;
   private readonly defaultTtl: number;
   private readonly flightScope = `ttl-cache:${cacheCount++}`;
   /** Counts invalidations: a read that started under an earlier count stores nothing. */
   private generation = 0;
 
-  constructor(options: TTLCacheOptions) {
+  constructor(options: TTLCacheOpts) {
     this.defaultTtl = options.defaultTtl;
     this.cache = new BaseTTLCache<string, T>({ max: options.maxSize, ttl: options.defaultTtl });
   }

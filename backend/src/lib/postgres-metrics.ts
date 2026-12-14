@@ -3,7 +3,7 @@
 import { context, ValueType } from '@opentelemetry/api';
 import { suppressTracing } from '@opentelemetry/core';
 import type { Pool, PoolClient } from 'pg';
-import { isPool } from '#/db/create-connection';
+import { isPool } from 'shared/telemetry/pool-metrics';
 import { baseDb } from '#/db/db';
 import { baseLog } from '#/lib/pino';
 import { otel } from '#/lib/tracing';
@@ -121,7 +121,7 @@ async function readStatistics(pool: Pool, connectMs: number, statementMs: number
 
 /** Reports the database's statistics at every metric collection; a read that runs out of time reports nothing. */
 export function registerPostgresMetrics(): void {
-  const pool: unknown = baseDb.$client;
+  const pool = baseDb.$client;
   if (!isPool(pool)) return;
   // The connection wait and the statement fit in the callback's time, with room for the round trips around them.
   const connectMs = Math.min(2000, Math.floor(otel.callbackTimeoutMs * 0.3));

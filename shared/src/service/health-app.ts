@@ -4,7 +4,10 @@ import { Hono } from 'hono';
 import { secureHeaders } from 'hono/secure-headers';
 import { releaseHeader } from '../release-header.ts';
 
-export type FullHealth = { httpStatus: 200 | 503; body: unknown };
+export interface FullHealth {
+  httpStatus: 200 | 503;
+  body: unknown;
+}
 
 interface HealthAppOptions {
   /** Release identifier, sent as `X-App-Version`. */

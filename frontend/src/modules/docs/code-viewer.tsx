@@ -45,7 +45,7 @@ export function CodeViewer({ code }: CodeViewerProps) {
       }
     };
 
-    highlight();
+    void highlight();
     return () => {
       cancelled = true;
     };

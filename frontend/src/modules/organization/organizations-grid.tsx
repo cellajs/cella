@@ -4,11 +4,9 @@ import { useSearchParams } from '~/hooks/use-search-params';
 import { useInfiniteRows } from '~/modules/common/data-table/use-infinite-rows';
 import { SearchScope } from '~/modules/common/match-highlight/match-scope';
 import { BaseEntityGrid, ChannelTile, ChannelTileMembership, EntityGridBar, gridSortDefaults, gridSortOptions } from '~/modules/entities/entity-grid';
-import { organizationsListQueryOptions } from '~/modules/organization/query';
+import { type OrganizationsListParams, organizationsListQueryOptions } from '~/modules/organization/query';
 import { organizationsSearchSchema } from '~/modules/organization/search-params-schemas';
 import { useUserStore } from '~/modules/user/user-store';
-
-type OrgSearch = Parameters<typeof organizationsListQueryOptions>[0];
 
 const sortOptions = [gridSortOptions.name, gridSortOptions.createdAt] as const;
 
@@ -22,7 +20,7 @@ export function OrganizationsGrid({ memberUserId }: { memberUserId: string }) {
     defaults: gridSortDefaults(sortOptions),
   });
 
-  const search: OrgSearch = { ...baseSearch, memberUserId };
+  const search: OrganizationsListParams = { ...baseSearch, memberUserId };
 
   const queryOptions = organizationsListQueryOptions({ ...search, include: 'counts,members' });
 

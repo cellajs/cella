@@ -7,7 +7,11 @@ import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import type { RowBase } from '~/query/lists/types';
 
-type DescribedEntity = { id: string; organizationId: string; description: string | null };
+interface DescribedEntity {
+  id: string;
+  organizationId: string;
+  description: string | null;
+}
 
 /** The update mutation's `mutate`: the editor awaits no save, and a failed save reports itself. */
 type DescriptionMutation = (ops: { description: string }) => unknown;

@@ -5,7 +5,9 @@ import { schemaTags } from '#/core/openapi-helpers';
 import { evolutionContract } from '#/core/schema-evolution/evolution-contract';
 import { batchUpdateBodySchema } from '#/core/schema-evolution/update-schema';
 import { createInsertSchema, createSelectSchema, describeFields } from '#/db/utils/drizzle-schema';
-import { attachmentsTable } from '#/modules/attachment/attachment-db';
+import type { UnservedColumnsOf } from '#/db/utils/served-columns';
+import type { WithActorRefs } from '#/modules/actors/actor-refs';
+import { type AttachmentModel, attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockAttachmentResponse } from '#/modules/attachment/attachment-mocks';
 import { productViewCountSchema } from '#/modules/entities/entities-schema';
 import { shareCodeBodySchema, sharedQuerySchema } from '#/modules/entities/share-schema';
@@ -59,6 +61,9 @@ export const attachmentSchema = z
     example: mockAttachmentResponse(),
     'x-tags': schemaTags('data', 'attachments', 'cella'),
   });
+
+/** An attachment as a write or a single read answers it: its served columns, its writers as references. */
+export type AttachmentResponse = WithActorRefs<Omit<AttachmentModel, UnservedColumnsOf<typeof attachmentsTable>>>;
 
 const attachmentCreateBodySchema = attachmentInsertSchema
   .pick({

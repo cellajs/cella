@@ -2,8 +2,8 @@
 
 import type { DefinePlugin } from '@hey-api/openapi-ts';
 
-export type Config = {
+interface Config {
   name: 'tsdoc';
-};
+}
 
 export type TsdocPlugin = DefinePlugin<Config>;

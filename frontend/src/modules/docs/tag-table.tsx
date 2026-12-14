@@ -31,7 +31,7 @@ export function TagHashLink({ reference, tagName, hash, tabIndex, title, dir, ch
         if (isModifiedClick(event)) return;
         event.preventDefault();
         scrollToSectionById(hash);
-        navigate({ to: '.', search, hash, replace: true, resetScroll: false });
+        void navigate({ to: '.', search, hash, replace: true, resetScroll: false });
       }}
       resetScroll={false}
       draggable={false}

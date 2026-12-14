@@ -5,5 +5,5 @@
     "lib": ["es2024", "DOM"],
     "types": ["node"]
   },
-  "include": ["gen/**/*", "src/**/*", "openapi-ts.config.ts"]
+  "include": ["gen/**/*", "src/**/*", "openapi-ts.config.ts", "vitest.config.ts", "../shared/src/boundary.d.ts", "../shared/src/boundary.dom.d.ts"]
 }

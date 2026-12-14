@@ -22,7 +22,10 @@ export interface InvitedAddress {
   rawToken?: string;
 }
 
-type Sender = { name: string; email?: string };
+interface Sender {
+  name: string;
+  email?: string;
+}
 
 interface SenderOpts {
   /** The inviter, named in the email; replies reach their address. Without one the email names the system. */

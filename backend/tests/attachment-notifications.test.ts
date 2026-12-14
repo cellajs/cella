@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
-import { type ListNotificationsResponse, listNotifications, updateAttachment } from 'sdk';
+import { listNotifications, updateAttachment } from 'sdk';
 import { appConfig } from 'shared';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
@@ -11,6 +11,7 @@ import type { ActivityRow, ProductActivityEvent } from '#/lib/activity-bus';
 import { mailer } from '#/lib/mailer';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { sendSignal } from '#/modules/entities/stream/send-signal';
+import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
 import { commentEmail } from '#/modules/notification/emails/comment-email';
 import { mentionEmail } from '#/modules/notification/emails/mention-email';
 import { notificationPreferencesTable, notificationsTable } from '#/modules/notification/notification-db';
@@ -24,7 +25,7 @@ import { adminRole, defaultHeaders, overrideConfig } from './fixtures';
 import { createTestUser, emailsTo, failNextEmailSend, sentEmails } from './helpers';
 import { cleanupEntityHierarchy, insertAttachmentIn, seedAttachmentHome } from './hierarchy-helpers';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './security/helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 import { setTestConfig } from './test-utils';
 
 // Seeding and inspection run as admin: the runtime role sees attachments only inside a tenant transaction.
@@ -119,8 +120,7 @@ describe('Attachment mentions (template notification source)', async () => {
   });
 
   const productEvent = (rows: ActivityRow[], action: 'create' | 'update' = 'update'): ProductActivityEvent =>
-    // Test mock: the CDC worker fills the remaining columns; the fan-out reads only these.
-    ({
+    mockProductEvent({
       type: action === 'create' ? 'attachment.created' : 'attachment.updated',
       action,
       entityType: 'attachment',
@@ -132,7 +132,7 @@ describe('Attachment mentions (template notification source)', async () => {
       rowData: null,
       trace: null,
       rows,
-    }) as unknown as ProductActivityEvent;
+    });
 
   const updatedEvent = (
     writer: string,
@@ -294,8 +294,7 @@ describe('Attachment mentions (template notification source)', async () => {
   it('lists the inbox row with the actor, channel and subject the card sentence needs', async () => {
     const result = await call(listNotifications, { query: { maxPageSize: 10 }, headers: { ...defaultHeaders, Cookie: member.sessionCookie } });
     expect(result.response.status).toBe(200);
-    // The test client types the body loosely; the SDK response type names the fields under test.
-    const items = (result.data as ListNotificationsResponse | undefined)?.results ?? [];
+    const items = dataOf(result).results;
     const row = items.find((item) => item.subjectId === attachmentId);
     expect(row).toMatchObject({ kind: 'mention', subjectId: attachmentId, productType: 'attachment' });
     expect(row?.actor?.id).toBe(tenant.user.id);
@@ -325,7 +324,7 @@ describe('Attachment mentions (template notification source)', async () => {
     const [newest] = await db.insert(notificationsTable).values(rowAt(new Date())).returning({ id: notificationsTable.id });
 
     const result = await call(listNotifications, { query: { maxPageSize: 30 }, headers: { ...defaultHeaders, Cookie: reader.sessionCookie } });
-    const items = (result.data as ListNotificationsResponse | undefined)?.results ?? [];
+    const items = dataOf(result).results;
     expect(items).toHaveLength(30);
     expect(items[0]?.id).toBe(newest.id);
   });

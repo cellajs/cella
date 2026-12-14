@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { parseJson } from 'shared/utils/parse-json';
 import { codeBlockLanguage, supportedLanguage } from '~/modules/common/blocknote/helpers/code-language';
 import { tableLayout } from '~/modules/common/blocknote/helpers/table-layout';
 import { isLayoutTable } from '~/modules/common/blocknote/helpers/table-repair';
@@ -45,14 +46,6 @@ export const fileBaseName = (name: string | undefined) => {
 };
 
 export const unixLines = (text: string) => text.replace(/\r\n?/g, '\n');
-
-const parseJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-};
 
 // Strips comments and trailing commas outside strings; undefined when there are none or a string stays open.
 const withoutComments = (text: string) => {

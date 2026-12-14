@@ -6,7 +6,7 @@ import { resolveWrapTextLines } from './wrap-text-utils';
 
 export { cn } from '~/utils/cn';
 
-export function getCellStyle<R, SR>(column: CalculatedColumn<R, SR>): React.CSSProperties {
+export function getCellStyle<TRow>(column: CalculatedColumn<TRow>): React.CSSProperties {
   const wrapLines = resolveWrapTextLines(column.wrapText);
   return {
     gridColumnStart: column.idx + 1,
@@ -21,7 +21,7 @@ export const bodyCellFocusRing = 'focus-ring:focus-within:outline-2 focus-ring:f
 export const headerCellFocusRing =
   'focus-ring:focus-visible:outline-2 focus-ring:focus-visible:outline-solid focus-ring:has-focus-visible:outline-2 focus-ring:has-focus-visible:outline-solid';
 
-export function getCellClassname<R, SR>(column: CalculatedColumn<R, SR>, ...extraClasses: Parameters<typeof cn>): string {
+export function getCellClassname<TRow>(column: CalculatedColumn<TRow>, ...extraClasses: Parameters<typeof cn>): string {
   const wrapLines = resolveWrapTextLines(column.wrapText);
   // A host clamps only its main-content wrapper: `display: -webkit-box` on a slot wrapper breaks its flex layout.
   const hasMergedSlots = column.mergedSlots != null;

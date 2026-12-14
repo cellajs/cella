@@ -14,7 +14,8 @@ import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
 export interface PricingPlan {
-  id: string;
+  /** Numbers the plan's translation keys. */
+  id: number;
   action: 'sign_in' | 'contact_us' | 'waitlist_request';
   featureCount: number;
   className?: string;
@@ -33,27 +34,26 @@ export function Pricing() {
         isFlexLayout ? 'flex flex-col justify-center md:flex-row *:md:w-1/2 *:lg:w-1/3' : 'grid grid-cols-1 md:grid-cols-3',
       )}
     >
-      {pricingPlans.map((plan, planIndex) => (
-        <PricingPlanCard key={plan.id} plan={plan} planIndex={planIndex} />
+      {pricingPlans.map((plan) => (
+        <PricingPlanCard key={plan.id} plan={plan} />
       ))}
     </div>
   );
 }
 
 interface PricingPlanCardProps {
-  plan: PricingPlan;
-  /** Position in `pricingPlans`, which numbers the plan's translation keys. */
-  planIndex: number;
+  /** One of `pricingPlans`: its literal id types the translation keys. */
+  plan: PricingPlan & (typeof pricingPlans)[number];
 }
 
-function PricingPlanCard({ plan: { id, className, featureCount, popular, discount, action }, planIndex }: PricingPlanCardProps) {
+function PricingPlanCard({ plan: { id, className, featureCount, popular, discount, action } }: PricingPlanCardProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  const title = `about:pricing.title_${planIndex + 1}` as TKey;
-  const text = `about:pricing.text_${planIndex + 1}` as TKey;
-  const price = `about:pricing.plan_${planIndex + 1}.title` as TKey;
+  const title = `about:pricing.title_${id}` as const;
+  const text = `about:pricing.text_${id}` as const;
+  const price = `about:pricing.plan_${id}.title` as const;
 
   const actionHandlers: Record<PricingPlan['action'], () => void> = {
     contact_us: () => contactFormHandler(buttonRef),
@@ -97,7 +97,7 @@ function PricingPlanCard({ plan: { id, className, featureCount, popular, discoun
             // biome-ignore lint/suspicious/noArrayIndexKey: list is static and will not be reordered
             <li key={`${id}-${featureIndex}`} className="flex items-center text-sm">
               <CheckIcon className="text-success mr-2 size-6 p-1" />
-              {t(`about:pricing.plan_${planIndex + 1}.${featureIndex + 1}` as TKey)}
+              {t(`about:pricing.plan_${id}.${featureIndex + 1}` as TKey)}
             </li>
           ))}
         </ul>

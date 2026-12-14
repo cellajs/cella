@@ -10,7 +10,7 @@ import '#/modules.app'; // composition root: the declarations under test
 const preview = (cron: string) => new PgBoss('postgres://localhost/unused').previewSchedule(cron, { count: 2 });
 
 const job = (name: string, cron = '0 * * * *'): BackendJob => ({ name, cron, run: async () => {} });
-const queue = (name: string, options: Partial<BackendQueue> = {}): BackendQueue => ({ name, ...options });
+const queue = (name: string, options: Pick<BackendQueue, 'deadLetter'> = {}): BackendQueue => ({ name, ...options });
 
 describe('job declarations', () => {
   it('registers the template sweeps as cron jobs on singleton queues', () => {

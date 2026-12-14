@@ -2,19 +2,16 @@
 
 import { z } from '@hono/zod-openapi';
 import { eq, inArray } from 'drizzle-orm';
-import { type BatchCreateAttachmentsResponse, batchCreateAttachments } from 'sdk';
+import { batchCreateAttachments } from 'sdk';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ActorContext } from '#/core/context';
 import { evolutionContract } from '#/core/schema-evolution/evolution-contract';
 import { arrayDeltaSchema } from '#/core/stx/array-delta';
-import { baseDb } from '#/db/db';
 import { tenantRead } from '#/db/tenant-transaction';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { filterExistingProductIds } from '#/modules/entities/embedding-queries';
-import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { adminDb, createTestOrganization } from '../helpers';
 import {
@@ -25,9 +22,9 @@ import {
   joinAttachmentHome,
   seedAttachmentHome,
 } from '../hierarchy-helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, createOrgUser } from './helpers';
+import { clearSecurityTestData, createOrgUser, orgContextOf } from './helpers';
 
 // The template declares no embedding: here an attachment names others by one reference (`groupId`) and an id array.
 vi.mock('shared', async (importOriginal) => {
@@ -56,18 +53,7 @@ describe('Embedded ids and create homes', async () => {
 
   const headers = (user: { sessionCookie: string }) => ({ ...defaultHeaders, Cookie: user.sessionCookie });
 
-  // A stand-in for the guards' context: the member's memberships, scope and connection.
-  const memberContext = async () => {
-    const bindings = await baseDb.select().from(membershipsTable).where(eq(membershipsTable.userId, member.id));
-    return {
-      var: {
-        actor: { kind: 'user', id: member.id, bindings, scopes: null },
-        db: baseDb,
-        tenantId: organization.tenantId,
-        organizationId: organization.id,
-      },
-    } as unknown as ActorContext;
-  };
+  const memberContext = () => orgContextOf(organization, member.id);
 
   beforeAll(async () => {
     organization = await createTestOrganization();
@@ -112,14 +98,14 @@ describe('Embedded ids and create homes', async () => {
   });
 
   it('must not store or answer an embedded id of a create that the writer cannot read', async () => {
-    const { data, response } = await call(batchCreateAttachments, {
+    const answer = await call(batchCreateAttachments, {
       path: { tenantId: organization.tenantId, organizationId: organization.id },
       body: [attachmentBody(created[0], plan, { groupId: hidden }), attachmentBody(created[1], plan, { groupId: readable })],
       headers: headers(member),
     });
-    expect(response.status).toBe(201);
+    expect(answer.response.status).toBe(201);
 
-    const answered = (data as BatchCreateAttachmentsResponse).results;
+    const answered = dataOf(answer).results;
     expect(answered.map(({ id, groupId }) => ({ id, groupId }))).toEqual(
       expect.arrayContaining([
         { id: created[0], groupId: null },
@@ -166,7 +152,7 @@ describe('Embedded ids and create homes', async () => {
         headers: headers(member),
       });
       // The members a request echoes or stamps: its id, its path and its time.
-      const { instance: _instance, path: _path, timestamp: _timestamp, ...body } = error as Record<string, unknown>;
+      const { instance: _instance, path: _path, timestamp: _timestamp, ...body } = error!;
       return { status: response.status, body };
     };
 

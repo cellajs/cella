@@ -3,7 +3,7 @@
 import { listOrganizations } from 'sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { defaultHeaders } from '../fixtures';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './helpers';
 
@@ -29,9 +29,9 @@ describe('Defense-in-depth data isolation', async () => {
       [tenantA, tenantB],
       [tenantB, tenantA],
     ]) {
-      const { data, response } = await call(listOrganizations, { headers: { ...defaultHeaders, Cookie: own.sessionCookie } });
-      expect(response.status).toBe(200);
-      const orgIds = (data as { results: { id: string }[] }).results.map((o) => o.id);
+      const listed = await call(listOrganizations, { headers: { ...defaultHeaders, Cookie: own.sessionCookie } });
+      expect(listed.response.status).toBe(200);
+      const orgIds = dataOf(listed).results.map((o) => o.id);
       expect(orgIds).toContain(own.organization.id);
       expect(orgIds).not.toContain(other.organization.id);
     }

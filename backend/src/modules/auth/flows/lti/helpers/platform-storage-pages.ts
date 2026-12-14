@@ -10,8 +10,7 @@ import { anyFrameAncestor, protocolPage, refusalPage } from '#/lib/protocol-page
 const ltiFinishUrl = () => `${appConfig.apiAuthUrl}/lti/finish`;
 
 /** A put or get of the launch value: `sessionStorage` first, then platform storage (LTI postMessage Storage 0.1). */
-export interface StorageExchange {
-  subject: 'lti.put_data' | 'lti.get_data';
+export type StorageExchange = {
   /** `_parent`, or the name of a frame of the parent; absent when the platform named none. */
   target?: string;
   /** The authorization endpoint's origin: the only origin the message goes to and takes an answer from. */
@@ -19,13 +18,19 @@ export interface StorageExchange {
   /** The platform's page origin, when the connection recorded it; Canvas frames the LTI tool from that origin. */
   pageOrigin?: string;
   key: string;
-  /** The value to put; absent for a get. */
-  value?: string;
-  /** For a put: where the browser goes once the platform stored the value. */
-  next?: string;
-  /** For a get: the fields the page posts to `ltiFinishUrl`, beside the read value in `storage_value`. */
-  fields?: Record<string, string>;
-}
+} & (
+  | {
+      subject: 'lti.put_data';
+      value: string;
+      /** Where the browser goes once the platform stored the value. */
+      next: string;
+    }
+  | {
+      subject: 'lti.get_data';
+      /** The fields the page posts to `ltiFinishUrl`, beside the read value in `storage_value`. */
+      fields: Record<string, string>;
+    }
+);
 
 /** Outside a frame the script only shows the unframed text. */
 const storageScript = `const output = document.getElementById('status');
@@ -89,12 +94,13 @@ export const storagePage = (ctx: RequestContext, exchange: StorageExchange) => {
     refusal: i18n.t('backend:lti.state_not_kept'),
     unframed: i18n.t('backend:lti.not_framed'),
   });
-  const form = exchange.fields
-    ? html`<form method="post" action="${ltiFinishUrl()}">
+  const form =
+    exchange.subject === 'lti.get_data'
+      ? html`<form method="post" action="${ltiFinishUrl()}">
       ${Object.entries(exchange.fields).map(([name, value]) => html`<input type="hidden" name="${name}" value="${value}" />`)}
       <input type="hidden" name="storage_value" value="" />
     </form>`
-    : '';
+      : '';
   const body = html`<p id="status" data-exchange="${data}"></p>
     ${form}`;
   const frameAncestors = exchange.pageOrigin ? `${exchange.origin} ${exchange.pageOrigin}` : exchange.origin;

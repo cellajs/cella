@@ -13,17 +13,17 @@ import {
   stopPropagation,
 } from './utils/grid-utils';
 
-interface HeaderCellProps<R, SR> {
+interface HeaderCellProps<TRow> {
   sortColumns?: Maybe<readonly SortColumn[]>;
   onSortColumnsChange?: Maybe<(sortColumns: SortColumn[]) => void>;
   selectCell: (idx: number) => void;
-  onColumnResize: (column: CalculatedColumn<R, SR>, width: ResizedWidth) => void;
+  onColumnResize: (column: CalculatedColumn<TRow>, width: ResizedWidth) => void;
   shouldFocusGrid: boolean;
-  column: CalculatedColumn<R, SR>;
+  column: CalculatedColumn<TRow>;
   isCellSelected: boolean;
 }
 
-export function HeaderCell<R, SR>({
+export function HeaderCell<TRow>({
   column,
   isCellSelected,
   onColumnResize,
@@ -31,7 +31,7 @@ export function HeaderCell<R, SR>({
   onSortColumnsChange,
   selectCell,
   shouldFocusGrid,
-}: HeaderCellProps<R, SR>) {
+}: HeaderCellProps<TRow>) {
   // set the tabIndex to 0 when there is no selected cell so grid can receive focus
   const { tabIndex, childTabIndex, onFocus } = useRovingTabIndex(shouldFocusGrid || isCellSelected);
   const sortIndex = sortColumns ? sortColumns.findIndex((sort) => sort.columnKey === column.key) : -1;
@@ -121,9 +121,9 @@ export function HeaderCell<R, SR>({
   );
 }
 
-type ResizeHandleProps<R, SR> = Pick<HeaderCellProps<R, SR>, 'column' | 'onColumnResize'>;
+type ResizeHandleProps<TRow> = Pick<HeaderCellProps<TRow>, 'column' | 'onColumnResize'>;
 
-function ResizeHandle<R, SR>({ column, onColumnResize }: ResizeHandleProps<R, SR>) {
+function ResizeHandle<TRow>({ column, onColumnResize }: ResizeHandleProps<TRow>) {
   const resizingOffsetRef = useRef<number>(undefined);
   const initialLeftRef = useRef<number>(undefined);
 

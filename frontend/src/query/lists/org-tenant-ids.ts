@@ -30,7 +30,10 @@ function getRouteTenantId(): string | null {
   return null;
 }
 
-type OrgTenantIdSource = { organizationId?: string | null; tenantId?: string | null };
+interface OrgTenantIdSource {
+  organizationId?: string | null;
+  tenantId?: string | null;
+}
 
 export function resolveQueryOrgTenantIds(cached: OrgTenantIdSource | undefined, resource: string): { organizationId: string; tenantId: string } {
   const organizationId = cached?.organizationId ?? getRouteOrganizationId();

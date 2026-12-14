@@ -24,13 +24,17 @@ import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { adminDb, createTestOrganization, expectRefusal } from '../helpers';
 import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createInvitation } from '../invitations/helpers';
-import { createAppClient, type TestResult } from '../test-client';
+import { createAppClient, dataOf, type TestResult } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-type User = { id: string; email: string; sessionCookie: string };
+interface User {
+  id: string;
+  email: string;
+  sessionCookie: string;
+}
 
 interface Fixture {
   org: { id: string; tenantId: string; name: string };
@@ -170,13 +174,13 @@ describe('Member escalation over HTTP', async () => {
     const own = await fixture('escalation-control');
 
     const mine = await own.attachmentOf(own.member);
-    const { data, response } = await call(batchDeleteAttachments, {
+    const deleted = await call(batchDeleteAttachments, {
       path: { tenantId: own.org.tenantId, organizationId: own.org.id },
       body: { ids: [mine], stx: { mutationId: generateId(), sourceId: 'permission-enforcement' } },
       headers: headers(own.member),
     });
-    expect(response.status).toBe(200);
-    expect((data as { refusedIds: string[] }).refusedIds).toEqual([]);
+    expect(deleted.response.status).toBe(200);
+    expect(dataOf(deleted).refusedIds).toEqual([]);
     expect((await attachmentRow(mine)).deletedAt).not.toBeNull();
 
     // The last row deletes the organization, which marks its tenant deleted.

@@ -30,7 +30,13 @@ const fetchFile = async (url: string) => {
   return text === undefined ? new Response(null, { status: 404 }) : new Response(strToU8(text), { headers: { 'content-type': 'image/png' } });
 };
 
-type FileSpec = { name: string; url: string; type?: 'file' | 'image'; mimeType?: string; size?: number | null };
+interface FileSpec {
+  name: string;
+  url: string;
+  type?: 'file' | 'image';
+  mimeType?: string;
+  size?: number | null;
+}
 
 let counter = 0;
 const fileBlocks = (files: FileSpec[]): CustomBlock[] =>
@@ -43,7 +49,7 @@ const fileBlocks = (files: FileSpec[]): CustomBlock[] =>
         children: [],
       })),
     ),
-  );
+  ) as CustomBlock[];
 
 const serve = (name: string, text: string, spec: Partial<FileSpec> = {}): FileSpec => {
   const url = `https://cdn.test/${encodeURIComponent(name)}-${++counter}`;

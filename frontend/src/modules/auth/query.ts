@@ -19,11 +19,11 @@ import { type MagicLinkMode, useAuthStore } from '~/modules/auth/auth-store';
 import { invitationResumePath } from '~/modules/auth/post-auth-redirect';
 import { withStepUp } from '~/modules/auth/step-up';
 
-type TokenKind = GetRedeemedLinkData['path']['kind'];
+type RedeemableTokenKind = GetRedeemedLinkData['path']['kind'];
 
 const authKeys = {
   health: ['auth', 'health'] as const,
-  token: (kind: TokenKind, tokenId?: string) => ['auth', 'token', kind, tokenId] as const,
+  token: (kind: RedeemableTokenKind, tokenId?: string) => ['auth', 'token', kind, tokenId] as const,
   heldMagicLink: ['auth', 'magic', 'held'] as const,
   mfaChallenge: ['auth', 'mfa', 'challenge'] as const,
   ssoEntry: (connectionId?: string) => ['auth', 'sso-entry', connectionId] as const,
@@ -46,7 +46,7 @@ export const authHealthQueryOptions = queryOptions({
 });
 
 /** Never persisted: the token may name another address than the one signed in here. */
-export const redeemedLinkQueryOptions = (kind: TokenKind, tokenId?: string) =>
+export const redeemedLinkQueryOptions = (kind: RedeemableTokenKind, tokenId?: string) =>
   queryOptions({
     queryKey: authKeys.token(kind, tokenId),
     queryFn: tokenId ? ({ signal }) => getRedeemedLink({ path: { kind, id: tokenId }, signal }) : skipToken,
@@ -115,7 +115,7 @@ export const useSendMagicLinkMutation = () => {
     onError: (error) => {
       const connectionId = error instanceof ApiError && error.type === 'sso_required' ? error.connectionId : undefined;
       if (typeof connectionId !== 'string') return;
-      navigate({ to: '/auth/sso/$connectionId', params: { connectionId }, search: redirect ? { redirect } : {}, replace: true });
+      void navigate({ to: '/auth/sso/$connectionId', params: { connectionId }, search: redirect ? { redirect } : {}, replace: true });
     },
   });
 };

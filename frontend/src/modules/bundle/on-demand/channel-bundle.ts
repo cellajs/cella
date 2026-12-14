@@ -31,9 +31,17 @@ import type { ChannelListQuery, ListPage, PageParam } from '~/query/types';
 
 type ManifestPerson = BundleManifest['people'][number];
 
-type ChannelRead = { channel: BundleManifestChannel; row: RowBase | null };
+interface ChannelRead {
+  channel: BundleManifestChannel;
+  row: RowBase | null;
+}
 
-type SectionRows = { entityType: BundleSectionContext['entityType']; rows: readonly RowBase[]; section: BundleSection; fallback: BundleSection };
+interface SectionRows {
+  entityType: BundleSectionContext['entityType'];
+  rows: readonly RowBase[];
+  section: BundleSection;
+  fallback: BundleSection;
+}
 
 const byId = (a: RowBase, b: RowBase) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 

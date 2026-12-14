@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { hashToken } from '#/utils/hash-token';
 import { defaultHeaders } from '../fixtures';
 import { authCookie, createTestUser, expectRefusal, insertTestSession, sessionRow } from '../helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
@@ -86,7 +86,7 @@ describe('Revoke my sessions', async () => {
 
     const auth = await call(getMyAuth, { headers });
     expect(auth.response.status).toBe(200);
-    const listed = (auth.data as { sessions: { id: string; revokedAt: string | null }[] }).sessions;
+    const listed = dataOf(auth).sessions;
     expect(listed.find((session) => session.id === other.id)?.revokedAt).not.toBeNull();
 
     // A second revoke rejects the id and leaves the first stamp in place.

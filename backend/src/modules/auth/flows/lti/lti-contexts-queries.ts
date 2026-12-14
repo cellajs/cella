@@ -18,7 +18,7 @@ import {
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import type { AccessContext } from '#/permissions/access';
-import { readableChannelsWhere } from '#/permissions/readable-rows';
+import { type ChannelEntityTable, readableChannelsWhere } from '#/permissions/readable-rows';
 import type { OrderDirection } from '#/schemas/common-schemas';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { type EntityModel, getEntityTable } from '#/tables';
@@ -123,10 +123,10 @@ export const recordLtiContextMemberships = async (
 const admittedAt = sql`coalesce(${ltiContextMembershipsTable.updatedAt}, ${ltiContextMembershipsTable.createdAt})`;
 
 /** People a member list of the context held, not admitted again since `before`, with their platform subject. */
-export const findLtiContextPeopleBefore = (
+export const findLtiContextPeopleBefore = async (
   ctx: DbContext,
   { context, before }: { context: Pick<LtiContextModel, 'id' | 'tenantId' | 'issuer'>; before: string },
-) =>
+): Promise<{ userId: UserId; subject: string }[]> =>
   ctx.var.db
     .selectDistinct({ userId: membershipsTable.userId, subject: identitiesTable.subject })
     .from(ltiContextMembershipsTable)
@@ -228,11 +228,10 @@ export async function findOrganizationLtiContexts(
     appConfig.channelEntityTypes.map(async (channelType) => {
       const ids = mapped.flatMap((row) => (row.channelType === channelType ? [row.channelId] : []));
       if (!ids.length) return [];
-      const table = getEntityTable(channelType);
+      const table: ChannelEntityTable = getEntityTable(channelType);
       const readable: EntityModel<typeof channelType>[] = await ctx.var.db
         .select(servedColumns(table))
-        // biome-ignore lint/suspicious/noExplicitAny: Drizzle .from() rejects generic table types (https://github.com/drizzle-team/drizzle-orm/issues/4367)
-        .from(table as any)
+        .from(table)
         .where(and(readableChannelsWhere(ctx, table), inArray(table.id, ids)));
       return readable.map((channel) => pick(channel, channelBaseSchema.keyof().options));
     }),

@@ -3,8 +3,9 @@
 import { randomUUID } from 'node:crypto';
 import { asc, eq, sql } from 'drizzle-orm';
 import pg from 'pg';
-import { batchDeleteAttachments, type PullYjsDocumentResponse, pullYjsDocument, pushYjsUpdate, updateAttachment } from 'sdk';
+import { batchDeleteAttachments, pullYjsDocument, pushYjsUpdate, updateAttachment } from 'sdk';
 import { appConfig } from 'shared';
+import { inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { testDatabaseUrl } from 'shared/testing/test-db';
@@ -23,7 +24,7 @@ import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { defaultHeaders } from './fixtures';
 import { adminDb, createSystemAdminUser, createTestSession, expectRefusal, membersOf, rawJsonRequest } from './helpers';
-import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './security/helpers';
+import { clearSecurityTestData, createOrgUser, createTestTenant, type TestOrgUser, type TestTenant } from './security/helpers';
 import { lockWaiters, paragraph, seedAttachment } from './security/yjs-helpers';
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
@@ -102,8 +103,7 @@ const docOf = (...updates: Uint8Array[]) => {
   return doc;
 };
 
-const textsOf = (state: Uint8Array) =>
-  (JSON.parse(stateToBlocksJson(state)) as { content: { text?: string }[] }[]).map((block) => block.content.map((part) => part.text ?? '').join(''));
+const textsOf = (state: Uint8Array) => parseBlocks(stateToBlocksJson(state))?.map(inlineTextFromBlock);
 
 function firstText(doc: Y.Doc): Y.XmlText {
   const find = (node: Y.XmlFragment | Y.XmlElement): Y.XmlText | null => {
@@ -139,7 +139,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
   const call = await createAppClient();
   let owner: TestTenant;
   let other: TestTenant;
-  let member: Awaited<ReturnType<typeof createOrgUser>>;
+  let member: TestOrgUser;
   let listener: pg.Client;
   const heard: string[] = [];
   const removals: (() => Promise<void>)[] = [];
@@ -165,7 +165,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     const { data, response } = await answer;
     expect(response.status).toBe(200);
     if (!data) throw new Error('the pull must answer');
-    const { generation, update, stateVector } = data as PullYjsDocumentResponse;
+    const { generation, update, stateVector } = data;
     return { generation, update: fromBase64url(update), stateVector: fromBase64url(stateVector) };
   };
 

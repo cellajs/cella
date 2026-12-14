@@ -3,14 +3,15 @@
 import { ArrowRightIcon, DatabaseIcon, MonitorIcon, ServerIcon } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
+import { objectEntries } from 'shared/utils/object-keys';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { useInView } from '~/hooks/use-in-view';
 import type { TKey } from '~/lib/i18n-locales';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { fadeMotion } from '~/modules/common/motion-presets';
 import { SegmentedControl, SegmentedControlItem } from '~/modules/ui/segmented-control';
 import { cn } from '~/utils/cn';
-import { objectEntries } from '~/utils/object-entries';
 
 type SyncMode = 'rest' | 'cdc' | 'yjs' | 'vm';
 
@@ -126,10 +127,16 @@ const vmWorkers = [
   { key: 'cdc', label: 'CDC' },
 ] as const;
 
-type Fold = { nodes: NodeKey[]; edges: string[] };
+interface Fold {
+  nodes: NodeKey[];
+  edges: string[];
+}
 const noFold: Fold = { nodes: [], edges: [] };
 
-type EdgeTiming = { delay: number; duration: number };
+interface EdgeTiming {
+  delay: number;
+  duration: number;
+}
 
 // A line no mode times draws from the start, over the fade time.
 const fallbackTiming: EdgeTiming = { delay: 0, duration: animTimeline.fade };
@@ -196,9 +203,22 @@ const nudgeRuns = 5;
 // Extra room (px) kept between a line end and the icon box edge.
 const edgePadding = 8;
 
-type Point = { x: number; y: number };
-type Line = { x1: number; y1: number; x2: number; y2: number };
-type Geometry = { width: number; height: number; centers: Record<string, Point>; halves: Record<string, { w: number; h: number }> };
+interface Point {
+  x: number;
+  y: number;
+}
+interface Line {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+interface Geometry {
+  width: number;
+  height: number;
+  centers: Record<string, Point>;
+  halves: Record<string, { w: number; h: number }>;
+}
 
 /** The unit vector along `(dx, dy)`; `(0, 0)` for a zero-length one. */
 const unitVector = (dx: number, dy: number) => {
@@ -428,7 +448,7 @@ export function SyncDiagram() {
 
       <AnimatePresence mode="wait">
         <motion.p key={mode} {...fadeMotion} className="max-w-measure text-muted-foreground mx-auto mb-4 text-sm font-light sm:text-center">
-          <Trans t={t} i18nKey={modeText[mode].text as never} components={{ strong: <strong className="text-foreground font-normal" /> }} />
+          <KeyedTrans t={t} i18nKey={modeText[mode].text} components={{ strong: <strong className="text-foreground font-normal" /> }} />
         </motion.p>
       </AnimatePresence>
 

@@ -12,7 +12,6 @@ import { usersTable } from '#/modules/user/user-db';
 
 /** Trust class of an external identity: an institution's SSO federation, or an LTI platform's launch. */
 const identityKinds = ['sso', 'lti'] as const;
-export type IdentityKind = (typeof identityKinds)[number];
 
 /** A user's external identities; `email` is a display snapshot, never a key or a lookup. */
 export const identitiesTable = snakeCase.table(

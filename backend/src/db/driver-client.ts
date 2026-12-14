@@ -54,10 +54,10 @@ async function backendState(config: ClientConfig, pid: number): Promise<string |
 export const databaseAnswers = async (config: ClientConfig): Promise<boolean> => Array.isArray(await askOwnConnection(config, 'select 1'));
 
 /** A pool client's options: node-postgres's, and the deadline `DriverClient` keeps. */
-export type DriverClientConfig = ClientConfig & {
+export interface DriverClientConfig extends ClientConfig {
   /** Milliseconds a statement may go unanswered before the client asks after its backend; absent = no limit. */
   clientDeadlineMs?: number;
-};
+}
 
 /**
  * The client of every pool `createPgConnection` opens; it marks its errors for `isDatabaseUnavailable`.

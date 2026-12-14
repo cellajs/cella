@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { createDemo, type Tenant } from 'sdk';
+import { createDemo } from 'sdk';
 import { appConfig } from 'shared';
 import { afterAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -10,7 +10,7 @@ import { organizationsTable } from '#/modules/organization/organization-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders, overrideConfig } from './fixtures';
 import { clearSecurityTestData } from './security/helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 
 overrideConfig(appConfig.has, { demos: true });
 
@@ -33,9 +33,9 @@ describe('organization.created', async () => {
   it('runs in the demo build as the demo account inside its organization, and a throw rolls the demo back', async () => {
     const built = await takeDemo('10.0.240.1');
     expect(built.response.status).toBe(201);
-    const { id: tenantId, organization } = built.data as Tenant & { organization: { id: string } };
+    const { id: tenantId, organization } = dataOf(built);
     const [{ createdBy }] = await db.select({ createdBy: tenantsTable.createdBy }).from(tenantsTable).where(eq(tenantsTable.id, tenantId));
-    expect(handled).toEqual([{ kind: 'demo', organizationId: organization.id, actorId: createdBy, createdIds: [organization.id] }]);
+    expect(handled).toEqual([{ kind: 'demo', organizationId: organization?.id, actorId: createdBy, createdIds: [organization?.id] }]);
 
     failing = true;
     expect((await takeDemo('10.0.240.2')).response.status).toBe(500);

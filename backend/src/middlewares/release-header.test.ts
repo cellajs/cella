@@ -51,18 +51,18 @@ describe('release header', () => {
     for (const headers of [{}, ownRelease]) {
       const res = await post({ name: 42 }, headers);
       expect(res.status).toBe(400);
-      expect((await res.json()).type).toMatch(/^form\./);
+      expect(await res.json()).toMatchObject({ type: expect.stringMatching(/^form\./) });
     }
   });
 
   it('answers update_required to an unknown path from another release, and route_not_found to any other request', async () => {
     const fromOther = await get('/nowhere', otherRelease);
     expect(fromOther.status).toBe(400);
-    expect((await fromOther.json()).type).toBe('update_required');
+    expect(await fromOther.json()).toMatchObject({ type: 'update_required' });
 
     const fromNone = await get('/nowhere');
     expect(fromNone.status).toBe(404);
-    expect((await fromNone.json()).type).toBe('route_not_found');
+    expect(await fromNone.json()).toMatchObject({ type: 'route_not_found' });
   });
 
   it("names the API's release on a 200, a 400 and a 404", async () => {

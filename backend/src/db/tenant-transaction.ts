@@ -112,12 +112,12 @@ export const publicTenantRead = async <T>(tenantId: string, fn: (readCtx: Tenant
 export const tenantWriteById = <T>(tenantId: string, fn: (tx: Tx) => Promise<T>): Promise<T> =>
   tenantTransaction({ tenantId, includeDeleted: false }, false, fn);
 
-type TenantReadOptions = {
+interface TenantReadOpts {
   /** Opens this organization's tenant, on a route without `tenantGuard`; default `ctx.var.tenantId`. */
   organizationId?: string;
   /** Sets `app.include_deleted`: reads and UPDATEs reach tombstones, which the tenant policy hides otherwise. */
   includeDeleted?: boolean;
-};
+}
 
 /**
  * Read-only RLS transaction; a write reads its rows, `forUpdate` too, in its own open transaction.
@@ -126,19 +126,19 @@ type TenantReadOptions = {
 export function tenantRead<V extends ActorContext['var'], T>(
   ctx: { var: V },
   fn: (readCtx: { var: V }) => Promise<T>,
-  options?: TenantReadOptions,
+  options?: TenantReadOpts,
 ): Promise<T>;
 /** On a route without `tenantGuard`: `fn` gets the context with the tenant id of `organizationId`, and no tenant row. */
 export function tenantRead<T, C extends DbContext & { var: Pick<GuardVariables, 'actor'> }>(
   ctx: C,
   fn: (readCtx: C & TenantDbContext) => Promise<T>,
-  options: TenantReadOptions & { organizationId: string },
+  options: TenantReadOpts & { organizationId: string },
 ): Promise<T>;
 // Reads `ctx.var.tenantId` only without `organizationId`, where the first overload guarantees it.
 export function tenantRead<T>(
   ctx: ActorContext,
   fn: (readCtx: ActorContext) => Promise<T>,
-  { organizationId, includeDeleted = false }: TenantReadOptions = {},
+  { organizationId, includeDeleted = false }: TenantReadOpts = {},
 ): Promise<T> {
   return requestTransaction(ctx, organizationId, includeDeleted, true, fn);
 }
@@ -150,5 +150,5 @@ export function tenantRead<T>(
 export const tenantWrite = <V extends ActorContext['var'], T>(
   ctx: { var: V },
   fn: (txCtx: { var: V }) => Promise<T>,
-  { includeDeleted = false }: Pick<TenantReadOptions, 'includeDeleted'> = {},
+  { includeDeleted = false }: Pick<TenantReadOpts, 'includeDeleted'> = {},
 ): Promise<T> => requestTransaction(ctx, undefined, includeDeleted, false, fn);

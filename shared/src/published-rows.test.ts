@@ -10,7 +10,8 @@ describe('isUnpublishedDraft', () => {
   });
 
   it('treats an absent column (tables without the lifecycle) as published', () => {
-    expect(isUnpublishedDraft({ id: 'row-1' })).toBe(false);
+    const rowWithoutColumn = { id: 'row-1' };
+    expect(isUnpublishedDraft(rowWithoutColumn)).toBe(false);
     expect(isUnpublishedDraft({ publishedAt: undefined })).toBe(false);
   });
 

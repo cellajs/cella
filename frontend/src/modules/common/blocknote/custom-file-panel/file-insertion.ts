@@ -42,7 +42,10 @@ import {
 import { toaster } from '~/modules/common/toaster/toaster';
 
 /** An editor's media in an attachment upload mode: every file it adds becomes a row. */
-export type AttachmentMedia = EditorMedia & { tenantId: string; upload: Extract<MediaUpload, { persist: unknown }> };
+export interface AttachmentMedia extends EditorMedia {
+  tenantId: string;
+  upload: Extract<MediaUpload, { persist: unknown }>;
+}
 
 export const isAttachmentMedia = (media: EditorMedia | undefined): media is AttachmentMedia =>
   !!media?.tenantId && !!media.upload && 'persist' in media.upload;

@@ -7,7 +7,7 @@ import { operationLinkOptions, schemaLinkOptions } from '~/modules/docs/helpers/
 import { isSwitchedOff } from '~/modules/docs/operations/switched-off-badge';
 import type { DocsSearchResult, DocsSearchResultType, DocsSearchScope } from '~/modules/docs/search/types';
 
-export type EnginePage = {
+export interface EnginePage {
   slug: string;
   title: string;
   description?: string;
@@ -15,12 +15,17 @@ export type EnginePage = {
   breadcrumbs: string[];
   headings: { id: string; text: string }[];
   sections: { headingId: string | null; text: string }[];
-};
+}
 
 /** Indexed fields; display-only fields ride along on the documents unindexed. */
 const searchSchema = { kind: 'enum', pageId: 'string', title: 'string', content: 'string', path: 'string', tags: 'enum[]' } as const;
 
-type SearchDoc = Omit<DocsSearchResult, 'type'> & { kind: DocsSearchResultType; content: string; path: string; tags: string[] };
+interface SearchDoc extends Omit<DocsSearchResult, 'type'> {
+  kind: DocsSearchResultType;
+  content: string;
+  path: string;
+  tags: string[];
+}
 
 const maxHits = 60;
 const maxChildRows = 5;
@@ -76,7 +81,10 @@ function pageDocs(page: EnginePage): SearchDoc[] {
 }
 
 /** Tier-1 breadcrumb labels: bare tag names ("base") are ambiguous on their own. */
-type EngineLabels = { operations: string; schemas: string };
+interface EngineLabels {
+  operations: string;
+  schemas: string;
+}
 const defaultLabels: EngineLabels = { operations: 'operations', schemas: 'schemas' };
 
 const operationDoc = (op: GenOperationSummary, labels: EngineLabels): SearchDoc => ({
@@ -124,7 +132,7 @@ export function createEngine(
   const insert = (docs: SearchDoc[]) => {
     for (const doc of docs) docsById.set(doc.id, doc);
     // biome-ignore lint/suspicious/noExplicitAny: Orama's insert generics reject unindexed ride-along fields; runtime stores them fine.
-    insertMultiple(db, docs as any[]);
+    void insertMultiple(db, docs as any[]);
   };
 
   insert(pages.flatMap(pageDocs));

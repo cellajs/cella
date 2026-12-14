@@ -6,8 +6,9 @@ import { appConfig, type UploadTemplateId } from 'shared';
 import { transloaditService, uploadTemplates } from 'shared/transloadit-config';
 import { uploadStorage } from 'shared/upload-visibility';
 import { nanoid } from 'shared/utils/nanoid';
+import { parseJson } from 'shared/utils/parse-json';
 import { env } from '#/env';
-import { guardedFetch, parseJson, readCapped } from '#/lib/guarded-fetch';
+import { guardedFetch, readCapped } from '#/lib/guarded-fetch';
 import { safeEqual } from '#/utils/safe-equal';
 
 /** The same signed params create another assembly until they expire; the uploader needs them only minutes. */
@@ -79,7 +80,7 @@ export const signedUploadParams = (templateId: UploadTemplateId, sub: string, ma
 };
 
 /** One file a bundle volume's packer fetches: a signed link, and the path the file takes inside the zip. */
-export interface BundleImport {
+interface BundleImport {
   url: string;
   path: string;
 }
@@ -175,9 +176,12 @@ export const parseAssemblyStatus = (text: string): AssemblyStatus | undefined =>
 
 /** An Assembly was refused or unreachable; `code` is Transloadit's error code or the transport's, never params. */
 export class TransloaditError extends Error {
-  constructor(readonly code: string) {
+  readonly code: string;
+
+  constructor(code: string) {
     super(`Transloadit refused or did not answer: ${code}`);
     this.name = 'TransloaditError';
+    this.code = code;
   }
 }
 

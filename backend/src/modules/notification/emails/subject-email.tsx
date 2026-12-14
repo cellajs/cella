@@ -5,7 +5,13 @@ import type { EmailFrame } from '../../../../emails/frame';
 import type { EmailRecipient } from '../../../../emails/types';
 
 /** Per-recipient props of an instant email about one subject. */
-export type SubjectEmailRecipient = EmailRecipient & { name: string; subjectName: string; excerpt: string; link: string; unsubscribeLink: string };
+export interface SubjectEmailRecipient extends EmailRecipient {
+  name: string;
+  subjectName: string;
+  excerpt: string;
+  link: string;
+  unsubscribeLink: string;
+}
 
 interface SubjectEmailProps extends Omit<SubjectEmailRecipient, keyof EmailRecipient> {
   frame: EmailFrame;

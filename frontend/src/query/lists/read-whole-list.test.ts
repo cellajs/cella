@@ -11,15 +11,19 @@ vi.mock('~/utils/wait-for', async (importOriginal) => {
   return { ...actual, waitFor: () => Promise.resolve(), pause: (_ms: number, signal?: AbortSignal) => actual.pause(0, signal) };
 });
 
-type Row = { id: string };
-type Page<T> = ListPage<T> & { positionLost?: true };
+interface Row {
+  id: string;
+}
+interface Page<T> extends ListPage<T> {
+  positionLost?: true;
+}
 
 const rowsOf = (count: number, prefix = 'row') => Array.from({ length: count }, (_, i) => ({ id: `${prefix}-${String(i).padStart(5, '0')}` }));
 
 /** Mimics `readListPage` (backend/src/utils/list-page.ts) with an unsealed token; `cap` is the list's largest page. */
 const servePage = <T extends Row>(list: T[], { maxPageSize: asked, skip = 0, pageToken }: PageRequest, cap: number): Page<T> => {
   const maxPageSize = Math.min(asked, cap);
-  const position: { offset: number; anchors: string[] } = pageToken ? JSON.parse(pageToken) : { offset: 0, anchors: [] };
+  const position = pageToken ? (JSON.parse(pageToken) as { offset: number; anchors: string[] }) : { offset: 0, anchors: [] };
   const reach = skip || !position.anchors.length ? 0 : Math.min(10, position.offset);
   const start = position.offset + skip - reach;
   const items = list.slice(start, start + reach + maxPageSize + 1);
@@ -280,7 +284,9 @@ describe('readWholeList', () => {
   });
 });
 
-type KeyedRow = Row & { key: number };
+interface KeyedRow extends Row {
+  key: number;
+}
 
 const mulberry32 = (seed: number) => {
   let state = seed;

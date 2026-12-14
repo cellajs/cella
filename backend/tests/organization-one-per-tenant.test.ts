@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { batchCreateOrganizations, createTenant, type Tenant } from 'sdk';
+import { batchCreateOrganizations, createTenant } from 'sdk';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -10,7 +10,7 @@ import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
 import { defaultHeaders } from './fixtures';
 import { createTestOrganization, createTestSession, createTestUser } from './helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 import { clearDatabase } from './test-utils';
 
 afterEach(async () => await clearDatabase());
@@ -28,7 +28,7 @@ describe('one organization per tenant', () => {
     const call = await createAppClient();
     const user = await createTestUser(`one-org-${nanoid(8)}@test.com`);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
-    const tenant = (await call(createTenant, { headers })).data as Tenant;
+    const tenant = dataOf(await call(createTenant, { headers }));
     const create = () => {
       const organization = { id: `temp-${generateId()}`, name: 'Twice', slug: `twice-${nanoid(8)}` };
       return call(batchCreateOrganizations, { path: { tenantId: tenant.id }, body: [organization], headers });

@@ -8,7 +8,7 @@ interface RetryWaitProps {
   until: number;
 }
 
-export function RetryWait({ until }: RetryWaitProps) {
+export function RetryWait({ until }: RetryWaitProps): string {
   const { t } = useTranslation();
   const [now, setNow] = useState(Date.now);
   const over = now >= until;

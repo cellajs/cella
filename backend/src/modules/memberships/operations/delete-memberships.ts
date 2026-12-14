@@ -10,7 +10,9 @@ import { countedRole, requireMemberManagement } from '#/permissions/role-assignm
 import type { channelRefSchema } from '#/schemas';
 import { log } from '#/utils/logger';
 
-type DeleteMembershipsInput = z.infer<typeof channelRefSchema> & { userIds: string[] };
+interface DeleteMembershipsInput extends z.infer<typeof channelRefSchema> {
+  userIds: string[];
+}
 
 /** Call after a removal commits: holders' streams in this process stop reading these memberships ahead of CDC. */
 export const afterMembershipsRemoved = (removed: { id: string; userId: string }[]) => {

@@ -13,7 +13,6 @@ import {
   hierarchy,
   type PolicyCellInput,
   type PolicyMatrix,
-  type ProductEntityType,
   type RowToCheck,
   readGrants,
   toColumnName,
@@ -24,15 +23,17 @@ import {
   deepChannelRoles,
   deepElevatedHierarchy,
   deepReadPolicies as deepPolicies,
+  deepProductType,
+  deepRow,
   deepSubtreeHierarchy,
 } from 'shared/testing/deep-fixture';
-import { configurePolicyMatrix, getAllDecisions, inRoleOrder, readGrantsOf } from 'shared/testing/policies';
+import { configurePolicyMatrix, getDecision, inRoleOrder, readGrantsOf } from 'shared/testing/policies';
 import { liveRowColumns } from 'shared/testing/unbound-columns';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
 import { canReceiveProductEvent } from '#/modules/entities/helpers/send-to-stream';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
 import { grantsWhere, listedWhere, ownDraftsAmongWhere } from './read-grants';
 import { actorMembership } from './tests/actor-membership';
@@ -123,6 +124,7 @@ const randomReadValue = (random: () => number): PolicyCellInput => pick(random, 
 const randomPolicies = (random: () => number): PolicyMatrix =>
   configurePolicyMatrix(appConfig.entityTypes, ({ entityType, channels }) => {
     if (entityType !== 'attachment') return;
+    // Cast: a walk over the chain indexes the builders by plain channel types and roles.
     const builders = channels as unknown as Record<string, Record<string, (perms: { read: PolicyCellInput }) => void>>;
     for (const ctx of chain) {
       const roles = hierarchy.getRoles(ctx);
@@ -136,11 +138,11 @@ const randomPolicies = (random: () => number): PolicyMatrix =>
 
 interface Scenario {
   policies: PolicyMatrix;
-  memberships: MembershipBaseModel[];
+  memberships: MembershipBase[];
   userId: string | undefined;
 }
 
-const membership = (channelType: ChannelEntityType, channelId: string, role: EntityRole): MembershipBaseModel =>
+const membership = (channelType: ChannelEntityType, channelId: string, role: EntityRole): MembershipBase =>
   mockMembershipBase(`mem-${channelType}-${channelId}-${role}`, {
     channelType,
     channelId,
@@ -159,7 +161,7 @@ const randomScenario = (random: () => number): Scenario => {
     };
   }
 
-  const memberships: MembershipBaseModel[] = [];
+  const memberships: MembershipBase[] = [];
   if (random() < 0.4) memberships.push(membership(root, rootId, pick(random, hierarchy.getRoles(root))));
   if (homeType) {
     for (const subId of homeInstances) {
@@ -185,7 +187,7 @@ const rowToCheckOf = (row: ParityRow): RowToCheck => ({
 const engineReadableIds = (scenario: Scenario): Set<string> => {
   const readable = new Set<string>();
   for (const row of parityRows) {
-    const { can } = getAllDecisions(scenario.policies, { bindings: scenario.memberships, actorId: scenario.userId }, rowToCheckOf(row));
+    const { can } = getDecision(scenario.policies, { bindings: scenario.memberships, actorId: scenario.userId }, rowToCheckOf(row));
     if (can.read) readable.add(row.id);
   }
   return readable;
@@ -252,7 +254,7 @@ describe('row-condition parity: engine check ⊆⊇ the scope as SQL', () => {
 });
 
 // The deep fixture exercises intermediate ancestor grants.
-const deepItem = 'item' as unknown as ProductEntityType;
+const deepItem = deepProductType('item');
 
 // Column keys are the `entityIdColumnKey` of each level, which `grantsWhere` reads.
 const deepParityTable = pgTable('test_permission_parity_deep_rows', {
@@ -307,15 +309,15 @@ const deepMembership = (channelType: DeepChannelType, channelId: string, role: s
 
 interface DeepScenario {
   policies: PolicyMatrix;
-  memberships: MembershipBaseModel[];
+  memberships: MembershipBase[];
   userId: string | undefined;
   /** `item` by default; `user` reads the rows as membership rows, whose people a role sees. */
-  entityType?: ProductEntityType | 'user';
+  entityType?: 'item' | 'user';
 }
 
 /** The `Access` union gives an anonymous scenario no memberships. */
-const randomDeepScenario = (random: () => number, entityType: ProductEntityType | 'user' = deepItem): DeepScenario => {
-  const memberships: MembershipBaseModel[] = [];
+const randomDeepScenario = (random: () => number, entityType: 'item' | 'user' = 'item'): DeepScenario => {
+  const memberships: MembershipBase[] = [];
   if (random() < 0.5) memberships.push(deepMembership('organization', rootId, pick(random, deepChannelRoles.organization)));
   if (random() < 0.5) memberships.push(deepMembership('course', 'c1', pick(random, deepChannelRoles.course)));
   if (random() < 0.3) memberships.push(deepMembership('course', 'c2', pick(random, deepChannelRoles.course)));
@@ -338,26 +340,26 @@ const randomDeepScenario = (random: () => number, entityType: ProductEntityType 
   return { policies, memberships: userId === undefined ? [] : memberships, userId, entityType };
 };
 
-const deepRowToCheckOf = (row: DeepParityRow, entityType: ProductEntityType | 'user' = deepItem): RowToCheck =>
-  ({
+const deepRowToCheckOf = (row: DeepParityRow, entityType: 'item' | 'user' = 'item'): RowToCheck =>
+  deepRow({
     entityType,
     id: row.id,
     createdBy: row.createdBy,
     channelIds: { organization: rootId, course: row.courseId, courseSection: row.courseSectionId, project: row.projectId },
-  }) as unknown as RowToCheck;
+  });
 
 const deepEngineReadableIds = (scenario: DeepScenario, deepHierarchy: EntityHierarchy): Set<string> => {
   const readable = new Set<string>();
   for (const row of deepRows) {
     const access = { bindings: scenario.memberships, actorId: scenario.userId };
-    const { can } = getAllDecisions(scenario.policies, access, deepRowToCheckOf(row, scenario.entityType), { hierarchy: deepHierarchy });
+    const { can } = getDecision(scenario.policies, access, deepRowToCheckOf(row, scenario.entityType), { hierarchy: deepHierarchy });
     if (can.read) readable.add(row.id);
   }
   return readable;
 };
 
 const deepSqlReadableIds = async (scenario: DeepScenario, deepHierarchy: EntityHierarchy): Promise<Set<string>> => {
-  const entityType = scenario.entityType ?? deepItem;
+  const entityType = scenario.entityType === 'user' ? 'user' : deepItem;
   const grants = readGrantsOf(scenario.policies, { bindings: scenario.memberships }, entityType, rootId, { hierarchy: deepHierarchy });
   const where = listedWhere(grantsWhere(grants, deepParityTable, entityType, scenario.userId), deepParityTable);
   const rows = await seedDb.select({ id: deepParityTable.id }).from(deepParityTable).where(where);
@@ -404,7 +406,7 @@ describe('the bounds of a collection read', () => {
 
 // Every role elevated: a grant reaches its channel's whole subtree, deeper rows included.
 describe('deep-chain parity: intermediate ancestor grants agree between engine and SQL', () => {
-  it.each([deepItem, 'user' as const])('agrees on every %s row across random policies, multi-level memberships and actors', async (entityType) => {
+  it.each(['item', 'user'] as const)('agrees on every %s row across random policies, multi-level memberships and actors', async (entityType) => {
     const random = mulberry32(0xdeec);
 
     for (let i = 0; i < 250; i++) {
@@ -420,7 +422,7 @@ describe('deep-chain parity: intermediate ancestor grants agree between engine a
 
 // A non-elevated role reads rows homed at its grant's level; an elevated role reads the whole subtree.
 describe('elevated-role parity: home-scoped grants agree between engine and SQL', () => {
-  it.each([deepItem, 'user' as const])(
+  it.each(['item', 'user'] as const)(
     'agrees on every %s row across random policies and memberships with admins and staff elevated',
     async (entityType) => {
       const random = mulberry32(0x50b7);
@@ -476,8 +478,8 @@ describe('elevated-role parity: home-scoped grants agree between engine and SQL'
 const realMembership = (channelType: ChannelEntityType, channelId: string, role: string, organizationId: string) =>
   actorMembership(channelType, channelId, role, organizationId);
 
-const randomRealScenario = (random: () => number): { memberships: MembershipBaseModel[]; userId: string } => {
-  const memberships: MembershipBaseModel[] = [];
+const randomRealScenario = (random: () => number): { memberships: MembershipBase[]; userId: string } => {
+  const memberships: MembershipBase[] = [];
   if (random() < 0.5) memberships.push(realMembership(root, rootId, pick(random, hierarchy.getRoles(root)), rootId));
   // A grant in a DIFFERENT org must contribute nothing to this org's collection
   if (random() < 0.3) memberships.push(realMembership(root, 'org-other', pick(random, hierarchy.getRoles(root)), 'org-other'));
@@ -510,6 +512,7 @@ const dispatchRow = (row: ParityRow): PermissionRowData => ({
   organizationId: rootId,
 });
 
+// Cast: the dispatch check reads only the entity type and the channel columns of an event.
 const dispatchEvent = (row: ParityRow): StreamProductEvent =>
   ({ entityType: 'attachment', ...rowChannelColumns(row) }) as unknown as StreamProductEvent;
 
@@ -523,7 +526,7 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
         .map((m) => `${m.channelType}:${m.channelId}:${m.role}`)
         .join(', ')}; user: ${userId})`;
 
-      const access: Access<MembershipBaseModel> = { actorId: userId, bindings: memberships, scopes: null };
+      const access: Access<MembershipBase> = { actorId: userId, bindings: memberships, scopes: null };
 
       const where = engineRowsWhere(readGrants(access, 'attachment', rootId), userId);
       const fromSql = new Set((await seedDb.select({ id: parityTable.id }).from(parityTable).where(where)).map((r) => r.id));

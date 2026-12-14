@@ -51,7 +51,11 @@ describe('guardNavTabs forwards bare-parent and disabled-tab navigations in befo
     seedRoutes('/org', 'organization.tabs');
   });
 
-  type Match = { routeId: string; fullPath: string; params: unknown };
+  interface Match {
+    routeId: string;
+    fullPath: string;
+    params: unknown;
+  }
 
   /** The thrown redirect's options; undefined when the guard passes. */
   function runGuard(matches: Match[], options?: Pick<ResolveRowHomeOptions, 'slotConfig' | 'grants'>) {
@@ -60,6 +64,7 @@ describe('guardNavTabs forwards bare-parent and disabled-tab navigations in befo
     } catch (thrown) {
       return (thrown as { options: Record<string, unknown> }).options;
     }
+    return undefined;
   }
 
   const parentMatch: Match = { routeId: '/org', fullPath: '/org', params: {} };

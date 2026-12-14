@@ -30,13 +30,14 @@ export type {
   TenantKindConfig,
 } from './src/config-builder/types.ts';
 export { tenantKindValues } from './src/config-builder/types.ts';
-export { nonEmpty, recordFromKeys, typedEntries } from './src/config-builder/utils.ts';
+export { nonEmpty } from './src/config-builder/utils.ts';
 export { menuNestedTypes, menuParentType } from './src/menu-parent.ts';
 export type {
   AncestorChannelIds,
   Binding,
   ChannelIdColumns,
   ChannelReadGrants,
+  CheckableRow,
   Grant,
   HierarchyOverrides,
   PolicyCell,
@@ -82,12 +83,14 @@ export {
 export { isUnpublishedDraft } from './src/published-rows.ts';
 export { isSeenTracked, seenGroupingChannelTypes } from './src/sync/seen-tracked.ts';
 export { seenBatchMax, seenWindowMs } from './src/sync/seen-window.ts';
+export { recordFromKeys } from './src/utils/object-keys.ts';
 export { toColumnName, toTableName } from './src/utils/schema-naming.ts';
 export type {
   ActivityAction,
   ActivityVerb,
   AncestorChannelType,
   ChannelEntityType,
+  ChannelTypeBelowOrganization,
   EntityActionType,
   EntityIdColumnKey,
   EntityIdColumns,
@@ -114,7 +117,7 @@ export type {
   YjsDocKey,
   YjsDocRef,
 } from './types.ts';
-export { actionToVerb, activityActions, menuSections, severityLevels, trackedEventTypes } from './types.ts';
+export { actionToVerb, activityActions, isFederationKey, menuSections, severityLevels, trackedEventTypes } from './types.ts';
 
 // Runs the config checks that need the policy matrix in every program that imports `shared`.
 import './src/config-builder/config-validation.ts';

@@ -3,7 +3,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { withVariablesFrom } from '~/query/writes/prepared-mutation';
 
-type Vars = { id: string; value: number };
+interface Vars {
+  id: string;
+  value: number;
+}
 
 describe('withVariablesFrom', () => {
   it('sends nothing for an input that builds no variables, and settles an awaiting caller at once', async () => {

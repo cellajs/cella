@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import type { ReactElement } from 'react';
+import { unhandled } from 'shared/utils/unhandled';
 import { cn } from '~/utils/cn';
 
 export type DeviceType = 'mobile' | 'tablet' | 'pc';
@@ -50,6 +51,6 @@ export function DeviceMockupFrame({ type, inView, renderCarousel }: DeviceMockup
         </div>
       );
     default:
-      return null;
+      return unhandled(type);
   }
 }

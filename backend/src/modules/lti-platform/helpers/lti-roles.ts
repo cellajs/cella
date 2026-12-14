@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { appConfig, type ChannelEntityType, checkAccess, type EntityActionType, hierarchy, rowToCheck } from 'shared';
+import { appConfig, type ChannelEntityType, type CheckableRow, checkAccess, type EntityActionType, hierarchy, rowToCheck } from 'shared';
 import type { ActorBinding } from '#/core/context';
 import { isLisRole } from '#/lib/lti-vocabulary';
 import { linkContext } from '#/modules/lti-platform/helpers/context-channel';
@@ -34,10 +34,8 @@ const validateLisRoles = () => {
 
 validateLisRoles();
 
-type ChannelRow = Parameters<typeof rowToCheck>[1];
-
 /** What a person may do in a channel, judged by `memberships` alone. */
-const canIn = (personId: string, memberships: ActorBinding[], channelType: ChannelEntityType, channel: ChannelRow) => {
+const canIn = (personId: string, memberships: ActorBinding[], channelType: ChannelEntityType, channel: CheckableRow) => {
   const access = accessFrom({ var: membershipActorVars(personId, memberships) });
   const row = rowToCheck(channelType, channel);
   return (action: EntityActionType) => checkAccess(access, action, row).allowed;
@@ -47,7 +45,7 @@ const canIn = (personId: string, memberships: ActorBinding[], channelType: Chann
  * A member's LTI context roles in a channel, judged by their membership there alone: power from above changes nothing.
  * @returns No role without a membership in the channel.
  */
-export const ltiRolesIn = (personId: string, membership: ActorBinding | undefined, channelType: ChannelEntityType, channel: ChannelRow) =>
+export const ltiRolesIn = (personId: string, membership: ActorBinding | undefined, channelType: ChannelEntityType, channel: CheckableRow) =>
   membership ? ltiRolesFor(channelType, canIn(personId, [membership], channelType, channel), membership.role) : [];
 
 interface LtiLaunchRolesOpts {
@@ -55,7 +53,7 @@ interface LtiLaunchRolesOpts {
   /** The person's memberships, read at the launch. */
   memberships: ActorBinding[];
   link: Pick<LtiResourceLinkModel, 'channelType' | 'channelId' | 'organizationId' | 'audience'>;
-  channel: ChannelRow;
+  channel: CheckableRow;
 }
 
 /** A launch's LTI roles; on a members tab, its context roles come from the channel membership alone. */

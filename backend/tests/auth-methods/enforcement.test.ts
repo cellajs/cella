@@ -3,7 +3,7 @@
 import { createTotp, generatePasskeyChallenge, generateTotpKey, openLinkToken, signInWithTotp, startSsoFederation, toggleMfa } from 'sdk';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defaultHeaders } from '../fixtures';
-import { authCookie, createMfaToken, createTestSession, createTestUser, createTotpUser, type ErrorResponse, expectRefusal } from '../helpers';
+import { authCookie, createMfaToken, createTestSession, createTestUser, createTotpUser, expectRefusal } from '../helpers';
 import { passkeySignIn } from '../security/helpers';
 import { softwarePasskey } from '../software-passkey';
 import { createAppClient } from '../test-client';
@@ -105,7 +105,7 @@ describe('magic method disabled', async () => {
 
   it('opens other link kinds while magic links are off (positive control)', async () => {
     const { response, error } = await call(openLinkToken, { path: { kind: 'invitation', token: 'any' }, headers: defaultHeaders });
-    expect((error as ErrorResponse | undefined)?.type).not.toBe('forbidden_auth_method');
+    expect(error?.type).not.toBe('forbidden_auth_method');
     expect(response.status).not.toBe(400);
   });
 });

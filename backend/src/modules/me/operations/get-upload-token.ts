@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import type { z } from '@hono/zod-openapi';
 import { and, count, eq, isNull } from 'drizzle-orm';
-import type { UploadTemplateId } from 'shared';
 import { appConfig, checkAccessPerRow, isSwitchOn, rowToCheckFrom } from 'shared';
 import { isSystemUploadTemplate, systemUploadPrefix, uploadStorage } from 'shared/upload-visibility';
 import type { UserContext } from '#/core/context';
@@ -11,6 +11,7 @@ import { env } from '#/env';
 import { signedUploadParams } from '#/lib/transloadit';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { requireStepUp } from '#/modules/auth/core';
+import type { uploadTokenQuerySchema } from '#/modules/me/me-schema';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { accessFrom } from '#/permissions/access';
 
@@ -28,7 +29,7 @@ const systemUploadSub = async (ctx: UserContext) => {
 const organizationUploadSub = (ctx: UserContext, organizationId?: string) => {
   const isMember = ctx.var.actor.bindings.some((binding) => binding.organizationId === organizationId);
   if (organizationId && !isMember) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
-  return [organizationId, ctx.var.user.id].filter((part): part is string => typeof part === 'string').join('/');
+  return [organizationId, ctx.var.user.id].filter((part) => typeof part === 'string').join('/');
 };
 
 /** A private upload needs an organization: only an attachment row reads or sweeps private files. */
@@ -84,7 +85,7 @@ const attachmentsLeft = async (ctx: UserContext, organizationId?: string) => {
  * @throws AppError 403 `step_up_required` for a system upload without a factor step-up.
  * @throws AppError 404 `not_found` for an organization the user is no member of.
  */
-export async function getUploadTokenOp(ctx: UserContext, { organizationId, templateId }: { organizationId?: string; templateId: UploadTemplateId }) {
+export async function getUploadTokenOp(ctx: UserContext, { organizationId, templateId }: z.infer<typeof uploadTokenQuerySchema>) {
   const { publicBucket } = uploadStorage(templateId);
 
   const sub = isSystemUploadTemplate(templateId) ? await systemUploadSub(ctx) : organizationUploadSub(ctx, organizationId);

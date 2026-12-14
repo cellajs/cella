@@ -34,7 +34,7 @@ export function OAuthConsentPage() {
   useEffect(() => {
     if (!unauthenticated) return;
     const redirect = `/auth/consent?uid=${encodeURIComponent(uid)}`;
-    navigate({ to: '/auth/authenticate', search: { redirect }, replace: true });
+    void navigate({ to: '/auth/authenticate', search: { redirect }, replace: true });
   }, [unauthenticated, navigate, uid]);
 
   // An expired or unknown interaction is an answer, not a wait.

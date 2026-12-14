@@ -7,14 +7,17 @@ import { queryClient } from '~/query/query-client';
 
 export function markChannelDetailsStale(): void {
   for (const channelType of appConfig.channelEntityTypes) {
-    queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] === channelType && query.queryKey[1] === 'detail', refetchType: 'none' });
+    void queryClient.invalidateQueries({
+      predicate: (query) => query.queryKey[0] === channelType && query.queryKey[1] === 'detail',
+      refetchType: 'none',
+    });
   }
 }
 
 export function invalidateChannelList(channelType: ChannelEntityType): void {
   if (!hasEntityQueryKeys(channelType)) return;
   // The `list` prefix covers every filtered list variant for this channel type.
-  queryClient.invalidateQueries({ queryKey: getEntityQueryKeys(channelType).list.base, refetchType: 'active' });
+  void queryClient.invalidateQueries({ queryKey: getEntityQueryKeys(channelType).list.base, refetchType: 'active' });
 }
 
 const isInOrganization = (data: unknown, organizationId: string) =>
@@ -27,7 +30,7 @@ const isInOrganization = (data: unknown, organizationId: string) =>
 export function invalidateChannelDetails(organizationId: string | null): void {
   for (const channelType of appConfig.channelEntityTypes) {
     if (!hasEntityQueryKeys(channelType)) continue;
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getEntityQueryKeys(channelType).detail.base,
       predicate: ({ state }) => !organizationId || isInOrganization(state.data, organizationId),
       refetchType: 'active',
@@ -40,7 +43,7 @@ export function invalidateChannelsInside(...channelIds: string[]): void {
   for (const channelType of hierarchy.channelTypes) {
     if (channelType !== 'organization') invalidateChannelList(channelType);
     if (!hasEntityQueryKeys(channelType)) continue;
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getEntityQueryKeys(channelType).detail.base,
       predicate: ({ state: { data } }) => isRecord(data) && channelIds.some((channelId) => hierarchy.isAtOrInside(channelType, data, channelId)),
       refetchType: 'active',
@@ -50,11 +53,11 @@ export function invalidateChannelsInside(...channelIds: string[]): void {
 
 export function invalidateOnMembershipChange(entityType: ChannelEntityType, entityId: string, organizationId?: string): void {
   const keys = getEntityQueryKeys(entityType);
-  queryClient.invalidateQueries({ queryKey: keys.detail.byId(entityId) });
-  queryClient.invalidateQueries({ queryKey: keys.list.base });
+  void queryClient.invalidateQueries({ queryKey: keys.detail.byId(entityId) });
+  void queryClient.invalidateQueries({ queryKey: keys.list.base });
 
   if (organizationId && organizationId !== entityId) {
     const orgKeys = getEntityQueryKeys('organization');
-    queryClient.invalidateQueries({ queryKey: orgKeys.detail.byId(organizationId) });
+    void queryClient.invalidateQueries({ queryKey: orgKeys.detail.byId(organizationId) });
   }
 }

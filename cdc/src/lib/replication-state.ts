@@ -8,6 +8,7 @@ const { delaysMs } = resourceLimits.readAgain;
 const { stuckUnhealthyMs } = resourceLimits.health;
 
 /** The failure CDC reads the stream again from; a type alias because the health report's record rejects an interface. */
+// biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which the report's record asks for
 export type ReplicationFailure = {
   /** The first change of the flush that failed; null when no subscription could start and no flush failed before. */
   position: string | null;

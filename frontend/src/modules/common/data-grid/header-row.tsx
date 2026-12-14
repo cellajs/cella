@@ -4,18 +4,18 @@ import { memo } from 'react';
 import { HeaderCell } from './header-cell';
 import type { CalculatedColumn, Maybe, ResizedWidth, SortColumn } from './types';
 
-interface HeaderRowProps<R, SR> {
+interface HeaderRowProps<TRow> {
   sortColumns?: Maybe<readonly SortColumn[]>;
   onSortColumnsChange?: Maybe<(sortColumns: SortColumn[]) => void>;
-  columns: readonly CalculatedColumn<R, SR>[];
-  onColumnResize: (column: CalculatedColumn<R, SR>, width: ResizedWidth) => void;
+  columns: readonly CalculatedColumn<TRow>[];
+  onColumnResize: (column: CalculatedColumn<TRow>, width: ResizedWidth) => void;
   /** Selects the header cell of the column at this index. */
   selectCell: (idx: number) => void;
   selectedCellIdx: number | undefined;
   shouldFocusGrid: boolean;
 }
 
-function HeaderRow<R, SR>({
+function HeaderRow<TRow>({
   columns,
   onColumnResize,
   sortColumns,
@@ -23,7 +23,7 @@ function HeaderRow<R, SR>({
   selectedCellIdx,
   selectCell,
   shouldFocusGrid,
-}: HeaderRowProps<R, SR>) {
+}: HeaderRowProps<TRow>) {
   return (
     <div
       role="row"
@@ -31,7 +31,7 @@ function HeaderRow<R, SR>({
       className="rdg-header-row group-label contents"
     >
       {columns.map((column, index) => (
-        <HeaderCell<R, SR>
+        <HeaderCell<TRow>
           key={column.key}
           column={column}
           {...{ onColumnResize, onSortColumnsChange, sortColumns, selectCell }}
@@ -43,6 +43,6 @@ function HeaderRow<R, SR>({
   );
 }
 
-const HeaderRowMemo = memo(HeaderRow) as <R, SR>(props: HeaderRowProps<R, SR>) => React.JSX.Element;
+const HeaderRowMemo = memo(HeaderRow) as typeof HeaderRow;
 
 export { HeaderRowMemo as HeaderRow };

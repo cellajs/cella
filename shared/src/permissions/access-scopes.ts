@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import type { EntityActionType, EntityType } from '../../types.ts';
+import { objectKeys } from '../utils/object-keys.ts';
 import type { PolicyMatrix } from './types.ts';
 
 /** The only verbs a key or token can be narrowed to; `write` implies `read`. */
@@ -37,7 +38,7 @@ export interface AccessScopes {
  * A key or token still holding a renamed type's old scope fails closed (403, like any denied action).
  */
 export const deriveAccessScopes = (policyMatrix: PolicyMatrix): AccessScopes => {
-  const types = Object.keys(policyMatrix).filter((type): type is AccessScopedEntityType => type !== 'user');
+  const types = objectKeys(policyMatrix).filter((type): type is AccessScopedEntityType => type !== 'user');
   const people: AccessScope[] = Object.hasOwn(policyMatrix, 'user') ? ['user:read'] : [];
   const offered: AccessScopes['offered'] = types.flatMap((type) => scopeVerbs.map((verb): AccessScope => `${type}:${verb}`));
   const all: AccessScopes['all'] = [...offered, ...people];

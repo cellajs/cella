@@ -19,7 +19,10 @@ export const flushKvWrites = () => {
 
 onPageHide(flushKvWrites);
 
-type PendingWrite = { value: string; db: LocalUserDatabase };
+interface PendingWrite {
+  value: string;
+  db: LocalUserDatabase;
+}
 
 /** The records of stores that describe cached rows, by key: the persister stores each in its next cache write. */
 export const cacheWriteRecords = new Map<string, PendingWrite>();

@@ -56,7 +56,12 @@ const { isMediaBlock } = await import('~/modules/common/blocknote/types');
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { userStore } = await import('~/modules/user/user-store');
 
-type AnyBlock = { id: string; type: string; children: AnyBlock[]; props?: Record<string, unknown> };
+interface AnyBlock {
+  id: string;
+  type: string;
+  children: AnyBlock[];
+  props?: Record<string, unknown>;
+}
 
 const organizationId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
 const persist = vi.fn(async (_rows: Attachment[]) => {});

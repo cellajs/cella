@@ -2,8 +2,9 @@
 
 import { z } from '@hono/zod-openapi';
 import type { JSONWebKeySet } from 'jose';
+import { parseJson } from 'shared/utils/parse-json';
 import { AppError } from '#/core/error';
-import { guardedFetch, parseJson } from '#/lib/guarded-fetch';
+import { guardedFetch } from '#/lib/guarded-fetch';
 
 /** Max age of a cached key set, which bounds how long a withdrawn key keeps working. */
 const keySetMaxAgeMs = 60 * 60 * 1000;
@@ -33,7 +34,10 @@ interface LtiSigner {
 }
 
 /** `good` is the last set read whole; `read` is the last read, in flight or settled, which concurrent callers share. */
-type KeySetState = { good?: { keySet: JSONWebKeySet; readAt: number }; read?: { promise: Promise<JSONWebKeySet>; startedAt: number } };
+interface KeySetState {
+  good?: { keySet: JSONWebKeySet; readAt: number };
+  read?: { promise: Promise<JSONWebKeySet>; startedAt: number };
+}
 
 /** Per signer and address, in this process. */
 const keySets = new Map<string, KeySetState>();

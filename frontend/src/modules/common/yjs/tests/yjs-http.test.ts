@@ -29,11 +29,11 @@ class MockProvider {
   wsconnected = false;
   ws: FakeSocket | null = null;
   doc: Y.Doc;
-  private socketClass: new (
+  private readonly socketClass: new (
     url: string,
   ) => FakeSocket;
   messageHandlers: ((encoder: unknown, decoder: unknown, provider: unknown, emitSynced: boolean, type: number) => void)[] = [() => {}];
-  private listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+  private readonly listeners = new Map<string, Set<(...args: unknown[]) => void>>();
 
   constructor(_url: string, _room: string, doc: Y.Doc, opts: { params: Record<string, string>; WebSocketPolyfill: new (url: string) => FakeSocket }) {
     this.params = { ...opts.params };
@@ -153,8 +153,6 @@ http = await vi.importActual<typeof import('~/modules/common/yjs/yjs-http')>('~/
 const { httpChunkBytes } = http;
 const { ApiError } = await import('~/lib/api');
 const { useYjsConnection } = await import('~/modules/common/yjs/yjs-connections');
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const writer = {
   append: vi.fn(),

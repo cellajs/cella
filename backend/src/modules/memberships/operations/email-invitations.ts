@@ -21,7 +21,10 @@ import type { EntityModel } from '#/tables';
 import { log } from '#/utils/logger';
 
 /** One email's invitations; `rawToken` is set only when no account holds the address. */
-type EmailBatch = { channel: EntityModel<ChannelEntityType>; group: (InvitationModel & { rawToken?: string })[] };
+interface EmailBatch {
+  channel: EntityModel<ChannelEntityType>;
+  group: (InvitationModel & { rawToken?: string })[];
+}
 
 interface EmailInvitationsOpts {
   /** Pending invitations of one organization. */

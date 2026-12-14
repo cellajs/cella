@@ -8,6 +8,7 @@ import type { z } from 'zod';
 import type { Severity } from '../../types.ts';
 import { appConfig } from '../config-builder/app-config.ts';
 import type { serviceEnvBase } from '../service/service-env.ts';
+import { isRecord } from '../utils/as-record.ts';
 import { failedQueryReason, isFailedQueryMessage, replaceInStack } from './failed-query.ts';
 import type { OtelLogTransportOptions } from './otel-log-transport.ts';
 import { redactText, redactUrl } from './redact-url.ts';
@@ -33,9 +34,8 @@ const maxCauseDepth = 8;
 const valueQuotingFields = ['detail', 'where', 'internalQuery'] as const;
 
 /** Removes failed queries and URL secrets, in place, from the error nodes the serializer built and their causes. */
-const redactSerializedError = (node: unknown, depth = 0): void => {
-  if (typeof node !== 'object' || node === null || depth > maxCauseDepth) return;
-  const error = node as Record<string, unknown>;
+const redactSerializedError = (error: unknown, depth = 0): void => {
+  if (!isRecord(error) || depth > maxCauseDepth) return;
   const { message, stack } = error;
   if (typeof message !== 'string') return;
 

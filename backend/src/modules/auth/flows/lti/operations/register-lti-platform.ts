@@ -3,11 +3,12 @@
 import type { z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import { generateId } from 'shared/utils/entity-id';
+import { parseJson } from 'shared/utils/parse-json';
 import type { DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { constraintErrorType } from '#/lib/error';
-import { guardedFetch, parseJson, requirePublicHost } from '#/lib/guarded-fetch';
+import { guardedFetch, requirePublicHost } from '#/lib/guarded-fetch';
 import { canvasMembers, ltiPlatformConfigurationMember } from '#/lib/lti-vocabulary';
 import { readHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';

@@ -9,13 +9,13 @@ import { cn } from '~/utils/cn';
 // Hands the value to SelectItem for its check mark: Base UI's ItemIndicator can show a stale selection.
 const SelectValueContext = createContext<string | null | undefined>(undefined);
 
-interface SelectProps extends Omit<SelectPrimitive.Root.Props<string>, 'onValueChange'> {
+interface SelectProps<V extends string> extends Omit<SelectPrimitive.Root.Props<V>, 'onValueChange'> {
   /** Not called when Base UI sets the value to `null`. */
-  onValueChange?: (value: string) => void;
+  onValueChange?: (value: V) => void;
 }
 
 /** Pass `items` when labels differ from values: SelectValue reads them before the popup has ever mounted. */
-export function Select({ onValueChange, value, defaultValue, ...props }: SelectProps) {
+export function Select<V extends string>({ onValueChange, value, defaultValue, ...props }: SelectProps<V>) {
   // Mirrors an uncontrolled value for the check mark in SelectItem
   const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue);
 

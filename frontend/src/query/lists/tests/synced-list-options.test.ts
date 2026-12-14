@@ -14,7 +14,13 @@ import type { ListPage } from '~/query/types';
 
 vi.mock('~/query/query-client', () => ({ queryClient: new QueryClient() }));
 
-type Row = { id: string; name: string; seq: number; organizationId: string; deletedAt: string | null };
+interface Row {
+  id: string;
+  name: string;
+  seq: number;
+  organizationId: string;
+  deletedAt: string | null;
+}
 
 // 'attachment' exists in every app's config.
 const keys = createEntityKeys<{ q: string; orderBy?: string }>('attachment');

@@ -22,7 +22,8 @@ const { recordSecurityEvent } = await import('#/modules/activities/record-securi
 const budget = { points: 5, duration: 60 * 60, blockDuration: 60 * 30 };
 
 function guardedRoute(mode: RateLimitMode, answer: (ctx: Context<Env>) => Response, limits = budget, failureEvent?: SecurityEventType) {
-  const limiter = rateLimiter(mode, `tier_${nanoid(8)}`, ['ip'], { limits, failureEvent });
+  const key = `tier_${nanoid(8)}`;
+  const limiter = mode === 'limit' ? rateLimiter(mode, key, ['ip'], { limits }) : rateLimiter(mode, key, ['ip'], { limits, failureEvent });
   const app = new Hono<Env>();
   app.onError(appErrorHandler);
   app.post('/attempt', limiter, answer);

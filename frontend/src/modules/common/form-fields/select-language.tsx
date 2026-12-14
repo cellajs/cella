@@ -19,7 +19,7 @@ export function SelectLanguage({ value, options, onChange }: SelectLanguageProps
     <ResponsiveSelect
       options={selectOptions}
       value={value}
-      onChange={(lang) => onChange(lang as Language)}
+      onChange={onChange}
       placeholder={t('c:placeholder.select_language')}
       disabled={options.length < 2}
       className="w-full"

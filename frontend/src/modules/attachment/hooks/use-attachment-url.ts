@@ -69,7 +69,7 @@ export function useAttachmentUrl(
       }
     };
 
-    resolve();
+    void resolve();
 
     return () => {
       cancelled = true;

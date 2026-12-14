@@ -4,7 +4,11 @@ import { uploadTemplates } from '../config/transloadit-config.ts';
 import type { UploadTemplateId } from '../types.ts';
 import { appConfig } from './config-builder/app-config.ts';
 
-type TemplateStorage = { use: readonly string[]; publicBucket?: boolean; systemAdminOnly?: boolean };
+interface TemplateStorage {
+  use: readonly string[];
+  publicBucket?: boolean;
+  systemAdminOnly?: boolean;
+}
 
 /** Storage prefix of system uploads; no organization id equals it, since organization ids are UUIDs. */
 export const systemUploadPrefix = 'system';

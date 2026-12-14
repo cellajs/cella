@@ -34,7 +34,7 @@ export function MfaPage() {
       (error) => console.error('Sign out failed:', error),
     );
     clearUserStore();
-    navigate({ to: '/auth/authenticate', replace: true });
+    void navigate({ to: '/auth/authenticate', replace: true });
   };
 
   if (signedIn) return <Spinner size="lg" />;

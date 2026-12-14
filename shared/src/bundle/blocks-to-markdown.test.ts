@@ -4,7 +4,14 @@ import { describe, expect, it } from 'vitest';
 import type { DescriptionBlock } from '../documents/text-from-block.ts';
 import { blocksToMarkdown } from './blocks-to-markdown.ts';
 
-type Inline = { type: string; text?: string; styles?: Record<string, boolean>; href?: string; content?: Inline[]; props?: Record<string, unknown> };
+interface Inline {
+  type: string;
+  text?: string;
+  styles?: Record<string, boolean>;
+  href?: string;
+  content?: Inline[];
+  props?: Record<string, unknown>;
+}
 
 const t = (text: string, styles: Record<string, boolean> = {}): Inline => ({ type: 'text', text, styles });
 const block = (type: string, content: Inline[] | undefined, props: Record<string, unknown> = {}, children: DescriptionBlock[] = []) =>

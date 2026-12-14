@@ -16,7 +16,9 @@ import { isoDateAgo } from '#/utils/iso-date';
 
 const dbCtx = { var: { db: baseDb } };
 
-type StepUpContext = { var: Pick<GuardVariables, 'session'> & Pick<Env['Variables'], 'stepUpCookie'> };
+interface StepUpContext {
+  var: Pick<GuardVariables, 'session'> & Pick<Env['Variables'], 'stepUpCookie'>;
+}
 
 /**
  * Whether a session stands stepped up now for `tier`, and what its user can offer when it does not.

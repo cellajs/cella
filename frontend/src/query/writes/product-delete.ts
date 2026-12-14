@@ -18,7 +18,10 @@ import { createRowsOf, type DeleteVariables } from '~/query/writes/mutation-vari
 import { createStxForDelete } from '~/query/writes/stx';
 import { createResourceError } from '~/utils/resource-error';
 
-type ProductRow = RowBase & { entityType: ProductEntityType; organizationId: string };
+interface ProductRow extends RowBase {
+  entityType: ProductEntityType;
+  organizationId: string;
+}
 
 /** What a delete request answers: the ids of the rows the server refused, if any. */
 type DeleteAnswer = { refusedIds?: string[] } | undefined;

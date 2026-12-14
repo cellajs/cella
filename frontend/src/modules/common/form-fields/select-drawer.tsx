@@ -7,7 +7,11 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerLead, DrawerRowGroup, Drawer
 import { cn } from '~/utils/cn';
 
 /** Consecutive options with the same `group` share one heading. */
-export type SelectDrawerOption<TValue extends string> = { value: TValue; label: ReactNode; group?: string };
+export interface SelectDrawerOption<TValue extends string> {
+  value: TValue;
+  label: ReactNode;
+  group?: string;
+}
 
 export function groupRuns<TOption extends { group?: string }>(options: readonly TOption[]) {
   const runs: { group?: string; options: TOption[] }[] = [];

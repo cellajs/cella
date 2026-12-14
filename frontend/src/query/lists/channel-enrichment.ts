@@ -2,23 +2,22 @@
 
 import type { Query } from '@tanstack/react-query';
 import { type ChannelEntityType, isChannel } from 'shared';
+import { isRecord } from 'shared/utils/as-record';
 import { writeKeepingMark } from '~/query/lists/cache-mutations';
 import { getRegisteredEntityTypes } from '~/query/lists/entity-query-registry';
 import { isPagedList } from '~/query/lists/list-data';
 import { queryClient } from '~/query/query-client';
 
-/** A cached row of a channel below the organization. */
-type EnrichableChannel = { id: string; organizationId: string; organizationSlug?: string };
-
 interface EnrichableListData {
-  pages: { results: EnrichableChannel[] }[];
+  pages: { results: unknown[] }[];
 }
 
 /** organizationId -> slug */
 type OrganizationSlugs = Map<string, string>;
 
 /** A row whose organization no list holds carries no slug: its link takes the id, which `rewriteUrlToSlug` corrects. */
-function enrichWithOrganizationSlug(item: EnrichableChannel, slugs: OrganizationSlugs): EnrichableChannel {
+function enrichWithOrganizationSlug(item: unknown, slugs: OrganizationSlugs): unknown {
+  if (!isRecord(item) || typeof item.organizationId !== 'string') return item;
   const organizationSlug = slugs.get(item.organizationId);
   return item.organizationSlug === organizationSlug ? item : { ...item, organizationSlug };
 }
@@ -49,9 +48,11 @@ function readOrganizationSlugs(): OrganizationSlugs {
   const slugs: OrganizationSlugs = new Map();
   for (const query of queryClient.getQueryCache().findAll({ queryKey: ['organization', 'list'] })) {
     const data = query.state.data;
-    if (!isPagedList<{ id: string; slug: string }>(data)) continue;
+    if (!isPagedList(data)) continue;
     for (const page of data.pages) {
-      for (const item of page.results) slugs.set(item.id, item.slug);
+      for (const item of page.results) {
+        if (isRecord(item) && typeof item.id === 'string' && typeof item.slug === 'string') slugs.set(item.id, item.slug);
+      }
     }
   }
   return slugs;
@@ -71,13 +72,13 @@ function enrichEntityType(entityType: ChannelEntityType, slugs: OrganizationSlug
 
   for (const query of cache.findAll({ queryKey: [entityType, 'list'] })) {
     const data = query.state.data;
-    if (!isPagedList<EnrichableChannel>(data)) continue;
+    if (!isPagedList(data)) continue;
     const enriched = enrichListData(data, slugs);
     if (enriched !== data) setCacheData(query.queryKey, enriched);
   }
 
   for (const query of cache.findAll({ queryKey: [entityType, 'detail'] })) {
-    const data = query.state.data as EnrichableChannel | undefined;
+    const data = query.state.data;
     if (!data) continue;
     const enriched = enrichWithOrganizationSlug(data, slugs);
     if (enriched !== data) setCacheData(query.queryKey, enriched);

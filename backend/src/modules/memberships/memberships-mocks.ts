@@ -8,7 +8,7 @@ import type { InsertMembershipModel, MembershipModel } from '#/modules/membershi
 import { mockActorRef, mockUserBase } from '#/schemas/entity-base-mocks';
 
 /** Declared here: an import from memberships-schema would be circular. */
-type MembershipBase = Omit<MembershipModel, 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy'>;
+type MembershipRowBase = Omit<MembershipModel, 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy'>;
 
 const membershipOrderMap: Map<string, number> = new Map();
 
@@ -19,7 +19,10 @@ export const getMembershipOrderOffset = (channelId: string): number => {
   return offset;
 };
 
-type ChannelRef = { id: string; tenantId: string } & Partial<ChannelIdColumns>;
+interface ChannelRef extends Partial<ChannelIdColumns> {
+  id: string;
+  tenantId: string;
+}
 type ChannelIdOverrides = Partial<ChannelIdColumns>;
 
 /** An `ancestorId` that invents ids suits a wire mock only: in a database row those ids violate foreign keys. */
@@ -40,14 +43,14 @@ const membershipChannelIdColumns = (
   return columns;
 };
 
-type MockMembershipBaseOptions = {
+interface MockMembershipBaseOptions {
   channelType?: ChannelEntityType;
   channelId?: string;
   channelIds?: ChannelIdOverrides;
   userId?: string;
   tenantId?: string;
   role?: EntityRole;
-};
+}
 
 /** For an organization, skips the role a channel below brings along, unless no other role is left. */
 const randomRole = (channelType: ChannelEntityType) => {
@@ -56,7 +59,7 @@ const randomRole = (channelType: ChannelEntityType) => {
   return faker.helpers.arrayElement(drawn.length ? drawn : roles);
 };
 
-const generateMembershipBase = (options: MockMembershipBaseOptions = {}): MembershipBase => {
+const generateMembershipBase = (options: MockMembershipBaseOptions = {}): MembershipRowBase => {
   const channelType = options.channelType ?? 'organization';
   const channelId = options.channelId ?? mockUuid();
   return {
@@ -71,7 +74,7 @@ const generateMembershipBase = (options: MockMembershipBaseOptions = {}): Member
     muted: false,
     hidden: false,
     broughtAlong: false,
-  } as MembershipBase;
+  } as MembershipRowBase;
 };
 
 /** A membership row whose ancestor ids come from the channel row, never invented: foreign keys hold. */
@@ -95,11 +98,11 @@ export const mockChannelMembership = (
   }) as InsertMembershipModel;
 
 /** Deterministic membership-base fragment. */
-export const mockMembershipBase = (key = 'membership-base:default', options: MockMembershipBaseOptions = {}): MembershipBase =>
+export const mockMembershipBase = (key = 'membership-base:default', options: MockMembershipBaseOptions = {}): MembershipRowBase =>
   withFakerSeed(key, () => generateMembershipBase(options));
 
 /** The membership a channel's response mock includes: its type, tenant and ancestor ids are the mocked row's own. */
-export const mockMembershipOf = (key: string, channel: ChannelRef & { entityType: ChannelEntityType }): MembershipBase => {
+export const mockMembershipOf = (key: string, channel: ChannelRef & { entityType: ChannelEntityType }): MembershipRowBase => {
   const { entityType: channelType, id: channelId, tenantId } = channel;
   const channelIds: ChannelIdOverrides = {};
   for (const ancestor of hierarchy.getOrderedAncestors(channelType)) {

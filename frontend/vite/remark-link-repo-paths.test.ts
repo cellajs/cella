@@ -17,7 +17,12 @@ const docsTransform = remarkLinkRepoPaths({
   },
 });
 
-type Node = { type: string; value?: string; url?: string; children?: Node[] };
+interface Node {
+  type: string;
+  value?: string;
+  url?: string;
+  children?: Node[];
+}
 
 const para = (...children: Node[]): Node => ({ type: 'root', children: [{ type: 'paragraph', children }] });
 const code = (value: string): Node => ({ type: 'inlineCode', value });

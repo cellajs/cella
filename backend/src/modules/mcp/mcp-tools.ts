@@ -2,6 +2,7 @@
 
 import { type OpenAPIHono, type RouteConfig, z } from '@hono/zod-openapi';
 import { type AccessScope, type AccessScopedEntityType, accessScopes, type ConfigSwitch, type EntityActionType } from 'shared';
+import { isRecord } from 'shared/utils/as-record';
 import type { Env, OrgContext, RequestContext } from '#/core/context';
 import { toolAction, type XMcpTool } from '#/core/openapi-extensions';
 import { createServerStx, createServerStxStamping } from '#/core/stx/create-server-stx';
@@ -17,7 +18,7 @@ export interface McpToolDescriptor {
 }
 
 /** The route's JSON body, or the type and detail of the error the route answered with. */
-export type McpToolOutcome = { ok: true; output: unknown } | { ok: false; type: string; detail: string };
+type McpToolOutcome = { ok: true; output: unknown } | { ok: false; type: string; detail: string };
 
 /** A route exposed to MCP clients: named and described by the route, run by the route's own handler. */
 export interface McpTool {
@@ -54,9 +55,8 @@ function splitStx(schema: z.ZodType): { modelSchema: z.ZodType; withServerStx: (
     return {
       modelSchema: z.object(shape),
       withServerStx: (value) => {
-        const record = value as Record<string, unknown>;
-        const ops = record?.ops;
-        const stx = ops && typeof ops === 'object' ? createServerStxStamping(ops as Record<string, unknown>) : createServerStx();
+        const record: Record<string, unknown> = isRecord(value) ? value : {};
+        const stx = isRecord(record.ops) ? createServerStxStamping(record.ops) : createServerStx();
         return { ...record, stx };
       },
     };
@@ -75,7 +75,7 @@ function splitStx(schema: z.ZodType): { modelSchema: z.ZodType; withServerStx: (
 
 /** JSON Schema for `tools/list` from the route's input schemas; an object sets `additionalProperties: false`. */
 function toInputSchema(schema: z.ZodType): Record<string, unknown> {
-  const json = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }) as Record<string, unknown>;
+  const json = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' });
   if (json.type === 'object' && json.additionalProperties === undefined) json.additionalProperties = false;
   return json;
 }
@@ -84,9 +84,9 @@ function toInputSchema(schema: z.ZodType): Record<string, unknown> {
 async function toOutcome(response: Response): Promise<McpToolOutcome> {
   const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (response.ok) return { ok: true, output: body };
-  const error = (body ?? {}) as { type?: string; detail?: string };
-  if (response.status >= 500) return { ok: false, type: error.type ?? 'server_error', detail: 'Internal server error' };
-  return { ok: false, type: error.type ?? 'error', detail: error.detail ?? response.statusText };
+  const type = isRecord(body) && typeof body.type === 'string' ? body.type : undefined;
+  if (response.status >= 500) return { ok: false, type: type ?? 'server_error', detail: 'Internal server error' };
+  return { ok: false, type: type ?? 'error', detail: isRecord(body) && typeof body.detail === 'string' ? body.detail : response.statusText };
 }
 
 function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?: ConfigSwitch }, spec: XMcpTool): McpTool {
@@ -135,7 +135,7 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
       _meta: { scope, approvalRequired: spec.approvalRequired },
     },
     call: async (ctx, args) => {
-      const record = (args ?? {}) as Record<string, unknown>;
+      const record: Record<string, unknown> = isRecord(args) ? args : {};
       const pick = (keys: string[]) => Object.fromEntries(keys.filter((key) => key in record).map((key) => [key, record[key]]));
       const rest = Object.fromEntries(Object.entries(record).filter(([key]) => !paramKeys.includes(key) && !queryKeys.includes(key)));
       const rawParams = pick(paramKeys);

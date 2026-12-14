@@ -19,6 +19,7 @@ import {
 import {
   findSubjectRows,
   getNotificationSource,
+  type NotificationCandidate,
   type NotificationSource,
   type NotificationSubjectRow,
 } from '#/modules/notification/notification-sources';
@@ -26,8 +27,6 @@ import { sendInstantEmails } from '#/modules/notification/operations/send-instan
 import { isPushSendConfigured, sendNotificationPush } from '#/modules/push/push-sender';
 import { findBoundHosts } from '#/permissions/bound-hosts';
 import { log } from '#/utils/logger';
-
-type Candidate = { userId: string; kind: NotificationKind };
 
 interface EventIds {
   organizationId: string;
@@ -97,7 +96,7 @@ async function fanOutRow(
 ): Promise<WrittenNotification[]> {
   const { entityType } = source;
 
-  const candidates = new Map<string, Candidate>();
+  const candidates = new Map<string, NotificationCandidate>();
   // The first kind added wins: a mention outranks the kind `resolveRecipients` gives the same user.
   const add = (userId: string | null | undefined, kind: NotificationKind) => {
     if (!userId || userId === actorId) return;
@@ -147,8 +146,8 @@ async function filterByReadAccess(
   entityType: ProductEntityType,
   row: NotificationSubjectRow,
   channelId: string,
-  candidates: Candidate[],
-): Promise<Candidate[]> {
+  candidates: NotificationCandidate[],
+): Promise<NotificationCandidate[]> {
   const accessByUser = await getUserAccess(dbCtx, { userIds: candidates.map((candidate) => candidate.userId) });
   const known = candidates.flatMap((candidate) => {
     const access = accessByUser.get(candidate.userId);

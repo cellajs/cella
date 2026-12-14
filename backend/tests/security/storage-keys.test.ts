@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { batchCreateAttachments, getUploadToken, linkAttachmentKeys, type PresignAttachmentUrlsResponse, presignAttachmentUrls } from 'sdk';
+import { batchCreateAttachments, getUploadToken, linkAttachmentKeys, presignAttachmentUrls } from 'sdk';
 import { appConfig } from 'shared';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
@@ -11,7 +11,7 @@ import { adminRole, defaultHeaders, overrideConfig } from '../fixtures';
 import { adminDb, expectRefusal } from '../helpers';
 import { attachmentBody, seedAttachmentHome } from '../hierarchy-helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createFactorOrgUser, createOrgUser, createTestTenant, type TestTenant } from './helpers';
 
@@ -125,9 +125,9 @@ describe('Attachment storage keys', async () => {
       expect((await create(bodyFor(id, { original: keyOf(attacker, 'own.pdf') }))).response.status).toBe(201);
       await plantKeys(id, planted);
 
-      const { data, response } = await presign(id);
-      expect(response.status).toBe(200);
-      const result = data as PresignAttachmentUrlsResponse;
+      const signed = await presign(id);
+      expect(signed.response.status).toBe(200);
+      const result = dataOf(signed);
       expect(result.results, planted).toEqual([]);
       expect(result.refusedIds, planted).toEqual([id]);
     }
@@ -163,9 +163,9 @@ describe('Attachment storage keys', async () => {
     // A row written before keys were checked: presign refuses the planted key without the create check.
     expect(await plantKeys(id, keyOf(victim, 'contract.pdf'))).toHaveLength(1);
 
-    const { data, response } = await presign(id);
-    expect(response.status).toBe(200);
-    const result = data as PresignAttachmentUrlsResponse;
+    const signed = await presign(id);
+    expect(signed.response.status).toBe(200);
+    const result = dataOf(signed);
     expect(result.results).toEqual([]);
     expect(result.refusedIds).toEqual([id]);
   });
@@ -176,9 +176,9 @@ describe('Attachment storage keys', async () => {
     expect((await create(bodyFor(id, { original: key }))).response.status).toBe(201);
     expect(await storageOf(id)).toEqual(privateStorage);
 
-    const { data, response } = await presign(id);
-    expect(response.status).toBe(200);
-    const result = data as PresignAttachmentUrlsResponse;
+    const signed = await presign(id);
+    expect(signed.response.status).toBe(200);
+    const result = dataOf(signed);
     expect(result.refusedIds).toEqual([]);
     expect(result.results[0]?.url).toContain(key);
   });
@@ -195,7 +195,7 @@ describe('Attachment storage keys', async () => {
       headers: { ...defaultHeaders, Cookie: attacker.sessionCookie },
     });
     expect(own.response.status).toBe(200);
-    expect((own.data as { sub: string }).sub).toBe(`${attacker.organization.id}/${attacker.user.id}`);
+    expect(dataOf(own).sub).toBe(`${attacker.organization.id}/${attacker.user.id}`);
   });
 
   it("must not register a member's upload via an API key", async () => {

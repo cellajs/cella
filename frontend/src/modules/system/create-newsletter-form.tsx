@@ -54,7 +54,10 @@ export function CreateNewsletterForm({ organizationIds }: { organizationIds: str
   const { mutate: send, isPending } = useMutation<SendNewsletterResponse, ApiError, MutationData<SendNewsletterData>>({
     mutationFn: (variables) => withStepUp(() => sendNewsletter(variables)),
     onSuccess: () => {
-      if (testOnly) return toaster.success(t('c:success.test_email'));
+      if (testOnly) {
+        toaster.success(t('c:success.test_email'));
+        return;
+      }
       form.reset();
       toaster.success(t('c:success.create_newsletter'));
       sheeter.getState().remove(newsletterFormId);

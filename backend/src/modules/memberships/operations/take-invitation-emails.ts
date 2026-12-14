@@ -20,7 +20,9 @@ const tenantEmails = getRateLimiterInstance({ keyPrefix: 'invitationEmailTenant'
 const addressKey = (tenantId: string, email: string) => keyPartOf('tenantId', tenantId) + keyPartOf('email', email);
 
 /** The tenant whose day the caps count. */
-export type InvitationEmailsContext = { var: Pick<ActorContext['var'], 'tenantId' | 'tenant'> };
+export interface InvitationEmailsContext {
+  var: Pick<ActorContext['var'], 'tenantId' | 'tenant'>;
+}
 
 interface TakeInvitationEmailsInput {
   sendNow: string[];

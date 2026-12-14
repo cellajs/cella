@@ -5,7 +5,9 @@ import type { ProductModuleConfig } from '#/lib/module';
 import type { ModuleNotifications, NotificationSubjectRow } from '#/modules/notification/notification-sources';
 
 /** A subject row of a product that hangs under a host row, e.g. a comment under an item. */
-type ThreadRow = NotificationSubjectRow & { hostId: string | null };
+interface ThreadRow extends NotificationSubjectRow {
+  hostId: string | null;
+}
 
 describe('ModuleNotifications', () => {
   it('types the row readers to the row of the module, with no cast per field', async () => {

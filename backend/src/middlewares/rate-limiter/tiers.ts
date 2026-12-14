@@ -1,7 +1,14 @@
 // review:unreviewed
 
 import type { ErrorKey } from '#/core/error';
-import { blockSpentBucket, getRateLimiterInstance, refundAttempt, refuseRateLimited, reserveAttempt } from '#/middlewares/rate-limiter/buckets';
+import {
+  type AttemptReservation,
+  blockSpentBucket,
+  getRateLimiterInstance,
+  refundAttempt,
+  refuseRateLimited,
+  reserveAttempt,
+} from '#/middlewares/rate-limiter/buckets';
 import type { BucketLimits, LimiterStore, Outcome, Tier } from '#/middlewares/rate-limiter/types';
 import { log } from '#/utils/logger';
 
@@ -33,7 +40,7 @@ export interface Reservation {
 export const reserveTiers = async (tiers: Tier[], key: string, refusalType?: ErrorKey): Promise<Reservation> => {
   const reservation: Reservation = { key, held: [] };
   for (const tier of tiers) {
-    let taken: Awaited<ReturnType<typeof reserveAttempt>>;
+    let taken: AttemptReservation;
     try {
       taken = await reserveAttempt(tier.store, key, tier.limits);
     } catch (err) {

@@ -86,7 +86,9 @@ export const config = {
   menuStructure: [{ entityType: 'organization', nestedType: null } as const],
 
   /** Nav bar, how the menu groups channels and where page tabs show: `NavigationConfig`. */
-  navigation: { navBar: true, menu: 'all', pageTabs: {} } as NavigationConfig<(typeof hierarchy.channelTypes)[number]>,
+  navigation: { navBar: true, menu: 'all', pageTabs: {} } satisfies NavigationConfig<(typeof hierarchy.channelTypes)[number]> as NavigationConfig<
+    (typeof hierarchy.channelTypes)[number]
+  >,
 
   /**
    * The placements each slot shows, by id: `order` puts tabs on a channel's bar or sections on a
@@ -268,7 +270,7 @@ export const config = {
   // Authentication
 
   // Typed as a list: a mode may name a method the default leaves off, as development names `lti`.
-  enabledAuthMethods: ['passkey', 'totp', 'magic', 'sso'] as readonly BaseAuthMethods[],
+  enabledAuthMethods: ['passkey', 'totp', 'magic', 'sso'] satisfies readonly BaseAuthMethods[] as readonly BaseAuthMethods[],
   /**
    * The origins of the LTI platforms whose pages may frame the app's embedded pages (under `/embed/`), per mode while
    * `enabledAuthMethods` names `lti`: the frontend's CSP for those documents lists them in `frame-ancestors`. Empty
@@ -350,7 +352,7 @@ export const config = {
 
   // Storage & uploads (S3)
 
-  s3: { region: 'nl-ams', host: 's3.nl-ams.scw.cloud' } as S3ConfigInput,
+  s3: { region: 'nl-ams', host: 's3.nl-ams.scw.cloud' } satisfies S3ConfigInput as S3ConfigInput,
 
   uploadTemplateIds: ['thumbnail', 'banner', 'attachment', 'newsletter'] as const,
 
@@ -372,7 +374,7 @@ export const config = {
     maxFileSize: 10 * 1024 * 1024,
     maxTotalSize: 1024 * 1024 * 1024,
     allowedContentTypes: [] as string[],
-    excludedContentTypes: ['video/*'] as string[],
+    excludedContentTypes: ['video/*'],
     downloadConcurrency: 2,
     downloadRetryAttempts: 3,
     uploadRetryAttempts: 3,

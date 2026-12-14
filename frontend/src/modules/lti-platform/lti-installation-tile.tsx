@@ -32,7 +32,7 @@ import { type EntityRoute, getChannelPageRoute } from '~/utils/channel-route';
 
 type PersonalField = LtiInstallation['requestedFields'][number];
 
-type AccessScope = LtiInstallation['requestedScopes'][number];
+type RequestedScope = LtiInstallation['requestedScopes'][number];
 
 type TabChannelType = LtiInstallation['channelTypes'][number];
 
@@ -85,7 +85,7 @@ function LtiToolPageLinks({ pages }: { pages: ReturnType<typeof ltiToolPages> })
 }
 
 /** `user:read` gets its own label: the LTI tool reads people only in contexts where it has a tab that opens. */
-const ltiScopeLabel = (t: TFunction, scope: AccessScope) => (scope === 'user:read' ? t('c:lti_scope_user_read') : scopeLabel(t, scope));
+const ltiScopeLabel = (t: TFunction, scope: RequestedScope) => (scope === 'user:read' ? t('c:lti_scope_user_read') : scopeLabel(t, scope));
 
 /** Shows what an approval trusts; the tile sets personal fields, access scopes and channel types after approval. */
 function ApproveLtiToolDialog({ installation, context }: { installation: LtiInstallation; context: QueryOrgContext }) {
@@ -252,11 +252,11 @@ function InstallationApiAccess({ installation, context }: { installation: LtiIns
   const { t } = useTranslation();
   const { mutate, isPending } = useUpdateLtiInstallationMutation();
 
-  const update = (grantedScopes: AccessScope[]) => mutate({ path: { ...context, ltiInstallationId: installation.id }, body: { grantedScopes } });
-  const grant = (scope: AccessScope) => update([...installation.grantedScopes, scope]);
-  const withdraw = (scope: AccessScope) => update(installation.grantedScopes.filter((granted) => granted !== scope));
+  const update = (grantedScopes: RequestedScope[]) => mutate({ path: { ...context, ltiInstallationId: installation.id }, body: { grantedScopes } });
+  const grant = (scope: RequestedScope) => update([...installation.grantedScopes, scope]);
+  const withdraw = (scope: RequestedScope) => update(installation.grantedScopes.filter((granted) => granted !== scope));
 
-  const openWithdrawConfirm = (event: MouseEvent<HTMLButtonElement>, scope: AccessScope) =>
+  const openWithdrawConfirm = (event: MouseEvent<HTMLButtonElement>, scope: RequestedScope) =>
     openConfirm(event.currentTarget, {
       id: `withdraw-lti-scope-${installation.id}-${scope}`,
       title: <NamedText i18nKey="c:confirm.withdraw_api_access" name={installation.name} />,

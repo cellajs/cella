@@ -6,7 +6,7 @@ import { useRovingTabIndex } from './hooks';
 import type { CalculatedColumn, CellRendererProps, MergedSlots, TileSide } from './types';
 import { bodyCellFocusRing, cn, createCellEvent, getCellClassname, getCellStyle, isCellEditableUtil } from './utils/grid-utils';
 
-function Cell<R, SR>({
+function Cell<TRow>({
   column,
   isCellSelected,
   row,
@@ -20,7 +20,7 @@ function Cell<R, SR>({
   selectCell,
   style,
   ...props
-}: CellRendererProps<R, SR>) {
+}: CellRendererProps<TRow>) {
   const { tabIndex, childTabIndex, onFocus } = useRovingTabIndex(isCellSelected);
 
   const { cellClass } = column;
@@ -53,7 +53,7 @@ function Cell<R, SR>({
     selectCellWrapper(true);
   }
 
-  function handleRowChange(newRow: R) {
+  function handleRowChange(newRow: TRow) {
     onRowChange(column, rowIdx, newRow);
   }
 
@@ -96,18 +96,18 @@ function Cell<R, SR>({
   );
 }
 
-interface MergedCellContentProps<R, SR> {
-  column: CalculatedColumn<R, SR>;
-  slots: MergedSlots<R, SR>;
-  row: R;
+interface MergedCellContentProps<TRow> {
+  column: CalculatedColumn<TRow>;
+  slots: MergedSlots<TRow>;
+  row: TRow;
   rowIdx: number;
   isCellEditable: boolean;
   tabIndex: number;
-  onRowChange: (column: CalculatedColumn<R, SR>, rowIdx: number, newRow: R) => void;
+  onRowChange: (column: CalculatedColumn<TRow>, rowIdx: number, newRow: TRow) => void;
 }
 
 /** Slots render no placeholder; an empty slot collapses unless it has a fixed width. */
-function MergedCellContent<R, SR>({ column, slots, row, rowIdx, isCellEditable, tabIndex, onRowChange }: MergedCellContentProps<R, SR>) {
+function MergedCellContent<TRow>({ column, slots, row, rowIdx, isCellEditable, tabIndex, onRowChange }: MergedCellContentProps<TRow>) {
   function renderSide(side: TileSide, sideClassName: string) {
     const sideSlots = slots[side];
     if (sideSlots.length === 0) return null;
@@ -119,7 +119,7 @@ function MergedCellContent<R, SR>({ column, slots, row, rowIdx, isCellEditable, 
         rowIdx,
         isCellEditable: false,
         tabIndex,
-        onRowChange: (newRow: R) => onRowChange(slotColumn, rowIdx, newRow),
+        onRowChange: (newRow: TRow) => onRowChange(slotColumn, rowIdx, newRow),
       });
       // A fixed width holds its place in a row without content, keeping the host's content in line with its header
       if (content == null && width == null) return null;
@@ -154,7 +154,7 @@ function MergedCellContent<R, SR>({ column, slots, row, rowIdx, isCellEditable, 
             rowIdx,
             isCellEditable,
             tabIndex,
-            onRowChange: (newRow: R) => onRowChange(column, rowIdx, newRow),
+            onRowChange: (newRow: TRow) => onRowChange(column, rowIdx, newRow),
           })}
         </div>
         {renderSide('right', 'shrink-0')}
@@ -164,7 +164,7 @@ function MergedCellContent<R, SR>({ column, slots, row, rowIdx, isCellEditable, 
   );
 }
 
-function renderCellContent<R, SR>(column: CellRendererProps<R, SR>['column'], props: Parameters<typeof column.renderCell>[0]) {
+function renderCellContent<TRow>(column: CellRendererProps<TRow>['column'], props: Parameters<typeof column.renderCell>[0]) {
   const content = column.renderCell(props);
   if (content == null && column.placeholderValue != null) {
     return <span className="text-muted-foreground">{column.placeholderValue}</span>;
@@ -172,5 +172,5 @@ function renderCellContent<R, SR>(column: CellRendererProps<R, SR>['column'], pr
   return content;
 }
 
-export const CellComponent = memo(Cell) as <R, SR>(props: CellRendererProps<R, SR>) => React.JSX.Element;
-export const defaultRenderCell = <R, SR>(key: React.Key, props: CellRendererProps<R, SR>) => <CellComponent key={key} {...props} />;
+export const CellComponent = memo(Cell) as typeof Cell;
+export const defaultRenderCell = <TRow,>(key: React.Key, props: CellRendererProps<TRow>) => <CellComponent key={key} {...props} />;

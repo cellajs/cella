@@ -30,7 +30,9 @@ export const isSignableKey = (key: string, bucketName: string, organizationId: s
   !isLocalStorageKey(key) &&
   isOrganizationKey(key, organizationId);
 
-type StoredKeys = { original: string } & Partial<Record<string, unknown>>;
+interface StoredKeys extends Partial<Record<string, unknown>> {
+  original: string;
+}
 
 /** The stored key of an attachment's `variant`, falling back to the original for a variant not generated. */
 export const variantKeyOf = (keys: StoredKeys, variant: string): string => {

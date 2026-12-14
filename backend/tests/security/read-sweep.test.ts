@@ -20,8 +20,14 @@ import { clearSecurityTestData, createFactorOrgUser, createOrgUser, createTestTe
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-type Parameter = { name: string; in: string; schema?: { enum?: unknown[] } };
-type BodySchema = { properties?: { ops?: { properties?: Record<string, { type?: string }> } } };
+interface Parameter {
+  name: string;
+  in: string;
+  schema?: { enum?: unknown[] };
+}
+interface BodySchema {
+  properties?: { ops?: { properties?: Record<string, { type?: string }> } };
+}
 
 interface Operation {
   operationId: string;

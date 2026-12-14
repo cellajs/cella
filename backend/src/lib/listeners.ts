@@ -19,14 +19,14 @@ import { log, runWithLogContext } from '#/utils/logger';
 
 type FetchHandler = (request: Request) => Response | Promise<Response>;
 
-interface ListenOptions {
+interface ListenOpts {
   port: number;
   hostname?: string;
 }
 
 /** The public listener: it attaches no upgrade handler, and `/internal/*` answers 404 in any encoding. */
 export function servePublic(
-  { fetch, port, hostname = listenHost() }: ListenOptions & { fetch: FetchHandler },
+  { fetch, port, hostname = listenHost() }: ListenOpts & { fetch: FetchHandler },
   onListening?: (info: AddressInfo) => void,
 ): ServerType {
   return serve({ fetch, hostname, port, serverOptions: { keepAlive: true, keepAliveTimeout: 30_000, requestTimeout: 30_000 } }, onListening);
@@ -77,7 +77,7 @@ function refuseUpgrade(socket: Duplex, status: 401 | 403 | 404): void {
 
 /** The internal listener admits private-network and loopback peers only, and each route still checks its own secret. */
 export function serveInternal(
-  { port, hostname = listenHost() }: ListenOptions,
+  { port, hostname = listenHost() }: ListenOpts,
   onListening?: (info: AddressInfo) => void,
 ): { server: ServerType; close: () => void } {
   const server = serve({ fetch: internalApp.fetch, hostname, port }, onListening);

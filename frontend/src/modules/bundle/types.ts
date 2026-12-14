@@ -48,10 +48,17 @@ export interface BundleSectionTable {
   cells: (row: RowBase, context: BundleSectionContext) => readonly BundleTableCell[];
 }
 
-export type ChannelBundleScope = QueryOrgContext & { entityType: ChannelEntityType; id: string; name: string };
+export interface ChannelBundleScope extends QueryOrgContext {
+  entityType: ChannelEntityType;
+  id: string;
+  name: string;
+}
 
 /** A product type's live rows read so far. */
-export type ChannelBundleProgress = { entityType: ProductEntityType; rows: number };
+export interface ChannelBundleProgress {
+  entityType: ProductEntityType;
+  rows: number;
+}
 
 /** Each level includes the level before it; only `files` stores the export on the server. */
 export type ExportLevel = 'data' | 'documents' | 'files';
@@ -101,7 +108,10 @@ export type ExportRefusal =
   | { source: 'server'; reason: ExportServerRefusal };
 
 /** Told to the user: files the rows name that no export packs, and rows a section failed on. */
-export type ExportGaps = { filesLeftOut: number; failedRows: number };
+export interface ExportGaps {
+  filesLeftOut: number;
+  failedRows: number;
+}
 
 /** `not_saved` when the user closed the save picker. */
 export type ExportOutcome =

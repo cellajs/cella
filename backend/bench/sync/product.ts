@@ -5,7 +5,7 @@ import type { ProductEntityType } from 'shared';
 import { productTables } from '#/db/product-tables.app';
 
 /** Who stamps an edit and when the edit was made: a replayed edit keeps its intent time. */
-export interface EditStamp {
+interface EditStamp {
   sourceId: string;
   intentMs: number;
   /** HLC counter within `intentMs`; 0 when unset. */
@@ -21,11 +21,11 @@ export interface BenchProduct {
   field: string;
   /** Seeded rows of the bench organization, indexed from 0. */
   total: number;
-  rowId(index: number): string;
+  rowId: (index: number) => string;
   /** The list route under an organization path. */
-  listPath(orgPath: string): string;
+  listPath: (orgPath: string) => string;
   /** A PATCH that sets `field` of seeded row `index` to `value`. */
-  edit(index: number, value: string, stamp: EditStamp): { path: string; json: object; mutationId: string };
+  edit: (index: number, value: string, stamp: EditStamp) => { path: string; json: object; mutationId: string };
 }
 
 /** The table that stores the product's rows. */

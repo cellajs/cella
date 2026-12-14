@@ -3,7 +3,7 @@
 import { context, ValueType } from '@opentelemetry/api';
 import { suppressTracing } from '@opentelemetry/core';
 import { sql } from 'drizzle-orm';
-import { isPool } from '#/db/create-connection';
+import { isPool } from 'shared/telemetry/pool-metrics';
 import { baseDb } from '#/db/db';
 import { baseLog } from '#/lib/pino';
 import { otel } from '#/lib/tracing';

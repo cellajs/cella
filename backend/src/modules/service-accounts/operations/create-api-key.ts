@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import type { z } from '@hono/zod-openapi';
 import type { OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
@@ -7,7 +8,7 @@ import { withActorRef } from '#/modules/actors/actor-refs';
 import { getManagedServiceAccount } from '#/modules/service-accounts/operations/get-managed-service-account';
 import { issueApiKey } from '#/modules/service-accounts/operations/issue-api-key';
 import { countLiveApiKeys, scheduleApiKeyExpiry } from '#/modules/service-accounts/service-accounts-queries';
-import type { ApiKeyInput, CreateApiKeyInput } from '#/modules/service-accounts/service-accounts-schema';
+import type { ApiKeyInput, createApiKeyBodySchema } from '#/modules/service-accounts/service-accounts-schema';
 import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
 import { isoDateIn } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
@@ -17,7 +18,7 @@ import { TimeSpan } from '#/utils/time-span';
  * Issues a key; with `rollFrom`, a successor while the predecessor keeps working for the overlap window.
  * The plaintext is in the response once and nowhere else.
  */
-export async function createApiKeyOp(ctx: UserContext & OrgContext, serviceAccountId: string, input: CreateApiKeyInput) {
+export async function createApiKeyOp(ctx: UserContext & OrgContext, serviceAccountId: string, input: z.infer<typeof createApiKeyBodySchema>) {
   const { tenantId } = ctx.var;
   const { account } = await getManagedServiceAccount(ctx, serviceAccountId);
   requireTenantQuota(ctx, 'apiKey', await countLiveApiKeys(ctx, { tenantId }));

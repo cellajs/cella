@@ -20,7 +20,10 @@ const placementKeys: readonly string[] = hierarchy
 // Placement keys keep the row's own nullability: a strict ancestor stays `string`, so an optimistic row validates.
 export type CreateAttachmentInput = (Omit<CreateAttachmentItem, 'stx' | PlacementKey> & Partial<Pick<Attachment, PlacementKey>>)[];
 type UpdateAttachmentFields = UpdateAttachmentData['body']['ops'];
-export type UpdateAttachmentVars = { id: string; ops: UpdateAttachmentFields };
+export interface UpdateAttachmentVars {
+  id: string;
+  ops: UpdateAttachmentFields;
+}
 
 export type CreateAttachmentVars = CreateVariables<CreateAttachmentInput[number]>;
 type UpdateAttachmentFullVars = UpdateVariables<UpdateAttachmentFields>;
@@ -46,7 +49,10 @@ export const deleteAttachmentsMutationFn = async ({ tenantId, organizationId, ro
   batchDeleteAttachments({ path: { tenantId, organizationId }, body: { ids: rows.map((row) => row.id), stx } });
 
 /** Without `shareEndsAt`, a running share keeps its end date. */
-export type ShareAttachmentVars = QueryOrgContext & { id: string; shareEndsAt?: string | null };
+export interface ShareAttachmentVars extends QueryOrgContext {
+  id: string;
+  shareEndsAt?: string | null;
+}
 
 // Minting the stx here is minting it at the edit: a share never queues.
 // Its variables carry no stx: the persister stores no share to replay.

@@ -28,7 +28,7 @@ import {
   endRateLimitWindows,
   failNextEmailSend,
 } from '../helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 import { inviteToOrganization } from './helpers';
 
@@ -104,8 +104,8 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
 
     await inviteToOrganization(organization, [coAdmin.email], adminRole, sessionCookie);
 
-    const { data } = await call(listMyInvitations, { headers: { ...defaultHeaders, Cookie: await createTestSession(coAdmin) } });
-    expect((data as { results: unknown[] }).results).toHaveLength(1);
+    const data = dataOf(await call(listMyInvitations, { headers: { ...defaultHeaders, Cookie: await createTestSession(coAdmin) } }));
+    expect(data.results).toHaveLength(1);
   });
 
   it('refuses a member who publishes, leaving the draft and its held invitations as they were', async () => {
@@ -132,13 +132,13 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
 
     const before = await myInvitations();
     expect(before.response.status).toBe(200);
-    expect((before.data as { results: unknown[] }).results).toHaveLength(0);
+    expect(dataOf(before).results).toHaveLength(0);
 
     const { data: published } = await publish(organization, sessionCookie);
     expect(published).toMatchObject({ invitationCount: 1, organization: { id: organization.id, publishedAt: expect.any(String) } });
 
     const after = await myInvitations();
-    expect((after.data as { results: unknown[] }).results).toHaveLength(1);
+    expect(dataOf(after).results).toHaveLength(1);
   });
 
   it('keeps a held invitation held when it is resent, and sends it at the publish', async () => {
@@ -298,12 +298,12 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     expect(links).toHaveLength(1);
     expect(links[0].id).not.toBe(dispatchedLink.id);
 
-    const { data } = await call(listInvitations, {
+    const answer = await call(listInvitations, {
       path: { tenantId: organization.tenantId, organizationId: organization.id },
       query: { channelId: organization.id, channelType: 'organization' },
       headers: { ...defaultHeaders, Cookie: sessionCookie },
     });
-    const listed = (data as { results: { id: string; email: string }[] }).results;
+    const listed = dataOf(answer).results;
     expect(listed.filter((item) => item.id === held.id)).toEqual([expect.objectContaining({ email: 'deferred@example.com' })]);
   });
 

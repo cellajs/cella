@@ -4,11 +4,10 @@ import { inArray } from 'drizzle-orm';
 import { catchUpMyStream } from 'sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
-import type { StreamCatchupResponse } from '#/schemas';
 import { defaultHeaders } from './fixtures';
 import { adminDb, createTestOrganization } from './helpers';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
@@ -48,7 +47,7 @@ describe('Catchup (view-driven, sequence)', async () => {
     const result = await call(catchUpMyStream, { body: {}, headers: { ...defaultHeaders, Cookie: tenant.sessionCookie } });
 
     expect(result.response.status).toBe(200);
-    const { organizations } = result.data as StreamCatchupResponse;
+    const { organizations } = dataOf(result);
 
     const summary = organizations[tenant.organization.id];
     expect(summary).toBeDefined();
@@ -66,7 +65,7 @@ describe('Catchup (view-driven, sequence)', async () => {
     });
 
     expect(result.response.status).toBe(200);
-    const { views } = result.data as StreamCatchupResponse;
+    const { views } = dataOf(result);
     expect(views).toEqual([{ organizationId: orgId, productType: 'attachment', status: 'ok', frontier: 42 }]);
   });
 
@@ -83,7 +82,7 @@ describe('Catchup (view-driven, sequence)', async () => {
     });
 
     expect(result.response.status).toBe(200);
-    const { views } = result.data as StreamCatchupResponse;
+    const { views } = dataOf(result);
     // The exact non-'ok' status is app-dependent; the shared guarantee is: not 'ok', no numbers.
     expect(views!.map((v) => v.organizationId)).toEqual([otherOrgId, orgId]);
     expect(views![0].status).not.toBe('ok');

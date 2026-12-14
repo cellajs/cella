@@ -65,7 +65,7 @@ const federationSecrets = Object.fromEntries(
       [`${prefix}_CLIENT_SECRET`, z.string().optional()],
     ];
   }),
-) as Record<string, z.ZodOptional<z.ZodString>>;
+);
 
 /** A process whose env fails this schema stops at import. */
 const envSchema = z

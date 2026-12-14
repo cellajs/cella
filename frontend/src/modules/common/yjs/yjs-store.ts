@@ -70,13 +70,13 @@ export type StoreProof = { kind: 'handshake'; applied: AppliedRows } | { kind: '
 /** Stores an edited document on the device. A `local` row holds an edit not proven saved; only a proof clears it. */
 export interface YDocWriter {
   /** Queues an applied update; flushed per task. `local` rows are broadcast to other tabs after the commit. */
-  append(update: Uint8Array, local: boolean, fromTab?: { rowId: number | null }): void;
+  append: (update: Uint8Array, local: boolean, fromTab?: { rowId: number | null }) => void;
   /** Clears local rows: every row in `applied` (handshake), or this tab's own (clean). */
-  prove(proof: StoreProof): Promise<void>;
+  prove: (proof: StoreProof) => Promise<void>;
   /** Moves the document to `unsaveableYDocs` and stops writing. A rejection leaves the edits only in the document. */
-  park(reason: UnsaveableReason): Promise<UnsaveableYDocRecord>;
+  park: (reason: UnsaveableReason) => Promise<UnsaveableYDocRecord>;
   /** Deletes the stored document, and writes nothing more. */
-  drop(): Promise<void>;
+  drop: () => Promise<void>;
   /** True once storing failed for good (the quota, after eviction and one retry); edits still sync online. */
   readonly failed: boolean;
   /** True while local edits wait for their commit: until then they live only in the document. */
@@ -198,15 +198,19 @@ class StoreWriter implements YDocWriter {
   released = false;
 
   readonly key: YDocKey;
+  private readonly scope: YjsDocRef;
+  private readonly db: LocalUserDatabase;
+  private readonly doc: Y.Doc;
+  /** The history the stored rows belong to. */
+  private readonly generation: string;
+  private readonly options: YDocWriterOptions;
 
-  constructor(
-    private readonly scope: YjsDocRef,
-    private readonly db: LocalUserDatabase,
-    private readonly doc: Y.Doc,
-    /** The history the stored rows belong to. */
-    private readonly generation: string,
-    private readonly options: YDocWriterOptions,
-  ) {
+  constructor(scope: YjsDocRef, db: LocalUserDatabase, doc: Y.Doc, generation: string, options: YDocWriterOptions) {
+    this.scope = scope;
+    this.db = db;
+    this.doc = doc;
+    this.generation = generation;
+    this.options = options;
     this.key = { entityType: scope.entityType, entityId: scope.entityId };
     writers.add(this);
     doc.once('destroy', () => this.release());
@@ -655,7 +659,10 @@ function watchLocalUserDb<T>(query: (db: LocalUserDatabase) => Promise<T>, empty
 
 export const watchUnsavedYDocs = (onChange: (docs: UnsavedYDoc[]) => void) => watchLocalUserDb(readUnsaved, [], onChange);
 
-type StoredState = { stored: boolean; unsynced: boolean };
+interface StoredState {
+  stored: boolean;
+  unsynced: boolean;
+}
 
 /** Whether a document is stored, and with unsynced edits; undefined while unknown. */
 export function useStoredYDoc(key: YDocKey | undefined): StoredState | undefined {

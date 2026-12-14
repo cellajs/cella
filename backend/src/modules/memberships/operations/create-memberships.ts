@@ -8,7 +8,7 @@ import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { channelIdColumnsOf, isHeldInvitation } from '#/modules/memberships/helpers/membership-helpers';
 import { membershipShownTo } from '#/modules/memberships/helpers/select';
-import type { invitationsTable } from '#/modules/memberships/invitations-db';
+import type { InsertInvitationModel } from '#/modules/memberships/invitations-db';
 import { insertInvitations, reissueInvitations } from '#/modules/memberships/invitations-queries';
 import { clearBroughtAlong } from '#/modules/memberships/memberships-queries';
 import type { membershipCreateBodySchema } from '#/modules/memberships/memberships-schema';
@@ -84,18 +84,20 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
     // A member invited again now holds the membership on purpose: `endBroughtAlongMemberships` no longer ends it.
     await clearBroughtAlong(txCtx, { userIds: planned('member').map(({ userId }) => userId), channelId: entity.id, by: user.id });
     const inserted = await insertInvitations(txCtx, {
-      invitations: invites.map(({ email, userId }): typeof invitationsTable.$inferInsert => ({
-        id: generateId(),
-        email,
-        userId,
-        role,
-        status: held ? 'held' : 'pending',
-        createdBy: user.id,
-        channelType,
-        tenantId,
-        ...channelIdColumnsOf(entity),
-        channelId: entity.id,
-      })),
+      invitations: invites.map(
+        ({ email, userId }): InsertInvitationModel => ({
+          id: generateId(),
+          email,
+          userId,
+          role,
+          status: held ? 'held' : 'pending',
+          createdBy: user.id,
+          channelType,
+          tenantId,
+          ...channelIdColumnsOf(entity),
+          channelId: entity.id,
+        }),
+      ),
     });
     const status = held ? 'held' : 'pending';
     await reissueInvitations(txCtx, { invitations: resends.map(({ invitation }) => invitation), role, status, by: user.id });

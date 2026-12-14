@@ -16,6 +16,7 @@ import {
   seqOf,
 } from '~/query/lists/entity-query-registry';
 import { findInCache } from '~/query/lists/find-in-list-cache';
+import { isRow } from '~/query/lists/list-data';
 import type { RowBase } from '~/query/lists/types';
 import { isTombstone, spliceRowsIntoLists } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
@@ -35,7 +36,7 @@ export function removeRow(entityType: ProductEntityType, entityId: string, organ
 
 /** Marks a cached detail for a refetch at its next read, without refetching it now. */
 export function markDetailStale(entityId: string, keys: EntityKeys): void {
-  queryClient.invalidateQueries({ queryKey: keys.detail.byId(entityId), refetchType: 'none' });
+  void queryClient.invalidateQueries({ queryKey: keys.detail.byId(entityId), refetchType: 'none' });
 }
 
 /** Drops cached details of rows below `channelId`, which may be an organization id, once nothing observes them. */
@@ -43,13 +44,13 @@ export function removeEntityDetailsBelow(entityType: ProductEntityType, channelI
   const keys = getEntityQueryKeys(entityType);
   const columns = hierarchy.getOrderedAncestors(entityType).map((type) => appConfig.entityIdColumnKeys[type]);
   const below = queryClient
-    .getQueriesData<RowBase>({ queryKey: keys.detail.base })
-    .flatMap(([, row]) => (row && columns.some((column) => asRecord(row)[column] === channelId) ? [row.id] : []));
+    .getQueriesData({ queryKey: keys.detail.base })
+    .flatMap(([, row]) => (isRow(row) && columns.some((column) => asRecord(row)[column] === channelId) ? [row.id] : []));
   removeDetailQueriesOnceUnobserved(keys.detail.base, below);
 }
 
 export function invalidateEntityListForOrg(keys: EntityKeys, organizationId: string, refetchType: 'active' | 'none' | 'all'): void {
-  queryClient.invalidateQueries({ queryKey: keys.list.org(organizationId), refetchType });
+  void queryClient.invalidateQueries({ queryKey: keys.list.org(organizationId), refetchType });
 }
 
 const isScalar = (value: unknown): value is string | number | boolean =>
@@ -69,7 +70,7 @@ const filtersExcludeRow = (filters: object[], row: Record<string, unknown>, equa
 /** Skips home lists, which are patched directly, and lists whose filters exclude every new row. */
 function invalidateFilteredLists(entityType: ProductEntityType, organizationId: string, newRows: RowBase[]): void {
   const equalityKeys = getEqualityFilterKeys(entityType);
-  queryClient.invalidateQueries({
+  void queryClient.invalidateQueries({
     queryKey: getEntityQueryKeys(entityType).list.org(organizationId),
     predicate: (query) => {
       const filters = query.queryKey.slice(2).filter(isFilterSegment);

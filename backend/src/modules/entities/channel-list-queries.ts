@@ -10,24 +10,36 @@ import { undeletedTenantWhere } from '#/modules/memberships/memberships-queries'
 import { readableChannelsWhere } from '#/permissions/readable-rows';
 import { searchFilter } from '#/utils/sql';
 
+/** Whose channels a list holds: every row of one organization, another user's, or the caller's own. */
+export type ChannelListNarrowing =
+  | {
+      readsAs: 'organization';
+      /** Leaves these channels out: the caller's hidden memberships on a list beyond their memberships. */
+      hiddenChannelIds?: string[];
+    }
+  | {
+      readsAs: 'member';
+      /** Only the channels this user holds a membership in. */
+      memberUserId: string;
+      /** Only rows in these organizations: where the caller sees the listed user. */
+      organizationIds?: string[];
+    }
+  | {
+      readsAs: 'own';
+      /** Only these channels, out of the caller's memberships (`ownChannelIds`). */
+      channelIds: string[];
+    };
+
 /** A channel list's row filters, on top of the rows the caller reads. */
-export interface ChannelListFilters {
+export type ChannelListFilters = {
   q?: string;
   /** Only rows of this organization. */
   organizationId?: string;
   /** Also lists archived channels; without it a list holds live ones alone. */
   includeArchived?: boolean;
-  /** Only these channels: the caller's own list, out of their memberships (`ownChannelIds`). */
-  channelIds?: string[];
-  /** Leaves these channels out: the caller's hidden memberships on a list beyond their memberships. */
-  hiddenChannelIds?: string[];
-  /** Another user's list: only the channels that user holds a membership in. */
-  memberUserId?: string;
-  /** Only rows in these organizations: where the caller sees the listed user. */
-  organizationIds?: string[];
   /** The list's own narrowing, such as to a parent channel. */
   narrowedBy?: (SQL | undefined)[];
-}
+} & ChannelListNarrowing;
 
 /** The caller's channels of one type in `ctx.var.memberships`, which holds the tenants serving them now. */
 export const ownChannelIds = (
@@ -50,7 +62,7 @@ export const hiddenChannelIds = (ctx: UserContext, channelType: ChannelEntityTyp
  */
 export const channelListQuery = (ctx: UserContext, channelType: ChannelEntityType, filters: ChannelListFilters) => {
   const { db, user } = ctx.var;
-  const { q, organizationId, includeArchived, channelIds, hiddenChannelIds, memberUserId, organizationIds, narrowedBy = [] } = filters;
+  const { q, organizationId, includeArchived, narrowedBy = [] } = filters;
   const table = channelTables[channelType]();
   // An organization row is its own organization; a channel below it names its organization in a column.
   const organizationColumn = channelType === 'organization' ? sql`${table.id}` : sql`${table}.${sql.identifier(entityIdColumnName('organization'))}`;
@@ -58,21 +70,37 @@ export const channelListQuery = (ctx: UserContext, channelType: ChannelEntityTyp
   const membershipOf = (userId: string) =>
     and(eq(membershipsTable.channelType, channelType), eq(membershipsTable.channelId, table.id), eq(membershipsTable.userId, userId));
 
+  const narrowingWhere = () => {
+    switch (filters.readsAs) {
+      case 'organization':
+        return [filters.hiddenChannelIds?.length ? notInArray(table.id, filters.hiddenChannelIds) : undefined];
+      case 'member': {
+        const { memberUserId, organizationIds } = filters;
+        const holdsMembership = exists(db.select({ id: membershipsTable.id }).from(membershipsTable).where(membershipOf(memberUserId)));
+        return [organizationIds ? inArray(organizationColumn, organizationIds) : undefined, holdsMembership];
+      }
+      case 'own':
+        return [inArray(table.id, filters.channelIds)];
+    }
+  };
+
   const where = and(
     readableChannelsWhere(ctx, table),
     undeletedTenantWhere(table.tenantId),
     searchFilter([table.name], q),
     includeArchived ? undefined : eq(table.archived, false),
     organizationId ? eq(organizationColumn, organizationId) : undefined,
-    organizationIds ? inArray(organizationColumn, organizationIds) : undefined,
-    channelIds ? inArray(table.id, channelIds) : undefined,
-    hiddenChannelIds?.length ? notInArray(table.id, hiddenChannelIds) : undefined,
-    memberUserId ? exists(db.select({ id: membershipsTable.id }).from(membershipsTable).where(membershipOf(memberUserId))) : undefined,
+    ...narrowingWhere(),
     ...narrowedBy,
   );
 
   const menuOrder = db.select({ displayOrder: membershipsTable.displayOrder }).from(membershipsTable).where(membershipOf(user.id));
-  const sortColumns = { id: table.id, name: table.name, createdAt: table.createdAt, displayOrder: channelIds ? sql`(${menuOrder})` : table.name };
+  const sortColumns = {
+    id: table.id,
+    name: table.name,
+    createdAt: table.createdAt,
+    displayOrder: filters.readsAs === 'own' ? sql`(${menuOrder})` : table.name,
+  };
 
   return { where, sortColumns, total: exactTotal(db.select({ total: count() }).from(table).where(where)) };
 };

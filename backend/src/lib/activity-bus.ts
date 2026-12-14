@@ -72,7 +72,7 @@ type ActivityListener<T extends TrackedEventType> = (event: ActivityEventOf<T>) 
 
 /** Distributes the CDC events the socket receives to in-process listeners and stream subscribers. */
 class ActivityBus {
-  private emitter = new EventEmitter().setMaxListeners(100);
+  private readonly emitter = new EventEmitter().setMaxListeners(100);
 
   on<T extends TrackedEventType>(eventType: T, listener: ActivityListener<T>): this {
     this.emitter.on(eventType, listener);

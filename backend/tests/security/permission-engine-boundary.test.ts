@@ -12,8 +12,8 @@ const ALLOWED = path.join(repoRoot, 'shared/src/permissions/check-access.ts');
 
 const SOURCE_ROOTS = ['shared/src', 'backend/src', 'frontend/src', 'yjs/src', 'cdc/src', 'mcp/src'];
 
-/** Matches an import of `getAllDecisions`, not a mention in a doc comment. */
-const IMPORTS_ENGINE = /import\s*(?:type\s*)?\{[^}]*\bgetAllDecisions\b[^}]*\}\s*from\s*['"][^'"]+['"]/s;
+/** Matches an import of `getDecision` or `getDecisionsPerRow`, not a mention in a doc comment. */
+const IMPORTS_ENGINE = /import\s*(?:type\s*)?\{[^}]*\bgetDecision(?:sPerRow)?\b[^}]*\}\s*from\s*['"][^'"]+['"]/s;
 
 const walk = (dir: string): string[] => {
   if (!existsSync(dir)) return [];
@@ -33,7 +33,7 @@ const walk = (dir: string): string[] => {
 
 // Production code reaches the raw permission engine only through the wrappers in `check-access.ts`.
 describe('permission engine boundary', () => {
-  it('only check-access.ts imports getAllDecisions directly', () => {
+  it('only check-access.ts imports getDecision or getDecisionsPerRow directly', () => {
     const offenders = SOURCE_ROOTS.flatMap((root) => walk(path.join(repoRoot, root)))
       .filter((file) => file !== ALLOWED)
       .filter((file) => IMPORTS_ENGINE.test(readFileSync(file, 'utf8')))
@@ -41,7 +41,7 @@ describe('permission engine boundary', () => {
 
     expect(
       offenders,
-      `getAllDecisions must be reached only via checkAccess (the actor-guarded wrapper). Offending files:\n  ${offenders.join('\n  ')}`,
+      `getDecision and getDecisionsPerRow must be reached only via checkAccess (the actor-guarded wrapper). Offending files:\n  ${offenders.join('\n  ')}`,
     ).toEqual([]);
   });
 });

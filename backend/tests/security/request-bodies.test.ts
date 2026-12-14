@@ -10,7 +10,7 @@ const httpMethods = ['get', 'post', 'put', 'patch', 'delete'] as const;
 /** String formats whose length is fixed by the format itself. */
 const fixedLengthFormats = ['uuid', 'date-time', 'date', 'time', 'ipv4', 'ipv6'];
 
-type SchemaNode = {
+interface SchemaNode {
   $ref?: string;
   type?: string | string[];
   maxItems?: number;
@@ -25,7 +25,7 @@ type SchemaNode = {
   allOf?: SchemaNode[];
   anyOf?: SchemaNode[];
   oneOf?: SchemaNode[];
-};
+}
 
 const loadDocument = async () => {
   const { baseApp } = await import('#/routes');

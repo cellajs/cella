@@ -97,7 +97,7 @@ export function AuthenticatePage() {
   useEffect(() => {
     if (!nothingToConfirm) return;
     if (tokenError instanceof ApiError && tokenError.status === 401) toaster.info(t('c:invite_link_spent'));
-    navigate({ to: appConfig.defaultRedirectPath, replace: true });
+    void navigate({ to: appConfig.defaultRedirectPath, replace: true });
   }, [nothingToConfirm]);
 
   if (isTokenLoading || isHealthLoading || signedIn || nothingToConfirm) {

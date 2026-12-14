@@ -75,7 +75,7 @@ export const useToggleMfaMutation = () =>
     mutationFn: (body) => withStepUp(() => toggleMfa({ body })),
     onSuccess: (updatedUser, { mfaRequired: isEnabling }) => {
       applyUpdatedSelf(updatedUser);
-      if (isEnabling) queryClient.invalidateQueries({ queryKey: accountKeys.auth });
+      if (isEnabling) void queryClient.invalidateQueries({ queryKey: accountKeys.auth });
       toaster.success(t(updatedUser.mfaRequired ? 'c:mfa_enabled' : 'c:mfa_disabled'));
     },
     gcTime: 1000 * 10,
@@ -103,7 +103,8 @@ export const useCreatePasskeyMutation = () =>
       // The global handler toasts an `ApiError`; a browser failure, a cancelled prompt included, gets a toast here.
       if (error instanceof StepUpDismissedError || error instanceof ApiError) return;
       if (error instanceof WebAuthnError && error.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') {
-        return toaster.info(t('error:passkey_already_registered'));
+        toaster.info(t('error:passkey_already_registered'));
+        return;
       }
       console.error('Error during passkey registration:', error);
       toaster.error(t('error:passkey_registration_failed'));
@@ -181,7 +182,7 @@ export const useRemoveSignInPathMutation = () =>
       await withStepUp(() => ('identityId' in path ? removeMyIdentity({ path }) : removeMyEmail({ path })));
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: accountKeys.auth });
+      void queryClient.invalidateQueries({ queryKey: accountKeys.auth });
       toaster.success(t('c:success.sign_in_path_removed'));
     },
   });

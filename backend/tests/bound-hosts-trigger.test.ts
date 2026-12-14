@@ -9,7 +9,11 @@ const host = '0193e8b2-0000-7000-8000-000000000001';
 const otherHost = '0193e8b2-0000-7000-8000-000000000002';
 const draft = '0193e8b2-0000-7000-8000-000000000003';
 
-type HostRow = { id: string; bound_version: number; stx: Record<string, unknown> };
+interface HostRow {
+  id: string;
+  bound_version: number;
+  stx: Record<string, unknown>;
+}
 type Tx = Parameters<Parameters<typeof adminDb.transaction>[0]>[0];
 
 /** The template declares no product binding: the touch runs on two test tables that the rollback drops. */

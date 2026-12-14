@@ -3,7 +3,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { findUserSsoConnection } from '#/modules/connections/connections-queries';
 import { holdsMembershipInTenant } from '#/modules/memberships/memberships-queries';
-import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
 import { setAdmittedServiceActor, setAdmittedUserActor } from './admitted-bindings';
 import { clearTenantCache, setTenantCache } from './tenant-cache';
@@ -24,7 +23,7 @@ const tenantRow = (status = 'active', authMethods: string[] = []) =>
 const membership = (tenantId: string) =>
   ({ tenantId, channelType: 'organization', channelId: 'org-1', organizationId: 'org-1', role: 'member', userId: 'u1' }) as never;
 
-type Actor = {
+interface Actor {
   kind: 'user' | 'service_account';
   id: string;
   bindings: unknown[];
@@ -32,7 +31,7 @@ type Actor = {
   tenantId?: string;
   authMethod?: string | null;
   connectionId?: string;
-};
+}
 
 /** The context the actor's guard leaves behind, with its bindings admitted per tenant. */
 const mockCtx = async (opts: { actor?: Actor; isSystemAdmin?: boolean; tenantId?: string | undefined }) => {
@@ -72,9 +71,7 @@ describe('tenantGuard', () => {
     clearTenantCache();
     setTenantCache(testTenantId, tenantRow());
     vi.mocked(findOrganizationByTenant).mockReset().mockResolvedValue(undefined);
-    vi.mocked(findUserSsoConnection)
-      .mockReset()
-      .mockResolvedValue(undefined as never);
+    vi.mocked(findUserSsoConnection).mockReset().mockResolvedValue(undefined);
     vi.mocked(holdsMembershipInTenant).mockReset().mockResolvedValue(true);
   });
 
@@ -118,7 +115,7 @@ describe('tenantGuard', () => {
       vi.mocked(findUserSsoConnection).mockResolvedValue(bound);
       expect(await run(await mockCtx({ actor: member('surfconext', 'conn-1'), tenantId: testTenantId }))).toHaveBeenCalled();
 
-      vi.mocked(findUserSsoConnection).mockResolvedValue(undefined as never);
+      vi.mocked(findUserSsoConnection).mockResolvedValue(undefined);
       expect(await run(await mockCtx({ actor: member('magic'), tenantId: testTenantId }))).toHaveBeenCalled();
       expect(findUserSsoConnection).toHaveBeenCalledWith(expect.anything(), { userId: 'u1', tenantId: testTenantId });
 
@@ -150,7 +147,7 @@ describe('tenantGuard', () => {
     expect(await run(await mockCtx({ actor: creator, tenantId: testTenantId }))).toHaveBeenCalled();
 
     // The guard reads only whether the tenant holds an organization.
-    vi.mocked(findOrganizationByTenant).mockResolvedValue({ id: 'organization1' } as OrganizationModel);
+    vi.mocked(findOrganizationByTenant, { partial: true }).mockResolvedValue({ id: 'organization1' });
     const error = await runExpectingError(await mockCtx({ actor: creator, tenantId: testTenantId }));
     expect(error.status).toBe(403);
     expect(error.meta).toEqual({ resource: 'tenant' });

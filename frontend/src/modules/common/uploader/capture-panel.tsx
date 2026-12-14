@@ -3,14 +3,18 @@
 import { useScreenCapture, useWebcam } from '@uppy/react';
 import type { WebcamStatus } from '@uppy/webcam';
 import { SquareIcon } from 'lucide-react';
-import { useEffect } from 'react';
+import { type ComponentProps, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
 import type { CustomUppy } from '~/modules/common/uploader/types';
 import { BackButton } from '~/modules/common/uploader/upload-sources';
 import { Button } from '~/modules/ui/button';
 
-type ButtonProps = { type: 'button'; onClick: () => void; disabled: boolean };
+interface ButtonProps {
+  type: 'button';
+  onClick: () => void;
+  disabled: boolean;
+}
 
 interface CaptureControls {
   status: WebcamStatus;
@@ -20,7 +24,7 @@ interface CaptureControls {
   stillLabel: TKey;
   start: () => void;
   stop: () => void;
-  getVideoProps: () => object;
+  getVideoProps: () => ComponentProps<'video'>;
   getStillButtonProps: () => ButtonProps;
   getRecordButtonProps: () => ButtonProps;
   getStopRecordingButtonProps: () => ButtonProps;

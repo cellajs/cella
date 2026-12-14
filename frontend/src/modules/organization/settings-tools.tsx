@@ -25,7 +25,7 @@ function useSlugChangeCallback(organization: EnrichedOrganization) {
   return (args: CallbackArgs<Organization>) => {
     if (args.status !== 'success') return;
     if (organization.slug === args.data.slug) return void router.invalidate();
-    navigate({
+    void navigate({
       to: '/$tenantId/$organizationSlug/organization/settings',
       params: { tenantId: organization.tenantId, organizationSlug: args.data.slug },
       hash: '',

@@ -3,9 +3,16 @@
 import { isRecord } from '../utils/as-record.ts';
 import { isUuid } from '../utils/entity-id.ts';
 import { maxWalkedBlockLevels } from './document-limits.ts';
-import { attachmentIdOf, type DescriptionBlock, inlineTextFromBlock, mediaBlockTypes, searchableTextFromBlocks } from './text-from-block.ts';
+import {
+  attachmentIdOf,
+  type DescriptionBlock,
+  inlineTextFromBlock,
+  mediaBlockTypes,
+  parseBlocks,
+  searchableTextFromBlocks,
+} from './text-from-block.ts';
 
-export type DescriptionCounts = {
+export interface DescriptionCounts {
   /** True with more than one top-level block. */
   expandable: boolean;
   checkboxCount: number;
@@ -13,7 +20,7 @@ export type DescriptionCounts = {
   attachmentCount: number;
   /** Attachment entity ids referenced by media blocks (unique, document order). */
   attachments: string[];
-};
+}
 
 const emptyDescriptionCounts = (): DescriptionCounts => ({
   expandable: false,
@@ -68,7 +75,7 @@ export const findSummarySource = <B extends DescriptionBlock>(blocks: B[]): { so
 };
 
 /** Everything the app derives from one stored description. */
-export type DerivedDescription = {
+export interface DerivedDescription {
   /** The title: block 0's inline text (`titleFromDocument`), empty when block 0 has none. */
   name: string;
   /** Search text of every block, URL terms included, at most 900 characters: enough for a list filter. */
@@ -84,7 +91,7 @@ export type DerivedDescription = {
   counts: DescriptionCounts;
   /** The parsed document; empty when the body is not a block document. */
   blocks: DescriptionBlock[];
-};
+}
 
 /** The span the editor renders around a mention in an HTML body. */
 const htmlMentionPattern = /data-mention-id=["']([0-9a-f-]{36})["']/gi;
@@ -114,14 +121,6 @@ const collectMentionNodes = (node: unknown, into: Set<string>): void => {
   }
 };
 
-const parseJson = (body: string): unknown => {
-  try {
-    return JSON.parse(body);
-  } catch {
-    return undefined;
-  }
-};
-
 const attempt = <T>(derive: () => T, empty: () => T): T => {
   try {
     return derive();
@@ -135,8 +134,7 @@ const attempt = <T>(derive: () => T, empty: () => T): T => {
  * Mention ids come from the body itself: the caller decides who may be told about them.
  */
 export const deriveDescription = (description: string | null | undefined): DerivedDescription => {
-  const parsed = description ? parseJson(description) : undefined;
-  const blocks = Array.isArray(parsed) ? (parsed as DescriptionBlock[]) : [];
+  const blocks = parseBlocks(description) ?? [];
 
   const name = attempt(
     () => withoutNul(inlineTextFromBlock(blocks[0])),
@@ -154,7 +152,7 @@ export const deriveDescription = (description: string | null | undefined): Deriv
 
   const mentions = new Set<string>();
   attempt(
-    () => collectMentionNodes(parsed, mentions),
+    () => collectMentionNodes(blocks, mentions),
     () => mentions.clear(),
   );
   if (description) {

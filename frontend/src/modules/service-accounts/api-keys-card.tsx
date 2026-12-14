@@ -5,7 +5,7 @@ import { PlusIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { ApiKey, CreateServiceAccountData, CreateServiceAccountResponse, ServiceAccount } from 'sdk';
+import type { ApiKey, CreateServiceAccountResponse, ServiceAccount } from 'sdk';
 import { zCreateServiceAccountBody } from 'sdk/zod.gen';
 import { hierarchy } from 'shared';
 import type { z } from 'zod';
@@ -30,8 +30,7 @@ import { formResolver } from '~/utils/form-resolver';
 
 const createApiKeyDialogId = 'create-api-key';
 
-// Narrowed to the organization roles the create body accepts: the hierarchy can type a role registry-wide.
-const defaultKeyRole = hierarchy.getDefaultRole('organization') as CreateServiceAccountData['body']['role'];
+const defaultKeyRole = hierarchy.getDefaultRole('organization');
 
 const formSchema = zCreateServiceAccountBody.pick({ name: true, role: true });
 

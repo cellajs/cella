@@ -1,8 +1,9 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
+import { isFederationKey } from 'shared';
 import type { DbContext } from '#/core/context';
-import { isFederationConfigured, isFederationKey } from '#/modules/auth/core/federations/federations';
+import { isFederationConfigured } from '#/modules/auth/core/federations/federations';
 import type { redeemedLinkSchema } from '#/modules/auth/core/general/general-schema';
 import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { findSsoConnectionByTenant } from '#/modules/connections/connections-queries';

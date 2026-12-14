@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { appConfig } from 'shared';
+import { isRecord } from 'shared/utils/as-record';
 import type { ProbeResult } from '#/lib/health-grades';
 import { TTLCache } from '#/lib/ttl-cache';
 
@@ -24,8 +25,8 @@ async function runProbe(baseUrl: string): Promise<ProbeResult> {
     });
     const latencyMs = Date.now() - startedAt;
     if (!res.ok) return { ok: false, latencyMs, reason: `http_${res.status}` };
-    const body = (await res.json()) as Record<string, unknown>;
-    return { ok: true, latencyMs, body };
+    const body: unknown = await res.json();
+    return { ok: true, latencyMs, body: isRecord(body) ? body : {} };
   } catch (err) {
     const reason = err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : 'unreachable';
     return { ok: false, latencyMs: Date.now() - startedAt, reason };
@@ -34,8 +35,8 @@ async function runProbe(baseUrl: string): Promise<ProbeResult> {
 
 /** Reduces the OAuth service's answer to the status of each of its checks. */
 function extractOauthDetails(body: Record<string, unknown>): Record<string, unknown> {
-  const components = (body.components ?? {}) as Record<string, { status?: string }>;
-  return Object.fromEntries(Object.entries(components).map(([name, component]) => [name, component.status ?? null]));
+  const components = isRecord(body.components) ? body.components : {};
+  return Object.fromEntries(Object.entries(components).map(([name, component]) => [name, isRecord(component) ? (component.status ?? null) : null]));
 }
 
 /** Sibling services the api process probes, in the health response's order; yjs and mcp give no details. */

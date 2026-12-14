@@ -12,6 +12,7 @@ vi.mock('~/query/idb-kv-storage', () => ({
 const { draftStore } = await import('~/modules/common/form-draft/draft-store');
 const { draftFormIdOf, draftFormMeta, restoreRefusedDraft } = await import('~/modules/common/form-draft/refused-drafts');
 
+// biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which restoreRefusedDraft's Record<string, unknown> values ask for
 type Values = { id: string; name: string };
 
 const formId = 'create-item';
@@ -44,7 +45,7 @@ describe('a create refused after a reload', () => {
       .execute(typed)
       .catch(() => {});
     // What the persister stores of the paused create, through JSON as on disk
-    const stored = JSON.parse(JSON.stringify(dehydrate(sent)));
+    const stored = JSON.parse(JSON.stringify(dehydrate(sent))) as ReturnType<typeof dehydrate>;
 
     const reloaded = new QueryClient();
     createDefaults(reloaded, () => Promise.reject(new Error('Forbidden')));

@@ -1,17 +1,17 @@
 // review:unreviewed
 
 import { useTranslation } from 'react-i18next';
-import type { TKey } from '~/lib/i18n-locales';
 import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';
 import { ExternalArrow } from '~/modules/common/external-arrow';
 import { DeviceMockup } from '~/modules/marketing/device-mockup';
 import { showcaseItems } from '~/modules/marketing/marketing-config';
 
 export interface ShowcaseItem {
-  id: string;
+  /** Numbers the item's translation keys. */
+  id: number;
   url: string;
-  lightItems: CarouselItemData[];
-  darkItems: CarouselItemData[];
+  lightItems: readonly CarouselItemData[];
+  darkItems: readonly CarouselItemData[];
 }
 
 export function Showcase() {
@@ -23,9 +23,9 @@ export function Showcase() {
   return (
     <div className="mx-auto mt-20 mb-12 flex max-w-3xl items-start gap-8 max-sm:flex-col lg:mb-16">
       <div className="flex w-full flex-col">
-        {showcaseItems.map((item, index) => {
-          const title = `about:showcase.title_${index + 1}` as TKey;
-          const text = `about:showcase.text_${index + 1}` as TKey;
+        {showcaseItems.map((item) => {
+          const title = `about:showcase.title_${item.id}` as const;
+          const text = `about:showcase.text_${item.id}` as const;
 
           return (
             <div key={item.id}>

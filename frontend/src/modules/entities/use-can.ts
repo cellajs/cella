@@ -26,12 +26,12 @@ import { findInCache } from '~/query/lists/find-in-list-cache';
 import { queryClient } from '~/query/query-client';
 
 /** A cached channel or product row, also read by its ancestor id columns. */
-export type CanRow = {
+export interface CanRow {
   id: string;
   entityType: ChannelEntityType | ProductEntityType;
   createdBy?: Pick<ActorRef, 'id'> | null;
   archived?: boolean;
-};
+}
 
 // A new row's id matches no membership: one fixed id spares minting an id per call.
 const newRowId = 'new';
@@ -81,8 +81,11 @@ export const canAccess = (access: Access, action: EntityActionType, entityType: 
 export const userAccess = (user: { id: string } | null, memberships: MembershipBase[]): Access =>
   user ? { actorId: user.id, scopes: null, bindings: memberships } : { visitor: true };
 
+/** The check {@link useCan} answers. */
+export type CanCheck = (action: EntityActionType, entityType: EntityType, row: CanRow) => boolean;
+
 /** Asks the permission engine what the user may do; the backend decides. */
-export function useCan({ ignoreArchive }: { ignoreArchive?: boolean } = {}) {
+export function useCan({ ignoreArchive }: { ignoreArchive?: boolean } = {}): CanCheck {
   const access = useUserAccess();
 
   /** Whether the user may take `action` on `row` or on a new `entityType` row homed at it; `user` means its people. */

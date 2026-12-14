@@ -13,15 +13,18 @@ import { log } from '#/utils/logger';
 import { TimeSpan } from '#/utils/time-span';
 
 /** A browser the user had not signed in from, with the sign-in before this one (null for a brand-new account). */
-export type NewDevice = { deviceIdHash: string; previousSignInAt: string | null };
+export interface NewDevice {
+  deviceIdHash: string;
+  previousSignInAt: string | null;
+}
 
-type SignInEmail = {
+interface SignInEmail {
   user: UserModel;
   isSystemAdmin: boolean;
   context: SignInContext;
   authMethod: AuthMethod;
   newDevice: NewDevice | null;
-};
+}
 
 /** Sign-ins through the inbox: a second email tells the user nothing, and an intruder in the inbox deletes it. */
 const inboxMethods: AuthMethod[] = ['magic', 'email'];
@@ -37,7 +40,7 @@ const dbCtx = { var: { db: baseDb } };
 export const sendSignInEmails = ({ user, isSystemAdmin, context, authMethod, newDevice }: SignInEmail) => {
   // Skipped in development, where every local sign-in would email the security inbox.
   if (isSystemAdmin && appConfig.mode !== 'development') {
-    sendSecurityInboxEmail('sysadmin-signin', { email: user.email, ip: context.rawIp ?? 'unknown' });
+    void sendSecurityInboxEmail('sysadmin-signin', { email: user.email, ip: context.rawIp ?? 'unknown' });
   }
 
   if (newDevice) void sendNewSignInEmail({ user, authMethod, newDevice });

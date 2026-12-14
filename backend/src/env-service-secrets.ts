@@ -1,12 +1,12 @@
 // review:unreviewed
 
 import { appBackendServices } from 'shared/config-builder/service-paths';
+import { objectKeys } from 'shared/utils/object-keys';
 
 /** The `SERVICE` values that run the app's own services (`appBackendServices`). */
 export type AppBackendServiceName = keyof typeof appBackendServices;
 
-// Cast: `Object.keys` types the keys of `appBackendServices` as plain strings.
-export const appBackendServiceNames = Object.keys(appBackendServices) as AppBackendServiceName[];
+export const appBackendServiceNames = objectKeys(appBackendServices);
 
 /** The `SERVICE` values the backend image runs as; `migrate` is the release companion. */
 export const processServices = ['api', 'mcp', 'oauth', 'jobs', 'migrate', ...appBackendServiceNames] as const;

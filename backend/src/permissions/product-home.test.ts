@@ -1,22 +1,20 @@
 // review:unreviewed
 
-import { type ChannelEntityType, type EntityHierarchy, hierarchy, type ProductEntityType } from 'shared';
-import { makeDeepHierarchy } from 'shared/testing/deep-fixture';
+import { type ChannelEntityType, hierarchy } from 'shared';
+import { deepProductType, makeDeepHierarchy } from 'shared/testing/deep-fixture';
 import { describe, expect, it, vi } from 'vitest';
 import type { OrgContext } from '#/core/context';
 import { homeFieldsSchema, resolveRowHome, validateHomeIds } from '#/permissions/product-home';
 import type { EntityModel } from '#/tables';
 
-// The deep fixture's product and hierarchy are typed apart from the app's config.
-const item = 'item' as unknown as ProductEntityType;
-const deep = (nullable?: Parameters<typeof makeDeepHierarchy>[0]) => makeDeepHierarchy(nullable) as unknown as EntityHierarchy;
+const item = deepProductType('item');
 
 /** `item` lives at any depth, the organization included. */
-const anyDepth = deep();
+const anyDepth = makeDeepHierarchy();
 /** `item` lives in a project, a section or a course, never in the organization: `course` is strict. */
-const mixed = deep(['project', 'courseSection']);
+const mixed = makeDeepHierarchy(['project', 'courseSection']);
 /** `item` lives in a project and nowhere else. */
-const strict = deep([]);
+const strict = makeDeepHierarchy([]);
 
 const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 
@@ -63,6 +61,7 @@ describe('validateHomeIds', () => {
 });
 
 describe('resolveRowHome', () => {
+  // Cast: a stand-in, since `readHome` is injected and the create check mocked.
   const ctx = { var: { organization: { id: uuid(9) } } } as OrgContext;
   const channels: Record<string, Record<string, unknown>> = {
     [uuid(3)]: { id: uuid(3), courseSectionId: uuid(2), courseId: uuid(1) },
@@ -73,6 +72,7 @@ describe('resolveRowHome', () => {
   const seen: [string, ChannelEntityType][] = [];
   const readHome = async (_ctx: OrgContext, id: string, type: ChannelEntityType) => {
     seen.push([id, type]);
+    // Cast: the deep fixture's channel rows match no table of the app.
     return channels[id] as unknown as EntityModel<ChannelEntityType>;
   };
 

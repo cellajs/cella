@@ -8,8 +8,16 @@ import { isRecord } from '../utils/as-record.ts';
 type ResolveFile = (attachmentId: string) => string | null;
 
 type ListKind = 'bullet' | 'numbered' | 'check';
-type Chunk = { text: string; list: ListKind | null };
-type Styles = { bold: boolean; italic: boolean; strike: boolean; code: boolean };
+interface Chunk {
+  text: string;
+  list: ListKind | null;
+}
+interface Styles {
+  bold: boolean;
+  italic: boolean;
+  strike: boolean;
+  code: boolean;
+}
 type Segment = { kind: 'text'; text: string; styles: Styles } | { kind: 'other'; item: DescriptionInline };
 
 const alertNames: Record<string, string> = { info: 'NOTE', success: 'TIP', warning: 'WARNING', error: 'CAUTION' };
@@ -70,8 +78,7 @@ const renderText = (text: string, styles: Styles): string => {
 };
 
 const stylesOf = (inline: DescriptionInline): Styles => {
-  const raw = (inline as { styles?: unknown }).styles;
-  const styles = isRecord(raw) ? raw : {};
+  const styles = isRecord(inline.styles) ? inline.styles : {};
   return { bold: !!styles.bold, italic: !!styles.italic, strike: !!styles.strike, code: !!styles.code };
 };
 

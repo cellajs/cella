@@ -36,7 +36,10 @@ export const countPublicUsers = async (ctx: DbContext) => {
  * The organizations in tenants of a counted kind with their channel counters, the most members first (`m:c:total`).
  * @returns At most `limit` rows; an organization CDC has written no counters for has empty counts.
  */
-export const listCountedOrganizations = (ctx: DbContext, { limit }: { limit: number }) =>
+export const listCountedOrganizations = async (
+  ctx: DbContext,
+  { limit }: { limit: number },
+): Promise<{ id: string; name: string; counts: Record<string, number> }[]> =>
   ctx.var.db
     .select({
       id: organizationsTable.id,

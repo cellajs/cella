@@ -2,10 +2,11 @@
 
 import { onlineManager } from '@tanstack/react-query';
 import type { CreateClientConfig } from 'sdk/client.gen';
+import { zApiError } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import { embeddedSessionHeader } from 'shared/embedded-session';
 import { releaseHeader } from 'shared/release-header';
-import { ApiError, type ApiErrorInit, gatewayStatuses, NetworkError } from '~/lib/api';
+import { ApiError, gatewayStatuses, NetworkError } from '~/lib/api';
 import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
 import { noteOwnWrite } from '~/lib/own-writes';
 import { recordReportedBudgets, reportsSpent, untilReadBudget } from '~/lib/reported-budgets';
@@ -17,12 +18,15 @@ import { takesUpdates } from '~/utils/app-update';
 /** A 4xx gets no `type`: its status describes the error. */
 const apiErrorFromStatus = (status: number) => {
   const type = gatewayStatuses.has(status) ? 'service_unavailable' : status >= 500 ? 'server_error' : undefined;
-  return new ApiError({ status: status as ApiErrorInit['status'], type, severity: status >= 500 ? 'error' : 'warn' });
+  return new ApiError({ status, type, severity: status >= 500 ? 'error' : 'warn' });
 };
 
+/** A body with `type` and `status` is the API's: its other members are checked when present, and extension members pass through. */
+const errorBodySchema = zApiError.partial().required({ type: true, status: true }).loose();
+
 const failedResponseError = async (response: Response) => {
-  const body: ApiErrorInit | null = await response.json().catch(() => null);
-  const error = body?.type ? new ApiError(body) : apiErrorFromStatus(response.status);
+  const body = errorBodySchema.safeParse(await response.json().catch(() => null)).data;
+  const error = body ? new ApiError(body) : apiErrorFromStatus(response.status);
   if (error.type === 'service_unavailable') alertStore.getState().setDownAlert(true);
   return error;
 };

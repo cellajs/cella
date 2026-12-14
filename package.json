@@ -41,6 +41,7 @@
     "review-marks": "node shared/scripts/write-review-marks.ts --check",
     "lint:fix": "pnpm biome check --write --error-on-warnings && pnpm lint:classes && cella style",
     "lint:classes": "biome lint --write --unsafe --only=nursery/useTailwindSortedClasses",
+    "lint:types": "biome lint --config-path=biome.types.jsonc --only=nursery/noFloatingPromises --only=nursery/noUselessTypeAssertion --diagnostic-level=error",
     "ts": "pnpm locales:types && pnpm --filter backend ts && pnpm -r --filter \"!backend\" ts",
     "tsperf": "pnpm -r --workspace-concurrency=1 tsperf",
     "build": "pnpm -r --parallel build",
@@ -53,7 +54,7 @@
     "story": "pnpm --filter frontend storybook",
     "studio": "pnpm --filter backend dev:studio",
     "deps:bundle:analyze": "cross-env ANALYZE=true pnpm --filter frontend build",
-    "unused": "knip --dependencies --include files,exports,nsExports"
+    "unused": "knip --dependencies --include files,exports,nsExports,types"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

@@ -47,6 +47,7 @@ import type {
 } from './types';
 import {
   canExitGrid,
+  cellValue,
   cellValueToText,
   cn,
   computeMergedSlotExtraHeight,
@@ -71,10 +72,10 @@ interface SelectCellState extends Position {
   readonly mode: 'SELECT';
 }
 
-interface EditCellState<R> extends Position {
+interface EditCellState<TRow> extends Position {
   readonly mode: 'EDIT';
-  readonly row: R;
-  readonly originalRow: R;
+  readonly row: TRow;
+  readonly originalRow: TRow;
 }
 
 type SharedDivProps = Pick<
@@ -82,26 +83,26 @@ type SharedDivProps = Pick<
   'aria-label' | 'aria-labelledby' | 'aria-description' | 'aria-describedby' | 'aria-rowcount' | 'className'
 >;
 
-export interface DataGridProps<R, SR = unknown, K extends Key = Key> extends SharedDivProps {
-  columns: readonly ColumnOrColumnGroup<NoInfer<R>, NoInfer<SR>>[];
-  rows: readonly R[];
+export interface DataGridProps<TRow, K extends Key = Key> extends SharedDivProps {
+  columns: readonly ColumnOrColumnGroup<NoInfer<TRow>>[];
+  rows: readonly TRow[];
   /** Number of loading rows to draw while `rows` is empty. */
   pendingRows?: Maybe<number>;
-  rowKeyGetter: (row: NoInfer<R>) => K;
-  onRowsChange?: Maybe<(rows: NoInfer<R>[], data: RowsChangeData<NoInfer<R>, NoInfer<SR>>) => void>;
+  rowKeyGetter: (row: NoInfer<TRow>) => K;
+  onRowsChange?: Maybe<(rows: NoInfer<TRow>[], data: RowsChangeData<NoInfer<TRow>>) => void>;
 
   /** In px */
-  rowHeight?: Maybe<number | ((row: NoInfer<R>) => number)>;
+  rowHeight?: Maybe<number | ((row: NoInfer<TRow>) => number)>;
   columnWidths?: Maybe<ColumnWidths>;
   onColumnWidthsChange?: Maybe<(columnWidths: ColumnWidths) => void>;
 
   selectedRows?: Maybe<ReadonlySet<K>>;
-  isRowSelectionDisabled?: Maybe<(row: NoInfer<R>) => boolean>;
+  isRowSelectionDisabled?: Maybe<(row: NoInfer<TRow>) => boolean>;
   onSelectedRowsChange?: Maybe<(selectedRows: Set<NoInfer<K>>) => void>;
   sortColumns?: Maybe<readonly SortColumn[]>;
   onSortColumnsChange?: Maybe<(sortColumns: SortColumn[]) => void>;
 
-  onCellClick?: CellMouseEventHandler<R, SR>;
+  onCellClick?: CellMouseEventHandler<TRow>;
   /** Turns on row drag by the `rowDragHandle` column. */
   onRowReorder?: Maybe<(fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => void>;
   /** Makes the middle half of each row a drop zone that reparents, for tree data. */
@@ -109,7 +110,7 @@ export interface DataGridProps<R, SR = unknown, K extends Key = Key> extends Sha
   /** Checked on every drag move; a refused zone falls back to the nearest allowed zone, else nothing drops. */
   canDropRow?: Maybe<(args: { fromIdx: number; toIdx: number; zone: 'top' | 'bottom' | 'center' }) => boolean>;
   /** Fills the native drag preview; defaults to a generic preview. */
-  renderRowDragPreview?: Maybe<(row: NoInfer<R>) => React.ReactNode>;
+  renderRowDragPreview?: Maybe<(row: NoInfer<TRow>) => React.ReactNode>;
 
   enableVirtualization?: Maybe<boolean>;
   /** Pins header rows below the sticky stack while a window-scrolled grid passes the viewport top; never below `sm` */
@@ -120,7 +121,7 @@ export interface DataGridProps<R, SR = unknown, K extends Key = Key> extends Sha
   /** Level-triggered near-end state, reported as false on exit and on unmount. */
   onNearEndChange?: Maybe<(nearEnd: boolean) => void>;
 
-  renderers?: Maybe<Renderers<NoInfer<R>, NoInfer<SR>>>;
+  renderers?: Maybe<Renderers<NoInfer<TRow>>>;
   /** Makes the grid a treegrid; each row takes the attributes returned for its index. */
   treeRow?: Maybe<(rowIdx: number) => TreeRowAttributes>;
   isCompact?: Maybe<boolean>;
@@ -144,7 +145,7 @@ function sameColumnWidths(a: ReadonlyMap<string, number>, b: ReadonlyMap<string,
   return true;
 }
 
-export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridProps<R, SR, K>) {
+export function DataGrid<TRow, K extends Key = Key>(props: DataGridProps<TRow, K>) {
   const {
     columns: rawColumns,
     rows,
@@ -194,7 +195,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
   const reparentEnabled = onRowReparent != null;
   const canDropRowEnabled = canDropRow != null;
   const dragPreviewEnabled = renderRowDragPreview != null;
-  const rowDragConfig: RowDragConfig<R> | null = rowDragEnabled
+  const rowDragConfig: RowDragConfig<TRow> | null = rowDragEnabled
     ? {
         onRowReorder: onRowReorderLatest,
         onRowReparent: reparentEnabled ? onRowReparentLatest : undefined,
@@ -203,12 +204,12 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
       }
     : null;
   const renderCell = rowDragConfig
-    ? (key: Key, props: CellRendererProps<R, SR>) =>
-        props.column.rowDragHandle === true ? <RowDragCell<R, SR> key={key} {...props} config={rowDragConfig} /> : userRenderCell(key, props)
+    ? (key: Key, props: CellRendererProps<TRow>) =>
+        props.column.rowDragHandle === true ? <RowDragCell<TRow> key={key} {...props} config={rowDragConfig} /> : userRenderCell(key, props)
     : userRenderCell;
   const renderRow = rowDragConfig
-    ? (key: Key, props: RenderRowProps<R, SR>) => (
-        <RowDropTarget<R, SR> key={key} rowKey={key} {...props} config={rowDragConfig} renderRow={userRenderRow} />
+    ? (key: Key, props: RenderRowProps<TRow>) => (
+        <RowDropTarget<TRow> key={key} rowKey={key} {...props} config={rowDragConfig} renderRow={userRenderRow} />
       )
     : userRenderRow;
   const noRowsFallback = renderers?.noRowsFallback;
@@ -239,7 +240,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
   const columnWidths = isColumnWidthsControlled ? columnWidthsRaw : columnWidthsInternal;
   const onColumnWidthsChange = isColumnWidthsControlled ? onColumnWidthsChangeRaw : setColumnWidthsInternal;
 
-  const getColumnWidth = (column: CalculatedColumn<R, SR>) => columnWidths.get(column.key) ?? column.width;
+  const getColumnWidth = (column: CalculatedColumn<TRow>) => columnWidths.get(column.key) ?? column.width;
 
   const { gridRef, viewportHeight, scrollTop, measured } = useGridDimensions(undefined, enableVirtualization);
 
@@ -278,14 +279,14 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
     const mobileScale = isMobileBreakpoint ? 1.2 : 1;
     if (typeof baseRowHeight === 'function') {
       if (mobileScale === 1 && slotExtra === 0) return baseRowHeight;
-      return (row: R) => baseRowHeight(row) * mobileScale + slotExtra;
+      return (row: TRow) => baseRowHeight(row) * mobileScale + slotExtra;
     }
     const scaledBase = baseRowHeight * mobileScale;
     if (!hasWrapTextColumns(columns)) return slotExtra === 0 ? scaledBase : () => scaledBase + slotExtra;
-    const getRenderedWidth = (column: CalculatedColumn<R, unknown>) =>
+    const getRenderedWidth = (column: CalculatedColumn<TRow>) =>
       renderedColumnWidths.get(column.key) ?? (typeof column.width === 'number' ? column.width : column.minWidth);
-    const wrapColumns = columns as readonly CalculatedColumn<R, unknown>[];
-    return (row: R) => computeWrapTextRowHeight(scaledBase, wrapColumns, row, getRenderedWidth) + slotExtra;
+    const wrapColumns = columns;
+    return (row: TRow) => computeWrapTextRowHeight(scaledBase, wrapColumns, row, getRenderedWidth) + slotExtra;
   }, [baseRowHeight, columns, isMobileBreakpoint, renderedColumnWidths]);
 
   const { getMeasuredHeight, renderWindowRef } = useMeasuredRowHeights({
@@ -302,14 +303,14 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
   const minRowIdx = hideHeader ? 0 : headerRowIdx;
   const maxRowIdx = rows.length - 1;
 
-  const [selectedPosition, setSelectedPosition] = useState((): SelectCellState | EditCellState<R> => ({
+  const [selectedPosition, setSelectedPosition] = useState((): SelectCellState | EditCellState<TRow> => ({
     idx: -1,
     rowIdx: minRowIdx - 1,
     mode: 'SELECT',
   }));
 
   // The selection follows its row to a new index: Tab and the arrows continue from the moved row.
-  const selectedRowRef = useRef<{ key: K; rows: readonly R[]; position: typeof selectedPosition } | null>(null);
+  const selectedRowRef = useRef<{ key: K; rows: readonly TRow[]; position: typeof selectedPosition } | null>(null);
   useLayoutEffect(() => {
     const row = rows[selectedPosition.rowIdx];
     const previous = selectedRowRef.current;
@@ -388,7 +389,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
     effectiveOnSelectedRowsChange(newSelectedRows);
   }
 
-  function selectRow(args: SelectRowEvent<R>) {
+  function selectRow(args: SelectRowEvent<TRow>) {
     if (!effectiveOnSelectedRowsChange) return;
 
     const { row, checked, isShiftClick } = args;
@@ -417,7 +418,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
     effectiveOnSelectedRowsChange(newSelectedRows);
   }
 
-  function updateRow(column: CalculatedColumn<R, SR>, rowIdx: number, row: R) {
+  function updateRow(column: CalculatedColumn<TRow>, rowIdx: number, row: TRow) {
     if (typeof onRowsChange !== 'function') return;
     if (row === rows[rowIdx]) return;
     const updatedRows = rows.with(rowIdx, row);
@@ -497,7 +498,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
     const { idx, rowIdx } = selectedPosition;
     const column = columns[idx];
     const row = rows[rowIdx];
-    const value = row[column.key as keyof R];
+    const value = cellValue(row, column.key);
     // A column whose key names no row field copies what it renders.
     const text = cellValueToText(value) || (event.target instanceof Element ? event.target.closest('.rdg-cell')?.textContent : '');
     if (!text) return;
@@ -608,7 +609,7 @@ export function DataGrid<R, SR = unknown, K extends Key = Key>(props: DataGridPr
       setSelectedPosition(({ idx, rowIdx }) => ({ idx, rowIdx, mode: 'SELECT' }));
     };
 
-    const onRowChange = (row: R, commitChanges: boolean, shouldFocusCell: boolean) => {
+    const onRowChange = (row: TRow, commitChanges: boolean, shouldFocusCell: boolean) => {
       if (commitChanges) {
         if (editCommittedRef.current) return;
         editCommittedRef.current = true;

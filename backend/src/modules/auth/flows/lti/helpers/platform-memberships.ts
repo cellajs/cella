@@ -3,11 +3,12 @@
 import { randomUUID } from 'node:crypto';
 import { z } from '@hono/zod-openapi';
 import { type JWTPayload, SignJWT } from 'jose';
+import { parseJson } from 'shared/utils/parse-json';
 import { AppError } from '#/core/error';
 import { maxLength } from '#/db/utils/constraints';
-import { type GuardedFetchInit, guardedFetch, isFetchableUrl, parseJson } from '#/lib/guarded-fetch';
+import { type GuardedFetchInit, guardedFetch, isFetchableUrl } from '#/lib/guarded-fetch';
 import { lisRoleUri, ltiClaims, ltiNrps, ltiTestUserRole } from '#/lib/lti-vocabulary';
-import { connectionSigningKey } from '#/modules/auth/flows/lti/helpers/connection-key';
+import { connectionSigningKey, type SigningKey } from '#/modules/auth/flows/lti/helpers/connection-key';
 import type { LtiImportIssue } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { ltiIdSchema, profileClaim } from '#/modules/auth/flows/lti/lti-schema';
 import type { LtiConnection } from '#/modules/connections/connections-db';
@@ -16,7 +17,9 @@ import type { LtiConnection } from '#/modules/connections/connections-db';
 export type PlatformFetchOpts = Pick<GuardedFetchInit, 'resolve' | 'transport'>;
 
 /** Fetch options of a member read, and a `signal` that aborts the read, also mid-page. */
-export type ReadLtiMembersOpts = PlatformFetchOpts & { signal?: AbortSignal };
+export interface ReadLtiMembersOpts extends PlatformFetchOpts {
+  signal?: AbortSignal;
+}
 
 /** Page size (`limit`): a page of long rows stays under the guarded fetch's size cap. */
 const membersPageSize = 50;
@@ -61,8 +64,6 @@ export const launchMembershipsUrl = (claims: JWTPayload): string | undefined => 
 
 const readFailed = (reason: string, connection: LtiConnection) =>
   new AppError(400, 'outbound_request_failed', 'warn', { meta: { reason, connectionId: connection.id } });
-
-type SigningKey = NonNullable<Awaited<ReturnType<typeof connectionSigningKey>>>;
 
 /**
  * A `private_key_jwt` client assertion; its audience is an opaque value, never read as an address.

@@ -11,7 +11,6 @@ import {
   deleteConnection,
   type JoinOrganizationData,
   joinOrganization,
-  type ListTenantsData,
   listConnections,
   listTenants,
   type Tenant,
@@ -25,16 +24,14 @@ import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { channelJoinOptions } from '~/modules/entities/channel-mutations';
 import { tenantsSearchDefaults } from '~/modules/tenants/search-params-schemas';
+import type { TenantsRouteSearchParams } from '~/modules/tenants/types';
 import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { tokenPaging } from '~/query/lists/infinite-query-options';
-import type { ListFilters, MutationData } from '~/query/types';
-
-/** The list's filters as the route holds them: the kinds as a list, which the request joins with commas. */
-type TenantFilters = Omit<ListFilters<NonNullable<ListTenantsData['query']>>, 'kind'> & { kind?: TenantKind[] };
+import type { MutationData } from '~/query/types';
 
 /** Tenants are resources, not entities: their query keys are written by hand. */
 const tenantQueryKeys = {
-  list: { base: ['tenant', 'list'] as const, filtered: (filters: TenantFilters) => ['tenant', 'list', filters] as const },
+  list: { base: ['tenant', 'list'] as const, filtered: (filters: TenantsRouteSearchParams) => ['tenant', 'list', filters] as const },
   selfCreate: ['tenant', 'self-create'] as const,
   createDemo: ['tenant', 'create-demo'] as const,
   update: ['tenant', 'update'] as const,
@@ -43,12 +40,12 @@ const tenantQueryKeys = {
 /** Kinds as `csvQuerySchema` reads them; an empty list sends nothing and the API lists its default kinds. */
 const tenantKindsParam = (kinds: TenantKind[] = []) => (kinds.length ? kinds.join(',') : undefined);
 
-export const tenantsListQueryOptions = (params: TenantFilters & { limit?: number }) => {
+export const tenantsListQueryOptions = (params: TenantsRouteSearchParams & { limit?: number }) => {
   const {
     q = tenantsSearchDefaults.q,
     status,
-    kind = [],
-    orderBy = tenantsSearchDefaults.orderBy,
+    kind,
+    orderBy,
     // pageSizes has no tenants entry
     limit = appConfig.pageSizes.users,
   } = params;
@@ -79,7 +76,7 @@ export const useSelfCreateTenantMutation = () => {
     mutationKey: tenantQueryKeys.selfCreate,
     mutationFn: () => createTenant(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: tenantQueryKeys.list.base });
+      void queryClient.invalidateQueries({ queryKey: tenantQueryKeys.list.base });
     },
   });
 };
@@ -91,7 +88,7 @@ export const useTenantUpdateMutation = () => {
     mutationKey: tenantQueryKeys.update,
     mutationFn: ({ path, body }) => withStepUp(() => updateTenant({ path, body })),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: tenantQueryKeys.list.base });
+      void queryClient.invalidateQueries({ queryKey: tenantQueryKeys.list.base });
     },
   });
 };
@@ -121,7 +118,7 @@ export const useConnectionCreateMutation = () => {
     mutationKey: connectionQueryKeys.create,
     mutationFn: ({ path, body }) => withStepUp(() => createConnection({ path, body })),
     onSuccess: (_, { path }) => {
-      queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });
+      void queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });
     },
   });
 };
@@ -133,7 +130,7 @@ export const useConnectionUpdateMutation = () => {
     mutationKey: connectionQueryKeys.update,
     mutationFn: ({ path, body }) => withStepUp(() => updateConnection({ path, body })),
     onSuccess: (_, { path }) => {
-      queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });
+      void queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });
     },
   });
 };
@@ -147,7 +144,7 @@ export const useConnectionDeleteMutation = () => {
       await withStepUp(() => deleteConnection({ path }));
     },
     onSuccess: (_, { path }) => {
-      queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });
+      void queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });
     },
   });
 };

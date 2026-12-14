@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { appConfig } from 'shared';
+import { inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { postMaterialize, stateToBlocksJsonOrNull } from '../collab/materialize';
@@ -83,8 +84,7 @@ describe('postMaterialize', () => {
 
 describe('stateToBlocksJsonOrNull', () => {
   it('converts a seeded state back to the stored blocks and returns null for garbage', () => {
-    const blocks = JSON.parse(stateToBlocksJsonOrNull(state, ctx)!) as { content: { text: string }[] }[];
-    expect(blocks[0].content[0].text).toBe('hello');
+    expect(inlineTextFromBlock(parseBlocks(stateToBlocksJsonOrNull(state, ctx))?.[0])).toBe('hello');
     expect(stateToBlocksJsonOrNull(new Uint8Array([255, 1, 2]), ctx)).toBeNull();
   });
 });

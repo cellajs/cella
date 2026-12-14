@@ -40,7 +40,9 @@ const basicBlockTypes: Record<CustomBlockMediaTypes, { allowedFileTypes: string[
   file: { allowedFileTypes: appConfig.uploads.attachmentTypes, plugins: ['screen-capture', 'webcam', 'url'] },
 };
 
-export type UploadingMedia = EditorMedia & { upload: MediaUpload };
+export interface UploadingMedia extends EditorMedia {
+  upload: MediaUpload;
+}
 
 /** `blockId` is the media block to fill, or with `adds` the block the files go in at. */
 export interface UploadTarget {

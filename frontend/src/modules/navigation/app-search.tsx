@@ -40,7 +40,7 @@ type SearchableEntityType = (typeof allSearchableEntityTypes)[number];
 // People only while a found person has a profile to open
 const searchableEntityTypes = allSearchableEntityTypes.filter((entityType) => entityType !== 'user' || hasUserProfiles());
 
-type SearchSelection = EnrichedChannel | UserBase | HistoryEntry;
+type SelectedResult = EnrichedChannel | UserBase | HistoryEntry;
 
 type SearchResult = EnrichedChannel | UserBase;
 
@@ -167,14 +167,14 @@ export function AppSearch() {
     saveRecentSearch(searchValue);
     saveRecentSelection({ entityType: item.entityType, id: item.id }, (entry) => !memberships || !!resolveRecent(entry));
 
-    if (item.entityType === 'user') navigate({ to: '.', search: (prev) => ({ ...prev, userSheetId: item.id }), resetScroll: false });
-    else navigate({ ...getChannelRoute(item), ...pageTopHashNav, resetScroll: false });
+    if (item.entityType === 'user') void navigate({ to: '.', search: (prev) => ({ ...prev, userSheetId: item.id }), resetScroll: false });
+    else void navigate({ ...getChannelRoute(item), ...pageTopHashNav, resetScroll: false });
 
     dialoger.getState().remove('search');
   };
 
   return (
-    <Combobox<SearchSelection>
+    <Combobox<SelectedResult>
       inline
       open
       openOnInputClick={false}

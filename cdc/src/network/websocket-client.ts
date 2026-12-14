@@ -1,8 +1,13 @@
 // review:unreviewed
 
 import WebSocket from 'ws';
+import type { CdcHealthReport } from '#/lib/cdc-socket';
 import { env } from '../env';
+import type { CdcOutboundMessage } from '../lib/api-messages';
 import { log } from '../lib/pino';
+
+/** A message CDC sends the API: a change, or its health report in the shape the API parses. */
+type CdcSocketMessage = CdcOutboundMessage | { _control: 'health'; payload: CdcHealthReport };
 
 const wsOpen = 1;
 
@@ -21,10 +26,10 @@ type WebSocketState = 'connecting' | 'open' | 'closed' | 'reconnecting';
  */
 class WebSocketClient {
   private ws: WebSocket | null = null;
-  private url: string;
+  private readonly url: string;
   private reconnectAttempt = 0;
   private reconnectTimeout: NodeJS.Timeout | null = null;
-  private waiters: { resolve: () => void; reject: (error: Error) => void }[] = [];
+  private readonly waiters: { resolve: () => void; reject: (error: Error) => void }[] = [];
 
   private closedForGood = false;
 
@@ -85,7 +90,7 @@ class WebSocketClient {
    * Sends one message to the API.
    * @throws When no connection is open. Data that cannot be serialized throws the serializer's own error.
    */
-  send(data: unknown): void {
+  send(data: CdcSocketMessage): void {
     if (!this.isConnected()) throw apiUnreachable();
     this.ws?.send(JSON.stringify(data));
     this.messagesSent++;

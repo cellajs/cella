@@ -16,7 +16,7 @@ export interface Binding {
   role: EntityRole;
 }
 
-export type RowToCheck = {
+export interface RowToCheck {
   /** `user`: a person seen through one membership row, with `channelIds` of that row's channel. @see row-to-check.ts */
   entityType: EntityType;
   id?: string;
@@ -25,7 +25,7 @@ export type RowToCheck = {
   channelIds: AncestorChannelIds;
   /** This row's fields that row conditions read: row-local rules let the JS check, SQL and stream dispatch agree. */
   fields?: Record<string, unknown>;
-};
+}
 
 /** One actor's inputs to a decision; a visitor holds no bindings and no `actorId`. */
 export interface EngineAccess<T extends Binding = Binding> {

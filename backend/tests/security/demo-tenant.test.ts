@@ -42,7 +42,7 @@ import {
   setCookiePair,
 } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf, type TestResult } from '../test-client';
 import { clearSecurityTestData, createTestTenant } from './helpers';
 
 overrideConfig(appConfig.has, { demos: true, publicCounts: true });
@@ -55,9 +55,7 @@ onMutation('organization.deleted', async (_ctx, { before = [] }) => {
   deletedOrganizationIds.push(...before.map(({ id }) => id));
 });
 
-type TenantAnswer = { id: string; kind: string; expiresAt: string | null; organization: { id: string; slug: string } };
-
-const idsOf = ({ data }: { data: unknown }) => (data as { results: { id: string }[] }).results.map(({ id }) => id);
+const idsOf = (result: TestResult<{ results: { id: string }[] }>) => dataOf(result).results.map(({ id }) => id);
 
 /** Not revoked: a replaced session keeps its row. */
 const isLive = () => isNull(sessionsTable.revokedAt);
@@ -75,14 +73,14 @@ describe('Demo tenants', async () => {
       headers: { ...defaultHeaders, 'x-forwarded-for': `10.0.${Math.floor(Math.random() * 250)}.${nanoid(2).length}` },
     });
     expect(answer.response.status).toBe(201);
-    const tenant = answer.data as TenantAnswer;
+    const tenant = dataOf(answer);
     const cookie = setCookiePair(answer.response, 'session');
     const [demoUser] = await db
       .select({ id: usersTable.id, email: usersTable.email })
       .from(tenantsTable)
       .innerJoin(usersTable, eq(usersTable.id, tenantsTable.createdBy))
       .where(eq(tenantsTable.id, tenant.id));
-    return { tenant, headers: { ...defaultHeaders, Cookie: cookie }, user: demoUser };
+    return { tenant: { ...tenant, organization: tenant.organization! }, headers: { ...defaultHeaders, Cookie: cookie }, user: demoUser };
   };
 
   it('must not let a demo session create a tenant, set up a sign-in method or invite anyone, while a live admin invites', async () => {
@@ -91,7 +89,7 @@ describe('Demo tenants', async () => {
     expect(demo.tenant.expiresAt).not.toBeNull();
     // The placeholder stays in the row; the API serves the account as anonymous, with no address.
     expect(demo.user.email.endsWith('.invalid')).toBe(true);
-    const me = (await call(getMe, { headers: demo.headers })).data as { user: { email: string | null; isAnonymous: boolean } };
+    const me = dataOf(await call(getMe, { headers: demo.headers }));
     expect(me.user).toMatchObject({ email: null, isAnonymous: true });
 
     const tenant = await call(createTenant, { headers: demo.headers });
@@ -124,7 +122,7 @@ describe('Demo tenants', async () => {
     const [session] = await db.select({ expiresAt: sessionsTable.expiresAt }).from(sessionsTable).where(eq(sessionsTable.userId, demo.user.id));
     expect(session.expiresAt <= String(demo.tenant.expiresAt)).toBe(true);
     // The browser forgets the demo at the session's end without asking: `/me` names that time.
-    const me = (await call(getMe, { headers: demo.headers })).data as { session: { expiresAt: string } };
+    const me = dataOf(await call(getMe, { headers: demo.headers }));
     expect(me.session.expiresAt).toBe(session.expiresAt);
 
     await db
@@ -133,7 +131,7 @@ describe('Demo tenants', async () => {
       .where(eq(tenantsTable.id, demo.tenant.id));
     const next = await call(createDemo, { headers: { ...demo.headers, 'x-forwarded-for': '10.200.0.1' } });
     expect(next.response.status).toBe(201);
-    expect((next.data as TenantAnswer).id).not.toBe(demo.tenant.id);
+    expect(dataOf(next).id).not.toBe(demo.tenant.id);
     expect(
       (
         await db
@@ -180,14 +178,14 @@ describe('Demo tenants', async () => {
     await expectRefusal(await call(getMe, { headers: demo.headers }), 401, 'no_session');
     const next = await call(createDemo, { headers: { ...demo.headers, 'x-forwarded-for': '10.201.0.1' } });
     expect([201, 503]).toContain(next.response.status);
-    expect((next.data as TenantAnswer | undefined)?.id).not.toBe(demo.tenant.id);
+    expect(next.data?.id).not.toBe(demo.tenant.id);
   });
 
   it('gives a browser its demo back, refuses a signed-in account and is gone while the feature is off', async () => {
     const demo = await takeDemo();
     const again = await call(createDemo, { headers: demo.headers });
     expect(again.response.status).toBe(200);
-    expect((again.data as TenantAnswer).id).toBe(demo.tenant.id);
+    expect(dataOf(again).id).toBe(demo.tenant.id);
 
     const live = await createTestTenant(call, 'demo-signed-in');
     const signedIn = await call(createDemo, { headers: { ...defaultHeaders, Cookie: live.sessionCookie } });
@@ -242,7 +240,7 @@ describe('Demo tenants', async () => {
     const admin = await createSystemAdminUser(`demo-sysadmin-${nanoid(6)}@security-test.com`);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };
 
-    const counts = (await call(getPublicCounts, { headers: defaultHeaders })).data as { user: number; organization: number };
+    const counts = dataOf(await call(getPublicCounts, { headers: defaultHeaders }));
     const [{ organizations }] = await db.select({ organizations: count() }).from(organizationsTable);
     const [{ proven }] = await db.select({ proven: count() }).from(emailsTable);
     // Of the three organizations only the live one counts; of the proven accounts the test tenant's member stays out.

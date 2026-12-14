@@ -12,6 +12,7 @@ import { wsClient } from './websocket-client';
 
 const limits = resourceLimits.health;
 
+// biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which the report's loose object asks for
 type HealthDetails = {
   replication: ReplicationStatus;
   lastAckedLsn: string | null;
@@ -38,7 +39,7 @@ export interface HealthGrade {
   details: HealthDetails;
 }
 
-interface HealthResponse {
+interface CdcHealthResponse {
   status: HealthGrade['status'];
   reasons: string[];
   uptime: number;
@@ -103,11 +104,11 @@ export function gradeHealth(): HealthGrade {
 }
 
 /** Body of `GET /health?depth=full`; answers 503 when unhealthy. */
-export function getHealthResponse(): { response: HealthResponse; httpStatus: FullHealth['httpStatus'] } {
+export function getHealthResponse(): { response: CdcHealthResponse; httpStatus: FullHealth['httpStatus'] } {
   const { status, reasons, details } = gradeHealth();
   const { replication, messagesSent, eventLoopDelayMs, ...rest } = details;
 
-  const response: HealthResponse = {
+  const response: CdcHealthResponse = {
     status,
     reasons,
     uptime: Math.floor(process.uptime()),

@@ -7,6 +7,7 @@ import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { NetworkError } from '~/lib/api';
@@ -47,17 +48,14 @@ class MockProvider {
   /** The document's text at each `connect` call: what the handshake's Step1 would carry. */
   textAtConnect: string[] = [];
   messageHandlers: ((encoder: unknown, decoder: unknown, provider: unknown, emitSynced: boolean, type: number) => void)[] = [vi.fn()];
-  private socketClass: new (
+  private readonly socketClass: new (
     url: string,
   ) => FakeSocket;
-  private listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+  private readonly listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+  readonly doc: Y.Doc;
 
-  constructor(
-    _url: string,
-    _room: string,
-    readonly doc: Y.Doc,
-    opts: ProviderOpts,
-  ) {
+  constructor(_url: string, _room: string, doc: Y.Doc, opts: ProviderOpts) {
+    this.doc = doc;
     this.params = { ...opts.params };
     this.socketClass = opts.WebSocketPolyfill;
     providers.push(this);
@@ -180,8 +178,6 @@ const { createYDocWriter, flushYjsStore } = await import('~/modules/common/yjs/y
 const { findConnection, resumeConnection, useYjsConnection } = await import('~/modules/common/yjs/yjs-connections');
 const { buildYjsSeed, descriptionOf } = await import('shared/documents/yjs-seed');
 const { yjsFragmentName } = await import('shared/documents/yjs-protocol');
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 type Db = ReturnType<typeof bindLocalUserDb>;
 type Hook = ReturnType<typeof useYjsConnection>;
@@ -779,8 +775,7 @@ describe('yjs connection with the store: offline seed', () => {
           children: [],
         })),
       );
-    const textsOf = (doc: Y.Doc) =>
-      (JSON.parse(descriptionOf(doc)) as { content: { text: string }[] }[]).map((b) => b.content.map(({ text }) => text).join(''));
+    const textsOf = (doc: Y.Doc) => parseBlocks(descriptionOf(doc))?.map(inlineTextFromBlock);
 
     /** Edited since the server seeded it: the generation stays the original text's, and `cached` holds the edit. */
     const editedOnServer = (entityId: string, change?: (doc: Y.Doc) => void) => {

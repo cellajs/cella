@@ -13,9 +13,9 @@ import { localDatabasePort, localDatabaseUrl } from '../src/local-database.ts';
 const repoRoot = join(import.meta.dirname, '..', '..');
 
 interface PgClient {
-  connect(): Promise<void>;
-  query(text: string): Promise<unknown>;
-  end(): Promise<void>;
+  connect: () => Promise<void>;
+  query: (text: string) => Promise<unknown>;
+  end: () => Promise<void>;
 }
 const { Client } = createRequire(join(repoRoot, 'backend/package.json'))('pg') as {
   Client: new (config: { connectionString: string }) => PgClient;
@@ -72,7 +72,9 @@ const stage = (workspace: keyof typeof images) => {
   };
   for (const path of images[workspace].copy) place(path, (target) => cpSync(join(repoRoot, path), target, { recursive: true }));
   for (const path of images[workspace].link) place(path, (target) => symlinkSync(join(repoRoot, path), target));
-  const { dependencies = {} } = JSON.parse(readFileSync(join(repoRoot, workspace, 'package.json'), 'utf8'));
+  const { dependencies = {} } = JSON.parse(readFileSync(join(repoRoot, workspace, 'package.json'), 'utf8')) as {
+    dependencies?: Record<string, string>;
+  };
   for (const name of Object.keys(dependencies))
     place(`${workspace}/node_modules/${name}`, (target) => symlinkSync(realpathSync(join(repoRoot, workspace, 'node_modules', name)), target));
   return join(root, workspace);

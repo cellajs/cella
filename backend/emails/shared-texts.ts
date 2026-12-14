@@ -1,9 +1,19 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, b134803f)
 
-import { appConfig } from 'shared';
+import { appConfig, type EntityRole } from 'shared';
 import { type LinkTokenKind, tokenPolicies } from '#/modules/auth/core';
 import { TimeSpan } from '#/utils/time-span';
 import { i18n, plainText } from './i18n';
+
+/** What a membership email says of its channel and its sender, the same for every recipient. */
+export interface ChannelEmailStatic {
+  senderName: string;
+  /** The sender's address, which replies reach; shown beside the name. */
+  senderEmail?: string;
+  entityName: string;
+  organizationName?: string;
+  role: EntityRole;
+}
 
 const unitNames: Record<TimeSpan['unit'], string> = { ms: 'millisecond', s: 'second', m: 'minute', h: 'hour', d: 'day', w: 'week' };
 

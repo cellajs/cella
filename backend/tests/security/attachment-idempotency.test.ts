@@ -19,8 +19,6 @@ import { clearSecurityTestData, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-type Created = { results: { id: string; createdBy: { id: string } | null }[]; refusedIds: string[] };
-
 /**
  * Row and mutation ids travel in sync payloads, where another member can learn them.
  * A replay must never return someone else's rows, nor count someone else's delete as the caller's.
@@ -52,8 +50,7 @@ describe('Idempotent attachment creates and deletes', async () => {
       body: (Array.isArray(body) ? body : [body]) as never,
       headers: { ...defaultHeaders, Cookie: as.sessionCookie },
     });
-    const created = data as Created | undefined;
-    return { status: response.status, body: error, data: created?.results ?? [], refusedIds: created?.refusedIds ?? [] };
+    return { status: response.status, body: error, data: data?.results ?? [], refusedIds: data?.refusedIds ?? [] };
   };
 
   const remove = async (as: { sessionCookie: string }, ids: string[], mutationId: string) => {
@@ -62,7 +59,7 @@ describe('Idempotent attachment creates and deletes', async () => {
       body: { ids, stx: { mutationId, sourceId: 'idempotency-test' } },
       headers: { ...defaultHeaders, Cookie: as.sessionCookie },
     });
-    return { status: response.status, refusedIds: (data as { refusedIds?: string[] } | undefined)?.refusedIds };
+    return { status: response.status, refusedIds: data?.refusedIds };
   };
 
   const storedRow = async (id: string) => (await adminDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0];

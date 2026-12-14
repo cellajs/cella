@@ -5,7 +5,7 @@ import { policyMatrix } from '../../config/permissions-config.ts';
 import type { ProductBinding } from '../config-builder/types.ts';
 import { checksUnderBindings } from '../testing/policies.ts';
 import type { Access } from './check-access.ts';
-import { getAllDecisions } from './engine/check.ts';
+import { getDecision } from './engine/check.ts';
 import type { Binding, RowToCheck } from './engine/types.ts';
 
 // Any admin reads an attachment, only the creator reads a bundle: a bound file reads for the bundle's creator alone.
@@ -13,8 +13,13 @@ const bindings: ProductBinding[] = [{ boundProductType: 'attachment', hostProduc
 const { checkAccess, checkAccessPerRow, checkAccessPerActor } = checksUnderBindings(bindings);
 const channelIds = { organization: 'org1' };
 
-const member = (userId: string, role: 'admin' | 'member'): Binding =>
-  ({ channelType: 'organization', channelId: 'org1', organizationId: 'org1', role, userId }) as Binding;
+const member = (userId: string, role: 'admin' | 'member'): Binding & { organizationId: string; userId: string } => ({
+  channelType: 'organization',
+  channelId: 'org1',
+  organizationId: 'org1',
+  role,
+  userId,
+});
 type MemberAccess = Exclude<Access, { visitor: true }>;
 const access = (userId: string, role: 'admin' | 'member'): MemberAccess => ({ actorId: userId, bindings: [member(userId, role)], scopes: null });
 
@@ -41,16 +46,16 @@ describe('a bound row asked about directly', () => {
   it('is refused for every role, and for row data without the host column or with no id in it', () => {
     const options = { productBindings: bindings };
     for (const asked of [author, otherAdmin, plainMember]) {
-      expect(getAllDecisions(policyMatrix, asked, file(), options).can.read).toBe(false);
-      expect(getAllDecisions(policyMatrix, asked, file({}), options).can.read).toBe(false);
-      expect(getAllDecisions(policyMatrix, asked, file({ bundleId: 42 }), options).can.read).toBe(false);
+      expect(getDecision(policyMatrix, asked, file(), options).can.read).toBe(false);
+      expect(getDecision(policyMatrix, asked, file({}), options).can.read).toBe(false);
+      expect(getDecision(policyMatrix, asked, file({ bundleId: 42 }), options).can.read).toBe(false);
     }
   });
 
   it('is not one when it names no host, or when the row is not written yet', () => {
     const options = { productBindings: bindings };
-    expect(getAllDecisions(policyMatrix, author, file({ bundleId: null }), options).can.read).toBe(true);
-    expect(getAllDecisions(policyMatrix, author, { entityType: 'attachment', channelIds }, options).can.create).toBe(true);
+    expect(getDecision(policyMatrix, author, file({ bundleId: null }), options).can.read).toBe(true);
+    expect(getDecision(policyMatrix, author, { entityType: 'attachment', channelIds }, options).can.create).toBe(true);
   });
 });
 
@@ -72,7 +77,7 @@ describe('a bound row decided through its host', () => {
   });
 
   it('refuses a scoped key without the bound type, even where the host reads', () => {
-    const scoped: Access = { ...author, scopes: ['bundle:read'] } as Access;
+    const scoped: Access = { ...author, scopes: ['bundle:read'] };
     expect(checkAccess(scoped, 'read', file(), host()).allowed).toBe(false);
   });
 

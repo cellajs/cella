@@ -1,37 +1,28 @@
 // review:unreviewed
 
 import type { SSEStreamingApi } from 'hono/streaming';
-import { appConfig, type EntityRole } from 'shared';
+import { appConfig } from 'shared';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { liveRowColumns } from 'shared/testing/unbound-columns';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { sendMoveOuts } from '#/modules/entities/helpers/send-to-stream';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import type { StreamChange } from '#/schemas';
 import { memberRole } from '../../../../tests/fixtures';
 import { streamSubscriberManager } from './subscriber-manager';
-import { streamSubscriber } from './tests/stream-subscriber';
+import { organizationMembership, streamSubscriber } from './tests/stream-subscriber';
 import type { StreamProductEvent } from './types';
 
 /** The tests use drafts: the draft veto makes a row unreadable under any app's permission config. */
 const org = 'org-moveout-a';
 
-const membership = (organizationId: string, role: EntityRole, userId: string): MembershipBaseModel =>
-  ({
-    id: `mem-organization-${organizationId}-${role}-${userId}`,
-    userId,
-    channelType: 'organization',
-    channelId: organizationId,
-    organizationId,
-    role,
-  }) as unknown as MembershipBaseModel;
-
-const fakeSubscriber = (memberships: MembershipBaseModel[], userId: string) => {
+const fakeSubscriber = (memberships: MembershipBase[], userId: string) => {
   const received: StreamChange[] = [];
   const stream = {
     writeSSE: async ({ data }: { data: string }) => {
-      received.push(JSON.parse(data));
+      received.push(JSON.parse(data) as StreamChange);
     },
   } as unknown as SSEStreamingApi;
 
@@ -54,7 +45,7 @@ const row = (id: string, extra: Record<string, unknown> = {}) => ({
 });
 
 const updateEvent = (rows: Pick<ActivityRow, 'seq' | 'rowData' | 'movedFrom'>[]): StreamProductEvent =>
-  ({
+  mockProductEvent({
     type: 'attachment.updated',
     action: 'update',
     entityType: 'attachment',
@@ -72,7 +63,7 @@ const updateEvent = (rows: Pick<ActivityRow, 'seq' | 'rowData' | 'movedFrom'>[])
       ...row,
     })),
     trace: null,
-  }) as unknown as StreamProductEvent;
+  });
 
 afterEach(() => {
   for (const subscriber of streamSubscriberManager.getByTopic(`org:${org}`)) {
@@ -84,7 +75,7 @@ describe('sendMoveOuts', () => {
   assumeMemberAttachmentPolicy({ read: 'own' });
 
   it('sends moveOut to subscribers who lost readability', async () => {
-    const member = fakeSubscriber([membership(org, memberRole, 'member-user')], 'member-user');
+    const member = fakeSubscriber([organizationMembership(org, memberRole, 'member-user')], 'member-user');
     streamSubscriberManager.register(member.subscriber);
 
     // The row moves from published and authored by the reader to an unpublished draft that nobody reads.
@@ -110,7 +101,7 @@ describe('sendMoveOuts', () => {
   });
 
   it('does NOT send moveOut to subscribers who can read both locations (normal update routes it)', async () => {
-    const member = fakeSubscriber([membership(org, memberRole, 'member-user')], 'member-user');
+    const member = fakeSubscriber([organizationMembership(org, memberRole, 'member-user')], 'member-user');
     streamSubscriberManager.register(member.subscriber);
 
     // Positive control: the reader authored both rows, which keeps both locations readable under read:'own'.
@@ -122,7 +113,7 @@ describe('sendMoveOuts', () => {
   });
 
   it('sends nothing for an event whose rows did not move', async () => {
-    const member = fakeSubscriber([membership(org, memberRole, 'member-user')], 'member-user');
+    const member = fakeSubscriber([organizationMembership(org, memberRole, 'member-user')], 'member-user');
     streamSubscriberManager.register(member.subscriber);
 
     await sendMoveOuts(updateEvent([{ seq: 7, rowData: row('att-1') }]));
@@ -131,7 +122,7 @@ describe('sendMoveOuts', () => {
   });
 
   it('sends each reader one moveOut of the moved rows it lost, and none of the others', async () => {
-    const member = fakeSubscriber([membership(org, memberRole, 'member-user')], 'member-user');
+    const member = fakeSubscriber([organizationMembership(org, memberRole, 'member-user')], 'member-user');
     streamSubscriberManager.register(member.subscriber);
 
     // Rows meant for member-user are authored by them: they stay readable under read:'own' too.
@@ -154,8 +145,8 @@ describe('sendMoveOuts', () => {
   });
 
   it('sends each reader one frame for a reparent of 80 rows, naming them by id past the row cap', async () => {
-    const admins = ['admin-a', 'admin-b'].map((userId) => fakeSubscriber([membership(org, 'admin', userId)], userId));
-    const author = fakeSubscriber([membership(org, memberRole, 'member-user')], 'member-user');
+    const admins = ['admin-a', 'admin-b'].map((userId) => fakeSubscriber([organizationMembership(org, 'admin', userId)], userId));
+    const author = fakeSubscriber([organizationMembership(org, memberRole, 'member-user')], 'member-user');
     for (const { subscriber } of [...admins, author]) streamSubscriberManager.register(subscriber);
 
     // The rows become drafts, which nobody reads; the member authored the first 40 and read them under read:'own' too.

@@ -16,7 +16,7 @@ export const bundleReadmePath = 'README.md';
 export const bundleReservedPaths = [bundleManifestPath, bundleFileListPath, bundleReadmePath] as const;
 
 /** The content of `manifest.json`: what the export holds and what it left out. */
-export type BundleManifest = {
+export interface BundleManifest {
   format: typeof bundleManifestFormat;
   version: typeof bundleManifestVersion;
   app: { slug: string; name: string };
@@ -48,13 +48,17 @@ export type BundleManifest = {
   fileList: string;
   fileCount: number;
   volumeCount: number;
-};
+}
 
 /** What an export knows of its bundle before it is planned into volumes. */
 export type BundleManifestContent = Omit<BundleManifest, 'format' | 'version' | 'app' | 'fileList' | 'fileCount' | 'volumeCount'>;
 
 /** One line of `bundleFileListPath`: where a file sits in the bundle, and in which volume (1 first). */
-export type BundleFileLine = { path: string; attachmentId: string; volume: number };
+export interface BundleFileLine {
+  path: string;
+  attachmentId: string;
+  volume: number;
+}
 
 /** The bundle's README.md, the same in every export: how a person or an agent reads the zip. */
 export const bundleReadme = `# Export

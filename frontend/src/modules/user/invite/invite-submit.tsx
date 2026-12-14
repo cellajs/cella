@@ -32,8 +32,7 @@ type InviteFormValues = z.infer<typeof inviteFormSchema>;
 
 export type InviteRole = InviteFormValues['role'];
 
-const defaultInviteRole = (entityType?: ChannelEntityType): InviteFormValues['role'] =>
-  hierarchy.getDefaultRole(entityType ?? 'organization') as InviteFormValues['role'];
+const defaultInviteRole = (entityType?: ChannelEntityType): InviteFormValues['role'] => hierarchy.getDefaultRole(entityType ?? 'organization');
 
 /** One form for every invite mode of a channel: switching mode keeps the addresses. */
 export const useInviteFormDraft = (entityId?: string, entityType?: ChannelEntityType) =>

@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import type { Bundle } from 'sdk';
 import { zCreateBundleBody } from 'sdk/zod.gen';
 import { appConfig, isSwitchOn } from 'shared';
+import { unhandled } from 'shared/utils/unhandled';
 import { useBeforeUnload } from '~/hooks/use-before-unload';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import type { TKey } from '~/lib/i18n-locales';
@@ -67,6 +68,8 @@ function refusalText(refusal: ExportRefusal, t: TFunction): string {
         return t('c:export.refused.too_large.text');
       case 'invalid_request':
         return t('c:export.refused.invalid.text');
+      default:
+        return unhandled(refusal);
     }
   }
   switch (refusal.reason) {
@@ -80,8 +83,13 @@ function refusalText(refusal: ExportRefusal, t: TFunction): string {
       return t('c:export.refused.file_too_large.text', { path: refusal.path });
     case 'too_large':
       return t('c:export.refused.browser_memory.text');
-    default:
+    case 'invalid_size':
+    case 'duplicate_path':
+    case 'unsafe_path':
+    case 'file_entry':
       return t('c:export.refused.invalid.text');
+    default:
+      return unhandled(refusal);
   }
 }
 
@@ -108,8 +116,11 @@ function phaseText(progress: ExportProgress | null, t: TFunction): string {
     case 'starting':
     case 'uploading':
       return t('c:export.phase.uploading', { volume: progress.volume, volumes: progress.volumes });
-    default:
+    case 'planning':
+    case undefined:
       return t('c:export.progress.planning');
+    default:
+      return unhandled(progress);
   }
 }
 
@@ -399,23 +410,19 @@ interface ExportPackedProps {
   gaps: ExportGaps;
 }
 
+const packedOutcomes = {
+  building: { icon: <LoaderCircleIcon className="text-info size-4 shrink-0 motion-safe:animate-spin" />, text: 'c:export.handed_over.text' },
+  ready: { icon: <CircleCheckIcon className="text-success size-4 shrink-0" />, text: 'c:export.ready.text' },
+  failed: { icon: <TriangleAlertIcon className="text-destructive size-4 shrink-0" />, text: 'c:export.failed.text' },
+  unlisted: { icon: <InfoIcon className="text-muted-foreground size-4 shrink-0" />, text: 'c:export.unlisted.text' },
+} as const satisfies Record<NonNullable<ExportPackedProps['status']>, { icon: ReactNode; text: TKey }>;
+
 export function ExportPacked({ status, route, gaps }: ExportPackedProps) {
   const { t } = useTranslation();
-  let icon = <LoaderCircleIcon className="text-info size-4 shrink-0 motion-safe:animate-spin" />;
-  let text: string = t('c:export.handed_over.text');
-  if (status === 'ready') {
-    icon = <CircleCheckIcon className="text-success size-4 shrink-0" />;
-    text = t('c:export.ready.text');
-  } else if (status === 'failed') {
-    icon = <TriangleAlertIcon className="text-destructive size-4 shrink-0" />;
-    text = t('c:export.failed.text');
-  } else if (status === 'unlisted') {
-    icon = <InfoIcon className="text-muted-foreground size-4 shrink-0" />;
-    text = t('c:export.unlisted.text');
-  }
+  const { icon, text } = packedOutcomes[status ?? 'building'];
   return (
     <div className="flex flex-col gap-4">
-      <Outcome icon={icon} text={text} gaps={gaps} live />
+      <Outcome icon={icon} text={t(text)} gaps={gaps} live />
       <FormActions>
         {status !== 'unlisted' && (
           <Link {...route} onClick={close} className={buttonVariants({ variant: status === 'ready' ? 'default' : 'secondary' })}>

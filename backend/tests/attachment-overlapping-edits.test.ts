@@ -10,15 +10,13 @@ import { defaultHeaders } from './fixtures';
 import { adminDb } from './helpers';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
 import { holdAttachmentRow, lockWaiters, seedAttachment } from './security/yjs-helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 const description = (text: string) =>
   JSON.stringify([{ id: generateId(), type: 'paragraph', props: {}, content: [{ type: 'text', text, styles: {} }], children: [] }]);
-
-type Edited = { stx: { fieldTimestamps: Record<string, string> } };
 
 /** Two overlapping updates of one row must not drop each other's field timestamps, which decide which edit wins. */
 describe('Overlapping edits of one attachment', async () => {
@@ -63,7 +61,7 @@ describe('Overlapping edits of one attachment', async () => {
       .from(attachmentsTable)
       .where(eq(attachmentsTable.id, attachment.id));
     expect(stored.name).toBe('renamed');
-    expect(stored.stx?.fieldTimestamps.name).toBe((renamed.data as Edited).stx.fieldTimestamps.name);
-    expect(stored.stx?.fieldTimestamps.description).toBe((described.data as Edited).stx.fieldTimestamps.description);
+    expect(stored.stx?.fieldTimestamps.name).toBe(dataOf(renamed).stx.fieldTimestamps.name);
+    expect(stored.stx?.fieldTimestamps.description).toBe(dataOf(described).stx.fieldTimestamps.description);
   });
 });

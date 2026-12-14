@@ -28,7 +28,7 @@ export function useStaticDocumentsReady(documents: string[] | null, organization
   useEffect(() => {
     if (ready || startedRef.current || !documents) return;
     startedRef.current = true;
-    (async () => {
+    void (async () => {
       try {
         // The async continuation runs outside React's render/commit, which blocksToFullHTML requires.
         const [fullHtml, helpers] = await loadRenderer();

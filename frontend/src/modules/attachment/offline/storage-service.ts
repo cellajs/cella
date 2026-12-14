@@ -57,7 +57,7 @@ const fallbackChains: Record<BlobVariant, readonly BlobVariant[]> = {
 
 class AttachmentStorageService {
   /** Revoked by this service when the attachment's blobs change. */
-  private sharedBlobUrls = new Map<string, string>();
+  private readonly sharedBlobUrls = new Map<string, string>();
 
   private async getBlobWithVariant(
     attachmentId: string,

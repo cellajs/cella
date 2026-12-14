@@ -71,7 +71,10 @@ const releasesSchema = z.array(z.object({ version: z.string(), releasedAt: z.iso
 export type Releases = z.infer<typeof releasesSchema>;
 
 /** A waiting worker's version, newer than this page's, and when the release after this page's came out. */
-export type WaitingRelease = { version: string; behindSince: Date };
+export interface WaitingRelease {
+  version: string;
+  behindSince: Date;
+}
 
 // A rollback's worker can lack the `GET_RELEASES` handler and never answers.
 const releasesReplyTimeout = 1000;

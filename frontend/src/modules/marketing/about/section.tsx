@@ -1,8 +1,9 @@
 // review:unreviewed
 
 import type { ReactElement, ReactNode } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { cn } from '~/utils/cn';
 
 interface AboutSectionHeaderProps {
@@ -31,7 +32,7 @@ export function AboutSectionHeader({ title, text, textComponents, className }: A
       {title && <h2 className="font-heading text-2xl leading-[1.1] font-semibold sm:text-center sm:text-3xl md:text-4xl">{t(title)}</h2>}
       {text && (
         <p className="text-muted-foreground sm:text-center sm:text-lg sm:leading-7">
-          <Trans i18nKey={text as never} components={textComponents} />
+          <KeyedTrans i18nKey={text} components={textComponents} />
         </p>
       )}
     </div>
@@ -52,8 +53,8 @@ export function AboutStatement({ text, className }: AboutStatementProps) {
         className,
       )}
     >
-      <Trans
-        i18nKey={text as never}
+      <KeyedTrans
+        i18nKey={text}
         components={{ strong: <strong className="text-foreground font-semibold" />, em: <em className="text-foreground not-italic" /> }}
       />
     </p>

@@ -7,8 +7,8 @@ import { groupRuns, SelectDrawer } from '~/modules/common/form-fields/select-dra
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger } from '~/modules/ui/select';
 import { cn } from '~/utils/cn';
 
-interface ResponsiveSelectOption {
-  value: string;
+interface ResponsiveSelectOption<V extends string = string> {
+  value: V;
   label: string;
   icon?: ReactNode;
   /** The label's language, when it differs from the page's. */
@@ -35,17 +35,17 @@ const selectItem = (option: ResponsiveSelectOption) => (
   </SelectItem>
 );
 
-interface ResponsiveSelectProps {
-  options: ResponsiveSelectOption[];
+interface ResponsiveSelectProps<V extends string> {
+  options: ResponsiveSelectOption<V>[];
   /** Undefined selects nothing: the trigger shows the placeholder. */
-  value?: string;
-  onChange: (value: string) => void;
+  value?: V;
+  onChange: (value: V) => void;
   placeholder?: string;
   className?: string;
   disabled?: boolean;
 }
 
-export function ResponsiveSelect({ options, value, onChange, placeholder, className, disabled = false }: ResponsiveSelectProps) {
+export function ResponsiveSelect<V extends string>({ options, value, onChange, placeholder, className, disabled = false }: ResponsiveSelectProps<V>) {
   const isMobile = useBreakpointBelow('sm');
   const [drawerOpen, setDrawerOpen] = useState(false);
 

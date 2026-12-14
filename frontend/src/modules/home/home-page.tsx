@@ -5,7 +5,6 @@ import { Link } from '@tanstack/react-router';
 import { ArrowRightIcon, ShieldAlertIcon } from 'lucide-react';
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Organization } from 'sdk';
 import { hierarchy } from 'shared';
 import { getTools, resolvePlacementList } from '~/lib/placements';
 import { AlertBanner } from '~/modules/common/alerter/alert-banner';
@@ -34,7 +33,7 @@ export function HomePage() {
   const isOrganizationAdmin = !!myMemberships?.results.some(
     ({ channelType, role }) => channelType === 'organization' && role === organizationAdminRole,
   );
-  const hasNoOrganization = orgQuery.isSuccess && listRows<Organization>(orgQuery.data).length === 0;
+  const hasNoOrganization = orgQuery.isSuccess && listRows(orgQuery.data).length === 0;
   const hasInvitations = !!invitations?.results.length;
 
   return (

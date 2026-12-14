@@ -1,6 +1,5 @@
 // review:unreviewed
 
-import type { z } from '@hono/zod-openapi';
 import { and, count, eq, exists, inArray, ne, type SQL, sql } from 'drizzle-orm';
 import type { UserFlags } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
@@ -18,6 +17,7 @@ import { hasProvenEmail, lastSeenOrder, memberSelect, servedUserSelect, userActo
 import { type InsertUserModel, type UserModel, usersTable } from '#/modules/user/user-db';
 import type { userListQuerySchema } from '#/modules/user/user-schema';
 import { type VisibleTo, visibleUsersWhere } from '#/permissions/visible-people';
+import type { OrderBy } from '#/schemas/common-schemas';
 import { getIsoDate } from '#/utils/iso-date';
 import type { MergePatch } from '#/utils/merge-patch';
 import { getOrderColumns } from '#/utils/order-column';
@@ -40,7 +40,7 @@ export const isProvenAccount = async (ctx: DbContext, { userId }: { userId: stri
   return row?.proven === true;
 };
 
-interface FindUsersPageOpts extends Pick<z.infer<typeof userListQuerySchema>['orderBy'], 'sort' | 'order'> {
+interface FindUsersPageOpts extends OrderBy<typeof userListQuerySchema> {
   /** Searches name and email. */
   q?: string;
   role?: SystemRoleModel['role'];

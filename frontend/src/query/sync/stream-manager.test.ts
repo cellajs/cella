@@ -22,7 +22,10 @@ vi.mock('sdk', () => ({ catchUpMyStream: sink.catchUpMyStream }));
 vi.mock('~/query/sync/catchup', () => ({ declareViewsFromMemberships: vi.fn(), handleStreamCatchup: sink.handleStreamCatchup }));
 vi.mock('~/query/sync/stream-changes', () => ({ handleStreamChange: sink.handleStreamChange }));
 vi.mock('~/query/sync/stream-signals', () => ({ handleStreamSignal: sink.handleStreamSignal }));
-vi.mock('~/query/lists/sync-stale-state', () => ({ setSyncHealth: sink.setSyncHealth }));
+vi.mock('~/query/lists/sync-stale-state', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/query/lists/sync-stale-state')>()),
+  setSyncHealth: sink.setSyncHealth,
+}));
 
 const tabs = vi.hoisted(() => {
   const state = { isLeader: true };
@@ -72,7 +75,7 @@ class FakeEventSource {
   readyState = FakeEventSource.OPEN;
   onopen: (() => void) | null = null;
   onerror: ((event: Event) => void) | null = null;
-  private listeners = new Map<string, Array<(e: MessageEvent) => void>>();
+  private readonly listeners = new Map<string, Array<(e: MessageEvent) => void>>();
 
   constructor(url: string) {
     this.url = url;

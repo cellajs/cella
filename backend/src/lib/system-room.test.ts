@@ -30,7 +30,11 @@ const homeserver = (sendAnswer: () => Response) => {
     const url = String(input);
     if (url.endsWith('/joined_rooms')) return Response.json({ joined_rooms: [roomId] });
     if (url.endsWith('/state/m.room.encryption')) return Response.json({ errcode: 'M_NOT_FOUND' }, { status: 404 });
-    sends.push({ url, authorization: new Headers(init?.headers).get('authorization'), content: JSON.parse(String(init?.body)) });
+    sends.push({
+      url,
+      authorization: new Headers(init?.headers).get('authorization'),
+      content: JSON.parse(String(init?.body)) as SendCall['content'],
+    });
     return sendAnswer();
   });
   return sends;

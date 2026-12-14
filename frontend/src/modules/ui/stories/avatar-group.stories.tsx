@@ -11,9 +11,14 @@ import {
   AvatarOverflowIndicator,
 } from '~/modules/ui/avatar';
 
-type GroupStoryArgs = AvatarGroupProps & { peopleCount: number };
+interface GroupStoryArgs extends AvatarGroupProps {
+  peopleCount: number;
+}
 
-type Person = { src?: string; initials: string };
+interface Person {
+  src?: string;
+  initials: string;
+}
 function makePeople(n: number): Person[] {
   return Array.from({ length: n }, (_, i) => ({
     src: [

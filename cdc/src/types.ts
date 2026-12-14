@@ -48,7 +48,7 @@ export interface PendingChange {
 export type SecurityActivity = Omit<ActivityModel, 'id'>;
 
 /** A security event awaiting its flush. */
-export interface PendingSecurityEvent {
+interface PendingSecurityEvent {
   /** End of its message record; the activity id derives from it. */
   lsn: string;
   /** Equals `lsn`. */

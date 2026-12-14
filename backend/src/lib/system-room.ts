@@ -8,7 +8,7 @@ import { mailer } from '#/lib/mailer';
 import { join, joinedRooms, type MatrixBot, readEncryption, send, whoami } from '#/lib/matrix';
 import { currentRequestDetails } from '#/lib/request-details';
 import { log } from '#/utils/logger';
-import { type DeliveryNoteStatic, renderChatText } from '../../emails/chat-text';
+import { type DeliveryNoteStatic, type MatrixMessageContent, renderChatText } from '../../emails/chat-text';
 import { i18n } from '../../emails/i18n';
 import type { EmailTemplateDef } from '../../emails/types';
 
@@ -58,7 +58,7 @@ async function connect({ bot, roomId }: SystemRoom): Promise<string | null> {
  * Posts one message. Every try carries the same transaction id: the room never shows the message twice.
  * @returns Null once the room took the message, or the reason it did not.
  */
-async function post(room: SystemRoom, content: object): Promise<string | null> {
+async function post(room: SystemRoom, content: MatrixMessageContent): Promise<string | null> {
   const refused = await connect(room);
   if (refused) return refused;
 

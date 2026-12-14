@@ -1,11 +1,9 @@
 // review:unreviewed
 
 import type { RenderCellProps } from '../types';
+import { cellValue } from '../utils/cell-value';
 
-export function renderValue<R, SR>(props: RenderCellProps<R, SR>) {
-  try {
-    return props.row[props.column.key as keyof R] as React.ReactNode;
-  } catch {
-    return null;
-  }
+export function renderValue<TRow>(props: RenderCellProps<TRow>) {
+  const value = cellValue(props.row, props.column.key);
+  return typeof value === 'string' || typeof value === 'number' ? value : null;
 }

@@ -36,8 +36,8 @@ function armPendingRefetch(): boolean {
 async function refetchSyncedCache(): Promise<void> {
   const synced = getRegisteredProductEntityTypes().map(getEntityQueryKeys);
   for (const keys of synced) {
-    queryClient.invalidateQueries({ queryKey: keys.list.base, refetchType: 'none' });
-    queryClient.invalidateQueries({ queryKey: keys.detail.base, refetchType: 'none' });
+    void queryClient.invalidateQueries({ queryKey: keys.list.base, refetchType: 'none' });
+    void queryClient.invalidateQueries({ queryKey: keys.detail.base, refetchType: 'none' });
   }
   syncStore.getState().markRefetched();
 
@@ -45,7 +45,7 @@ async function refetchSyncedCache(): Promise<void> {
   const routeOrganizationId = getRouteOrganizationId();
   for (const keys of synced) {
     if (routeOrganizationId) cacheOps.invalidateEntityListForOrg(keys, routeOrganizationId, 'active');
-    queryClient.invalidateQueries({ queryKey: keys.detail.base, refetchType: 'active' });
+    void queryClient.invalidateQueries({ queryKey: keys.detail.base, refetchType: 'active' });
   }
 }
 

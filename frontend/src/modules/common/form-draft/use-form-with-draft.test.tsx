@@ -15,8 +15,6 @@ const { useFormWithDraft } = await import('~/modules/common/form-draft/use-form-
 const { useDraftStore } = await import('~/modules/common/form-draft/draft-store');
 const { formResolver } = await import('~/utils/form-resolver');
 
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-
 const schema = z.object({
   name: z.string().min(1),
   shortName: z.string().nullish(),

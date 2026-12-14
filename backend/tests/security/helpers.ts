@@ -1,16 +1,20 @@
 // review:unreviewed
 
 import { and, eq, sql } from 'drizzle-orm';
-import { generatePasskeyChallenge, signInWithPasskey } from 'sdk';
+import { type GeneratePasskeyChallengeResponse, generatePasskeyChallenge, signInWithPasskey } from 'sdk';
 import type { EntityRole, TenantKind } from 'shared';
 import { expect } from 'vitest';
 import { baseDb as db, getAdminDb } from '#/db/db';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
+import { organizationMemberContext } from '#/modules/organization/operations/member-context';
+import { organizationsTable } from '#/modules/organization/organization-db';
+import { loadTenant } from '#/modules/tenants/load-tenant';
+import { usersTable } from '#/modules/user/user-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { createOrganizationAdminUser, createTestOrganization, createTestSession, insertPasskey, setCookiePair } from '../helpers';
 import type { PasskeyAssertion } from '../software-passkey';
-import { createAppClient, type TestResult } from '../test-client';
+import { createAppClient, dataOf, type TestResult } from '../test-client';
 import { emptyTables } from '../test-utils';
 
 export interface TestTenant {
@@ -46,7 +50,19 @@ export async function createSecondOrg() {
   return createTestOrganization();
 }
 
-export async function createOrgUser(_call: Call, tenantId: string, organizationId: string, label: string, role: EntityRole = memberRole) {
+export interface TestOrgUser {
+  id: string;
+  email: string;
+  sessionCookie: string;
+}
+
+export async function createOrgUser(
+  _call: Call,
+  tenantId: string,
+  organizationId: string,
+  label: string,
+  role: EntityRole = memberRole,
+): Promise<TestOrgUser> {
   const email = `${label}-user@security-test.com`;
 
   const user = await createOrganizationAdminUser(email, organizationId, role, tenantId);
@@ -71,6 +87,16 @@ export const orgMembershipOf = async (userId: string, organizationId: string) =>
       .from(membershipsTable)
       .where(and(eq(membershipsTable.userId, userId), eq(membershipsTable.channelId, organizationId)))
   )[0];
+
+/** The context `orgGuard` leaves for a member of the organization, read from the database. */
+export async function orgContextOf(organization: { id: string }, userId: string) {
+  const adminDb = getAdminDb('test setup');
+  const [organizationRow] = await adminDb.select().from(organizationsTable).where(eq(organizationsTable.id, organization.id));
+  const tenant = await loadTenant(organizationRow.tenantId);
+  if (!tenant) throw new Error(`orgContextOf: no tenant ${organizationRow.tenantId}`);
+  const [user] = await adminDb.select().from(usersTable).where(eq(usersTable.id, userId));
+  return organizationMemberContext({ var: { db } }, { user, tenant, organization: organizationRow });
+}
 
 /** Empties tenant-scoped and auth tables and everything that references them. */
 export async function clearSecurityTestData() {
@@ -118,10 +144,10 @@ export async function failRequestInserts() {
 export const passkeysOf = (userId: string) => db.select().from(passkeysTable).where(eq(passkeysTable.userId, userId));
 
 /** Reads the challenge, credentials and cookie pair from a passkey challenge route's answer. */
-export function issuedChallenge({ response, data }: TestResult) {
-  expect(response.status).toBe(200);
-  const { challenge, credentials } = data as { challenge: string; credentials: { id: string; transports?: string[] }[] };
-  return { challenge, credentials, credentialIds: credentials.map(({ id }) => id), cookie: setCookiePair(response, 'passkey-challenge') };
+export function issuedChallenge(result: TestResult<GeneratePasskeyChallengeResponse>) {
+  expect(result.response.status).toBe(200);
+  const { challenge, credentials } = dataOf(result);
+  return { challenge, credentials, credentialIds: credentials.map(({ id }) => id), cookie: setCookiePair(result.response, 'passkey-challenge') };
 }
 
 /** Asks for a passkey challenge for `purpose` the way the page does, from a browser holding `cookie`. */

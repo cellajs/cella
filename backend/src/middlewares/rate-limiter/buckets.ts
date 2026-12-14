@@ -2,6 +2,7 @@
 
 import { and, eq, gt, gte, lte, or, sql } from 'drizzle-orm';
 import { RateLimiterDrizzle, RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
+import { isRecord } from 'shared/utils/as-record';
 import type { RequestContext } from '#/core/context';
 import { AppError, type ErrorKey } from '#/core/error';
 import { baseDb as db } from '#/db/db';
@@ -13,12 +14,12 @@ import { hashRateLimitIdentifier } from '#/utils/hash-pii';
 import { toRateLimitIp } from '#/utils/ip-subnet';
 import { ambientRequest, log } from '#/utils/logger';
 
-type RateLimiterOptions = {
+interface LimiterStoreOpts {
   keyPrefix: string;
   points: number;
   duration: number;
   blockDuration?: number;
-};
+}
 
 /** Limiters that share a key prefix share one store and its in-memory state. */
 const limiterRegistry = new Map<string, LimiterStore>();
@@ -27,7 +28,7 @@ const limiterRegistry = new Map<string, LimiterStore>();
 const insurances = new WeakMap<RateLimiterDrizzle, RateLimiterMemory>();
 
 /** The database store for a key prefix, created once; an in-memory insurance limiter covers database outages. */
-export const getRateLimiterInstance = (options: RateLimiterOptions): LimiterStore => {
+export const getRateLimiterInstance = (options: LimiterStoreOpts): LimiterStore => {
   const existing = limiterRegistry.get(options.keyPrefix);
   if (existing) return existing;
 
@@ -105,11 +106,11 @@ const takeAttempt = async (
 };
 
 /** How this process's limiters count in their database store. */
-export interface LimiterDatabaseGate {
+interface LimiterDatabaseGate {
   /** Whether to count in process memory without asking the database. */
-  away(): boolean;
+  away: () => boolean;
   /** Runs one count in the database; a throw counts the attempt in process memory. */
-  run<T>(count: () => Promise<T>): Promise<T>;
+  run: <T>(count: () => Promise<T>) => Promise<T>;
 }
 
 let databaseGate: LimiterDatabaseGate = { away: () => false, run: (count) => count() };
@@ -121,6 +122,9 @@ let databaseGate: LimiterDatabaseGate = { away: () => false, run: (count) => cou
 export const setLimiterDatabaseGate = (gate: LimiterDatabaseGate) => {
   databaseGate = gate;
 };
+
+/** An attempt {@link reserveAttempt} counted in `store`, or refused. */
+export type AttemptReservation = { allowed: true; store: LimiterStore; state: RateLimiterRes } | { allowed: false; state: RateLimiterRes };
 
 /**
  * Counts an attempt before the work it bounds runs; a spent budget refuses it without counting or blocking.
@@ -134,7 +138,7 @@ export const reserveAttempt = async (
   limits: { points: number; duration: number },
   cost = 1,
   debt = 0,
-): Promise<{ allowed: true; store: LimiterStore; state: RateLimiterRes } | { allowed: false; state: RateLimiterRes }> => {
+): Promise<AttemptReservation> => {
   let holder = databaseGate.away() ? (insuranceOf(store) ?? store) : store;
   let taken: RateLimiterRes | null;
   try {
@@ -221,8 +225,8 @@ const identifierReaders = {
   email: async (ctx) => {
     if (!ctx.req.header('content-type')?.includes('application/json')) return null;
     try {
-      const body = (await ctx.req.json()) as { email?: unknown };
-      if (typeof body.email === 'string' && body.email) return body.email.toLowerCase().trim();
+      const body: unknown = await ctx.req.json();
+      if (isRecord(body) && typeof body.email === 'string' && body.email) return body.email.toLowerCase().trim();
     } catch {}
     return null;
   },

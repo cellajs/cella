@@ -30,7 +30,7 @@ export function AuthErrorPage() {
     mutationFn: () => sendSsoRecoveryLink(),
     onSuccess: ({ email }) => {
       setMagicLinkSent(email, 'signin');
-      navigate({ to: '/auth/authenticate', replace: true });
+      void navigate({ to: '/auth/authenticate', replace: true });
     },
   });
 

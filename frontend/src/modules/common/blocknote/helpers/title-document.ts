@@ -31,7 +31,8 @@ export const splitTitleBlocks = (blocks: DescriptionBlock[]): { name: string; bo
 
 /** @public Keeps block 0 even when empty: an untitled entity still needs a title block to edit into. */
 export const trimTitleDocument = (strBlocks: string): string => {
-  const blocks = JSON.parse(strBlocks) as DescriptionBlock[];
+  const blocks = parseBlocks(strBlocks);
+  if (!blocks) throw new Error('A title document is a JSON array of blocks');
   const [first, ...rest] = blocks;
   while (rest.length && isEmptyTextBlock(rest[rest.length - 1])) rest.pop();
   return JSON.stringify([first, ...rest]);

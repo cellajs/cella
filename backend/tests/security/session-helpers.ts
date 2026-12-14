@@ -183,7 +183,7 @@ export const cancelOpenStreams = () => Promise.all(openStreams.splice(0).map((st
 export async function expectClosedWith(stream: OpenStream, code: string) {
   await vi.waitFor(() => expect(stream.ended()).toBe(true), { timeout: 2000 });
   const errors = stream.events.filter((e) => e.event === 'error');
-  expect(errors.map((e) => JSON.parse(e.data).code)).toEqual([code]);
+  expect(errors.map((e) => (JSON.parse(e.data) as { code: string }).code)).toEqual([code]);
 }
 
 /** The server still streams to this session: no error event, and its subscriber is still registered. */

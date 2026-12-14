@@ -15,7 +15,7 @@ const attachmentId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c';
 const makeBlocks = (...blocks: Record<string, unknown>[]) => JSON.stringify(blocks);
 
 const refusedUrls = (blocksJson: string, context: MediaRefContext = ctx) =>
-  findRefusedMediaBlocks(JSON.parse(blocksJson), context).map(({ url }) => url);
+  findRefusedMediaBlocks(JSON.parse(blocksJson) as unknown[], context).map(({ url }) => url);
 
 const image = (url: unknown) => ({ id: '1', type: 'image', props: { url, caption: '', width: 512 }, content: [], children: [] });
 

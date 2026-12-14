@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { EntityHierarchy, ProductEntityType } from 'shared';
+import type { ProductEntityType } from 'shared';
 import { wideBinding, wideHierarchy } from 'shared/testing/wide-fixture';
 import { describe, expect, it, vi } from 'vitest';
 import type { OrgContext } from '#/core/context';
@@ -10,7 +10,7 @@ import { resolveRowHome } from '#/permissions/product-home';
 // Tasks live in projects, which the template's hierarchy lacks: the engine decides on the wide fixture's grants.
 vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
-  const { getAllDecisions } = await import('shared/testing/policies');
+  const { getDecision } = await import('shared/testing/policies');
   const { configureWidePermissions, wideOverrides, wideRow } = await import('shared/testing/wide-fixture');
   const { policyMatrix } = configureWidePermissions(({ entityType, channels }) => {
     if (entityType === 'project') {
@@ -31,7 +31,7 @@ vi.mock('shared', async (importOriginal) => {
   };
   const checkAccess = (access: import('shared').Access, action: import('shared').EntityActionType, row: import('shared').RowToCheck) => {
     const bindings = 'visitor' in access ? [] : access.bindings;
-    const allowed = getAllDecisions(policyMatrix, { bindings }, row, wideOverrides).can[action] && shared.scopeAllows(access, row.entityType, action);
+    const allowed = getDecision(policyMatrix, { bindings }, row, wideOverrides).can[action] && shared.scopeAllows(access, row.entityType, action);
     return { allowed, membership: null };
   };
   return { ...shared, rowToCheck, checkAccess };
@@ -40,11 +40,12 @@ vi.mock('#/modules/entities/entities-queries', () => ({ resolveEntity: vi.fn() }
 
 // The wide fixture's types are typed apart from the app's config.
 const task = 'task' as unknown as ProductEntityType;
-const hierarchy = wideHierarchy as unknown as EntityHierarchy;
+const hierarchy = wideHierarchy;
 
 const org = 'org-1';
 const [p1, p2, p3] = ['project-1', 'project-2', 'project-3'];
 const projects = new Map([p1, p2, p3].map((id) => [id, { id, entityType: 'project', tenantId: 'tenant-1', organizationId: org }]));
+// The wide fixture's `project` is no entity type of this app: no model of its tables fits the row.
 vi.mocked(resolveEntity).mockImplementation(async (_ctx, { identifier }) => projects.get(identifier) as never);
 
 const cleo = {

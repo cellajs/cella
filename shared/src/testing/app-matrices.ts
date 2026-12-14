@@ -2,7 +2,13 @@
 
 import type { EntityActionType, EntityType } from '../../types.ts';
 import { createEntityHierarchy, createRoleRegistry, type EntityHierarchy } from '../config-builder/entity-hierarchy.ts';
-import { configurePermissions, type PermissionsConfigResult, type PolicyCallback, type PolicyCellInput } from '../permissions/index.ts';
+import {
+  configurePermissions,
+  type PermissionsConfigResult,
+  type PolicyCallback,
+  type PolicyCellInput,
+  type RowToCheck,
+} from '../permissions/index.ts';
 
 // Hierarchies copied from apps: only such hierarchies produce in-between, home-only and conditional read grants.
 
@@ -20,6 +26,15 @@ export interface MatrixFixture {
 const matrixOf = <C extends string, R extends string>(hierarchy: EntityHierarchy, callback: MatrixCallback<C, R>): PermissionsConfigResult =>
   // The matrix builder is typed by the template's entities and roles; the fixture vocabulary is cast to them.
   configurePermissions(hierarchy.allTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, { hierarchy });
+
+/** A row of a fixture's hierarchy as the engine checks it; cast: the fixture's types are not the app's. */
+export const matrixRow = (input: {
+  entityType: string;
+  id: string;
+  createdBy: string | null;
+  channelIds: Record<string, string | null>;
+  fields: Record<string, unknown>;
+}): RowToCheck => ({ ...input }) as RowToCheck;
 
 const projectsRoles = createRoleRegistry(['admin', 'member', 'guest'] as const);
 

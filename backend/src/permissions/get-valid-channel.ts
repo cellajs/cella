@@ -17,7 +17,10 @@ export interface ValidChannelResult<T extends ChannelEntityType, G extends Actor
 }
 
 /** `forUpdate` locks the row until the enclosing transaction ends. */
-type ChannelLookup = { bySlug?: boolean; forUpdate?: boolean };
+interface ChannelLookup {
+  bySlug?: boolean;
+  forUpdate?: boolean;
+}
 
 /**
  * Looks a channel entity up in the context's tenant; throws 404 when it is missing or belongs to another tenant.

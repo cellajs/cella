@@ -9,7 +9,10 @@ import { apiErrorSchema } from '#/schemas/api-error-schemas';
 /** The media type of every error body (RFC 9457), in the document and on the wire. */
 export const problemJsonType = 'application/problem+json';
 
-type HeaderDoc = { description: string; schema: { type: 'string' } | { type: 'integer'; minimum: number } };
+interface HeaderDoc {
+  description: string;
+  schema: { type: 'string' } | { type: 'integer'; minimum: number };
+}
 
 const requestIdHeader = {
   'X-Request-Id': { description: 'The request id, also `instance` in the body; quote it when reporting a failure.', schema: { type: 'string' } },
@@ -127,7 +130,10 @@ const errorBodySchema = ({ code, name, schemaDescription }: ErrorOption) =>
     .openapi(name, { description: schemaDescription, example: mockApiError(code), 'x-tags': schemaTags('errors', 'cella') });
 
 /** The Zod-backed response shape `json()` builds, carrying the error body of one status. */
-type ErrorResponse = { description: string; content: { [problemJsonType]: { schema: ReturnType<typeof errorBodySchema> } } };
+interface ErrorResponse {
+  description: string;
+  content: { [problemJsonType]: { schema: ReturnType<typeof errorBodySchema> } };
+}
 
 /** Each declared error status's response, built once: route `responses` and the registry share one schema instance. */
 export const sharedErrorResponses = Object.fromEntries(

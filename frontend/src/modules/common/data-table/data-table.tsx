@@ -98,7 +98,7 @@ export function DataTable<TData>({
   const error = paging?.error;
 
   // Only the old and new current row get new props: the other memoized rows skip a render.
-  const renderRowWithCurrent = (key: Key, props: RenderRowProps<TData, unknown>) =>
+  const renderRowWithCurrent = (key: Key, props: RenderRowProps<TData>) =>
     defaultRenderRow(key, key === currentRowKey ? { ...props, 'aria-current': true } : props);
 
   // The grid div remounts after an empty state; held in state, each new element gets the tooltip listeners

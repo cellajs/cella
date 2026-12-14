@@ -78,8 +78,8 @@ if (!(await reloadOntoWaitingWorker())) {
     <StrictMode>
       <Themer />
       <MotionConfig reducedMotion="user">
-        {/* The attributes repeat the :where(svg.lucide) default of 1rem; LucideConfig types `size` as a number. */}
-        <LucideProvider size={'1rem' as unknown as number} strokeWidth={appConfig.theme.strokeWidth}>
+        {/* The attributes repeat the :where(svg.lucide) default of 1rem. */}
+        <LucideProvider size="1rem" strokeWidth={appConfig.theme.strokeWidth}>
           <QueryProvider>
             <AppRouter />
             {/* Outside the router: both outlive the root route's component when the root error page replaces it.

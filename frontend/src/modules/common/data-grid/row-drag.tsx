@@ -9,6 +9,7 @@ import type { CellRendererProps, RenderRowProps } from './types';
 import { cn } from './utils/grid-utils';
 
 const rowDragType = 'rdg-row';
+// biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which pragmatic-drag-and-drop's data records ask for
 type RowDragData = { type: typeof rowDragType; rowIdx: number };
 type DropZone = 'top' | 'bottom' | 'center';
 
@@ -47,22 +48,22 @@ function setRowDropEdge(rowEl: HTMLElement, zone: DropZone | null, prevRowElRef:
   prevRowElRef.current = el;
 }
 
-export interface RowDragConfig<R> {
+export interface RowDragConfig<TRow> {
   onRowReorder: (fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => void;
   onRowReparent?: (fromIdx: number, toIdx: number) => void;
   /** Runs per zone on every drag move: keep it O(1) or O(depth). */
   canDropRow?: (args: { fromIdx: number; toIdx: number; zone: 'top' | 'bottom' | 'center' }) => boolean;
-  renderRowDragPreview?: (row: R) => ReactNode;
+  renderRowDragPreview?: (row: TRow) => ReactNode;
 }
 
-interface RowDropTargetProps<R, SR> extends RenderRowProps<R, SR> {
+interface RowDropTargetProps<TRow> extends RenderRowProps<TRow> {
   rowKey: Key;
-  config: RowDragConfig<R>;
-  renderRow: (key: Key, props: RenderRowProps<R, SR>) => ReactNode;
+  config: RowDragConfig<TRow>;
+  renderRow: (key: Key, props: RenderRowProps<TRow>) => ReactNode;
 }
 
 /** Drop indicators update a data attribute on the row, not React state. */
-export function RowDropTarget<R, SR>({ rowKey, config, renderRow, ...props }: RowDropTargetProps<R, SR>) {
+export function RowDropTarget<TRow>({ rowKey, config, renderRow, ...props }: RowDropTargetProps<TRow>) {
   // Callback ref: the React Compiler skips a component that passes a ref object to a function during render
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   // Last row element marked with `data-drop-edge`, cleared when the pointer reaches another row.
@@ -98,11 +99,11 @@ export function RowDropTarget<R, SR>({ rowKey, config, renderRow, ...props }: Ro
         const isAllowed = buildIsZoneAllowed(source.data.rowIdx);
         return isAllowed('top') || isAllowed('bottom') || isAllowed('center');
       },
-      getData: ({ input, source }) => {
+      getData: ({ input, source }): RowDragData & { dropZone: DropZone | null } => {
         const rect = cached ?? refreshRect();
         const fromIdx = isRowDragData(source.data) ? source.data.rowIdx : -1;
         const zone = resolveDropZone(rect.top, rect.height, input.clientY, buildIsZoneAllowed(fromIdx));
-        return { type: rowDragType, rowIdx, dropZone: zone } as Record<string, unknown>;
+        return { type: rowDragType, rowIdx, dropZone: zone };
       },
       onDragEnter: () => {
         refreshRect();
@@ -111,7 +112,7 @@ export function RowDropTarget<R, SR>({ rowKey, config, renderRow, ...props }: Ro
       },
       onDrag: ({ self, source }) => {
         if (!isRowDragData(source.data)) return;
-        const zone = (self.data as Record<string, unknown>).dropZone as DropZone | null;
+        const zone = self.data.dropZone as DropZone | null;
         // Redirect bottom to the next row's top only when that row accepts this drag's `top` zone.
         const allowRedirect = zone !== 'bottom' || !canDropRow || canDropRow({ fromIdx: source.data.rowIdx, toIdx: rowIdx + 1, zone: 'top' });
         setRowDropEdge(el, zone, prevRowElRef, allowRedirect);
@@ -126,7 +127,7 @@ export function RowDropTarget<R, SR>({ rowKey, config, renderRow, ...props }: Ro
         cached = null;
         setRowDropEdge(el, null, prevRowElRef);
         if (!isRowDragData(source.data)) return;
-        const zone = (self.data as Record<string, unknown>).dropZone as DropZone | null;
+        const zone = self.data.dropZone as DropZone | null;
         if (zone === null) return;
         // Final guard: check again at drop time in case state moved.
         if (canDropRow && !canDropRow({ fromIdx: source.data.rowIdx, toIdx: rowIdx, zone })) return;
@@ -147,7 +148,7 @@ export function RowDropTarget<R, SR>({ rowKey, config, renderRow, ...props }: Ro
 /** A control inside a handle cell registers here to become the row's only drag source. */
 export const RowDragHandleContext = createContext<((handle: HTMLElement | null) => void) | null>(null);
 
-export function RowDragCell<R, SR>({ rowIdx, row, column, className, config, ...props }: CellRendererProps<R, SR> & { config: RowDragConfig<R> }) {
+export function RowDragCell<TRow>({ rowIdx, row, column, className, config, ...props }: CellRendererProps<TRow> & { config: RowDragConfig<TRow> }) {
   const ref = useRef<HTMLDivElement>(null);
   // `isDragging` flips twice per drag: this state never updates per mousemove.
   const [isDragging, setIsDragging] = useState(false);

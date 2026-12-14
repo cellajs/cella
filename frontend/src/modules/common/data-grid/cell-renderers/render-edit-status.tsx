@@ -12,7 +12,11 @@ import type { CalculatedColumn, RowsChangeData } from '../types';
 /** `pending` while an edit saves, `saved` for `savedShowMs` after the save succeeds. */
 type EditStatus = 'pending' | 'saved';
 
-type Edit<R> = { row: R; columnKey: string; status: EditStatus };
+interface Edit<TRow> {
+  row: TRow;
+  columnKey: string;
+  status: EditStatus;
+}
 
 const savedShowMs = 1200;
 
@@ -20,11 +24,15 @@ const savedShowMs = 1200;
 export const EditStatusContext = createContext<(row: unknown, columnKey: string) => EditStatus | undefined>(() => undefined);
 
 /** The `onRowsChange` promise must resolve after the cache holds the change; the caller reports a rejection's error. */
-export function useEditStatus<R>(rows: R[], rowKeyGetter: (row: R) => string, onRowsChange?: (rows: R[], data: RowsChangeData<R>) => unknown) {
-  const [edits, setEdits] = useState<ReadonlyMap<string, Edit<R>>>(() => new Map());
+export function useEditStatus<TRow>(
+  rows: TRow[],
+  rowKeyGetter: (row: TRow) => string,
+  onRowsChange?: (rows: TRow[], data: RowsChangeData<TRow>) => unknown,
+) {
+  const [edits, setEdits] = useState<ReadonlyMap<string, Edit<TRow>>>(() => new Map());
 
   // A newer edit of the same row replaces its entry, so a settling older save changes nothing
-  const replace = (key: string, from: Edit<R>, to?: Edit<R>) =>
+  const replace = (key: string, from: Edit<TRow>, to?: Edit<TRow>) =>
     setEdits((current) => {
       if (current.get(key) !== from) return current;
       const next = new Map(current);
@@ -33,12 +41,12 @@ export function useEditStatus<R>(rows: R[], rowKeyGetter: (row: R) => string, on
       return next;
     });
 
-  const handleRowsChange = (changedRows: R[], data: RowsChangeData<R>) => {
+  const handleRowsChange = (changedRows: TRow[], data: RowsChangeData<TRow>) => {
     const result = onRowsChange?.(changedRows, data);
     if (!(result instanceof Promise)) return;
 
     const started = data.indexes.map((index) => {
-      const edit: Edit<R> = { row: changedRows[index], columnKey: data.column.key, status: 'pending' };
+      const edit: Edit<TRow> = { row: changedRows[index], columnKey: data.column.key, status: 'pending' };
       return [rowKeyGetter(edit.row), edit] as const;
     });
     setEdits((current) => new Map([...current, ...started]));
@@ -46,7 +54,7 @@ export function useEditStatus<R>(rows: R[], rowKeyGetter: (row: R) => string, on
     result.then(
       () => {
         for (const [key, edit] of started) {
-          const saved: Edit<R> = { ...edit, status: 'saved' };
+          const saved: Edit<TRow> = { ...edit, status: 'saved' };
           replace(key, edit, saved);
           setTimeout(() => replace(key, saved), savedShowMs);
         }
@@ -57,7 +65,7 @@ export function useEditStatus<R>(rows: R[], rowKeyGetter: (row: R) => string, on
     );
   };
 
-  const editByRow = new Map<unknown, Edit<R>>();
+  const editByRow = new Map<unknown, Edit<TRow>>();
   const shownRows = edits.size
     ? rows.map((row) => {
         const edit = edits.get(rowKeyGetter(row));
@@ -76,13 +84,13 @@ export function useEditStatus<R>(rows: R[], rowKeyGetter: (row: R) => string, on
   return { rows: shownRows, onRowsChange: onRowsChange && handleRowsChange, statusOf };
 }
 
-interface RenderEditStatusProps<R> {
-  row: R;
-  column: Pick<CalculatedColumn<R>, 'key' | 'placeholderValue'>;
+interface RenderEditStatusProps<TRow> {
+  row: TRow;
+  column: Pick<CalculatedColumn<TRow>, 'key' | 'placeholderValue'>;
   children?: ReactNode;
 }
 
-export function RenderEditStatus<R>({ row, column, children }: RenderEditStatusProps<R>) {
+export function RenderEditStatus<TRow>({ row, column, children }: RenderEditStatusProps<TRow>) {
   const { t } = useTranslation();
   const status = useContext(EditStatusContext)(row, column.key);
   const slow = useDelayedFlag(status === 'pending', spinnerDelayMs);

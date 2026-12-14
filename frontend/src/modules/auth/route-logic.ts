@@ -30,7 +30,7 @@ export function publicLayoutBeforeLoad({ location, cause }: { location: ParsedLo
   readMe().catch(() => {});
 }
 
-type AuthenticateSearch = z.output<typeof authenticateRouteSearchParamsSchema>;
+type AuthenticateSearch = z.infer<typeof authenticateRouteSearchParamsSchema>;
 
 /** A signed-in visitor leaves; after a magic-link or institution sign-in the cookie is valid while the store is empty. */
 export async function authenticateBeforeLoad({

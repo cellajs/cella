@@ -65,14 +65,14 @@ export function AccountSheet() {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       sheeter.getState().remove();
     }
-    navigate({ to: '.', search: (prev) => ({ ...prev, userSheetId: user.id }), resetScroll: false });
+    void navigate({ to: '.', search: (prev) => ({ ...prev, userSheetId: user.id }), resetScroll: false });
   };
 
   // Pull to refresh as a button: the installed app has no browser reload
   const refresh = () => {
     if (!isOnline) return toastOffline();
     if (!navigationStore.getState().keepNavOpen) sheeter.getState().remove();
-    Promise.allSettled([queryClient.invalidateQueries(), router.invalidate()]);
+    void Promise.allSettled([queryClient.invalidateQueries(), router.invalidate()]);
   };
 
   const profileLabel = t('c:view_resource', { resource: t('c:profile') });

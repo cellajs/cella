@@ -2,11 +2,12 @@
 
 import { baseDb } from '#/db/db';
 import { admitUserMemberships, sessionMemberships } from '#/middlewares/guard/admitted-bindings';
-import { findSessionStates, sessionRefusal } from '#/modules/auth/core';
+import { findSessionStates, type SessionState, sessionRefusal } from '#/modules/auth/core';
 import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import { closeStreams, type EndingReason } from '#/modules/entities/helpers/session-streams';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
+import type { MembershipModel } from '#/modules/memberships/memberships-db';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
 import { log } from '#/utils/logger';
 
@@ -18,9 +19,6 @@ const recheckIntervalMs = 60_000;
 let recheckTimer: ReturnType<typeof setInterval> | null = null;
 let rechecking = false;
 
-type SessionState = Awaited<ReturnType<typeof findSessionStates>>[number];
-type HeldMembership = Awaited<ReturnType<typeof findMembershipsByUserIds>>[number];
-
 /** Why the session ends a stream, or null while it still holds. */
 function staleSessionReason(session: SessionState | undefined): EndingReason | null {
   if (!session) return 'session_deleted';
@@ -30,14 +28,14 @@ function staleSessionReason(session: SessionState | undefined): EndingReason | n
 }
 
 /** The memberships the stream's session acts with now, admitted as `userGuard` admits a request's. */
-async function admittedMemberships(subscriber: StreamSubscriber, session: SessionState, held: HeldMembership[]) {
+async function admittedMemberships(subscriber: StreamSubscriber, session: SessionState, held: MembershipModel[]) {
   const person = { id: subscriber.userId, authMethod: session.authMethod, connectionId: session.connectionId };
   return admitUserMemberships(dbCtx, person, sessionMemberships(held, session));
 }
 
 const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((id) => b.has(id));
 
-const grantsOf = (memberships: readonly Pick<MembershipBaseModel, 'id' | 'role'>[]) =>
+const grantsOf = (memberships: readonly Pick<MembershipBase, 'id' | 'role'>[]) =>
   memberships
     .map(({ id, role }) => `${id}:${role}`)
     .sort()
@@ -47,7 +45,7 @@ const grantsOf = (memberships: readonly Pick<MembershipBaseModel, 'id' | 'role'>
  * Whether the stream's session now acts with other memberships than the admitted rows it connected with.
  * Read after the registration and past the cache: a membership event while connecting reached no subscriber.
  */
-export async function membershipsChangedSince(subscriber: StreamSubscriber, connectedWith: readonly MembershipBaseModel[]): Promise<boolean> {
+export async function membershipsChangedSince(subscriber: StreamSubscriber, connectedWith: readonly MembershipBase[]): Promise<boolean> {
   try {
     const [session] = await findSessionStates(dbCtx, { ids: [subscriber.sessionId] });
     if (!session) return true;

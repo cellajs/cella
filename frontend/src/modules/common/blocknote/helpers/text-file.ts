@@ -5,6 +5,7 @@ import i18n from 'i18next';
 import type { MediaRefContext } from 'shared/documents/media-ref';
 import { mediaBlockTypes } from 'shared/documents/text-from-block';
 import { splitFileName, textFileTypeOf } from 'shared/file-kind';
+import { unhandled } from 'shared/utils/unhandled';
 import { isTextFile } from '~/modules/attachment/file-placeholder';
 import { changeWithinLimit, replaceBlock } from '~/modules/common/blocknote/document-guard-extension';
 import { codeBlockLanguage, extensionLanguage, languageExtension, languageName } from '~/modules/common/blocknote/helpers/code-language';
@@ -12,7 +13,7 @@ import { fromCsv, toCsv } from '~/modules/common/blocknote/helpers/csv';
 import { mediaAsLines, type PastedMediaOptions } from '~/modules/common/blocknote/helpers/pasted-media';
 import { classifyText, excerptLength, fileBaseName, type InsertedContent, unixLines } from '~/modules/common/blocknote/helpers/pasted-text';
 import { repairTables } from '~/modules/common/blocknote/helpers/table-repair';
-import type { AnyBlockNoteEditor, InsertedBlock, InsertedBlocks } from '~/modules/common/blocknote/types';
+import type { CustomBlockNoteEditor, InsertedBlock, InsertedBlocks } from '~/modules/common/blocknote/types';
 
 /** How a text file goes back into a document; `formatted` is the BlockNote HTML a paste was saved as. */
 export type TextFormat = { type: 'table' } | { type: 'markdown' } | { type: 'formatted' } | { type: 'code'; language: string } | { type: 'text' };
@@ -44,8 +45,11 @@ export const textFormatName = (name: string, mimeType?: string, excerpt?: string
       return i18n.t((textFileTypeOf(name) ?? mimeType ?? '').includes('tab-separated') ? 'c:file_kind_tsv' : 'c:file_kind_csv');
     case 'code':
       return languageName(format.language);
-    default:
+    case 'text':
+    case undefined:
       return undefined;
+    default:
+      return unhandled(format);
   }
 };
 
@@ -147,6 +151,7 @@ const firstMarkdownHeading = (text: string) => {
     if (atx) return headingText(line.slice(atx[0].length));
     if (index > 0 && /^ {0,3}(=+|-+)[ \t]*$/.test(line) && lines[index - 1].trim()) return headingText(lines[index - 1]);
   }
+  return undefined;
 };
 
 const firstHtmlTitle = (text: string) => {
@@ -189,7 +194,7 @@ const htmlLines = (html: string) => {
 };
 
 // BlockNote throws on some tables as their HTML writes them, and lays others out unlike a browser
-const htmlBlocks = (editor: AnyBlockNoteEditor, html: string): InsertedBlocks => editor.tryParseHTMLToBlocks(repairTables(html));
+const htmlBlocks = (editor: CustomBlockNoteEditor, html: string): InsertedBlocks => editor.tryParseHTMLToBlocks(repairTables(html));
 
 // Moves a block back into its list item: BlockNote's lossy HTML writes it after the list, marked with its depth
 const nestedLossyHtml = (html: string) => {
@@ -237,7 +242,7 @@ const plainFullHtml = (html: string) => {
 };
 
 /** The file a long formatted paste becomes: Markdown when it reads back as the same blocks, else BlockNote's HTML. */
-export const formattedTextFile = (editor: AnyBlockNoteEditor, html: string, media: PastedMediaOptions) => {
+export const formattedTextFile = (editor: CustomBlockNoteEditor, html: string, media: PastedMediaOptions) => {
   // Media as lines keep BlockNote's exports from building them in the page
   const blocks = mediaAsLines(htmlBlocks(editor, normalizeOfficeHTML(html)), media);
   const markdown = editor.blocksToMarkdownLossy(blocks);
@@ -269,6 +274,8 @@ export const pastedFile = (content: Exclude<InsertedContent, { type: 'html' }>):
       return textFile(toCsv(content.rows), i18n.t('c:pasted_table'), 'csv');
     case 'text':
       return textFile(content.text, i18n.t('c:pasted_text'), 'txt');
+    default:
+      return unhandled(content);
   }
 };
 
@@ -284,14 +291,13 @@ const codeBlock = (text: string, language: string): InsertedBlock => ({
 });
 
 const withLanguageKeys = (blocks: InsertedBlocks): InsertedBlocks =>
-  blocks.map((block) => ({
-    ...block,
-    ...(block.type === 'codeBlock' &&
-      typeof block.props?.language === 'string' && { props: { ...block.props, language: codeBlockLanguage(block.props.language) } }),
-    children: withLanguageKeys(block.children ?? []),
-  }));
+  blocks.map((block) => {
+    const children = withLanguageKeys(block.children ?? []);
+    if (block.type !== 'codeBlock' || typeof block.props?.language !== 'string') return { ...block, children };
+    return { ...block, props: { ...block.props, language: codeBlockLanguage(block.props.language) }, children };
+  });
 
-export const markdownBlocks = (editor: AnyBlockNoteEditor, markdown: string) => withLanguageKeys(htmlBlocks(editor, markdownToHTML(markdown)));
+export const markdownBlocks = (editor: CustomBlockNoteEditor, markdown: string) => withLanguageKeys(htmlBlocks(editor, markdownToHTML(markdown)));
 
 // Like ProseMirror's plain-text paste: a paragraph per line that holds text, leading white space kept
 const paragraphs = (text: string): InsertedBlocks =>
@@ -300,7 +306,7 @@ const paragraphs = (text: string): InsertedBlocks =>
     .filter((line) => line.trim())
     .map((line) => ({ type: 'paragraph', content: line }));
 
-const parsedPaste = (editor: AnyBlockNoteEditor, content: InsertedContent): InsertedBlocks => {
+const parsedPaste = (editor: CustomBlockNoteEditor, content: InsertedContent): InsertedBlocks => {
   switch (content.type) {
     case 'code':
       return [codeBlock(content.text, content.language)];
@@ -311,11 +317,13 @@ const parsedPaste = (editor: AnyBlockNoteEditor, content: InsertedContent): Inse
       return htmlBlocks(editor, content.html);
     case 'text':
       return paragraphs(content.text);
+    default:
+      return unhandled(content);
   }
 };
 
 /** Whether the editor can make nodes of every block: BlockNote throws on some tables its own parse makes. */
-const buildable = (editor: AnyBlockNoteEditor, blocks: InsertedBlocks) =>
+const buildable = (editor: CustomBlockNoteEditor, blocks: InsertedBlocks) =>
   blocks.every((block) => {
     try {
       blockToNode(block, editor.pmSchema);
@@ -347,7 +355,7 @@ export const plainBlocks = (content: InsertedContent): InsertedBlocks => {
 };
 
 /** Blocks a paste of `content` makes, outside the editor's paste; parsed per call because they carry fresh ids. */
-export const blocksForPaste = (editor: AnyBlockNoteEditor, content: InsertedContent, media: MediaRefContext = {}): InsertedBlocks => {
+export const blocksForPaste = (editor: CustomBlockNoteEditor, content: InsertedContent, media: MediaRefContext = {}): InsertedBlocks => {
   let blocks: InsertedBlocks | undefined;
   try {
     blocks = parsedPaste(editor, content);
@@ -415,12 +423,16 @@ export const withinPutInLimits = (source: string, parse: () => InsertedBlocks | 
 };
 
 /** Replaces a file's block with its blocks within `withinDocumentLimit`; else returns why not. */
-export const putInBlocks = (editor: AnyBlockNoteEditor, id: string, blocks: InsertedBlocks | undefined): 'unbuildable' | 'too_large' | undefined => {
+export const putInBlocks = (
+  editor: CustomBlockNoteEditor,
+  id: string,
+  blocks: InsertedBlocks | undefined,
+): 'unbuildable' | 'too_large' | undefined => {
   if (blocks && !buildable(editor, blocks)) return 'unbuildable';
   return blocks && changeWithinLimit(editor, [replaceBlock(id, blocks)]) ? undefined : 'too_large';
 };
 
-const textBlocks = (editor: AnyBlockNoteEditor, format: TextFormat, text: string): InsertedBlocks | undefined => {
+const textBlocks = (editor: CustomBlockNoteEditor, format: TextFormat, text: string): InsertedBlocks | undefined => {
   switch (format.type) {
     case 'table': {
       const rows = fromCsv(text, { maxCells: putInLimits.cells });
@@ -434,6 +446,8 @@ const textBlocks = (editor: AnyBlockNoteEditor, format: TextFormat, text: string
       return [codeBlock(text, format.language)];
     case 'text':
       return parsedPaste(editor, classifyText(text));
+    default:
+      return unhandled(format);
   }
 };
 
@@ -446,7 +460,7 @@ const fallbackLanguages: Record<Exclude<TextFormat['type'], 'code'>, string> = {
 
 /** Blocks a short paste of the text makes, or one code block where the parse throws; undefined past `putInLimits`. */
 export const blocksForText = (
-  editor: AnyBlockNoteEditor,
+  editor: CustomBlockNoteEditor,
   format: TextFormat,
   text: string,
   media: MediaRefContext = {},

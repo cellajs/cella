@@ -13,6 +13,8 @@ import { testYjsTokenKeyMaterial } from 'shared/testing/yjs-token-keys';
 import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 import { WebSocketServer, WebSocket as WsWebSocket } from 'ws';
 import * as Y from 'yjs';
+import type { AppendResult } from '#/modules/yjs/operations/append-yjs-update';
+import type { CollabSocket } from '../collab/sessions';
 import type { SocketContext } from '../server/upgrade';
 
 interface TokenOptions {
@@ -174,12 +176,12 @@ export async function flushMicrotasks(rounds = 50): Promise<void> {
 }
 
 /** Minimal fake WebSocket for unit tests; `closed` records the close the relay sent, if any. */
-export function mockWebSocket(overrides?: { readyState?: number; bufferedAmount?: number }): MockWebSocket {
+export function mockWebSocket(overrides?: { readyState?: CollabSocket['readyState']; bufferedAmount?: number }): MockWebSocket {
   return {
     readyState: overrides?.readyState ?? 1,
     OPEN: 1,
     bufferedAmount: overrides?.bufferedAmount ?? 0,
-    sent: [] as Uint8Array[],
+    sent: [],
     closed: null,
     send(data: Uint8Array) {
       this.sent.push(data);
@@ -191,15 +193,11 @@ export function mockWebSocket(overrides?: { readyState?: number; bufferedAmount?
   };
 }
 
-export interface MockWebSocket {
-  readyState: number;
-  OPEN: number;
-  /** Bytes sent and not yet written to the network. */
-  bufferedAmount: number;
+export interface MockWebSocket extends CollabSocket {
+  /** Writable: `close` sets it to closing. */
+  readyState: CollabSocket['readyState'];
   sent: Uint8Array[];
   closed: { code?: number; reason?: string } | null;
-  send(data: Uint8Array): void;
-  close(code?: number, reason?: string): void;
 }
 
 /** Use at top level: vi.mock('../data/storage', () => storageMock()) */
@@ -277,19 +275,19 @@ export function fakeStorage(delay?: (call: string) => Promise<void> | undefined)
         generation?: string,
         _maxHeldBytes?: number,
         onLogged?: (id: number) => void,
-      ) => {
+      ): Promise<AppendResult> => {
         await wait('appendUpdate');
         const current = row(key(doc));
-        if (generation !== undefined && !current) return { status: 'no-document' as const };
+        if (generation !== undefined && !current) return { status: 'no-document' };
         if (generation !== undefined && current && current.generation !== generation) {
-          return { status: 'reseeded' as const, generation: current.generation };
+          return { status: 'reseeded', generation: current.generation };
         }
         const list = logs.get(key(doc)) ?? [];
         const id = nextId++;
         list.push({ id, payload, userId: userId || null });
         logs.set(key(doc), list);
         onLogged?.(id);
-        return { status: 'appended' as const, id };
+        return { status: 'appended', id };
       },
     ),
     findLog: vi.fn(async (doc: YjsDocKey, generation: string) => {

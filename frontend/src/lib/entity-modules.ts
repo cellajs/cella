@@ -9,7 +9,9 @@ import type { MenuSectionOptions } from '~/modules/navigation/menu-sheet/section
 import type { ChannelListParams, ChannelListQuery, ChannelListQueryOptions, QueryOrgContext } from '~/query/types';
 import type { ChannelRoute, ProductLocation } from '~/utils/channel-route';
 
-export type QueryOptionsWithKey = { queryKey: readonly unknown[] };
+export interface QueryOptionsWithKey {
+  queryKey: readonly unknown[];
+}
 
 export type ChannelListQueryMap = Partial<Record<ChannelEntityType, ChannelListQuery>>;
 
@@ -30,7 +32,9 @@ export interface ChannelModuleConfig {
   bundleSection?: BundleSection;
 }
 
-export type ChannelReadParams = QueryOrgContext & { id: string };
+export interface ChannelReadParams extends QueryOrgContext {
+  id: string;
+}
 
 export interface ProductModuleConfig {
   entityType: ProductEntityType;
@@ -54,10 +58,15 @@ export interface ProductModuleConfig {
 }
 
 /** The share a visitor's page presents: the code comes from the page's fragment and stays in memory. */
-export type VisitorViewProps = { tenantId: string; shareCode: string };
+export interface VisitorViewProps {
+  tenantId: string;
+  shareCode: string;
+}
 
 /** `hash` names the section a link scrolls to. */
-export type ProductPageRoute = ChannelRoute & { hash?: string };
+export interface ProductPageRoute extends ChannelRoute {
+  hash?: string;
+}
 
 const channels = new Map<ChannelEntityType, ChannelModuleConfig>();
 const products = new Map<ProductEntityType, ProductModuleConfig>();

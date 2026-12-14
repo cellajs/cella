@@ -17,10 +17,10 @@ const rowsPerChannel = 5;
 /** Rows read per digest, oldest first; rows past the limit appear in no line and no overflow count. */
 const maxRows = 500;
 
-type BuildDigestOpts = Omit<FindUndigestedNotificationsOpts, 'limit'> & {
+interface BuildDigestOpts extends Omit<FindUndigestedNotificationsOpts, 'limit'> {
   /** Recipient language of the lines. */
   lng: string;
-};
+}
 
 /**
  * One user's digest sections for `[since, before)`, naming only what the recipient can open now.

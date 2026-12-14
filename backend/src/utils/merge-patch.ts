@@ -1,13 +1,13 @@
 // review:unreviewed
 
+import { isRecord } from 'shared/utils/as-record';
+
 /** A JSON Merge Patch (RFC 7396) of `T`: `null` removes a member, an object member is a patch of its own. */
 export type MergePatch<T> = {
   [K in keyof T]?:
     | (NonNullable<T[K]> extends readonly unknown[] ? T[K] : NonNullable<T[K]> extends object ? MergePatch<NonNullable<T[K]>> : T[K])
     | null;
 };
-
-const isJsonObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Keys an assignment would read as the object's prototype: a patch never writes them. */
 const prototypeKeys = new Set(['__proto__', 'constructor', 'prototype']);
@@ -17,7 +17,7 @@ const mergeObject = (target: Record<string, unknown>, patch: Record<string, unkn
   for (const [key, value] of Object.entries(patch)) {
     if (prototypeKeys.has(key)) continue;
     if (value === null) delete result[key];
-    else if (isJsonObject(value)) result[key] = mergeObject(isJsonObject(result[key]) ? result[key] : {}, value);
+    else if (isRecord(value)) result[key] = mergeObject(isRecord(result[key]) ? result[key] : {}, value);
     else if (value !== undefined) result[key] = value;
   }
   return result;

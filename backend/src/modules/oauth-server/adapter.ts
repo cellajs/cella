@@ -28,7 +28,10 @@ const ltiInstallationMetadataSchema = z.object({ id: z.string(), tenant_id: z.st
 type LtiInstallationMetadata = z.infer<typeof ltiInstallationMetadataSchema>;
 
 /** Client metadata the provider reads; `client_kind` names the table the adapter read the client from. */
-type ProviderClientMetadata = AdapterPayload & { client_kind: Exclude<OAuthClientKind, 'cimd'>; lti_installation?: LtiInstallationMetadata };
+interface ProviderClientMetadata extends AdapterPayload {
+  client_kind: Exclude<OAuthClientKind, 'cimd'>;
+  lti_installation?: LtiInstallationMetadata;
+}
 
 /** Metadata the adapter adds: `allowClient` in `provider.ts` refuses a metadata document that sets one of them. */
 export const appClientProperties = ['client_kind', 'lti_installation'] as const;
@@ -143,9 +146,11 @@ const hashedModels = new Set(['AuthorizationCode', 'RefreshToken']);
 
 /** `node-oidc-provider`'s adapter over `oidc_payloads`; the `Client` model reads the app's own client tables. */
 export class DrizzleAdapter implements Adapter {
+  private readonly name: string;
   private readonly hashed: boolean;
 
-  constructor(private readonly name: string) {
+  constructor(name: string) {
+    this.name = name;
     this.hashed = hashedModels.has(name);
   }
 

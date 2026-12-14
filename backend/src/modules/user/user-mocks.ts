@@ -5,11 +5,13 @@ import { appConfig, type UserFlags } from 'shared';
 import slugify from 'slugify';
 import { mockListPage, mockPastIsoDate, mockUniqueEnforcer, mockUuid, withFakerSeed } from '#/mocks';
 import type { InsertEmailModel } from '#/modules/user/emails-db';
-import type { ServedUser } from '#/modules/user/helpers/select';
 import type { InsertUserModel, UserModel } from '#/modules/user/user-db';
 import { mockUserBase } from '#/schemas/entity-base-mocks';
 
-type MockUserOptions = { email?: string; enforceUnique?: boolean };
+interface MockUserOptions {
+  email?: string;
+  enforceUnique?: boolean;
+}
 
 const userSlug = mockUniqueEnforcer();
 const userEmail = mockUniqueEnforcer();
@@ -47,7 +49,7 @@ const generateUser = ({ email: emailOverride, enforceUnique = false }: MockUserO
 /** An insertable user with a unique email and slug. */
 export const mockUser = (overrides: Pick<MockUserOptions, 'email'> = {}): InsertUserModel => generateUser({ ...overrides, enforceUnique: true });
 
-export const mockUserResponse = (key = 'user:default'): ServedUser =>
+export const mockUserResponse = (key = 'user:default') =>
   withFakerSeed(key, () => {
     const { updatedBy: _updatedBy, ...user } = generateUser();
     return { ...user, isAnonymous: false, lastSignInAt: user.createdAt, lastSeenAt: user.createdAt };

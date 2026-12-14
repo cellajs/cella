@@ -74,7 +74,8 @@ const emitAttachmentDeleted = (org: { id: string; tenantId: string }, authorId: 
 
 const changesOf = (stream: { events: { event: string; data: string }[] }) => stream.events.filter((e) => e.event === 'change');
 
-const changedRowsOf = (stream: { events: { event: string; data: string }[] }) => changesOf(stream).flatMap((e) => JSON.parse(e.data).rows);
+const changedRowsOf = (stream: { events: { event: string; data: string }[] }) =>
+  changesOf(stream).flatMap((e) => (JSON.parse(e.data) as { rows: unknown[] }).rows);
 
 /** A stalled client or a connect across its user's removal must not keep server memory or the organization's frames. */
 describe('The stream lets go of what its client cannot hold', async () => {

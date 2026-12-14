@@ -60,7 +60,11 @@ export const constraintErrorType = (err: unknown): ErrorKey | undefined => {
   return constraint ? pgConstraintMap[constraint]?.type : undefined;
 };
 
-type PgErrorInfo = { code: string; detail?: string; constraint?: string };
+interface PgErrorInfo {
+  code: string;
+  detail?: string;
+  constraint?: string;
+}
 
 const hasPgCode = (value: unknown): value is PgErrorInfo =>
   typeof value === 'object' && value !== null && 'code' in value && typeof value.code === 'string';
@@ -105,7 +109,7 @@ const jsonClientError = (type: ErrorKey, status: ContentfulStatusCode, detail: s
 /** Request facts for the error's log line, such as `path`, `userId` or an MCP `tool`; unset ones are left out. */
 type ErrorLogFields = Record<string, string | undefined>;
 
-interface ToClientErrorOptions {
+interface ToClientErrorOpts {
   /** Keep a 5xx error's own message as its detail; defaults to true in development and test only. */
   exposeServerMessage?: boolean;
 }
@@ -123,7 +127,7 @@ const missingAncestorError = (err: MissingAncestorError) =>
 export function toClientError(
   thrown: unknown,
   logFields: ErrorLogFields = {},
-  { exposeServerMessage = exposesServerMessages() }: ToClientErrorOptions = {},
+  { exposeServerMessage = exposesServerMessages() }: ToClientErrorOpts = {},
 ): ClientError {
   const err = thrown instanceof MissingAncestorError ? missingAncestorError(thrown) : thrown;
   const fields = Object.fromEntries(Object.entries(logFields).filter(([, value]) => value !== undefined));

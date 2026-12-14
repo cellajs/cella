@@ -10,7 +10,7 @@ import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { deleteReplacedImages } from '#/modules/entities/operations/delete-replaced-images';
-import { toOrganizationResponse } from '#/modules/organization/operations/to-organization-response';
+import { type OrganizationResponse, toOrganizationResponse } from '#/modules/organization/operations/to-organization-response';
 import { updateOrganization } from '#/modules/organization/organization-queries';
 import type { organizationUpdateBodySchema } from '#/modules/organization/organization-schema';
 import { getValidChannel } from '#/permissions/get-valid-channel';
@@ -23,7 +23,11 @@ import { requireBlockMediaUrls } from '#/utils/validate-block-media';
  * @throws The refusals of `getValidChannel` for `update`.
  * @throws 400 `default_language_not_offered` when a sent language field leaves the default outside the languages.
  */
-export async function updateOrganizationOp(ctx: ActorContext, id: string, body: z.infer<typeof organizationUpdateBodySchema>) {
+export async function updateOrganizationOp(
+  ctx: ActorContext,
+  id: string,
+  body: z.infer<typeof organizationUpdateBodySchema>,
+): Promise<OrganizationResponse> {
   const { organizationFlags, setupConfig, toolsConfig, ...input } = body;
 
   const { organization, membership, updated } = await tenantWrite(

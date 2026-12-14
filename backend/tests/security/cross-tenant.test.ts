@@ -1,19 +1,12 @@
 // review:unreviewed
 
-import {
-  batchCreateAttachments,
-  getOrganization,
-  listAttachments,
-  type PresignAttachmentUrlsResponse,
-  presignAttachmentUrls,
-  updateOrganization,
-} from 'sdk';
+import { batchCreateAttachments, getOrganization, listAttachments, presignAttachmentUrls, updateOrganization } from 'sdk';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { defaultHeaders } from '../fixtures';
 import { expectRefusal } from '../helpers';
 import { attachmentBody, seedAttachmentHome } from '../hierarchy-helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './helpers';
 
@@ -132,13 +125,13 @@ describe('Cross-tenant API isolation', async () => {
     });
 
     it("signs Tenant A's attachment for User A (positive control)", async () => {
-      const { data, response } = await call(presignAttachmentUrls, {
+      const signed = await call(presignAttachmentUrls, {
         path: { tenantId: tenantA.tenantId, organizationId: tenantA.organization.id },
         body: { items: [{ attachmentId: presignAttachmentId, variant: 'original' }] },
         headers: { ...defaultHeaders, Cookie: tenantA.sessionCookie },
       });
-      expect(response.status).toBe(200);
-      const result = data as PresignAttachmentUrlsResponse;
+      expect(signed.response.status).toBe(200);
+      const result = dataOf(signed);
       expect(result.refusedIds).toEqual([]);
       expect(result.results).toHaveLength(1);
       expect(result.results[0]?.url).toContain(storedKey);
@@ -154,14 +147,14 @@ describe('Cross-tenant API isolation', async () => {
     });
 
     it("must not sign Tenant A's attachment via its id on User B's own tenant path", async () => {
-      const { data, response } = await call(presignAttachmentUrls, {
+      const signed = await call(presignAttachmentUrls, {
         path: { tenantId: tenantB.tenantId, organizationId: tenantB.organization.id },
         body: { items: [{ attachmentId: presignAttachmentId, variant: 'original' }] },
         headers: { ...defaultHeaders, Cookie: tenantB.sessionCookie },
       });
       // A foreign id answers like a nonexistent one: no oracle.
-      expect(response.status).toBe(200);
-      const result = data as PresignAttachmentUrlsResponse;
+      expect(signed.response.status).toBe(200);
+      const result = dataOf(signed);
       expect(result.results).toEqual([]);
       expect(result.refusedIds).toEqual([presignAttachmentId]);
     });

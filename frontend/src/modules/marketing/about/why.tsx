@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { Link } from '@tanstack/react-router';
-import { Trans, useTranslation } from 'react-i18next';
-import type { TKey } from '~/lib/i18n-locales';
+import { useTranslation } from 'react-i18next';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { DeviceMockup } from '~/modules/marketing/device-mockup';
 import { whyDarkSlides, whyItems, whyLightSlides } from '~/modules/marketing/marketing-config';
 
@@ -13,8 +13,8 @@ export function Why() {
     <div className="mx-auto my-12 flex max-w-7xl flex-wrap items-center lg:my-16">
       <div className="flex w-full flex-col lg:w-4/12">
         {whyItems.map((item, index) => {
-          const title = `about:why.title_${index + 1}` as TKey;
-          const text = `about:why.text_${index + 1}` as TKey;
+          const title = `about:why.title_${item.id}` as const;
+          const text = `about:why.text_${item.id}` as const;
 
           return (
             <div key={item.id} className="mb-12 flex items-baseline gap-5">
@@ -22,9 +22,9 @@ export function Why() {
               <div className="w-full">
                 <h3 className="mb-2 text-xl font-medium 2xl:text-[1.38rem]">{t(title)}</h3>
                 <p className="leading-relaxed">
-                  <Trans
+                  <KeyedTrans
                     t={t}
-                    i18nKey={text as never}
+                    i18nKey={text}
                     components={{
                       featuresLink: <Link to="/features" className="link-inline hover:text-primary" />,
                       syncEngineLink: <Link to="/sync-engine" className="link-inline hover:text-primary" />,

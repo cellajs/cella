@@ -60,8 +60,8 @@ interface ReceivedMessage {
 
 /** Runs CDC's real subscription loop against a stub API. */
 describe.skipIf(!ready)('CDC backpressure (integration)', () => {
-  let WebSocketServer: any;
-  let wss: any = null;
+  let WebSocketServer: typeof import('ws').WebSocketServer;
+  let wss: import('ws').WebSocketServer | null = null;
   /** Row messages the stub API received, without health reports. */
   let received: ReceivedMessage[] = [];
   let harness: CdcPipelineHarness | null = null;
@@ -79,10 +79,13 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
   async function startStubWs(): Promise<void> {
     await new Promise<void>((resolve) => {
       wss = new WebSocketServer({ port: wsPort });
-      wss.on('connection', (socket: any) => {
-        socket.on('message', (data: any) => {
+      wss.on('connection', (socket) => {
+        socket.on('message', (data) => {
           try {
-            const { activity, rows } = JSON.parse(data.toString());
+            const { activity, rows } = JSON.parse(data.toString()) as {
+              activity?: { id: string; subjectId: string };
+              rows?: { activityId: string; rowData: { id: string } }[];
+            };
             // Only a row message carries `activity`; a product message lists its `rows`, any other holds one row.
             if (!activity) return;
             if (rows) received.push({ activityIds: rows.map((row: any) => row.activityId), rowIds: rows.map((row: any) => row.rowData.id) });
@@ -97,9 +100,10 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
   }
 
   async function stopStubWs(): Promise<void> {
-    if (!wss) return;
-    for (const client of wss.clients as Set<any>) client.terminate();
-    await new Promise<void>((resolve) => wss.close(() => resolve()));
+    const server = wss;
+    if (!server) return;
+    for (const client of server.clients) client.terminate();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
     wss = null;
   }
 
@@ -271,7 +275,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     // The second send of the next flush throws, like a socket cut between the two messages.
     let sends = 0;
     const realSend = wsClient.send.bind(wsClient);
-    const send = vi.spyOn(wsClient, 'send').mockImplementation((data: unknown) => {
+    const send = vi.spyOn(wsClient, 'send').mockImplementation((data) => {
       sends += 1;
       if (sends === 2) throw new Error('The API is not reachable');
       realSend(data);

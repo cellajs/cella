@@ -39,8 +39,6 @@ const { clearStoredUploads } = await import('~/modules/attachment/helpers/pendin
 const { pastedFile } = await import('~/modules/common/blocknote/helpers/text-file');
 const { locales } = await import('~/lib/i18n-locales');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 const organizationId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
 const otherOrganizationId = '0199a1b2-c3d4-7e5f-8a6b-000000000000';
 const attachmentId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c';

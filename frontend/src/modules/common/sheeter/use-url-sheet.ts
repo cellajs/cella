@@ -43,7 +43,7 @@ export function useUrlSheet(config: UseUrlSheetConfig) {
     const handleClose = (isCleanup?: boolean) => {
       if (isCleanup) return;
       onAfterClose?.(value);
-      navigate({ to: '.', replace: true, resetScroll: false, search: (prev) => ({ ...prev, [searchParamKey]: undefined }) });
+      void navigate({ to: '.', replace: true, resetScroll: false, search: (prev) => ({ ...prev, [searchParamKey]: undefined }) });
     };
 
     queueMicrotask(() => {

@@ -1,7 +1,8 @@
 // review:unreviewed
 
 import { getColumns, getTableName } from 'drizzle-orm';
-import { isChannel, isProduct, typedEntries } from 'shared';
+import { isChannel, isProduct } from 'shared';
+import { objectEntries } from 'shared/utils/object-keys';
 import { auditedColumns, channelAuditedColumns } from '#/db/audited-columns';
 import { secretColumnsOf } from '#/db/secret-columns';
 import { unservedColumnsOf } from '#/db/utils/served-columns';
@@ -14,12 +15,14 @@ import type { TableMeta } from './types';
  */
 const stripColumnLength = 10_000;
 
+const auditedColumnsByTable: Partial<Record<string, readonly string[]>> = auditedColumns;
+
 /**
  * The audited columns of a tracked table.
  * @throws For an entry on a product table, a column the table lacks, or a secret column: CDC does not start.
  */
 function auditedColumnsOf(type: string, tableName: string, columnKeys: string[]): readonly string[] {
-  const declared: readonly string[] = (auditedColumns as Record<string, readonly string[]>)[tableName] ?? [];
+  const declared = auditedColumnsByTable[tableName] ?? [];
   if (declared.length > 0 && isProduct(type)) throw new Error(`auditedColumns: ${tableName} is a product table, whose content is no audit record`);
   const columns = isChannel(type) ? [...channelAuditedColumns, ...declared] : declared;
   const secret = new Set(secretColumnsOf(tableName));
@@ -32,8 +35,8 @@ function auditedColumnsOf(type: string, tableName: string, columnKeys: string[])
 
 function buildTableRegistry(): Map<string, TableMeta> {
   const tracked = [
-    ...typedEntries(entityTables).map(([type, table]) => ({ kind: 'entity' as const, type, table })),
-    ...typedEntries(resourceTables).map(([type, table]) => ({ kind: 'resource' as const, type, table })),
+    ...objectEntries(entityTables).map(([type, table]) => ({ kind: 'entity' as const, type, table })),
+    ...objectEntries(resourceTables).map(([type, table]) => ({ kind: 'resource' as const, type, table })),
   ];
   const registry = new Map<string, TableMeta>();
 

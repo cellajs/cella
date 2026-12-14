@@ -1,8 +1,9 @@
 // review:unreviewed
 
+import { isPool } from 'shared/telemetry/pool-metrics';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, describe, expect, it } from 'vitest';
-import { createPgConnection, isPool } from '#/db/create-connection';
+import { createPgConnection } from '#/db/create-connection';
 
 /** Pins the node-postgres behavior `DriverClient`'s deadline relies on: `end()` destroys a busy client's socket. */
 describe('a pool client ended while its statement runs', () => {

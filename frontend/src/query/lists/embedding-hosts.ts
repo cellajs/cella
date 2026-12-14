@@ -6,7 +6,7 @@ import { asRecord, isRecord } from 'shared/utils/as-record';
 import { writeKeepingMark } from '~/query/lists/cache-mutations';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { findInCache } from '~/query/lists/find-in-list-cache';
-import { forEachListQuery, mapListRows } from '~/query/lists/list-data';
+import { forEachListQuery, isRow, mapListRows } from '~/query/lists/list-data';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 
@@ -45,8 +45,8 @@ function patchHostCaches(
     writeKeepingMark(queryKey, () => patched);
   });
 
-  for (const [queryKey, host] of queryClient.getQueriesData<RowBase>({ queryKey: keys.detail.base })) {
-    if (!host) continue;
+  for (const [queryKey, host] of queryClient.getQueriesData({ queryKey: keys.detail.base })) {
+    if (!isRow(host)) continue;
     const patched = patchSingleHost(host, hostColumn, updateSet, removeSet, freshEmbedded);
     writeKeepingMark(queryKey, () => patched);
   }
@@ -66,9 +66,9 @@ export function invalidateEmbeddingHosts(embeddedProductType: ProductEntityType,
     if (embedding.embeddedProductType !== embeddedProductType) continue;
     if (!hasEntityQueryKeys(embedding.hostProductType)) continue;
     const keys = getEntityQueryKeys(embedding.hostProductType);
-    queryClient.invalidateQueries({ queryKey: keys.list.org(organizationId) });
+    void queryClient.invalidateQueries({ queryKey: keys.list.org(organizationId) });
     // A host's detail holds the same copies under a key that names no organization.
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: keys.detail.base,
       predicate: ({ state }) => isRecord(state.data) && state.data.organizationId === organizationId,
     });
@@ -92,9 +92,9 @@ function patchItems(
 }
 
 /** A cached copy of the same age stays: replacing it could undo a concurrent edit. */
-function isFresher(cached: { updatedAt?: string }, fresh: RowBase): boolean {
+function isFresher(cached: Record<string, unknown>, fresh: RowBase): boolean {
   const freshUpdatedAt = asRecord(fresh).updatedAt;
-  return !cached.updatedAt || (!!freshUpdatedAt && freshUpdatedAt > cached.updatedAt);
+  return typeof cached.updatedAt !== 'string' || !cached.updatedAt || (typeof freshUpdatedAt === 'string' && freshUpdatedAt > cached.updatedAt);
 }
 
 /** Returns `host` itself when nothing changes. */
@@ -134,11 +134,10 @@ function patchSingleHost(
     return { ...host, [hostColumn]: patched };
   }
 
-  if (embedded && typeof embedded === 'object' && 'id' in embedded) {
-    const cached = embedded as { id: string; updatedAt?: string };
-    if (removeSet.has(cached.id)) return { ...host, [hostColumn]: null };
-    const fresh = updateSet.has(cached.id) ? freshEmbedded.get(cached.id) : undefined;
-    if (fresh && isFresher(cached, fresh)) return { ...host, [hostColumn]: fresh };
+  if (isRecord(embedded) && typeof embedded.id === 'string') {
+    if (removeSet.has(embedded.id)) return { ...host, [hostColumn]: null };
+    const fresh = updateSet.has(embedded.id) ? freshEmbedded.get(embedded.id) : undefined;
+    if (fresh && isFresher(embedded, fresh)) return { ...host, [hostColumn]: fresh };
   }
 
   return host;

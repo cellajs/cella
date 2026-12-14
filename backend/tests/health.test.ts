@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import type { HealthResponse } from 'shared/health-status';
 import { describe, expect, it, vi } from 'vitest';
 import { setTestConfig } from './test-utils';
 
@@ -28,8 +29,8 @@ describe('Health endpoint', () => {
 
   it('GET /health?depth=full returns the status and reason of each component alone, as a 503 while a service is unhealthy', async () => {
     const res = await fetchHealth('?depth=full');
-    const body = (await res.json()) as Record<string, any>;
-    const components = body.components as Record<string, any>;
+    const body = (await res.json()) as HealthResponse;
+    const components = body.components;
 
     // No CDC connects in tests.
     expect(components.cdc).toMatchObject({ status: 'unhealthy', reason: 'cdc_disconnected' });
@@ -55,7 +56,10 @@ describe('Health endpoint', () => {
     const res = await fetchHealth('?depth=full');
     const text = await res.text();
     expect(text).not.toContain('job_marker');
-    expect(JSON.parse(text).components.jobs).toMatchObject({ status: 'degraded', reason: 'jobs_unreadable' });
+    expect((JSON.parse(text) as { components: Record<string, unknown> }).components.jobs).toMatchObject({
+      status: 'degraded',
+      reason: 'jobs_unreadable',
+    });
   });
 
   it("must not show a CDC flush failure's query text in the unauthenticated diagnostics", async () => {
@@ -74,7 +78,7 @@ describe('Health endpoint', () => {
     try {
       const text = await (await fetchHealth('?depth=full')).text();
       expect(text).not.toContain('cdc_marker');
-      expect(JSON.parse(text).components.cdc).toEqual({ status: 'degraded', reason: 'reading_again' });
+      expect((JSON.parse(text) as { components: Record<string, unknown> }).components.cdc).toEqual({ status: 'degraded', reason: 'reading_again' });
     } finally {
       cdcSocket.close();
     }
@@ -101,7 +105,7 @@ describe('Health endpoint', () => {
 
     try {
       const res = await fetchHealth('?depth=full');
-      const cdc = ((await res.json()) as Record<string, any>).components.cdc;
+      const cdc = ((await res.json()) as HealthResponse).components.cdc;
 
       expect(cdc).toEqual({ status: 'degraded', reason: 'reading_again,wal_lag_high' });
     } finally {

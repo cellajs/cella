@@ -34,10 +34,10 @@ class AttachmentUploadService {
 
   start(): void {
     this.onlineUnsubscribe = onlineManager.subscribe((online) => {
-      if (online) this.processPendingUploads();
+      if (online) void this.processPendingUploads();
     });
     this.intervalId = setInterval(() => this.processPendingUploads(), uploadIntervalMs);
-    this.processPendingUploads();
+    void this.processPendingUploads();
   }
 
   stop(): void {

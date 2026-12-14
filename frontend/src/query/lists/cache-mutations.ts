@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import type { QueryFilters, QueryKey, SetDataOptions } from '@tanstack/react-query';
+import { unhandled } from 'shared/utils/unhandled';
 import { isFilterSegment } from '~/query/lists/create-query-keys';
 import { forEachListQuery, isPagedList, listRows, mapListRows } from '~/query/lists/list-data';
 import type { RowBase } from '~/query/lists/types';
@@ -58,6 +59,8 @@ function changePageItems<T extends RowBase>(pageItems: T[], changedItems: T[], a
       const removedIds = new Set(changedItems.map(({ id }) => id));
       return pageItems.filter((item) => !removedIds.has(item.id));
     }
+    default:
+      return unhandled(action);
   }
 }
 

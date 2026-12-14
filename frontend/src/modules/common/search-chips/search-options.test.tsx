@@ -11,8 +11,6 @@ const { foldText } = await import('shared/utils/text-match');
 const { Combobox, ComboboxList } = await import('~/modules/ui/combobox');
 const { SearchOptionsList, searchComboboxProps } = await import('~/modules/common/search-chips/search-options');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;
 

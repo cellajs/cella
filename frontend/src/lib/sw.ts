@@ -1,11 +1,12 @@
 // review:unreviewed
 
 /// <reference lib="webworker" />
-import type { ListNotificationsResponse } from 'sdk';
 import { ExpirationPlugin, type PrecacheEntry, Serwist, StaleWhileRevalidate } from 'serwist';
 import type { NotificationPushPayload } from 'shared/push-payload';
 import { shareLinkPath } from 'shared/share-link';
+import { isRecord } from 'shared/utils/as-record';
 import { escapeRegExp } from 'shared/utils/escape-regexp';
+import { parseJson } from 'shared/utils/parse-json';
 import type { Releases } from '~/utils/app-update';
 
 declare const self: ServiceWorkerGlobalScope & { __SW_MANIFEST: (PrecacheEntry | string)[] };
@@ -52,14 +53,19 @@ self.addEventListener('message', (event) => {
 // English only: the payload carries ids and a kind, never localized text.
 const pushTitles: Record<string, string> = { mention: 'You were mentioned', reply: 'New reply', comment: 'New comment' };
 
+/** Checked by hand: the worker bundle carries no Zod. */
+const isNotificationPush = (value: unknown): value is NotificationPushPayload =>
+  isRecord(value) &&
+  value.t === 'notif' &&
+  typeof value.activityId === 'string' &&
+  typeof value.channelId === 'string' &&
+  typeof value.kind === 'string' &&
+  (value.url === undefined || typeof value.url === 'string');
+
 self.addEventListener('push', (event) => {
-  let data: NotificationPushPayload | null = null;
-  try {
-    data = event.data?.json() ?? null;
-  } catch {
-    // Not an app payload; showing nothing is safe since the server never sends opaque pushes.
-  }
-  if (data?.t !== 'notif') return;
+  const data = event.data ? parseJson(event.data.text()) : undefined;
+  // Not an app payload; showing nothing is safe since the server never sends opaque pushes.
+  if (!isNotificationPush(data)) return;
   event.waitUntil(handleNotificationPush(data));
 });
 
@@ -77,7 +83,9 @@ async function updateUnreadBadge(): Promise<void> {
   try {
     const response = await fetch(`${__BACKEND_URL__}/notifications?maxPageSize=1`, { credentials: 'include' });
     if (!response.ok) return;
-    const { unreadCount }: Pick<ListNotificationsResponse, 'unreadCount'> = await response.json();
+    const body = await response.json();
+    const unreadCount = isRecord(body) ? body.unreadCount : undefined;
+    if (typeof unreadCount !== 'number') return;
     await (unreadCount > 0 ? self.navigator.setAppBadge(unreadCount) : self.navigator.clearAppBadge());
   } catch {
     // Network error or expired auth: leave the badge unchanged.

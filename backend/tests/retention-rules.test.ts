@@ -144,7 +144,11 @@ describe('runRetention() row rules', () => {
       removed: [requests.oldContact, requests.oldWaitlist, requests.oldInfo],
     });
 
-    type InvitationAt = { at?: Date; emailedAt?: Date; updatedAt?: Date };
+    interface InvitationAt {
+      at?: Date;
+      emailedAt?: Date;
+      updatedAt?: Date;
+    }
     const invitation = async (status: 'held' | 'pending' | 'declined', { at, emailedAt, updatedAt }: InvitationAt = {}) => {
       const id = generateId();
       await db.insert(invitationsTable).values({

@@ -37,7 +37,9 @@ const redirectTarget = (redirectUri: string) => {
 };
 
 /** The details route's 401 body: no session is present, and the page sends the person to sign in. */
-type SignedOutConsentDetails = Omit<ConsentDetails, 'user'> & { user: null };
+interface SignedOutConsentDetails extends Omit<ConsentDetails, 'user'> {
+  user: null;
+}
 
 /** The consent routes, under `/oauth/interaction/<uid>`: the path the provider scopes its interaction cookie to. */
 export function createInteractionsApp(provider: Provider): Hono<Env> {

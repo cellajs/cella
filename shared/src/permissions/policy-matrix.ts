@@ -2,7 +2,7 @@
 
 import type { ChannelEntityType, EntityRole, EntityType } from '../../types.ts';
 import { appConfig } from '../config-builder/app-config.ts';
-import { recordFromKeys } from '../config-builder/utils.ts';
+import { recordFromKeys } from '../utils/object-keys.ts';
 import { type AccessScopes, deriveAccessScopes } from './access-scopes.ts';
 import { buildPolicyIndex } from './engine/check.ts';
 import { type HierarchyOverrides, type ResolvedHierarchy, resolveHierarchy } from './engine/resolve-hierarchy.ts';

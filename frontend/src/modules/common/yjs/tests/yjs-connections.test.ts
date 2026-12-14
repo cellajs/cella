@@ -21,7 +21,10 @@ vi.stubGlobal('WebSocket', FakeSocket);
 
 /** The connection's Awareness; the provider is handed it and creates none of its own. */
 class MockAwareness {
-  constructor(readonly doc: MockDoc) {}
+  readonly doc: MockDoc;
+  constructor(doc: MockDoc) {
+    this.doc = doc;
+  }
   destroy = vi.fn();
 }
 
@@ -42,14 +45,14 @@ class MockProvider {
   wsconnected = false;
   ws: FakeSocket | null = null;
   doc: MockDoc;
-  private socketClass: new (
+  private readonly socketClass: new (
     url: string,
   ) => FakeSocket;
   /** y-websocket's own sync handler, which applies a sync frame to the document. */
   readSync = vi.fn();
   /** Handlers by message type: sync is 0, the relay's generation frame 4, `Saved` 5. */
   messageHandlers: ((encoder: unknown, decoder: unknown, provider: unknown, emitSynced: boolean, type: number) => void)[] = [this.readSync];
-  private listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+  private readonly listeners = new Map<string, Set<(...args: unknown[]) => void>>();
 
   constructor(_url: string, _room: string, doc: MockDoc, opts: ProviderOpts) {
     this.opts = opts;
@@ -116,7 +119,10 @@ let tokenObservers = 1;
 /** Each entity's token query state: its token, and the token route's error from its last failed fetch. */
 const tokenStates = new Map<string, { data?: string; error: unknown }>();
 /** A query cache event, in the fields a connection reads. */
-type CacheEvent = { type: string; query: { queryHash: string; state: unknown } };
+interface CacheEvent {
+  type: string;
+  query: { queryHash: string; state: unknown };
+}
 const cacheWatches = new Set<(event: CacheEvent) => void>();
 /** Settles a token fetch like react-query: a token clears the error, and a failure keeps the token. */
 const settleToken = (entityId: string, answer: { token: string } | { error: unknown }) => {
@@ -206,8 +212,6 @@ vi.mock('~/modules/common/yjs/yjs-http', () => ({
 
 const { userStore } = await import('~/modules/user/user-store');
 const { useYjsConnection, watchUnstoredYDocs } = await import('~/modules/common/yjs/yjs-connections');
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 type Connection = ReturnType<typeof useYjsConnection>;
 

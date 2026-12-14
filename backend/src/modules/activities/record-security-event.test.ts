@@ -15,7 +15,7 @@ const dialect = new PgDialect();
 const emittedDetails = () =>
   emits.mock.calls.map(([query]) => {
     const body = typeof query === 'string' ? undefined : dialect.sqlToQuery(query.getSQL()).params[1];
-    return JSON.parse(String(body)).details;
+    return (JSON.parse(String(body)) as { details: unknown }).details;
   });
 
 const app = new Hono<Env>();

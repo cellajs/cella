@@ -64,7 +64,11 @@ export const safeLinkCardProps = (props: unknown): Record<string, unknown> & Rec
 };
 
 /** A node of a stored document, which is client input: any object. */
-export type DocumentNode = { type?: unknown; props?: unknown; children?: unknown };
+export interface DocumentNode {
+  type?: unknown;
+  props?: unknown;
+  children?: unknown;
+}
 
 /** Whether a list item of a stored document is a node; every walk skips an item that is not. */
 export const isDocumentNode = (value: unknown): value is DocumentNode => isRecord(value);

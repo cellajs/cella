@@ -52,6 +52,7 @@ interface BoardLayoutProps {
   ref?: React.Ref<BoardLayoutHandle>;
 }
 
+// biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which pragmatic-drag-and-drop's data records ask for
 type PanelReorderDragData = { dragItem: true; type: 'panelReorder'; panelId: string };
 
 const isPanelReorderDragData = (data: Record<string | symbol, unknown>): data is PanelReorderDragData =>

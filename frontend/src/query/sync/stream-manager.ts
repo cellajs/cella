@@ -2,11 +2,12 @@
 
 import { onlineManager } from '@tanstack/react-query';
 import { catchUpMyStream, type StreamChange, type StreamError } from 'sdk';
-import { zStreamChange, zStreamError, zStreamSignal } from 'sdk/zod.gen';
+import { zCatchUpMyStreamResponse, zStreamChange, zStreamError, zStreamSignal } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import { embeddedSessionParam } from 'shared/embedded-session';
 import { cdcAwayPing } from 'shared/sync/stream-ping';
 import { streamPingMs } from 'shared/sync/sync-pace';
+import { parseJson } from 'shared/utils/parse-json';
 import type { z } from 'zod';
 import { devtools } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
@@ -15,7 +16,7 @@ import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
 import { reportCriticalError } from '~/lib/tracing';
 import { reportNetworkFailure, reportReachable } from '~/query/connectivity';
 import { getRegisteredProductEntityTypes } from '~/query/lists/entity-query-registry';
-import { setSyncHealth } from '~/query/lists/sync-stale-state';
+import { setSyncHealth, syncHealthSchema } from '~/query/lists/sync-stale-state';
 import { subscribeLocalUserChange } from '~/query/local-user-db';
 import { declareViewsFromMemberships, handleStreamCatchup } from '~/query/sync/catchup';
 import { handleStreamChange } from '~/query/sync/stream-changes';
@@ -72,7 +73,7 @@ async function fetchAndProcessCatchup(signal: AbortSignal): Promise<void> {
 }
 
 /** A frame this release cannot read, such as one a newer server or leader tab sends with a product type this release lacks, is dropped. */
-function readFrame<T>(schema: z.ZodType<T>, value: unknown, kind: 'change' | 'signal'): T | null {
+function readFrame<T>(schema: z.ZodType<T>, value: unknown, kind: 'change' | 'signal' | 'catchup' | 'sync-health'): T | null {
   const result = schema.safeParse(value);
   if (result.success) return result.data;
   console.debug(`[${streamName}] Failed to parse ${kind}:`, result.error);
@@ -161,13 +162,16 @@ class StreamManager {
   private followLeader(message: LeaderMessage): void {
     // A follower has no stream of its own to judge by: it takes the leader's word, also before it connects.
     if (message.type === 'sync-health') {
-      setSyncHealth(message.health);
+      const health = readFrame(syncHealthSchema, message.health, 'sync-health');
+      if (health) setSyncHealth(health);
       return;
     }
     // A tab that left the app, or has not connected yet, takes no frames and no answers.
     if (this.store.getState().status === 'disconnected') return;
     if (message.type === 'catchup') {
-      handleStreamCatchup(message.response).catch((error) => console.warn(`[${streamName}] Could not process the leader's catchup answer:`, error));
+      const response = readFrame(zCatchUpMyStreamResponse, message.response, 'catchup');
+      if (!response) return;
+      handleStreamCatchup(response).catch((error) => console.warn(`[${streamName}] Could not process the leader's catchup answer:`, error));
     } else if (message.type === 'stream-change') {
       const change = readFrame(zStreamChange, message.change, 'change');
       if (change) handleStreamChange(change);
@@ -265,7 +269,7 @@ class StreamManager {
     eventSource.addEventListener('change', (event) => {
       noteActivity();
       try {
-        const change = readFrame(zStreamChange, JSON.parse(event.data), 'change');
+        const change = readFrame(zStreamChange, parseJson(event.data), 'change');
         if (!change) return;
 
         if (this.buffer === 'overflowed') return;
@@ -285,7 +289,7 @@ class StreamManager {
     eventSource.addEventListener('signal', (event) => {
       noteActivity();
       try {
-        const frame = readFrame(zStreamSignal, JSON.parse(event.data), 'signal');
+        const frame = readFrame(zStreamSignal, parseJson(event.data), 'signal');
         if (!frame) return;
         postToFollowers({ type: 'stream-signal', signal: frame });
         handleStreamSignal(frame);
@@ -313,18 +317,17 @@ class StreamManager {
     eventSource.addEventListener('error', (event) => {
       if (!(event instanceof MessageEvent) || !event.data) return;
       noteActivity();
-      try {
-        const payload = zStreamError.safeParse(JSON.parse(event.data)).data;
-        // Any other end fails the stream as a transport error does.
-        if (!payload || !finalStreamErrorCodes.has(payload.code)) {
-          return this.handleStreamFailure(`Server stream error: ${payload?.code ?? event.data}`);
-        }
-        this.closeEventSource();
-        this.store.getState().setStatus('error');
-        this.endForRefusedSession(`server error: ${payload.code}`);
-      } catch {
-        // Malformed payload, let onerror handle the eventual transport close.
+      const body = parseJson(event.data);
+      // Malformed payload, let onerror handle the eventual transport close.
+      if (body === undefined) return;
+      const payload = zStreamError.safeParse(body).data;
+      // Any other end fails the stream as a transport error does.
+      if (!payload || !finalStreamErrorCodes.has(payload.code)) {
+        return this.handleStreamFailure(`Server stream error: ${payload?.code ?? event.data}`);
       }
+      this.closeEventSource();
+      this.store.getState().setStatus('error');
+      this.endForRefusedSession(`server error: ${payload.code}`);
     });
 
     // A server `error` frame also reaches `onerror` after its listener ran, and a closed stream fails no more.
@@ -391,7 +394,7 @@ class StreamManager {
     console.debug(`[${streamName}] Scheduling reconnect in`, Math.round(delay / 1000), 's');
     this.reconnectTimeout = setTimeout(() => {
       this.reconnectTimeout = null;
-      this.connect();
+      void this.connect();
     }, delay);
   }
 
@@ -401,7 +404,7 @@ class StreamManager {
       if (document.visibilityState === 'visible' && isLeader() && !this.isConnected()) {
         console.debug(`[${streamName}] Tab visible, attempting reconnect...`);
         this.sessionRefused = false;
-        this.connect();
+        void this.connect();
       }
     };
     document.addEventListener('visibilitychange', this.visibilityHandler);
@@ -487,7 +490,7 @@ class StreamManager {
   reconnect() {
     this.forgetFailures();
     this.stop();
-    this.connect();
+    void this.connect();
   }
 
   /** Only the `error` status counts against the stream's health: each reconnect runs a catchup. */

@@ -21,7 +21,6 @@ vi.stubGlobal(
 // The paste's scroll measures the caret: an empty array, also what jsdom's elements return, stands in for a DOMRectList
 Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect ??= () => new DOMRect();
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 export const media = {
   organizationId: '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b',
@@ -29,7 +28,9 @@ export const media = {
   upload: { mediaMode: 'private-attachment' as const, persist: vi.fn() },
 };
 
-type MountedView = HTMLElement & { editor: { schema: { cached: { blockNoteEditor: CustomBlockNoteEditor } } } };
+interface MountedView extends HTMLElement {
+  editor: { schema: { cached: { blockNoteEditor: CustomBlockNoteEditor } } };
+}
 
 export const editorIn = (container: ParentNode) => {
   const editor = container.querySelector<MountedView>('.ProseMirror')?.editor.schema.cached.blockNoteEditor;
@@ -64,7 +65,10 @@ export const uncaughtIn = (run: () => void) => {
   return uncaught;
 };
 
-type Inline = { text?: string; content?: Inline[] };
+interface Inline {
+  text?: string;
+  content?: Inline[];
+}
 /** The text of inline content, link text included; a string is returned as is. */
 export const textOf = (content: unknown): string =>
   Array.isArray(content) ? content.map((part: Inline) => part.text ?? textOf(part.content)).join('') : typeof content === 'string' ? content : '';

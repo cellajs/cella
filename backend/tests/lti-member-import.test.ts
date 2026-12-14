@@ -40,13 +40,14 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { countTakenSeats } from '#/modules/memberships/operations/organization-seats';
 import { mintMissingSigningKeys } from '#/modules/oauth-server/keystore';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
+import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import { usersTable } from '#/modules/user/user-db';
 import type { TimeSpan } from '#/utils/time-span';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from './fixtures';
-import { type createTestOrganization, expectRefusal } from './helpers';
+import { expectRefusal } from './helpers';
 import {
   approveLtiTool,
   fetchApp,
@@ -70,7 +71,7 @@ import {
 import { assumeMembersReadPeople } from './members-read-people';
 import { embeddedHeaders, embeddedSessionOf, startTestOauthServer, type TestOauthServer } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser, orgMembershipOf } from './security/helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 import { setTestConfig } from './test-utils';
 
 // `ltiContextRole` is a `vi.fn`: whatever role an app maps, the import keeps an absent person below elevated roles.
@@ -90,7 +91,14 @@ assumeMembersReadPeople();
 // The import reads people through the platform side's installed tool, at the least privileged role its tab gives.
 assumeMembersReadPeople(hierarchy.getLeastPrivilegedRole('organization'));
 
-type Member = { user_id: string; roles: string[]; status?: string; name?: string; given_name?: string; family_name?: string };
+interface Member {
+  user_id: string;
+  roles: string[];
+  status?: string;
+  name?: string;
+  given_name?: string;
+  family_name?: string;
+}
 /** A fake platform's page of members, or a `Response` it sends as is. */
 type Page = { members: Member[]; next?: string } | Response;
 
@@ -193,7 +201,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       .where(eq(tenantsTable.id, tenant.id));
   };
   /** Whether the role `userId` holds in `org` may update the organization. */
-  const mayUpdateOrganization = async (userId: string, org: Awaited<ReturnType<typeof createTestOrganization>>) => {
+  const mayUpdateOrganization = async (userId: string, org: OrganizationModel) => {
     const { role } = await orgMembershipOf(userId, org.id);
     const memberships = [{ channelType: 'organization' as const, channelId: org.id, role }];
     return checkAccess({ actorId: userId, scopes: null, bindings: memberships }, 'update', rowToCheck('organization', org)).allowed;
@@ -245,7 +253,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       const { finished } = await launchLtiTab(oauth.issuer, connected, cookie);
       expect(finished.status).toBe(303);
       const me = await call(getMe, { headers: embeddedHeaders(await embeddedSessionOf(fetchApp, finished)) });
-      return (me.data as { user: { id: string } }).user.id;
+      return dataOf(me).user.id;
     }
 
     /** What an import may write in the LTI tool's tenant: identities, accounts and organization memberships. */
@@ -737,7 +745,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       return new Response(null, { status: 404 });
     };
     const connection = await registerLtiPlatformOp(
-      { link: new URL((link.data as { url: string }).url).searchParams.get('link') ?? '', openid_configuration: platform.configurationUrl },
+      { link: new URL(dataOf(link).url).searchParams.get('link') ?? '', openid_configuration: platform.configurationUrl },
       { transport: answer, resolve: loopback },
     );
     if (!isLtiConnection(connection)) throw new Error('the registration stored no LTI connection');
@@ -862,7 +870,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     const [account] = await db.select().from(serviceAccountsTable).where(eq(serviceAccountsTable.connectionId, side.connection.id));
     expect(account.status).toBe('disabled');
     const listed = await call(listServiceAccounts, { path: side.path, headers: side.headers });
-    expect((listed.data as { results: { id: string }[] }).results.map(({ id }) => id)).not.toContain(account.id);
+    expect(dataOf(listed).results.map(({ id }) => id)).not.toContain(account.id);
     const path = { ...side.path, serviceAccountId: account.id };
     await expectRefusal(await call(updateServiceAccount, { path, body: { status: 'active' }, headers: side.headers }), 404, 'not_found');
     await expectRefusal(await call(createApiKey, { path, body: { name: 'key', scopes: 'all' }, headers: side.headers }), 404, 'not_found');
@@ -997,7 +1005,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     );
 
     const listed = await call(listLtiContexts, { path: own.path, headers: own.headers });
-    expect((listed.data as { results: unknown[] }).results).toEqual([
+    expect(dataOf(listed).results).toEqual([
       expect.objectContaining({ id: own.context.id, channel: expect.objectContaining({ id: own.org.id }), importReadCount: 1, importIssue: null }),
     ]);
 

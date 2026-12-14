@@ -12,7 +12,10 @@ export interface ZipTarget {
   abort: () => Promise<void>;
 }
 
-type SavePickerOptions = { suggestedName: string; types: { description: string; accept: Record<string, string[]> }[] };
+interface SavePickerOptions {
+  suggestedName: string;
+  types: { description: string; accept: Record<string, string[]> }[];
+}
 type SavePicker = (options: SavePickerOptions) => Promise<FileSystemFileHandle>;
 
 // lib.dom has no type for the File System Access save picker, which only Chromium on a desktop ships

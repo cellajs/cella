@@ -5,12 +5,12 @@ import { act, type ComponentProps, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-type EditorProps = {
+interface EditorProps {
   editable?: boolean;
   collaboration?: { fragment: unknown; provider: { awareness: unknown } };
   updateData: (blocks: string) => void;
   fillStatus?: boolean;
-};
+}
 
 const editors: EditorProps[] = [];
 let editorMounts = 0;
@@ -52,8 +52,6 @@ vi.mock('~/utils/random-color', () => ({ getRandomColor: () => '#000000' }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 
 const { CollaborativeBlockNote } = await import('~/modules/common/description/collaborative-blocknote');
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let root: Root | undefined;
 let container: HTMLDivElement;

@@ -69,7 +69,7 @@ function readLtiTokenRequest(ctx: KoaContextWithOIDC, client: object, resource: 
  * Claims this server adds to every access token, read by the guard; `amr` follows RFC 8176.
  * `auth_time` is when the proof the consent rested on was made, not the consent time.
  */
-export type IssuedTokenClaims =
+type IssuedTokenClaims =
   | {
       actor_kind: 'user';
       tenant_id: string;
@@ -90,7 +90,11 @@ const amrOfStamp = (authMethod: string | null, proof: string | null) => {
 };
 
 /** The code or refresh token that `findAccount` receives at the token endpoint. */
-type GrantSource = { clientId?: string; grantId?: string; resource?: unknown };
+interface GrantSource {
+  clientId?: string;
+  grantId?: string;
+  resource?: unknown;
+}
 
 /** Whether the grant policy lets this code exchange or refresh go on; only a policy refusal revokes the grant. */
 async function userMayUseGrant(sub: string, source: GrantSource | undefined): Promise<boolean> {

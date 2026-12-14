@@ -9,7 +9,12 @@ import { cn } from '~/utils/cn';
 import { placeholderColorClass } from '~/utils/placeholder-color-class';
 
 /** The fields an avatar draws; a whole entity row passes. */
-export type AvatarEntity = { id?: string; entityType?: EntityType; name?: string | null; thumbnailUrl?: string | null };
+export interface AvatarEntity {
+  id?: string;
+  entityType?: EntityType;
+  name?: string | null;
+  thumbnailUrl?: string | null;
+}
 
 export interface EntityAvatarProps extends AvatarProps {
   entity?: AvatarEntity;

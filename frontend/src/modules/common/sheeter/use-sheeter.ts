@@ -6,7 +6,7 @@ import { blurAndStashTrigger, removeAndNotify, type TriggerRef, updateById, with
 
 export type { TriggerRef } from '~/modules/common/overlay-store-helpers';
 
-export type SheetData = {
+export interface SheetData {
   id: string;
   triggerRef: TriggerRef;
   side: 'bottom' | 'top' | 'right' | 'left';
@@ -31,11 +31,15 @@ export type SheetData = {
   /** `false` renders the sheet closed for a later `create` to open; an existing id then stays as it is. */
   open?: boolean;
   onClose?: (isCleanup?: boolean) => void;
-};
+}
 
-export type InternalSheet = SheetData & { content: ReactNode };
+export interface InternalSheet extends SheetData {
+  content: ReactNode;
+}
 
-type CloseOptions = { isCleanup?: boolean };
+interface CloseOptions {
+  isCleanup?: boolean;
+}
 
 /** A closed `keepMounted` sheet stays in the list with `open: false`; other sheets leave the list. */
 function closeAndNotify(set: (state: { sheets: InternalSheet[] }) => void, sheets: InternalSheet[], toClose: InternalSheet[], opts?: CloseOptions) {
@@ -51,15 +55,15 @@ function closeAndNotify(set: (state: { sheets: InternalSheet[] }) => void, sheet
 interface SheetStoreState {
   sheets: InternalSheet[];
 
-  create(content: ReactNode, data: SheetData): string;
-  replace(content: ReactNode, data: SheetData): string;
-  update(id: string, updates: Partial<InternalSheet>): void;
-  remove(id?: string, opts?: CloseOptions): void;
+  create: (content: ReactNode, data: SheetData) => string;
+  replace: (content: ReactNode, data: SheetData) => string;
+  update: (id: string, updates: Partial<InternalSheet>) => void;
+  remove: (id?: string, opts?: CloseOptions) => void;
   /** Removes, as a cleanup, every sheet that neither is pinned nor keeps itself on a route change to `pathname`. */
   removeOnRouteChange: (pathname: string) => void;
   /** Removes a sheet for good, a closed keepMounted sheet included. */
-  unmount(id: string): void;
-  get(id: string): InternalSheet | undefined;
+  unmount: (id: string) => void;
+  get: (id: string) => InternalSheet | undefined;
 }
 
 export const useSheeter = create<SheetStoreState>()((set, get) => ({

@@ -19,7 +19,8 @@ const thumbnailUrl = () => {
 };
 
 const tagline = () => {
-  const read = (file: string) => JSON.parse(readFileSync(path.resolve(import.meta.dirname, `../../shared/locales/en/${file}.json`), 'utf8'));
+  const read = (file: string) =>
+    JSON.parse(readFileSync(path.resolve(import.meta.dirname, `../../shared/locales/en/${file}.json`), 'utf8')) as Record<string, string>;
   return { ...read('common'), ...read('common.app') }['tagline.text'];
 };
 

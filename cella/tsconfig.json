@@ -2,11 +2,8 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "tsBuildInfoFile": "./tsconfig.tsbuildinfo",
-    "lib": ["es2024", "DOM", "DOM.Iterable"],
-    "types": ["node"],
-    // Indexed access (obj[key], arr[i]) yields T | undefined so unchecked lookups fail the typecheck. The workspace
-    // root does not set it.
-    "noUncheckedIndexedAccess": true
+    "lib": ["es2024", "DOM"],
+    "types": ["node"]
   },
-  "include": ["a11y.ts", "a11y.app.ts", "screenshots.ts", "screenshots.app.ts", "vitest.config.ts", "tests/**/*.ts"]
+  "include": ["*.ts", "alignments/**/*.ts", "tests/**/*.ts", "../vitest.config.ts", "../shared/src/boundary.d.ts", "../shared/src/boundary.dom.d.ts"]
 }

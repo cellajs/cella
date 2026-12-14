@@ -32,8 +32,14 @@ describe('worstStatus', () => {
 
 describe('rollupStatus', () => {
   it('lets an unhealthy service make the rollup unhealthy, as the smoke step grades it', () => {
-    expect(rollupStatus({ api: { status: 'healthy' }, cdc: { status: 'unhealthy' }, jobs: { status: 'degraded' } })).toBe('unhealthy');
-    expect(rollupStatus({ api: { status: 'healthy' }, jobs: { status: 'degraded' } })).toBe('degraded');
+    expect(
+      rollupStatus({
+        api: { status: 'healthy', checkedVia: 'local' },
+        cdc: { status: 'unhealthy', checkedVia: 'local' },
+        jobs: { status: 'degraded', checkedVia: 'local' },
+      }),
+    ).toBe('unhealthy');
+    expect(rollupStatus({ api: { status: 'healthy', checkedVia: 'local' }, jobs: { status: 'degraded', checkedVia: 'local' } })).toBe('degraded');
   });
 });
 
@@ -158,7 +164,7 @@ describe('gradeProbe', () => {
   });
 
   it('reflects a degraded body', () => {
-    const result: ProbeResult = { ok: true, latencyMs: 12, body: { status: 'degraded' } };
+    const result: ProbeResult = { ok: true, latencyMs: 12, body: { status: 'degraded', checkedVia: 'local' } };
     expect(gradeProbe(result, extract).status).toBe('degraded');
   });
 

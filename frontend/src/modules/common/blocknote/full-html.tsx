@@ -153,7 +153,7 @@ async function resolveMediaBlocks(
 
         // renderableBlocks ran first: a media block here holds a props object.
         if (isMediaBlock(block) && block.props.url && !deferred.has(block.id)) {
-          const resolvedUrl = await resolveBlockNoteFileRef(block.props.url, context);
+          const resolvedUrl = await resolveBlockNoteFileRef(block.props.url, context).catch(() => '');
 
           if (resolvedUrl) {
             props = { ...props, url: resolvedUrl };
@@ -300,7 +300,7 @@ export function BlockNoteFullHtml({ id, defaultValue, className, dense = false, 
       setRenderState({ html: toFullHtml(resolved, resolvedGroups, arrived) ?? '', items, ready: true, groups: resolvedGroups });
     }
 
-    resolveUrls(blocks);
+    void resolveUrls(blocks);
     return () => {
       cancelled = true;
     };

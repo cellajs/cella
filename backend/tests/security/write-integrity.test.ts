@@ -20,7 +20,9 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 /** Within the 16 millis digits the stamp shape takes, and far past any wall clock. */
 const farFutureStamp = '9999999999999999:0000:abcde';
 
-type RenameStx = ReturnType<typeof mockStxFor> & { replayed?: boolean };
+interface RenameStx extends ReturnType<typeof mockStxFor> {
+  replayed?: boolean;
+}
 
 /**
  * Field edits merge by HLC stamps from one clock per process: all tenants share it, and client stamps advance it.

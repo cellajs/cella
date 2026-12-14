@@ -1,13 +1,16 @@
 // review:unreviewed
 
-export type BundleTextEntry = { path: string; text: string };
+export interface BundleTextEntry {
+  path: string;
+  text: string;
+}
 
-export type BundleFileEntry = {
+export interface BundleFileEntry {
   path: string;
   attachmentId: string;
   /** Absent counts as 0. */
   bytes?: number;
-};
+}
 
 /** A file inside a bundle's zip: text the browser composed, or a stored file the packer fetches by id. */
 export type BundleEntry = BundleTextEntry | BundleFileEntry;

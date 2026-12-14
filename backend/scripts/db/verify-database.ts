@@ -214,7 +214,7 @@ async function privilegeFindings(db: DbOrTx, { definerFedTables, relayLockedTabl
   ];
 }
 
-type Relation = {
+interface Relation {
   relname: string;
   relkind: string;
   owner: string;
@@ -224,7 +224,7 @@ type Relation = {
   relreplident: string;
   runtime: string[];
   relay: string[];
-};
+}
 
 /** Ownership, RLS, the DML grants, persistence, partitioning and replica identity of the relations in public. */
 async function relationFindings(db: DbOrTx, { rlsTables, runtimeGrants, relayGrants, definerFedTables }: TableClasses): Promise<string[]> {

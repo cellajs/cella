@@ -181,7 +181,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `system-admin-writes`: the system role alone reading or writing inside a tenant, a join without the role or a recent factor.
   - `yjs-token` and `tests/yjs-http`: token or pull/push for an entity the caller may not update; `tests/mcp` and `mcp-server.test.ts`: a call outside scopes.
   - `tests/integration/rls-security`: attachment reads across tenants and without tenant context as `runtime_role`, writes for another tenant or none, and the removal of a tenant not due; `tests/integration/schema-verification`: channel tables have no RLS, composite FK on product tables and on every channel reference, a channel slug key per tenant and none across tenants, a runtime grant beyond its map.
-  - `permission-engine-boundary`: any file but `check-access.ts` importing `getAllDecisions`. `readable-rows` (a channel list holds what the single read admits, drafts included, on the app's matrix too). `route-guards`. `tests/organization-member-previews` (at most 3 previews, only `UserMinimalBase` fields). `pnpm test:core:runtime`.
+  - `permission-engine-boundary`: any file but `check-access.ts` importing `getDecision` or `getDecisionsPerRow`. `readable-rows` (a channel list holds what the single read admits, drafts included, on the app's matrix too). `route-guards`. `tests/organization-member-previews` (at most 3 previews, only `UserMinimalBase` fields). `pnpm test:core:runtime`.
 - **Asks:**
   - PERMISSIONS.md's rule "any grant the single-row path honours must appear in lists and over SSE" as a table: path x grant source (membership, relation, share, draft) -> the test. The paths to cover: single row, list, SSE, MCP tools, counters, member previews, search, activities, Yjs, catchup.
   - Per row a route loads by id: tenant, organization and the named channel compared in the read. Per write: the same scope repeated in its WHERE or lock, or a role or membership that changed after the check passes. A personal object (session, passkey, key, push subscription, preference) on a `[userGuard]`-only route is filtered on the session's user.
@@ -790,7 +790,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - Biome and `pnpm cella style` (in `@cellajs/cli`): what a textual rule catches.
 - **Holds:**
   - `backend/src/db/db.test.ts`: the owner pool throws inside a request, whatever imported it; Biome refuses its import outside the owner override.
-  - `permission-engine-boundary`: no file but `check-access.ts` imports `getAllDecisions`.
+  - `permission-engine-boundary`: no file but `check-access.ts` imports `getDecision` or `getDecisionsPerRow`.
   - `csrf`: every `crossSiteRequests` declaration of a template module is in the test's examined list with what proves it.
   - `cdc/src/tests/secret-columns.test.ts`: a column that matches the secret pattern in neither map fails.
 - **Asks:**

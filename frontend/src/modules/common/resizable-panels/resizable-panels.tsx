@@ -215,7 +215,10 @@ export function ResizablePanelGroup({
       return;
     }
     // Reopened before its report: the parent still shows it open
-    if (closing?.delete(panel.id)) return panel.element.style.removeProperty('--content-opacity');
+    if (closing?.delete(panel.id)) {
+      panel.element.style.removeProperty('--content-opacity');
+      return;
+    }
     onCollapseChangeRef.current?.(panel.id, collapsed);
     if (!collapsed) markOpening(panel.element);
   };

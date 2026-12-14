@@ -21,7 +21,7 @@ export async function markSeenOp(ctx: UserContext & OrgContext, entityIds: strin
 
   const entityTable = getEntityTable(productType);
 
-  const orgTable = entityTable as SeenProductTable;
+  const orgTable: SeenProductTable = entityTable;
 
   const filters: SQL[] = [
     inArray(orgTable.id, entityIds),

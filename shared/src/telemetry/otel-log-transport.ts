@@ -7,6 +7,7 @@ import { context, trace } from '@opentelemetry/api';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
 import { BatchLogRecordProcessor, LoggerProvider } from '@opentelemetry/sdk-logs';
 import build from 'pino-abstract-transport';
+import { isRecord } from '../utils/as-record.ts';
 import { serviceResource } from './otel-resource.ts';
 
 export interface OtelLogTransportOptions {
@@ -21,14 +22,17 @@ interface PinoConfig {
   levels: { labels: Record<number, string> };
 }
 
+/** A line as pino writes it: `time` in epoch milliseconds, a numeric `level`, and the message a string under `messageKey`. */
+type PinoLine = Record<string, unknown> & { time: number; level: number };
+
 /** The OTel SeverityNumber of each pino level: the lowest number of its range, which the log data model advises. */
 const severityNumbers: Record<number, number> = { 10: 1, 20: 5, 30: 9, 40: 13, 50: 17, 60: 21 };
 
 /** A line's `err` or `error` as `exception.*` attributes, typed the way a span's `recordException` types it. */
 export function exceptionAttributes(line: Record<string, unknown>): Attributes {
   const error = line.err ?? line.error;
-  if (!error || typeof error !== 'object') return {};
-  const { code, name, type, message, stack } = error as Record<string, unknown>;
+  if (!isRecord(error)) return {};
+  const { code, name, type, message, stack } = error;
   const exceptionType =
     code !== undefined && code !== null && code !== '' ? String(code) : typeof name === 'string' ? name : typeof type === 'string' ? type : undefined;
   return {
@@ -62,13 +66,13 @@ function withExportedIdNames(fields: Attributes): Attributes {
 
 /** The OTel log record of a pino line, in the trace whose ids `createLogger`'s mixin stamped on the line. */
 export function toLogRecord(line: Record<string, unknown>, { messageKey, levels }: PinoConfig) {
-  const { time, level, hostname, pid, [messageKey]: body, trace_id, span_id, trace_flags, ...fields } = line;
+  const { time, level, hostname, pid, [messageKey]: body, trace_id, span_id, trace_flags, ...fields } = line as PinoLine;
   const linked = typeof trace_id === 'string' && typeof span_id === 'string' && typeof trace_flags === 'number';
   return {
-    timestamp: time as number,
+    timestamp: time,
     body: body as string,
-    severityNumber: severityNumbers[level as number] ?? 0,
-    severityText: levels.labels[level as number],
+    severityNumber: severityNumbers[level] ?? 0,
+    severityText: levels.labels[level],
     attributes: { ...withExportedIdNames(fields as Attributes), ...exceptionAttributes(line) },
     context: linked
       ? trace.setSpanContext(context.active(), { traceId: trace_id, spanId: span_id, traceFlags: trace_flags, isRemote: true })

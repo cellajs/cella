@@ -8,7 +8,7 @@ import { collapseMotion } from '~/modules/common/motion-presets';
 import { Button } from '~/modules/ui/button';
 
 interface ExpandableListProps<T extends { id: string }> {
-  items: T[];
+  items: readonly T[];
   renderItem: (item: T) => ReactNode;
   initialDisplayCount: number;
   alwaysShowAll?: boolean;

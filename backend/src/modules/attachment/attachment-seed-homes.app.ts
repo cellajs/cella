@@ -17,4 +17,4 @@ export interface AttachmentSeedHome {
  * list reads place rows by the hierarchy alone, in `#/permissions/product-home`.
  */
 export const seedAttachmentHomes = async (_db: DB, organizations: { id: string; tenantId: string }[]): Promise<AttachmentSeedHome[]> =>
-  organizations.map((org) => ({ organizationId: org.id, tenantId: org.tenantId, placement: {} as ResolvedHome<'attachment'> }));
+  organizations.map((org) => ({ organizationId: org.id, tenantId: org.tenantId, placement: {} }));

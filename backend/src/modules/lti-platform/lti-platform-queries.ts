@@ -1,14 +1,14 @@
 // review:unreviewed
 
 import { and, asc, eq, getColumns, gt, inArray, isNotNull, sql } from 'drizzle-orm';
-import { type Access, type AccessScope, type ChannelEntityType, hierarchy } from 'shared';
+import { type Access, hierarchy } from 'shared';
 import type { ActorBinding, DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
-import { type LtiReleasableField, ltiInstallationsTable } from '#/modules/lti-platform/lti-installations-db';
-import type { LtiToolConfig } from '#/modules/lti-platform/lti-platform-schema';
-import { ltiResourceLinksTable } from '#/modules/lti-platform/lti-resource-links-db';
+import { ltiInstallationsTable } from '#/modules/lti-platform/lti-installations-db';
+import type { LtiToolConfig, UpdateLtiInstallationInput } from '#/modules/lti-platform/lti-platform-schema';
+import { type InsertLtiResourceLinkModel, type LtiResourceLinkModel, ltiResourceLinksTable } from '#/modules/lti-platform/lti-resource-links-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
@@ -41,10 +41,13 @@ const installationJoin = (ctx: DbContext) =>
     .innerJoin(oauthClientsTable, eq(oauthClientsTable.id, serviceAccountsTable.oauthClientId));
 
 /** An installation's service account, LTI side row and registration. */
-export type LtiInstallationRecord = Awaited<ReturnType<typeof findLtiInstallations>>[number];
+export type LtiInstallationRecord = Awaited<ReturnType<typeof installationJoin>>[number];
 
 /** The tenant's LTI installations, in `order` of creation. */
-export async function findLtiInstallations(ctx: DbContext, { tenantId, order }: { tenantId: string; order: OrderDirection }) {
+export async function findLtiInstallations(
+  ctx: DbContext,
+  { tenantId, order }: { tenantId: string; order: OrderDirection },
+): Promise<LtiInstallationRecord[]> {
   const orderBy = getOrderColumns({
     sort: 'createdAt',
     order,
@@ -60,7 +63,7 @@ export async function findLtiInstallations(ctx: DbContext, { tenantId, order }: 
  * An LTI registration's installation in the registration's own tenant; undefined for any other client.
  * `service_accounts_oauth_client_idx` holds one installation per client and tenant.
  */
-export async function findLtiInstallationByClient(ctx: DbContext, { clientId }: { clientId: string }) {
+export async function findLtiInstallationByClient(ctx: DbContext, { clientId }: { clientId: string }): Promise<LtiInstallationRecord | undefined> {
   const rows = await installationJoin(ctx).where(
     and(eq(oauthClientsTable.id, clientId), eq(serviceAccountsTable.tenantId, oauthClientsTable.tenantId), isNotNull(ltiToolConfig)),
   );
@@ -68,7 +71,10 @@ export async function findLtiInstallationByClient(ctx: DbContext, { clientId }: 
 }
 
 /** One installation of the tenant with its registration; undefined when the tenant has no such installation. */
-export async function findLtiInstallation(ctx: DbContext, { id, tenantId }: { id: string; tenantId: string }) {
+export async function findLtiInstallation(
+  ctx: DbContext,
+  { id, tenantId }: { id: string; tenantId: string },
+): Promise<LtiInstallationRecord | undefined> {
   const rows = await installationJoin(ctx).where(
     and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.tenantId, tenantId), isNotNull(ltiToolConfig)),
   );
@@ -76,7 +82,10 @@ export async function findLtiInstallation(ctx: DbContext, { id, tenantId }: { id
 }
 
 /** Locks the installation's service account row: its approval, update and delete run one after the other. */
-export async function lockLtiInstallation(ctx: DbContext, { id, tenantId }: { id: string; tenantId: string }) {
+export async function lockLtiInstallation(
+  ctx: DbContext,
+  { id, tenantId }: { id: string; tenantId: string },
+): Promise<LtiInstallationRecord | undefined> {
   const rows = await installationJoin(ctx)
     .where(and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.tenantId, tenantId), isNotNull(ltiToolConfig)))
     .for('update', { of: serviceAccountsTable });
@@ -122,13 +131,6 @@ export async function approveLtiInstallation(ctx: DbContext, { id, tenantId, by 
   await updateServiceAccount(ctx, { id, tenantId, values: { status: 'active' }, by, at: stamps.updatedAt });
   await ctx.var.db.update(ltiInstallationsTable).set(decision).where(eq(ltiInstallationsTable.serviceAccountId, id));
   return { stamps, decision };
-}
-
-/** The grants of an approved installation an update replaces; one left out stays as stored. */
-export interface UpdateLtiInstallationInput {
-  releasedFields?: LtiReleasableField[];
-  grantedScopes?: AccessScope[];
-  channelTypes?: ChannelEntityType[];
 }
 
 /**
@@ -251,14 +253,14 @@ export async function findLtiMembers(ctx: DbContext, { organizationId, channelTy
     .limit(limit);
 }
 
-export async function insertLtiResourceLink(ctx: DbContext, { values }: { values: typeof ltiResourceLinksTable.$inferInsert }) {
+export async function insertLtiResourceLink(ctx: DbContext, { values }: { values: InsertLtiResourceLinkModel }) {
   const [inserted] = await ctx.var.db.insert(ltiResourceLinksTable).values(values).returning();
   return inserted;
 }
 
 export async function updateLtiResourceLink(
   ctx: DbContext,
-  { id, values, by }: { id: string; values: Partial<Pick<typeof ltiResourceLinksTable.$inferInsert, 'enabled' | 'audience'>>; by: ActorId },
+  { id, values, by }: { id: string; values: Partial<Pick<InsertLtiResourceLinkModel, 'enabled' | 'audience'>>; by: ActorId },
 ) {
   const rows = await ctx.var.db
     .update(ltiResourceLinksTable)
@@ -272,11 +274,17 @@ export async function deleteLtiResourceLink(ctx: DbContext, { id }: { id: string
   await ctx.var.db.delete(ltiResourceLinksTable).where(eq(ltiResourceLinksTable.id, id));
 }
 
+/** A resource link with its installation and registration. */
+export type LaunchTarget = LtiInstallationRecord & { resourceLink: LtiResourceLinkModel };
+
 /**
  * A resource link, of the organization when `organizationId` is given, with its installation and registration;
  * undefined when the link or its installation is gone.
  */
-export async function findLtiLaunchTarget(ctx: DbContext, { resourceLinkId, organizationId }: { resourceLinkId: string; organizationId?: string }) {
+export async function findLtiLaunchTarget(
+  ctx: DbContext,
+  { resourceLinkId, organizationId }: { resourceLinkId: string; organizationId?: string },
+): Promise<LaunchTarget | undefined> {
   const rows = await ctx.var.db
     .select({ resourceLink: ltiResourceLinksTable, ...installationSelect })
     .from(ltiResourceLinksTable)

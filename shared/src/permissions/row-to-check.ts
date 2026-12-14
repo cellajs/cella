@@ -37,11 +37,12 @@ export const rowToCheckFrom = (
   return row;
 };
 
+/** An entity row as `rowToCheck` reads it: its id, creator and ancestor id columns, and fields for row-derived rules. */
+export type CheckableRow = { id: string; createdBy?: string | null } & Partial<ChannelIdColumns> & Record<string, unknown>;
+
 /** Exposes the full row to row-derived rules. */
-export const rowToCheck = (
-  entityType: ChannelEntityType | ProductEntityType,
-  entity: { id: string; createdBy?: string | null } & Partial<ChannelIdColumns> & Record<string, unknown>,
-): RowToCheck => rowToCheckFrom(entityType, entity, { id: entity.id, createdBy: entity.createdBy, fields: entity });
+export const rowToCheck = (entityType: ChannelEntityType | ProductEntityType, entity: CheckableRow): RowToCheck =>
+  rowToCheckFrom(entityType, entity, { id: entity.id, createdBy: entity.createdBy, fields: entity });
 
 /**
  * A person as seen through a membership row of `channelType`; the `read` cell on `user` decides.

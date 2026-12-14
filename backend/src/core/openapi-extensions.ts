@@ -1,14 +1,16 @@
 // review:unreviewed
 
 import type { MiddlewareHandler } from 'hono';
-import type { AccessScope, AccessScopedEntityType, ConfigSwitch, EntityActionType } from 'shared';
+import type { GenOperationTool } from 'sdk/docs-types';
+import type { AccessScope, ConfigSwitch, EntityActionType } from 'shared';
+import { objectKeys } from 'shared/utils/object-keys';
 import type { Env, GuardContext } from '#/core/context';
 import type { RateLimitPolicy } from '#/middlewares/rate-limiter/types';
 import type { ErrorCode } from '#/schemas/error-response-schemas';
 
 type MiddlewareArray = readonly XMiddlewareHandler[];
 
-type ExtensionMetadata = {
+interface ExtensionMetadata {
   /** The route prop name, e.g. `xGuard`. */
   id: string;
   description: string;
@@ -16,7 +18,7 @@ type ExtensionMetadata = {
   required: boolean;
   /** `middleware` joins the handler chain; `metadata` passes through to the spec. */
   kind: 'middleware' | 'metadata';
-};
+}
 
 /** The extensions the OpenAPI spec exposes, in the order they apply to a request. */
 const extensionMap = {
@@ -55,7 +57,7 @@ export type SecurityRequirement = Record<string, string[]>;
  * A list of them holds handlers whose envs differ, which `any` admits.
  */
 // biome-ignore lint/suspicious/noExplicitAny: a Hono `Context` of one env fits no other
-export type XMiddlewareHandler<E extends Env = any, P extends readonly GuardContext[] = readonly GuardContext[]> = MiddlewareHandler<E> & {
+export interface XMiddlewareHandler<E extends Env = any, P extends readonly GuardContext[] = readonly GuardContext[]> extends MiddlewareHandler<E> {
   /** Unset on a middleware `createXRoute` derives from a route's declaration: no list names it. */
   __extensionType?: ExtensionType;
   __description?: string;
@@ -64,32 +66,34 @@ export type XMiddlewareHandler<E extends Env = any, P extends readonly GuardCont
   __provides?: P;
   __requires?: readonly GuardContext[];
   __limiters?: XMiddlewareHandler[];
-};
+}
 
 type MiddlewareExtensionType = { [K in ExtensionType]: (typeof extensionMap)[K]['kind'] extends 'middleware' ? K : never }[ExtensionType];
 
 type SpecificationExtensions = Record<MiddlewareExtensionType, string[]>;
 
 /** What one extension value documents; `policy` is a limiter's budget. */
-export type ExtensionValueMetadata = { name?: string; description: string; policy?: RateLimitPolicy };
+export interface ExtensionValueMetadata {
+  name?: string;
+  description: string;
+  policy?: RateLimitPolicy;
+}
 
-type ExtensionEntry = { key: string; id: string; description: string; values?: Record<string, ExtensionValueMetadata> };
+interface ExtensionEntry {
+  key: string;
+  id: string;
+  description: string;
+  values?: Record<string, ExtensionValueMetadata>;
+}
 
 /** A route opts in as an MCP tool by carrying this; the input schema derives from the route's `request`. */
-export type XMcpTool = {
-  /** What the tool does, written for a model */
-  description: string;
-  /** A hint in `_meta`; the standard annotations follow from the method. */
-  approvalRequired: boolean;
-  /** The entity the route acts on: with the method it names the scope a token needs (`<entity>:read` | `:write`). */
-  entity: AccessScopedEntityType;
-};
+export type XMcpTool = GenOperationTool;
 
 /** The action of an MCP tool, which with the tool's entity names the scope a token needs. */
 export const toolAction = (method: string): EntityActionType => (method.toUpperCase() === 'GET' ? 'read' : 'update');
 
 /** Route props, one per `extensionMap` entry plus `xScope`; `createXRoute` takes each out of the route config. */
-export type XRouteProps = {
+export interface XRouteProps {
   /**
    * The scope an API key or access token needs, or any one of a list; `scopeGuard` refuses a key or token without one.
    * A route a key or token reaches fails at load without `xScope`, except an MCP tool route, scoped by `xMcpTool`.
@@ -107,7 +111,7 @@ export type XRouteProps = {
   xRateLimiter?: MiddlewareArray;
   /** Offers the route to MCP clients as a tool; its guards must accept an access token. */
   xMcpTool?: XMcpTool;
-};
+}
 
 export type ExtensionPropId = keyof XRouteProps;
 
@@ -127,9 +131,7 @@ export const createMetadataExtensions = (config: XRouteProps): Record<string, un
 
 /** A route's middleware lists by spec key; a list that is not `required` is left out while it is empty. */
 export function createSpecificationExtensions(getValue: (key: MiddlewareExtensionType) => string[]): Partial<SpecificationExtensions> {
-  const keys = (Object.keys(extensionMap) as ExtensionType[]).filter(
-    (key): key is MiddlewareExtensionType => extensionMap[key].kind === 'middleware',
-  );
+  const keys = objectKeys(extensionMap).filter((key): key is MiddlewareExtensionType => extensionMap[key].kind === 'middleware');
   const lists = keys.map((key) => [key, getValue(key)] as const).filter(([key, names]) => extensionMap[key].required || names.length > 0);
   return Object.fromEntries(lists);
 }

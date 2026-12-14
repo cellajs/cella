@@ -8,7 +8,7 @@ import type { linkCardConfig } from 'shared/documents/blocknote-schema-configs';
 import { isLinkCardUrl } from 'shared/documents/validate-block-media-urls';
 import { linkCardsExtension } from '~/modules/common/blocknote/custom-elements/link-card/link-card-block';
 import { resolveLinkCardOptions } from '~/modules/common/blocknote/custom-elements/link-card/query';
-import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
+import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 import { queryClient } from '~/query/query-client';
 
 const pluginKey = new PluginKey('link-card-paste');
@@ -28,7 +28,7 @@ const pastedLink = (data: DataTransfer | null): string | undefined => {
   return text;
 };
 
-const setResolving = (editor: AnyBlockNoteEditor, blockId: string, on: boolean) => {
+const setResolving = (editor: CustomBlockNoteEditor, blockId: string, on: boolean) => {
   editor.getExtension(linkCardsExtension)?.store.setState(({ resolving }) => {
     const next = new Set(resolving);
     if (on) next.add(blockId);
@@ -54,7 +54,7 @@ const cardProps = (card: ResolveLinkCardResponse): Omit<LinkCardProps, 'url'> =>
 });
 
 /** Writes outside the undo history: one undo still turns the card into its link. */
-const writeCard = (editor: AnyBlockNoteEditor, blockId: string, props: Partial<LinkCardProps>) => {
+const writeCard = (editor: CustomBlockNoteEditor, blockId: string, props: Partial<LinkCardProps>) => {
   if (!editor.getBlock(blockId)) return;
   editor.transact((tr) => {
     tr.setMeta('addToHistory', false);
@@ -62,7 +62,7 @@ const writeCard = (editor: AnyBlockNoteEditor, blockId: string, props: Partial<L
   });
 };
 
-const resolveInto = async (editor: AnyBlockNoteEditor, blockId: string, url: string, scope: { tenantId: string; organizationId: string }) => {
+const resolveInto = async (editor: CustomBlockNoteEditor, blockId: string, url: string, scope: { tenantId: string; organizationId: string }) => {
   setResolving(editor, blockId, true);
   try {
     const card = await queryClient.getMutationCache().build(queryClient, resolveLinkCardOptions).execute({ path: scope, body: { url } });

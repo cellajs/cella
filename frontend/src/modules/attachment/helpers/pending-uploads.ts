@@ -14,9 +14,12 @@ export interface PendingUpload {
 
 /** The attachment's file is only on its uploader's device: nothing to retry until it uploads. */
 export class PendingUploadError extends Error {
-  constructor(readonly attachmentId: string) {
+  readonly attachmentId: string;
+
+  constructor(attachmentId: string) {
     super(`Attachment ${attachmentId} is not uploaded yet`);
     this.name = 'PendingUploadError';
+    this.attachmentId = attachmentId;
   }
 }
 

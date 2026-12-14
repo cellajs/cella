@@ -33,12 +33,14 @@ export type BackendQueueHandler = (jobs: Job<Record<string, unknown>>[]) => Prom
  * A module's queue, worked by the jobs service when it has a `handler`, else by another service.
  * A dead-letter queue named here must be declared as a queue too.
  */
-export interface BackendQueue extends Omit<Queue, 'name' | 'notify'> {
-  name: string;
-  handler?: BackendQueueHandler;
-  /** pg-boss work options for `handler`; `notify` wake-ups are on. */
-  work?: Omit<WorkOptions, 'includeMetadata' | 'transactional' | 'perJobResults'>;
-}
+export type BackendQueue = Omit<Queue, 'name' | 'notify'> & { name: string } & (
+    | {
+        handler: BackendQueueHandler;
+        /** pg-boss work options for `handler`; `notify` wake-ups are on. */
+        work?: Omit<WorkOptions, 'includeMetadata' | 'transactional' | 'perJobResults'>;
+      }
+    | { handler?: never; work?: never }
+  );
 
 type DaemonStop = () => unknown;
 
@@ -53,7 +55,7 @@ export interface BackendDaemon {
 }
 
 /** A handler app a module mounts. */
-export type BackendRouteApp = Hono<Env>;
+type BackendRouteApp = Hono<Env>;
 
 /** A handler app and its mount path; of two routes that match one request, the first registered answers. */
 export interface BackendRoute {
@@ -80,8 +82,8 @@ export interface CrossSiteRequest {
 export interface BackendService {
   name: AppBackendServiceName;
   /** Starts the enabled service on its port, `appConfig.services[name].port`; the process owns telemetry and shutdown. */
-  start(): Promise<void>;
-  stop(): unknown;
+  start: () => Promise<void>;
+  stop: () => unknown;
 }
 
 /** A product's hooks, which the Yjs and notification modules look up by `entityType`; one module declares each product. */

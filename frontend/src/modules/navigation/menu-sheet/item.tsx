@@ -53,7 +53,10 @@ export function MenuSheetItem({ item, isSubitem, unseenCount: givenCount }: Menu
     <Link
       disabled={!canAccess}
       onClick={() => {
-        if (!canAccess) return toaster.warning(t('c:show_hidden.offline.text'));
+        if (!canAccess) {
+          toaster.warning(t('c:show_hidden.offline.text'));
+          return;
+        }
         // A press on the open page's own row changes no path, which the route listener that closes sheets never sees
         if (!navigationStore.getState().keepNavOpen) closeNavSheet();
       }}

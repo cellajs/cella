@@ -15,7 +15,7 @@ import { insertSeenBy } from '#/modules/seen/seen-queries';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { adminDb, createTestOrganization } from '../helpers';
 import { cleanupEntityHierarchy, insertAttachmentIn, seedAttachmentHome } from '../hierarchy-helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
@@ -41,13 +41,13 @@ describe.skipIf(!isSeenTracked('attachment'))('markSeen and rows the caller cann
     const productType = 'attachment';
     // Only narrows the type: the suite is skipped where attachments are not tracked.
     if (!isSeenTracked(productType)) return 0;
-    const { data, response } = await call(markSeen, {
+    const marked = await call(markSeen, {
       path: { tenantId: organization.tenantId, organizationId: organization.id },
       body: { productIds, productType },
       headers: { ...defaultHeaders, Cookie: as.sessionCookie },
     });
-    expect(response.status).toBe(200);
-    return (data as { newCount: number }).newCount;
+    expect(marked.response.status).toBe(200);
+    return dataOf(marked).newCount;
   };
 
   const seenRows = (userId: string, productId: string) =>

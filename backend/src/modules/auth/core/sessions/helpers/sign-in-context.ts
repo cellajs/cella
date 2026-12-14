@@ -20,14 +20,14 @@ const readOrMintDeviceId = (ctx: RequestContext): string => {
 };
 
 /** Browser and network facts of a sign-in request; only hashes of the raw IP and device id are stored. */
-export type SignInContext = {
+export interface SignInContext {
   rawIp: string | null;
   regionCode: string | null;
   asn: number | null;
   device: RequestDevice;
   /** Null for an embedded session, which records no device. */
   deviceId: string | null;
-};
+}
 
 /** Reads the sign-in request and sets the device id cookie; an embedded session's frame keeps no device cookie. */
 export const collectSignInContext = async (ctx: RequestContext, { embedded = false } = {}): Promise<SignInContext> => {

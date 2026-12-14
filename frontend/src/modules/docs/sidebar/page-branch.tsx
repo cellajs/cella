@@ -17,7 +17,10 @@ import { SidebarMenuItem } from '~/modules/ui/sidebar';
 import { cn } from '~/utils/cn';
 import { isModifiedClick } from '~/utils/is-modified-click';
 
-export type PageNode = { page: DocPage; children: PageNode[] };
+export interface PageNode {
+  page: DocPage;
+  children: PageNode[];
+}
 
 interface PageBranchProps {
   node: PageNode;

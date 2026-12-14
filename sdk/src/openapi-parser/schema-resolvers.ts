@@ -75,12 +75,12 @@ function mergeAllOf(members: readonly OpenApiSchema[]): OpenApiSchema {
   };
 }
 
-type ResolveOptions = {
+interface ResolveOptions {
   /** A nested node collapses a nullable reference; a top-level node keeps both alternatives expanded. */
   nested: boolean;
   /** Set for a property or parameter that must be present. */
   required?: boolean;
-};
+}
 
 const numericConstraints = ['minimum', 'maximum', 'minLength', 'maxLength', 'minItems', 'maxItems'] as const;
 

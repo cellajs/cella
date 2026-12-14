@@ -19,10 +19,14 @@ import type { NavItem, NavItemId } from '~/modules/navigation/types';
 
 const { navBar } = appConfig.navigation;
 
-type FloatingNavConfig = { left: NavItemId[]; right: NavItemId[]; ownerPathname?: string };
+interface FloatingNavConfig {
+  left: NavItemId[];
+  right: NavItemId[];
+  ownerPathname?: string;
+}
 
 /** `ownerPathname` resets the floating nav when the page changes. */
-const serializeFloatingNavConfig = (matches: { pathname: string; staticData: StaticDataRouteOption }[]) => {
+const floatingNavConfigOf = (matches: { pathname: string; staticData: StaticDataRouteOption }[]): FloatingNavConfig => {
   const left = new Set<NavItemId>();
   const right = new Set<NavItemId>();
   for (const { staticData } of matches) {
@@ -30,7 +34,7 @@ const serializeFloatingNavConfig = (matches: { pathname: string; staticData: Sta
     if (staticData.floatingNavButtons?.right) right.add(staticData.floatingNavButtons.right);
   }
   const ownerPathname = matches.findLast((match) => match.staticData.floatingNavButtons)?.pathname;
-  return JSON.stringify({ left: [...left], right: [...right], ownerPathname } satisfies FloatingNavConfig);
+  return { left: [...left], right: [...right], ownerPathname };
 };
 
 // In `barItemIds` order; the template's default leaves out home because the menu header links home
@@ -93,16 +97,16 @@ export function AppNav() {
     openNavItemSheet('menu', { current: null });
   }, [isMenuAlwaysOpen, navSheetOpen]);
 
-  // A string select: selecting `matches`, new objects on every router write, would re-render on each URL change.
-  const floatingNavConfigJson = useRouterState({ select: (state) => serializeFloatingNavConfig(state.matches) });
-  const floatingNavConfig: FloatingNavConfig = JSON.parse(floatingNavConfigJson);
+  // `matches` holds new objects on every router write: structural sharing keeps the config while its content holds.
+  const floatingNavConfig = useRouterState({ select: (state) => floatingNavConfigOf(state.matches), structuralSharing: true });
+  const { left, right } = floatingNavConfig;
   // Without a nav bar the floating menu button is the way into the navigation on every page
-  if (!navBar && !floatingNavConfig.left.includes('menu')) floatingNavConfig.left.unshift('menu');
+  const floatingIds: Omit<FloatingNavConfig, 'ownerPathname'> = { left: !navBar && !left.includes('menu') ? ['menu', ...left] : left, right };
   const floatingItems: FloatingNavItem[] = [];
 
   if (isMobile) {
     for (const direction of ['left', 'right'] as const) {
-      for (const id of floatingNavConfig[direction]) {
+      for (const id of floatingIds[direction]) {
         const navItem: NavItem | undefined = navItems.find((item) => item.id === id);
         if (!navItem) continue;
         const mark = navItem.mark && <navItem.mark className="right-0 bottom-0" />;

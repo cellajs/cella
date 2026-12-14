@@ -67,7 +67,7 @@ export function SignOutPage() {
     if (!canSignOut || signOutTriggeredRef.current) return;
 
     signOutTriggeredRef.current = true;
-    signOut();
+    void signOut();
   }, [canSignOut]);
 
   const backToApp = () => {

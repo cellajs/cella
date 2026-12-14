@@ -1,7 +1,6 @@
 // review:unreviewed
 
 import { useTranslation } from 'react-i18next';
-import type { TKey } from '~/lib/i18n-locales';
 import { CountryFlag } from '~/modules/common/country-flag';
 import { ExternalArrow } from '~/modules/common/external-arrow';
 import { cards } from '~/modules/marketing/marketing-config';
@@ -24,9 +23,9 @@ export function InfoCards() {
   return (
     <ScrollArea className="w-full" horizontalScroll>
       <div className="flex w-max gap-4 px-2 py-8">
-        {cards.map(({ url, id, name, invert, country }) => {
-          const text = `about:cards.${id}.text` as TKey;
-          const purpose = `about:cards.${id}.purpose` as TKey;
+        {cards.map(({ url, id, name, invert, country }: InfoCard & (typeof cards)[number]) => {
+          const text = `about:cards.${id}.text` as const;
+          const purpose = `about:cards.${id}.purpose` as const;
 
           return (
             <a

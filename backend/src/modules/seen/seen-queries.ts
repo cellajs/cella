@@ -13,7 +13,11 @@ import { isoDateAgo } from '#/utils/iso-date';
 import { TimeSpan } from '#/utils/time-span';
 
 /** The columns the seen queries read off a product table resolved at runtime. */
-export type SeenProductTable = AnyPgTable & { id: PgColumn; organizationId: PgColumn; createdAt: PgColumn };
+export interface SeenProductTable extends AnyPgTable {
+  id: PgColumn;
+  organizationId: PgColumn;
+  createdAt: PgColumn;
+}
 
 /** Where the seen window starts now: a row older than `seenWindowMs`, the client's window too, is never unseen. */
 export const seenWindowStart = () => isoDateAgo(new TimeSpan(seenWindowMs, 'ms'));
@@ -43,7 +47,7 @@ export const findUnseenCountsByUser = async (ctx: DbContext, { userId, channels,
     const scopeWhere = readableWhereByType[productType];
     if (!scopeWhere) continue;
     const entityTable = getEntityTable(productType);
-    const orgTable = entityTable as SeenProductTable;
+    const orgTable: SeenProductTable = entityTable;
 
     const channelIdColumn = homeChannelIdSql(productType, entityTable);
     const recency = seenRecencySql(orgTable);
@@ -75,7 +79,7 @@ interface FindSeenCandidatesOpts {
 
 /** The ids of the rows of `productType` the filters admit. */
 export const findSeenCandidates = async (ctx: DbContext, { productType, where }: FindSeenCandidatesOpts) => {
-  const table = getEntityTable(productType) as SeenProductTable;
+  const table: SeenProductTable = getEntityTable(productType);
   // The entity table is resolved at runtime, so its id column reads as unknown; every entity id is a string.
   const rows = await ctx.var.db
     .select({ id: table.id })

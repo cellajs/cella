@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { unhandled } from '../utils/unhandled.ts';
 import type { RowToCheck } from './engine/types.ts';
 
 /**
@@ -9,7 +10,10 @@ import type { RowToCheck } from './engine/types.ts';
 export type RowConditionName = 'own' | 'shared';
 
 /** `actorId` is absent for a visitor; `shareCode` is the share code a visitor presents. */
-export type ConditionActor = { actorId?: string; shareCode?: string };
+export interface ConditionActor {
+  actorId?: string;
+  shareCode?: string;
+}
 
 /** The row fields a condition reads. */
 export type RowForCondition = { createdBy?: string | null } & Record<string, unknown>;
@@ -31,5 +35,7 @@ export const matchesRowCondition = (name: RowConditionName, row: RowForCondition
     // A signed-in actor never reads through a share; the engine's draft rule keeps a draft from a visitor.
     case 'shared':
       return !actor.actorId && !!actor.shareCode && row.shareCode === actor.shareCode && row.deletedAt === null && shareLive(row.shareEndsAt);
+    default:
+      return unhandled(name);
   }
 };

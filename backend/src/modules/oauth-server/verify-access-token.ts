@@ -7,7 +7,6 @@ import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { type AuthMethod, authMethodsEnum } from '#/modules/auth/core';
 import { getPublicJwkSet } from '#/modules/oauth-server/keystore';
-import type { IssuedTokenClaims } from '#/modules/oauth-server/provider';
 import { resourceUri } from '#/modules/oauth-server/resources';
 
 interface VerifiedToken {
@@ -26,6 +25,22 @@ export type VerifiedAccessToken =
 
 /** A method the enum does not know (an app renamed one) reads as null, which a tenant sign-in policy refuses. */
 const authMethodClaimSchema = z.enum(authMethodsEnum).nullable().catch(null);
+
+/** The claims a token of this issuer may carry, one release older included; which ones it needs depends on `actor_kind`. */
+const accessTokenClaimsSchema = z.object({
+  sub: z.string().optional(),
+  tenant_id: z.string().optional(),
+  client_id: z.string().optional(),
+  scope: z.string().optional(),
+  actor_kind: z.string().optional(),
+  gid: z.string().optional(),
+  key_id: z.string().optional(),
+  installation_id: z.string().optional(),
+  auth_method: z.string().nullable().optional(),
+  /** `auth_method` in a token minted one release older: drop it once those tokens expired. */
+  auth_strategy: z.string().nullable().optional(),
+  connection_id: z.string().nullable().optional(),
+});
 
 /** A bearer value that is a JWT (three segments); this app's opaque keys carry no dots. */
 export function bearerJwtFrom(ctx: RequestContext): string | null {
@@ -46,18 +61,7 @@ export async function verifyAccessToken(jwt: string, route: { tenantId: string; 
   try {
     // `typ` tells an access token from any other JWT this issuer could sign for the same audience (RFC 9068 §4).
     const { payload } = await jwtVerify(jwt, await getPublicJwkSet(), { issuer: appConfig.oauthUrl, audience: audiences, typ: 'at+jwt' });
-    const claims = payload as typeof payload &
-      Partial<{
-        actor_kind: IssuedTokenClaims['actor_kind'] | 'service';
-        tenant_id: string;
-        gid: string;
-        key_id: string;
-        installation_id: string;
-        auth_method: string | null;
-        /** `auth_method` in a token minted one release older: drop it once those tokens expired. */
-        auth_strategy: string | null;
-        connection_id: string | null;
-      }> & { scope?: string; client_id?: string };
+    const claims = accessTokenClaimsSchema.parse(payload);
     if (claims.sub && claims.tenant_id && claims.client_id) {
       const scopes = accessScopes.parse(claims.scope);
       const token = { actorId: claims.sub, tenantId: claims.tenant_id, scopes, clientId: claims.client_id };

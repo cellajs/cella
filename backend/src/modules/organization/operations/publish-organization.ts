@@ -6,7 +6,7 @@ import { tenantWrite } from '#/db/tenant-transaction';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { emailHeldInvitations } from '#/modules/memberships/operations/email-invitations';
-import { toOrganizationResponse } from '#/modules/organization/operations/to-organization-response';
+import { type OrganizationResponse, toOrganizationResponse } from '#/modules/organization/operations/to-organization-response';
 import { publishOrganization } from '#/modules/organization/organization-queries';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';
@@ -15,7 +15,10 @@ import { log } from '#/utils/logger';
  * Publishes a draft organization and emails the invitations it held; a repeat call emails only those still held.
  * @throws The refusals of `getValidChannel` for `update`.
  */
-export async function publishOrganizationOp(ctx: UserContext & ActorContext, id: string) {
+export async function publishOrganizationOp(
+  ctx: UserContext & ActorContext,
+  id: string,
+): Promise<{ organization: OrganizationResponse; invitationCount: number }> {
   // The publish and its `organization.updated` handlers commit together.
   const { organization, membership, published } = await tenantWrite(
     ctx,

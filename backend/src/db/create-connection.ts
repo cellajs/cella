@@ -14,13 +14,16 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import type { Pool } from 'pg';
 import { appConfig } from 'shared';
 import { verifiedPostgresConnection } from 'shared/service/postgres-tls';
+import { isPool } from 'shared/telemetry/pool-metrics';
 import { dbSpanNames, transactionAttributes } from 'shared/telemetry/tracing';
 import { DriverClient, type DriverClientConfig } from '#/db/driver-client';
 
 // CDC and the Yjs relay import this: it imports no `#/env` and opens no pool at module load.
 
 /** A drizzle client on a node-postgres pool. */
-export type DB = NodePgDatabase & { $client: NodePgClient };
+export interface DB extends NodePgDatabase {
+  $client: NodePgClient;
+}
 
 type TxOf<D extends { transaction: (...args: never[]) => unknown }> = Parameters<Parameters<D['transaction']>[0]>[0];
 
@@ -37,7 +40,7 @@ export interface SessionTimeouts {
   idleInTransactionMs?: number;
 }
 
-interface CreatePgConnectionOptions {
+interface CreatePgConnectionOpts {
   max: number;
   /** PEM CA for verified TLS; omit for plain connections (dev/test). */
   sslCa?: string;
@@ -70,7 +73,7 @@ const queryLoggers = new WeakMap<DB, Logger>();
  */
 export const createPgConnection = (
   url: string,
-  { max, sslCa, debug = false, sessionTimeouts, clientDeadlineMs, name = 'database' }: CreatePgConnectionOptions,
+  { max, sslCa, debug = false, sessionTimeouts, clientDeadlineMs, name = 'database' }: CreatePgConnectionOpts,
 ): DB => {
   const logger = debug && appConfig.mode === 'development' ? new DefaultLogger() : undefined;
   const db = pgDrizzle({
@@ -98,9 +101,6 @@ export const createPgConnection = (
   db.$client.on('error', (error: Error) => console.warn(`Pool ${name} dropped an idle connection: ${error.message}`));
   return db;
 };
-
-/** Whether `client` is a pg Pool, the only client with a `totalCount`; the NODB stub's `$client` is undefined. */
-export const isPool = (client: unknown): client is Pool => typeof client === 'object' && client !== null && 'totalCount' in client;
 
 const transactionTracer = trace.getTracer('app-db');
 

@@ -35,7 +35,7 @@ export interface AttachmentHome {
   /** Ancestor columns below the organization: a seeded channel's id, or null for an optional ancestor. */
   columns: Record<string, string | null>;
   /** Removes the seeded channels with their activities and counters, once the attachments in them are gone. */
-  remove(): Promise<void>;
+  remove: () => Promise<void>;
 }
 
 /**
@@ -85,11 +85,11 @@ export async function seedAttachmentHome(organization: { id: string; tenantId: s
 
 export interface CdcPipelineHarness {
   /** Ends the subscription loop like CDC's shutdown does, and leaves the slot where it is. */
-  stopReading(): Promise<void>;
+  stopReading: () => Promise<void>;
   /** Starts the loop again on the same slot, like CDC at startup, and waits until the loop reads. */
-  readAgain(): Promise<void>;
+  readAgain: () => Promise<void>;
   /** Stops CDC for good: the loop, the socket to the API, and the slot. */
-  stop(): Promise<void>;
+  stop: () => Promise<void>;
 }
 
 /**

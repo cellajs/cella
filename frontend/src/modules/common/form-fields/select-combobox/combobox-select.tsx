@@ -33,7 +33,10 @@ export interface ComboboxOption {
   keywords?: string;
 }
 
-type OptionGroup<TOption> = { label: string; items: TOption[] };
+interface OptionGroup<TOption> {
+  label: string;
+  items: TOption[];
+}
 
 export interface ComboboxSelectProps<TOption extends ComboboxOption = ComboboxOption> {
   options: readonly TOption[];

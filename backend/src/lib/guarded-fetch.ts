@@ -29,7 +29,7 @@ export interface ResolvedAddress {
 export type HostResolver = (hostname: string) => Promise<ResolvedAddress[]>;
 
 /** One request to a vetted address, handed to the transport once the host passed the checks. */
-export interface GuardedRequest {
+interface GuardedRequest {
   url: URL;
   /** The addresses to connect to, every one vetted, tried in turn until one connects: the host is never resolved again. */
   targets: ResolvedAddress[];
@@ -69,15 +69,6 @@ export interface GuardedResponse {
   /** The body read as UTF-8. */
   readonly text: string;
 }
-
-/** A response's text as JSON; undefined for one that does not parse. */
-export const parseJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-};
 
 // Two apps on one machine talk over plain HTTP on localhost while developing and in tests.
 const allowsLocalHosts = () => appConfig.mode === 'development' || appConfig.mode === 'test';

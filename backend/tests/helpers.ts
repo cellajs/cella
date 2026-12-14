@@ -66,7 +66,7 @@ export const sentEmails = () =>
     recipients.map((recipient) => ({
       template,
       statics: statics as Record<string, unknown>,
-      recipient: recipient as Record<string, unknown> & { email: string },
+      recipient: recipient as typeof recipient & Record<string, unknown>,
     })),
   );
 
@@ -234,10 +234,6 @@ export const insertOrgMembership = (
     ...columns,
   });
 
-export async function parseResponse<T>(response: Response): Promise<T> {
-  return response.json() as Promise<T>;
-}
-
 /** Creates a tenant, then an organization in it; a demo tenant expires a day later. */
 export async function createTestOrganization(
   overrides?: Partial<ReturnType<typeof mockOrganization>>,
@@ -255,7 +251,7 @@ export async function createTestOrganization(
   return organization;
 }
 
-interface TestSessionOpts {
+export interface TestSessionOpts {
   kind?: SessionKind;
   authMethod?: AuthMethod;
   /** Backdates the session's creation, e.g. past the step-up window. */

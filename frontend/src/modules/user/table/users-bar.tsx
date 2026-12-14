@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { TrashIcon, UserRoundPlusIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { appConfig } from 'shared';
 import { TableBarButton } from '~/modules/common/data-table/table-bar-button';
 import { TableBarShell, useTableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import type { BaseTableBarProps } from '~/modules/common/data-table/types';
@@ -32,10 +33,11 @@ export function UsersTableBar({ selected, queryKey, searchVars, setSearch, colum
   const barFilters = useTableBarFilters({ searchVars, setSearch, clearSelection, reset: { q: '', role: undefined, accounts: [] } });
 
   const roleFilters = useRoleSearchFilter({
+    roles: appConfig.systemRoles,
     value: role,
     onChange: (role) => {
       clearSelection();
-      setSearch({ role: role as UsersSearch['role'] });
+      setSearch({ role });
     },
   });
 

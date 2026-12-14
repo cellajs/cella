@@ -8,6 +8,7 @@ import { runAsServer } from '#/lib/write-context';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { bundlesTable } from '#/modules/bundle/bundle-db';
 import { findBundleStorage } from '#/modules/bundle/bundle-queries';
+import type { BundleResponse } from '#/modules/bundle/bundle-schema';
 import { failIdleVolumes, hasIdleVolumes, settleBundleVolume, type VolumeOutcome } from '#/modules/bundle/operations/settle-bundle-volume';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { log } from '#/utils/logger';
@@ -19,7 +20,7 @@ const bundleIdleMs = 60 * 60 * 1000;
  * Settles each uploading volume as its callback would, running as the server: the creator who asked is notified.
  * @throws AppError 404 for a bundle the caller may not read.
  */
-export async function refreshBundleOp(ctx: OrgContext, bundleId: string) {
+export async function refreshBundleOp(ctx: OrgContext, bundleId: string): Promise<BundleResponse> {
   const { entity, row } = await tenantRead(ctx, async (readCtx) => {
     const { entity } = await getValidProduct(readCtx, bundleId, 'bundle', 'read');
     return { entity, row: await findBundleStorage(readCtx, entity) };

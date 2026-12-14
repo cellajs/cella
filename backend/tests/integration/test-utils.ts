@@ -38,7 +38,7 @@ export async function clearDatabase() {
 import type { ActivityEventOf } from '#/lib/activity-bus';
 
 interface CdcTestHarness {
-  stop(): Promise<void>;
+  stop: () => Promise<void>;
 }
 
 export function waitForEvent<T extends TrackedEventType>(eventType: T, timeoutMs = 10000): Promise<ActivityEventOf<T>> {
@@ -65,7 +65,7 @@ export async function waitFor(holds: () => boolean | Promise<boolean>, timeoutMs
 }
 
 /** Hosts the real internal listener on an ephemeral local port for the CDC pipeline to dial. */
-async function startInternalListener(): Promise<{ url: string; close(): Promise<void> }> {
+async function startInternalListener(): Promise<{ url: string; close: () => Promise<void> }> {
   const listener = serveInternal({ port: 0, hostname: '127.0.0.1' });
   await once(listener.server, 'listening');
 

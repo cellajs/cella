@@ -14,8 +14,6 @@ vi.mock('~/modules/attachment/presign-batch', () => ({ PresignRejectedError: cla
 
 const { useResolvedAttachments } = await import('~/modules/attachment/hooks/use-resolved-attachments');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 let renders: ReturnType<typeof useResolvedAttachments>[] = [];
 
 function Probe({ items }: { items: ResolvableItem[] }) {

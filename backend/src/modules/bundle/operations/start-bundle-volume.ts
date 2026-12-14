@@ -17,7 +17,7 @@ import { withActorRef } from '#/modules/actors/actor-refs';
 import { getFetchUrlFromKey } from '#/modules/attachment/helpers/signed-url';
 import { type BundleAssembly, type BundleModel, bundlesTable, pendingVolume } from '#/modules/bundle/bundle-db';
 import { findBundleStorage, lockBundle, updateBundle } from '#/modules/bundle/bundle-queries';
-import type { BundleVolumeState, bundleStartVolumeBodySchema } from '#/modules/bundle/bundle-schema';
+import type { BundleResponse, BundleVolumeState, bundleStartVolumeBodySchema } from '#/modules/bundle/bundle-schema';
 import { bundleRequestRefused, bundleStatusRefused, bundleUnavailable, requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-refusals';
 import { bundleNotifyUrl, bundleVolumeKey } from '#/modules/bundle/helpers/bundle-storage';
 import { getValidProduct } from '#/permissions/get-valid-product';
@@ -171,7 +171,11 @@ async function releaseClaim(ctx: OrgContext, claim: Claim) {
  * @throws AppError 400 `invalid_request` for a cap the request breaks, or a volume with no file and no text.
  * @throws AppError 503 `bundle_unavailable`, with `reason: 'packer_refused'` when Transloadit refuses the Assembly.
  */
-export async function startBundleVolumeOp(ctx: OrgContext, bundleId: string, input: StartVolumeInput) {
+export async function startBundleVolumeOp(
+  ctx: OrgContext,
+  bundleId: string,
+  input: StartVolumeInput,
+): Promise<{ tusUrl: string; assemblyUrl: string; bundle: BundleResponse }> {
   const { volume, files, textCount, textBytes } = input;
   requireSafeFiles(files);
 

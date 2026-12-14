@@ -5,11 +5,11 @@ import { replacedValue, toggledValue } from '~/modules/common/search-chips/filte
 import type { SearchChip, SearchOption, SearchOptionGroup } from '~/modules/common/search-chips/types';
 
 /** One value a filter offers; the chosen values mark it selected. */
-type FilterOption<V extends string> = Omit<SearchOption, 'value' | 'isSelected'> & {
+interface FilterOption<V extends string> extends Omit<SearchOption, 'value' | 'isSelected'> {
   value: V;
   /** The chip's icon while the value is chosen; when absent, the chip has no icon. */
   chipIcon?: ReactNode;
-};
+}
 
 interface FilterSource<V extends string> {
   key: string;

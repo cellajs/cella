@@ -23,7 +23,7 @@ export const syncHistograms = ['sync.fetch_ms', 'sync.reaction_delay_ms'] as con
 type SyncMetrics = Pick<Vu<(typeof syncCounters)[number], (typeof syncHistograms)[number]>, 'counter' | 'histogram'>;
 
 /** When an announced range is read: at once, in the frontend's spread slot (without its 2 s minimum), or never. */
-export type FetchMode = 'immediate' | 'spread' | 'off';
+type FetchMode = 'immediate' | 'spread' | 'off';
 
 type Row = Record<string, unknown> & { id: string; seq?: number | null; deletedAt?: string | null };
 
@@ -37,10 +37,10 @@ export interface SyncClientOptions {
   /** The organization the client tracks; the bench organization when unset. */
   organizationId?: string;
   organizationPath?: string;
-  onChange?(change: StreamChange, at: number): void;
+  onChange?: (change: StreamChange, at: number) => void;
   /** A row the client read: `value` is its field, null when the row is deleted. */
-  onRead?(id: string, value: string | null, at: number): void;
-  onSignal?(signal: StreamSignal, at: number): void;
+  onRead?: (id: string, value: string | null, at: number) => void;
+  onSignal?: (signal: StreamSignal, at: number) => void;
 }
 
 /** One catchup's answer for the client's view. */

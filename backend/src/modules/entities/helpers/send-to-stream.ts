@@ -19,7 +19,7 @@ import { buildMoveOut, buildStreamChange } from '#/modules/entities/stream/build
 import { sendToSubscribers } from '#/modules/entities/stream/frames';
 import { organizationTopic, streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { log } from '#/utils/logger';
 
 /** A user's stream: the user's signals on its user topic, changes and reader signals on its organizations' topics. */
@@ -32,7 +32,7 @@ export interface StreamSubscriber {
   /** Ending this session closes the stream. */
   sessionId: string;
   organizationIds: Set<string>;
-  memberships: MembershipBaseModel[];
+  memberships: MembershipBase[];
 }
 
 /** The subscriber fields a read decision takes. */

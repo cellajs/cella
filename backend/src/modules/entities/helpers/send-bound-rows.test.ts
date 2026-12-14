@@ -4,7 +4,7 @@ import { type Access, appConfig, type EntityActionType, type RowToCheck } from '
 import { describe, expect, it, vi } from 'vitest';
 import { readerFrames, type SubscriberAccess } from '#/modules/entities/helpers/send-to-stream';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 
 // The template declares no product binding: the mock binds attachments to a bundle through `bundleId`.
 vi.mock('shared', async (importOriginal) => {
@@ -27,7 +27,7 @@ const nullAncestors = Object.fromEntries(
 const member: SubscriberAccess = {
   userId: 'reader',
   memberships: [
-    { id: 'mem-1', userId: 'reader', channelType: 'organization', channelId: 'org-1', organizationId: 'org-1', role: 'admin' } as MembershipBaseModel,
+    { id: 'mem-1', userId: 'reader', channelType: 'organization', channelId: 'org-1', organizationId: 'org-1', role: 'admin' } as MembershipBase,
   ],
 };
 

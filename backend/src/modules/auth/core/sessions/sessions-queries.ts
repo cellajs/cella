@@ -97,6 +97,9 @@ export const findSessionStates = async (ctx: DbContext, { ids }: { ids: string[]
     .leftJoin(connectionsTable, eq(connectionsTable.id, sessionsTable.connectionId))
     .where(inArray(sessionsTable.id, ids));
 
+/** One session as {@link findSessionStates} reads it. */
+export type SessionState = Awaited<ReturnType<typeof findSessionStates>>[number];
+
 /** The session while it is live; undefined otherwise. */
 export const findLiveSession = async (ctx: DbContext, { id }: { id: string }) => {
   const rows = await ctx.var.db

@@ -15,7 +15,7 @@ import { signLtiIdToken } from '#/modules/lti-platform/helpers/id-token';
 import { launchCustom, launchNamesRoleService, launchOrigins, launchTargetLinkUri } from '#/modules/lti-platform/helpers/launch-message';
 import { ltiLaunchRoles } from '#/modules/lti-platform/helpers/lti-roles';
 import { ltiIssuerUrl, releasedClaims } from '#/modules/lti-platform/helpers/platform-offer';
-import { findLtiLaunchTarget, findLtiRegistration } from '#/modules/lti-platform/lti-platform-queries';
+import { findLtiLaunchTarget, findLtiRegistration, type LaunchTarget } from '#/modules/lti-platform/lti-platform-queries';
 import { readAsLauncher } from '#/modules/lti-platform/operations/start-lti-launch';
 import { findServedUserById } from '#/modules/user/user-queries';
 import { log } from '#/utils/logger';
@@ -43,13 +43,16 @@ type AuthenticationRequest = z.infer<typeof authenticationRequestSchema>;
 
 /** An error the launch posts back to the registered `redirect_uri` (OpenID Connect Core, section 3.1.2.6). */
 class LaunchError extends Error {
-  constructor(
-    readonly error: string,
-    readonly description: string,
-    /** Logged, never sent: it may say more than the LTI tool may hear. */
-    readonly reason = description,
-  ) {
+  readonly error: string;
+  readonly description: string;
+  /** Logged, never sent: it may say more than the LTI tool may hear. */
+  readonly reason: string;
+
+  constructor(error: string, description: string, reason = description) {
     super(description);
+    this.error = error;
+    this.description = description;
+    this.reason = reason;
   }
 }
 
@@ -87,8 +90,6 @@ const spendLaunchRecord = async ({ loginHint, messageHint, clientId, sessionId }
   }
   return { personId: record.createdBy, target };
 };
-
-type LaunchTarget = NonNullable<Awaited<ReturnType<typeof findLtiLaunchTarget>>>;
 
 /** Checks again at launch time that the tab opens and that the person may open it. */
 const requireLaunchAllowed = async ({ personId, target }: { personId: string; target: LaunchTarget }) => {

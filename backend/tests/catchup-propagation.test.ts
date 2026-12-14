@@ -10,12 +10,11 @@ import { buildInsertableProduct } from '#/mocks';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { maxHintRows } from '#/modules/entities/operations/propagation-hints';
-import type { StreamCatchupResponse } from '#/schemas';
 import { adminRole, defaultHeaders, memberRole } from './fixtures';
 import { adminDb, createTestOrganization } from './helpers';
 import { cleanupEntityHierarchy, insertAttachmentRow, joinAttachmentHome, seedAttachmentHome } from './hierarchy-helpers';
 import { clearSecurityTestData, createOrgUser } from './security/helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 import { setTestConfig } from './test-utils';
 
 // The template declares no embedding: the mock embeds `attachment` in two host columns for the catchup to carry hints.
@@ -61,9 +60,9 @@ describe('Catchup propagation hints', async () => {
 
   const hintsOf = async (as: { sessionCookie: string }, organizationId = organization.id) => {
     const view = { organizationId, productType: 'attachment' as const, cursor };
-    const { data, response } = await call(catchUpMyStream, { body: { views: [view] }, headers: { ...defaultHeaders, Cookie: as.sessionCookie } });
-    expect(response.status).toBe(200);
-    return (data as StreamCatchupResponse).organizations[organizationId]?.propagation;
+    const caught = await call(catchUpMyStream, { body: { views: [view] }, headers: { ...defaultHeaders, Cookie: as.sessionCookie } });
+    expect(caught.response.status).toBe(200);
+    return dataOf(caught).organizations[organizationId]?.propagation;
   };
 
   beforeAll(async () => {

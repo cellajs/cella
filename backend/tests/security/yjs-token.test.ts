@@ -11,9 +11,9 @@ import { getAdminDb } from '#/db/db';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { adminRole, defaultHeaders } from '../fixtures';
 import { createOrganizationAdminUser, createSystemAdminUser, createTestSession, expectRefusal } from '../helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './helpers';
+import { clearSecurityTestData, createOrgUser, createTestTenant, type TestOrgUser, type TestTenant } from './helpers';
 import { paragraph, seedAttachment } from './yjs-helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
@@ -26,7 +26,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
   const call = await createAppClient();
   let owner: TestTenant;
   let other: TestTenant;
-  let member: Awaited<ReturnType<typeof createOrgUser>>;
+  let member: TestOrgUser;
   let ownersAttachment: Awaited<ReturnType<typeof seedAttachment>>;
   let membersAttachment: Awaited<ReturnType<typeof seedAttachment>>;
   let otherTenantAttachment: Awaited<ReturnType<typeof seedAttachment>>;
@@ -54,11 +54,11 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
 
   it("signs the caller, the entity and its row's scope, for 90 seconds (positive control)", async () => {
     const before = Date.now();
-    const { data, response } = await tokenFor(owner.sessionCookie, ownScope(), ownersAttachment.id);
-    expect(response.status).toBe(200);
+    const issued = await tokenFor(owner.sessionCookie, ownScope(), ownersAttachment.id);
+    expect(issued.response.status).toBe(200);
 
     // Verifies as the relay does: the relay holds only the public half of the backend's key.
-    const verified = verifyYjsToken((data as { token: string }).token, yjsTokenVerifyKey(testYjsTokenPublicKey));
+    const verified = verifyYjsToken(dataOf(issued).token, yjsTokenVerifyKey(testYjsTokenPublicKey));
     if (!verified.ok) throw new Error(`token did not verify: ${verified.reason}`);
     const { exp, ...claims } = verified.payload;
     expect(claims).toEqual({

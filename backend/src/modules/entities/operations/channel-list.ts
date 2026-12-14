@@ -1,14 +1,14 @@
 // review:unreviewed
 
-import { type ChannelEntityType, type EntityRole, hierarchy } from 'shared';
+import { type ChannelEntityType, type ChannelTypeBelowOrganization, type EntityRole, hierarchy } from 'shared';
 import type { ToolsConfig } from 'shared/tools-config';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { type ChannelListFilters, hiddenChannelIds, ownChannelIds } from '#/modules/entities/channel-list-queries';
+import { type ChannelListNarrowing, hiddenChannelIds, ownChannelIds } from '#/modules/entities/channel-list-queries';
 import { readChannelCounts } from '#/modules/entities/entities-queries';
-import type { countsReadableBy } from '#/modules/entities/helpers/channel-counts';
+import type { ReadableChannelCounts } from '#/modules/entities/helpers/channel-counts';
 import { getInheritedToolsConfigs } from '#/modules/entities/inherited-tools-config';
-import { type MembershipBaseModel, toMembershipBase } from '#/modules/memberships/helpers/select';
+import { type MembershipBase, toMembershipBase } from '#/modules/memberships/helpers/select';
 import { findMemberPreviewsByChannels, findOrganizationIdsWhereSeen } from '#/modules/memberships/memberships-queries';
 import { accessFrom } from '#/permissions/access';
 import type { ChannelRow } from '#/permissions/read-grants';
@@ -37,13 +37,13 @@ export const resolveChannelListFilters = async (
   ctx: UserContext,
   channelType: ChannelEntityType,
   { memberUserId, role, excludeHidden, scope, organizationId }: ChannelListInput,
-): Promise<Pick<ChannelListFilters, 'channelIds' | 'hiddenChannelIds' | 'memberUserId' | 'organizationIds'>> => {
+): Promise<ChannelListNarrowing> => {
   if (scope === 'organization') {
     // It lists one organization, and `memberUserId` and `role` describe a membership list: refused, never ignored.
     if (!organizationId || memberUserId || role) {
       throw new AppError(400, 'invalid_request', 'warn', { entityType: channelType, meta: { reason: 'organization_scope' } });
     }
-    return { hiddenChannelIds: excludeHidden ? hiddenChannelIds(ctx, channelType) : undefined };
+    return { readsAs: 'organization', hiddenChannelIds: excludeHidden ? hiddenChannelIds(ctx, channelType) : undefined };
   }
 
   if (memberUserId && memberUserId !== ctx.var.user.id) {
@@ -57,15 +57,15 @@ export const resolveChannelListFilters = async (
       : await findOrganizationIdsWhereSeen(ctx, { userId: memberUserId, access: accessFrom(ctx) });
     // The same 403 for a missing user and an unseen one: the answer never tells whether a user exists.
     if (whereCallerSeesUser?.length === 0) throw new AppError(403, 'forbidden', 'warn', { entityType: 'user' });
-    return { memberUserId, organizationIds: whereCallerSeesUser };
+    return { readsAs: 'member', memberUserId, organizationIds: whereCallerSeesUser };
   }
 
-  return { channelIds: ownChannelIds(ctx, channelType, { role, excludeHidden }) };
+  return { readsAs: 'own', channelIds: ownChannelIds(ctx, channelType, { role, excludeHidden }) };
 };
 
 interface ListedIncluded {
-  membership?: MembershipBaseModel;
-  counts?: ReturnType<typeof countsReadableBy>;
+  membership?: MembershipBase;
+  counts?: ReadableChannelCounts;
   members?: UserMinimalBase[];
 }
 
@@ -82,7 +82,7 @@ export function readChannelListIncluded(
 ): Promise<ListedIncluded[]>;
 export function readChannelListIncluded(
   ctx: UserContext,
-  channelType: Exclude<ChannelEntityType, 'organization'>,
+  channelType: ChannelTypeBelowOrganization,
   rows: ChannelRow[],
   include: string[],
 ): Promise<(ListedIncluded & { inheritedToolsConfig: ToolsConfig })[]>;

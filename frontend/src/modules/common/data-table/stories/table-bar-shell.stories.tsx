@@ -43,7 +43,7 @@ const channel = {
   organizationId: 'org-1',
 } as unknown as EnrichedChannel;
 
-type BarArgs = {
+interface BarArgs {
   q?: string;
   role?: string;
   selected?: typeof rows;
@@ -52,7 +52,7 @@ type BarArgs = {
   setSearch: (values: Record<string, unknown>) => void;
   clearSelection: () => void;
   bar: 'users' | 'tenants' | 'requests' | 'members' | 'attachments' | 'pages';
-};
+}
 
 // The view menu opens through the dropdowner, which the story mounts beside the bar
 function Bar(args: BarArgs) {

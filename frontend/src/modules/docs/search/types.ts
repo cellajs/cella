@@ -2,7 +2,7 @@
 
 export type DocsSearchResultType = 'page' | 'heading' | 'text' | 'operation' | 'schema';
 
-export type DocsSearchResult = {
+export interface DocsSearchResult {
   id: string;
   /** Group key: child rows (heading/text) directly follow their page row. */
   pageId: string;
@@ -20,12 +20,12 @@ export type DocsSearchResult = {
   method?: string;
   deprecated?: boolean;
   switchedOff?: boolean;
-};
+}
 
 export type DocsSearchScope = 'all' | 'pages' | 'api';
 
 /** Keeps the engine swappable: the docs dialog renders `DocsSearchResult` rows without knowing the engine. */
-export type DocsSearchClient = {
+export interface DocsSearchClient {
   /** Returns a flat, pre-ordered list: page row first, then its child rows. */
   search: (term: string, scope?: DocsSearchScope) => Promise<DocsSearchResult[]>;
-};
+}

@@ -2,21 +2,24 @@
 
 import type { DbContext } from '#/core/context';
 import type { MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
-import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
+import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import type { InvitationModel } from '#/modules/memberships/invitations-db';
 import { deleteLapsedInvitations } from '#/modules/memberships/invitations-queries';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
 import { accessFrom } from '#/permissions/access';
 import { mayInvite } from '#/permissions/role-assignment';
 
-type Judged = { invitation: InvitationModel; channel: MembershipChannel };
+interface Judged {
+  invitation: InvitationModel;
+  channel: MembershipChannel;
+}
 
 /** The sender an accept rechecks: the last manager who vouched for the invitation (`updatedBy`), else its inviter. */
 export const invitationSenderId = (invitation: Pick<InvitationModel, 'createdBy' | 'updatedAt' | 'updatedBy'>) =>
   invitation.updatedAt === null ? invitation.createdBy : invitation.updatedBy;
 
 /** Invitations whose sender is gone or, judged by `bindings`, may no longer send them. */
-export const findLapsedInvitations = <T extends Judged>(items: T[], bindings: MembershipBaseModel[]): T[] =>
+export const findLapsedInvitations = <T extends Judged>(items: T[], bindings: MembershipBase[]): T[] =>
   items.filter(({ invitation, channel }) => {
     const senderId = invitationSenderId(invitation);
     if (!senderId) return true;

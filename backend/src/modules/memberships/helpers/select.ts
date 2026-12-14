@@ -7,7 +7,7 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { membershipBaseSchema, type PersonalViewKey, personalViewKeys } from '#/modules/memberships/memberships-schema';
 import { pick } from '#/utils/pick';
 
-export type MembershipBaseModel = z.infer<typeof membershipBaseSchema>;
+export type MembershipBase = z.infer<typeof membershipBaseSchema>;
 
 type TableColumns = (typeof membershipsTable)['_']['columns'];
 type MembershipBaseKeys = keyof typeof membershipBaseSchema.shape;
@@ -19,10 +19,10 @@ const membershipBaseKeys = membershipBaseSchema.keyof().options;
 export const membershipBaseSelect: MembershipBaseSelect = pick(getColumns(membershipsTable), membershipBaseKeys);
 
 /** A membership row's `MembershipBase` fields, by the schema's keys: an app's extra channel id columns come along. */
-export const toMembershipBase = (membership: MembershipBaseModel): MembershipBaseModel => pick(membership, membershipBaseKeys);
+export const toMembershipBase = (membership: MembershipBase): MembershipBase => pick(membership, membershipBaseKeys);
 
 /** A membership as `viewerId` may see it; hide, mute and menu order are left out unless it is the viewer's own. */
-export const membershipShownTo = <M extends Pick<MembershipBaseModel, 'userId' | PersonalViewKey>>(
+export const membershipShownTo = <M extends Pick<MembershipBase, 'userId' | PersonalViewKey>>(
   membership: M,
   viewerId: string,
 ): M | Omit<M, PersonalViewKey> => {
@@ -33,4 +33,4 @@ export const membershipShownTo = <M extends Pick<MembershipBaseModel, 'userId' |
 };
 
 /** Whether an `actor.bindings` element is a user's membership row; a service account's binding is not. */
-export const isMembershipRow = (grant: ActorBinding): grant is MembershipBaseModel => 'userId' in grant;
+export const isMembershipRow = (grant: ActorBinding): grant is MembershipBase => 'userId' in grant;

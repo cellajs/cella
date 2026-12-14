@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { recordFromKeys } from 'shared';
 import { fragmentSource, vertexSource } from '~/modules/common/morph-animation/shader';
 
 export type MorphVariant = 'single' | 'colony' | 'database';
@@ -75,10 +76,10 @@ function splitProgress(t: number): [number, number, number, number] {
 
 /** Drives the morph shader on a transparent WebGL2 canvas; without WebGL2 the canvas stays empty. */
 export class MorphRenderer {
-  private canvas: HTMLCanvasElement;
-  private variant: MorphVariant;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly variant: MorphVariant;
   private gl: WebGL2RenderingContext | null = null;
-  private uniforms = {} as Record<UniformName, WebGLUniformLocation | null>;
+  private readonly uniforms: Record<UniformName, WebGLUniformLocation | null> = recordFromKeys(uniformNames, () => null);
   private frameHandle = 0;
   private lastNow = 0;
   private time = Math.random() * 1000;
@@ -89,7 +90,7 @@ export class MorphRenderer {
   private fizz = 0;
   private fizzTime = 0;
   private timeScale = 1;
-  private reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   private enter = 0;
   private grid = 96;
   private shortSide = 0;
@@ -101,12 +102,12 @@ export class MorphRenderer {
   private paused = false;
   private disposed = false;
 
-  private handleContextLost = (event: Event) => {
+  private readonly handleContextLost = (event: Event) => {
     event.preventDefault();
     cancelAnimationFrame(this.frameHandle);
   };
-  private handleContextRestored = () => this.start();
-  private handleMotionChange = () => {
+  private readonly handleContextRestored = () => this.start();
+  private readonly handleMotionChange = () => {
     this.applyMotion();
     this.redrawStill();
   };

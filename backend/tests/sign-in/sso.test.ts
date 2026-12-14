@@ -134,14 +134,14 @@ describe('SSO sign-in through an institution', async () => {
 
   const stateOf = (response: Response) => new URL(response.headers.get('location') ?? 'http://x').searchParams.get('state') ?? '';
   const statePayload = (state: string) => {
-    const payload = JSON.parse(mockCookieStore.get('sso-state') ?? '{}');
+    const payload = JSON.parse(mockCookieStore.get('sso-state') ?? '{}') as Record<string, unknown>;
     expect(payload.state).toBe(state);
     return payload;
   };
   const start = (connectionId: string, query: Record<string, string> = {}) =>
     call(startSso, { path: { connectionId }, query, headers: defaultHeaders });
   const finish = async (state: string, claims: Record<string, unknown>) => {
-    vi.mocked(exchangeFederationCode).mockResolvedValueOnce(claims as never);
+    vi.mocked(exchangeFederationCode, { partial: true }).mockResolvedValueOnce(claims);
     return call(ssoCallback, { query: { state, code: 'the-code', iss: 'https://connect.test.surfconext.nl' }, headers: defaultHeaders });
   };
   const signInThrough = async (connectionId: string, claims: Record<string, unknown> = claimsOf()) =>
@@ -156,7 +156,7 @@ describe('SSO sign-in through an institution', async () => {
   };
   /** The session the next connect start resolves. */
   const signedInAs = (userId: string, sessionId: string) =>
-    vi.mocked(resolveSession).mockResolvedValueOnce({ user: { id: userId }, session: { id: sessionId } } as never);
+    vi.mocked(resolveSession, { partial: true, deep: true }).mockResolvedValueOnce({ user: { id: userId }, session: { id: sessionId } });
   const pinConnect = async (user: { id: string; email: string }) => {
     const sessionId = await insertPin(user);
     signedInAs(user.id, sessionId);

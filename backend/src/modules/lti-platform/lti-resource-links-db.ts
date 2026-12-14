@@ -47,3 +47,4 @@ export const ltiResourceLinksTable = snakeCase.table(
 );
 
 export type LtiResourceLinkModel = typeof ltiResourceLinksTable.$inferSelect;
+export type InsertLtiResourceLinkModel = typeof ltiResourceLinksTable.$inferInsert;

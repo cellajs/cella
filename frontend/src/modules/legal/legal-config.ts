@@ -1,16 +1,15 @@
 // review:unreviewed
 
-import { appConfig, isAuthMethodEnabled } from 'shared';
+import { appConfig, isAuthMethodEnabled, nonEmpty } from 'shared';
+import { objectKeys } from 'shared/utils/object-keys';
 import { appDataTypes, appRetentionRecordLabels, appSubprocessors } from '~/modules/legal/legal-config.app';
 import type { LegalTexts, RetentionRecordLabels, RetentionRowWording, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';
-import { lazyNamed } from '~/utils/lazy-named';
 
 export type LegalSubject = keyof typeof legalConfig;
 
 /** Sections are declared statically so the legal page needs no DOM scanning. */
 export const legalConfig = {
   privacy: {
-    component: lazyNamed(() => import('~/modules/legal/privacy-text'), 'PrivacyText'),
     label: 'c:privacy_policy',
     sections: [
       { id: 'overview', label: null },
@@ -25,7 +24,6 @@ export const legalConfig = {
     ],
   },
   terms: {
-    component: lazyNamed(() => import('~/modules/legal/terms-text'), 'TermsText'),
     label: 'c:terms_of_use',
     sections: [
       { id: 'overview', label: null },
@@ -43,7 +41,6 @@ export const legalConfig = {
     ],
   },
   accessibility: {
-    component: lazyNamed(() => import('~/modules/legal/accessibility-text'), 'AccessibilityText'),
     label: 'c:accessibility',
     sections: [
       { id: 'overview', label: null },
@@ -54,7 +51,7 @@ export const legalConfig = {
   },
 } as const satisfies LegalTexts;
 
-export const legalSubjects = Object.keys(legalConfig) as [LegalSubject, ...LegalSubject[]];
+export const legalSubjects = nonEmpty(objectKeys(legalConfig));
 
 export const defaultLegalSubject = legalSubjects[0];
 

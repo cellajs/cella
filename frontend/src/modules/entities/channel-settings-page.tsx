@@ -21,10 +21,10 @@ import { myMembershipsQueryOptions } from '~/modules/me/query';
 
 type ChannelSettingsHost<C extends ChannelEntityType> = ChannelEntityContext<C> & { entityType: C; toolsConfig: ToolsConfig };
 
-type ChannelSettingsSection<C extends ChannelEntityType> = PlacementDescriptor & {
+interface ChannelSettingsSection<C extends ChannelEntityType> extends PlacementDescriptor {
   order: number;
   render: (entity: ChannelEntityContext<C>) => ReactNode;
-};
+}
 
 /** @public On an archived channel the tools needing `update` hide; those needing `archive` or `delete` stay. */
 export function useChannelSettingsSections<C extends ChannelEntityType>(entity: ChannelSettingsHost<C>): ChannelSettingsSection<C>[] {
@@ -42,8 +42,7 @@ export function useChannelSettingsSections<C extends ChannelEntityType>(entity: 
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
   const pairs = heldContextRoles(entity, myMemberships?.results ?? []);
 
-  // Cast: registered settings tools carry a render the descriptor type erases
-  const tools = getTools(slot) as ChannelSettingsSection<C>[];
+  const tools: ChannelSettingsSection<C>[] = getTools(slot);
 
   return resolvePlacementList(slot, tools, { grants, pairs, slotConfig: channelSlotConfig(entity, slot) });
 }

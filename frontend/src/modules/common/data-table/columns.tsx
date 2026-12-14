@@ -7,6 +7,7 @@ import { appConfig } from 'shared';
 import type { BreakpointKey } from '~/hooks/use-breakpoints';
 import { exportDate } from '~/lib/export';
 import type { TKey } from '~/lib/i18n-locales';
+import { cellValue } from '~/modules/common/data-grid/utils/cell-value';
 import { type EllipsisOption, type EllipsisRow, TableEllipsis } from '~/modules/common/data-table/table-ellipsis';
 import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
 import { DateTooltip } from '~/modules/common/date-tooltip';
@@ -40,7 +41,16 @@ interface DateColumnOptions<T> {
 /** Short relative date with the exact moment on hover; exports write the full date. */
 export const dateColumn = <T,>(
   key: string,
-  { name, sortable = true, minBreakpoint = 'md', hidden, get = (row) => (row as Record<string, DateValue>)[key] }: DateColumnOptions<T>,
+  {
+    name,
+    sortable = true,
+    minBreakpoint = 'md',
+    hidden,
+    get = (row) => {
+      const value = cellValue(row, key);
+      return typeof value === 'string' || value instanceof Date ? value : null;
+    },
+  }: DateColumnOptions<T>,
 ): ColumnOrColumnGroup<T> => ({
   key,
   name,

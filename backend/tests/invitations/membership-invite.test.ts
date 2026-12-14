@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { inviteMembers } from 'sdk';
+import { type InviteMembersData, inviteMembers } from 'sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
@@ -20,7 +20,7 @@ import {
   emailedLink,
   expectRefusal,
 } from '../helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'], selfRegistration: true });
@@ -50,7 +50,7 @@ describe('Membership Invitation', async () => {
     return { organization, sessionCookie };
   };
 
-  const makeInviteRequest = async (tenantId: string, organizationId: string, inviteData: any, sessionCookie: string | null) =>
+  const makeInviteRequest = async (tenantId: string, organizationId: string, inviteData: InviteMembersData['body'], sessionCookie: string | null) =>
     await call(inviteMembers, {
       path: { tenantId, organizationId },
       body: inviteData,
@@ -58,7 +58,7 @@ describe('Membership Invitation', async () => {
       headers: { ...defaultHeaders, Cookie: sessionCookie || '' },
     });
 
-  const outcomesOf = (data: unknown) => (data as { outcomes: { outcome: string }[] }).outcomes.map(({ outcome }) => outcome);
+  const outcomesOf = (invited: Awaited<ReturnType<typeof makeInviteRequest>>) => dataOf(invited).outcomes.map(({ outcome }) => outcome);
 
   const getInactiveMemberships = async (organizationId: string) =>
     await db.select().from(invitationsTable).where(eq(invitationsTable.organizationId, organizationId));
@@ -66,15 +66,15 @@ describe('Membership Invitation', async () => {
   it('should invite new users to organization', async () => {
     const { organization, sessionCookie } = await createOrgAndAdmin();
 
-    const { response: res, data } = await makeInviteRequest(
+    const invited = await makeInviteRequest(
       organization.tenantId,
       organization.id,
       { emails: ['user1@example.com', 'user2@example.com'], role: memberRole },
       sessionCookie,
     );
 
-    expect(res.status).toBe(200);
-    expect(outcomesOf(data)).toEqual(['invite', 'invite']);
+    expect(invited.response.status).toBe(200);
+    expect(outcomesOf(invited)).toEqual(['invite', 'invite']);
 
     const inactiveMemberships = await getInactiveMemberships(organization.id);
     expect(inactiveMemberships).toHaveLength(2);
@@ -92,15 +92,15 @@ describe('Membership Invitation', async () => {
     const { organization, sessionCookie } = await createOrgAndAdmin();
     const existingUser = await createTestUser('existing@example.com');
 
-    const { response: res, data } = await makeInviteRequest(
+    const invited = await makeInviteRequest(
       organization.tenantId,
       organization.id,
       { emails: ['existing@example.com'], role: adminRole },
       sessionCookie,
     );
 
-    expect(res.status).toBe(200);
-    expect(outcomesOf(data)).toEqual(['invite']);
+    expect(invited.response.status).toBe(200);
+    expect(outcomesOf(invited)).toEqual(['invite']);
 
     const inactiveMemberships = await getInactiveMemberships(organization.id);
     expect(inactiveMemberships).toHaveLength(1);
@@ -113,15 +113,15 @@ describe('Membership Invitation', async () => {
     const existingUser = await createTestUser('primary@example.com');
     await addProvenEmail({ var: { db } }, { userId: existingUser.id, email: 'work@example.com', via: 'surfconext' });
 
-    const { response: res, data } = await makeInviteRequest(
+    const invited = await makeInviteRequest(
       organization.tenantId,
       organization.id,
       { emails: ['work@example.com'], role: memberRole },
       sessionCookie,
     );
 
-    expect(res.status).toBe(200);
-    expect(outcomesOf(data)).toEqual(['invite']);
+    expect(invited.response.status).toBe(200);
+    expect(outcomesOf(invited)).toEqual(['invite']);
 
     const [invitation] = await getInactiveMemberships(organization.id);
     expect(invitation.userId).toBe(existingUser.id);
@@ -133,15 +133,15 @@ describe('Membership Invitation', async () => {
     const { organization, sessionCookie } = await createOrgAndAdmin();
     const existingUser = await createTestUser('existing@example.com');
 
-    const { response: res, data } = await makeInviteRequest(
+    const invited = await makeInviteRequest(
       organization.tenantId,
       organization.id,
       { emails: ['existing@example.com', 'newuser@example.com'], role: memberRole },
       sessionCookie,
     );
 
-    expect(res.status).toBe(200);
-    expect(outcomesOf(data)).toEqual(['invite', 'invite']);
+    expect(invited.response.status).toBe(200);
+    expect(outcomesOf(invited)).toEqual(['invite', 'invite']);
 
     const inactiveMemberships = await getInactiveMemberships(organization.id);
     expect(inactiveMemberships).toHaveLength(2);
@@ -163,10 +163,10 @@ describe('Membership Invitation', async () => {
     const { response: firstRes } = await makeInviteRequest(organization.tenantId, organization.id, inviteData, sessionCookie);
     expect(firstRes.status).toBe(200);
 
-    const { response: secondRes, data } = await makeInviteRequest(organization.tenantId, organization.id, inviteData, sessionCookie);
-    expect(secondRes.status).toBe(200);
+    const second = await makeInviteRequest(organization.tenantId, organization.id, inviteData, sessionCookie);
+    expect(second.response.status).toBe(200);
 
-    expect(outcomesOf(data)).toEqual(['resend']);
+    expect(outcomesOf(second)).toEqual(['resend']);
   });
 
   it('mints no link for an invitation another request inserted first', async () => {

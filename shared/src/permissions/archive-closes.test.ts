@@ -2,15 +2,14 @@
 
 import { describe, expect, it } from 'vitest';
 import type { EntityActionType } from '../../types.ts';
-import { type DeepChannelType, deepOverrides } from '../testing/deep-fixture.ts';
+import { type DeepChannelType, type DeepEntityType, deepOverrides, deepRow } from '../testing/deep-fixture.ts';
 import { archiveCloses } from './archive-closes.ts';
 import type { RowToCheck } from './engine/types.ts';
 
 type Ids = Partial<Record<DeepChannelType, string | null>>;
 
-// The deep vocabulary is typed independently of the app config: a row to check is cast to the app's shape.
-const row = (entityType: string, channelIds: Ids, fields?: Record<string, unknown>): RowToCheck =>
-  ({ entityType, id: `${entityType}-row`, channelIds, ...(fields && { fields }) }) as unknown as RowToCheck;
+const row = (entityType: DeepEntityType, channelIds: Ids, fields?: Record<string, unknown>): RowToCheck =>
+  deepRow({ entityType, id: `${entityType}-row`, channelIds, ...(fields && { fields }) });
 
 const archivedIds = new Set(['course-archived', 'section-archived', 'project-archived']);
 

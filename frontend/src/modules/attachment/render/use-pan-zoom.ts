@@ -16,11 +16,23 @@ const wheelZoomSensitivity = 0.002;
 /** Pointer travel in pixels under which a press counts as a tap: a fingertip wobbles more than a mouse. */
 const tapSlop = 10;
 
-type Offset = { x: number; y: number };
-type View = { zoom: number; offset: Offset };
+interface Offset {
+  x: number;
+  y: number;
+}
+interface View {
+  zoom: number;
+  offset: Offset;
+}
 
 /** The view and the pointers' client midpoint and spread when a pointer last went down or up, plus the latest view. */
-type Gesture = { viewport: HTMLElement; startView: View; start: Offset; spread: number; view: View };
+interface Gesture {
+  viewport: HTMLElement;
+  startView: View;
+  start: Offset;
+  spread: number;
+  view: View;
+}
 
 const centred: Offset = { x: 0, y: 0 };
 const fit: View = { zoom: 1, offset: centred };

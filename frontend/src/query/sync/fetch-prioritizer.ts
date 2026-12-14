@@ -35,12 +35,12 @@ interface DirtyEntry {
   propagations: NonNullable<StreamChange['propagation']>[];
 }
 
-type EnqueueInput = Pick<DirtyEntry, 'productType' | 'organizationId' | 'tenantId' | 'afterSeq' | 'untilSeq' | 'hasCreates'> & {
+interface EnqueueInput extends Pick<DirtyEntry, 'productType' | 'organizationId' | 'tenantId' | 'afterSeq' | 'untilSeq' | 'hasCreates'> {
   /** The product path of the announced rows, organization first: the stream frame's `path`. */
   path: string;
   spreadWindow?: number | null;
   propagation?: StreamChange['propagation'];
-};
+}
 
 /** The pending range of each product type and organization, by `groupOf`. */
 const dirty = new Map<string, DirtyEntry>();
