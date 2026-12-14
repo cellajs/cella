@@ -155,9 +155,13 @@ export function DialogHeader({ className, sticky, closeButton = true, children, 
       data-slot="dialog-header"
       className={cn(
         'relative flex shrink-0 items-center gap-2 text-left',
-        // The 1rem shadows cover the scroller's padding and the popup's gap, never a description below the gap
-        sticky &&
-          'bg-background data-stuck:border-border sticky top-0 z-10 border-b border-transparent shadow-[0_-1rem_var(--background),0_1rem_var(--background)] transition-colors',
+        sticky && [
+          // The popup's gap is the bar's own padding: content ends at its border
+          'bg-background data-stuck:border-border sticky top-0 z-10 -mb-4 border-b border-transparent pb-4 transition-colors',
+          // Covers the scroller's padding above the stuck bar. At a fractional pixel ratio content shows through a cover
+          // that ends on an edge: it runs 1px past the padding and on behind the bar
+          'data-stuck:before:bg-background before:absolute before:inset-0 before:-top-[calc(1rem+1px)] before:-z-1 max-sm:before:-top-[calc(1rem+1px+env(safe-area-inset-top))]',
+        ],
         className,
       )}
       {...props}

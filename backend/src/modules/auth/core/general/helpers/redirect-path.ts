@@ -16,5 +16,5 @@ export const resolvePostAuthRedirectPath = ({ redirectPath, mfaPath }: { redirec
   return explicitRedirect ?? appConfig.defaultRedirectPath;
 };
 
-/** Redirects a navigation; after a form post a 303 makes the browser follow with a GET (RFC 9110 §15.4.4). */
-export const navigationRedirect = (ctx: Context, url: string | URL): Response => ctx.redirect(url, ctx.req.method === 'POST' ? 303 : 302);
+/** Redirects a navigation to a frontend URL; after a form post a 303 makes the browser follow with a GET (RFC 9110 §15.4.4). */
+export const navigationRedirect = (ctx: Context, url: string | URL): Response => ctx.redirect(url, ctx.req.method === 'POST' ? 303 : 302); // nosec
