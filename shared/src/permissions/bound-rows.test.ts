@@ -13,8 +13,13 @@ const bindings: ProductBinding[] = [{ boundProductType: 'attachment', hostProduc
 const { checkAccess, checkAccessPerRow, checkAccessPerActor } = checksUnderBindings(bindings);
 const channelIds = { organization: 'org1' };
 
-const member = (userId: string, role: 'admin' | 'member'): Binding =>
-  ({ channelType: 'organization', channelId: 'org1', organizationId: 'org1', role, userId }) as Binding;
+const member = (userId: string, role: 'admin' | 'member'): Binding & { organizationId: string; userId: string } => ({
+  channelType: 'organization',
+  channelId: 'org1',
+  organizationId: 'org1',
+  role,
+  userId,
+});
 type MemberAccess = Exclude<Access, { visitor: true }>;
 const access = (userId: string, role: 'admin' | 'member'): MemberAccess => ({ actorId: userId, bindings: [member(userId, role)], scopes: null });
 
@@ -72,7 +77,7 @@ describe('a bound row decided through its host', () => {
   });
 
   it('refuses a scoped key without the bound type, even where the host reads', () => {
-    const scoped: Access = { ...author, scopes: ['bundle:read'] } as Access;
+    const scoped: Access = { ...author, scopes: ['bundle:read'] };
     expect(checkAccess(scoped, 'read', file(), host()).allowed).toBe(false);
   });
 

@@ -37,8 +37,6 @@ const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-reg
 const { createEntityKeys } = await import('~/query/lists/create-query-keys');
 const { queryClient } = await import('~/query/query-client');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 registerEntityQueryKeys(createEntityKeys('attachment'));
 const db = bindLocalUserDb('user-notices');
 

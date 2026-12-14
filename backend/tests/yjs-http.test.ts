@@ -23,7 +23,7 @@ import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { defaultHeaders } from './fixtures';
 import { adminDb, createSystemAdminUser, createTestSession, expectRefusal, membersOf, rawJsonRequest } from './helpers';
-import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './security/helpers';
+import { clearSecurityTestData, createOrgUser, createTestTenant, type TestOrgUser, type TestTenant } from './security/helpers';
 import { lockWaiters, paragraph, seedAttachment } from './security/yjs-helpers';
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
@@ -139,7 +139,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
   const call = await createAppClient();
   let owner: TestTenant;
   let other: TestTenant;
-  let member: Awaited<ReturnType<typeof createOrgUser>>;
+  let member: TestOrgUser;
   let listener: pg.Client;
   const heard: string[] = [];
   const removals: (() => Promise<void>)[] = [];

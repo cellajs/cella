@@ -29,7 +29,7 @@ import { recheckStreamSessions } from '#/modules/entities/operations/stream-sess
 import { ltiContextTypes } from '#/modules/lti-platform/launch-context.app';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { countTakenSeats } from '#/modules/memberships/operations/organization-seats';
-import { organizationsTable } from '#/modules/organization/organization-db';
+import { type OrganizationModel, organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { lockTenantQuota } from '#/modules/tenants/quota-lock';
@@ -99,7 +99,6 @@ describe('LTI launch at the app as an LTI tool', async () => {
   }
 
   type Platform = Awaited<ReturnType<typeof fakePlatform>>;
-  type TestOrganization = Awaited<ReturnType<typeof createTestOrganization>>;
 
   /**
    * An active connection whose token endpoint sits on another host, as Brightspace's and Schoology's do: a launch
@@ -107,7 +106,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
    */
   async function connect(
     platform: Platform,
-    { org: existing, clientId = `${platform.name}-client`, pageOrigin }: { org?: TestOrganization; clientId?: string; pageOrigin?: string } = {},
+    { org: existing, clientId = `${platform.name}-client`, pageOrigin }: { org?: OrganizationModel; clientId?: string; pageOrigin?: string } = {},
   ) {
     const org = existing ?? (await createTestOrganization());
     const issuer = `https://${platform.name}.example.com`;
@@ -466,7 +465,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     await insertOrgMembership(userId, globex, { role: adminRole, displayOrder: 2 });
     await getAdminDb('test setup').insert(systemRolesTable).values({ userId, role: 'admin' });
 
-    const organizationOn = async (headers: Record<string, string>, org: TestOrganization) =>
+    const organizationOn = async (headers: Record<string, string>, org: OrganizationModel) =>
       (await call(getOrganization, { path: { tenantId: org.tenantId, organizationId: org.id }, headers })).response.status;
     expect(await organizationOn(embeddedHeaders(embedded), connected.org)).toBe(200);
     expect(await organizationOn(embeddedHeaders(embedded), globex)).toBe(403);

@@ -15,8 +15,6 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 
 const { AttachmentRender } = await import('~/modules/attachment/render/attachment-render');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 let root: Root | undefined;
 
 afterEach(() => {

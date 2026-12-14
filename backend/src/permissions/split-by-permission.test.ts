@@ -34,9 +34,9 @@ describe('splitByPermission', () => {
   });
 
   const engineDenies = (denied: Partial<Record<EntityActionType, string[]>>) =>
-    vi.mocked(checkAccessPerRow).mockImplementation(((_access: unknown, action: EntityActionType) => ({
-      get: (id: string) => ({ allowed: !denied[action]?.includes(id) }),
-    })) as never);
+    vi.mocked(checkAccessPerRow, { partial: true }).mockImplementation((_access, action) => ({
+      get: (id: string) => ({ allowed: !denied[action]?.includes(id), membership: null }),
+    }));
 
   // `allowed` must name the same rows as `allowedIds`. A batch update writes those rows.
   const outcome = (split: Awaited<ReturnType<typeof splitByPermission>>) => ({ ...split, allowed: split.allowed.map((entity) => entity.id) });
@@ -48,7 +48,11 @@ describe('splitByPermission', () => {
   });
 
   it('lists the refused ids in request order, so a denied row and a missing one read alike', async () => {
-    vi.mocked(resolveEntities).mockResolvedValue([row('own'), row('denied'), row('foreign', { organizationId: 'org-b' })] as never);
+    vi.mocked(resolveEntities, { partial: true, deep: true }).mockResolvedValue([
+      row('own'),
+      row('denied'),
+      row('foreign', { organizationId: 'org-b' }),
+    ]);
     engineDenies({ delete: ['denied'] });
 
     const split = await splitByPermission(caller, 'delete', 'attachment', ['denied', 'missing', 'own', 'foreign']);
@@ -58,7 +62,7 @@ describe('splitByPermission', () => {
 
   it('acts on a row named in another letter case, as the single read does, under the id the row has', async () => {
     const stored = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
-    vi.mocked(resolveEntities).mockResolvedValue([row(stored)] as never);
+    vi.mocked(resolveEntities, { partial: true, deep: true }).mockResolvedValue([row(stored)]);
 
     const split = await splitByPermission(caller, 'delete', 'attachment', [stored.toUpperCase(), stored, 'missing']);
 
@@ -66,7 +70,7 @@ describe('splitByPermission', () => {
   });
 
   it('must not act on a row the caller may not read, as the single read answers it as missing', async () => {
-    vi.mocked(resolveEntities).mockResolvedValue([row('unreadable'), row('readable')] as never);
+    vi.mocked(resolveEntities, { partial: true, deep: true }).mockResolvedValue([row('unreadable'), row('readable')]);
     engineDenies({ read: ['unreadable'] });
 
     const split = await splitByPermission(caller, 'delete', 'attachment', ['unreadable', 'readable']);
@@ -75,7 +79,7 @@ describe('splitByPermission', () => {
   });
 
   it('refuses a batch that may act on none of its ids, whatever each id names', async () => {
-    vi.mocked(resolveEntities).mockResolvedValue([row('unreadable')] as never);
+    vi.mocked(resolveEntities, { partial: true, deep: true }).mockResolvedValue([row('unreadable')]);
     engineDenies({ read: ['unreadable'] });
 
     await expect(splitByPermission(caller, 'delete', 'attachment', ['unreadable', 'missing'])).rejects.toMatchObject({

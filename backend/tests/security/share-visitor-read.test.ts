@@ -11,8 +11,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { sendChange } from '#/modules/entities/helpers/send-to-stream';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
+import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
 import { streamSubscriber } from '#/modules/entities/stream/tests/stream-subscriber';
-import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
 import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders } from '../fixtures';
@@ -217,7 +217,7 @@ describe('Share visitor read', async () => {
       streamSubscriberManager.register(streamSubscriber(live.user.id, stream, [membership], live.organization.id));
 
       // The event CDC builds for the write, with the whole row image, `shareCode` included.
-      const event = {
+      const event = mockProductEvent({
         ...row,
         type: 'attachment.updated',
         action: 'update',
@@ -236,7 +236,7 @@ describe('Share visitor read', async () => {
           },
         ],
         trace: null,
-      } as unknown as StreamProductEvent;
+      });
       await sendChange(event);
 
       expect(received.length).toBeGreaterThan(0);

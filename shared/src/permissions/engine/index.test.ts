@@ -1,10 +1,18 @@
 // review:unreviewed
 
 import { describe, expect, it } from 'vitest';
-import type { EntityActionType, EntityType } from '../../../types.ts';
+import type { EntityActionType } from '../../../types.ts';
 import { appConfig } from '../../config-builder/app-config.ts';
-import { type DeepChannelType, deepChannelRoles, deepElevatedHierarchy, deepEntityTypes } from '../../testing/deep-fixture.ts';
-import { configurePolicyMatrix } from '../../testing/policies.ts';
+import {
+  configureDeepPolicies,
+  type DeepChannelType,
+  type DeepEntityType,
+  type DeepRole,
+  deepBinding,
+  deepChannelRoles,
+  deepElevatedHierarchy,
+  deepRow,
+} from '../../testing/deep-fixture.ts';
 import {
   configureWidePermissions,
   makeWideHierarchy,
@@ -145,7 +153,6 @@ describe('home scoping under elevated roles', () => {
   });
 });
 
-// Rows, bindings and builders are cast: the deep vocabulary is typed independently of the app config.
 describe('home scoping on a deep chain', () => {
   const hierarchy = deepElevatedHierarchy;
   const actor = 'actor';
@@ -161,32 +168,30 @@ describe('home scoping on a deep chain', () => {
   };
 
   // On a channel row below the role's channel, a role that is not elevated keeps only create and read.
-  const policies = configurePolicyMatrix(
-    deepEntityTypes as unknown as readonly EntityType[],
+  const policies = configureDeepPolicies(
     ({ entityType, channels }) => {
-      if ((entityType as string) === 'user') return;
-      const builders = channels as unknown as Record<string, Record<string, (cells: Cells) => void>>;
-      const chain = [...(hierarchy.isChannel(entityType) ? [entityType as string] : []), ...hierarchy.getOrderedAncestors(entityType)];
+      if (entityType === 'user') return;
+      const chain = [...(hierarchy.isChannel(entityType) ? [entityType] : []), ...hierarchy.getOrderedAncestors(entityType)];
       for (const channelType of chain) {
-        for (const role of deepChannelRoles[channelType as DeepChannelType]) {
+        for (const role of deepChannelRoles[channelType]) {
           const { create, read } = cellsByRole[role];
           const managesFromAbove =
             channelType === entityType || !hierarchy.isChannel(entityType) || hierarchy.elevatedRoles.has(`${channelType}:${role}`);
-          builders[channelType][role]?.(managesFromAbove ? cellsByRole[role] : { create, read });
+          channels[channelType][role]?.(managesFromAbove ? cellsByRole[role] : { create, read });
         }
       }
     },
     { hierarchy },
   );
 
-  const at = (channelType: DeepChannelType, role: string): Binding => ({ channelType, channelId: `${channelType}1`, role }) as unknown as Binding;
+  const at = (channelType: DeepChannelType, role: DeepRole) => deepBinding(channelType, `${channelType}1`, role);
 
   /** The ids of `${type}1` from the organization down to `home`, null below it. */
-  const rowHomedAt = (entityType: string, home: DeepChannelType, createdBy: string): RowToCheck => {
+  const rowHomedAt = (entityType: DeepEntityType, home: DeepChannelType, createdBy: string): RowToCheck => {
     const ancestors = hierarchy.getOrderedAncestors(entityType);
     const depth = ancestors.indexOf(home);
     const channelIds = Object.fromEntries(ancestors.map((type, i) => [type, i >= depth ? `${type}1` : null]));
-    return { entityType, id: `${entityType}-${home}-${createdBy}`, createdBy, channelIds } as unknown as RowToCheck;
+    return deepRow({ entityType, id: `${entityType}-${home}-${createdBy}`, createdBy, channelIds });
   };
 
   const can = (bindings: Binding[], row: RowToCheck) => getAllDecisions(policies, { bindings, actorId: actor }, row, { hierarchy }).can;
@@ -221,7 +226,7 @@ describe('home scoping on a deep chain', () => {
   });
 
   it('grants each role its cells on rows homed at its channel, and on rows homed below only when the role is elevated', () => {
-    for (const channelType of hierarchy.channelTypes as readonly DeepChannelType[]) {
+    for (const channelType of hierarchy.channelTypes) {
       for (const role of deepChannelRoles[channelType]) {
         const elevated = hierarchy.elevatedRoles.has(`${channelType}:${role}`);
         const homes: DeepChannelType[] = channelType === 'project' ? ['project'] : [channelType, 'project'];
@@ -446,8 +451,10 @@ describe('grants stay in their channel', () => {
     }
   });
   // Memberships carry their organization, as the app's rows do: it names where the row lives, never a grant there.
-  const adminOf = (channelType: WideChannelType, channelId: string): Binding =>
-    ({ ...wideBinding(channelType, channelId, 'admin'), organizationId: 'org1' }) as Binding;
+  const adminOf = (channelType: WideChannelType, channelId: string): Binding & { organizationId: string } => ({
+    ...wideBinding(channelType, channelId, 'admin'),
+    organizationId: 'org1',
+  });
   const taskIn = (project: string | null) => wideRow({ entityType: 'task', id: `task-${project}`, channelIds: { organization: 'org1', project } });
   const denied = { create: false, read: false, update: false, delete: false };
 

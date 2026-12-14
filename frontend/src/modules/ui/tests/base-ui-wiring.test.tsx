@@ -29,8 +29,6 @@ const { SelectRoles } = await import('~/modules/common/form-fields/select-roles'
 const { OneTimeCodeForm } = await import('~/modules/auth/one-time-code-form');
 const { useForm } = await import('react-hook-form');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 let root: Root | undefined;
 let container: HTMLDivElement;
 

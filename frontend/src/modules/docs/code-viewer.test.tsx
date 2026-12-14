@@ -11,8 +11,6 @@ vi.mock('@shikijs/engine-javascript/raw', () => ({ createJavaScriptRawEngine: ()
 
 const { CodeViewer } = await import('~/modules/docs/code-viewer');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 describe('CodeViewer', () => {
   const container = document.createElement('div');
   const root = createRoot(container);

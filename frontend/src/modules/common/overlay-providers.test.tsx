@@ -34,8 +34,6 @@ vi.mock('~/modules/common/sheeter/drawer', () => ({ SheeterDrawer: () => null })
 vi.mock('~/modules/common/dropdowner/dropdown', () => ({ DropdownerDropdown: () => null }));
 vi.mock('~/modules/common/dropdowner/drawer', () => ({ DropdownerDrawer: () => null }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 const dialog = (id: string, data: Partial<DialogData> = {}): DialogData => ({ id, triggerRef: createRef(), ...data });
 const sheet = (id: string, data: Partial<SheetData> = {}): SheetData => ({ id, side: 'right', triggerRef: createRef(), ...data });
 

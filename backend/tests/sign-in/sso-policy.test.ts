@@ -46,6 +46,7 @@ import {
   insertOrgMembership,
   insertTestSession,
   linkIdentity,
+  type TestSessionOpts,
 } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
 import { asSession, cancelOpenStreams, expectClosedWith, openStream } from '../security/session-helpers';
@@ -163,7 +164,7 @@ describe("the tenant's sign-in policy", async () => {
     await linkIdentity(student, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
     const colleague = await createOrganizationAdminUser(`colleague-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
 
-    const listed = async (session: Parameters<typeof createTestSession>[1]) => {
+    const listed = async (session: TestSessionOpts) => {
       const data = dataOf(await call(listUsers, { headers: { ...defaultHeaders, Cookie: await createTestSession(student, session) } }));
       return data.results.map(({ id }) => id);
     };
@@ -178,7 +179,7 @@ describe("the tenant's sign-in policy", async () => {
     const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
     await linkIdentity(student, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
 
-    const streamOn = async (opts: Parameters<typeof insertTestSession>[1]) => {
+    const streamOn = async (opts: TestSessionOpts) => {
       const { id, cookie } = await insertTestSession(student, opts);
       const session = asSession(id, cookie);
       await openStream(student.id, session);
@@ -218,7 +219,7 @@ describe("the tenant's sign-in policy", async () => {
     const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
     await linkIdentity(student, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
 
-    const listed = async (session: Parameters<typeof createTestSession>[1]) =>
+    const listed = async (session: TestSessionOpts) =>
       (await call(listMyMemberships, { headers: { ...defaultHeaders, Cookie: await createTestSession(student, session) } })).data;
 
     expect(await listed({ authMethod: 'passkey' })).toMatchObject({ results: [], totalSize: 0 });
@@ -241,7 +242,7 @@ describe("the tenant's sign-in policy", async () => {
     await linkIdentity(invitee, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
     const { inactiveMembership } = await createInvitation({ organization, email, userId: invitee.id });
 
-    const accept = async (session: Parameters<typeof createTestSession>[1]) =>
+    const accept = async (session: TestSessionOpts) =>
       call(acceptInvitation, {
         path: { invitationId: inactiveMembership.id },
         headers: { ...defaultHeaders, Cookie: await createTestSession(invitee, session) },

@@ -53,8 +53,6 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }
 
 const { CollaborativeBlockNote } = await import('~/modules/common/description/collaborative-blocknote');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 let root: Root | undefined;
 let container: HTMLDivElement;
 

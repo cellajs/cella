@@ -7,6 +7,7 @@ import { liveRowColumns } from 'shared/testing/unbound-columns';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { sendChange } from '#/modules/entities/helpers/send-to-stream';
+import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
 import type { StreamChange } from '#/schemas';
@@ -54,7 +55,7 @@ const attachmentEvent = (
   rows: (Partial<ActivityRow> & Pick<ActivityRow, 'rowData'>)[],
   overrides: Record<string, unknown> = {},
 ): StreamProductEvent =>
-  ({
+  mockProductEvent({
     type: 'attachment.created',
     action: 'create',
     entityType: 'attachment',
@@ -67,7 +68,7 @@ const attachmentEvent = (
     rows: rows.map((row) => ({ activityId: `act-${row.rowData.id}`, actorId: null, changedFields: null, stx: null, ...row })),
     trace: null,
     ...overrides,
-  }) as unknown as StreamProductEvent;
+  });
 
 afterEach(() => {
   for (const org of [orgA, orgB]) {

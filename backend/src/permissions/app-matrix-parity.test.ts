@@ -2,8 +2,8 @@
 
 import { sql } from 'drizzle-orm';
 import { pgTable, varchar } from 'drizzle-orm/pg-core';
-import type { Access, EntityHierarchy, PolicyCellInput, PolicyMatrix, ProductEntityType, RowToCheck, VisitorViews } from 'shared';
-import { coursesMatrixFixture, type MatrixFixture, projectsMatrixFixture } from 'shared/testing/app-matrices';
+import type { Access, EntityHierarchy, PolicyCellInput, PolicyMatrix, ProductEntityType, VisitorViews } from 'shared';
+import { coursesMatrixFixture, type MatrixFixture, matrixRow, projectsMatrixFixture } from 'shared/testing/app-matrices';
 import { configurePolicyMatrix, getAllDecisions, inRoleOrder, readGrantsOf } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
@@ -167,18 +167,12 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: the 
       const bindings = 'visitor' in access ? [] : access.bindings;
 
       const engineRows = rows.filter((row) => {
-        // The fixture's types are not the app's: the row to check is cast.
         const shareRow = { ...row, deletedAt: null, shareEndsAt: null };
-        const toCheck = {
-          entityType: product,
-          id: row.id,
-          createdBy: row.createdBy,
-          channelIds: row.chain,
-          fields: shareRow,
-        } as unknown as RowToCheck;
+        const toCheck = matrixRow({ entityType: product, id: row.id, createdBy: row.createdBy, channelIds: row.chain, fields: shareRow });
         return getAllDecisions(policies, { bindings, ...actor }, toCheck, { visitorViews, hierarchy }).can.read;
       });
 
+      // Cast: the fixture's product types are not the app's.
       const grants = readGrantsOf(policies, { bindings, ...actor }, product as ProductEntityType, rootId, { hierarchy });
       const where = listedWhere(grantsWhere(grants, table, product, actor.actorId), table);
       const sqlIds = (await seedDb.select({ id: table.id }).from(table).where(where)).map(({ id }) => id).sort();

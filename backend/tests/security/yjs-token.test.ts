@@ -13,7 +13,7 @@ import { adminRole, defaultHeaders } from '../fixtures';
 import { createOrganizationAdminUser, createSystemAdminUser, createTestSession, expectRefusal } from '../helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './helpers';
+import { clearSecurityTestData, createOrgUser, createTestTenant, type TestOrgUser, type TestTenant } from './helpers';
 import { paragraph, seedAttachment } from './yjs-helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
@@ -26,7 +26,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
   const call = await createAppClient();
   let owner: TestTenant;
   let other: TestTenant;
-  let member: Awaited<ReturnType<typeof createOrgUser>>;
+  let member: TestOrgUser;
   let ownersAttachment: Awaited<ReturnType<typeof seedAttachment>>;
   let membersAttachment: Awaited<ReturnType<typeof seedAttachment>>;
   let otherTenantAttachment: Awaited<ReturnType<typeof seedAttachment>>;

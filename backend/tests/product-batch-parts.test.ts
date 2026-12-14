@@ -4,20 +4,17 @@ import { eq, inArray } from 'drizzle-orm';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { createServerStx } from '#/core/stx/create-server-stx';
-import { baseDb } from '#/db/db';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { type MutationRows, onMutation } from '#/lib/mutation-bus';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { deleteProductsOp, tombstoneProducts } from '#/modules/entities/operations/delete-products';
 import { type RowWriter, updateProductsOp } from '#/modules/entities/operations/update-products';
-import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { splitDeleteByPermission } from '#/utils/idempotency';
 import { adminDb } from './helpers';
 import { cleanupEntityHierarchy, insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from './hierarchy-helpers';
-import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
+import { clearSecurityTestData, createTestTenant, orgContextOf, type TestTenant } from './security/helpers';
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
@@ -42,19 +39,7 @@ describe('Product batch parts', async () => {
   let tenant: TestTenant;
   let plan: TestEntityHierarchyPlan;
 
-  // A stand-in for the guards' context, with the fields the operations read.
-  const actorContext = async () => {
-    const bindings = await baseDb.select().from(membershipsTable).where(eq(membershipsTable.userId, tenant.user.id));
-    return {
-      var: {
-        actor: { kind: 'user', id: tenant.user.id, bindings, scopes: null },
-        db: baseDb,
-        tenantId: tenant.tenantId,
-        organization: tenant.organization,
-        organizationId: tenant.organization.id,
-      },
-    } as unknown as ActorContext;
-  };
+  const actorContext = () => orgContextOf(tenant.organization, tenant.user.id);
 
   const insert = async (count: number) => {
     const ids = Array.from({ length: count }, () => generateId());

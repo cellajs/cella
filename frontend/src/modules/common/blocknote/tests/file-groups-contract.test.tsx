@@ -35,8 +35,6 @@ const { BlockNoteFullHtml } = await import('~/modules/common/blocknote/full-html
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { fileGroupSelection } = await import('~/modules/common/blocknote/custom-elements/media/file-group-extension');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 let counter = 0;
 const media = (type: string, name: string, mimeType: string, size: Record<string, number> = {}) => {
   const id = `0199a1b2-c3d4-7e5f-8a6b-${String(++counter).padStart(12, '0')}`;

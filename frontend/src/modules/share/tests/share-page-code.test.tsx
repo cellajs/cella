@@ -49,8 +49,6 @@ const sdk = vi.hoisted(() => ({
 }));
 vi.mock('sdk', async (importOriginal) => ({ ...(await importOriginal<typeof import('sdk')>()), ...sdk }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 const code = '7q2xk9m4p8wz';
 const pagePath = '/share/tn8k2q/attachment';
 const pageUrl = `${pagePath}#code=${code}`;

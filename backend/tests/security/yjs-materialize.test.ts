@@ -16,7 +16,7 @@ import { adminRole, defaultHeaders } from '../fixtures';
 import { adminDb, expectRefusal } from '../helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './helpers';
+import { clearSecurityTestData, createOrgUser, createTestTenant, type TestOrgUser, type TestTenant } from './helpers';
 import { holdAttachmentRow, lockWaiters, paragraph, seedAttachment } from './yjs-helpers';
 
 /** A seed's state, for tests that need a document's first state and not its generation. */
@@ -32,8 +32,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
   const original = paragraph('original');
   let owner: TestTenant;
   let other: TestTenant;
-  let member: Awaited<ReturnType<typeof createOrgUser>>;
-  let admin: Awaited<ReturnType<typeof createOrgUser>>;
+  let member: TestOrgUser;
+  let admin: TestOrgUser;
   let attachment: Awaited<ReturnType<typeof seedAttachment>>;
   const removals: (() => Promise<void>)[] = [];
 

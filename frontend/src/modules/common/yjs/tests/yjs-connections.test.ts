@@ -213,8 +213,6 @@ vi.mock('~/modules/common/yjs/yjs-http', () => ({
 const { userStore } = await import('~/modules/user/user-store');
 const { useYjsConnection, watchUnstoredYDocs } = await import('~/modules/common/yjs/yjs-connections');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 type Connection = ReturnType<typeof useYjsConnection>;
 
 let root: Root | undefined;

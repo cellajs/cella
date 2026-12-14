@@ -18,6 +18,7 @@ describe('updateLastSeenAt', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     write.mockReset().mockResolvedValue(undefined);
+    // Drizzle's update builder is a class instance whose methods the partial form keeps whole.
     vi.spyOn(baseDb, 'update').mockReturnValue({ set: () => ({ where: write }) } as never);
   });
 

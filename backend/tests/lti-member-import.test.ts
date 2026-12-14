@@ -40,13 +40,14 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { countTakenSeats } from '#/modules/memberships/operations/organization-seats';
 import { mintMissingSigningKeys } from '#/modules/oauth-server/keystore';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
+import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import { usersTable } from '#/modules/user/user-db';
 import type { TimeSpan } from '#/utils/time-span';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from './fixtures';
-import { type createTestOrganization, expectRefusal } from './helpers';
+import { expectRefusal } from './helpers';
 import {
   approveLtiTool,
   fetchApp,
@@ -200,7 +201,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       .where(eq(tenantsTable.id, tenant.id));
   };
   /** Whether the role `userId` holds in `org` may update the organization. */
-  const mayUpdateOrganization = async (userId: string, org: Awaited<ReturnType<typeof createTestOrganization>>) => {
+  const mayUpdateOrganization = async (userId: string, org: OrganizationModel) => {
     const { role } = await orgMembershipOf(userId, org.id);
     const memberships = [{ channelType: 'organization' as const, channelId: org.id, role }];
     return checkAccess({ actorId: userId, scopes: null, bindings: memberships }, 'update', rowToCheck('organization', org)).allowed;

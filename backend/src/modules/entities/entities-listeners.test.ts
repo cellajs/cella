@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ActivityEvent, type ActivityRow, activityBus } from '#/lib/activity-bus';
 import { cdcSocket } from '#/lib/cdc-socket';
 import { defineBackendModule } from '#/lib/module';
+import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { memberRole } from '../../../tests/fixtures';
 import { changeBundleMs, changeBurst, closeChangeBundles, sendHeldChanges } from './stream/change-bundles';
@@ -121,7 +122,7 @@ const row = (id: string, extra: Record<string, unknown> = {}) => ({
 
 /** A product change in the shape the CDC socket hands to the bus. */
 const productEvent = (action: 'create' | 'update' | 'delete', rows: Pick<ActivityRow, 'seq' | 'rowData' | 'movedFrom'>[]): ActivityEvent =>
-  ({
+  mockProductEvent({
     type: `attachment.${action}d`,
     action,
     entityType: 'attachment',
@@ -132,7 +133,7 @@ const productEvent = (action: 'create' | 'update' | 'delete', rows: Pick<Activit
     rowData: null,
     rows: rows.map((row) => ({ activityId: `act-${row.rowData.id}-${row.seq}`, actorId: null, changedFields: null, stx: null, ...row })),
     trace: null,
-  }) as unknown as ActivityEvent;
+  });
 const updateEvent = (rows: Pick<ActivityRow, 'seq' | 'rowData' | 'movedFrom'>[]) => productEvent('update', rows);
 
 /** A reader of every attachment of the organization, by its role alone. */

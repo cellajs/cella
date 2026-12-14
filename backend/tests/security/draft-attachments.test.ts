@@ -4,8 +4,6 @@ import { batchCreateAttachments, getAttachment, listAttachments, presignAttachme
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { ActorContext } from '#/core/context';
-import { baseDb } from '#/db/db';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { publishDraftAttachments } from '#/modules/attachment/attachment-queries';
 import { getIsoDate } from '#/utils/iso-date';
@@ -14,7 +12,7 @@ import { createTestOrganization } from '../helpers';
 import { attachmentBody, insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, createFactorOrgUser } from './helpers';
+import { clearSecurityTestData, createFactorOrgUser, orgContextOf } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
@@ -75,10 +73,8 @@ describe('Draft attachments', async () => {
   });
 
   it("publishes the uploader's own drafts for every reader and leaves another's", async () => {
-    // Mocks a publishing host write's context: the request's tenant and actor, inside the tenant transaction.
-    const ctx = {
-      var: { db: baseDb, tenantId: organization.tenantId, organizationId: organization.id, actor: { id: uploader.id } },
-    } as unknown as ActorContext;
+    // A publishing host write's context: the uploader's, inside the tenant transaction.
+    const ctx = await orgContextOf(organization, uploader.id);
     const { after } = await tenantWrite(ctx, (txCtx) => publishDraftAttachments(txCtx, { ids: [draftId, membersDraftId], now: getIsoDate() }));
 
     expect(after.map(({ id }) => id)).toEqual([draftId]);

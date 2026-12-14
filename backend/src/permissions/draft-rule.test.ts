@@ -1,8 +1,8 @@
 // review:unreviewed
 
-import { type EntityType, hierarchy, type PolicyMatrix, policyMatrix, type RowToCheck } from 'shared';
-import { deepDraftHierarchy, deepEntityTypes } from 'shared/testing/deep-fixture';
-import { configurePolicyMatrix, getAllDecisions } from 'shared/testing/policies';
+import { hierarchy, type PolicyMatrix, policyMatrix, type RowToCheck } from 'shared';
+import { configureDeepPolicies, deepDraftHierarchy, deepRow } from 'shared/testing/deep-fixture';
+import { getAllDecisions } from 'shared/testing/policies';
 import { describe, expect, it } from 'vitest';
 import type { MembershipBaseModel } from '#/modules/memberships/helpers/select';
 import { actorMembership } from './tests/actor-membership';
@@ -11,18 +11,16 @@ import { actorMembership } from './tests/actor-membership';
 const orgId = 'org-1';
 
 // Organization admins and course staff are elevated.
-const policies: PolicyMatrix = configurePolicyMatrix(
-  deepEntityTypes as unknown as readonly EntityType[],
+const policies: PolicyMatrix = configureDeepPolicies(
   ({ entityType, channels }) => {
-    if ((entityType as string) !== 'project') return;
-    const builders = channels as unknown as Record<string, Record<string, (perms: Record<string, 0 | 1>) => void>>;
-    builders.organization.admin({ read: 1, update: 1 });
-    builders.organization.member({ read: 1 });
-    builders.course.staff({ read: 1, update: 1 });
-    builders.courseSection.staff({ read: 1 });
-    builders.courseSection.student({ read: 1 });
-    builders.project.owner({ read: 1, update: 1 });
-    builders.project.follower({ read: 1 });
+    if (entityType !== 'project') return;
+    channels.organization.admin({ read: 1, update: 1 });
+    channels.organization.member({ read: 1 });
+    channels.course.staff({ read: 1, update: 1 });
+    channels.courseSection.staff({ read: 1 });
+    channels.courseSection.student({ read: 1 });
+    channels.project.owner({ read: 1, update: 1 });
+    channels.project.follower({ read: 1 });
   },
   { hierarchy: deepDraftHierarchy },
 );
@@ -31,14 +29,13 @@ const membership = (channelType: string, channelId: string, role: string) => act
 
 const project = (publishedAt: string | null): RowToCheck => {
   const row = { id: 'project-1', publishedAt, createdBy: 'author', organizationId: orgId, courseId: 'course-1', courseSectionId: 'section-1' };
-  // The fixture's channel types are not the app's: the row to check is cast.
-  return {
+  return deepRow({
     entityType: 'project',
     id: row.id,
     createdBy: row.createdBy,
     channelIds: { organization: orgId, course: 'course-1', courseSection: 'section-1' },
     fields: row,
-  } as unknown as RowToCheck;
+  });
 };
 
 const reads = (memberships: MembershipBaseModel[], publishedAt: string | null = null, actor: { actorId?: string } = {}) =>
@@ -74,7 +71,7 @@ describe('the channel draft rule', () => {
   });
 
   it.runIf(hierarchy.canDraft('organization'))('reads a draft organization for its own members alone', () => {
-    const organization = { entityType: 'organization', id: orgId, channelIds: {}, fields: { id: orgId, publishedAt: null } } as RowToCheck;
+    const organization: RowToCheck = { entityType: 'organization', id: orgId, channelIds: {}, fields: { id: orgId, publishedAt: null } };
     const readsOrganization = (memberships: MembershipBaseModel[]) =>
       getAllDecisions(policyMatrix, { bindings: memberships, actorId: 'actor' }, organization).can.read;
     expect(readsOrganization([membership('organization', orgId, hierarchy.getDefaultRole('organization'))])).toBe(true);

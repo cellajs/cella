@@ -22,28 +22,24 @@ describe('getValidChannel refusals', () => {
   const ctx = (scope: Partial<{ tenantId: string; organizationId: string }> = {}, bindings: unknown[] = []) =>
     ({ var: { db: {}, userId: 'user-1', actor: { id: 'user-1', bindings, scopes: null }, ...scope } }) as unknown as ChannelContext;
 
-  const organization = { id: org, entityType: 'organization', tenantId: tenant };
+  const organization = { id: org, entityType: 'organization' as const, tenantId: tenant };
 
   beforeEach(() => {
     vi.mocked(resolveEntity).mockReset();
-    vi.mocked(checkAccess)
-      .mockReset()
-      .mockReturnValue({ allowed: true, membership: null } as ReturnType<typeof checkAccess>);
+    vi.mocked(checkAccess).mockReset().mockReturnValue({ allowed: true, membership: null });
   });
 
   it('reads a channel the engine denies `read` on as 404, whatever the action asked', async () => {
-    vi.mocked(resolveEntity).mockResolvedValue(organization as never);
-    vi.mocked(checkAccess).mockReturnValue({ allowed: false, membership: null } as ReturnType<typeof checkAccess>);
+    vi.mocked(resolveEntity, { partial: true }).mockResolvedValue(organization);
+    vi.mocked(checkAccess).mockReturnValue({ allowed: false, membership: null });
     for (const action of ['read', 'update'] as const) {
       await expect(getValidChannel(ctx({ tenantId: tenant }), org, 'organization', action)).rejects.toMatchObject({ status: 404, type: 'not_found' });
     }
   });
 
   it('returns 403 when the caller reads the channel but the engine denies the action', async () => {
-    vi.mocked(resolveEntity).mockResolvedValue(organization as never);
-    vi.mocked(checkAccess).mockImplementation(
-      (_access, action) => ({ allowed: action === 'read', membership: null }) as ReturnType<typeof checkAccess>,
-    );
+    vi.mocked(resolveEntity, { partial: true }).mockResolvedValue(organization);
+    vi.mocked(checkAccess).mockImplementation((_access, action) => ({ allowed: action === 'read', membership: null }));
     await expect(getValidChannel(ctx({ tenantId: tenant }), org, 'organization', 'update')).rejects.toMatchObject({
       status: 403,
       type: 'forbidden',
@@ -52,20 +48,20 @@ describe('getValidChannel refusals', () => {
   });
 
   it('reads a published channel on a context without an actor, as a public route has', async () => {
-    vi.mocked(resolveEntity).mockResolvedValue(organization as never);
+    vi.mocked(resolveEntity, { partial: true }).mockResolvedValue(organization);
     const anonymous = { var: { db: {}, tenantId: tenant } } as unknown as ChannelContext;
     await expect(getValidChannel(anonymous, org, 'organization', 'read')).resolves.toEqual({ entity: organization, membership: null });
   });
 
   it('returns a draft to a member of the channel itself', async () => {
     const draft = { ...organization, publishedAt: null };
-    vi.mocked(resolveEntity).mockResolvedValue(draft as never);
+    vi.mocked(resolveEntity, { partial: true }).mockResolvedValue(draft);
     const member = ctx({ tenantId: tenant }, [{ channelType: 'organization', channelId: org, organizationId: org, role: 'member' }]);
     await expect(getValidChannel(member, org, 'organization', 'read')).resolves.toEqual({ entity: draft, membership: null });
   });
 
   it('resolveChannelInTenant returns the row in scope without consulting the engine', async () => {
-    vi.mocked(resolveEntity).mockResolvedValue(organization as never);
+    vi.mocked(resolveEntity, { partial: true }).mockResolvedValue(organization);
     await expect(resolveChannelInTenant(ctx({ tenantId: tenant }), org, 'organization')).resolves.toEqual(organization);
     expect(checkAccess).not.toHaveBeenCalled();
   });

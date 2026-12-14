@@ -251,7 +251,7 @@ export async function createTestOrganization(
   return organization;
 }
 
-interface TestSessionOpts {
+export interface TestSessionOpts {
   kind?: SessionKind;
   authMethod?: AuthMethod;
   /** Backdates the session's creation, e.g. past the step-up window. */

@@ -9,8 +9,6 @@ import type { BlockNoteContentApi } from '~/modules/common/blocknote/blocknote-e
 import { DescriptionLayers } from '~/modules/common/description/description-layers';
 import { type InPlaceDescription, useInPlaceDescription } from '~/modules/common/description/use-in-place-description';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 // A fake editor document: each toggle appends its checkbox id, so the static can show what the editor holds.
 let editorDocument = 'stored';
 const api = {

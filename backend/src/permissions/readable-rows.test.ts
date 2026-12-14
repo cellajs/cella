@@ -10,9 +10,8 @@ import {
   entityIdColumnName,
   type PolicyMatrix,
   policyMatrix,
-  type RowToCheck,
 } from 'shared';
-import { coursesMatrixFixture, projectsMatrixFixture } from 'shared/testing/app-matrices';
+import { coursesMatrixFixture, matrixRow, projectsMatrixFixture } from 'shared/testing/app-matrices';
 import { channelReadGrantsOf, getAllDecisions } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppError } from '#/core/error';
@@ -121,17 +120,11 @@ describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, polici
   ];
 
   it.each(cases)('$label', async ({ memberships }) => {
+    // Cast: the fixtures' channel types are not the app's.
     const grants = channelReadGrantsOf(policies, { bindings: memberships }, channelType as ChannelEntityType, { hierarchy });
     const reads = (row: ChannelRow) => {
       const columns = { id: row.id, publishedAt: row.publishedAt, ...columnsOf(row) };
-      // The fixtures' channel types are not the app's.
-      const toCheck = {
-        entityType: channelType,
-        id: row.id,
-        createdBy: row.createdBy,
-        channelIds: row.chain,
-        fields: columns,
-      } as unknown as RowToCheck;
+      const toCheck = matrixRow({ entityType: channelType, id: row.id, createdBy: row.createdBy, channelIds: row.chain, fields: columns });
       return getAllDecisions(policies, { bindings: memberships, actorId: 'actor' }, toCheck, { visitorViews: {}, hierarchy }).can.read;
     };
 

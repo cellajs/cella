@@ -24,13 +24,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTes
 import { expiryBatchSql } from '#/db/retention-batches';
 import { expiryRules } from '#/db/retention-rules';
 import { env } from '#/env';
-import type { ActivityRow, ProductActivityEvent } from '#/lib/activity-bus';
+import type { ActivityRow } from '#/lib/activity-bus';
 import { guardedFetch } from '#/lib/guarded-fetch';
 import { deleteStoredObjects } from '#/lib/object-storage';
 import { buildInsertableProduct } from '#/mocks';
 import { bundlesTable } from '#/modules/bundle/bundle-db';
 import { liveBundlesPerCreator } from '#/modules/bundle/operations/create-bundle';
 import { deletedStorageTable } from '#/modules/entities/deleted-storage-db';
+import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
 import { notificationsTable } from '#/modules/notification/notification-db';
 import { fanOutNotifications } from '#/modules/notification/operations/fan-out';
 import { adminRole, assemblyCreatedAnswer, defaultHeaders, memberRole, overrideConfig, transloaditTestKeys } from '../fixtures';
@@ -445,8 +446,7 @@ describe('Bundles', async () => {
       stx: null,
       rowData: { id, organizationId: organization.id },
     };
-    // Test mock: the CDC worker fills the remaining fields of an event; the fan-out reads only these.
-    const event = {
+    const event = mockProductEvent({
       type: 'bundle.updated',
       action: 'update',
       entityType: 'bundle',
@@ -454,7 +454,7 @@ describe('Bundles', async () => {
       organizationId: organization.id,
       rowData: null,
       rows: [row],
-    } as unknown as ProductActivityEvent;
+    });
     await fanOutNotifications(event);
 
     const told = await adminDb

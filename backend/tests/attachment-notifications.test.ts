@@ -11,6 +11,7 @@ import type { ActivityRow, ProductActivityEvent } from '#/lib/activity-bus';
 import { mailer } from '#/lib/mailer';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { sendSignal } from '#/modules/entities/stream/send-signal';
+import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
 import { commentEmail } from '#/modules/notification/emails/comment-email';
 import { mentionEmail } from '#/modules/notification/emails/mention-email';
 import { notificationPreferencesTable, notificationsTable } from '#/modules/notification/notification-db';
@@ -119,8 +120,7 @@ describe('Attachment mentions (template notification source)', async () => {
   });
 
   const productEvent = (rows: ActivityRow[], action: 'create' | 'update' = 'update'): ProductActivityEvent =>
-    // Test mock: the CDC worker fills the remaining columns; the fan-out reads only these.
-    ({
+    mockProductEvent({
       type: action === 'create' ? 'attachment.created' : 'attachment.updated',
       action,
       entityType: 'attachment',
@@ -132,7 +132,7 @@ describe('Attachment mentions (template notification source)', async () => {
       rowData: null,
       trace: null,
       rows,
-    }) as unknown as ProductActivityEvent;
+    });
 
   const updatedEvent = (
     writer: string,

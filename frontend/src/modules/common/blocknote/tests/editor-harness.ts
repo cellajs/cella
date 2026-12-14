@@ -21,7 +21,6 @@ vi.stubGlobal(
 // The paste's scroll measures the caret: an empty array, also what jsdom's elements return, stands in for a DOMRectList
 Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect ??= () => new DOMRect();
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 export const media = {
   organizationId: '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b',

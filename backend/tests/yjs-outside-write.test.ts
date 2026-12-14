@@ -11,12 +11,9 @@ import { testDatabaseUrl } from 'shared/testing/test-db';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import type { ActorContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { updateAttachmentOp } from '#/modules/attachment/operations/update-attachment';
-import { membershipsTable } from '#/modules/memberships/memberships-db';
-import { usersTable } from '#/modules/user/user-db';
 import { descriptionToUpdate, stateToBlocksJson } from '#/modules/yjs/helpers/description-update';
 import { yjsMaterializeWindow } from '#/modules/yjs/helpers/materialize-window';
 import { decodeLogNotice, yjsLogChannel } from '#/modules/yjs/helpers/yjs-log';
@@ -27,7 +24,7 @@ import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { defaultHeaders } from './fixtures';
 import { adminDb, expectRefusal } from './helpers';
-import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
+import { clearSecurityTestData, createTestTenant, orgContextOf, type TestTenant } from './security/helpers';
 import { holdAttachmentRow, lockWaiters, seedAttachment } from './security/yjs-helpers';
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
@@ -137,21 +134,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
     });
 
   /** An MCP tool call's context: the tenant's user acting in the organization. */
-  const toolContext = async () => {
-    const [user] = await baseDb.select().from(usersTable).where(eq(usersTable.id, tenant.user.id));
-    const bindings = await baseDb.select().from(membershipsTable).where(eq(membershipsTable.userId, user.id));
-    return {
-      var: {
-        user,
-        userId: user.id,
-        actor: { kind: 'user', id: user.id, bindings, scopes: null },
-        memberships: bindings,
-        db: baseDb,
-        tenantId: tenant.tenantId,
-        organizationId: tenant.organization.id,
-      },
-    } as unknown as ActorContext; // a stand-in for the guards' context, with the fields the operation reads
-  };
+  const toolContext = () => orgContextOf(tenant.organization, tenant.user.id);
 
   const heardFor = (entityId: string) => heard.map(decodeLogNotice).filter((notice) => notice?.entityId === entityId);
 

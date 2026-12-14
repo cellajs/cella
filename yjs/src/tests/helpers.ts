@@ -13,6 +13,7 @@ import { testYjsTokenKeyMaterial } from 'shared/testing/yjs-token-keys';
 import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 import { WebSocketServer, WebSocket as WsWebSocket } from 'ws';
 import * as Y from 'yjs';
+import type { AppendResult } from '#/modules/yjs/operations/append-yjs-update';
 import type { CollabSocket } from '../collab/sessions';
 import type { SocketContext } from '../server/upgrade';
 
@@ -274,19 +275,19 @@ export function fakeStorage(delay?: (call: string) => Promise<void> | undefined)
         generation?: string,
         _maxHeldBytes?: number,
         onLogged?: (id: number) => void,
-      ) => {
+      ): Promise<AppendResult> => {
         await wait('appendUpdate');
         const current = row(key(doc));
-        if (generation !== undefined && !current) return { status: 'no-document' as const };
+        if (generation !== undefined && !current) return { status: 'no-document' };
         if (generation !== undefined && current && current.generation !== generation) {
-          return { status: 'reseeded' as const, generation: current.generation };
+          return { status: 'reseeded', generation: current.generation };
         }
         const list = logs.get(key(doc)) ?? [];
         const id = nextId++;
         list.push({ id, payload, userId: userId || null });
         logs.set(key(doc), list);
         onLogged?.(id);
-        return { status: 'appended' as const, id };
+        return { status: 'appended', id };
       },
     ),
     findLog: vi.fn(async (doc: YjsDocKey, generation: string) => {

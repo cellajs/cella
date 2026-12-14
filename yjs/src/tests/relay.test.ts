@@ -339,7 +339,7 @@ describe('applyFrame: sync update', () => {
     const peer = mockWebSocket();
     joinCollab(doc, peer);
     // The fake log keeps no byte count: the mocked append answers like the real append at the cap.
-    storage.appendUpdate.mockResolvedValueOnce({ status: 'too-large' } as never);
+    storage.appendUpdate.mockResolvedValueOnce({ status: 'too-large' });
 
     await applyFrame(c, ws, buildSyncUpdate(mapUpdate('k', 1)));
 

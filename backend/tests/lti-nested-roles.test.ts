@@ -1,6 +1,7 @@
 // review:unreviewed
 
-import type { ChannelEntityType, EntityType, RowToCheck } from 'shared';
+import type { ChannelEntityType, RowToCheck } from 'shared';
+import { type DeepChannelType, type DeepRole, deepBinding } from 'shared/testing/deep-fixture';
 import { describe, expect, it, vi } from 'vitest';
 import type { ActorBinding } from '#/core/context';
 import { lisContextRoles, lisContextTypes, lisInstitutionRoles } from '#/lib/lti-vocabulary';
@@ -11,16 +12,13 @@ import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
 // The permission engine on the deep fixture: elevated admin and staff roles also update the channels below their own.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
-  const { deepEntityTypes, deepElevatedHierarchy: nested } = await import('shared/testing/deep-fixture');
-  const { configurePolicyMatrix, getAllDecisions } = await import('shared/testing/policies');
+  const { configureDeepPolicies, deepElevatedHierarchy: nested } = await import('shared/testing/deep-fixture');
+  const { getAllDecisions } = await import('shared/testing/policies');
   const editors = new Set(['admin', 'staff', 'owner']);
-  // The matrix builder is typed by the app's entities and roles: the deep fixture's are cast.
-  const policies = configurePolicyMatrix(
-    deepEntityTypes as unknown as readonly EntityType[],
+  const policies = configureDeepPolicies(
     ({ entityType, channels }) => {
       if (!['organization', 'course', 'courseSection', 'project'].includes(entityType)) return;
-      const builders = channels as unknown as Record<string, Record<string, (cells: Record<string, 0 | 1>) => void>>;
-      for (const roles of Object.values(builders))
+      for (const roles of Object.values(channels))
         for (const [role, build] of Object.entries(roles)) build({ read: 1, update: editors.has(role) ? 1 : 0 });
     },
     { hierarchy: nested },
@@ -52,8 +50,10 @@ vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
 const course = 'course' as ChannelEntityType;
 const courseSection = 'courseSection' as ChannelEntityType;
 const ids = { organizationId: 'o1', courseId: 'c1' };
-const membership = (channelType: string, channelId: string, role: string) =>
-  ({ channelType, channelId, organizationId: ids.organizationId, role }) as unknown as ActorBinding;
+const membership = (channelType: DeepChannelType, channelId: string, role: DeepRole): ActorBinding => ({
+  ...deepBinding(channelType, channelId, role),
+  organizationId: ids.organizationId,
+});
 const organizationAdmin = membership('organization', ids.organizationId, 'admin');
 const courseStudent = membership('course', ids.courseId, 'student');
 const courseTab = (audience: 'members' | 'editors') => ({

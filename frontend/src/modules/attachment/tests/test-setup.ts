@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import type { Attachment } from 'sdk';
 import type { DownloadQueueEntry } from '~/modules/attachment/offline/attachments-db';
 
 export const mockAttachmentAppConfig = {
@@ -21,7 +22,8 @@ export function makeQueueEntry(overrides: Partial<DownloadQueueEntry> = {}): Dow
   return { id: 'att-1', organizationId: 'org-1', priority: 1, status: 'pending', queuedAt: new Date(), attempts: 0, ...overrides };
 }
 
-export function makeAttachment(overrides: Record<string, unknown> = {}) {
+/** The fields the download queue and service read; cast: no test reads the rest of the row. */
+export function makeAttachment(overrides: Partial<Attachment> = {}): Attachment {
   return {
     id: 'att-1',
     entityType: 'attachment',
@@ -32,5 +34,5 @@ export function makeAttachment(overrides: Record<string, unknown> = {}) {
     publicBucket: false,
     tenantId: 'tenant-1',
     ...overrides,
-  } as any;
+  } as Attachment;
 }

@@ -8,8 +8,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { useSearchParams } from '~/hooks/use-search-params';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 // The table's own keys: `attachmentDialogId`, which the route also declares, belongs to an overlay
 const tableSearchSchema = z.object({ q: z.string().optional() });
 

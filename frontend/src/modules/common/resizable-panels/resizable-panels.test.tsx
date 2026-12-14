@@ -9,8 +9,6 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 
 const { ResizablePanel, ResizablePanelGroup, ResizableSeparator } = await import('~/modules/common/resizable-panels/resizable-panels');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 let root: Root | undefined;
 let container: HTMLDivElement;
 

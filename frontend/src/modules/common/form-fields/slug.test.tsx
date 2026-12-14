@@ -15,8 +15,6 @@ vi.mock('~/hooks/use-online-manager', () => ({ useOnlineManager: () => true }));
 const { SlugFormField } = await import('~/modules/common/form-fields/slug');
 const { Form } = await import('~/modules/ui/field');
 
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-
 function SlugForm() {
   const form = useForm({ defaultValues: { slug: '' } });
   return (

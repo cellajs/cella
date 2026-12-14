@@ -10,8 +10,6 @@ vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { error: toastErro
 
 const { useDownloader } = await import('~/hooks/use-downloader');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 let downloader: ReturnType<typeof useDownloader>;
 
 function Probe() {

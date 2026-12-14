@@ -154,8 +154,6 @@ const { httpChunkBytes } = http;
 const { ApiError } = await import('~/lib/api');
 const { useYjsConnection } = await import('~/modules/common/yjs/yjs-connections');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 const writer = {
   append: vi.fn(),
   prove: vi.fn(async () => {}),

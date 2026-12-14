@@ -178,8 +178,6 @@ const { findConnection, resumeConnection, useYjsConnection } = await import('~/m
 const { buildYjsSeed, descriptionOf } = await import('shared/documents/yjs-seed');
 const { yjsFragmentName } = await import('shared/documents/yjs-protocol');
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 type Db = ReturnType<typeof bindLocalUserDb>;
 type Hook = ReturnType<typeof useYjsConnection>;
 

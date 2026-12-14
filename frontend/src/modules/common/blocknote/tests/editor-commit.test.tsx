@@ -35,8 +35,6 @@ const { appConfig } = await import('shared');
 
 type CustomPartialBlock = PartialBlock<typeof customSchema.blockSchema, typeof customSchema.inlineContentSchema, typeof customSchema.styleSchema>;
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 const headless = BlockNoteEditor.create({ schema: customSchema, _headless: true, extensions: [checkedExtension()] });
 
 /** The editor's serialization of `blocks`: an untouched editor holds exactly this string. */
