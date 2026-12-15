@@ -444,7 +444,7 @@ const importedName = (part: string) =>
     .trim()
     .replace(/^type /, '')
     .split(/\s+as\s+/)[0];
-const wholeWord = (name: string) => new RegExp(`(?<![\\w$])${name.replace(/\$/g, '\\$')}(?![\\w$])`, 'g');
+const wholeWord = (name: string) => new RegExp(`(?<![\\w$])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w$])`, 'g');
 
 /** The text of the call that opens at `start`, to its closing parenthesis. */
 function callText(text: string, start: number): string {
