@@ -5,7 +5,7 @@ import { appConfig } from 'shared';
 import { uploadTemplates } from 'shared/transloadit-config';
 import { getPublicFileUrl } from '~/modules/attachment/file-url';
 import { toastOffline } from '~/modules/common/toaster/toaster';
-import { uploader } from '~/modules/common/uploader/use-uploader';
+import { closeUploader, openUploader } from '~/modules/common/uploader/open-uploader';
 
 interface ImageUploadOptions {
   templateId: 'thumbnail' | 'banner';
@@ -22,7 +22,7 @@ export const openImageUpload = ({ templateId, organizationId, title, onUploaded,
   if (!onlineManager.isOnline()) return toastOffline();
 
   const [resultStep] = uploadTemplates[templateId].use;
-  uploader.getState().create({
+  void openUploader({
     organizationId,
     plugins: ['webcam', 'image-editor', 'url'],
     // One picture, cropped and uploaded in one step
@@ -31,13 +31,13 @@ export const openImageUpload = ({ templateId, organizationId, title, onUploaded,
     onComplete(results) {
       const key = results[resultStep][0].url;
       if (key) onUploaded(getPublicFileUrl(key));
-      uploader.getState().remove();
+      closeUploader();
     },
     onDeleteImage:
       onDelete &&
       (() => {
         onDelete();
-        uploader.getState().remove();
+        closeUploader();
       }),
     title,
   });

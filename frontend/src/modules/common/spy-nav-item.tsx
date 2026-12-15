@@ -3,11 +3,10 @@
 import { Link } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 import type { CSSProperties, ReactNode } from 'react';
-import { scrollToSectionById } from '~/hooks/scroll-spy-store';
+import { scrollToSectionOnClick } from '~/hooks/scroll-spy';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
-import { isModifiedClick } from '~/utils/is-modified-click';
 
 interface IndicatorBarProps {
   /** Shared by the bars of one list, so the bar springs from row to row. */
@@ -46,18 +45,7 @@ export function SpyNavItem({ id, isActive, layoutId, className, children }: SpyN
         variant="nav"
         size="sm"
         className={cn('group-data-spy-active/spy:text-foreground h-auto min-h-8 w-full gap-2 py-1.5 text-left whitespace-normal', className)}
-        render={
-          <Link
-            to="."
-            hash={id}
-            replace
-            onClick={(event) => {
-              if (isModifiedClick(event)) return;
-              event.preventDefault();
-              scrollToSectionById(id);
-            }}
-          />
-        }
+        render={<Link to="." hash={id} replace onClick={(event) => scrollToSectionOnClick(event, id)} />}
       >
         <span className="line-clamp-2 text-sm">{children}</span>
       </Button>

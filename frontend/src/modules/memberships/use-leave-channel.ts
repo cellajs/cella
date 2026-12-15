@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 // biome-ignore lint/style/noRestrictedImports: colocated mutation for an imperative leave-entity flow tied to a confirmation dialog.
 import { type ChannelBase, leaveMembership } from 'sdk';
 import { appConfig } from 'shared';
-import type { CallbackArgs } from '~/modules/common/data-table/types';
+import type { CallbackArgs } from '~/modules/common/form/types';
 import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
 import { invalidateMemberships } from '~/modules/me/memberships-cache';
 import { cacheRemove } from '~/query/lists/cache-mutations';

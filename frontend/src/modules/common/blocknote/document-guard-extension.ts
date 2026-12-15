@@ -7,7 +7,7 @@ import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirr
 import type { EditorView } from 'prosemirror-view';
 import { bracketDepth, documentRequestBytes, maxBlockDepth, maxDocumentRequestBytes } from 'shared/documents/document-limits';
 import { ySyncPluginKey, yUndoPluginKey } from 'y-prosemirror';
-import { excerptLength } from '~/modules/common/blocknote/helpers/pasted-text';
+import { excerptLength } from '~/modules/common/blocknote/helpers/text-file';
 import type { CustomBlock, CustomBlockNoteEditor, InsertedBlocks } from '~/modules/common/blocknote/types';
 import { toaster } from '~/modules/common/toaster/toaster';
 
@@ -28,8 +28,7 @@ const fileBlockBaseBytes = 1024;
 // Most an excerpt character takes: a control character is six characters in the JSON and seven bytes in the request.
 const excerptCharBytes = 7;
 
-/** Meta `measured` lets an edit through that the limit helpers measured with the edits after it. */
-export const documentGuardKey = new PluginKey('document-guard');
+// Measure: a document's request as the server measures it, cached per node
 
 /** A document measured by the server's rule: `documentRequestBytes`, `bracketDepth` and its block levels. */
 interface DocumentMeasure {
@@ -37,12 +36,6 @@ interface DocumentMeasure {
   brackets: number;
   levels: number;
 }
-
-/** The line an editor shows above its document: full past the limit or once a small edit was refused for its size. */
-export type DocumentFill = 'nearly-full' | 'full';
-
-type Refusal = 'size' | 'nesting';
-type Step = Transaction['steps'][number];
 
 // By node: ProseMirror shares an unchanged node between documents
 const blockMeasures = new WeakMap<PMNode, DocumentMeasure>();
@@ -88,6 +81,22 @@ export const measureDocument = (doc: PMNode): DocumentMeasure => {
 export const documentRoom = (editor: CustomBlockNoteEditor) =>
   Math.max(0, maxDocumentRequestBytes - measureDocument(editor.prosemirrorState.doc).bytes);
 
+// A string is escaped in the document's JSON and again in the request; its quote marks count in `runBytes`.
+const textBytes = (text: string) => documentRequestBytes(JSON.stringify(text)) - 4;
+
+// A run's object plus the run it splits off: each mark's attributes (a link's address) count twice
+const runBytes = (marks: readonly Mark[]) =>
+  120 + marks.reduce((sum, mark) => sum + 2 * documentRequestBytes(JSON.stringify(mark.attrs)) + 2 * mark.type.name.length + 24, 0);
+
+/** Most bytes a file's block takes once its upload filled it in; its name is in the block and in its address. */
+export const fileBlockRoom = (file: { name: string; type: string }) =>
+  fileBlockBaseBytes + 2 * textBytes(file.name) + textBytes(file.type) + excerptCharBytes * excerptLength;
+
+// Outside writes: a change code makes passes the limit as a whole, then the guard as measured
+
+/** Meta `measured` lets an edit through that the limit helpers measured with the edits after it. */
+export const documentGuardKey = new PluginKey('document-guard');
+
 export type DocumentChange = (tr: Transaction) => void;
 
 /** Replaces block `id` with `blocks`, then its nested blocks a level up: text typed under a file stays in place. */
@@ -128,6 +137,14 @@ export const changeWithinLimit = (editor: CustomBlockNoteEditor, changes: Docume
   return true;
 };
 
+// The guard: judges each local edit and keeps the editor's fill
+
+/** The line an editor shows above its document: full past the limit or once a small edit was refused for its size. */
+export type DocumentFill = 'nearly-full' | 'full';
+
+type Refusal = 'size' | 'nesting';
+type Step = Transaction['steps'][number];
+
 // By shape: prosemirror-transform is no dependency of the app, and a minified build renames its classes
 const replaceOf = (step: Step) => {
   if (!('slice' in step) || !(step.slice instanceof Slice) || !('from' in step) || !('to' in step)) return undefined;
@@ -143,17 +160,6 @@ const holds = (slice: Slice, test: (node: PMNode) => boolean) => {
   });
   return found;
 };
-
-// A string is escaped in the document's JSON and again in the request; its quote marks count in `runBytes`.
-const textBytes = (text: string) => documentRequestBytes(JSON.stringify(text)) - 4;
-
-// A run's object plus the run it splits off: each mark's attributes (a link's address) count twice
-const runBytes = (marks: readonly Mark[]) =>
-  120 + marks.reduce((sum, mark) => sum + 2 * documentRequestBytes(JSON.stringify(mark.attrs)) + 2 * mark.type.name.length + 24, 0);
-
-/** Most bytes a file's block takes once its upload filled it in; its name is in the block and in its address. */
-export const fileBlockRoom = (file: { name: string; type: string }) =>
-  fileBlockBaseBytes + 2 * textBytes(file.name) + textBytes(file.type) + excerptCharBytes * excerptLength;
 
 // The most an edit adds that only puts text in or takes content out; undefined for any other edit
 const textGrowth = (tr: Transaction) => {
@@ -250,6 +256,7 @@ const takesOut = (tr: Transaction) =>
     return !!replace && replace.from < replace.to && !holds(replace.slice, (node) => node.isText || node.type.isInGroup('blockContent'));
   });
 
+// Every mounted editor, across documents: a drop one editor refuses stays in the editor it came from
 const views = new Set<EditorView>();
 
 // The block ids of a drop another editor refused; BlockNote takes them out of `source` after the drop.

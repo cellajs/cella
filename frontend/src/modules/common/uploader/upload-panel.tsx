@@ -2,12 +2,13 @@
 
 import type { Uppy } from '@uppy/core';
 import { UppyContextProvider, useDropzone, useUppyEvent, useUppyState } from '@uppy/react';
-import i18n from 'i18next';
+import type { TFunction } from 'i18next';
 import { FolderOpenIcon, PlusIcon, UploadIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from 'shared/utils/format-bytes';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
+import { useEventListener } from '~/hooks/use-event-listener';
 import type { TKey } from '~/lib/i18n-locales';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { AudioPanel } from '~/modules/common/uploader/audio-panel';
@@ -30,20 +31,17 @@ const everyKind: TKey[] = [...kindTypes.map(([kind]) => kind), 'c:file_other'];
 
 const kindOf = (type: string) => kindTypes.find(([, types]) => types.includes(type))?.[0] ?? 'c:file_other';
 
-const generateRestrictionNote = ({ allowedFileTypes, maxNumberOfFiles, maxFileSize }: Partial<CustomUppyOptions['restrictions']>) => {
+const restrictionNote = (t: TFunction, { allowedFileTypes, maxNumberOfFiles, maxFileSize }: Partial<CustomUppyOptions['restrictions']>) => {
   const kinds = allowedFileTypes?.includes('*/*') ? everyKind : [...new Set((allowedFileTypes ?? []).map(kindOf))];
 
   const labels: string[] = [];
   // Allowing every kind is no restriction
   if (kinds.length && kinds.length < everyKind.length) {
-    const names = kinds.map((kind) => i18n.t('c:upload_note.kind', { kind: i18n.t(kind) }));
-    labels.push(i18n.t('c:upload_note.only', { kinds: formatList(names) }));
+    const names = kinds.map((kind) => t('c:upload_note.kind', { kind: t(kind) }));
+    labels.push(t('c:upload_note.only', { kinds: formatList(names) }));
   }
-  if (maxNumberOfFiles != null) labels.push(i18n.t('c:upload_note.max_files', { count: maxNumberOfFiles }));
-  if (maxFileSize != null) {
-    const size = new Intl.NumberFormat(i18n.language, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 });
-    labels.push(i18n.t('c:upload_note.max_size', { size: size.format(maxFileSize / 1024 / 1024) }));
-  }
+  if (maxNumberOfFiles != null) labels.push(t('c:upload_note.max_files', { count: maxNumberOfFiles }));
+  if (maxFileSize != null) labels.push(t('c:upload_note.max_size', { size: formatBytes(maxFileSize) }));
 
   return labels.join(' · ');
 };
@@ -124,11 +122,7 @@ function FilesView({ uppy, sources, onPick, onCrop }: FilesViewProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   // Entering a child fires before leaving its parent: the depth reaches zero only when the drag leaves the panel
   const [dragDepth, setDragDepth] = useState(0);
-
   const files = Object.values(useUppyState(uppy, (state) => state.files));
-  const isUploading = useUppyState(uppy, (state) => Object.keys(state.currentUploads).length > 0);
-  const totalProgress = useUppyState(uppy, (state) => state.totalProgress);
-  const hasError = useUppyState(uppy, (state) => state.error !== null);
 
   const { getRootProps, getInputProps } = useDropzone({
     noClick: true,
@@ -137,29 +131,26 @@ function FilesView({ uppy, sources, onPick, onCrop }: FilesViewProps) {
     onDrop: () => setDragDepth(0),
   });
 
-  // The dialog holds the focus, so a paste anywhere in it reaches the document
-  useEffect(() => {
-    const addPasted = (event: ClipboardEvent) => {
-      const pasted = [...(event.clipboardData?.files ?? [])];
-      if (!pasted.length) return;
-      event.preventDefault();
-      uppy.addFiles(pasted.map((file) => ({ source: 'paste', name: file.name, type: file.type, data: file })));
-    };
-    document.addEventListener('paste', addPasted);
-    return () => document.removeEventListener('paste', addPasted);
-  }, [uppy]);
+  // The dialog holds the focus, so a paste anywhere in it bubbles to the window
+  useEventListener('paste', (event) => {
+    const pasted = [...(event.clipboardData?.files ?? [])];
+    if (!pasted.length) return;
+    event.preventDefault();
+    uppy.addFiles(pasted.map((file) => ({ source: 'paste', name: file.name, type: file.type, data: file })));
+  });
 
   const browse = () => inputRef.current?.click();
-  const note = generateRestrictionNote(uppy.opts.restrictions);
+  const note = restrictionNote(t, uppy.opts.restrictions);
   const isDragging = dragDepth > 0;
-  const count = files.length;
 
   return (
     <div {...getRootProps()} className="grid min-w-0 gap-4">
       <input ref={inputRef} {...getInputProps()} hidden />
       {note && <p className="text-muted-foreground text-sm">{note}</p>}
 
-      {count === 0 && isPhone && (
+      {files.length > 0 ? (
+        <FileQueue uppy={uppy} files={files} sources={sources} onPick={onPick} onCrop={onCrop} onBrowse={browse} isDragging={isDragging} />
+      ) : isPhone ? (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-2">
           <Button variant="outline" size="auto" className="flex-col gap-1.5 px-2 py-3" onClick={browse}>
             <FolderOpenIcon className="size-5" />
@@ -167,9 +158,7 @@ function FilesView({ uppy, sources, onPick, onCrop }: FilesViewProps) {
           </Button>
           <SourceButtons sources={sources} onPick={onPick} look="tile" />
         </div>
-      )}
-
-      {count === 0 && !isPhone && (
+      ) : (
         <>
           <div
             className={cn(
@@ -191,48 +180,64 @@ function FilesView({ uppy, sources, onPick, onCrop }: FilesViewProps) {
           )}
         </>
       )}
-
-      {count > 0 && (
-        <>
-          <UploadFileRows uppy={uppy} files={files} isUploading={isUploading} onCrop={onCrop} />
-          {!isUploading && (
-            <div
-              className={cn(
-                'border-input flex items-center gap-1 rounded-md border border-dashed p-1 transition-colors',
-                isDragging && 'border-primary bg-primary/5',
-              )}
-            >
-              <Button variant="ghost" size="sm" onClick={browse}>
-                <PlusIcon className="size-4" />
-                {t('c:add_files')}
-              </Button>
-              <div className="ml-auto flex">
-                <SourceButtons sources={sources} onPick={onPick} look="icon" />
-              </div>
-            </div>
-          )}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <p className="text-muted-foreground text-sm sm:mr-auto" aria-live="polite">
-              {isUploading
-                ? t('c:uploading_files', { count, percent: totalProgress })
-                : t('c:files_summary', { count, size: formatBytes(files.reduce((total, file) => total + (file.size ?? 0), 0)) })}
-            </p>
-            {isUploading ? (
-              <Button variant="outline" onClick={() => uppy.cancelAll()}>
-                {t('c:cancel_upload')}
-              </Button>
-            ) : hasError ? (
-              <Button size={isPhone ? 'block' : 'default'} onClick={() => runUpload(uppy.retryAll())}>
-                {t('c:retry_upload')}
-              </Button>
-            ) : (
-              <Button size={isPhone ? 'block' : 'default'} onClick={() => runUpload(uppy.upload())}>
-                {t('c:upload_files', { count })}
-              </Button>
-            )}
-          </div>
-        </>
-      )}
     </div>
+  );
+}
+
+interface FileQueueProps extends FilesViewProps {
+  files: CustomUppyFile[];
+  onBrowse: () => void;
+  isDragging: boolean;
+}
+
+/** The added files, a bar to add more, and the upload, retry or cancel button. */
+function FileQueue({ uppy, files, sources, onPick, onCrop, onBrowse, isDragging }: FileQueueProps) {
+  const { t } = useTranslation();
+  const isPhone = useBreakpointBelow('sm');
+  const isUploading = useUppyState(uppy, (state) => Object.keys(state.currentUploads).length > 0);
+  const totalProgress = useUppyState(uppy, (state) => state.totalProgress);
+  const hasError = useUppyState(uppy, (state) => state.error !== null);
+  const count = files.length;
+
+  return (
+    <>
+      <UploadFileRows uppy={uppy} files={files} isUploading={isUploading} onCrop={onCrop} />
+      {!isUploading && (
+        <div
+          className={cn(
+            'border-input flex items-center gap-1 rounded-md border border-dashed p-1 transition-colors',
+            isDragging && 'border-primary bg-primary/5',
+          )}
+        >
+          <Button variant="ghost" size="sm" onClick={onBrowse}>
+            <PlusIcon className="size-4" />
+            {t('c:add_files')}
+          </Button>
+          <div className="ml-auto flex">
+            <SourceButtons sources={sources} onPick={onPick} look="icon" />
+          </div>
+        </div>
+      )}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <p className="text-muted-foreground text-sm sm:mr-auto" aria-live="polite">
+          {isUploading
+            ? t('c:uploading_files', { count, percent: totalProgress })
+            : t('c:files_summary', { count, size: formatBytes(files.reduce((total, file) => total + (file.size ?? 0), 0)) })}
+        </p>
+        {isUploading ? (
+          <Button variant="outline" onClick={() => uppy.cancelAll()}>
+            {t('c:cancel_upload')}
+          </Button>
+        ) : hasError ? (
+          <Button size={isPhone ? 'block' : 'default'} onClick={() => runUpload(uppy.retryAll())}>
+            {t('c:retry_upload')}
+          </Button>
+        ) : (
+          <Button size={isPhone ? 'block' : 'default'} onClick={() => runUpload(uppy.upload())}>
+            {t('c:upload_files', { count })}
+          </Button>
+        )}
+      </div>
+    </>
   );
 }

@@ -8,19 +8,14 @@ import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/clos
 import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge';
 import type { Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/types';
 import { motion } from 'motion/react';
-import { type ReactNode, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { type ReactNode, type Ref, type RefObject, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useLatestRef } from '~/hooks/use-latest-ref';
-import { PanelCollapseContext, PanelDragHandleContext } from '~/modules/common/board/board-drag';
-import { useBoardStore } from '~/modules/common/board/board-store';
+import { BoardPanelContext } from '~/modules/common/board/board-drag';
+import { boardStore, useBoardStore } from '~/modules/common/board/board-store';
 import { DropIndicator } from '~/modules/common/drop-indicator';
 import { followReorderFocus } from '~/modules/common/reorder-handle/reorder-handle';
-import {
-  type PanelGroupApi,
-  panelGlideDuration,
-  ResizablePanel,
-  ResizablePanelGroup,
-  ResizableSeparator,
-} from '~/modules/common/resizable-panels/resizable-panels';
+import { panelGlideDuration } from '~/modules/common/resizable-panels/panel-group';
+import { type PanelGroupApi, ResizablePanel, ResizablePanelGroup, ResizableSeparator } from '~/modules/common/resizable-panels/resizable-panels';
 import { ScrollArea } from '~/modules/ui/scroll-area';
 import { scrollBehavior } from '~/utils/reduced-motion';
 
@@ -47,9 +42,7 @@ interface BoardLayoutProps {
   children: (panelId: string, index: number) => ReactNode;
   /** Makes the panels reorderable; without it a panel stays in its place. */
   onPanelReorder?: (newOrder: string[], sourcePanelId: string) => void;
-  /** The row always fits its parent, for a parent that cannot scroll: see the F rules in resizable-panels.md. */
-  mustFit?: boolean;
-  ref?: React.Ref<BoardLayoutHandle>;
+  ref?: Ref<BoardLayoutHandle>;
 }
 
 // biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which pragmatic-drag-and-drop's data records ask for
@@ -74,24 +67,21 @@ function reorderPanels(currentOrder: string[], sourceId: string, targetId: strin
 }
 
 // Panel widths are in pixels, not percentages.
-export function BoardLayout({ boardId, panels, defaultLayout, onLayoutChanged, children, onPanelReorder, mustFit, ref }: BoardLayoutProps) {
+export function BoardLayout({ boardId, panels, defaultLayout, onLayoutChanged, children, onPanelReorder, ref }: BoardLayoutProps) {
   const reorderable = !!onPanelReorder;
   const setPanelCollapsed = useBoardStore((state) => state.setPanelCollapsed);
-  const panelGroupApiRef = useRef<PanelGroupApi | null>(null);
+  const groupRef = useRef<PanelGroupApi>(null);
 
-  const handleReady = (api: PanelGroupApi) => {
-    panelGroupApiRef.current = api;
-  };
+  const handlePanelToggle = (panelId: string) => groupRef.current?.togglePanel(panelId);
 
-  const handlePanelToggle = (panelId: string) => panelGroupApiRef.current?.togglePanel(panelId);
-
-  // The store holds only the state: a panel opened from outside the layout gets its width here
+  // A store write that unfolds a mounted panel is a command, and the group glides the panel open.
+  // A fold goes through the group alone: it reports one at the glide's end, and a store write would swap the content before the edge moves.
   useEffect(
     () =>
-      useBoardStore.subscribe((state, prev) => {
+      boardStore.subscribe((state, prev) => {
         if (state.panelCollapseState === prev.panelCollapseState) return;
         for (const [panelId, collapsed] of Object.entries(prev.panelCollapseState)) {
-          if (collapsed && !state.panelCollapseState[panelId]) panelGroupApiRef.current?.expandPanel(panelId);
+          if (collapsed && !state.panelCollapseState[panelId]) groupRef.current?.expandPanel(panelId);
         }
       }),
     [],
@@ -99,7 +89,7 @@ export function BoardLayout({ boardId, panels, defaultLayout, onLayoutChanged, c
 
   useImperativeHandle(ref, () => ({
     expandAndScrollToPanel(panelId: string) {
-      panelGroupApiRef.current?.expandPanel(panelId);
+      groupRef.current?.expandPanel(panelId);
 
       // Once the glide has the panel at its open width
       window.setTimeout(() => {
@@ -136,14 +126,14 @@ export function BoardLayout({ boardId, panels, defaultLayout, onLayoutChanged, c
         onPanelReorder(newOrder, source.data.panelId);
       },
     });
-  }, [onPanelReorder]);
+  }, [onPanelReorder, panelIdsRef]);
 
   const panelGroup = (
     <ResizablePanelGroup
-      id={`panels-${boardId}`}
-      {...{ defaultLayout, mustFit, onLayoutChanged }}
+      key={boardId}
+      ref={groupRef}
+      {...{ defaultLayout, onLayoutChanged }}
       onCollapseChange={setPanelCollapsed}
-      onReady={handleReady}
       className="group/board h-[inherit]"
     >
       {panels.map(({ panelId, label }, i) => (
@@ -157,23 +147,17 @@ export function BoardLayout({ boardId, panels, defaultLayout, onLayoutChanged, c
           {reorderable && dropIndicator?.panelId === panelId && dropIndicator.edge === 'left' && (
             <DropIndicator edge="left" gap={i === 0 ? 0 : 0.6} />
           )}
-          {/* Panel content marks what fades with `hintFadeOut`: frames and avatars stay solid through a collapse hint. */}
-          <ResizablePanel id={panelId} minWidth={panelMinWidth} collapsedWidth={collapsedPanelMinWidth} fade="marked" label={label}>
-            <PanelCollapseScope panelId={panelId} onToggle={handlePanelToggle}>
-              {onPanelReorder ? (
-                <PanelDragWrapper
-                  {...{ panelId, panelIdsRef, onPanelReorder }}
-                  index={i}
-                  total={panels.length}
-                  onEdgeChange={updateDropIndicator}
-                  onPanelToggle={handlePanelToggle}
-                >
-                  {children(panelId, i)}
-                </PanelDragWrapper>
-              ) : (
-                children(panelId, i)
-              )}
-            </PanelCollapseScope>
+          {/* Panel content marks what fades with `hint-fade-out`: frames and avatars stay solid through a collapse hint. */}
+          <ResizablePanel id={panelId} minWidth={panelMinWidth} collapsedWidth={collapsedPanelMinWidth} label={label}>
+            <BoardPanelFrame
+              {...{ panelId, panelIdsRef, onPanelReorder }}
+              index={i}
+              total={panels.length}
+              onEdgeChange={updateDropIndicator}
+              onPanelToggle={handlePanelToggle}
+            >
+              {children(panelId, i)}
+            </BoardPanelFrame>
           </ResizablePanel>
           {reorderable && dropIndicator?.panelId === panelId && dropIndicator.edge === 'right' && <DropIndicator edge="right" gap={-0.1} />}
 
@@ -201,57 +185,44 @@ export function BoardLayout({ boardId, panels, defaultLayout, onLayoutChanged, c
   );
 }
 
-function PanelCollapseScope({ panelId, onToggle, children }: { panelId: string; onToggle: (panelId: string) => void; children: ReactNode }) {
-  return <PanelCollapseContext.Provider value={{ panelId, onToggleCollapsed: () => onToggle(panelId) }}>{children}</PanelCollapseContext.Provider>;
-}
-
-function PanelDragWrapper({
-  panelId,
-  index,
-  total,
-  panelIdsRef,
-  onEdgeChange,
-  onPanelToggle,
-  onPanelReorder,
-  children,
-}: {
+interface BoardPanelFrameProps {
   panelId: string;
   index: number;
   total: number;
-  panelIdsRef: React.RefObject<string[]>;
+  panelIdsRef: RefObject<string[]>;
   onEdgeChange: (indicator: { panelId: string; edge: Edge } | null) => void;
   onPanelToggle: (panelId: string) => void;
-  onPanelReorder: (newOrder: string[], sourcePanelId: string) => void;
+  onPanelReorder?: (newOrder: string[], sourcePanelId: string) => void;
   children: ReactNode;
-}) {
+}
+
+function BoardPanelFrame({ panelId, index, total, panelIdsRef, onEdgeChange, onPanelToggle, onPanelReorder, children }: BoardPanelFrameProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [handleEl, setHandleEl] = useState<HTMLElement | null>(null);
   const [previewContainer, setPreviewContainer] = useState<HTMLElement | null>(null);
 
-  const handleMove = (step: -1 | 1) => {
-    const currentOrder = panelIdsRef.current;
-    const currentIdx = currentOrder.indexOf(panelId);
-    const targetIdx = currentIdx + step;
-    if (targetIdx < 0 || targetIdx >= currentOrder.length) return;
+  const reorder = onPanelReorder
+    ? {
+        registerHandle: setHandleEl,
+        onMove: (step: -1 | 1) => {
+          const currentOrder = panelIdsRef.current;
+          const currentIdx = currentOrder.indexOf(panelId);
+          const targetIdx = currentIdx + step;
+          if (targetIdx < 0 || targetIdx >= currentOrder.length) return;
 
-    const newOrder = [...currentOrder];
-    [newOrder[currentIdx], newOrder[targetIdx]] = [newOrder[targetIdx], newOrder[currentIdx]];
-    onPanelReorder(newOrder, panelId);
-  };
-
-  const ctxValue = {
-    panelId,
-    registerHandle: setHandleEl,
-    onMove: handleMove,
-    onToggleCollapsed: () => onPanelToggle(panelId),
-    previewContainer,
-    index,
-    total,
-  };
+          const newOrder = [...currentOrder];
+          [newOrder[currentIdx], newOrder[targetIdx]] = [newOrder[targetIdx], newOrder[currentIdx]];
+          onPanelReorder(newOrder, panelId);
+        },
+        previewContainer,
+        index,
+        total,
+      }
+    : null;
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
-    if (!wrapper) return;
+    if (!wrapper || !onPanelReorder) return;
 
     const cleanups: (() => void)[] = [
       dropTargetForElements({
@@ -298,23 +269,13 @@ function PanelDragWrapper({
     }
 
     return combine(...cleanups);
-  }, [panelId, panelIdsRef, handleEl, onEdgeChange]);
+  }, [panelId, panelIdsRef, handleEl, onEdgeChange, onPanelReorder]);
 
   return (
-    <PanelDragHandleContext.Provider value={ctxValue}>
+    <BoardPanelContext value={{ panelId, onToggleCollapsed: () => onPanelToggle(panelId), reorder }}>
       <div ref={wrapperRef} className="h-full">
         {children}
       </div>
-    </PanelDragHandleContext.Provider>
+    </BoardPanelContext>
   );
-}
-
-interface BoardPanelContentProps {
-  isCollapsed: boolean;
-  collapsedContent: ReactNode;
-  children: ReactNode;
-}
-
-export function BoardPanelContent({ isCollapsed, collapsedContent, children }: BoardPanelContentProps) {
-  return <>{isCollapsed ? collapsedContent : children}</>;
 }

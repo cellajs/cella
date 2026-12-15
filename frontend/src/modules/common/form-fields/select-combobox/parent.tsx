@@ -33,16 +33,11 @@ export function useParentChannels(parentType: ChannelEntityType, organizationId?
 export function SelectParentFormField<TFieldValues extends FieldValues>({
   parentType,
   organizationId,
-  control,
-  name,
-  label,
   options: passedOptions,
   onSelect,
-  required,
-  disabled,
-  clearable,
+  ...field
 }: SelectParentFormFieldProps<TFieldValues>) {
-  const { items } = useParentChannels(parentType, organizationId, !disabled);
+  const { items } = useParentChannels(parentType, organizationId, !field.disabled);
 
   const options: ComboboxSelectProps['options'] =
     passedOptions ??
@@ -54,7 +49,8 @@ export function SelectParentFormField<TFieldValues extends FieldValues>({
 
   return (
     <ComboboxFormField
-      {...{ control, name, label, required, disabled, options, clearable }}
+      {...field}
+      options={options}
       onSelect={(nextValue) => {
         const selectedItem = items.find((item) => item.id === nextValue);
         if (selectedItem) onSelect?.(selectedItem);

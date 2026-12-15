@@ -6,9 +6,9 @@ import i18n from 'i18next';
 import { isUuid } from 'shared/utils/entity-id';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { writeKeepingMark } from '~/query/lists/cache-mutations';
+import { rewriteUrlToSlug } from '~/query/lists/rewrite-url-to-slug';
 import { queryClient } from '~/query/query-client';
 import type { RouteCause } from '~/routes/-router-instance';
-import { rewriteUrlToSlug } from '~/utils/rewrite-url-to-slug';
 
 interface ResolveChannelBySlugConfig<T extends { id: string; slug: string }, TParams extends Record<string, string>, TQueryKey extends QueryKey> {
   params: TParams;

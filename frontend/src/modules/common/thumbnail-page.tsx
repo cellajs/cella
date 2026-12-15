@@ -3,8 +3,8 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { FileKindName } from 'shared/file-kind';
-import { fileKindView } from '~/modules/attachment/file-placeholder';
-import { useUIStore } from '~/modules/ui/ui-store';
+import { fileKindView } from '~/modules/common/file-placeholder';
+import { useUIStore } from '~/modules/common/ui-store';
 
 const thumbnailRoute = getRouteApi('/_public/thumbnail');
 

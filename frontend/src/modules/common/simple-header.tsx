@@ -2,8 +2,8 @@
 
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useHasScrolled } from '~/hooks/use-has-scrolled';
 import type { TKey } from '~/lib/i18n-locales';
+import { useHasScrolled } from '~/modules/common/use-has-scrolled';
 import { cn } from '~/utils/cn';
 
 interface SimpleHeaderProps {
@@ -15,9 +15,9 @@ interface SimpleHeaderProps {
   collapseText?: boolean;
 }
 
-export function SimpleHeader({ heading, text, children, className = '', collapseText }: SimpleHeaderProps) {
+export function SimpleHeader({ heading, text, children, className = '', collapseText = false }: SimpleHeaderProps) {
   const { t } = useTranslation();
-  const hasScrolled = useHasScrolled();
+  const hasScrolled = useHasScrolled(collapseText);
 
   return (
     <div className={cn('flex flex-col', !collapseText && 'gap-1', className)}>
@@ -29,7 +29,7 @@ export function SimpleHeader({ heading, text, children, className = '', collapse
             collapseText && 'mt-1 max-h-24 transition-[max-height,opacity,margin] duration-300 ease-in-out',
             collapseText &&
               hasScrolled &&
-              'overflow-hidden group-data-[sticky=true]/sticky:mt-0 group-data-[sticky=true]/sticky:max-h-0 group-data-[sticky=true]/sticky:opacity-0',
+              'overflow-hidden group-data-stuck/sticky:mt-0 group-data-stuck/sticky:max-h-0 group-data-stuck/sticky:opacity-0',
           )}
         >
           {t(text)}

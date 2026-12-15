@@ -1,8 +1,7 @@
 // review:unreviewed
 
 // @vitest-environment jsdom
-import type * as React from 'react';
-import { act, createRef, type ReactNode } from 'react';
+import { act, createRef, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { hierarchy, type OrganizationRole } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -23,11 +22,11 @@ const { Combobox, ComboboxInput, ComboboxItem, ComboboxList } = await import('~/
 const { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } = await import('~/modules/ui/select');
 const { Tabs, TabsList, TabsTrigger } = await import('~/modules/ui/tabs');
 const { Textarea } = await import('~/modules/ui/textarea');
-const { Form, FormField, FormItem, FormLabel } = await import('~/modules/ui/field');
+const { FormField, FormItem, FormLabel } = await import('~/modules/ui/form');
 const { SelectRoleRadio } = await import('~/modules/common/form-fields/select-role-radio');
-const { SelectRoles } = await import('~/modules/common/form-fields/select-roles');
+const { SelectRoles } = await import('~/modules/system/select-roles');
 const { OneTimeCodeForm } = await import('~/modules/auth/one-time-code-form');
-const { useForm } = await import('react-hook-form');
+const { FormProvider, useForm } = await import('react-hook-form');
 
 let root: Root | undefined;
 let container: HTMLDivElement;
@@ -58,10 +57,10 @@ describe('render prop', () => {
     const outerRef = createRef<HTMLAnchorElement>();
     const innerRef = createRef<HTMLAnchorElement>();
     const onOuterClick = vi.fn();
-    const onInnerClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
+    const onInnerClick = vi.fn((event: MouseEvent) => event.preventDefault());
     const el = await render(
       <Button
-        ref={outerRef as unknown as React.Ref<HTMLButtonElement>}
+        ref={outerRef as unknown as Ref<HTMLButtonElement>}
         variant="secondary"
         className="caller-class"
         onClick={onOuterClick}
@@ -252,7 +251,7 @@ describe('role selectors in a form field', () => {
   function RoleForm() {
     const form = useForm<{ role?: OrganizationRole }>();
     return (
-      <Form {...form}>
+      <FormProvider {...form}>
         <FormField
           control={form.control}
           name="role"
@@ -263,7 +262,7 @@ describe('role selectors in a form field', () => {
             </FormItem>
           )}
         />
-      </Form>
+      </FormProvider>
     );
   }
 
@@ -288,7 +287,7 @@ describe('role selectors in a form field', () => {
     function RolesForm() {
       const form = useForm<{ roles: OrganizationRole[] }>({ defaultValues: { roles: [] } });
       return (
-        <Form {...form}>
+        <FormProvider {...form}>
           <FormField
             control={form.control}
             name="roles"
@@ -298,7 +297,7 @@ describe('role selectors in a form field', () => {
               </FormItem>
             )}
           />
-        </Form>
+        </FormProvider>
       );
     }
     const el = await render(<RolesForm />);

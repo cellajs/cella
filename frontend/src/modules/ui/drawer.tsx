@@ -1,12 +1,9 @@
 // review:unreviewed
 
 import { Drawer as DrawerPrimitive } from '@base-ui/react/drawer';
-import { XIcon } from 'lucide-react';
-import { type ComponentProps, createContext, useRef } from 'react';
-import { useTranslation } from 'react-i18next';
-import { useStuck } from '~/hooks/use-stuck';
-import { Button } from '~/modules/ui/button';
-import type { HeaderBarProps } from '~/modules/ui/dialog';
+import { type ComponentProps, createContext } from 'react';
+import { type HeaderBarProps, HeaderClose } from '~/modules/ui/dialog';
+import { useStuck } from '~/modules/ui/use-stuck';
 import { cn } from '~/utils/cn';
 
 export function Drawer({ ...props }: DrawerPrimitive.Root.Props) {
@@ -111,9 +108,7 @@ export function DrawerContent({
 
 /** A bottom drawer shows no close X: its handle closes it. */
 export function DrawerHeader({ className, sticky, closeButton = true, children, ...props }: HeaderBarProps) {
-  const { t } = useTranslation();
-  const ref = useRef<HTMLDivElement>(null);
-  useStuck(ref, !!sticky);
+  const ref = useStuck(!!sticky);
 
   return (
     <div
@@ -129,16 +124,7 @@ export function DrawerHeader({ className, sticky, closeButton = true, children, 
       {...props}
     >
       {children}
-      {closeButton && (
-        <DrawerPrimitive.Close
-          data-slot="drawer-close"
-          render={<Button variant="ghost" size="icon-xs" />}
-          className="-my-1 ml-auto shrink-0 group-data-[swipe-direction=down]/drawer-content:hidden"
-        >
-          <XIcon className="size-4" />
-          <span className="sr-only">{t('c:close')}</span>
-        </DrawerPrimitive.Close>
-      )}
+      {closeButton && <HeaderClose className="group-data-[swipe-direction=down]/drawer-content:hidden" />}
     </div>
   );
 }
@@ -162,10 +148,10 @@ export const DrawerLeadContext = createContext(false);
 /** Names what the drawer's rows act on, which the sheet covers; a name never moves to a line of its own. */
 export function DrawerLead({ className, ...props }: ComponentProps<'p'>) {
   return (
-    <DrawerLeadContext.Provider value={true}>
+    <DrawerLeadContext value={true}>
       {/* A margin: line-clamp clips at the padding box, and padding would show a sliver of the next line */}
       <p data-slot="drawer-lead" className={cn('my-3 text-center text-sm text-balance', className)} {...props} />
-    </DrawerLeadContext.Provider>
+    </DrawerLeadContext>
   );
 }
 

@@ -4,19 +4,20 @@ import { Accordion as AccordionPrimitive } from '@base-ui/react/accordion';
 import { ChevronDownIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { IconComponent } from '~/modules/common/icons/types';
+import { StatusDot, type StatusDotVariant } from '~/modules/common/status-dot';
 import { AccordionContent } from '~/modules/ui/accordion';
 import { Card } from '~/modules/ui/card';
 import { cn } from '~/utils/cn';
 
-export const tileTones = {
-  success: { dot: 'bg-success', text: 'text-success' },
-  info: { dot: 'bg-info', text: 'text-info' },
-  warning: { dot: 'bg-warning', text: 'text-warning' },
-  destructive: { dot: 'bg-destructive', text: 'text-destructive' },
-  muted: { dot: 'bg-muted-foreground', text: 'text-muted-foreground' },
+export const tileTones: Record<StatusDotVariant, string> = {
+  primary: 'text-primary',
+  brand: 'text-brand',
+  success: 'text-success',
+  info: 'text-info',
+  warning: 'text-warning',
+  destructive: 'text-destructive',
+  muted: 'text-muted-foreground',
 };
-
-export type TileTone = keyof typeof tileTones;
 
 /** A small icon on a tile icon's corner, where a status dot sits; the `bg-card` fill cuts it out of the icon. */
 export function TileIconBadge({ icon: Icon }: { icon: IconComponent }) {
@@ -33,7 +34,7 @@ interface TileHeadProps {
   title: ReactNode;
   badges?: ReactNode;
   /** A new `pulse` value ripples the dot. */
-  status?: { tone: TileTone; label: string; pulse?: number };
+  status?: { tone: StatusDotVariant; label: string; pulse?: number };
   meta: ReactNode;
   wrapMeta?: boolean;
 }
@@ -44,18 +45,15 @@ function TileHead({ icon, title, badges, status, meta, wrapMeta }: TileHeadProps
       <span className="relative shrink-0 [&>img]:size-6 [&>svg]:size-6" aria-hidden="true">
         {icon}
         {status && (
-          <span className={cn('ring-card absolute -right-0.5 bottom-0.5 size-2.5 rounded-full ring-2', tileTones[status.tone].dot)}>
+          <StatusDot variant={status.tone} pulse={false} className="ring-card absolute -right-0.5 bottom-0.5 size-2.5 ring-2">
             {/* Inside the dot: the ripple leaves the dot's ring in place */}
             {status.pulse !== undefined && (
               <span
                 key={status.pulse}
-                className={cn(
-                  'absolute inset-0 animate-[ping_1.2s_ease-out_2_forwards] rounded-full bg-current opacity-45 motion-reduce:hidden',
-                  tileTones[status.tone].text,
-                )}
+                className="absolute inset-0 animate-[ping_1.2s_ease-out_2_forwards] rounded-full bg-inherit opacity-45 motion-reduce:hidden"
               />
             )}
-          </span>
+          </StatusDot>
         )}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -66,7 +64,7 @@ function TileHead({ icon, title, badges, status, meta, wrapMeta }: TileHeadProps
         <span className={cn('text-muted-foreground text-sm', !wrapMeta && 'truncate')}>
           {status && (
             <>
-              <span className={tileTones[status.tone].text}>{status.label}</span>
+              <span className={tileTones[status.tone]}>{status.label}</span>
               {meta && ' · '}
             </>
           )}

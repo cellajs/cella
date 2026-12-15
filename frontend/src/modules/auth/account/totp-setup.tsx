@@ -7,9 +7,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { totpKeyQueryOptions, useCreateTotpMutation } from '~/modules/auth/account/query';
 import { OneTimeCodeForm } from '~/modules/auth/one-time-code-form';
-import { dialoger } from '~/modules/common/dialoger/use-dialoger';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
-import { useOverlayClose } from '~/modules/common/overlay-close';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { SecretBox } from '~/modules/common/secret-box';
 import { Button } from '~/modules/ui/button';
 

@@ -67,9 +67,9 @@ describe('resolvePlacementList', () => {
     { id: 'staff-only', label: key('c:staff'), order: 40, visibleTo: ['organization.admin' as const] },
   ];
 
-  it('drops entries whose required grant or visibleTo pair is absent', () => {
+  it('drops entries whose required action or visibleTo pair is absent', () => {
     expect(resolvePlacementList(slot, items).map((i) => i.id)).toEqual(['general', 'extra']);
-    const full = resolvePlacementList(slot, items, { grants: ['delete'], pairs: ['organization.admin'] });
+    const full = resolvePlacementList(slot, items, { allowedActions: ['delete'], pairs: ['organization.admin'] });
     expect(full.map((i) => i.id)).toEqual(['general', 'staff-only', 'extra', 'danger']);
   });
 });

@@ -2,7 +2,7 @@
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { FormProvider, useForm } from 'react-hook-form';
-import { InputFormField } from '~/modules/common/form-fields/input';
+import { InputFormField } from '~/modules/common/form-fields/input-form-field';
 
 interface StoryFormValues {
   title: string;

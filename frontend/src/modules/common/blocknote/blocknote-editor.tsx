@@ -6,7 +6,7 @@ import '~/modules/common/blocknote/styles.css';
 import type { Dictionary } from '@blocknote/core';
 import * as blocknoteLocales from '@blocknote/core/locales';
 import { withCollaboration } from '@blocknote/core/yjs';
-import { EmojiPickerController, FilePanelController, useCreateBlockNote, useExtensionState } from '@blocknote/react';
+import { EmojiPickerController, useCreateBlockNote, useExtensionState } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
 import i18n from 'i18next';
 import { type MouseEventHandler, type RefObject, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef } from 'react';
@@ -21,49 +21,43 @@ import { useLatestCallback } from '~/hooks/use-latest-ref';
 import type { TKey } from '~/lib/i18n-locales';
 import { resolveBlockNoteFileRef } from '~/modules/attachment/helpers/resolve-url';
 import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
-import { checkedExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';
+import { checklistExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';
 import { headingLevelsExtension } from '~/modules/common/blocknote/custom-elements/heading-levels/heading-levels-extension';
-import { linkCardPasteExtension } from '~/modules/common/blocknote/custom-elements/link-card/link-card-paste-extension';
-import { fileGroupDropPosition, fileGroupExtension } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
+import { editorPropsStore } from '~/modules/common/blocknote/custom-elements/media/editor-props-extension';
+import { fileGroupDropPosition } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
 import { FileGroupFooters } from '~/modules/common/blocknote/custom-elements/media/file-group-footer';
-import {
-  setAddAt,
-  setPresenceLive,
-  setUploadsDocument,
-  uploadsStore,
-  watchUploadsElsewhere,
-} from '~/modules/common/blocknote/custom-elements/media/media-uploads-extension';
 import { MentionMenu } from '~/modules/common/blocknote/custom-elements/mention/mention-menu';
-import { fileEntryExtension } from '~/modules/common/blocknote/custom-file-panel/file-entry-extension';
-import { isAttachmentMedia, settledDocument, settleUploads, waitingFallbackIds } from '~/modules/common/blocknote/custom-file-panel/file-insertion';
-import { pastedMediaExtension } from '~/modules/common/blocknote/custom-file-panel/pasted-media-extension';
-import { FilePanelBridge, useUploadHost } from '~/modules/common/blocknote/custom-file-panel/upload-host';
-import { InlineAddFilesPanel, InlineUppyFilePanel, type UploadingMedia } from '~/modules/common/blocknote/custom-file-panel/uppy-upload-panel';
-import { CustomFormattingToolbar } from '~/modules/common/blocknote/custom-formatting-toolbar/formatting-toolbar';
 import { CustomSideMenu } from '~/modules/common/blocknote/custom-side-menu/side-menu';
-import { CustomSlashMenu } from '~/modules/common/blocknote/custom-slash-menu/slash-menu';
 import { type DocumentFill, documentGuardExtension } from '~/modules/common/blocknote/document-guard-extension';
 import { EditorStatus } from '~/modules/common/blocknote/editor-status';
 import { findClickedMediaBlockId, getParsedContent } from '~/modules/common/blocknote/helpers/blocknote-helpers';
+import { handleEditorKeys } from '~/modules/common/blocknote/helpers/editor-keys';
 import { openAttachment } from '~/modules/common/blocknote/helpers/open-attachment';
 import { pastedTextMaxLines } from '~/modules/common/blocknote/helpers/pasted-text';
 import { shadCNComponents } from '~/modules/common/blocknote/helpers/shad-cn';
 import { isToggleStoredOpen, notifyToggleStates, toggleBlockId, toggleButtonSelector } from '~/modules/common/blocknote/helpers/toggle-state';
-import { useEditorKeyboard } from '~/modules/common/blocknote/hooks/use-editor-keyboard';
+import { useDocumentCommit } from '~/modules/common/blocknote/hooks/use-document-commit';
 import { useSmartBlur } from '~/modules/common/blocknote/hooks/use-smart-blur';
 import { useUntrustedMediaWarning } from '~/modules/common/blocknote/hooks/use-untrusted-media-warning';
-import { useYjsUndoManagerFix } from '~/modules/common/blocknote/hooks/use-yjs-undo-manager-fix';
+import { CustomFormattingToolbar } from '~/modules/common/blocknote/menus/formatting-toolbar';
+import { CustomSlashMenu } from '~/modules/common/blocknote/menus/slash-menu';
 import { type PasteContext, pasteByKind } from '~/modules/common/blocknote/paste-handler';
 import { pasteScrollExtension } from '~/modules/common/blocknote/paste-scroll-extension';
 import { syntaxHighlighter } from '~/modules/common/blocknote/syntax-highlighter';
-import { type CommonBlockNoteProps, type CustomBlockNoteEditor, isMediaBlockType } from '~/modules/common/blocknote/types';
+import { type CustomBlockNoteEditor, type DocumentFiles, type EditorProps, isMediaBlockType } from '~/modules/common/blocknote/types';
 import { undoSelectionExtension } from '~/modules/common/blocknote/undo-selection-extension';
-import type { DocumentHold } from '~/modules/common/yjs/yjs-connections';
-import { useUIStore } from '~/modules/ui/ui-store';
+import { type AttachmentMedia, isAttachmentMedia } from '~/modules/common/blocknote/uploads/file-blocks';
+import { fileEntryExtension } from '~/modules/common/blocknote/uploads/file-entry-extension';
+import { setAddAt, setUploadsDocument, uploadsStore, watchUploadsElsewhere } from '~/modules/common/blocknote/uploads/media-uploads-extension';
+import { pastedMediaExtension } from '~/modules/common/blocknote/uploads/pasted-media-extension';
+import { settleUploads } from '~/modules/common/blocknote/uploads/settled-document';
+import { EditorFilePanel } from '~/modules/common/blocknote/uploads/upload-host';
+import type { UploadingMedia } from '~/modules/common/blocknote/uploads/uppy-upload-panel';
+import { useUIStore } from '~/modules/common/ui-store';
+import type { DocumentHold } from '~/modules/common/yjs/document-hold';
 import { userStore } from '~/modules/user/user-store';
-import { subscribeBeforeLoad } from '~/routes/-router-instance';
+import type { QueryOrgContext } from '~/query/types';
 import { cn } from '~/utils/cn';
-import { onPageHide } from '~/utils/on-page-hide';
 
 /** Yjs connection and cursor identity: an editor that gets this bundle is collaborative. */
 export interface CollaborationBundle {
@@ -84,24 +78,26 @@ export interface BlockNoteContentApi {
   focusSummaryEnd: () => void;
   /** Relies on the editor laying out like the static view. */
   placeCursorAtPoint: (clientX: number, clientY: number) => void;
-  /** False when no checklist item has this `checkboxId`. */
-  toggleChecklist: (checkboxId: string) => boolean;
+  /** False when the block is no checklist item. */
+  toggleChecklist: (blockId: string) => boolean;
   /** Sets each toggle to its stored state, which a static render may have changed after the editor drew the toggle. */
   syncToggles: () => void;
   /** Commits the document like a blur: a cache patch while collaborative, a write for a changed standalone editor. */
   commit: () => void;
   /** Opens the upload dialog; files go at the cursor, or at the end when the document was never focused. */
   addFiles: () => void;
+  /** Reads the uploads once, with no subscription: safe in a render React may discard. */
+  hasUploads: () => boolean;
   /** Resolves once this editor's uploads end; undefined when none is running. */
   uploadsSettled: () => Promise<void> | undefined;
   /** Drops the write waiting for a typing pause: after a form reset, the unmount would write the old document back. */
   discardPendingWrite: () => void;
 }
 
-interface BlockNoteProps extends CommonBlockNoteProps {
-  updateData: (strBlocks: string) => void;
+interface BlockNoteProps extends EditorProps {
+  onCommit: (strBlocks: string) => void;
   autoFocus?: boolean;
-  /** Calls `updateData` on every change; otherwise only on blur, Escape or Cmd+Enter. */
+  /** Calls `onCommit` on every change; otherwise only on blur, Escape or Cmd+Enter. */
   commitOnEveryChange?: boolean;
   collaboration?: CollaborationBundle;
   contentApiRef?: RefObject<BlockNoteContentApi | null>;
@@ -109,9 +105,6 @@ interface BlockNoteProps extends CommonBlockNoteProps {
 }
 
 const blockTypes = objectKeys(customSchema.blockSpecs);
-
-// A write while a paste uploads takes tens of ms (`settledDocument`): such a write waits for a typing pause.
-const settleDelays = { pauseMs: 400, maxWaitMs: 3000 };
 
 const userDictionary = (): Dictionary => {
   const user = userStore.getState().user;
@@ -169,7 +162,7 @@ export function BlockNote({
   contentApiRef,
   onEditorReady,
   fillStatus = true,
-  updateData,
+  onCommit,
   onEscape,
   onCmdEnter,
   onFocus,
@@ -191,49 +184,28 @@ export function BlockNote({
   );
 
   // Pasted or dropped files and long pastes become attachment rows; a mode without rows leaves files to the dialog.
-  const getAttachmentMedia = useLatestCallback(() => (isAttachmentMedia(uploadingMedia) ? uploadingMedia : undefined));
-  const getMediaOrganizationId = useLatestCallback(() => files?.organizationId);
+  const getMedia = useLatestCallback(() => (isAttachmentMedia(uploadingMedia) ? uploadingMedia : undefined));
+  const getFiles = useLatestCallback(() => files);
   // The API reads a card in the document's organization, which only a document of a tenant has.
-  const getLinkCardScope = useLatestCallback(() =>
+  const getLinkCardOrgContext = useLatestCallback(() =>
     allowedBlockTypes.includes('linkCard') && files?.tenantId ? { tenantId: files.tenantId, organizationId: files.organizationId } : undefined,
   );
 
-  // Parse initial content once at creation time so the undo history starts clean
-  const initialContent = collaborative ? undefined : getParsedContent(defaultValue);
-
-  const baseOptions = {
-    schema: customSchema,
-    initialContent,
-    // BlockNoteView's autoFocus prop only stamps a data attribute; focusing on mount is this creation option.
-    autofocus: autoFocus,
-    trailingBlock,
-    dictionary: getDictionary(isAttachmentMedia(uploadingMedia)),
-    // Caller extensions come first: BlockNote keeps the first extension per key and drops later duplicates.
-    extensions: [
-      ...(extensions ?? []),
-      checkedExtension(),
-      headingLevelsExtension({ levels: headingLevels }),
-      syntaxHighlighter,
-      fileEntryExtension({ getMedia: getAttachmentMedia }),
-      pastedMediaExtension({ getOrganizationId: getMediaOrganizationId, getMedia: getAttachmentMedia }),
-      pasteScrollExtension(),
-      undoSelectionExtension(),
-      documentGuardExtension(),
-      ...(appConfig.has.linkCards ? [linkCardPasteExtension({ getScope: getLinkCardScope })] : []),
-    ],
-    // Created once with the editor, but a host's `persist` changes per render: media and the limit are read per paste.
-    pasteHandler: (context: PasteContext) => pasteByKind(context, getAttachmentMedia(), pastedTextMaxLines),
-    dropCursor: { hooks: { computeDropPosition: fileGroupDropPosition } },
-    // Tiptap's mark paste rules are looser than Markdown (`a * b * c` loses its stars); only its link rule stays.
-    _tiptapOptions: { enablePasteRules: ['link'] },
-    // The org context is the fallback for a reference whose attachment is not cached.
-    resolveFileUrl: (ref: string) => resolveBlockNoteFileRef(ref, { tenantId: files?.tenantId, organizationId: files?.organizationId }),
-    ...(ariaLabel && { domAttributes: { editor: { 'aria-label': ariaLabel } } }),
-  };
-
-  const editor = useCreateBlockNote(collaboration ? withCollaboration({ ...baseOptions, collaboration }) : baseOptions);
-
-  useYjsUndoManagerFix(editor, collaborative);
+  const editor = useCreateBlockNote(
+    editorOptions({
+      defaultValue,
+      collaboration,
+      autoFocus,
+      trailingBlock,
+      headingLevels,
+      extensions,
+      ariaLabel,
+      dictionary: getDictionary(isAttachmentMedia(uploadingMedia)),
+      getFiles,
+      getMedia,
+      getLinkCardOrgContext,
+    }),
+  );
 
   const holdDocument = useLatestCallback((blockIds: string[]) => collaboration?.holdDocument?.(blockIds) ?? null);
 
@@ -253,99 +225,24 @@ export function BlockNote({
   const awareness = collaboration?.provider.awareness;
   useEffect(() => (awareness ? watchUploadsElsewhere(editor, awareness) : undefined), [awareness, editor]);
   // A standalone document has no other writer
+  const tenantId = files?.tenantId;
+  const organizationId = files?.organizationId;
   const presenceLive = collaboration ? !!collaboration.presenceLive : true;
-  useEffect(() => setPresenceLive(editor, presenceLive), [editor, presenceLive]);
-
-  // The same context `resolveFileUrl` passes, for signing a file whose row is not cached
-  const mediaTenantId = files?.tenantId;
-  const mediaOrganizationId = files?.organizationId;
   useEffect(() => {
-    editor
-      .getExtension(fileGroupExtension)
-      ?.store.setState((state) => ({ ...state, media: { tenantId: mediaTenantId, organizationId: mediaOrganizationId }, showsAllTiles: editable }));
-  }, [editor, mediaTenantId, mediaOrganizationId, editable]);
+    editorPropsStore(editor).setState({ files: { tenantId, organizationId }, editable, presenceLive });
+  }, [editor, tenantId, organizationId, editable, presenceLive]);
 
   const checkUntrustedMedia = useUntrustedMediaWarning({ organizationId: files?.organizationId }, collaborative);
 
-  // Escape and blur both commit the same document; the second call is skipped.
-  const lastCommittedRef = useRef<string | null>(null);
-
-  // Yjs stores a collaborative document with its uploading blocks; a standalone editor stores what `updateData` gets.
-  const handleUpdateData = (editor: CustomBlockNoteEditor) => {
-    // Before the skip: a failed paste puts in what a form's stored draft already held
-    checkUntrustedMedia(editor.document);
-    const strBlocks = JSON.stringify(collaborative ? editor.document : settledDocument(editor));
-    if (strBlocks === defaultValue || strBlocks === lastCommittedRef.current) return;
-
-    lastCommittedRef.current = strBlocks;
-    updateData(strBlocks);
-  };
-
-  const pendingWriteRef = useRef<{ timer: ReturnType<typeof setTimeout>; since: number }>(undefined);
-  const waitingRef = useRef('');
-
-  const discardPendingWrite = () => {
-    clearTimeout(pendingWriteRef.current?.timer);
-    pendingWriteRef.current = undefined;
-  };
-  const writeNow = (editor: CustomBlockNoteEditor) => {
-    discardPendingWrite();
-    handleUpdateData(editor);
-  };
-  const writePending = useLatestCallback(() => {
-    if (pendingWriteRef.current) writeNow(editor);
+  const { commit, onBlur, onChange, discardPendingWrite } = useDocumentCommit({
+    editor,
+    defaultValue,
+    onCommit,
+    editable,
+    collaborative,
+    commitOnEveryChange,
+    checkUntrustedMedia,
   });
-
-  // A form's first change goes at once: it makes the form dirty, which its draft needs
-  const handleChange = (editor: CustomBlockNoteEditor) => {
-    const waiting = waitingFallbackIds(editor).join();
-    const waitingChanged = waiting !== waitingRef.current;
-    waitingRef.current = waiting;
-    const since = pendingWriteRef.current?.since ?? Date.now();
-    if (!waiting || waitingChanged || lastCommittedRef.current !== defaultValue || Date.now() - since >= settleDelays.maxWaitMs) {
-      writeNow(editor);
-      return;
-    }
-    clearTimeout(pendingWriteRef.current?.timer);
-    pendingWriteRef.current = { since, timer: setTimeout(writePending, settleDelays.pauseMs) };
-  };
-
-  // A layout cleanup writes while the editor is mounted; on page hide this write goes ahead of the form's own flush
-  useLayoutEffect(() => writePending, [writePending]);
-  useEffect(() => (commitOnEveryChange ? onPageHide(writePending, { first: true }) : undefined), [commitOnEveryChange, writePending]);
-
-  // Set by a user change: an untouched standalone editor never writes back a stale or re-serialized document.
-  const touchedRef = useRef(false);
-  useEffect(
-    () =>
-      editor.onChange(() => {
-        touchedRef.current = true;
-      }, false),
-    [editor],
-  );
-
-  // Skips an empty collaborative editor, which may not have synced; a touched standalone one writes even when emptied.
-  const commitDocument = () => {
-    if (collaborative ? editor.isEmpty : !touchedRef.current) return;
-    writeNow(editor);
-  };
-
-  const handleKeyDown = useEditorKeyboard({ editor, onEscape, onCmdEnter, commit: commitDocument });
-
-  // A host closed by an outside press unmounts the focused editor without a blur: the cleanup commits.
-  const commit = useLatestCallback(commitDocument);
-  useEffect(() => {
-    if (!editable || commitOnEveryChange) return;
-    return () => {
-      if (touchedRef.current) commit();
-    };
-  }, [editable, commitOnEveryChange, commit]);
-
-  // Back, forward and a programmatic navigation blur nothing: a changed standalone document commits as the next route loads.
-  useEffect(() => {
-    if (!editable || commitOnEveryChange || collaborative) return;
-    return subscribeBeforeLoad(() => commit());
-  }, [editable, commitOnEveryChange, collaborative, commit]);
 
   // Once the document was focused, its cursor says where new files go.
   const hasFocusedRef = useRef(false);
@@ -367,18 +264,14 @@ export function BlockNote({
       },
       placeCursorAtPoint: (clientX, clientY) => {
         editor.focus();
-        const at = editor.prosemirrorView?.posAtCoords({ left: clientX, top: clientY });
-        if (at && typeof at.pos === 'number') editor._tiptapEditor.commands.setTextSelection(at.pos);
+        const at = editor.prosemirrorView.posAtCoords({ left: clientX, top: clientY });
+        if (at) editor._tiptapEditor.commands.setTextSelection(at.pos);
       },
-      toggleChecklist: (checkboxId) => {
-        let toggled = false;
-        editor.forEachBlock((block) => {
-          if (block.type !== 'checklistItem' || block.props.checkboxId !== checkboxId) return true;
-          editor.updateBlock(block, { props: { checked: !block.props.checked } });
-          toggled = true;
-          return false;
-        });
-        return toggled;
+      toggleChecklist: (blockId) => {
+        const block = editor.getBlock(blockId);
+        if (block?.type !== 'checklistItem') return false;
+        editor.updateBlock(block, { props: { checked: !block.props.checked } });
+        return true;
       },
       syncToggles: () => {
         for (const button of containerRef.current?.querySelectorAll(toggleButtonSelector) ?? []) {
@@ -391,6 +284,7 @@ export function BlockNote({
       commit,
       addFiles,
       discardPendingWrite,
+      hasUploads: () => uploadsStore(editor).state.uploading.size > 0,
       uploadsSettled: () => {
         const store = uploadsStore(editor);
         if (!store.state.uploading.size) return undefined;
@@ -412,14 +306,7 @@ export function BlockNote({
     notifyEditorReady();
   }, [editor]);
 
-  const handleBlur = useSmartBlur({
-    editor,
-    containerRef,
-    onBlur: () => {
-      if (!commitOnEveryChange) commitDocument();
-      else writePending();
-    },
-  });
+  const handleBlur = useSmartBlur({ editor, containerRef, onBlur });
 
   const handleFocus = () => {
     hasFocusedRef.current = true;
@@ -455,9 +342,9 @@ export function BlockNote({
       filePanel={false}
       onFocus={handleFocus}
       onClick={handleClick}
-      onKeyDown={handleKeyDown}
+      onKeyDown={(event) => handleEditorKeys(event, { editor, onEscape, onCmdEnter, commit })}
       onBlur={handleBlur}
-      {...(commitOnEveryChange && { onChange: handleChange })}
+      {...(commitOnEveryChange && { onChange })}
     >
       {slashMenu && <CustomSlashMenu editor={editor} allowedTypes={allowedBlockTypes} headingLevels={headingLevels} />}
 
@@ -483,6 +370,69 @@ export function BlockNote({
   );
 }
 
+interface EditorOptionsInput
+  extends Required<Pick<BlockNoteProps, 'defaultValue' | 'autoFocus' | 'trailingBlock' | 'headingLevels'>>,
+    Pick<BlockNoteProps, 'collaboration' | 'extensions' | 'ariaLabel'> {
+  dictionary: Dictionary;
+  getFiles: () => DocumentFiles | undefined;
+  getMedia: () => AttachmentMedia | undefined;
+  getLinkCardOrgContext: () => QueryOrgContext | undefined;
+}
+
+/**
+ * BlockNote reads its creation options once, when it creates the editor. A value an extension reads when an event comes
+ * is therefore a getter, and a value a block renders goes into a store: `editorPropsStore(editor)` for the component's props,
+ * an extension's own, or `uploadsStore(editor)` for upload state that outlives this editor. A function value that changes
+ * per render, as an upload's `persist` does, stays a getter.
+ */
+const editorOptions = ({
+  defaultValue,
+  collaboration,
+  autoFocus,
+  trailingBlock,
+  headingLevels,
+  extensions,
+  ariaLabel,
+  dictionary,
+  getFiles,
+  getMedia,
+  getLinkCardOrgContext,
+}: EditorOptionsInput) => {
+  const options = {
+    schema: customSchema,
+    // Parsed at creation: the undo history starts clean
+    initialContent: collaboration ? undefined : getParsedContent(defaultValue),
+    // BlockNoteView's autoFocus prop only stamps a data attribute; focusing on mount is this creation option.
+    autofocus: autoFocus,
+    trailingBlock,
+    dictionary,
+    // Caller extensions come first: BlockNote keeps the first extension per key and drops later duplicates.
+    extensions: [
+      ...(extensions ?? []),
+      checklistExtension(),
+      headingLevelsExtension({ levels: headingLevels }),
+      syntaxHighlighter,
+      fileEntryExtension({ getMedia }),
+      pastedMediaExtension({ getOrganizationId: () => getFiles()?.organizationId, getMedia }),
+      pasteScrollExtension(),
+      undoSelectionExtension(),
+      documentGuardExtension(),
+    ],
+    pasteHandler: (context: PasteContext) =>
+      pasteByKind(context, { media: getMedia(), linkCardOrgContext: getLinkCardOrgContext(), maxLines: pastedTextMaxLines }),
+    dropCursor: { hooks: { computeDropPosition: fileGroupDropPosition } },
+    // Tiptap's mark paste rules are looser than Markdown (`a * b * c` loses its stars); only its link rule stays.
+    _tiptapOptions: { enablePasteRules: ['link'] },
+    // The org context is the fallback for a reference whose attachment is not cached.
+    resolveFileUrl: (ref: string) => {
+      const files = getFiles();
+      return resolveBlockNoteFileRef(ref, { tenantId: files?.tenantId, organizationId: files?.organizationId });
+    },
+    ...(ariaLabel && { domAttributes: { editor: { 'aria-label': ariaLabel } } }),
+  };
+  return collaboration ? withCollaboration({ ...options, collaboration }) : options;
+};
+
 const fillTexts: Record<DocumentFill, TKey> = {
   'nearly-full': 'c:description_nearly_full.text',
   full: 'c:description_full_status.text',
@@ -492,18 +442,4 @@ function DocumentFillStatus({ editor }: { editor: CustomBlockNoteEditor }) {
   const { t } = useTranslation();
   const fill = useExtensionState(documentGuardExtension, { editor, selector: (state) => state.fill });
   return fill ? <EditorStatus text={t(fillTexts[fill])} /> : null;
-}
-
-function EditorFilePanel({ media }: { media?: UploadingMedia }) {
-  // Set only when an ancestor hoists the upload dialog outside this (possibly remounting) editor.
-  const uploadHost = useUploadHost();
-
-  if (!media) return null;
-  if (uploadHost) return <FilePanelBridge host={uploadHost} />;
-  return (
-    <>
-      <FilePanelController filePanel={({ blockId }) => <InlineUppyFilePanel media={media} target={{ blockId, adds: false }} />} />
-      <InlineAddFilesPanel media={media} />
-    </>
-  );
 }

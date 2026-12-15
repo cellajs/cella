@@ -3,8 +3,9 @@
 import i18n from 'i18next';
 import type { Attachment } from 'sdk';
 import { useAttachmentShareMutation, useAttachmentUnshareMutation, useCachedAttachment } from '~/modules/attachment/query';
-import { dialoger, type TriggerRef } from '~/modules/common/dialoger/use-dialoger';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { NamedText } from '~/modules/common/named-text';
+import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
 import { ShareLinkForm } from '~/modules/share/share-link-form';
 
 function ShareAttachment({ attachment }: { attachment: Attachment }) {

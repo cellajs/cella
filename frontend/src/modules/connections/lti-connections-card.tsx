@@ -7,10 +7,10 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 import type { Connection, CreateLtiRegistrationLinkResponse, ListLtiContextsResponse } from 'sdk';
 import type { TKey } from '~/lib/i18n-locales';
+import { openConfirm } from '~/modules/common/confirm/open-confirm';
 import { DateTooltip } from '~/modules/common/date-tooltip';
 import { ExpandableTile, ExpandableTileDetail, TileListHeading } from '~/modules/common/expandable-tile';
 import { NamedText } from '~/modules/common/named-text';
-import { openConfirm } from '~/modules/common/open-confirm';
 import { SecretBox } from '~/modules/common/secret-box';
 import { Spinner } from '~/modules/common/spinner';
 import { toastOffline } from '~/modules/common/toaster/toaster';
@@ -25,8 +25,7 @@ import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
 import { listRows } from '~/query/lists/list-data';
 import type { QueryOrgContext } from '~/query/types';
-import { dateRelative } from '~/utils/date-mini';
-import { clockTime, dateShort } from '~/utils/date-short';
+import { clockTime, dateRelative, dateShort } from '~/utils/format-date';
 
 type LtiContext = ListLtiContextsResponse['results'][number];
 

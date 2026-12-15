@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { Avatar as AvatarPrimitive } from '@base-ui/react/avatar';
-import * as React from 'react';
+import { Children, type ComponentProps } from 'react';
 import { cn } from '~/utils/cn';
 
 export interface AvatarProps extends AvatarPrimitive.Root.Props {
@@ -33,50 +33,28 @@ export function AvatarFallback({ className, ...props }: AvatarPrimitive.Fallback
   );
 }
 
-interface AvatarGroupContextValue {
-  count?: number;
-  limit?: number;
-  setCount?: React.Dispatch<React.SetStateAction<number>>;
-}
-
-const AvatarGroupContext = React.createContext<AvatarGroupContextValue>({});
-
-export interface AvatarGroupProps extends React.ComponentProps<'span'> {
+export interface AvatarGroupProps extends ComponentProps<'span'> {
   /** Most items shown, the overflow pill included. */
   limit?: number;
+  overflowClassName?: string;
 }
 
-export function AvatarGroup({ children, className, limit, ...props }: AvatarGroupProps) {
-  const [count, setCount] = React.useState(0);
+export function AvatarGroup({ children, className, limit, overflowClassName, ...props }: AvatarGroupProps) {
+  const items = Children.toArray(children);
+  // The pill takes the last place
+  const hidden = limit && items.length > limit ? items.length - limit + 1 : 0;
 
   return (
-    <AvatarGroupContext.Provider value={{ count, setCount, limit }}>
-      <span className={cn('relative flex items-center justify-end *:not-first:-ms-2', className)} {...props}>
-        {children}
-      </span>
-    </AvatarGroupContext.Provider>
-  );
-}
-
-export function AvatarGroupList({ children }: { children?: React.ReactNode }) {
-  const { limit, setCount } = React.useContext(AvatarGroupContext);
-
-  const childArray = React.Children.toArray(children);
-  const count = childArray.length;
-
-  React.useEffect(() => setCount?.(count), [count, setCount]);
-
-  if (!limit || count <= limit) return <>{childArray}</>;
-
-  return <>{childArray.slice(0, limit - 1)}</>; // Reserve one spot for the overflow
-}
-
-export function AvatarOverflowIndicator({ className, ...props }: React.ComponentProps<'span'>) {
-  const { limit, count } = React.useContext(AvatarGroupContext);
-  if (!limit || !count || count <= limit) return null;
-  return (
-    <span className={cn('bg-background relative flex size-10 shrink-0 items-center justify-center rounded-full shadow-xs', className)} {...props}>
-      +{count - limit + 1}
+    <span data-slot="avatar-group" className={cn('relative flex items-center justify-end *:not-first:-ms-2', className)} {...props}>
+      {hidden ? items.slice(0, -hidden) : items}
+      {hidden > 0 && (
+        <span
+          data-slot="avatar-group-count"
+          className={cn('bg-background relative flex size-10 shrink-0 items-center justify-center rounded-full shadow-xs', overflowClassName)}
+        >
+          +{hidden}
+        </span>
+      )}
     </span>
   );
 }

@@ -1,29 +1,28 @@
 // review:unreviewed
 
 import { useId } from 'react';
-import { type UseFormProps, useWatch } from 'react-hook-form';
+import { FormProvider, type UseFormProps, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { Organization } from 'sdk';
 import { zUpdateOrganizationBody } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import { z } from 'zod';
-import { useBeforeUnload } from '~/hooks/use-before-unload';
-import type { CallbackArgs } from '~/modules/common/data-table/types';
-import { useFormWithDraft } from '~/modules/common/form-draft/use-form-with-draft';
-import { AvatarFormField } from '~/modules/common/form-fields/avatar';
+import type { CallbackArgs } from '~/modules/common/form/types';
+import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
+import { AvatarFormField } from '~/modules/common/form-fields/avatar-form-field';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
-import { InputFormField } from '~/modules/common/form-fields/input';
-import { CountryFormField } from '~/modules/common/form-fields/select-combobox/country';
+import { InputFormField } from '~/modules/common/form-fields/input-form-field';
 import { TimezoneFormField } from '~/modules/common/form-fields/select-combobox/timezone';
 import { SelectLanguage } from '~/modules/common/form-fields/select-language';
-import { SelectLanguages } from '~/modules/common/form-fields/select-languages';
-import { SlugFormField } from '~/modules/common/form-fields/slug';
+import { SlugFormField } from '~/modules/common/form-fields/slug-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { Spinner } from '~/modules/common/spinner';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { useOrganizationUpdateMutation } from '~/modules/organization/query';
-import { Form, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/field';
+import { CountryFormField } from '~/modules/organization/select-country';
+import { SelectLanguages } from '~/modules/organization/select-languages';
+import { FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
 import { formResolver, formValuesOf } from '~/utils/form-resolver';
 import { soleTimeZone } from '~/utils/time-zones';
 
@@ -51,6 +50,8 @@ interface UpdateOrganizationFormProps {
   callback?: (args: CallbackArgs<Organization>) => void;
 }
 
+export const updateOrganizationFormId = (organizationId: string) => `update-organization-${organizationId}`;
+
 export function UpdateOrganizationForm({ organization, callback }: UpdateOrganizationFormProps) {
   const { t, i18n } = useTranslation();
   const { mutate, isPending } = useOrganizationUpdateMutation();
@@ -58,10 +59,7 @@ export function UpdateOrganizationForm({ organization, callback }: UpdateOrganiz
 
   const formOptions: UseFormProps<FormValues> = { resolver: formResolver(formSchema), defaultValues: formValuesOf(formSchema, organization) };
 
-  const formContainerId = 'update-organization';
-  const form = useFormWithDraft<FormValues>(`${formContainerId}-${organization.id}`, { formOptions, formContainerId });
-
-  useBeforeUnload(form.isDirty);
+  const form = useFormWithDraft<FormValues>(updateOrganizationFormId(organization.id), { formOptions });
 
   const regionCode = useWatch({ control: form.control, name: 'regionCode' });
   const fillSoleTimezone = (code: string) => {
@@ -83,7 +81,7 @@ export function UpdateOrganizationForm({ organization, callback }: UpdateOrganiz
     );
 
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       <form noValidate onSubmit={form.handleChanges(onSubmit)} className="flex flex-col gap-6">
         <AvatarFormField control={form.control} name="thumbnailUrl" entity={organization} organizationId={organization.id} />
         <InputFormField
@@ -149,7 +147,7 @@ export function UpdateOrganizationForm({ organization, callback }: UpdateOrganiz
           <CancelButton dirty={form.isDirty} onClick={() => form.reset()} />
         </FormActions>
       </form>
-    </Form>
+    </FormProvider>
   );
 }
 

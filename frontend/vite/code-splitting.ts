@@ -19,7 +19,7 @@ const onDemandModules: [chunk: string | null, path: RegExp][] = [
   // Apart from the uploader UI, which imports the editor statically.
   ['upload-service', /[\\/]src[\\/]modules[\\/]attachment[\\/]offline[\\/]upload-service/],
   ['uploader', /[\\/]src[\\/]modules[\\/]common[\\/]uploader[\\/]/],
-  ['gleap-support', /[\\/]src[\\/]modules[\\/]common[\\/]gleap-support/],
+  ['gleap-support', /[\\/]src[\\/]modules[\\/]common[\\/]chat-support[\\/]gleap-support/],
   ['contact-map', /[\\/]src[\\/]modules[\\/]common[\\/]contact-form[\\/]contact-form-map/],
   ['unsaved-edits', /[\\/]src[\\/]modules[\\/]auth[\\/]unsaved-edits-dialog/],
   // A module's `on-demand/` folder forms one lazy chunk per dynamic import.
@@ -28,8 +28,7 @@ const onDemandModules: [chunk: string | null, path: RegExp][] = [
 ];
 
 /** Modules under `yjs/` and `description/` that boot-time code reads; each loads Yjs or BlockNote only on demand. */
-const bootYjsModules =
-  /[\\/]common[\\/](description[\\/]yjs-owned-fields|yjs[\\/](yjs-store|yjs-tab-channel|storage-warning|parked-notices-on-boot))\./;
+const bootYjsModules = /[\\/]common[\\/](description[\\/]description-columns|yjs[\\/](boot|stored-docs|tab-channel|storage-warning))\./;
 
 /** Docs modules boot-time code reads; the rest stay out of `m-docs`, keeping shiki and orama off the boot path. */
 const bootDocsModules = /[\\/]src[\\/]modules[\\/]docs[\\/](docs-module|query|search-params-schemas)\./;
@@ -110,7 +109,7 @@ export const codeSplitting = {
       // Attachment modules boot-time code reads; `upload-service` stays out: it imports @uppy/core.
       name: 'attachment-core',
       test: (id: string) =>
-        /[\\/]src[\\/]modules[\\/]attachment[\\/](query|file-placeholder|search-params-schemas)/.test(id) ||
+        /[\\/]src[\\/]modules[\\/]attachment[\\/](query|search-params-schemas)/.test(id) ||
         (/[\\/]src[\\/]modules[\\/]attachment[\\/]offline[\\/]/.test(id) && !isOnDemand(id)) ||
         /[\\/]src[\\/]modules[\\/]attachment[\\/]helpers[\\/]persist-attachments/.test(id),
     },
@@ -128,7 +127,10 @@ export const codeSplitting = {
       },
     },
     // Precedes the on-demand group, keeping the sign-out check's helpers out of `editor-app`; they import Yjs and load `editor`.
-    { name: 'yjs-app', test: /[\\/]common[\\/]yjs[\\/](ydoc-label|yjs-connections|yjs-http|query|unsaveable-notices)\./ },
+    {
+      name: 'yjs-app',
+      test: /[\\/]common[\\/]yjs[\\/](ydoc-label|connection|connection-state|connection-document|document-hold|socket-transport|http-transport|store-writer|use-yjs-connection|query|parked-edits)\./,
+    },
     // Precedes the on-demand group: the upload service reads these helpers and must not load the editor.
     { name: 'uploader-core', test: /[\\/]common[\\/]uploader[\\/](types|helpers[\\/]fresh-assembly-options)\./ },
     // Claimed last: these modules import the UI primitives, the query layer and the attachment helpers.

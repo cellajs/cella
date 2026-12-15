@@ -1,7 +1,7 @@
 // review:unreviewed
 
-import type { CalculatedColumn, Column, Maybe } from '../types';
-import { cellValue } from './cell-value';
+import type { CalculatedColumn, Column } from '~/modules/common/data-grid/types';
+import { cellValue } from '~/modules/common/data-grid/utils/cell-value';
 
 const wrapTextLineHeight = 20;
 
@@ -19,23 +19,18 @@ const defaultMaxLines = 10;
 const heightTiers = [1, 2, 3, 4] as const;
 
 /** Max wrapped lines; 0 means no wrapping. */
-export function resolveWrapTextLines(wrapText: Maybe<number | boolean>): number {
+export function resolveWrapTextLines(wrapText: number | boolean | undefined): number {
   if (wrapText === true) return defaultMaxLines;
   if (typeof wrapText === 'number' && wrapText >= 1) return Math.max(1, Math.floor(wrapText));
   return 0;
 }
 
 /** @public Estimates wrapped lines from text length and rendered width: the estimate follows a resize. */
-export function estimateWrappedLines(
-  textLength: number,
-  width: number,
-  charWidth = avgCharWidth,
-  horizontalPadding = wrapTextHorizontalPadding,
-): number {
+export function estimateWrappedLines(textLength: number, width: number): number {
   if (textLength <= 0) return 1;
-  const usable = width - horizontalPadding;
+  const usable = width - wrapTextHorizontalPadding;
   if (usable <= 0) return 1;
-  const charsPerLine = Math.max(1, Math.floor(usable / charWidth));
+  const charsPerLine = Math.max(1, Math.floor(usable / avgCharWidth));
   return Math.max(1, Math.ceil(textLength / charsPerLine));
 }
 
@@ -57,9 +52,9 @@ function snapToTier(lines: number): number {
   return heightTiers[heightTiers.length - 1];
 }
 
-function tierToHeight(tier: number, baseHeight: number, lineHeight = wrapTextLineHeight, padding = wrapTextPadding): number {
+function tierToHeight(tier: number, baseHeight: number): number {
   if (tier <= 1) return baseHeight;
-  return Math.max(baseHeight, tier * lineHeight + padding);
+  return Math.max(baseHeight, tier * wrapTextLineHeight + wrapTextPadding);
 }
 
 export function computeWrapTextRowHeight<TRow>(
@@ -67,8 +62,6 @@ export function computeWrapTextRowHeight<TRow>(
   columns: readonly CalculatedColumn<TRow>[],
   row: TRow,
   getRenderedWidth: (column: CalculatedColumn<TRow>) => number,
-  lineHeight = wrapTextLineHeight,
-  padding = wrapTextPadding,
 ): number {
   let maxLines = 0;
 
@@ -84,7 +77,7 @@ export function computeWrapTextRowHeight<TRow>(
     if (clamped > maxLines) maxLines = clamped;
   }
 
-  return tierToHeight(snapToTier(maxLines), baseHeight, lineHeight, padding);
+  return tierToHeight(snapToTier(maxLines), baseHeight);
 }
 
 export const hasWrapTextColumns = <TRow>(columns: readonly Column<TRow>[]): boolean => columns.some((col) => resolveWrapTextLines(col.wrapText) > 0);

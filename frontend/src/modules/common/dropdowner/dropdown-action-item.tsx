@@ -2,10 +2,10 @@
 
 import { LoaderCircleIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useInDropdownerDrawer } from '~/modules/common/dropdowner/drawer';
-import { dropdowner, removeIfCurrent } from '~/modules/common/dropdowner/use-dropdowner';
+import { openPopConfirm } from '~/modules/common/confirm/popconfirm';
+import { dropdowner, removeIfCurrent } from '~/modules/common/dropdowner/dropdowner-store';
 import type { IconComponent } from '~/modules/common/icons/types';
-import { openPopConfirm } from '~/modules/common/popconfirm';
+import { useInDrawer } from '~/modules/common/overlay/overlay-close';
 import { Button } from '~/modules/ui/button';
 import { DrawerRowSeparator } from '~/modules/ui/drawer';
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '~/modules/ui/dropdown-menu';
@@ -40,7 +40,7 @@ export function DropdownActionItem({
   disabled,
   initialFocus,
 }: DropdownActionItemProps) {
-  const inDrawer = useInDropdownerDrawer();
+  const inDrawer = useInDrawer();
 
   const handleSelect = confirm ? () => openPopConfirm(confirm.title, confirm.content) : onSelect;
   const closes = closeOnSelect && !confirm;
@@ -88,7 +88,7 @@ export function DropdownActionItem({
 }
 
 export function DropdownActionGroup({ label, children }: { label: string; children: ReactNode }) {
-  const inDrawer = useInDropdownerDrawer();
+  const inDrawer = useInDrawer();
 
   if (inDrawer) {
     return (
@@ -109,6 +109,6 @@ export function DropdownActionGroup({ label, children }: { label: string; childr
 }
 
 export function DropdownActionSeparator() {
-  const inDrawer = useInDropdownerDrawer();
+  const inDrawer = useInDrawer();
   return inDrawer ? <DrawerRowSeparator /> : <DropdownMenuSeparator />;
 }

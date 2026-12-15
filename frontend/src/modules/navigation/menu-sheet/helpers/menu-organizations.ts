@@ -4,8 +4,7 @@ import { useParams } from '@tanstack/react-router';
 import { menuSections } from 'shared';
 import { getMenuSection } from '~/lib/entity-modules';
 import { sortAndFilterMenu } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
-import type { MenuSectionOptions } from '~/modules/navigation/menu-sheet/section';
-import type { UserMenu, UserMenuItem } from '~/modules/navigation/types';
+import type { MenuSectionOptions, UserMenu, UserMenuItem } from '~/modules/navigation/types';
 import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
 import { getRouter } from '~/routes/-router-instance';
 

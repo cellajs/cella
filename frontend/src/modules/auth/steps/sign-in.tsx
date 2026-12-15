@@ -3,7 +3,7 @@
 import { useSearch } from '@tanstack/react-router';
 import { ArrowRightIcon, MailIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { FormProvider, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { signInWithPasskey } from 'sdk';
 import { appConfig, isAuthMethodEnabled } from 'shared';
@@ -17,11 +17,10 @@ import { useOtherAccountInvitation, useSendMagicLinkMutation } from '~/modules/a
 import { SignUpDisabled } from '~/modules/auth/sign-up-disabled';
 import { EmailField, type EmailFormValues, emailFormSchema } from '~/modules/auth/steps/email-field';
 import { useRestrictedMode } from '~/modules/auth/use-restricted-mode';
+import { defaultOnInvalid } from '~/modules/common/form/form-on-invalid';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { toaster } from '~/modules/common/toaster/toaster';
-import { Form } from '~/modules/ui/field';
 import { useUserStore } from '~/modules/user/user-store';
-import { defaultOnInvalid } from '~/utils/form-on-invalid';
 import { formResolver } from '~/utils/form-resolver';
 
 const passkeyEnabled = isAuthMethodEnabled('passkey');
@@ -103,7 +102,7 @@ export function SignInStep() {
   };
 
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       <AuthHeader
         image={invitation && <InvitationAvatar invitation={invitation} />}
         title={getTitle()}
@@ -136,6 +135,6 @@ export function SignInStep() {
           </SubmitButton>
         </form>
       )}
-    </Form>
+    </FormProvider>
   );
 }

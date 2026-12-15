@@ -4,12 +4,11 @@ import { CalendarCheckIcon, CopyIcon, MailIcon, MapPinIcon, PhoneCallIcon } from
 import { type MouseEvent, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type CompanyAddress } from 'shared';
-import { useCopyToClipboard } from '~/hooks/use-copy-to-clipboard';
 import type { TKey } from '~/lib/i18n-locales';
-import { announce } from '~/modules/common/announce';
 import { CopiedIcon } from '~/modules/common/copied-icon';
 import { ExternalArrow } from '~/modules/common/external-arrow';
 import type { IconComponent } from '~/modules/common/icons/types';
+import { useCopyToClipboard } from '~/modules/common/use-copy-to-clipboard';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 import { regionName } from '~/utils/region-name';
@@ -54,10 +53,6 @@ function ContactMethodRow({ method }: { method: ContactMethod }) {
   // An address, an email or a phone number is worth copying; a link to a web page is not
   const copyValue = address ? [text, ...addressLines].join(', ') : !webPage && text;
 
-  const handleCopy = async ({ currentTarget }: MouseEvent<HTMLButtonElement>) => {
-    if (copyValue && (await copyToClipboard(copyValue))) announce(currentTarget, t('c:copied'));
-  };
-
   return (
     <li className="relative flex items-center gap-3 border-b py-2.5 pr-1.5 pl-3 last:border-b-0">
       <div className="bg-accent/50 text-primary flex size-10 shrink-0 items-center justify-center rounded-full">
@@ -88,7 +83,14 @@ function ContactMethodRow({ method }: { method: ContactMethod }) {
         </a>
       </div>
       {copyValue && (
-        <Button variant="ghost" size="icon" className="relative shrink-0" aria-label={t('c:copy')} aria-describedby={titleId} onClick={handleCopy}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="relative shrink-0"
+          aria-label={t('c:copy')}
+          aria-describedby={titleId}
+          onClick={(event) => void copyToClipboard(copyValue, event.currentTarget)}
+        >
           <CopiedIcon copied={copied} icon={CopyIcon} />
         </Button>
       )}

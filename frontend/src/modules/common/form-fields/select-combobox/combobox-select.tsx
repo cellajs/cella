@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
 import { SearchIcon } from 'lucide-react';
 import { Fragment, type ReactNode, useState } from 'react';
 import type { FieldValues } from 'react-hook-form';
@@ -17,10 +18,9 @@ import {
   ComboboxItem,
   ComboboxItemIndicator,
   ComboboxList,
-  ComboboxPrimitive,
   ComboboxSeparator,
 } from '~/modules/ui/combobox';
-import { FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/field';
+import { FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
 import { InputGroupAddon } from '~/modules/ui/input-group';
 
 export interface ComboboxOption {
@@ -150,21 +150,18 @@ export function ComboboxSelect<TOption extends ComboboxOption>({
   );
 }
 
-interface ComboboxFormFieldProps<TFieldValues extends FieldValues, TOption extends ComboboxOption>
-  extends Pick<BaseFormFieldProps<TFieldValues>, 'control' | 'name' | 'disabled'>,
-    Omit<ComboboxSelectProps<TOption>, 'value' | 'onChange' | 'disabled'> {
-  /** Without a label, the field renders an empty `FormLabel`. */
-  label?: string;
-  required?: boolean;
-  /** Runs after the field takes the picked value, an empty string once cleared. */
-  onSelect?: (value: string) => void;
-}
+type ComboboxFormFieldProps<TFieldValues extends FieldValues, TOption extends ComboboxOption> = BaseFormFieldProps<TFieldValues> &
+  Omit<ComboboxSelectProps<TOption>, 'value' | 'onChange' | 'disabled'> & {
+    /** Runs after the field takes the picked value, an empty string once cleared. */
+    onSelect?: (value: string) => void;
+  };
 
 export function ComboboxFormField<TFieldValues extends FieldValues, TOption extends ComboboxOption = ComboboxOption>({
   control,
   name,
   label,
   required,
+  description,
   disabled,
   onSelect,
   ...comboboxProps
@@ -175,7 +172,9 @@ export function ComboboxFormField<TFieldValues extends FieldValues, TOption exte
       name={name}
       render={({ field: { value, onChange } }) => (
         <FormItem name={name} disabled={disabled}>
-          <FormLabel required={required}>{label}</FormLabel>
+          <FormLabel help={description} required={required}>
+            {label}
+          </FormLabel>
           <ComboboxSelect
             {...comboboxProps}
             value={value}

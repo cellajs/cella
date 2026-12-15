@@ -1,8 +1,9 @@
 // review:unreviewed
 
+import type { ComponentProps } from 'react';
 import { cn } from '~/utils/cn';
 
-export function Kbd({ className, ...props }: React.ComponentProps<'kbd'>) {
+export function Kbd({ className, ...props }: ComponentProps<'kbd'>) {
   return (
     <kbd
       data-slot="kbd"
@@ -15,6 +16,6 @@ export function Kbd({ className, ...props }: React.ComponentProps<'kbd'>) {
   );
 }
 
-export function KbdGroup({ className, ...props }: React.ComponentProps<'div'>) {
+export function KbdGroup({ className, ...props }: ComponentProps<'kbd'>) {
   return <kbd data-slot="kbd-group" className={cn('inline-flex items-center gap-1', className)} {...props} />;
 }

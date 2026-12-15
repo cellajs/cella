@@ -2,8 +2,8 @@
 
 import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useUIStore } from '~/modules/common/ui-store';
 import { chromeBorder, chromeFill } from '~/modules/marketing/device-mockup-frame';
-import { useUIStore } from '~/modules/ui/ui-store';
 import { cn } from '~/utils/cn';
 
 const autoOpenDelayMs = 5000;

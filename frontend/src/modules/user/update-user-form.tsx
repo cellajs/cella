@@ -1,22 +1,22 @@
 // review:unreviewed
 
+import { FormProvider } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { User } from 'sdk';
 import { zUpdateMeBody } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import type { z } from 'zod';
-import { useBeforeUnload } from '~/hooks/use-before-unload';
-import { useFormWithDraft } from '~/modules/common/form-draft/use-form-with-draft';
-import { AvatarFormField } from '~/modules/common/form-fields/avatar';
+import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
+import { AvatarFormField } from '~/modules/common/form-fields/avatar-form-field';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
-import { InputFormField } from '~/modules/common/form-fields/input';
+import { InputFormField } from '~/modules/common/form-fields/input-form-field';
 import { SelectLanguage } from '~/modules/common/form-fields/select-language';
-import { SlugFormField } from '~/modules/common/form-fields/slug';
+import { SlugFormField } from '~/modules/common/form-fields/slug-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
-import { useOverlayClose } from '~/modules/common/overlay-close';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { Checkbox } from '~/modules/ui/checkbox';
-import { Form, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/field';
+import { FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
 import { Input } from '~/modules/ui/input';
 import { Label } from '~/modules/ui/label';
 import { useUpdateUser } from '~/modules/user/query';
@@ -33,6 +33,8 @@ interface UpdateUserFormProps {
   user: FormUser;
 }
 
+export const updateUserFormId = (userId: string) => `update-user-${userId}`;
+
 export function UpdateUserForm({ user }: UpdateUserFormProps) {
   const { t } = useTranslation();
   const overlay = useOverlayClose();
@@ -43,10 +45,7 @@ export function UpdateUserForm({ user }: UpdateUserFormProps) {
 
   const formOptions = { resolver: formResolver(formSchema), defaultValues: formValuesOf(formSchema, user) };
 
-  const formContainerId = 'update-user';
-  const form = useFormWithDraft<FormValues>(`${formContainerId}-${user.id}`, { formOptions, formContainerId });
-
-  useBeforeUnload(form.isDirty);
+  const form = useFormWithDraft<FormValues>(updateUserFormId(user.id), { formOptions });
 
   const onSubmit = (changes: Partial<FormValues>) => {
     const toastMessage = isSelf ? t('c:success.profile_updated') : t('c:success.update_resource', { resource: t('c:user') });
@@ -60,7 +59,7 @@ export function UpdateUserForm({ user }: UpdateUserFormProps) {
   };
 
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       <form noValidate onSubmit={form.handleChanges(onSubmit)} className="flex w-full flex-col gap-6">
         <AvatarFormField control={form.control} name="thumbnailUrl" entity={{ ...user, entityType: 'user' }} />
         {isSelf && (
@@ -118,6 +117,6 @@ export function UpdateUserForm({ user }: UpdateUserFormProps) {
           <CancelButton dirty={form.isDirty} onClick={() => form.reset()} />
         </FormActions>
       </form>
-    </Form>
+    </FormProvider>
   );
 }

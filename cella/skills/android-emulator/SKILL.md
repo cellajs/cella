@@ -51,7 +51,7 @@ The run focuses the editor, types, swipes both ways, presses back, which closes 
 ## Read the output
 
 ```
-swipe-down-2         y=1724   view=471+312/783 kb=1 edit=1 [] floating: [data-sticky]@0
+swipe-down-2         y=1724   view=471+312/783 kb=1 edit=1 [] floating: [data-stuck]@0
 ```
 
 - `view=471+312/783`: 471 px visible, panned 312 px down the layout viewport, which is 783 px tall. A keyboard is up when the first number is well below the last.

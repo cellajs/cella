@@ -8,9 +8,6 @@ import { isLayoutTable } from '~/modules/common/blocknote/helpers/table-repair';
 /** The most lines pasted text may add to a document before it becomes a file. */
 export const pastedTextMaxLines = 40;
 
-/** Most characters of a text file its block keeps; the description and its Y.Doc store them for every file block. */
-export const excerptLength = 400;
-
 /** A paste's content: each type goes in as blocks, or past the limit as a file of its own type. */
 export type PastedContent =
   /** Blocks copied in an editor of the app. */

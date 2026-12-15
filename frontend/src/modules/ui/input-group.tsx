@@ -1,13 +1,13 @@
 // review:unreviewed
 
 import { cva, type VariantProps } from 'class-variance-authority';
-import type * as React from 'react';
+import type { ComponentProps } from 'react';
 import { Button } from '~/modules/ui/button';
 import { Input } from '~/modules/ui/input';
 import { Textarea, type TextareaProps } from '~/modules/ui/textarea';
 import { cn } from '~/utils/cn';
 
-export function InputGroup({ className, ...props }: React.ComponentProps<'div'>) {
+export function InputGroup({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="input-group"
@@ -42,7 +42,7 @@ export function InputGroupAddon({
   align = 'inline-start',
   divided,
   ...props
-}: React.ComponentProps<'div'> & VariantProps<typeof inputGroupAddonVariants> & { divided?: boolean }) {
+}: ComponentProps<'div'> & VariantProps<typeof inputGroupAddonVariants> & { divided?: boolean }) {
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: click-to-focus shortcut delegates to the inner <input>, which is itself keyboard-accessible.
     <div
@@ -78,11 +78,11 @@ export function InputGroupButton({
   variant = 'ghost',
   size = 'xs',
   ...props
-}: Omit<React.ComponentProps<typeof Button>, 'size'> & VariantProps<typeof inputGroupButtonVariants>) {
+}: Omit<ComponentProps<typeof Button>, 'size'> & VariantProps<typeof inputGroupButtonVariants>) {
   return <Button type={type} data-size={size} variant={variant} className={cn(inputGroupButtonVariants({ size }), className)} {...props} />;
 }
 
-export function InputGroupText({ className, ...props }: React.ComponentProps<'span'>) {
+export function InputGroupText({ className, ...props }: ComponentProps<'span'>) {
   return (
     <span
       className={cn(
@@ -94,7 +94,7 @@ export function InputGroupText({ className, ...props }: React.ComponentProps<'sp
   );
 }
 
-export function InputGroupInput({ className, ...props }: React.ComponentProps<'input'>) {
+export function InputGroupInput({ className, ...props }: ComponentProps<'input'>) {
   return (
     <Input
       data-slot="input-group-control"

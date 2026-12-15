@@ -1,29 +1,24 @@
 // review:unreviewed
 
-import { createContext, useContext } from 'react';
+import { createContext, use } from 'react';
 
-interface PanelDragContext {
-  panelId: string;
+interface PanelReorder {
   registerHandle: (el: HTMLElement | null) => void;
   onMove: (step: -1 | 1) => void;
-  onToggleCollapsed: () => void;
   /** Set while the browser draws the drag preview; the mounted handle portals its chip into it. */
   previewContainer: HTMLElement | null;
   index: number;
   total: number;
 }
 
-export const PanelDragHandleContext = createContext<PanelDragContext | null>(null);
-
-interface PanelCollapseContextValue {
+interface BoardPanelContextValue {
   panelId: string;
   onToggleCollapsed: () => void;
+  /** Null when the panel is not reorderable */
+  reorder: PanelReorder | null;
 }
 
-export const PanelCollapseContext = createContext<PanelCollapseContextValue | null>(null);
+export const BoardPanelContext = createContext<BoardPanelContextValue | null>(null);
 
-/** Collapse for the panel around it, reorderable or not; null outside a board layout. */
-export const usePanelCollapse = () => useContext(PanelCollapseContext);
-
-/** @public Null when the panel is not reorderable. */
-export const usePanelDragHandle = () => useContext(PanelDragHandleContext);
+/** The board panel around it; null outside a board layout. */
+export const useBoardPanel = () => use(BoardPanelContext);

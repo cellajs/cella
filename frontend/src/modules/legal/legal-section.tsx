@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import type { ReactNode } from 'react';
+import { spyAnchorId } from '~/hooks/scroll-spy';
 import { type LegalSubject, legalConfig } from '~/modules/legal/legal-config';
 import { legalOverviewId } from '~/modules/legal/legal-types';
 import { cn } from '~/utils/cn';
@@ -19,7 +20,7 @@ export function LegalSection<S extends LegalSubject>({ subject, id, lastUpdated,
   const isOverview = id === legalOverviewId;
 
   return (
-    <section id={isOverview ? undefined : `spy-${id}`} aria-label={label ?? undefined} className={cn(!isOverview && 'mb-4 pt-4')}>
+    <section id={isOverview ? undefined : spyAnchorId(id)} aria-label={label ?? undefined} className={cn(!isOverview && 'mb-4 pt-4')}>
       {label && <h3>{label}</h3>}
       {lastUpdated && <p className="text-muted-foreground text-sm">Last updated: {lastUpdated}</p>}
       {children}

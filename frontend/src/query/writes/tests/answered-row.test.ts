@@ -6,11 +6,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 const { queryClient } = await import('~/query/query-client');
 const { mergeAnsweredRow } = await import('../answered-row');
-const { registerDescriptionColumns } = await import('~/modules/common/description/yjs-owned-fields');
+const { registerDescriptionColumns } = await import('~/modules/common/description/description-columns');
 
 // The server derives `summary` from a task's description; 'task' is synthetic, hence the cast.
 const task = 'task' as ProductEntityType;
-registerDescriptionColumns(task, ['summary']);
+registerDescriptionColumns(task, { columns: ['summary'] });
 
 describe('mergeAnsweredRow', () => {
   const stx = { mutationId: 'mut-1', sourceId: 'src-1', fieldTimestamps: { description: '100:0001:aaaaa' } };

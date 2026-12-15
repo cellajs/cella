@@ -7,7 +7,8 @@ import { shareLinkPath } from 'shared/share-link';
 import { isRecord } from 'shared/utils/as-record';
 import { escapeRegExp } from 'shared/utils/escape-regexp';
 import { parseJson } from 'shared/utils/parse-json';
-import type { Releases } from '~/utils/app-update';
+import type { Releases } from '~/lib/app-update';
+import { swMessage } from '~/lib/sw-messages';
 
 declare const self: ServiceWorkerGlobalScope & { __SW_MANIFEST: (PrecacheEntry | string)[] };
 
@@ -26,7 +27,7 @@ const navigationDenylist = [
 
 const docsFiles = new Set(['/static/openapi.json', '/static/types.gen.ts', '/static/zod.gen.ts']);
 
-// A new release waits until a tab posts `{type: 'SKIP_WAITING'}`: from the prompt, a reload or the idle takeover.
+// A new release waits until a tab posts `swMessage.skipWaiting`: from the prompt, a reload or the idle takeover.
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: false,
@@ -44,9 +45,9 @@ serwist.addEventListeners();
 
 // While this worker waits, the reload prompt asks which releases it brings.
 self.addEventListener('message', (event) => {
-  if (event.data?.type !== 'GET_RELEASES') return;
+  if (event.data?.type !== swMessage.getReleases) return;
   const [port] = event.ports;
-  if (!port) throw new Error('GET_RELEASES carries no reply port');
+  if (!port) throw new Error(`${swMessage.getReleases} carries no reply port`);
   port.postMessage(__RELEASES__);
 });
 

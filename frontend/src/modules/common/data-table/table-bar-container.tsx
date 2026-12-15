@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useRef } from 'react';
 import { useScrollReset } from '~/modules/common/scroll-reset';
 import { scrollToPinLine, useStackedPin } from '~/modules/common/sticky-box';
 import { cn } from '~/utils/cn';
@@ -22,12 +22,15 @@ export function TableBarContainer({ children, searchVars, pinned = false }: Tabl
   // The vars the last reset ran for: StrictMode's simulated remount re-runs the effect with the same vars
   const resetForRef = useRef(serialized);
 
-  useEffect(() => {
-    if (resetForRef.current === serialized) return;
-    resetForRef.current = serialized;
+  const resetScroll = useEffectEvent(() => {
     scrollToReset();
     // The reset lands a step above a pinned bar's place, which would leave a gap under the stack.
     if (pinned && barRef.current) scrollToPinLine(barRef.current);
+  });
+  useEffect(() => {
+    if (resetForRef.current === serialized) return;
+    resetForRef.current = serialized;
+    resetScroll();
   }, [serialized]);
 
   return (

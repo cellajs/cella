@@ -6,10 +6,8 @@ import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ChannelEntityType, hierarchy } from 'shared';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
-import type { TKey } from '~/lib/i18n-locales';
 import { AlertBanner } from '~/modules/common/alerter/alert-banner';
 import { CountBadge } from '~/modules/common/count-badge';
-import type { IconComponent } from '~/modules/common/icons/types';
 import { collapseMotion } from '~/modules/common/motion-presets';
 import { TooltipButton } from '~/modules/common/tooltip-button';
 import { type CanCheck, useCan } from '~/modules/entities/use-can';
@@ -28,26 +26,12 @@ import { MenuSheetItemsListEdit } from '~/modules/navigation/menu-sheet/items-li
 import { RowEndSlot } from '~/modules/navigation/menu-sheet/row-end-slot';
 import { closeNavSheet } from '~/modules/navigation/nav-sheet';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
-import type { UserMenuItem } from '~/modules/navigation/types';
+import type { MenuSectionOptions, UserMenuItem } from '~/modules/navigation/types';
 import { useUnseenCount } from '~/modules/seen/use-unseen-count';
 import { Button } from '~/modules/ui/button';
 import { useCurrentUser } from '~/modules/user/user-store';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
-
-export interface MenuSectionOptions {
-  label: TKey;
-  entityType: ChannelEntityType;
-  /** `organizationId` is set when the create flow starts from one organization's menu sheet. */
-  createAction?: (ref: RefObject<HTMLButtonElement | null>, organizationId?: string) => void;
-  icon?: IconComponent;
-  /** Rows at sub-row size, for a section listing a type that another section nests as sub-rows. */
-  compact?: true;
-  /** False keeps the section open with a plain label for its header, even beside other sections. */
-  collapsible?: false;
-  /** A badge rendered as a sibling of the row's avatar; `label` adds to the row's accessible name. */
-  rowMark?: (item: UserMenuItem, isCompact: boolean) => { badge: ReactNode; label: TKey } | undefined;
-}
 
 /** Checks grants only for a channel whose parent is the organization, the one parent known here. */
 export const mayCreateIn = (can: CanCheck, entityType: ChannelEntityType, organizationId?: string) =>

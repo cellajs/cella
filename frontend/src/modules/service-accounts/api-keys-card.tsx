@@ -3,19 +3,19 @@
 import { onlineManager, useSuspenseQueries, useSuspenseQuery } from '@tanstack/react-query';
 import { PlusIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { useForm, useFormState } from 'react-hook-form';
+import { FormProvider, useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { ApiKey, CreateServiceAccountResponse, ServiceAccount } from 'sdk';
 import { zCreateServiceAccountBody } from 'sdk/zod.gen';
 import { hierarchy } from 'shared';
 import type { z } from 'zod';
 import { ensureStepUp } from '~/modules/auth/step-up';
-import { dialoger } from '~/modules/common/dialoger/use-dialoger';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { ExpandableList } from '~/modules/common/expandable-list';
 import { TileListHeading } from '~/modules/common/expandable-tile';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
-import { InputFormField } from '~/modules/common/form-fields/input';
+import { InputFormField } from '~/modules/common/form-fields/input-form-field';
 import { SelectRoleRadio } from '~/modules/common/form-fields/select-role-radio';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { toastOffline } from '~/modules/common/toaster/toaster';
@@ -25,7 +25,7 @@ import { ApiKeyTile, isEndedKey, KeylessAccountTile, keyEndedAt } from '~/module
 import { apiKeysQueryOptions, serviceAccountsQueryOptions, useCreateServiceAccountMutation } from '~/modules/service-accounts/query';
 import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
-import { Form, FormField, FormItem, FormLabel } from '~/modules/ui/field';
+import { FormField, FormItem, FormLabel } from '~/modules/ui/form';
 import { formResolver } from '~/utils/form-resolver';
 
 const createApiKeyDialogId = 'create-api-key';
@@ -72,7 +72,7 @@ function CreateApiKeyForm({ organization, onCreated }: CreateApiKeyFormProps) {
   };
 
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
         <InputFormField
           control={form.control}
@@ -98,7 +98,7 @@ function CreateApiKeyForm({ organization, onCreated }: CreateApiKeyFormProps) {
           <CancelButton dirty={isDirty} onClick={() => form.reset()} />
         </FormActions>
       </form>
-    </Form>
+    </FormProvider>
   );
 }
 

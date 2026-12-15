@@ -11,6 +11,10 @@ console.warn = vi.fn();
 // Node 25+ defines a global `localStorage` that zustand persist crashes on unless --localstorage-file is set.
 if (typeof window === 'undefined') delete (globalThis as { localStorage?: unknown }).localStorage;
 
+// Neither jsdom nor Node has matchMedia: every query reports no match
+globalThis.matchMedia ??= (query: string) =>
+  Object.assign(new EventTarget(), { matches: false, media: query, onchange: null, addListener() {}, removeListener() {} });
+
 declare global {
   /** React reads it: `true` says the tests wrap their updates in `act`. */
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;

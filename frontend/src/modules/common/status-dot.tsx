@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import type { ReactNode } from 'react';
 import { cn } from '~/utils/cn';
 
 const variantClasses = {
@@ -20,9 +21,10 @@ interface StatusDotProps {
   label?: string;
   pulse?: boolean;
   className?: string;
+  children?: ReactNode;
 }
 
-export function StatusDot({ variant, label, pulse = true, className }: StatusDotProps) {
+export function StatusDot({ variant, label, pulse = true, className, children }: StatusDotProps) {
   return (
     <span
       {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
@@ -32,6 +34,8 @@ export function StatusDot({ variant, label, pulse = true, className }: StatusDot
         variantClasses[variant],
         className,
       )}
-    />
+    >
+      {children}
+    </span>
   );
 }

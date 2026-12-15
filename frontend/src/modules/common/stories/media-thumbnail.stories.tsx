@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { MediaThumbnail } from '~/modules/common/media-thumbnail';
+import { MediaThumbnail } from '~/modules/attachment/media-thumbnail';
 
 const meta = { title: 'common/MediaThumbnail', component: MediaThumbnail, tags: ['autodocs'], parameters: { layout: 'centered' } } satisfies Meta<
   typeof MediaThumbnail

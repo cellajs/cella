@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, ff976715)
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { getSection, registerSections, subscribeSection, unregisterSections } from '~/hooks/scroll-spy-store';
+import { getSection, registerSections, subscribeSection, unregisterSections } from '~/hooks/scroll-spy';
 
 /** The store writes the current section's id to the URL hash. */
 export const useScrollSpy = (sectionIds?: readonly string[]) => {

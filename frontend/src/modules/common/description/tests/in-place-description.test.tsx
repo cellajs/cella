@@ -22,6 +22,7 @@ const api = {
   syncToggles: vi.fn(),
   commit: vi.fn(),
   addFiles: vi.fn(),
+  hasUploads: vi.fn(() => false),
   uploadsSettled: vi.fn((): Promise<void> | undefined => undefined),
   discardPendingWrite: vi.fn(),
 } satisfies BlockNoteContentApi;
@@ -53,8 +54,10 @@ function FakeStatic({ value, onReady }: { value: string | null; onReady: () => v
   return (
     <div data-static>
       <span data-text>{value}</span>
-      <div className="checklist-checkbox-wrapper">
-        <input type="checkbox" className="checklist-checkbox" data-checkbox-id="box-1" disabled />
+      <div className="bn-block-outer" data-id="box-1">
+        <div className="checklist-checkbox-wrapper">
+          <input type="checkbox" className="checklist-checkbox" disabled />
+        </div>
       </div>
     </div>
   );
@@ -279,6 +282,7 @@ describe('an upload when editing ends', () => {
     });
     await render({ editing: true });
     await warm('hover');
+    api.hasUploads.mockReturnValue(true);
     api.uploadsSettled.mockReturnValue(settled);
     // The pointer's leave runs in a lane after the click that ends editing, still pending while the click renders
     await act(() => {
@@ -290,6 +294,7 @@ describe('an upload when editing ends', () => {
     await advance(10 * 60_000);
     expect(isWarm()).toBe(true);
 
+    api.hasUploads.mockReturnValue(false);
     api.uploadsSettled.mockReturnValue(undefined);
     await act(async () => settle());
     expect(isCold()).toBe(true);

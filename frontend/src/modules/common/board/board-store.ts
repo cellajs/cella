@@ -7,6 +7,10 @@ import { isDebugMode } from '~/env';
 import { idbKvStorage } from '~/query/idb-kv-storage';
 
 interface BoardUIState {
+  /**
+   * panelId => folded. The group reports each panel's state here, a panel with no stored width mounts folded from it,
+   * and a write that unfolds a mounted panel is a command: BoardLayout forwards it to the group.
+   */
   panelCollapseState: Record<string, boolean>;
   setPanelCollapsed: (panelId: string, collapsed: boolean) => void;
 

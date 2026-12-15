@@ -3,10 +3,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PencilIcon, TrashIcon } from 'lucide-react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { DeleteForm } from '~/modules/common/confirm/delete-form';
 import { type EllipsisOption, TableEllipsis } from '~/modules/common/data-table/table-ellipsis';
-import { DeleteForm } from '~/modules/common/delete-form';
-import { Dropdowner } from '~/modules/common/dropdowner/provider';
-import { dropdowner } from '~/modules/common/dropdowner/use-dropdowner';
+import { Dropdowner } from '~/modules/common/dropdowner/dropdowner';
+import { dropdowner } from '~/modules/common/dropdowner/dropdowner-store';
 
 const onDelete = fn();
 const onEdit = fn();
@@ -135,23 +135,20 @@ export const DoubleClickIsNotAConfirmation: Story = {
   },
 };
 
-const sampleEdges = async () => {
+const sampleRights = async () => {
   const rights: number[] = [];
-  const widths: number[] = [];
   const start = performance.now();
   while (performance.now() - start < 400) {
+    // Read after the frame paints: Floating UI places the resized popup between the frame callback and the paint
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
     const rect = popup()?.getBoundingClientRect();
-    if (rect) {
-      rights.push(rect.right);
-      widths.push(rect.width);
-    }
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    if (rect) rights.push(rect.right);
   }
-  return { rights, widths };
+  return rights;
 };
 
-export const MorphKeepsItsCorner: Story = {
-  name: 'The menu grows into the confirmation and shrinks back from the corner at its trigger',
+export const SwapKeepsItsCorner: Story = {
+  name: 'The menu turns into the confirmation and back at the corner of its trigger',
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button'));
     await body().findByRole('menu');
@@ -160,16 +157,14 @@ export const MorphKeepsItsCorner: Story = {
     const menuRect = popup()?.getBoundingClientRect();
 
     await userEvent.click(body().getByRole('menuitem', { name: /Delete/ }));
-    const grow = await sampleEdges();
-    const confirmRect = popup()?.getBoundingClientRect();
-    await expect(confirmRect?.width).toBeGreaterThan(menuRect?.width ?? 0);
-    await expect(grow.widths.some((width) => width > (menuRect?.width ?? 0) + 1 && width < (confirmRect?.width ?? 0) - 1)).toBe(true);
-    await expect(Math.max(...grow.rights) - Math.min(...grow.rights)).toBeLessThan(1.5);
+    const grow = await sampleRights();
+    await expect(popup()?.getBoundingClientRect().width).toBeGreaterThan(menuRect?.width ?? 0);
+    await expect(Math.max(...grow) - Math.min(...grow)).toBeLessThan(1.5);
 
     await userEvent.click(body().getByRole('menuitem', { name: /cancel/i }));
-    const shrink = await sampleEdges();
+    const shrink = await sampleRights();
     await expect(popup()?.getBoundingClientRect().width).toBeCloseTo(menuRect?.width ?? 0, 0);
-    await expect(Math.max(...shrink.rights) - Math.min(...shrink.rights)).toBeLessThan(1.5);
+    await expect(Math.max(...shrink) - Math.min(...shrink)).toBeLessThan(1.5);
     await expect(Math.abs((popup()?.getBoundingClientRect().right ?? 0) - (menuRect?.right ?? 0))).toBeLessThan(1.5);
   },
 };

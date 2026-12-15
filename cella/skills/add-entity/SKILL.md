@@ -335,7 +335,7 @@ Rows that already exist need a data migration that gives them the new id column.
 
 - **Collaborative description**: a `description` in `blockFields` and `yjsMaterializer: update<Name>Op`
   in the backend module's `product`. A served column the update derives from it, such as a title, registers in
-  `query.ts` through `registerDescriptionColumns` plus `registerDescriptionDerivation`; the search
+  `query.ts` through one `registerDescriptionColumns(type, { columns, derive })` call; the search
   column `keywords` reaches no client and registers nowhere. Model:
   [Sync engine](../../docs/SYNC_ENGINE.md#yjs).
 - **Drafts** ([Sync engine](../../docs/SYNC_ENGINE.md#drafts)): spread `...publishedColumn`

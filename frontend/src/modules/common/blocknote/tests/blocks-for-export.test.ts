@@ -30,8 +30,8 @@ const markdownOf = (blocks: ReturnType<typeof block>[]) =>
 describe('blocksForExport', () => {
   it('writes todos as one checklist, checked state kept', () => {
     const markdown = markdownOf([
-      block('checklistItem', { checkboxId: 'a', checked: false }, text('Open todo')),
-      block('checklistItem', { checkboxId: 'b', checked: true }, text('Done todo')),
+      block('checklistItem', { checked: false }, text('Open todo')),
+      block('checklistItem', { checked: true }, text('Done todo')),
     ]);
 
     expect(markdown).toContain('* [ ] Open todo\n* [x] Done todo');

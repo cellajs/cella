@@ -16,9 +16,9 @@ const declaredChannels: Record<string, BundleSection> = {};
 /** The organization read throws each status in `failures` in turn, then answers `row`, or a 404 when `row` is null. */
 const organizationRead: { row: Record<string, unknown> | null; failures: (403 | 500)[] } = { row: null, failures: [] };
 
-vi.mock('~/utils/wait-for', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('~/utils/wait-for')>();
-  return { ...actual, waitFor: () => Promise.resolve(), pause: (_ms: number, signal?: AbortSignal) => actual.pause(0, signal) };
+vi.mock('~/utils/waits', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/utils/waits')>();
+  return { ...actual, pause: (_ms: number, signal?: AbortSignal) => actual.pause(0, signal) };
 });
 vi.mock('~/query/query-client', async () => ({ queryClient: new (await import('@tanstack/react-query')).QueryClient() }));
 vi.mock('~/modules/bundle/on-demand/read-all-rows', async (importOriginal) => ({
@@ -34,19 +34,21 @@ vi.mock('~/query/lists/entity-query-registry', async (importOriginal) => {
   };
 });
 vi.mock('~/lib/entity-modules', () => ({
-  getDeclaredBundleSection: (entityType: string) => declared[entityType],
-  getDeclaredChannelBundleSection: (entityType: string) => declaredChannels[entityType],
+  getProductModule: (entityType: string) => ({ bundleSection: declared[entityType] }),
   getChannelListQuery: () => undefined,
-  getChannelReader: (entityType: string) =>
-    entityType === 'organization'
-      ? async () => {
-          const { ApiError } = await import('~/lib/api');
-          const failure = organizationRead.failures.shift();
-          if (failure) throw new ApiError({ status: failure });
-          if (!organizationRead.row) throw new ApiError({ status: 404 });
-          return { ...organizationRead.row };
-        }
-      : undefined,
+  getChannelModule: (entityType: string) => ({
+    bundleSection: declaredChannels[entityType],
+    readOne:
+      entityType === 'organization'
+        ? async () => {
+            const { ApiError } = await import('~/lib/api');
+            const failure = organizationRead.failures.shift();
+            if (failure) throw new ApiError({ status: failure });
+            if (!organizationRead.row) throw new ApiError({ status: 404 });
+            return { ...organizationRead.row };
+          }
+        : undefined,
+  }),
 }));
 
 const { channelBundleEntries, rowsBundleEntries } = await import('~/modules/bundle/on-demand/channel-bundle');

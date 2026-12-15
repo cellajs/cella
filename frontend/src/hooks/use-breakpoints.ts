@@ -10,22 +10,14 @@ export type BreakpointKey = keyof typeof breakpoints;
 
 const sortedBreakpoints = objectKeys(breakpoints).sort((a, b) => Number.parseInt(breakpoints[a], 10) - Number.parseInt(breakpoints[b], 10));
 
-// Media queries track the CSS variants, which `innerWidth` can miss on mobile; jsdom has no matchMedia
-const mediaQueries = new Map(
-  sortedBreakpoints.map((breakpoint) => [breakpoint, window.matchMedia?.(`(min-width: ${breakpoints[breakpoint]})`) ?? null] as const),
-);
-
-function matchesBreakpoint(breakpoint: BreakpointKey) {
-  const query = mediaQueries.get(breakpoint);
-  if (query) return query.matches;
-  return window.innerWidth >= Number.parseInt(breakpoints[breakpoint], 10);
-}
+// Media queries track the CSS variants, which `innerWidth` can miss on mobile
+const mediaQueries = sortedBreakpoints.map((breakpoint) => [breakpoint, globalThis.matchMedia(`(min-width: ${breakpoints[breakpoint]})`)] as const);
 
 function getMatchedBreakpoint() {
   let matched = sortedBreakpoints[0];
 
-  for (const breakpoint of sortedBreakpoints) {
-    if (matchesBreakpoint(breakpoint)) matched = breakpoint;
+  for (const [breakpoint, query] of mediaQueries) {
+    if (query.matches) matched = breakpoint;
     else break;
   }
   return matched;
@@ -42,8 +34,7 @@ function updateGlobalBreakpoint() {
   }
 }
 
-for (const query of mediaQueries.values()) query?.addEventListener('change', updateGlobalBreakpoint);
-if (!window.matchMedia) window.addEventListener('resize', updateGlobalBreakpoint);
+for (const [, query] of mediaQueries) query.addEventListener('change', updateGlobalBreakpoint);
 
 function subscribe(callback: () => void) {
   listeners.add(callback);
@@ -56,6 +47,12 @@ export const useCurrentBreakpoint = (enableReactivity = true): BreakpointKey =>
   useSyncExternalStore(enableReactivity ? subscribe : () => () => {}, getSnapshot);
 
 const useBreakpointIndex = (enableReactivity = true) => sortedBreakpoints.indexOf(useCurrentBreakpoint(enableReactivity));
+
+/** Whether `breakpoint` lies from `min` up to `max`, both included. */
+export const isBreakpointWithin = (breakpoint: BreakpointKey, min?: BreakpointKey, max?: BreakpointKey) => {
+  const index = sortedBreakpoints.indexOf(breakpoint);
+  return (!min || index >= sortedBreakpoints.indexOf(min)) && (!max || index <= sortedBreakpoints.indexOf(max));
+};
 
 export const useBreakpointBelow = (breakpoint: BreakpointKey, enableReactivity = true) =>
   useBreakpointIndex(enableReactivity) < sortedBreakpoints.indexOf(breakpoint);

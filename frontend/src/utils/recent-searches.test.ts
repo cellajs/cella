@@ -1,13 +1,13 @@
 // review:unreviewed
 
 import { describe, expect, it } from 'vitest';
-import { resolveSearchInput, withoutRecentSearch } from '~/utils/recent-searches';
+import { resolveSearchInput, withoutRecentEntry } from '~/utils/recent-searches';
 
-describe('withoutRecentSearch', () => {
+describe('withoutRecentEntry', () => {
   it('drops the entry, and hands back the same array when it holds none, so the store skips the write', () => {
     const list = ['passkeys', 'rate limits'];
-    expect(withoutRecentSearch(list, 'passkeys')).toEqual(['rate limits']);
-    expect(withoutRecentSearch(list, 'missing')).toBe(list);
+    expect(withoutRecentEntry(list, 'passkeys')).toEqual(['rate limits']);
+    expect(withoutRecentEntry(list, 'missing')).toBe(list);
   });
 });
 

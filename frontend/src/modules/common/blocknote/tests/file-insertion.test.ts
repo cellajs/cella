@@ -32,13 +32,14 @@ vi.mock('~/modules/common/blocknote/helpers/pasted-text', async (importOriginal)
 }));
 
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
-const { insertFiles, settledDocument } = await import('~/modules/common/blocknote/custom-file-panel/file-insertion');
+const { insertFiles } = await import('~/modules/common/blocknote/uploads/insert-files');
+const { settledDocument } = await import('~/modules/common/blocknote/uploads/settled-document');
 const { pasteByKind } = await import('~/modules/common/blocknote/paste-handler');
 const { undoSelectionExtension } = await import('~/modules/common/blocknote/undo-selection-extension');
 const { headingLevelsExtension } = await import('~/modules/common/blocknote/custom-elements/heading-levels/heading-levels-extension');
 const { isMediaBlock } = await import('~/modules/common/blocknote/types');
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
-const { blocksForPaste, blocksForText, putInLimits } = await import('~/modules/common/blocknote/helpers/text-file');
+const { blocksForPaste, blocksForText, putInLimits } = await import('~/modules/common/blocknote/helpers/text-blocks');
 const { changeWithinLimit, documentState, replaceBlock, withinDocumentLimit } = await import('~/modules/common/blocknote/document-guard-extension');
 const { watchPageMedia } = await import('~/modules/common/blocknote/tests/page-media');
 
@@ -63,7 +64,7 @@ const mediaProps = (editor: ReturnType<typeof createEditor>) => editor.document.
 const createPastingEditor = (maxLines = 2) => {
   const editor = BlockNoteEditor.create({
     schema: customSchema,
-    pasteHandler: (context) => pasteByKind(context, media, maxLines),
+    pasteHandler: (context) => pasteByKind(context, { media, linkCardOrgContext: undefined, maxLines }),
     extensions: [headingLevelsExtension({ levels: [1, 2, 3] })],
   });
   editor.mount(document.body.appendChild(document.createElement('div')));
@@ -209,7 +210,7 @@ describe('insertFiles', () => {
     const editor = BlockNoteEditor.create(
       withCollaboration({
         schema: customSchema,
-        pasteHandler: (context) => pasteByKind(context, media, 2),
+        pasteHandler: (context) => pasteByKind(context, { media, linkCardOrgContext: undefined, maxLines: 2 }),
         extensions: [undoSelectionExtension()],
         collaboration: { provider: { awareness: new Awareness(doc) }, fragment: doc.getXmlFragment('document'), user: { name: 'a', color: '#000' } },
       }),
@@ -531,7 +532,7 @@ describe('a paste in the mounted editor', () => {
   const renderEditor = async (collaboration?: Parameters<typeof BlockNote>[0]['collaboration'], maxLines = 2, defaultValue?: string) => {
     pasteLimit.lines = maxLines;
     await act(async () =>
-      root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, files: media, upload: media.upload, collaboration, defaultValue })),
+      root.render(createElement(BlockNote, { id: 'doc', onCommit: () => {}, files: media, upload: media.upload, collaboration, defaultValue })),
     );
     const editor = editorIn(container);
     await act(async () => editor.setTextCursorPosition(editor.document[editor.document.length - 1], 'end'));
@@ -731,7 +732,10 @@ describe('the line limit of a pasted table', () => {
   it('must count the rows a pasted table lists, though merged cells leave fewer that a cell starts in: past 40 it becomes a file', async () => {
     uploadAttachmentFiles.mockReset();
     uploadAttachmentFiles.mockImplementation(() => new Promise(() => {}));
-    const editor = BlockNoteEditor.create({ schema: customSchema, pasteHandler: (context) => pasteByKind(context, media, 40) });
+    const editor = BlockNoteEditor.create({
+      schema: customSchema,
+      pasteHandler: (context) => pasteByKind(context, { media, linkCardOrgContext: undefined, maxLines: 40 }),
+    });
     editor.mount(document.body.appendChild(document.createElement('div')));
     onTestFinished(() => editor.unmount());
     const pairs = Array.from({ length: 21 }, (_, i) => `<tr><td rowspan="2">a${i}</td><td rowspan="2">b${i}</td></tr><tr></tr>`).join('');
@@ -780,7 +784,7 @@ describe("the form's document while a paste waits for its upload", () => {
         id: 'doc',
         commitOnEveryChange: true,
         defaultValue: value,
-        updateData: write,
+        onCommit: write,
         files: media,
         upload: media.upload,
         contentApiRef: contentApi,

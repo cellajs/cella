@@ -2,9 +2,9 @@
 
 import { useInView } from '~/hooks/use-in-view';
 import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';
+import { useUIStore } from '~/modules/common/ui-store';
 import { DeviceMockupFrame, type DeviceType } from '~/modules/marketing/device-mockup-frame';
 import { MockupCarousel } from '~/modules/marketing/mockup-carousel';
-import { useUIStore } from '~/modules/ui/ui-store';
 import '~/styling/plus-grain.css';
 import { cn } from '~/utils/cn';
 

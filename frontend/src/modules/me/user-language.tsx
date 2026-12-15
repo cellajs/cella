@@ -5,8 +5,9 @@ import i18n from 'i18next';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type Language } from 'shared';
+import { setChatLanguage } from '~/modules/common/chat-support/ask-for-help';
 import { DropdownSelectItem } from '~/modules/common/dropdowner/dropdown-select-item';
-import { dropdowner } from '~/modules/common/dropdowner/use-dropdowner';
+import { dropdowner } from '~/modules/common/dropdowner/dropdowner-store';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { useUpdateSelfMutation } from '~/modules/me/query';
 import { Button } from '~/modules/ui/button';
@@ -22,7 +23,7 @@ export function UserLanguage() {
 
   const changeLanguage = (language: Language) => {
     if (!onlineManager.isOnline()) return toastOffline();
-    if (window.Gleap) window.Gleap.setLanguage(language);
+    setChatLanguage(language);
     i18n.changeLanguage(language);
     dropdowner.getState().remove();
 

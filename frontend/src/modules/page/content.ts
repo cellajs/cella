@@ -5,7 +5,7 @@ import { type ComponentType, lazy } from 'react';
 import { z } from 'zod';
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
-import { spyPrefix } from '~/hooks/scroll-spy-store';
+import { spyPrefix } from '~/hooks/scroll-spy';
 import { docComponentModules } from '~/modules/page/doc-components';
 import type { DocHeading } from '../../../vite/docs-frontmatter';
 

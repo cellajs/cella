@@ -4,6 +4,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
 import i18n from 'i18next';
 import type { GenComponentSchema } from 'sdk/docs-types';
+import { spyAnchorId } from '~/hooks/scroll-spy';
 import { useScrollSpy } from '~/hooks/use-scroll-spy';
 import { HashUrlButton } from '~/modules/common/hash-url-button';
 import { getTypeCodeForSchema, getZodCodeForSchema } from '~/modules/docs/helpers/extract-types';
@@ -94,7 +95,7 @@ export function TagSchemasList({ schemas }: { schemas: GenComponentSchema[] }) {
         <SchemaDetail
           key={schema.name}
           schema={schema}
-          id={`spy-${schemaAnchor(schema)}`}
+          id={spyAnchorId(schemaAnchor(schema))}
           className="rounded-none border-t border-dashed last:rounded-b-lg"
         />
       ))}

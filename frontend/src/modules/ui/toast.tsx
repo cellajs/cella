@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import { Toast as ToastPrimitive } from '@base-ui/react/toast';
-import { CircleCheckIcon, InfoIcon, LoaderCircleIcon, OctagonXIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
+import { CircleCheckIcon, InfoIcon, LoaderCircleIcon, OctagonXIcon, TriangleAlertIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Button } from '~/modules/ui/button';
+import { CloseButton } from '~/modules/ui/close-button';
 import { cn } from '~/utils/cn';
 
 export type ToastPosition = 'top' | 'bottom';
@@ -41,7 +41,6 @@ const toastRootClassName = cn(
 );
 
 function ToastList({ position }: { position: ToastPosition }) {
-  const { t } = useTranslation();
   const { toasts } = ToastPrimitive.useToastManager<ToastData>();
   const swipeDirection: ToastPrimitive.Root.Props['swipeDirection'] = position === 'top' ? ['up', 'right'] : ['down', 'right'];
 
@@ -68,12 +67,9 @@ function ToastList({ position }: { position: ToastPosition }) {
         {!toast.data?.hideClose && (
           <ToastPrimitive.Close
             data-slot="toast-close"
-            aria-label={t('c:close')}
-            render={<Button variant="ghost" size="icon-micro" />}
+            render={<CloseButton size="icon-micro" />}
             className="relative shrink-0 after:absolute after:-inset-2"
-          >
-            <XIcon className="size-4" />
-          </ToastPrimitive.Close>
+          />
         )}
       </ToastPrimitive.Content>
     </ToastPrimitive.Root>

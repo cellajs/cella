@@ -7,9 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { useEventListener } from '~/hooks/use-event-listener';
 import type { TKey } from '~/lib/i18n-locales';
-import { FocusTrap } from '~/modules/common/focus-trap';
 import { collapseMotion, fadeMotion } from '~/modules/common/motion-presets';
-import { sheeter } from '~/modules/common/sheeter/use-sheeter';
+import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { NavSheetDivider } from '~/modules/navigation/nav-sheet-divider';
 import { navigationStore, useNavigationStore } from '~/modules/navigation/navigation-store';
 import { InfoContent, InfoIndicator } from '~/modules/navigation/panels/info-content';
@@ -17,6 +16,7 @@ import { PreferencesContent, PreferencesIndicators } from '~/modules/navigation/
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 import { isHoverContentOpen } from '~/utils/is-hover-content-open';
+import { wrapTab } from '~/utils/wrap-tab';
 
 interface NavSheetPanelProps {
   id: string;
@@ -168,26 +168,25 @@ function NavSheetPanelBar() {
         {hasOpenPanel && <motion.div key="panel-overlay" {...fadeMotion} className="bg-overlay absolute right-0 bottom-full left-0 z-10 h-[200vh]" />}
       </AnimatePresence>
 
-      <FocusTrap active={hasOpenPanel}>
-        <div
-          className={cn(
-            'bg-card relative flex flex-col gap-1 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]',
-            hasOpenPanel && 'max-h-dvh overflow-y-auto shadow-lg',
-          )}
-          onPointerDownCapture={(event) => {
-            insidePressRef.current = event.nativeEvent;
-          }}
-        >
-          {/* A bar lifted over the sheet by an open panel needs no divider */}
-          {!hasOpenPanel && <NavSheetDivider className="absolute inset-x-0 top-0" />}
-          <NavSheetPanel id="preferences" label="c:preferences" indicator={<PreferencesIndicators />}>
-            <PreferencesContent />
-          </NavSheetPanel>
-          <NavSheetPanel id="info" label="c:info" indicator={<InfoIndicator />}>
-            <InfoContent />
-          </NavSheetPanel>
-        </div>
-      </FocusTrap>
+      <div
+        className={cn(
+          'bg-card relative flex flex-col gap-1 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]',
+          hasOpenPanel && 'max-h-dvh overflow-y-auto shadow-lg',
+        )}
+        onPointerDownCapture={(event) => {
+          insidePressRef.current = event.nativeEvent;
+        }}
+        onKeyDown={hasOpenPanel ? wrapTab : undefined}
+      >
+        {/* A bar lifted over the sheet by an open panel needs no divider */}
+        {!hasOpenPanel && <NavSheetDivider className="absolute inset-x-0 top-0" />}
+        <NavSheetPanel id="preferences" label="c:preferences" indicator={<PreferencesIndicators />}>
+          <PreferencesContent />
+        </NavSheetPanel>
+        <NavSheetPanel id="info" label="c:info" indicator={<InfoIndicator />}>
+          <InfoContent />
+        </NavSheetPanel>
+      </div>
     </div>
   );
 }

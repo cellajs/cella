@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import i18n from 'i18next';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';
 import { getPendingUpload, PendingUploadError } from '~/modules/attachment/helpers/pending-uploads';
 import { type AttachmentMeta, resolveAttachmentUrl } from '~/modules/attachment/helpers/resolve-url';
@@ -51,7 +51,8 @@ export function useResolvedAttachments(items: ResolvableItem[]): ResolvedAttachm
   const [retrySignal, setRetrySignal] = useState(0);
   const retryRef = useRef({ itemsKey, count: 0 });
 
-  useEffect(() => {
+  // `itemsKey` names the item set: a new `items` array of the same set resolves nothing again
+  const resolveItems = useEffectEvent(() => {
     if (retryRef.current.itemsKey !== itemsKey) retryRef.current = { itemsKey, count: 0 };
     if (!items.length) {
       setResolvedItems([]);
@@ -133,7 +134,8 @@ export function useResolvedAttachments(items: ResolvableItem[]): ResolvedAttachm
       cancelled = true;
       if (retryTimer) clearTimeout(retryTimer);
     };
-  }, [itemsKey, retrySignal]);
+  });
+  useEffect(() => resolveItems(), [itemsKey, retrySignal]);
 
   useEffect(() => {
     return () => {

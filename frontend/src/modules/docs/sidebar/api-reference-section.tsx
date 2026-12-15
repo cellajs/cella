@@ -4,10 +4,10 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { expandRowLinkClass, handleExpandKeys, RowExpandToggle } from '~/modules/common/row-expand-toggle';
+import { ExpandRow } from '~/modules/common/row-expand-toggle';
 import { type DocsReference, docsReferences } from '~/modules/docs/helpers/reference-links';
 import { operationsQueryOptions, schemasQueryOptions, tagsQueryOptions } from '~/modules/docs/query';
-import { DocsSidebarSection, sidebarStickyRowClass } from '~/modules/docs/sidebar/docs-sidebar-section';
+import { DocsSidebarSection } from '~/modules/docs/sidebar/docs-sidebar-section';
 import { OperationsSidebar } from '~/modules/docs/sidebar/operations-sidebar';
 import { SchemasSidebar } from '~/modules/docs/sidebar/schemas-sidebar';
 import { Collapsible, CollapsibleContent } from '~/modules/ui/collapsible';
@@ -95,26 +95,29 @@ interface ApiReferenceGroupProps {
 function ApiReferenceGroup({ reference, label, count, isActive, isOpen, isOnRoute, onToggle, onPrefetch, children }: ApiReferenceGroupProps) {
   return (
     <Collapsible open={isOpen}>
-      <div className={cn(sidebarStickyRowClass, 'group/expand-row')} onMouseEnter={onPrefetch}>
-        <Link
-          to={docsReferences[reference].route}
-          search={(prev) => prev}
-          onFocus={onPrefetch}
-          draggable={false}
-          aria-expanded={isOpen}
-          onClick={(event) => {
-            if (!isOnRoute) return;
-            event.preventDefault();
-            onToggle();
-          }}
-          onKeyDown={(event) => handleExpandKeys(event, isOpen, onToggle)}
-          className={cn(expandRowLinkClass, 'w-full justify-start pr-9', isActive && 'bg-accent font-semibold')}
-        >
-          <span>{label}</span>
-          {!isOpen && <span className="text-muted-foreground text-xs">{count}</span>}
-        </Link>
-        <RowExpandToggle isExpanded={isOpen} onToggle={onToggle} />
-      </div>
+      <ExpandRow
+        className="sidebar-sticky-row"
+        onMouseEnter={onPrefetch}
+        isExpanded={isOpen}
+        onToggle={onToggle}
+        render={
+          <Link
+            to={docsReferences[reference].route}
+            search={(prev) => prev}
+            onFocus={onPrefetch}
+            draggable={false}
+            onClick={(event) => {
+              if (!isOnRoute) return;
+              event.preventDefault();
+              onToggle();
+            }}
+            className={cn('w-full justify-start', isActive && 'bg-accent font-semibold')}
+          />
+        }
+      >
+        <span>{label}</span>
+        {!isOpen && <span className="text-muted-foreground text-xs">{count}</span>}
+      </ExpandRow>
       <CollapsibleContent>
         <SidebarGroupContent>
           <Suspense fallback={null}>{children}</Suspense>

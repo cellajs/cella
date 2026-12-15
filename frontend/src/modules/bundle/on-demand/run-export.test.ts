@@ -31,10 +31,10 @@ const sdk = vi.hoisted(() => ({
 }));
 
 vi.mock('~/query/query-client', async () => ({ queryClient: new (await import('@tanstack/react-query')).QueryClient() }));
-vi.mock('~/lib/export', () => ({ downloadFile: vi.fn() }));
+vi.mock('~/utils/download-file', () => ({ downloadFile: vi.fn() }));
 vi.mock('~/lib/monitoring', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/lib/monitoring')>()),
-  reportHandledError: vi.fn(),
+  captureHandledError: vi.fn(),
 }));
 vi.mock('sdk', async (importOriginal) => ({ ...(await importOriginal<typeof import('sdk')>()), ...sdk }));
 

@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { appConfig } from 'shared';
 import { useBreakpointAbove } from '~/hooks/use-breakpoints';
 import { settledAfterMountMs, useDelayedFlag } from '~/hooks/use-delayed-flag';
-import { useSheeter } from '~/modules/common/sheeter/use-sheeter';
+import { useSheeter } from '~/modules/common/sheeter/sheeter-store';
 import { FocusBridge, FocusTarget } from '~/modules/navigation/focus-bridge';
 import { SidebarNavItemButton } from '~/modules/navigation/nav-buttons';
 import { barItemIds, barNavItemsFor, navItems } from '~/modules/navigation/nav-items';
@@ -15,7 +15,7 @@ import type { NavItem, NavItemId } from '~/modules/navigation/types';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarMenu } from '~/modules/ui/sidebar';
 import { lazyNamed } from '~/utils/lazy-named';
 
-const DebugDropdown = __DEV_TOOLS__ ? lazyNamed(() => import('~/modules/common/debug-dropdown'), 'DebugDropdown') : () => null;
+const DebugDropdown = __DEV_TOOLS__ ? lazyNamed(() => import('~/modules/common/devtools/debug-dropdown'), 'DebugDropdown') : () => null;
 
 const { sidebarTextLabels } = appConfig.theme.navigation;
 // Widths that tailwind.css sets

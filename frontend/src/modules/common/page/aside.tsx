@@ -1,29 +1,28 @@
 // review:unreviewed
 
 import { Link } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { scrollToSectionById } from '~/hooks/scroll-spy-store';
+import { scrollToSectionOnClick } from '~/hooks/scroll-spy';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { useScrollSpy } from '~/hooks/use-scroll-spy';
+import { getHasNavigated } from '~/lib/nav-transition';
 import type { PlacementDescriptor } from '~/lib/placements';
 import type { IconComponent } from '~/modules/common/icons/types';
 import type { TabLabel } from '~/modules/common/page/tab-nav-shell';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
-import { isModifiedClick } from '~/utils/is-modified-click';
-import { getHasNavigated } from '~/utils/nav-transition';
 
 type PageAsideItem = Omit<PlacementDescriptor, 'label'> & TabLabel & { icon?: IconComponent; className?: string };
 
-interface PageAsideProps<T> {
-  tabs: readonly T[];
+interface PageAsideProps {
+  tabs: readonly PageAsideItem[];
   className?: string;
   /** Focuses the first row after a navigation, from sm up. */
   autoFocus?: boolean;
 }
 
-export function PageAside<T extends PageAsideItem>({ tabs, className, autoFocus }: PageAsideProps<T>) {
+export function PageAside({ tabs, className, autoFocus }: PageAsideProps) {
   const isMobile = useBreakpointBelow('sm', false);
   const { t } = useTranslation();
 
@@ -32,15 +31,17 @@ export function PageAside<T extends PageAsideItem>({ tabs, className, autoFocus 
 
   const firstTabRef = useRef<HTMLAnchorElement>(null);
 
-  useEffect(() => {
+  const focusFirstTab = useEffectEvent(() => {
     if (!isMobile && autoFocus && getHasNavigated()) firstTabRef.current?.focus();
+  });
+  useEffect(() => {
+    focusFirstTab();
   }, []);
 
   return (
     <div className={cn('flex w-full flex-col gap-1', className)}>
-      {tabs.map((tab: PageAsideItem, index) => {
-        const { id, icon: Icon, resource, className: tabClassName } = tab;
-        const destructive = id.includes('delete');
+      {tabs.map((tab, index) => {
+        const { id, icon: Icon, resource, destructive, className: tabClassName } = tab;
         return (
           <Button
             key={id}
@@ -65,11 +66,7 @@ export function PageAside<T extends PageAsideItem>({ tabs, className, autoFocus 
                 // Every link points at this page: without the hash, each would announce itself as the current page.
                 activeOptions={{ includeHash: true }}
                 draggable={false}
-                onClick={(event) => {
-                  if (isModifiedClick(event)) return;
-                  event.preventDefault();
-                  scrollToSectionById(id);
-                }}
+                onClick={(event) => scrollToSectionOnClick(event, id)}
                 replace
               />
             }

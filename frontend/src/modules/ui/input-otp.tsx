@@ -2,7 +2,7 @@
 
 import { OTPField } from '@base-ui/react/otp-field';
 import { MinusIcon } from 'lucide-react';
-import type * as React from 'react';
+import type { ComponentProps } from 'react';
 import { cn } from '~/utils/cn';
 
 /** One input per slot, Field-aware, `autoComplete="one-time-code"` by default. */
@@ -10,7 +10,7 @@ export function InputOTP({ className, ...props }: OTPField.Root.Props) {
   return <OTPField.Root data-slot="input-otp" className={cn('flex items-center gap-2 data-disabled:opacity-50', className)} {...props} />;
 }
 
-export function InputOTPGroup({ className, ...props }: React.ComponentProps<'div'>) {
+export function InputOTPGroup({ className, ...props }: ComponentProps<'div'>) {
   return <div data-slot="input-otp-group" className={cn('flex items-center', className)} {...props} />;
 }
 
@@ -27,7 +27,7 @@ export function InputOTPSlot({ className, ...props }: OTPField.Input.Props) {
   );
 }
 
-export function InputOTPSeparator({ ...props }: React.ComponentProps<'div'>) {
+export function InputOTPSeparator({ ...props }: ComponentProps<'div'>) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: required for layout
     <div data-slot="input-otp-separator" role="separator" {...props}>

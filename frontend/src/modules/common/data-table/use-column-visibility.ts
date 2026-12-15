@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import { useState } from 'react';
-import type { ColumnOrColumnGroup, ColumnState } from '~/modules/common/data-table/types';
+import type { ColumnState, TableColumn } from '~/modules/common/data-table/types';
 
 /** Only the visibility toggles live in state: columns rebuilt every render follow a language switch. */
-export function useColumnVisibility<TRow>(columns: ColumnOrColumnGroup<TRow>[]): ColumnState<TRow> {
+export function useColumnVisibility<TRow>(columns: TableColumn<TRow>[]): ColumnState<TRow> {
   const [hiddenOverrides, setHiddenOverrides] = useState<Record<string, boolean>>({});
   const visibleColumns = columns.map((column) => ({ ...column, hidden: hiddenOverrides[column.key] ?? column.hidden }));
   const setColumns: ColumnState<TRow>['setColumns'] = (updater) => {

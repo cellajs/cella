@@ -4,11 +4,12 @@ import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-d
 import { setCustomNativeDragPreview } from '@atlaskit/pragmatic-drag-and-drop/element/set-custom-native-drag-preview';
 import { createContext, type Key, type ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CellComponent } from './cell';
-import type { CellRendererProps, RenderRowProps } from './types';
-import { cn } from './utils/grid-utils';
+import { useLatestCallback } from '~/hooks/use-latest-ref';
+import { CellComponent, defaultRenderCell } from '~/modules/common/data-grid/cell';
+import type { CellRendererProps, RenderRowProps } from '~/modules/common/data-grid/types';
+import { cn } from '~/utils/cn';
 
-const rowDragType = 'rdg-row';
+const rowDragType = 'dg-row';
 // biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which pragmatic-drag-and-drop's data records ask for
 type RowDragData = { type: typeof rowDragType; rowIdx: number };
 type DropZone = 'top' | 'bottom' | 'center';
@@ -33,7 +34,7 @@ function setRowDropEdge(rowEl: HTMLElement, zone: DropZone | null, prevRowElRef:
   if (zone !== null) {
     const next = zone === 'bottom' ? rowEl.nextElementSibling : null;
     // Redirect only to a next grid row that accepts the drop, never to a measurement node.
-    if (allowRedirect && next instanceof HTMLElement && next.classList.contains('rdg-row')) target = { el: next, edge: 'top' };
+    if (allowRedirect && next instanceof HTMLElement && next.classList.contains('dg-row')) target = { el: next, edge: 'top' };
     else target = { el: rowEl, edge: zone };
   }
 
@@ -48,7 +49,7 @@ function setRowDropEdge(rowEl: HTMLElement, zone: DropZone | null, prevRowElRef:
   prevRowElRef.current = el;
 }
 
-export interface RowDragConfig<TRow> {
+interface RowDragConfig<TRow> {
   onRowReorder: (fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => void;
   onRowReparent?: (fromIdx: number, toIdx: number) => void;
   /** Runs per zone on every drag move: keep it O(1) or O(depth). */
@@ -63,7 +64,7 @@ interface RowDropTargetProps<TRow> extends RenderRowProps<TRow> {
 }
 
 /** Drop indicators update a data attribute on the row, not React state. */
-export function RowDropTarget<TRow>({ rowKey, config, renderRow, ...props }: RowDropTargetProps<TRow>) {
+function RowDropTarget<TRow>({ rowKey, config, renderRow, ...props }: RowDropTargetProps<TRow>) {
   // Callback ref: the React Compiler skips a component that passes a ref object to a function during render
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   // Last row element marked with `data-drop-edge`, cleared when the pointer reaches another row.
@@ -145,10 +146,50 @@ export function RowDropTarget<TRow>({ rowKey, config, renderRow, ...props }: Row
   return renderRow(rowKey, { ...props, ref: setEl });
 }
 
+interface RowDragArgs<TRow> extends Partial<RowDragConfig<TRow>> {
+  renderRow: (key: Key, props: RenderRowProps<TRow>) => ReactNode;
+  enableVirtualization: boolean;
+}
+
+/** Turns on row drag while `onRowReorder` is set: each row becomes a drop target and each `rowDragHandle` cell a drag source. */
+export function useRowDrag<TRow>({
+  onRowReorder,
+  onRowReparent,
+  canDropRow,
+  renderRowDragPreview,
+  renderRow,
+  enableVirtualization,
+}: RowDragArgs<TRow>) {
+  // Stable callbacks keep the drag config, and with it every row and cell, unchanged when a caller passes new callbacks.
+  const onRowReorderLatest = useLatestCallback(onRowReorder);
+  const onRowReparentLatest = useLatestCallback(onRowReparent);
+  const canDropRowLatest = useLatestCallback(canDropRow);
+  const renderRowDragPreviewLatest = useLatestCallback(renderRowDragPreview);
+
+  if (!onRowReorderLatest) return { renderRow, renderCell: defaultRenderCell, animateReorder: false };
+
+  const config: RowDragConfig<TRow> = {
+    onRowReorder: onRowReorderLatest,
+    onRowReparent: onRowReparentLatest,
+    canDropRow: canDropRowLatest,
+    renderRowDragPreview: renderRowDragPreviewLatest,
+  };
+
+  return {
+    renderRow: (key: Key, props: RenderRowProps<TRow>) => (
+      <RowDropTarget<TRow> key={key} rowKey={key} {...props} config={config} renderRow={renderRow} />
+    ),
+    renderCell: (key: Key, props: CellRendererProps<TRow>) =>
+      props.column.rowDragHandle === true ? <RowDragCell<TRow> key={key} {...props} config={config} /> : defaultRenderCell(key, props),
+    // Motion-animated reorder needs every row mounted: virtualized rows unmount mid-scroll and break FLIP.
+    animateReorder: !enableVirtualization,
+  };
+}
+
 /** A control inside a handle cell registers here to become the row's only drag source. */
 export const RowDragHandleContext = createContext<((handle: HTMLElement | null) => void) | null>(null);
 
-export function RowDragCell<TRow>({ rowIdx, row, column, className, config, ...props }: CellRendererProps<TRow> & { config: RowDragConfig<TRow> }) {
+function RowDragCell<TRow>({ rowIdx, row, column, className, config, ...props }: CellRendererProps<TRow> & { config: RowDragConfig<TRow> }) {
   const ref = useRef<HTMLDivElement>(null);
   // `isDragging` flips twice per drag: this state never updates per mousemove.
   const [isDragging, setIsDragging] = useState(false);

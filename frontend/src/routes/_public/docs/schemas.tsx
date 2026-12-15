@@ -2,12 +2,12 @@
 
 import { createFileRoute } from '@tanstack/react-router';
 import i18n from 'i18next';
-import { withSuspense } from '~/modules/common/with-suspense';
 import { schemasLoader } from '~/modules/docs/route-logic';
 import { SchemasPage } from '~/modules/docs/schemas/schemas-page';
 import { schemasRouteSearchParamsSchema } from '~/modules/docs/search-params-schemas';
+import { stripForeignParams } from '~/modules/docs/strip-foreign-params';
+import { withSuspense } from '~/modules/shell/with-suspense';
 import { pageHead } from '~/utils/app-title';
-import { stripForeignParams } from '~/utils/strip-foreign-params';
 
 export const Route = createFileRoute('/_public/docs/schemas')({
   validateSearch: schemasRouteSearchParamsSchema,

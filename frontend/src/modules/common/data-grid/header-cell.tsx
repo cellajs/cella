@@ -1,39 +1,36 @@
 // review:unreviewed
 
-import { useRef } from 'react';
-import { useRovingTabIndex } from './hooks';
-import type { CalculatedColumn, Maybe, ResizedWidth, SortColumn } from './types';
-import {
-  clampColumnWidth,
-  getCellClassname,
-  getCellStyle,
-  getMergedHeaderPadding,
-  headerCellFocusRing,
-  isCtrlKeyHeldDown,
-  stopPropagation,
-} from './utils/grid-utils';
+import { type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, useRef } from 'react';
+import { clampColumnWidth } from '~/modules/common/data-grid/hooks/use-column-widths';
+import { useRovingTabIndex } from '~/modules/common/data-grid/hooks/use-roving-tab-index';
+import type { CalculatedColumn, ResizedWidth, SortColumn } from '~/modules/common/data-grid/types';
+import { isCtrlKeyHeldDown } from '~/modules/common/data-grid/utils/keyboard-utils';
+import { getMergedHeaderPadding } from '~/modules/common/data-grid/utils/merge-utils';
+import { getCellClassname, getCellStyle, headerCellFocusRing } from '~/modules/common/data-grid/utils/style-utils';
+
+const stopPropagation = (event: MouseEvent) => event.stopPropagation();
 
 interface HeaderCellProps<TRow> {
-  sortColumns?: Maybe<readonly SortColumn[]>;
-  onSortColumnsChange?: Maybe<(sortColumns: SortColumn[]) => void>;
-  selectCell: (idx: number) => void;
+  sortColumns?: readonly SortColumn[];
+  onSortColumnsChange?: (sortColumns: SortColumn[]) => void;
+  activateCell: (idx: number) => void;
   onColumnResize: (column: CalculatedColumn<TRow>, width: ResizedWidth) => void;
   shouldFocusGrid: boolean;
   column: CalculatedColumn<TRow>;
-  isCellSelected: boolean;
+  isCellActive: boolean;
 }
 
 export function HeaderCell<TRow>({
   column,
-  isCellSelected,
+  isCellActive,
   onColumnResize,
   sortColumns,
   onSortColumnsChange,
-  selectCell,
+  activateCell,
   shouldFocusGrid,
 }: HeaderCellProps<TRow>) {
   // set the tabIndex to 0 when there is no selected cell so grid can receive focus
-  const { tabIndex, childTabIndex, onFocus } = useRovingTabIndex(shouldFocusGrid || isCellSelected);
+  const { tabIndex, childTabIndex, onFocus } = useRovingTabIndex(shouldFocusGrid || isCellActive);
   const sortIndex = sortColumns ? sortColumns.findIndex((sort) => sort.columnKey === column.key) : -1;
   const sortColumn = sortColumns && sortIndex > -1 ? sortColumns[sortIndex] : undefined;
   const sortDirection = sortColumn?.direction;
@@ -68,20 +65,20 @@ export function HeaderCell<TRow>({
     }
   }
 
-  function handleFocus(event: React.FocusEvent<HTMLDivElement>) {
+  function handleFocus(event: FocusEvent<HTMLDivElement>) {
     onFocus?.(event);
-    if (shouldFocusGrid) selectCell(0);
+    if (shouldFocusGrid) activateCell(0);
   }
 
   function onMouseDown() {
-    selectCell(column.idx);
+    activateCell(column.idx);
   }
 
-  function onClick(event: React.MouseEvent<HTMLSpanElement>) {
+  function onClick(event: MouseEvent<HTMLSpanElement>) {
     if (sortable) onSort(event.ctrlKey || event.metaKey);
   }
 
-  function onKeyDown(event: React.KeyboardEvent<HTMLSpanElement>) {
+  function onKeyDown(event: KeyboardEvent<HTMLSpanElement>) {
     const { key } = event;
     if (sortable && (key === ' ' || key === 'Enter')) {
       // prevent scrolling
@@ -99,7 +96,7 @@ export function HeaderCell<TRow>({
   }
 
   // The measuring cells hold row 1 of every column track: an auto-placed header would drop below them
-  const style: React.CSSProperties = { ...getCellStyle(column), gridRowStart: 1, paddingInlineStart: getMergedHeaderPadding(column) };
+  const style: CSSProperties = { ...getCellStyle(column), gridRowStart: 1, paddingInlineStart: getMergedHeaderPadding(column) };
 
   const content = column.renderHeaderCell({ column, sortDirection, priority, tabIndex: childTabIndex });
 
@@ -107,7 +104,7 @@ export function HeaderCell<TRow>({
     <div
       role="columnheader"
       aria-colindex={column.idx + 1}
-      aria-selected={isCellSelected}
+      aria-selected={isCellActive}
       aria-sort={ariaSort}
       // On the cell itself: a keyboard focus lands here, and the tooltip looks up from its target
       {...(column.icon && typeof column.name === 'string' && { 'data-tooltip': 'slim', 'data-tooltip-content': column.name })}
@@ -127,7 +124,7 @@ function ResizeHandle<TRow>({ column, onColumnResize }: ResizeHandleProps<TRow>)
   const resizingOffsetRef = useRef<number>(undefined);
   const initialLeftRef = useRef<number>(undefined);
 
-  function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
 
     // Grabbing the handle does not select its header cell: a cancelled pointerdown sends no compatibility mousedown
@@ -142,7 +139,7 @@ function ResizeHandle<TRow>({ column, onColumnResize }: ResizeHandleProps<TRow>)
     initialLeftRef.current = left;
   }
 
-  function onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     const offset = resizingOffsetRef.current;
     const initialLeft = initialLeftRef.current;
     const headerCell = event.currentTarget.parentElement;

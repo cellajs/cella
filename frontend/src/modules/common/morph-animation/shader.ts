@@ -25,7 +25,6 @@ uniform float uCellScale;
 uniform float uWidth;      /* band half-width */
 uniform float uZoom;       /* view eases back as the colony divides */
 uniform float uGrid;       /* pixel-grid cells across: lower is chunkier */
-uniform int uStamp;        /* grain stamp: 0 square, 1 plus */
 uniform int uShape;        /* 0 the morphing mark, 1 the database icon */
 uniform int uPalette;      /* 0 the violet gradient, 1 the rotating marketing hues */
 uniform float uEnter;      /* entrance progress 0..1; at 1 the piece is at rest */
@@ -217,10 +216,10 @@ vec4 pixelLiquid(vec2 q, float time, float N, float K, float shrink, float alpha
   vec2 f = fract(q * N) - 0.5;
   vec2 a = abs(f);
   float rad = mix(0.5, 0.16, shrink * (1.0 - p));
-  /* plus grains cover less area than squares, so their arms get a length boost */
-  if (uStamp == 1) rad = min(rad * 1.3, 0.5);
-  /* grain stamp: a square, or a plus (two crossed bars, arm half-thickness 0.36 * rad) */
-  float m = uStamp == 0 ? max(a.x, a.y) : min(max(a.x, a.y * 2.78), max(a.y, a.x * 2.78));
+  /* a plus covers little of its cell, so its arms get a length boost */
+  rad = min(rad * 1.3, 0.5);
+  /* a grain is a plus: two crossed bars, arm half-thickness 0.36 * rad */
+  float m = min(max(a.x, a.y * 2.78), max(a.y, a.x * 2.78));
   float dotM = 1.0 - smoothstep(rad - 0.04, rad + mix(0.02, 0.25, soft), m);
   vec3 g = brandFlow(qq * 1.8, time);
   /* light mode saturates the hue hard, so color survives the low-opacity multiply blend */

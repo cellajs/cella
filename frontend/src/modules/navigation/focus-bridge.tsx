@@ -2,10 +2,10 @@
 
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
+import { useUIStore } from '~/modules/common/ui-store';
 import { closeNavSheet, closeStackedNavSheet } from '~/modules/navigation/nav-sheet';
 import { navigationStore, useNavigationStore } from '~/modules/navigation/navigation-store';
 import { Button } from '~/modules/ui/button';
-import { useUIStore } from '~/modules/ui/ui-store';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 

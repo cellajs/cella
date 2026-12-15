@@ -1,17 +1,14 @@
 // review:unreviewed
 
 import { Link } from '@tanstack/react-router';
-import { ChevronDownIcon } from 'lucide-react';
 import { useId } from 'react';
-import { getSection, scrollToSectionById } from '~/hooks/scroll-spy-store';
-import { expandRowLinkClass, handleExpandKeys, RowExpandToggle } from '~/modules/common/row-expand-toggle';
-import { sheeter } from '~/modules/common/sheeter/use-sheeter';
+import { getSection, scrollToSectionById } from '~/hooks/scroll-spy';
+import { ExpandRow } from '~/modules/common/row-expand-toggle';
+import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { ActiveIndicator } from '~/modules/docs/sidebar/active-indicator';
-import { SidebarRail, sidebarStickyRowClass } from '~/modules/docs/sidebar/docs-sidebar-section';
+import { SidebarLeaf, SidebarRail } from '~/modules/docs/sidebar/docs-sidebar-section';
 import { closeSidebarSheetAndNavigate, docsSidebarSheetId } from '~/modules/docs/sidebar/docs-sidebar-sheet';
-import { sidebarLeafClass } from '~/modules/docs/sidebar/sidebar-hash-item';
 import { type DocPage, pageSectionId } from '~/modules/page/content';
-import { Button } from '~/modules/ui/button';
 import { Collapsible, CollapsibleContent } from '~/modules/ui/collapsible';
 import { SidebarMenuItem } from '~/modules/ui/sidebar';
 import { cn } from '~/utils/cn';
@@ -43,7 +40,6 @@ export function PageBranch({ node, variant, activePageId, expandedIds, onToggle 
 
   const toggle = () => onToggle(page.id);
   const rowClass = cn(
-    expandRowLinkClass,
     'w-full justify-start',
     isRoot
       ? 'data-[active=true]:bg-accent data-[active=true]:font-semibold'
@@ -55,32 +51,24 @@ export function PageBranch({ node, variant, activePageId, expandedIds, onToggle 
       open={hasChildren && isExpanded}
       render={<SidebarMenuItem className={isRoot ? 'group/page-root' : 'group/page-parent'} data-expanded={isExpanded} />}
     >
-      <div className={cn('group/expand-row', isRoot ? sidebarStickyRowClass : 'relative')}>
-        {isExpanderOnly ? (
-          // A page without content of its own: the whole row toggles its children
-          <button
-            type="button"
-            aria-expanded={isExpanded}
-            data-expanded={isExpanded}
-            className={rowClass}
-            onClick={toggle}
-            onKeyDown={(event) => handleExpandKeys(event, isExpanded, toggle)}
-          >
-            <span className="truncate">{page.name}</span>
-            <ChevronDownIcon className={cn('ml-auto shrink-0 opacity-40 transition-transform duration-200', isExpanded && 'rotate-180')} />
-          </button>
-        ) : (
-          <>
+      <ExpandRow
+        className={isRoot ? 'sidebar-sticky-row' : undefined}
+        isExpanded={isExpanded}
+        onToggle={toggle}
+        expandable={hasChildren}
+        render={
+          isExpanderOnly ? (
+            // A page without content of its own: the whole row toggles its children
+            <button type="button" data-expanded={isExpanded} className={rowClass} onClick={toggle} />
+          ) : (
             <Link
               to="/docs/page/$"
               params={{ _splat: page.id }}
               preload="intent"
               draggable={false}
-              aria-expanded={hasChildren ? isExpanded : undefined}
               data-active={isActive}
               data-expanded={isExpanded}
-              className={cn(rowClass, hasChildren && 'pr-9')}
-              onKeyDown={hasChildren ? (event) => handleExpandKeys(event, isExpanded, toggle) : undefined}
+              className={rowClass}
               onClick={(event) => {
                 if (isModifiedClick(event)) return;
                 // On the active page a click at the top collapses the subtree; further down a click scrolls back up
@@ -98,13 +86,12 @@ export function PageBranch({ node, variant, activePageId, expandedIds, onToggle 
                 // On mobile the sheet closes only on leaf navigation, so children revealed by an expand stay visible
                 if (!hasChildren) closeSidebarSheetAndNavigate(event);
               }}
-            >
-              <span className="truncate">{page.name}</span>
-            </Link>
-            {hasChildren && <RowExpandToggle isExpanded={isExpanded} onToggle={toggle} />}
-          </>
-        )}
-      </div>
+            />
+          )
+        }
+      >
+        <span className="truncate">{page.name}</span>
+      </ExpandRow>
       {!isRoot && <SidebarRail expanded={isExpanded} line={hasChildren} lineClassName="bottom-2" />}
 
       {hasChildren && (
@@ -132,13 +119,11 @@ export function PageBranch({ node, variant, activePageId, expandedIds, onToggle 
 
 function PageLeaf({ page, isActive }: { page: DocPage; isActive: boolean }) {
   return (
-    <Button
-      variant="nav"
-      size="xs"
-      className={cn(sidebarLeafClass, 'data-[active=true]:bg-accent')}
+    <SidebarLeaf
+      className="data-[active=true]:bg-accent"
       render={<Link to="/docs/page/$" params={{ _splat: page.id }} preload="intent" data-active={isActive} onClick={closeSidebarSheetAndNavigate} />}
     >
       <span className="truncate">{page.name}</span>
-    </Button>
+    </SidebarLeaf>
   );
 }

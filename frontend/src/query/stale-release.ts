@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { checkForUpdate } from '~/utils/app-update';
+import { checkForUpdate } from '~/lib/app-update';
 
 let staleRelease = false;
 

@@ -3,7 +3,7 @@
 import i18n from 'i18next';
 import type { ReactNode, RefObject } from 'react';
 import { appConfig } from 'shared';
-import { type SheetData, sheeter } from '~/modules/common/sheeter/use-sheeter';
+import { type SheetData, sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { navigationStore } from '~/modules/navigation/navigation-store';
 import type { NavItemId, UserMenuItem } from '~/modules/navigation/types';
 import { getRouter } from '~/routes/-router-instance';

@@ -4,6 +4,7 @@
 import i18n from 'i18next';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { initReactI18next } from 'react-i18next';
 import { appConfig } from 'shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -36,7 +37,7 @@ const { watchPageMedia } = await import('~/modules/common/blocknote/tests/page-m
 const { BlockNoteFullHtml, precomputeDocumentHtml } = await import('~/modules/common/blocknote/full-html');
 const { useStaticDocumentsReady } = await import('~/modules/common/blocknote/lazy-full-html');
 const { clearStoredUploads } = await import('~/modules/attachment/helpers/pending-uploads');
-const { pastedFile } = await import('~/modules/common/blocknote/helpers/text-file');
+const { pastedFile } = await import('~/modules/common/blocknote/helpers/text-blocks');
 const { locales } = await import('~/lib/i18n-locales');
 
 const organizationId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
@@ -194,7 +195,7 @@ describe('BlockNoteFullHtml: text file previews', () => {
   const container = document.createElement('div');
   const root = createRoot(container);
 
-  beforeAll(() => i18n.init({ lng: 'en', resources: locales, ns: ['c'], defaultNS: 'c' }));
+  beforeAll(() => i18n.use(initReactI18next).init({ lng: 'en', resources: locales, ns: ['c'], defaultNS: 'c' }));
   afterEach(() => act(() => root.render(null)));
 
   /** Computes the first pass ahead, the way a list warms its rows: the first commit is the first pass. */

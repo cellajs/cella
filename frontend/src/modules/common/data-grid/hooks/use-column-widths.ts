@@ -1,15 +1,23 @@
 // review:unreviewed
 
-import { useLayoutEffect, useState } from 'react';
+import { type RefObject, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { CalculatedColumn, ColumnWidths, ResizedWidth } from '../types';
-import { clampColumnWidth } from '../utils/grid-utils';
+import { measureColumnWidth } from '~/modules/common/data-grid/measuring-cells';
+import type { CalculatedColumn, ColumnWidths, ResizedWidth } from '~/modules/common/data-grid/types';
+
+export function clampColumnWidth<TRow>(width: number, { minWidth, maxWidth }: CalculatedColumn<TRow>): number {
+  const clampedWidth = Math.max(width, minWidth);
+
+  if (typeof maxWidth === 'number' && maxWidth >= minWidth) return Math.min(clampedWidth, maxWidth);
+
+  return clampedWidth;
+}
 
 /** A resize pins the column it moves to a pixel width; every other column keeps its own track. */
 export function useColumnWidths<TRow>(
   columns: readonly CalculatedColumn<TRow>[],
   templateColumns: readonly string[],
-  gridRef: React.RefObject<HTMLDivElement | null>,
+  gridRef: RefObject<HTMLDivElement | null>,
   columnWidths: ColumnWidths,
   onColumnWidthsChange: (columnWidths: ColumnWidths) => void,
 ) {
@@ -54,25 +62,9 @@ export function useColumnWidths<TRow>(
 
     const newColumnWidths = new Map(columnWidths);
     newColumnWidths.set(column.key, clampColumnWidth(nextWidth, column));
+    // The new track renders before the next pointermove reads the header cell's width.
     flushSync(() => onColumnWidthsChange(newColumnWidths));
   }
 
   return { gridTemplateColumns, handleColumnResize } as const;
-}
-
-function measureColumnWidth(gridRef: React.RefObject<HTMLDivElement | null>, key: string) {
-  const selector = `[data-measuring-cell-key="${CSS.escape(key)}"]`;
-  return gridRef.current?.querySelector(selector)?.getBoundingClientRect().width;
-}
-
-export function measureAllColumnWidths(gridRef: React.RefObject<HTMLDivElement | null>): Map<string, number> {
-  const widths = new Map<string, number>();
-  const cells = gridRef.current?.querySelectorAll<HTMLElement>('[data-measuring-cell-key]');
-  if (cells) {
-    for (const cell of cells) {
-      const key = cell.dataset.measuringCellKey;
-      if (key) widths.set(key, cell.getBoundingClientRect().width);
-    }
-  }
-  return widths;
 }

@@ -7,25 +7,26 @@ import { ArrowUpRightIcon, UserRoundPlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Tenant } from 'sdk';
 import { isAuthMethodEnabled } from 'shared';
-import { CopyChip } from '~/modules/common/copy-chip';
-import { enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers';
-import { CheckboxColumn } from '~/modules/common/data-table/checkbox-column';
+import { enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers/render-enum-select';
+import { checkboxColumn } from '~/modules/common/data-grid/checkbox-column';
 import { CellLabel, dateColumn } from '~/modules/common/data-table/columns';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { NamedText } from '~/modules/common/named-text';
-import { sheeter, type TriggerRef } from '~/modules/common/sheeter/use-sheeter';
+import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
+import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { StatusDot, type StatusDotVariant } from '~/modules/common/status-dot';
 import { ToolCard } from '~/modules/common/tool-card';
 import { findMembership } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { ConnectionsCard } from '~/modules/tenants/connections/connections-card';
+import { CopyChip } from '~/modules/tenants/copy-chip';
 import { useJoinOrganizationMutation } from '~/modules/tenants/query';
-import { statusOptions, UpdateTenantForm } from '~/modules/tenants/update-tenant-form';
+import { statusOptions, UpdateTenantForm, updateTenantFormId } from '~/modules/tenants/update-tenant-form';
 import { Badge } from '~/modules/ui/badge';
-import { Button, buttonVariants } from '~/modules/ui/button';
+import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
 const statusDots: Record<Tenant['status'], StatusDotVariant> = { active: 'success', suspended: 'warning', deleted: 'muted' };
@@ -48,7 +49,7 @@ export const openUpdateTenantSheet = (tenant: Tenant, triggerRef: TriggerRef) =>
 
   sheeter.getState().create(
     <div className="container w-full">
-      <ToolCard label="c:general" formContainerId="update-tenant-general" className={hasConnections ? 'mb-4' : 'mb-20'}>
+      <ToolCard label="c:general" formId={updateTenantFormId(tenant.id)} className={hasConnections ? 'mb-4' : 'mb-20'}>
         <UpdateTenantForm tenant={tenant} />
       </ToolCard>
       {hasConnections && <ConnectionsCard tenant={tenant} className="mb-20" />}
@@ -73,8 +74,8 @@ export const useColumns = () => {
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
   const join = useJoinOrganizationMutation();
 
-  const columns: ColumnOrColumnGroup<Tenant>[] = [
-    CheckboxColumn,
+  const columns: TableColumn<Tenant>[] = [
+    checkboxColumn(),
     {
       // A tenant is named by the organization it holds; on mobile its status takes the id's line.
       key: 'organization',
@@ -114,15 +115,15 @@ export const useColumns = () => {
         if (!org || row.status !== 'active' || !myMemberships) return null;
         if (findMembership(myMemberships.results, org.id)) {
           return (
-            <Link
-              to="/$tenantId/$organizationSlug/organization"
-              params={{ tenantId: row.id, organizationSlug: org.slug }}
+            <Button
+              variant="outline"
+              size="xs"
               tabIndex={tabIndex}
-              className={cn(buttonVariants({ variant: 'outline', size: 'xs' }))}
+              render={<Link to="/$tenantId/$organizationSlug/organization" params={{ tenantId: row.id, organizationSlug: org.slug }} />}
             >
               <ArrowUpRightIcon className="size-4" />
               <span className="max-sm:sr-only">{t('c:open')}</span>
-            </Link>
+            </Button>
           );
         }
         return (

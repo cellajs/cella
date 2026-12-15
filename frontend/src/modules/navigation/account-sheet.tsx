@@ -3,14 +3,15 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { ImageUpIcon, LogOutIcon, RefreshCwIcon, SettingsIcon, UserRoundIcon, WrenchIcon } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { memoryBoot } from '~/lib/memory-boot';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
-import { sheeter } from '~/modules/common/sheeter/use-sheeter';
+import { lastTriggerRef } from '~/modules/common/overlay/trigger-focus';
+import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { TooltipButton } from '~/modules/common/tooltip-button';
 import { openImageUpload } from '~/modules/common/uploader/open-image-upload';
@@ -24,7 +25,6 @@ import { useUpdateUser } from '~/modules/user/query';
 import { hasUserProfiles } from '~/modules/user/use-open-user-sheet';
 import { useCurrentUser, useUserStore } from '~/modules/user/user-store';
 import { cn } from '~/utils/cn';
-import { fallbackContentRef } from '~/utils/fallback-content-ref';
 import { placeholderCoverClass } from '~/utils/placeholder-color-class';
 
 const isInstalledApp = () => window.matchMedia('(display-mode: standalone)').matches || ('standalone' in navigator && navigator.standalone === true);
@@ -48,22 +48,25 @@ export function AccountSheet() {
 
   const frameRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  const onOpen = useEffectEvent(() => {
     // Preloading lets the sign-out page show at once, also on a slow connection
     void router.preloadRoute({ to: '/auth/sign-out' }).catch(() => {});
     if (isMobile) return;
     const firstRow = frameRef.current?.querySelector<HTMLElement>('#btn-profile, #btn-account');
     firstRow?.focus();
+  });
+  useEffect(() => {
+    onOpen();
   }, []);
 
   // Unless `keepNavOpen`, every sheet closes; the profile sheet returns focus to the nav button
   const openProfile = () => {
     if (!navigationStore.getState().keepNavOpen) {
       const navTrigger = sheeter.getState().get(navSheetId)?.triggerRef.current;
-      if (navTrigger instanceof HTMLButtonElement) fallbackContentRef.current = navTrigger;
+      if (navTrigger instanceof HTMLButtonElement) lastTriggerRef.current = navTrigger;
       // Without the blur, the profile sheet stashes this sheet's button as its trigger
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-      sheeter.getState().remove();
+      sheeter.getState().removeAll();
     }
     void navigate({ to: '.', search: (prev) => ({ ...prev, userSheetId: user.id }), resetScroll: false });
   };
@@ -71,7 +74,7 @@ export function AccountSheet() {
   // Pull to refresh as a button: the installed app has no browser reload
   const refresh = () => {
     if (!isOnline) return toastOffline();
-    if (!navigationStore.getState().keepNavOpen) sheeter.getState().remove();
+    if (!navigationStore.getState().keepNavOpen) sheeter.getState().removeAll();
     void Promise.allSettled([queryClient.invalidateQueries(), router.invalidate()]);
   };
 

@@ -4,10 +4,10 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
-import { scrollToSectionById } from '~/hooks/scroll-spy-store';
+import { scrollToSectionOnClick } from '~/hooks/scroll-spy';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
-import { GithubIcon } from '~/modules/common/icons/github';
 import { Logo } from '~/modules/common/logo';
+import { GithubIcon } from '~/modules/marketing/icons/github';
 import { marketingNavConfig } from '~/modules/marketing/marketing-config';
 import { useIsAboutPage } from '~/modules/marketing/use-is-about-page';
 // import { UserLanguage } from '~/modules/me/user-language';
@@ -38,10 +38,7 @@ function MarketingNavLinks({ onNavigate }: MarketingNavLinksProps) {
           to={url}
           hash={hash}
           onClick={(e) => {
-            if (hash && isAboutPage) {
-              e.preventDefault();
-              scrollToSectionById(hash);
-            }
+            if (hash && isAboutPage) scrollToSectionOnClick(e, hash);
             onNavigate();
           }}
         />

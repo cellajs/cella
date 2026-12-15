@@ -17,8 +17,8 @@ import { type AnswerFields, mergeAnsweredRow } from '~/query/writes/answered-row
 import { sendQueuedUpdates, type UpdateSenders } from '~/query/writes/batched-update';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 import { queuedUpdateOf, type UpdateVariables } from '~/query/writes/mutation-variables';
+import { createResourceError } from '~/query/writes/resource-error';
 import { createStxForUpdate } from '~/query/writes/stx';
-import { createResourceError } from '~/utils/resource-error';
 
 interface ProductRow extends RowBase {
   entityType: ProductEntityType;

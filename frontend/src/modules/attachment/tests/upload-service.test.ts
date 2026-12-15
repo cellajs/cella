@@ -44,7 +44,7 @@ vi.mock('~/query/lists/write-rows', () => ({ writeRows: (...args: unknown[]) => 
 vi.mock('~/modules/attachment/query', () => ({ findAttachmentInCache: () => ({ tenantId: 'tenant-1' }) }));
 vi.mock('~/query/query-client', () => ({ queryClient: {} }));
 vi.mock('~/query/lists/org-tenant-ids', () => ({ getTenantIdForOrg: () => 'tenant-1' }));
-vi.mock('~/lib/tracing', () => ({ reportCriticalError: vi.fn() }));
+vi.mock('~/lib/tracing', () => ({ reportHandledError: vi.fn() }));
 
 import { ApiError } from '~/lib/api';
 import { uploadService } from '~/modules/attachment/offline/upload-service';

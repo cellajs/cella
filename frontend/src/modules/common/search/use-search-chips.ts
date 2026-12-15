@@ -1,0 +1,98 @@
+// review:unreviewed
+
+import type { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
+import { type KeyboardEvent, useRef, useState } from 'react';
+import { searchComboboxProps } from '~/modules/common/search/search-options';
+import type { SearchChip, SearchChipsFieldProps, SearchSelection } from '~/modules/common/search/types';
+import { useSearchWords } from '~/modules/common/search/use-search-words';
+
+type SearchChipsOptions = Pick<SearchChipsFieldProps, 'value' | 'onSearch' | 'onReset' | 'onSearchEnd' | 'chips' | 'groups' | 'syntax'>;
+
+/** What both chips layouts share: the words, the filter chip pressed to change its value, picks, keys and clearing. */
+export function useSearchChips({ value, onSearch, onReset, onSearchEnd, chips, groups, syntax }: SearchChipsOptions) {
+  const search = useSearchWords({ value, onSearch, split: syntax?.split });
+  const inputRef = useRef<HTMLInputElement>(null);
+  const highlightedRef = useRef<SearchSelection | undefined>(undefined);
+  const [pickingKey, setPickingKey] = useState<string | null>(null);
+
+  const groupOf = (chip?: SearchChip) => groups.find((group) => group.key === chip?.group);
+  const pickingChip = chips.find((chip) => chip.key === pickingKey);
+
+  // A reset or the back button can remove the chip while it is being picked
+  if (pickingKey && !pickingChip) setPickingKey(null);
+
+  const hasChips = chips.length > 0 || search.words.length > 0;
+
+  /** A text row commits the draft, a recent runs, an option applies and replaces the draft. */
+  const apply = (selection: SearchSelection) => {
+    if (selection.type === 'text') search.commitDraft();
+    else if (selection.type === 'recent') selection.recent.onPick();
+    else {
+      const { group, option } = selection;
+      if (group.onReplace && pickingChip?.value) group.onReplace(pickingChip.value, option.value);
+      else group.onToggle(option.value);
+      setPickingKey(null);
+      // A suggestion replaces the word that found it
+      search.abandonDraft();
+    }
+  };
+
+  /** Moves a chip's word into the input for retyping. */
+  const pressWord = (word: string) => {
+    setPickingKey(null);
+    search.takeBackWord(word);
+    // Within the tap: iOS opens its keyboard only for a focus inside the gesture
+    inputRef.current?.focus();
+  };
+
+  const clear = () => {
+    onSearchEnd?.(search.query);
+    setPickingKey(null);
+    search.clearWords();
+    onReset();
+  };
+
+  /** Enter with no highlighted row calls `onEnter`; Backspace in an empty input takes back the last word or removes the last chip. */
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>, onEnter: () => void) => {
+    if (event.key === 'Enter' && !highlightedRef.current) {
+      event.preventDefault();
+      onEnter();
+    } else if (event.key === 'Backspace' && !search.draft) {
+      if (search.takeBackLastWord()) event.preventDefault();
+      else chips.at(-1)?.onRemove();
+    }
+  };
+
+  const comboboxProps = {
+    ...searchComboboxProps,
+    // The list renders in the field, not a popup; Base UI's Enter picks a highlighted row only while it is `open`
+    inline: true,
+    inputValue: search.draft,
+    onInputValueChange: (next: string, { reason, event }: ComboboxPrimitive.Root.ChangeEventDetails) => {
+      // A pick writes the row's text into the input: only typing changes it
+      if (reason !== 'input-change') return;
+      search.typeInput(next, event);
+      setPickingKey(null);
+    },
+    onItemHighlighted: (item: SearchSelection | undefined) => {
+      highlightedRef.current = item;
+    },
+  };
+
+  return {
+    ...search,
+    inputRef,
+    pickingKey,
+    setPickingKey,
+    pickingChip,
+    pickingGroup: groupOf(pickingChip),
+    hasAlternatives: (chip: SearchChip) => !!groupOf(chip)?.options.some((option) => !option.isSelected),
+    hasChips,
+    hasSearch: hasChips || !!search.typingWord,
+    apply,
+    pressWord,
+    clear,
+    handleKeyDown,
+    comboboxProps,
+  };
+}

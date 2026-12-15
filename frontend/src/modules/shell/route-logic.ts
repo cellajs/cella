@@ -1,0 +1,79 @@
+// review:unreviewed
+
+import { type ParsedLocation, redirect } from '@tanstack/react-router';
+import { redeemLtiHandoff } from 'sdk';
+import type { NotificationLinkSearch } from 'shared/notification-link';
+import { ApiError, isNetworkError } from '~/lib/api';
+import { getEmbeddedChannelRoute } from '~/lib/channel-route';
+import { keepEmbeddedSessionToken, takeEmbeddedHandoffCode } from '~/lib/embedded-context';
+import { memoryBoot } from '~/lib/memory-boot';
+import { requireSession } from '~/modules/auth/route-logic';
+import { myMembershipsQueryOptions, readMe } from '~/modules/me/query';
+import { getMenuData } from '~/modules/navigation/menu-sheet/helpers/get-menu-data';
+import { unseenCountsQueryOptions } from '~/modules/seen/query';
+import { userStore } from '~/modules/user/user-store';
+import { localUserStorageReady } from '~/query/local-user-storage';
+import { queryClient } from '~/query/query-client';
+import { streamManager } from '~/query/sync/stream-manager';
+import type { RouteCause } from '~/routes/-router-instance';
+
+/** The sign-in gate of every page under the app layout, then the boot on entry. */
+export async function appLayoutBeforeLoad({ location, cause }: { location: ParsedLocation; cause: RouteCause }): Promise<void> {
+  if (location.pathname === '/' && !userStore.getState().user) {
+    if (!userStore.getState().lastUser) throw redirect({ to: '/about', replace: true });
+    // Probes /me first: after a backend-driven sign-in the store is empty while the cookie is valid.
+    try {
+      await readMe();
+    } catch {
+      throw redirect({ to: '/auth/authenticate', replace: true });
+    }
+  }
+  await requireSession(location);
+  if (cause === 'enter') await startSignedInApp();
+}
+
+export async function startSignedInApp(): Promise<void> {
+  // Catchup needs the restored cache: it treats a list not restored yet as uncached and skips its gap for good.
+  await localUserStorageReady();
+  // Catchup builds its views from the cached memberships; the loader reports a failure.
+  await queryClient.query({ ...myMembershipsQueryOptions(), staleTime: 'static' }).catch(() => {});
+  if (memoryBoot) return;
+  // Start stream early so catchup runs in parallel with route loaders
+  void streamManager.connect();
+  // Only a 401 disconnects: `disconnect()` also drops the stream's reconnect handlers for good.
+  readMe().catch((error) => {
+    if (error instanceof ApiError && error.status === 401) streamManager.disconnect();
+  });
+}
+
+export async function appLayoutLoader(cause: RouteCause): Promise<void> {
+  if (cause !== 'enter') return;
+
+  void queryClient.query(unseenCountsQueryOptions()).catch(() => {});
+  await getMenuData();
+}
+
+/**
+ * A frame cannot sign anyone in: a visit without a session ends in the error notice for `embedded_session_missing`.
+ * @throws `embedded_handoff_failed` on a network failure after taking the code: only a new launch brings a new code.
+ */
+export async function embedLayoutBeforeLoad(cause: RouteCause): Promise<void> {
+  if (!userStore.getState().user) {
+    const code = takeEmbeddedHandoffCode();
+    try {
+      if (code) keepEmbeddedSessionToken((await redeemLtiHandoff({ body: { code } })).token);
+      await readMe();
+    } catch (error) {
+      if (code && isNetworkError(error)) throw Object.assign(new Error(), { name: 'embedded_handoff_failed' });
+      if (!(error instanceof ApiError) || error.status !== 401) throw error;
+      throw Object.assign(new Error(), { name: 'embedded_session_missing' });
+    }
+  }
+  if (cause === 'enter') await startSignedInApp();
+}
+
+/** A finished LTI launch lands on `/embed/n`, which forwards to the channel's embedded page. */
+export function embeddedLinkBeforeLoad(search: NotificationLinkSearch): never {
+  const route = getEmbeddedChannelRoute(search);
+  throw redirect({ to: route.to, params: route.params, replace: true });
+}

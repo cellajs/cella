@@ -3,7 +3,7 @@
 import { onlineManager, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { ArrowLeftIcon, FingerprintPatternIcon, TriangleAlertIcon } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import { useShallow } from 'zustand/react/shallow';
@@ -81,7 +81,7 @@ export function AuthenticatePage() {
           () => {},
         );
     });
-  }, [tokenId, redirect]);
+  }, [tokenId, redirect, navigate]);
 
   useEffect(() => {
     if (step === 'magicLinkSent' || step === 'waitlist') return;
@@ -90,14 +90,16 @@ export function AuthenticatePage() {
 
     if (!tokenData?.email || inviteOtherAccount) return;
     setStep('invitation', tokenData.email);
-  }, [tokenData, lastUser, step, inviteOtherAccount]);
+  }, [tokenData, lastUser, step, inviteOtherAccount, tokenId, setStep]);
 
   // Signed in, but the token is spent, expired or no membership invitation: nothing to confirm.
   const nothingToConfirm = !!signedInUser && !!tokenId && !isTokenLoading && !tokenData?.invitationId;
-  useEffect(() => {
-    if (!nothingToConfirm) return;
+  const leaveSpentLink = useEffectEvent(() => {
     if (tokenError instanceof ApiError && tokenError.status === 401) toaster.info(t('c:invite_link_spent'));
     void navigate({ to: appConfig.defaultRedirectPath, replace: true });
+  });
+  useEffect(() => {
+    if (nothingToConfirm) leaveSpentLink();
   }, [nothingToConfirm]);
 
   if (isTokenLoading || isHealthLoading || signedIn || nothingToConfirm) {

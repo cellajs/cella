@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { useInDropdownerDrawer } from '~/modules/common/dropdowner/drawer';
+import { useInDrawer } from '~/modules/common/overlay/overlay-close';
 import { SegmentedControl, SegmentedControlItem, SegmentedMenuGroup, SegmentedMenuItem } from '~/modules/ui/segmented-control';
 
 interface DropdownSegmentedProps<Value extends string> {
@@ -12,7 +12,7 @@ interface DropdownSegmentedProps<Value extends string> {
 
 /** Picks one of a few short options on one line, and keeps the menu open. */
 export function DropdownSegmented<Value extends string>({ label, value, onChange, options }: DropdownSegmentedProps<Value>) {
-  const inDrawer = useInDropdownerDrawer();
+  const inDrawer = useInDrawer();
 
   if (inDrawer) {
     return (

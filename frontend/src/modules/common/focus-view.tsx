@@ -4,12 +4,11 @@ import { ExpandIcon, ShrinkIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBodyClass } from '~/hooks/use-body-class';
-import { sheeter } from '~/modules/common/sheeter/use-sheeter';
+import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { TooltipButton } from '~/modules/common/tooltip-button';
-import { useNavigationStore } from '~/modules/navigation/navigation-store';
+import { useUIStore } from '~/modules/common/ui-store';
 import { Button } from '~/modules/ui/button';
-import { useUIStore } from '~/modules/ui/ui-store';
 import { cn } from '~/utils/cn';
 
 interface FocusViewContainerProps {
@@ -22,13 +21,11 @@ export function FocusView({ className = '' }: { className?: string }) {
   const { t } = useTranslation();
   const focusView = useUIStore((state) => state.focusView);
   const setFocusView = useUIStore((state) => state.setFocusView);
-  const setNavSheetOpen = useNavigationStore((state) => state.setNavSheetOpen);
 
   const toggleFocusView = () => {
     toaster.success(focusView ? t('c:left_focus') : t('c:entered_focus'));
     setFocusView(!focusView);
-    sheeter.getState().remove();
-    setNavSheetOpen(null);
+    sheeter.getState().removeAll();
     window.scrollTo(0, 0);
   };
 

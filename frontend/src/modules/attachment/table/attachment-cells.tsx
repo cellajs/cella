@@ -2,25 +2,25 @@
 
 import { useNavigate } from '@tanstack/react-router';
 import { CircleAlertIcon, CloudOffIcon, CloudUploadIcon, DownloadIcon, LoaderIcon } from 'lucide-react';
-import type { MouseEvent } from 'react';
+import type { MouseEvent, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';
 import { textFromDocument } from 'shared/documents/text-from-block';
-import { useDownloader } from '~/hooks/use-downloader';
 import { openAttachmentDescriptionSheet } from '~/modules/attachment/attachment-description-sheet';
 import { openAttachmentDialogSearch } from '~/modules/attachment/dialog/params';
 import { getCloudUrl } from '~/modules/attachment/file-url';
 import { isPendingUpload, pendingUploadMessage } from '~/modules/attachment/helpers/pending-uploads';
 import { useAttachmentUrl } from '~/modules/attachment/hooks/use-attachment-url';
 import { useBlobUploadStatus } from '~/modules/attachment/hooks/use-blob-upload-status';
+import { MediaThumbnail } from '~/modules/attachment/media-thumbnail';
 import type { UploadStatus } from '~/modules/attachment/offline/attachments-db';
 import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
 import { findAttachmentInCache } from '~/modules/attachment/query';
-import { liveCellRef } from '~/modules/common/data-grid/cell-renderers';
+import { liveCellRef } from '~/modules/common/data-grid/utils/dom-utils';
 import type { IconComponent } from '~/modules/common/icons/types';
-import { MediaThumbnail } from '~/modules/common/media-thumbnail';
 import { Spinner } from '~/modules/common/spinner';
 import { toaster } from '~/modules/common/toaster/toaster';
+import { useDownloader } from '~/modules/common/use-downloader';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
@@ -132,15 +132,15 @@ export function DownloadCell({ row, tabIndex }: AttachmentCellProps) {
 }
 
 /** A row not in the cache (an unsynced upload) has nothing to edit yet. */
-export function openDescriptionSheetFromCell(attachmentId: string, cell: HTMLElement | null) {
+export function openDescriptionSheet(attachmentId: string, cellRef: RefObject<HTMLElement | null>) {
   const attachment = findAttachmentInCache(attachmentId);
   if (!attachment) return;
-  openAttachmentDescriptionSheet(attachment, liveCellRef(cell));
+  openAttachmentDescriptionSheet(attachment, cellRef);
 }
 
 interface DescriptionCellProps {
   row: Attachment;
-  /** Editors reach the sheet through the grid's edit mode; viewers double-click the text. */
+  /** Editors reach the sheet through the column's `onActivate`; viewers double-click the text. */
   editable: boolean;
 }
 
@@ -152,7 +152,8 @@ export function DescriptionCell({ row, editable }: DescriptionCellProps) {
 
   const handleDoubleClick = editable
     ? undefined
-    : (event: MouseEvent<HTMLSpanElement>) => openDescriptionSheetFromCell(row.id, event.currentTarget.closest<HTMLElement>('[role="gridcell"]'));
+    : (event: MouseEvent<HTMLSpanElement>) =>
+        openDescriptionSheet(row.id, liveCellRef(event.currentTarget.closest<HTMLElement>('[role="gridcell"]')));
 
   return (
     <span

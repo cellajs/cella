@@ -14,7 +14,6 @@ import {
   setUser,
 } from '@sentry/browser';
 import { type AnyRouter, isNotFound, isRedirect } from '@tanstack/react-router';
-import { client } from 'sdk/client.gen';
 import { appConfig } from 'shared';
 import { monitoringDsn } from 'shared/monitoring-dsn';
 import { redactUrl } from 'shared/telemetry/redact-url';
@@ -24,7 +23,7 @@ import { env } from '~/env';
 import { ApiError } from '~/lib/api';
 import { boundaryOf } from '~/lib/boundary';
 import { memoryBoot } from '~/lib/memory-boot';
-import { useUserStore } from '~/modules/user/user-store';
+import { userStore } from '~/modules/user/user-store';
 
 /** A local page reports only where `VITE_MONITORING` asks for it: not every machine runs the receiver its config names. */
 export const monitoringEnabled = !!monitoringDsn && (appConfig.isDeployed || env.VITE_MONITORING) && !memoryBoot;
@@ -34,11 +33,14 @@ const identify = (userId: string | null) => setUser(userId ? { id: userId } : nu
 
 const pageSessionId = (): string | undefined => getIsolationScope().getSession()?.sid;
 
-/** The server records this `baggage` entry on the request's spans. */
+/** The server records this `baggage` entry on the request's spans; the SDK's own entries follow it. */
 export const setSessionBaggage = (headers: Headers) => {
   const sessionId = pageSessionId();
   if (sessionId) headers.set('baggage', `session.id=${sessionId}`);
 };
+
+/** The API and the authorization server, whose requests carry the page's trace: the consent page's requests go to the second. */
+export const traceTargets = () => [appConfig.apiUrl, appConfig.oauthUrl].map((url) => new RegExp(`^${escapeRegExp(url)}(/|$)`));
 
 /** A plain object or an array, as the SDK builds an event and a breadcrumb. */
 const isPlainContainer = (value: unknown): value is object =>
@@ -116,9 +118,9 @@ let arrival: Record<string, string> | undefined;
 
 if (monitoringEnabled) {
   // Set before the session starts: a page loaded signed in names its user in the session's first update.
-  let userId = useUserStore.getState().user?.id ?? null;
+  let userId = userStore.getState().user?.id ?? null;
   identify(userId);
-  useUserStore.subscribe(({ user }) => {
+  userStore.subscribe(({ user }) => {
     if ((user?.id ?? null) === userId) return;
     userId = user?.id ?? null;
     identify(userId);
@@ -135,8 +137,7 @@ if (monitoringEnabled) {
       browserTracingCoreIntegration(),
       fetchTracingIntegration(),
     ],
-    // The authorization server too: the consent page's requests go there.
-    tracePropagationTargets: [appConfig.apiUrl, appConfig.oauthUrl].map((url) => new RegExp(`^${escapeRegExp(url)}(/|$)`)),
+    tracePropagationTargets: traceTargets(),
     propagateTraceparent: true,
     // No IP address is inferred (the SDK sends `infer_ip: never`); the user is only the id `identify` sets.
     dataCollection: { userInfo: false, cookies: false },
@@ -145,12 +146,6 @@ if (monitoringEnabled) {
     // Of the app's console output, only warnings and errors leave the page: they precede a failure.
     beforeBreadcrumb: (breadcrumb) =>
       breadcrumb.category === 'console' && breadcrumb.level !== 'warning' && breadcrumb.level !== 'error' ? null : scrubBreadcrumb(breadcrumb),
-  });
-
-  // The backend's request span records the page's session; the SDK's `baggage` entries follow the session entry.
-  client.interceptors.request.use((request) => {
-    setSessionBaggage(request.headers);
-    return request;
   });
 
   // Names the page load's session on every log record.
@@ -204,6 +199,6 @@ export const reportReactError = (scope: keyof typeof reactHooks, error: unknown,
 };
 
 /** For a failure the app caught and continued from; it counts as handled and the page's session stays stable. */
-export const reportHandledError = (name: string, error: unknown, attributes: CleanSpanAttributes) => {
+export const captureHandledError = (name: string, error: unknown, attributes: CleanSpanAttributes) => {
   if (monitoringEnabled) captureException(error, { tags: { failure: name }, contexts: { failure: attributes } });
 };

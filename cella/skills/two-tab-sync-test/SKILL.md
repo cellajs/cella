@@ -91,19 +91,19 @@ The description driver's experiments, by their `ONLY` name:
 | `typing` | the server row holds the text while nonstop typing goes on (about 10s in) | the max-wait compaction (`resourceLimits.compaction.maxWaitMs`) and materialization |
 | `outside` | a description written through the API shows in both open editors, with no reconnect and no toast | `recordYjsOutsideWrite` and the relay's log listener |
 | `viewer` | a user without update rights gets the static only: no token request, no socket | `canEdit` in `collaborative-blocknote.tsx` |
-| `offline` | a stored document opens editable offline, keeps its edit across a reopen, and syncs once online with no notice | `yjs-store.ts`, and the load before connect in `yjs-connections.ts` |
-| `outage` | the limited-sync status after about 5s, edits crossing over HTTP both ways, the socket back with no reload | `yjs-http.ts` and the transport switch in `yjs-connections.ts` |
+| `offline` | a stored document opens editable offline, keeps its edit across a reopen, and syncs once online with no notice | `stored-docs.ts` and `store-writer.ts`, and the load before connect in `connection-document.ts` |
+| `outage` | the limited-sync status after about 5s, edits crossing over HTTP both ways, the socket back with no reload | `http-transport.ts` and the transport switch in `connection.ts` |
 | `signout` | the sign-out page lists the unsynced document, "keep editing" stays signed in, the edit saves once a server is in reach | `modules/auth/unsaved-edits-dialog.tsx`, the resume of stored documents |
-| `tabs` | two offline tabs of one user show each other's edits, and both reach the server row | `yjs-tab-channel.ts` |
-| `delete` | a row deleted under unsaved edits brings the copy-or-discard notice and the deleted status | `unsaveable-notices.tsx`, the relay's 4410 close and the routes' 404 |
+| `tabs` | two offline tabs of one user show each other's edits, and both reach the server row | `tab-channel.ts` |
+| `delete` | a row deleted under unsaved edits brings the copy-or-discard notice and the deleted status | `parked-edits.tsx`, the relay's 4410 close and the routes' 404 |
 
 `relay-http` lines with route `pull` or `push` during `outage` are the HTTP transport at work; the same lines in any other experiment mean the socket failed there.
 
 ## Gotchas
 
 - Upload button: match exact name `Upload`; `/upload/i` also hits the page-header "Upload cover" button (org cover-image editor).
-- Uppy dialog: hidden `input[type="file"]` inside the dialog; `setInputFiles` then click `.uppy-StatusBar-actionBtn--upload`. Use a tiny PDF (an image opens the image-editor step). Upload succeeds without S3 (local-first fallback); the `POST …/attachments:batch-create` (201) is what matters.
-- Table: rows virtualized (~15–20 in DOM), sorted `createdAt desc` so new rows are in the viewport. Selectors: row `.rdg-row`, name `span.truncate.font-medium`, row checkbox `[aria-label="Select"]`, rename = dblclick name cell → `input[data-slot="edit-cell-input"]` → Enter, delete = checkbox → destructive `Delete` bar button → confirm dialog `Delete`. Match a row by its exact name: bench rows are numbered, so `… 2` is also the start of `… 20`.
+- Upload dialog: hidden `input[type="file"]` inside the dialog; `setInputFiles` then click the `Upload 1 file` button. Use a tiny PDF (an image opens the image-editor step). Upload succeeds without S3 (local-first fallback); the `POST …/attachments:batch-create` (201) is what matters.
+- Table: rows virtualized (~15–20 in DOM), sorted `createdAt desc` so new rows are in the viewport. Selectors: row `.dg-row`, name `span.truncate.font-medium`, row checkbox `[aria-label="Select"]`, rename = dblclick name cell → `input[data-slot="edit-cell-input"]` → Enter, delete = checkbox → destructive `Delete` bar button → confirm dialog `Delete`. Match a row by its exact name: bench rows are numbered, so `… 2` is also the start of `… 20`.
 - Description editor: dblclick the row's description cell (find the column by its header) → sheet `[role="dialog"]` with the row name as heading → `.bn-editor[contenteditable="true"]`. Remote cursor labels sit inside the editor's text: cut `.bn-collaboration-cursor__base` before matching.
 - Caret: the editor reads a moved caret a moment later, so text typed straight after a click or `Meta+ArrowDown` goes to the caret before it (two users clicking the same spot then type into each other's text). Set the DOM selection (`selectAllChildren` + `collapseToEnd`) and wait about 150ms. A fresh editor also places its own caret right after it shows: wait half a second before the first key.
 - Cursors: typing moves no cursor, which sticks to its neighbouring character; clicks, arrow keys and selections do. A peer's view trails a move by up to half a second: poll for it. The relay rate-limits awareness (`resourceLimits.awareness.framesPerSecond`).

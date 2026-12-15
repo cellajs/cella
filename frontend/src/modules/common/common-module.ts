@@ -6,5 +6,6 @@ defineFrontendModule({
   name: 'common',
   maintainer: 'cella',
   packages: ['frontend'],
-  description: 'Common UI components and utilities shared across the application.',
+  description:
+    'What two modules or more share and what knows the app: shared components, overlay hosts, the grid, table, search and form kits, and the editor stack.',
 });

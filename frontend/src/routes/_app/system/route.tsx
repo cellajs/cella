@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-14, 0a6dbf6b)
 
 import { createFileRoute } from '@tanstack/react-router';
-import { guardNavTabs } from '~/modules/common/page/tab-nav';
+import { guardNavTabs } from '~/modules/common/page/tab-routes';
 import { SystemPage } from '~/modules/system/system-page';
 import { requireSystemAdmin } from '~/routes/-permission-guard';
 

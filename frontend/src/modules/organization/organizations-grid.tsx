@@ -1,12 +1,12 @@
 // review:unreviewed
 
 import { useSearchParams } from '~/hooks/use-search-params';
-import { useInfiniteRows } from '~/modules/common/data-table/use-infinite-rows';
-import { SearchScope } from '~/modules/common/match-highlight/match-scope';
+import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { BaseEntityGrid, ChannelTile, ChannelTileMembership, EntityGridBar, gridSortDefaults, gridSortOptions } from '~/modules/entities/entity-grid';
 import { type OrganizationsListParams, organizationsListQueryOptions } from '~/modules/organization/query';
 import { organizationsSearchSchema } from '~/modules/organization/search-params-schemas';
 import { useUserStore } from '~/modules/user/user-store';
+import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 
 const sortOptions = [gridSortOptions.name, gridSortOptions.createdAt] as const;
 

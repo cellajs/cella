@@ -8,7 +8,7 @@ import type { BundleManifestContent } from 'shared/bundle/manifest';
 import type { BundleVolume } from 'shared/bundle/volumes';
 import { generateId } from 'shared/utils/entity-id';
 import { ApiError, gatewayStatuses, isNetworkError } from '~/lib/api';
-import { reportHandledError } from '~/lib/monitoring';
+import { reportHandledError } from '~/lib/tracing';
 import { uploadVolumeTexts } from '~/modules/bundle/on-demand/upload-volume-texts';
 import { ZipRefusedError, zipToDisk } from '~/modules/bundle/on-demand/zip-to-disk';
 import { createBundleOf, discardBundle, startBundleVolumeOf } from '~/modules/bundle/query';
@@ -23,7 +23,7 @@ import type {
 } from '~/modules/bundle/types';
 import { openZipTarget, type ZipTarget } from '~/modules/bundle/zip-target';
 import { createStxForCreate } from '~/query/writes/stx';
-import { pause } from '~/utils/wait-for';
+import { pause } from '~/utils/waits';
 
 export const exportLevels: readonly ExportLevel[] = ['data', 'documents', 'files'];
 

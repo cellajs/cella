@@ -3,9 +3,9 @@
 import { type Span, SpanStatusCode } from '@opentelemetry/api';
 import type { CleanSpanAttributes, SpanData, TraceContext } from 'shared/telemetry/tracing';
 import { isDebugMode } from '~/env';
-import { reportHandledError } from '~/lib/monitoring';
+import { captureHandledError } from '~/lib/monitoring';
 import { spanStore, tracer } from '~/lib/otel';
-import { settleWithin } from '~/utils/wait-for';
+import { settleWithin } from '~/utils/waits';
 
 export type { SpanData };
 
@@ -32,22 +32,6 @@ function traceContext(span: Span): TraceContext {
   return { traceId, spanId, cdcTimestamp: Date.now() };
 }
 
-/** @public */
-export const withSpan = async <T>(name: string, attributes: CleanSpanAttributes, fn: (context: TraceContext) => Promise<T>): Promise<T> =>
-  tracer.startActiveSpan(name, async (span) => {
-    applyAttributes(span, attributes);
-    try {
-      const result = await fn(traceContext(span));
-      span.setStatus({ code: SpanStatusCode.OK });
-      return result;
-    } catch (error) {
-      failSpan(span, error);
-      throw error;
-    } finally {
-      span.end();
-    }
-  });
-
 export const withSpanSync = <T>(name: string, attributes: CleanSpanAttributes, fn: (context: TraceContext) => T): T => {
   const span = tracer.startSpan(name);
   applyAttributes(span, attributes);
@@ -63,27 +47,18 @@ export const withSpanSync = <T>(name: string, attributes: CleanSpanAttributes, f
   }
 };
 
-/**
- * Starts a sync engine span, named from `frontendSpanNames`, that the caller ends.
- * @public
- */
-export const startSyncSpan = (name: string, attributes: CleanSpanAttributes = {}): Span => {
-  const span = tracer.startSpan(name);
-  applyAttributes(span, attributes);
-  return span;
-};
-
-export const reportCriticalError = (name: string, error: unknown, attributes: CleanSpanAttributes = {}): void => {
+/** For a failure the app caught and continued from: a failed `client.<name>` span for the devtools, then the monitoring capture. */
+export const reportHandledError = (name: string, error: unknown, attributes: CleanSpanAttributes = {}): void => {
   const span = tracer.startSpan(`client.${name}`);
   applyAttributes(span, attributes);
   failSpan(span, error);
   span.end();
-  reportHandledError(name, error, attributes);
+  captureHandledError(name, error, attributes);
 };
 
 export const reportUnanswered = (step: string, ms: number): void => {
   console.warn(`[${step}] No answer within ${ms} ms`);
-  reportCriticalError('unanswered', new Error(`${step} did not answer within ${ms} ms`), { step });
+  reportHandledError('unanswered', new Error(`${step} did not answer within ${ms} ms`), { step });
 };
 
 /** Never rejects: resolves true only when the step succeeds within `ms`. */

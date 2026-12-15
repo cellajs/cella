@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { useEffect } from 'react';
-import type { ListPaging } from '~/modules/common/data-table/use-infinite-rows';
+import type { ListPaging } from '~/query/lists/use-infinite-rows';
 
 interface UseFetchMoreOnDemandOptions {
   /** Level-triggered: true for as long as the UI wants more rows. */

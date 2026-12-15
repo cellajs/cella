@@ -9,8 +9,7 @@ import { StackContextManager, TracerProvider } from '@opentelemetry/sdk-trace';
 import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
 import { appConfig } from 'shared';
 import { createSpanStore, createSpanStoreProcessor } from 'shared/telemetry/tracing';
-import { escapeRegExp } from 'shared/utils/escape-regexp';
-import { monitoringEnabled } from '~/lib/monitoring';
+import { monitoringEnabled, traceTargets } from '~/lib/monitoring';
 
 export const spanStore = createSpanStore();
 
@@ -23,11 +22,10 @@ const provider = new TracerProvider({
 trace.setGlobalTracerProvider(provider);
 context.setGlobalContextManager(new StackContextManager().enable());
 
-// Without the monitoring SDK, API requests still carry the page's trace; `apiUrl` is unset in some test mocks.
+// Without the monitoring SDK, requests to the trace targets still carry the page's trace; `apiUrl` is unset in some test mocks.
 if (!monitoringEnabled && appConfig.apiUrl) {
   propagation.setGlobalPropagator(new CompositePropagator({ propagators: [new W3CTraceContextPropagator(), new W3CBaggagePropagator()] }));
-  const backendOrigin = new RegExp(`^${escapeRegExp(appConfig.apiUrl)}(/|$)`);
-  registerInstrumentations({ instrumentations: [new FetchInstrumentation({ propagateTraceHeaderCorsUrls: [backendOrigin] })] });
+  registerInstrumentations({ instrumentations: [new FetchInstrumentation({ propagateTraceHeaderCorsUrls: traceTargets() })] });
 }
 
 export const tracer = trace.getTracer(`${appConfig.slug}-frontend`);

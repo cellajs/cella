@@ -6,7 +6,7 @@ import type { LeaderMessage } from '~/query/sync/tab-coordinator';
 
 vi.mock('shared', () => ({ appConfig: { apiUrl: 'http://api.test', slug: 'test' } }));
 vi.mock('~/env', () => ({ isDebugMode: false }));
-vi.mock('~/lib/tracing', () => ({ reportCriticalError: vi.fn() }));
+vi.mock('~/lib/tracing', () => ({ reportHandledError: vi.fn() }));
 vi.mock('~/query/sync/sync-store', () => ({ syncStore: { getState: () => ({ getCatchupViews: () => [] }) } }));
 vi.mock('~/query/lists/entity-query-registry', () => ({ getRegisteredProductEntityTypes: () => [] }));
 
@@ -59,11 +59,10 @@ const tabs = vi.hoisted(() => {
 });
 vi.mock('~/query/sync/tab-coordinator', () => ({
   initTabCoordinator: tabs.initTabCoordinator,
-  isLeader: tabs.isLeader,
   onLeaderMessage: tabs.onLeaderMessage,
   postToFollowers: tabs.postToFollowers,
-  tabCoordinatorStore: tabs.store,
 }));
+vi.mock('~/query/sync/tab-coordinator-store', () => ({ isLeader: tabs.isLeader, tabCoordinatorStore: tabs.store }));
 
 class FakeEventSource {
   static instances: FakeEventSource[] = [];

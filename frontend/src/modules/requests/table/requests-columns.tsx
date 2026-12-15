@@ -2,9 +2,9 @@
 
 import { useTranslation } from 'react-i18next';
 import type { Request } from 'sdk';
-import { CheckboxColumn } from '~/modules/common/data-table/checkbox-column';
+import { checkboxColumn } from '~/modules/common/data-grid/checkbox-column';
 import { dateColumn, emailColumn } from '~/modules/common/data-table/columns';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
 import { StatusDot } from '~/modules/common/status-dot';
 import { TooltipButton } from '~/modules/common/tooltip-button';
@@ -12,8 +12,8 @@ import { TooltipButton } from '~/modules/common/tooltip-button';
 export const useColumns = () => {
   const { t } = useTranslation();
 
-  const columns: ColumnOrColumnGroup<Request>[] = [
-    CheckboxColumn,
+  const columns: TableColumn<Request>[] = [
+    checkboxColumn(),
     {
       key: 'kind',
       name: t('c:request_type'),

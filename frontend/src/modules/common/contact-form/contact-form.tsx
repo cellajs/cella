@@ -2,22 +2,22 @@
 
 import { MailIcon, MessageSquareIcon, SendIcon } from 'lucide-react';
 import { Suspense } from 'react';
-import type { SubmitHandler, UseFormProps } from 'react-hook-form';
+import { FormProvider, type SubmitHandler, type UseFormProps } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { zCreateRequestBody } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import type { z } from 'zod';
 import { useBreakpointAbove } from '~/hooks/use-breakpoints';
-import { useFormWithDraft } from '~/modules/common/form-draft/use-form-with-draft';
+import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
-import { useOverlayClose } from '~/modules/common/overlay-close';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { toaster } from '~/modules/common/toaster/toaster';
+import { useUIStore } from '~/modules/common/ui-store';
 import { useCreateRequestMutation } from '~/modules/requests/query';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/field';
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupTextarea } from '~/modules/ui/input-group';
-import { useUIStore } from '~/modules/ui/ui-store';
 import { useUserStore } from '~/modules/user/user-store';
 import { formResolver } from '~/utils/form-resolver';
 import { lazyNamed } from '~/utils/lazy-named';
@@ -73,7 +73,7 @@ export function ContactForm() {
     });
 
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex w-full flex-col gap-4 md:gap-6">
         <FormField
           control={form.control}
@@ -132,6 +132,6 @@ export function ContactForm() {
           <CancelButton dirty={form.isDirty} onClick={() => form.reset()} />
         </FormActions>
       </form>
-    </Form>
+    </FormProvider>
   );
 }

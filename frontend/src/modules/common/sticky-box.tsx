@@ -1,9 +1,9 @@
 // review:unreviewed
 
 import { type ComponentProps, type CSSProperties, type RefObject, useEffect, useRef, useState } from 'react';
-import { isProgrammaticScroll } from '~/hooks/scroll-spy-store';
+import { watchScrollTravel } from '~/hooks/use-scroll-visibility';
 import { cn } from '~/utils/cn';
-import { getScrollParent, scrollTopOf, viewportTopOf } from '~/utils/scroll-parent';
+import { getScrollParent, viewportTopOf } from '~/utils/scroll-parent';
 
 interface StickyBoxProps extends Omit<ComponentProps<'div'>, 'ref'> {
   /** In px, from the top of the scroll container. */
@@ -39,6 +39,15 @@ export function scrollToPinLine(node: HTMLElement) {
   if (distance > 0) scrollParent.scrollBy({ top: distance });
 }
 
+/** Keeps `name` on `host` at the bar's height; returns the stop. */
+function publishHeight(bar: HTMLElement, host: HTMLElement, name: string) {
+  const publish = () => host.style.setProperty(name, `${bar.offsetHeight}px`);
+  publish();
+  const observer = new ResizeObserver(publish);
+  observer.observe(bar);
+  return () => observer.disconnect();
+}
+
 /**
  * Pins the element in `ref` below the sticky stack while `enabled`; later bars in its parent pin below the element.
  * The parent keeps a viewport of height: a list that narrows under the element cannot pull the element down the page.
@@ -61,18 +70,15 @@ export function useStackedPin(ref: RefObject<HTMLElement | null>, enabled: boole
     // Chrome otherwise moves the page when rows above the visible one leave, sliding the list under the element
     host.style.setProperty('overflow-anchor', 'none');
 
-    const publish = () => host.style.setProperty(stackPinVar, `${bar.offsetHeight}px`);
-    publish();
-    const observer = new ResizeObserver(publish);
-    observer.observe(bar);
+    const stopPublishing = publishHeight(bar, host, stackPinVar);
     return () => {
-      observer.disconnect();
+      stopPublishing();
       // An empty value removes the property
       host.style.setProperty(stackPinVar, previous.pin);
       host.style.setProperty('min-height', previous.minHeight);
       host.style.setProperty('overflow-anchor', previous.overflowAnchor);
     };
-  }, [enabled]);
+  }, [ref, enabled]);
 
   // Reads the stack in CSS: the page tabs can change height after the element pins
   return enabled ? { position: 'sticky', top: stackOffsetCss(stackPinVar) } : undefined;
@@ -89,19 +95,19 @@ export function StickyBox({ offsetTop = 0, hideWhenOutOfView, publishVar, childr
   const barRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
-  const [stuck, setStuck] = useState(false);
   const [phase, setPhase] = useState<HidePhase>('flow');
   if (!hideWhenOutOfView && phase !== 'flow') setPhase('flow');
 
-  // `data-sticky` follows the sentinel: once it scrolls past the pin line the bar counts as stuck
+  // The bar takes `data-stuck` once the sentinel scrolls past the pin line, without a render
   useEffect(() => {
     const sentinel = sentinelRef.current;
-    if (!sentinel) return;
+    const bar = barRef.current;
+    if (!sentinel || !bar) return;
     const scrollParent = getScrollParent(sentinel);
     const root = scrollParent instanceof HTMLElement ? scrollParent : null;
     const observer = new IntersectionObserver(
       ([{ rootBounds, isIntersecting, boundingClientRect }]) => {
-        if (rootBounds) setStuck(!isIntersecting && boundingClientRect.top < rootBounds.top);
+        if (rootBounds) bar.toggleAttribute('data-stuck', !isIntersecting && boundingClientRect.top < rootBounds.top);
       },
       { root, rootMargin: `${-offsetTop}px 0px 0px 0px`, threshold: [0] },
     );
@@ -115,56 +121,35 @@ export function StickyBox({ offsetTop = 0, hideWhenOutOfView, publishVar, childr
     const bar = barRef.current;
     if (!hideWhenOutOfView || !sentinel || !bar) return;
     const scrollParent = getScrollParent(sentinel);
-    let lastScrollY = scrollTopOf(scrollParent);
-    let accumulated = 0;
     let scrollingUp = false;
-    let ticking = false;
-    let frame = 0;
-    const onScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      frame = requestAnimationFrame(() => {
-        const currentY = scrollTopOf(scrollParent);
-        const delta = currentY - lastScrollY;
-        // A direction counts after 10px of travel; a programmatic scroll never reveals the bar
-        accumulated = Math.sign(delta) === Math.sign(accumulated) ? accumulated + delta : delta;
-        if (isProgrammaticScroll()) scrollingUp = false;
-        else if (Math.abs(accumulated) > 10) scrollingUp = accumulated < 0;
+    return watchScrollTravel(scrollParent, (travel) => {
+      // A direction counts after 10px of travel; a travel started over, as by a programmatic scroll, never reveals the bar
+      if (travel === 0) scrollingUp = false;
+      else if (Math.abs(travel) > 10) scrollingUp = travel < 0;
 
-        // The sentinel marks the top of the bar's place, also while the bar is drawn elsewhere
-        const placeTop = sentinel.getBoundingClientRect().top - viewportTopOf(scrollParent) - offsetTop - stackOffset(bar, publishVar);
-        const placeOffScreen = placeTop + bar.offsetHeight <= 0;
+      // The sentinel marks the top of the bar's place, also while the bar is drawn elsewhere
+      const placeTop = sentinel.getBoundingClientRect().top - viewportTopOf(scrollParent) - offsetTop - stackOffset(bar, publishVar);
+      const placeOffScreen = placeTop + bar.offsetHeight <= 0;
 
-        setPhase((prev) => {
-          if (placeTop >= 0) return 'flow';
-          // A pinned bar stays while its place scrolls back beneath the bar, and hides on a scroll down
-          if (prev === 'pinned') return placeOffScreen && !scrollingUp ? 'hidden' : 'pinned';
-          if (!placeOffScreen) return 'flow';
-          // From `flow` the bar parks for a frame first: the slide in needs a position to start from
-          if (prev === 'flow') return 'parked';
-          return scrollingUp ? 'pinned' : prev;
-        });
-        lastScrollY = currentY;
-        ticking = false;
+      setPhase((prev) => {
+        if (placeTop >= 0) return 'flow';
+        // A pinned bar stays while its place scrolls back beneath the bar, and hides on a scroll down
+        if (prev === 'pinned') return placeOffScreen && !scrollingUp ? 'hidden' : 'pinned';
+        if (!placeOffScreen) return 'flow';
+        // From `flow` the bar parks for a frame first: the slide in needs a position to start from
+        if (prev === 'flow') return 'parked';
+        return scrollingUp ? 'pinned' : prev;
       });
-    };
-    scrollParent.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      scrollParent.removeEventListener('scroll', onScroll);
-    };
+    });
   }, [hideWhenOutOfView, offsetTop, publishVar]);
 
   useEffect(() => {
     const bar = barRef.current;
     const host = bar?.parentElement;
     if (!publishVar || !bar || !host) return;
-    const publish = () => host.style.setProperty(publishVar, `${bar.offsetHeight}px`);
-    publish();
-    const observer = new ResizeObserver(publish);
-    observer.observe(bar);
+    const stopPublishing = publishHeight(bar, host, publishVar);
     return () => {
-      observer.disconnect();
+      stopPublishing();
       host.style.removeProperty(publishVar);
     };
   }, [publishVar]);
@@ -194,7 +179,6 @@ export function StickyBox({ offsetTop = 0, hideWhenOutOfView, publishVar, childr
         ref={barRef}
         // Unstuck through CSS while editing: a second render tree would remount the bar's content on every focus change
         className={cn(className, 'in-[.text-editing]:static!')}
-        data-sticky={stuck}
         style={barStyle}
         {...rest}
         // A keyboard reader who tabs into a bar that is slid out gets it slid in

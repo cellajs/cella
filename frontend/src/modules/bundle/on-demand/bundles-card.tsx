@@ -12,13 +12,14 @@ import { channelExportDefinition } from '~/modules/bundle/export-definition';
 import { useRefreshBuilding } from '~/modules/bundle/on-demand/use-refresh-building';
 import { openExportDialog } from '~/modules/bundle/open-export-dialog';
 import { bundleDownloadLink, bundlesCanonicalOptions, useBundleDeleteMutation } from '~/modules/bundle/query';
+import { DeleteForm } from '~/modules/common/confirm/delete-form';
+import { TileConfirm } from '~/modules/common/confirm/tile-confirm';
 import { DateTooltip } from '~/modules/common/date-tooltip';
-import { DeleteForm } from '~/modules/common/delete-form';
-import { ExpandableTile, ExpandableTileDetail, type TileTone } from '~/modules/common/expandable-tile';
+import { ExpandableTile, ExpandableTileDetail } from '~/modules/common/expandable-tile';
 import { NamedText } from '~/modules/common/named-text';
-import { countText } from '~/modules/common/search-chips/count-text';
+import { countText } from '~/modules/common/search/count-text';
 import { Spinner } from '~/modules/common/spinner';
-import { TileConfirm } from '~/modules/common/tile-confirm';
+import type { StatusDotVariant } from '~/modules/common/status-dot';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { ToolCard } from '~/modules/common/tool-card';
 import type { EnrichedOrganization } from '~/modules/organization/types';
@@ -26,9 +27,9 @@ import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
 import { useUserStore } from '~/modules/user/user-store';
 import type { QueryOrgContext } from '~/query/types';
-import { dateShort } from '~/utils/date-short';
+import { dateShort } from '~/utils/format-date';
 
-const statusTones = { building: 'info', ready: 'success', failed: 'destructive' } as const satisfies Record<Bundle['status'], TileTone>;
+const statusTones = { building: 'info', ready: 'success', failed: 'destructive' } as const satisfies Record<Bundle['status'], StatusDotVariant>;
 
 const newestFirst = (a: Bundle, b: Bundle) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0);
 
@@ -107,7 +108,7 @@ function TileMeta({ bundle }: { bundle: Bundle }) {
 }
 
 function BundleTile({ bundle, context }: { bundle: Bundle; context: QueryOrgContext }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const partsId = useId();
   const { mutate: deleteBundles, isPending } = useBundleDeleteMutation(context);
   const [confirming, setConfirming] = useState(false);
@@ -136,7 +137,7 @@ function BundleTile({ bundle, context }: { bundle: Bundle; context: QueryOrgCont
           <ExpandableTileDetail label={t('c:file_other')}>
             {bundle.filesMissing > 0
               ? t('c:export.files_missing', { count: bundle.fileCount, missing: bundle.filesMissing })
-              : bundle.fileCount.toLocaleString()}
+              : bundle.fileCount.toLocaleString(i18n.language)}
           </ExpandableTileDetail>
           <ExpandableTileDetail label={t('c:size')}>{formatBytes(bundle.totalBytes)}</ExpandableTileDetail>
           <ExpandableTileDetail label={t('c:created_at')}>

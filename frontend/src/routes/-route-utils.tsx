@@ -1,9 +1,13 @@
 // review:reviewed by:flipvanhaaren (2026-12-14, 0527b428)
 
 import { type ErrorComponentProps, useMatch, useMatches } from '@tanstack/react-router';
+import i18n from 'i18next';
+import { ApiError } from '~/lib/api';
 import { boundaryOf } from '~/lib/boundary';
-import { pageNotFoundError } from '~/modules/common/error-helpers';
 import { ErrorNotice } from '~/modules/common/error-notice';
+
+/** Severity `info`: a path that matches nothing leaves nothing to reload or report. */
+const pageNotFoundError = () => new ApiError({ type: 'page_not_found', severity: 'info', status: 404, detail: i18n.t('error:page_not_found.text') });
 
 function useFailedRouteFrame() {
   const routeId = useMatch({ strict: false, select: (match) => match.routeId });

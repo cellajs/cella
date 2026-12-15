@@ -3,7 +3,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { InfoIcon, SendIcon } from 'lucide-react';
 import { useState } from 'react';
-import { type UseFormProps, useWatch } from 'react-hook-form';
+import { FormProvider, type UseFormProps, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 // biome-ignore lint/style/noRestrictedImports: colocated mutation for a single-use admin newsletter send.
 import { type SendNewsletterData, type SendNewsletterResponse, sendNewsletter } from 'sdk';
@@ -15,16 +15,16 @@ import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { AlertBanner } from '~/modules/common/alerter/alert-banner';
 import { blocknoteHasContent } from '~/modules/common/blocknote/helpers/blocknote-has-content';
-import { useFormWithDraft } from '~/modules/common/form-draft/use-form-with-draft';
+import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
-import { InputFormField } from '~/modules/common/form-fields/input';
-import { LazyBlockNoteContentFormField } from '~/modules/common/form-fields/lazy-blocknote';
-import { SelectRoles } from '~/modules/common/form-fields/select-roles';
+import { InputFormField } from '~/modules/common/form-fields/input-form-field';
+import { LazyBlockNoteContentFormField } from '~/modules/common/form-fields/lazy-blocknote-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
-import { sheeter } from '~/modules/common/sheeter/use-sheeter';
+import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { toaster } from '~/modules/common/toaster/toaster';
+import { SelectRoles } from '~/modules/system/select-roles';
 import { Checkbox } from '~/modules/ui/checkbox';
-import { Form, FormField, FormItem, FormMessage } from '~/modules/ui/field';
+import { FormField, FormItem, FormMessage } from '~/modules/ui/form';
 import { Label } from '~/modules/ui/label';
 import type { MutationData } from '~/query/types';
 import { formResolver } from '~/utils/form-resolver';
@@ -77,7 +77,7 @@ export function CreateNewsletterForm({ organizationIds }: { organizationIds: str
   if (form.loading) return null;
 
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6 pb-8">
         <InputFormField
           control={form.control}
@@ -134,6 +134,6 @@ export function CreateNewsletterForm({ organizationIds }: { organizationIds: str
           </div>
         </div>
       </form>
-    </Form>
+    </FormProvider>
   );
 }

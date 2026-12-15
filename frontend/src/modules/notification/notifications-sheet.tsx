@@ -7,9 +7,10 @@ import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ListNotificationsResponse } from 'sdk';
 import { useRelativeDate } from '~/hooks/use-relative-date';
+import { getProductRoute, pageTopHashNav } from '~/lib/channel-route';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
-import { sheeter } from '~/modules/common/sheeter/use-sheeter';
+import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { Spinner } from '~/modules/common/spinner';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { NavSheetDivider } from '~/modules/navigation/nav-sheet-divider';
@@ -18,7 +19,6 @@ import { navigationStore } from '~/modules/navigation/navigation-store';
 import { notificationsQueryOptions, useMarkNotificationsReadMutation } from '~/modules/notification/query';
 import { UnreadCountBadge } from '~/modules/notification/unread-nav-badge';
 import { Button } from '~/modules/ui/button';
-import { getProductRoute, pageTopHashNav } from '~/utils/channel-route';
 import { isModifiedClick } from '~/utils/is-modified-click';
 
 /** Mentions and addressed activity only: ambient posts are covered by the menu sheet's unseen badges. */
@@ -82,7 +82,7 @@ function NotificationRow({ notification, showOrganization, onOpen }: Notificatio
   const openNotification = (event: MouseEvent) => {
     // No id: this sheet opens as `navSheetId` from the bars, and as `notifications-sheet` over the menu sheet.
     if (!isModifiedClick(event) && !navigationStore.getState().keepNavOpen) {
-      sheeter.getState().remove();
+      sheeter.getState().removeAll();
       navigationStore.getState().setNavSheetOpen(null);
     }
     if (!notification.readAt) onOpen({ ids: [notification.id] });

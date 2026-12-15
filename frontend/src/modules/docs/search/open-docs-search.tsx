@@ -1,7 +1,8 @@
 // review:unreviewed
 
 import i18n from 'i18next';
-import { dialoger, type TriggerRef } from '~/modules/common/dialoger/use-dialoger';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
+import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
 import { DocsSearch, docsSearchDialogId } from '~/modules/docs/search/docs-search';
 
 /** Fallback focus target when opened via hotkey (no triggering button). */

@@ -39,7 +39,7 @@ function isStorageLow({ usage, quota }: StorageEstimate): boolean {
  * Edits stored on the device survive a closed tab only while there is room for them.
  * `limitsReached`: the stored documents hit their limits and none can be evicted, since each holds unsynced edits.
  */
-export async function warnOnStoragePressure({ limitsReached = false }: { limitsReached?: boolean } = {}): Promise<void> {
+export async function warnOnStoragePressure({ limitsReached }: { limitsReached: boolean }): Promise<void> {
   if (hasWarned()) return;
   let low = limitsReached;
   if (!low) {

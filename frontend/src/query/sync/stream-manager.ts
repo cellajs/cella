@@ -13,7 +13,7 @@ import { devtools } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
 import { isDebugMode } from '~/env';
 import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
-import { reportCriticalError } from '~/lib/tracing';
+import { reportHandledError } from '~/lib/tracing';
 import { reportNetworkFailure, reportReachable } from '~/query/connectivity';
 import { getRegisteredProductEntityTypes } from '~/query/lists/entity-query-registry';
 import { setSyncHealth, syncHealthSchema } from '~/query/lists/sync-stale-state';
@@ -22,15 +22,9 @@ import { declareViewsFromMemberships, handleStreamCatchup } from '~/query/sync/c
 import { handleStreamChange } from '~/query/sync/stream-changes';
 import { handleStreamSignal } from '~/query/sync/stream-signals';
 import { syncStore } from '~/query/sync/sync-store';
-import {
-  initTabCoordinator,
-  isLeader,
-  type LeaderMessage,
-  onLeaderMessage,
-  postToFollowers,
-  tabCoordinatorStore,
-} from '~/query/sync/tab-coordinator';
-import { settleWithin } from '~/utils/wait-for';
+import { initTabCoordinator, type LeaderMessage, onLeaderMessage, postToFollowers } from '~/query/sync/tab-coordinator';
+import { isLeader, tabCoordinatorStore } from '~/query/sync/tab-coordinator-store';
+import { settleWithin } from '~/utils/waits';
 
 const streamName = 'Stream';
 /**
@@ -227,7 +221,7 @@ class StreamManager {
   /** The one failure path of a catchup or a tab election; only a refused session ends the stream. */
   private handleCatchupFailure(error: unknown) {
     console.error(`[${streamName}] Catchup failed:`, error);
-    if (!this.catchupFailureReported) reportCriticalError('realtime.catchup_failed', error, { stream: streamName });
+    if (!this.catchupFailureReported) reportHandledError('realtime.catchup_failed', error, { stream: streamName });
     this.catchupFailureReported = true;
     this.store.getState().setStatus('error');
 

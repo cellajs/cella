@@ -1,17 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, 6e8d6768)
 
-const units: [size: number, suffix: string][] = [
-  [1e6, 'M'],
-  [1e3, 'k'],
-];
+import i18n from 'i18next';
 
-/** Compact count, rounded down: 950, 1.5k, 21k, 1.2M. */
-export const formatCount = (count: number): string => {
-  const unit = units.find(([size]) => count >= size);
-  if (!unit) return String(count);
-
-  const [size, suffix] = unit;
-  const step = count < size * 10 ? size / 10 : size;
-
-  return `${(Math.floor(count / step) * step) / size}${suffix}`;
-};
+/** Compact count in the app's language, rounded down: 950, 1.5K, 21K, 1.2M in English. */
+export const formatCount = (count: number): string =>
+  new Intl.NumberFormat(i18n.language, { notation: 'compact', roundingMode: 'floor' }).format(count);

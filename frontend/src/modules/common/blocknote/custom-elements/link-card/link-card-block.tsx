@@ -2,9 +2,10 @@
 
 import { createExtension, createStore } from '@blocknote/core';
 import { createReactBlockSpec, type ReactCustomBlockRenderProps, useExtensionState } from '@blocknote/react';
-import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { linkCardConfig } from 'shared/documents/blocknote-schema-configs';
 import { isLinkCardUrl, safeLinkCardProps } from 'shared/documents/validate-block-media-urls';
+import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
 import { Skeleton } from '~/modules/ui/skeleton';
 import { cn } from '~/utils/cn';
 
@@ -14,14 +15,27 @@ export const linkCardsExtension = createExtension(() => ({
   store: createStore<{ resolving: ReadonlySet<string> }>({ resolving: new Set() }),
 }));
 
+export const linkCardsStore = (editor: AnyBlockNoteEditor) => {
+  const extension = editor.getExtension(linkCardsExtension);
+  if (!extension) throw new Error('The editor has no link cards extension');
+  return extension.store;
+};
+
 type LinkCardRenderProps = ReactCustomBlockRenderProps<typeof linkCardConfig>;
 type LinkCardProps = LinkCardRenderProps['block']['props'];
 
 /** Goes with `data-link-card`, which keeps the editor's link rules (styles.css) off the card. */
 const cardClass = 'border-input flex w-full max-w-xl overflow-hidden rounded-md border no-underline';
 
+interface LinkCardViewProps {
+  props: LinkCardProps;
+  resolving?: boolean;
+  failedNote?: boolean;
+}
+
 /** `resolving` while this editor waits on the API; `failedNote` says when a link has no card. */
-function LinkCardView({ props, resolving = false, failedNote = false }: { props: LinkCardProps; resolving?: boolean; failedNote?: boolean }) {
+function LinkCardView({ props, resolving = false, failedNote = false }: LinkCardViewProps) {
+  const { t } = useTranslation();
   const { url, title, description, image, icon } = safeLinkCardProps(props);
   // A live document may hold what a client wrote through Yjs: a url that is no link shows as its text.
   if (!url) return <p>{typeof props.url === 'string' ? props.url : ''}</p>;
@@ -34,7 +48,7 @@ function LinkCardView({ props, resolving = false, failedNote = false }: { props:
     return (
       <a {...link} data-link-card="" className={cardClass} aria-busy="true">
         <span className="flex w-full flex-col gap-2 p-3">
-          <span className="sr-only">{i18n.t('c:reading_link', { hostname })}</span>
+          <span className="sr-only">{t('c:reading_link', { hostname })}</span>
           <Skeleton className="h-4 w-2/3" />
           <Skeleton className="h-3 w-full" />
           <span className="text-muted-foreground text-xs">{hostname}</span>
@@ -48,7 +62,7 @@ function LinkCardView({ props, resolving = false, failedNote = false }: { props:
       <p>
         <a {...link}>{url}</a>
         {props.fetchStatus === 'failed' && failedNote && (
-          <span className="text-muted-foreground block text-xs">{i18n.t('error:link_card_unavailable')}</span>
+          <span className="text-muted-foreground block text-xs">{t('error:link_card_unavailable')}</span>
         )}
       </p>
     );
@@ -74,11 +88,16 @@ function LiveLinkCard({ block, editor }: LinkCardRenderProps) {
   return <LinkCardView props={block.props} resolving={resolving} failedNote={editor.isEditable} />;
 }
 
+function LinkCardBlock({ block, editor }: LinkCardRenderProps) {
+  if (editor.headless) return <LinkCardView props={block.props} />;
+  return <LiveLinkCard block={block} editor={editor} />;
+}
+
 /** A link the API has no card for, or that another editor still resolves, shows as the link. */
 export const linkCardBlock = createReactBlockSpec(
   linkCardConfig,
   {
-    render: ({ block, editor }) => (editor.headless ? <LinkCardView props={block.props} /> : <LiveLinkCard block={block} editor={editor} />),
+    render: LinkCardBlock,
     toExternalHTML: ({ block }) => {
       const { url, title } = safeLinkCardProps(block.props);
       return <p>{isLinkCardUrl(url) ? <a href={url}>{title || url}</a> : url}</p>;

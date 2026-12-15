@@ -2,7 +2,10 @@
 
 import { zListUsersQuery } from 'sdk/zod.gen';
 import { z } from 'zod';
-import { csvSearchParam, listSearchDefaults, listSearchSchema, userSheetSearchSchema } from '~/modules/common/search-params-schemas';
+import { csvSearchParam, listSearchDefaults, listSearchSchema } from '~/modules/common/search-params-schemas';
+
+/** Opens the user sheet; a page that lists people declares it: the sheet reads the route's search. */
+export const userSheetSearchSchema = z.object({ userSheetId: z.string().optional() });
 
 export const usersSearchDefaults = listSearchDefaults(zListUsersQuery);
 

@@ -2,20 +2,32 @@
 
 import { useEffect } from 'react';
 import { appConfig } from 'shared';
-import { useEventListener } from '~/hooks/use-event-listener';
-import { blockIdleTakeover } from '~/utils/idle-takeover';
+import { blockIdleTakeover } from '~/lib/idle-takeover';
 
 const message = 'You have unsaved changes. Are you sure you want to leave?';
 
-export function warnBeforeUnload(event: BeforeUnloadEvent) {
+function warnBeforeUnload(event: BeforeUnloadEvent) {
   if (appConfig.mode === 'development') return console.info('Beforeunload warning is triggered but not shown in dev mode.');
 
   event.preventDefault();
   event.returnValue = message;
 }
 
-/** Also keeps a waiting release from taking over by itself while changes are unsaved. */
+let holds = 0;
+
+/** For work a reload would lose: the browser asks before a reload or tab close, and a waiting release does not take over, until the returned function runs. */
+export function holdUnload(): () => void {
+  if (holds++ === 0) window.addEventListener('beforeunload', warnBeforeUnload);
+  const unblockTakeover = blockIdleTakeover();
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    unblockTakeover();
+    if (--holds === 0) window.removeEventListener('beforeunload', warnBeforeUnload);
+  };
+}
+
 export const useBeforeUnload = (isChanged: boolean) => {
-  useEventListener('beforeunload', warnBeforeUnload, { enabled: isChanged });
-  useEffect(() => (isChanged ? blockIdleTakeover() : undefined), [isChanged]);
+  useEffect(() => (isChanged ? holdUnload() : undefined), [isChanged]);
 };

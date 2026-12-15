@@ -1,50 +1,37 @@
 // review:unreviewed
 
-import type { Key, ReactElement, ReactNode } from 'react';
+import type { ComponentProps, Key, MouseEvent, ReactElement, ReactNode, RefObject } from 'react';
 import type { BreakpointKey } from '~/hooks/use-breakpoints';
 import type { IconComponent } from '~/modules/common/icons/types';
-
-export type Omit<T, K extends keyof T> = Pick<T, Exclude<keyof T, K>>;
-
-export type Maybe<T> = T | undefined | null;
-
-/** Where a merged column sits relative to the host cell's content. */
-export type TileSide = 'top' | 'right' | 'bottom' | 'left';
 
 export type GridMode = 'compact' | 'mobile';
 
 export type ActiveModes = Readonly<Record<GridMode, boolean>>;
 
-/** While its mode is active, the column renders inside the host cell: no track, header or focus of its own. */
+/** While its mode is active, the column renders left of the host cell's content, in column order: no track, header or focus of its own. */
 export interface ColumnMergeRule {
   /** Key of the host column, which must be visible and not merged itself. */
   readonly into: string;
-  readonly side: TileSide;
-  /** Lower first among columns merged to the same side; ties keep column order. */
-  readonly order?: Maybe<number>;
-  /** Class name(s) for the slot wrapper inside the host cell */
-  readonly className?: Maybe<string>;
-  /** Pixels or a CSS length; the host's header moves past the left slots only when each of them sets a width. */
-  readonly width?: Maybe<number | string>;
+  /** Pixels or a CSS length; the host's header moves past the slots only when each of them sets a width. */
+  readonly width?: number | string;
 }
 
 /** The type admits only numeric percentages: a CSS keyword inside `clamp()` voids the grid's whole track list. */
 export type ColumnWidth = number | `${number}%` | 'auto';
 
-export interface ColumnModeOverrides {
-  readonly width?: Maybe<ColumnWidth>;
-  readonly minWidth?: Maybe<number>;
-  readonly maxWidth?: Maybe<number>;
-  readonly merge?: Maybe<ColumnMergeRule>;
+interface ColumnModeOverrides {
+  readonly width?: ColumnWidth;
+  readonly minWidth?: number;
+  readonly maxWidth?: number;
+  readonly merge?: ColumnMergeRule;
 }
 
-export interface MergedSlot<TRow> {
+interface MergedSlot<TRow> {
   readonly column: CalculatedColumn<TRow>;
-  readonly className?: Maybe<string>;
-  readonly width?: Maybe<number | string>;
+  readonly width?: number | string;
 }
 
-export type MergedSlots<TRow> = Readonly<Record<TileSide, readonly MergedSlot<TRow>[]>>;
+export type MergedSlots<TRow> = readonly MergedSlot<TRow>[];
 
 export interface Position {
   readonly idx: number;
@@ -59,54 +46,57 @@ interface EstimateLinesContext {
 export interface Column<TRow> {
   readonly name: string | ReactElement;
   /** Shown in place of the name in a header narrower than 6rem; a string name moves to the header's tooltip. */
-  readonly icon?: Maybe<IconComponent>;
+  readonly icon?: IconComponent;
   readonly key: string;
   /** Excludes the column at every breakpoint. */
   readonly hidden?: boolean;
   /** A number is pixels; `'auto'` shares the free width in proportion to `minWidth`. @default 'auto' */
-  readonly width?: Maybe<ColumnWidth>;
+  readonly width?: ColumnWidth;
   /** Minimum column width in pixels. @default 50 */
-  readonly minWidth?: Maybe<number>;
+  readonly minWidth?: number;
   /** Maximum column width in pixels: it caps a number, a percentage and a drag, and an `'auto'` track ignores it. */
-  readonly maxWidth?: Maybe<number>;
-  readonly cellClass?: Maybe<string | ((row: TRow) => Maybe<string>)>;
-  readonly headerCellClass?: Maybe<string>;
+  readonly maxWidth?: number;
+  readonly cellClass?: string | ((row: TRow) => string | undefined);
+  readonly headerCellClass?: string;
 
-  readonly renderCell?: Maybe<(props: RenderCellProps<TRow>) => ReactNode>;
-  readonly renderHeaderCell?: Maybe<(props: RenderHeaderCellProps<TRow>) => ReactNode>;
+  /** Without it the cell shows the row field named by `key`, which holds text or a number. */
+  readonly renderCell?: (props: RenderCellProps<TRow>) => ReactNode;
+  readonly renderHeaderCell?: (props: RenderHeaderCellProps<TRow>) => ReactNode;
 
   /** Setting it makes the column editable. */
-  readonly renderEditCell?: Maybe<(props: RenderEditCellProps<TRow>) => ReactNode>;
-  /** Without `renderEditCell`, a text input edits the cell. */
-  readonly editable?: Maybe<boolean | ((row: TRow) => boolean)>;
-  readonly resizable?: Maybe<boolean>;
-  readonly sortable?: Maybe<boolean>;
+  readonly renderEditCell?: (props: RenderEditCellProps<TRow>) => ReactNode;
+  /** Runs where an editor would open (double-click, Enter, a typed key, `openEditor()`), for an editor outside the grid that returns focus to `cellRef`. */
+  readonly onActivate?: (row: TRow, cellRef: RefObject<HTMLElement | null>) => void;
+  /** Turns editing off per row; a column without `renderEditCell` or `onActivate` is never editable. */
+  readonly editable?: boolean | ((row: TRow) => boolean);
+  readonly resizable?: boolean;
+  readonly sortable?: boolean;
   /** Makes the column's cells row drag sources; every column stays a drop target. */
-  readonly rowDragHandle?: Maybe<boolean>;
-  readonly sortDescendingFirst?: Maybe<boolean>;
+  readonly rowDragHandle?: boolean;
+  readonly sortDescendingFirst?: boolean;
   /** Muted text shown when `renderCell` returns null or undefined. */
-  readonly placeholderValue?: Maybe<string>;
+  readonly placeholderValue?: string;
   /** When false, Tab and arrow keys skip this column. @default true */
-  readonly focusable?: Maybe<boolean>;
+  readonly focusable?: boolean;
   /** Excludes the column below this viewport breakpoint. */
   readonly minBreakpoint?: BreakpointKey;
   /** Excludes the column above this breakpoint. */
   readonly maxBreakpoint?: BreakpointKey;
 
   /** A number clamps the wrapped lines and `true` clamps none; the row grows past its base height. */
-  readonly wrapText?: Maybe<number | boolean>;
+  readonly wrapText?: number | boolean;
   /** Overrides the newline-counting row height heuristic, e.g. with {@link estimateWrappedLines}. */
   readonly estimateLines?: (row: TRow, ctx: EstimateLinesContext) => number;
   /** Mobile wins over compact, and a missing host disables the merge. */
-  readonly modes?: Maybe<Partial<Record<GridMode, ColumnModeOverrides>>>;
-  readonly editorOptions?: Maybe<{
+  readonly modes?: Partial<Record<GridMode, ColumnModeOverrides>>;
+  readonly editorOptions?: {
     /** Cursor of an editable cell: a pointer for `'select'`, a text cursor otherwise. */
-    readonly editorType?: Maybe<'text' | 'select'>;
+    readonly editorType?: 'text' | 'select';
     /** Keeps the cell content visible while editing, for an editor outside the grid. @default false */
-    readonly displayCellContent?: Maybe<boolean>;
+    readonly displayCellContent?: boolean;
     /** Commit changes when clicking outside the cell. @default true */
-    readonly commitOnOutsideClick?: Maybe<boolean>;
-  }>;
+    readonly commitOnOutsideClick?: boolean;
+  };
 }
 
 export interface CalculatedColumn<TRow> extends Column<TRow> {
@@ -120,11 +110,8 @@ export interface CalculatedColumn<TRow> extends Column<TRow> {
   readonly renderCell: (props: RenderCellProps<TRow>) => ReactNode;
   readonly renderHeaderCell: (props: RenderHeaderCellProps<TRow>) => ReactNode;
   /** Columns merged in by an active `modes` rule. Set only on host columns; merged columns leave the grid's columns. */
-  readonly mergedSlots?: Maybe<MergedSlots<TRow>>;
+  readonly mergedSlots?: MergedSlots<TRow>;
 }
-
-/** The name apps import column lists by; the grid has no column groups. */
-export type ColumnOrColumnGroup<TRow> = Column<TRow>;
 
 export interface RenderCellProps<TRow> {
   column: CalculatedColumn<TRow>;
@@ -151,48 +138,45 @@ export interface RenderHeaderCellProps<TRow> {
   tabIndex: number;
 }
 
-interface BaseCellRendererProps<TRow> extends Omit<React.ComponentProps<'div'>, 'children'> {
+interface BaseCellRendererProps<TRow> {
   onCellClick?: CellMouseEventHandler<TRow>;
   rowIdx: number;
-  selectCell: (position: Position, options?: SelectCellOptions) => void;
+  activateCell: (position: Position, options?: ActivateCellOptions) => void;
+  updateRow: (row: TRow, edit: CellEdit) => void;
 }
 
-export interface CellRendererProps<TRow> extends BaseCellRendererProps<TRow> {
+export interface CellRendererProps<TRow> extends BaseCellRendererProps<TRow>, Pick<ComponentProps<'div'>, 'ref' | 'className'> {
   column: CalculatedColumn<TRow>;
   row: TRow;
-  isCellSelected: boolean;
-  onRowChange: (column: CalculatedColumn<TRow>, rowIdx: number, newRow: TRow) => void;
+  isCellActive: boolean;
 }
 
-export type CellEvent<E extends React.SyntheticEvent<HTMLDivElement>> = E & { preventGridDefault: () => void; isGridDefaultPrevented: () => boolean };
-
-export type CellMouseEvent = CellEvent<React.MouseEvent<HTMLDivElement>>;
-
-export interface CellMouseArgs<TRow> {
+interface CellMouseArgs<TRow> {
   column: CalculatedColumn<TRow>;
   row: TRow;
   rowIdx: number;
-  selectCell: (enableEditor?: boolean) => void;
+  /** Opens the cell's editor, or runs its column's `onActivate`. */
+  openEditor: () => void;
 }
 
-export type CellMouseEventHandler<TRow> = Maybe<(args: CellMouseArgs<NoInfer<TRow>>, event: CellMouseEvent) => void>;
+export type CellMouseEventHandler<TRow> = (args: CellMouseArgs<TRow>, event: MouseEvent<HTMLDivElement>) => void;
 
-interface BaseRenderRowProps<TRow> extends BaseCellRendererProps<TRow> {
+interface BaseRenderRowProps<TRow> extends BaseCellRendererProps<TRow>, Omit<ComponentProps<'div'>, 'children'> {
   viewportColumns: readonly CalculatedColumn<TRow>[];
   rowIdx: number;
-  selectedCellIdx: number | undefined;
+  activeCellIdx: number | undefined;
   isRowSelectionDisabled: boolean;
   isRowSelected: boolean;
+  selectRow: (row: TRow, checked: boolean, isShiftClick: boolean) => void;
   gridRowStart: number;
 }
 
 export interface RenderRowProps<TRow> extends BaseRenderRowProps<TRow> {
   row: TRow;
-  /** Reserved row height in pixels; cells read it from `--rdg-row-height`, and wrapping text may outgrow it. */
+  /** Reserved row height in pixels; cells read it from `--dg-row-height`, and wrapping text may outgrow it. */
   height: number;
   animateReorder?: boolean;
-  selectedCellEditor: ReactElement<RenderEditCellProps<TRow>> | undefined;
-  onRowChange: (column: CalculatedColumn<TRow>, rowIdx: number, newRow: TRow) => void;
+  activeCellEditor: ReactElement<RenderEditCellProps<TRow>> | undefined;
   renderCell: (key: Key, props: CellRendererProps<TRow>) => ReactNode;
 }
 
@@ -207,19 +191,10 @@ export interface TreeRowAttributes {
   'aria-setsize': number;
 }
 
-export interface RowsChangeData<TRow> {
-  indexes: number[];
-  column: CalculatedColumn<TRow>;
-}
-
-export interface SelectRowEvent<TRow> {
-  row: TRow;
-  checked: boolean;
-  isShiftClick: boolean;
-}
-
-export interface SelectHeaderRowEvent {
-  checked: boolean;
+/** Where an edited row was edited; a merged column reports its own key. */
+export interface CellEdit {
+  columnKey: string;
+  rowIdx: number;
 }
 
 export interface SortColumn {
@@ -230,15 +205,9 @@ export interface SortColumn {
 export type CellNavigationMode = 'NONE' | 'CHANGE_ROW';
 type SortDirection = 'ASC' | 'DESC';
 
-export interface Renderers<TRow> {
-  renderCell?: Maybe<(key: Key, props: CellRendererProps<TRow>) => ReactNode>;
-  renderRow?: Maybe<(key: Key, props: RenderRowProps<TRow>) => ReactNode>;
-  noRowsFallback?: Maybe<ReactNode>;
-}
-
-export interface SelectCellOptions {
-  enableEditor?: Maybe<boolean>;
-  shouldFocusCell?: Maybe<boolean>;
+export interface ActivateCellOptions {
+  openEditor?: boolean;
+  shouldFocusCell?: boolean;
 }
 
 /** Pixel widths by column key; a column without an entry takes its declared width. */

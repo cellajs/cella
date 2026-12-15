@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from 'lucide-react';
+import type { RenderHeaderCellProps } from '~/modules/common/data-grid/types';
 import { cn } from '~/utils/cn';
-import type { RenderHeaderCellProps } from './types';
 
 export function renderHeaderCell<TRow>({ column, sortDirection }: RenderHeaderCellProps<TRow>) {
   const { icon: Icon } = column;

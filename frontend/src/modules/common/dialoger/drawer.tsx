@@ -1,22 +1,19 @@
 // review:unreviewed
 
-import { dialoger, type InternalDialog } from '~/modules/common/dialoger/use-dialoger';
-import { useDropdowner } from '~/modules/common/dropdowner/use-dropdowner';
-import { OverlayCloseContext } from '~/modules/common/overlay-close';
-import { finalFocusFor, useRemoveAfterExit } from '~/modules/common/overlay-store-helpers';
+import { isTouchInteraction } from '~/lib/input-modality';
+import { dialoger, type InternalDialog } from '~/modules/common/dialoger/dialoger-store';
+import { useDropdowner } from '~/modules/common/dropdowner/dropdowner-store';
+import { OverlayCloseContext } from '~/modules/common/overlay/overlay-close';
+import { finalFocusFor } from '~/modules/common/overlay/trigger-focus';
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '~/modules/ui/drawer';
 import { cn } from '~/utils/cn';
-import { isTouchInteraction } from '~/utils/input-modality';
 
 export function DialogerDrawer({ dialog }: { dialog: InternalDialog }) {
   const { id, content, open, description, title, titleHidden, className } = dialog;
 
   const isDropdownOpen = useDropdowner((state) => !!state.dropdown);
 
-  const { close: closeDialog, onOpenChangeComplete } = useRemoveAfterExit(
-    () => dialoger.getState().hide(dialog.id),
-    () => dialoger.getState().remove(dialog.id),
-  );
+  const closeDialog = () => dialoger.getState().remove(id);
 
   return (
     <Drawer
@@ -25,7 +22,7 @@ export function DialogerDrawer({ dialog }: { dialog: InternalDialog }) {
       onOpenChange={() => {
         if (!dialog.keepOpen?.()) closeDialog();
       }}
-      onOpenChangeComplete={onOpenChangeComplete}
+      onOpenChangeComplete={(isOpen) => !isOpen && dialoger.getState().drop(id)}
     >
       {/* On touch, `finalFocus` keeps Base UI's default, like the sheeter's drawer */}
       <DrawerContent
@@ -49,7 +46,7 @@ export function DialogerDrawer({ dialog }: { dialog: InternalDialog }) {
           </DrawerDescription>
         )}
         <div className="px-3 pb-3">
-          <OverlayCloseContext.Provider value={{ close: closeDialog, back: closeDialog, drawer: true }}>{content}</OverlayCloseContext.Provider>
+          <OverlayCloseContext value={{ close: closeDialog, back: closeDialog, surface: 'drawer' }}>{content}</OverlayCloseContext>
         </div>
       </DrawerContent>
     </Drawer>

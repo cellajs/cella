@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { PreviewCard as PreviewCardPrimitive } from '@base-ui/react/preview-card';
-import { useCloseOnEscape } from '~/hooks/use-close-on-escape';
 import type { PositionedContentProps } from '~/modules/ui/popover';
+import { useCloseOnEscape } from '~/modules/ui/use-close-on-escape';
 import { cn } from '~/utils/cn';
 
 /** Escape closes the card from anywhere. */

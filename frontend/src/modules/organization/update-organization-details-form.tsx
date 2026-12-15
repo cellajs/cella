@@ -2,29 +2,27 @@
 
 import { TrashIcon } from 'lucide-react';
 import { type MouseEvent, Suspense, useRef, useState } from 'react';
-import type { UseFormProps } from 'react-hook-form';
+import { FormProvider, type UseFormProps } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { Organization } from 'sdk';
 import { zUpdateOrganizationBody } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import type { z } from 'zod';
-import { useBeforeUnload } from '~/hooks/use-before-unload';
 import { persistAttachments } from '~/modules/attachment/helpers/persist-attachments';
 import { useCanUploadAttachments } from '~/modules/attachment/helpers/use-can-upload-attachments';
-import { AddFilesButton } from '~/modules/common/blocknote/add-files-button';
 import type { BlockNoteContentApi } from '~/modules/common/blocknote/blocknote-editor';
-import type { CallbackArgs } from '~/modules/common/data-table/types';
-import { useFormWithDraft } from '~/modules/common/form-draft/use-form-with-draft';
+import { openConfirm } from '~/modules/common/confirm/open-confirm';
+import type { CallbackArgs } from '~/modules/common/form/types';
+import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
-import { LazyBlockNoteContentFormField } from '~/modules/common/form-fields/lazy-blocknote';
+import { LazyBlockNoteContentFormField } from '~/modules/common/form-fields/lazy-blocknote-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
-import { openConfirm } from '~/modules/common/open-confirm';
 import { Spinner } from '~/modules/common/spinner';
 import { toaster } from '~/modules/common/toaster/toaster';
+import { AddFilesButton } from '~/modules/organization/add-files-button';
 import { useOrganizationUpdateMutation } from '~/modules/organization/query';
 import type { EnrichedOrganization } from '~/modules/organization/types';
-import { Form } from '~/modules/ui/field';
 import { formResolver } from '~/utils/form-resolver';
 
 const formSchema = zUpdateOrganizationBody.pick({ welcomeText: true });
@@ -39,6 +37,8 @@ interface UpdateOrganizationDetailsFormProps {
   callback?: (args: CallbackArgs<Organization>) => void;
 }
 
+export const updateOrganizationDetailsFormId = (organizationId: string) => `update-organization-details-${organizationId}`;
+
 export function UpdateOrganizationDetailsForm({ organization, callback }: UpdateOrganizationDetailsFormProps) {
   const { t } = useTranslation();
   const { mutate, isPending } = useOrganizationUpdateMutation();
@@ -47,10 +47,7 @@ export function UpdateOrganizationDetailsForm({ organization, callback }: Update
 
   const formOptions: UseFormProps<FormValues> = { resolver: formResolver(formSchema), defaultValues: toFormValues(organization) };
 
-  const formContainerId = 'update-organization-details';
-  const form = useFormWithDraft<FormValues>(`${formContainerId}-${organization.id}`, { formOptions, formContainerId });
-
-  useBeforeUnload(form.isDirty);
+  const form = useFormWithDraft<FormValues>(updateOrganizationDetailsFormId(organization.id), { formOptions });
 
   // The editor reads its content once, at creation: a reset remounts it to show the saved text.
   const [editorKey, setEditorKey] = useState(0);
@@ -90,7 +87,7 @@ export function UpdateOrganizationDetailsForm({ organization, callback }: Update
   if (form.loading) return null;
 
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       <form noValidate onSubmit={form.handleChanges(onSubmit)} className="flex flex-col gap-6">
         {/* `h-27` is the loaded field's height: a taller fallback would pull a hash target under the page tabs */}
         <Suspense
@@ -130,6 +127,6 @@ export function UpdateOrganizationDetailsForm({ organization, callback }: Update
           {canUpload && <AddFilesButton apiRef={editorApiRef} className="ml-auto" />}
         </FormActions>
       </form>
-    </Form>
+    </FormProvider>
   );
 }

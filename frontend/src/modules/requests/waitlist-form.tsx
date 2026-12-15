@@ -3,24 +3,24 @@
 import { onlineManager } from '@tanstack/react-query';
 import { ArrowRightIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { FormProvider, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { zCreateRequestBody } from 'sdk/zod.gen';
 import type { z } from 'zod';
-import type { CallbackArgs } from '~/modules/common/data-table/types';
+import { isTouchInteraction } from '~/lib/input-modality';
+import { defaultOnInvalid } from '~/modules/common/form/form-on-invalid';
+import type { CallbackArgs } from '~/modules/common/form/types';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { NamedText } from '~/modules/common/named-text';
-import { useOverlayClose } from '~/modules/common/overlay-close';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { SuccessCheckmark } from '~/modules/common/success-checkmark';
 import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
 import { useCreateRequestMutation } from '~/modules/requests/query';
 import type { ButtonProps } from '~/modules/ui/button';
-import { Form, FormControl, FormField, FormItem, FormMessage } from '~/modules/ui/field';
+import { FormControl, FormField, FormItem, FormMessage } from '~/modules/ui/form';
 import { Input } from '~/modules/ui/input';
 import { cn } from '~/utils/cn';
-import { defaultOnInvalid } from '~/utils/form-on-invalid';
 import { formResolver } from '~/utils/form-resolver';
-import { isTouchInteraction } from '~/utils/input-modality';
 
 const formSchema = zCreateRequestBody;
 
@@ -77,7 +77,7 @@ export function WaitlistForm({ email, inputClassName, buttonContent, buttonSize,
   }
 
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       <form
         noValidate
         onSubmit={form.handleSubmit(onSubmit, defaultOnInvalid)}
@@ -104,6 +104,6 @@ export function WaitlistForm({ email, inputClassName, buttonContent, buttonSize,
           )}
         </SubmitButton>
       </form>
-    </Form>
+    </FormProvider>
   );
 }

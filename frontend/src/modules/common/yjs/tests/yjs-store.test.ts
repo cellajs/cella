@@ -7,7 +7,7 @@ import * as Y from 'yjs';
 
 vi.mock('shared', () => ({ appConfig: { slug: 'test', yjsUrl: 'http://relay.test', services: { yjs: { enabled: true } } } }));
 const broadcasts: { key: string; generation: string; update: Uint8Array; rowId: number | null }[] = [];
-vi.mock('~/modules/common/yjs/yjs-tab-channel', () => ({
+vi.mock('~/modules/common/yjs/tab-channel', () => ({
   postTabMessage: (msg: (typeof broadcasts)[number]) => broadcasts.push(msg),
   yDocKeyString: (key: { entityType: string; entityId: string }) => `${key.entityType}:${key.entityId}`,
 }));
@@ -15,11 +15,17 @@ const warnOnStoragePressure = vi.fn(async (_opts?: { limitsReached?: boolean }) 
 vi.mock('~/modules/common/yjs/storage-warning', () => ({
   warnOnStoragePressure: (opts?: { limitsReached?: boolean }) => warnOnStoragePressure(opts),
 }));
-vi.mock('~/query/sync/tab-coordinator', () => ({ isLeader: () => true, tabCoordinatorStore: { subscribe: () => () => {} } }));
+vi.mock('~/query/sync/tab-coordinator-store', () => ({ isLeader: () => true, tabCoordinatorStore: { subscribe: () => () => {} } }));
+// Calls through: a test hands one trim another tab's database.
+vi.mock('~/query/local-user-db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/query/local-user-db')>();
+  return { ...actual, getLocalUserDb: vi.fn(actual.getLocalUserDb) };
+});
 
 const { bindLocalUserDb, closeLocalUserDb, getLocalUserDb, LocalUserDatabase } = await import('~/query/local-user-db');
-const store = await import('~/modules/common/yjs/yjs-store');
-const { createYDocWriter, evictYDocs, flushYjsStore, loadYDoc, parkStoredYDoc, trimYDoc, watchUnsavedYDocs } = store;
+const { createYDocWriter } = await import('~/modules/common/yjs/store-writer');
+const store = await import('~/modules/common/yjs/stored-docs');
+const { evictYDocs, flushYjsStore, loadYDoc, parkStoredYDoc, trimYDoc, watchUnsavedYDocs } = store;
 
 type Db = InstanceType<typeof LocalUserDatabase>;
 type Writer = NonNullable<ReturnType<typeof createYDocWriter>>;
@@ -29,7 +35,8 @@ let owner = '';
 let db: Db;
 
 const key = { entityType: 'attachment', entityId: 'doc-1' } as const;
-const scope = { tenantId: 'tenant-1', organizationId: 'org-1', generation: 'gen-1' };
+const tenant = { tenantId: 'tenant-1', organizationId: 'org-1' };
+const scope = { ...tenant, generation: 'gen-1' };
 const docScope = { ...key, tenantId: scope.tenantId, organizationId: scope.organizationId };
 const keyPath = ['attachment', 'doc-1'] as ['attachment', string];
 
@@ -123,7 +130,7 @@ describe('yjs store: writing and loading', () => {
     expect(broadcasts).toHaveLength(0);
     await flushYjsStore();
     const [row] = await rows();
-    expect(broadcasts).toEqual([{ kind: 'update', key: 'attachment:doc-1', generation: 'gen-1', update: row.update, rowId: row.id }]);
+    expect(broadcasts).toEqual([{ type: 'update', key: 'attachment:doc-1', generation: 'gen-1', update: row.update, rowId: row.id }]);
 
     // An update another tab stored is not stored again; one it failed to store (null `rowId`) is stored, not local.
     writer.append(Y.encodeStateAsUpdate(doc), false, { rowId: 42 });
@@ -142,7 +149,7 @@ describe('yjs store: writing and loading', () => {
     // A first store of a document typed in before storing started.
     const typed = new Y.Doc();
     typed.getText('t').insert(0, 'typed before storing');
-    startWriter(typed, { unsynced: true });
+    startWriter(typed, { unsaved: true });
     await flushYjsStore();
 
     const stored = await rows();
@@ -181,7 +188,7 @@ describe('yjs store: writing and loading', () => {
     expect((await record())?.generation).toBe('gen-2');
     expect(await storedText()).toBe('reseeded');
     const [parked] = await db.unsaveableYDocs.toArray();
-    expect(parked).toMatchObject({ reason: 'replaced', generation: 'gen-1', tenantId: 'tenant-1' });
+    expect(parked).toMatchObject({ reason: 'replaced', tenantId: 'tenant-1' });
     const check = new Y.Doc();
     Y.applyUpdate(check, parked.state);
     expect(check.getText('t').toString()).toBe('never saved');
@@ -215,7 +222,7 @@ describe('yjs store: proofs', () => {
     const mine = stored[stored.length - 1].id;
 
     editLocally(doc, writer, ' not yet');
-    const proof = writer.prove({ kind: 'clean' });
+    const proof = writer.prove({ type: 'clean' });
     await flushYjsStore();
     await proof;
 
@@ -242,7 +249,7 @@ describe('yjs store: proofs', () => {
     // Written after the handshake went out: not covered.
     const later = await otherTabRow('later');
 
-    await writer.prove({ kind: 'handshake', applied: snapshot });
+    await writer.prove({ type: 'handshake', applied: snapshot });
 
     const local = async () => (await rows()).filter((row) => row.local === 1).map((row) => row.id);
     expect(await local()).toEqual([later]);
@@ -250,7 +257,7 @@ describe('yjs store: proofs', () => {
 
     // No proof of this generation covers another generation's rows.
     await db.yDocs.update(keyPath, { generation: 'gen-2' });
-    await writer.prove({ kind: 'handshake', applied: { upTo: Number.MAX_SAFE_INTEGER, ids: new Set() } });
+    await writer.prove({ type: 'handshake', applied: { upTo: Number.MAX_SAFE_INTEGER, ids: new Set() } });
     expect(await local()).toEqual([later]);
   });
 });
@@ -268,7 +275,10 @@ describe('yjs store: trimming', () => {
     await otherTab.open();
 
     remoteEdit(doc, writer, 'meanwhile');
-    await Promise.all([trimYDoc(key), trimYDoc(key, otherTab), flushYjsStore()]);
+    const trims = [trimYDoc(key)];
+    vi.mocked(getLocalUserDb).mockReturnValueOnce(otherTab);
+    trims.push(trimYDoc(key));
+    await Promise.all([...trims, flushYjsStore()]);
 
     expect(await storedText()).toBe('r0 r1 r2 r3 meanwhile');
     otherTab.close();
@@ -292,7 +302,7 @@ describe('yjs store: eviction', () => {
     for (let i = 0; i < total; i++) await seed(`d${String(i).padStart(3, '0')}`, 3 * hour + (total - i) * 1_000);
     await seed('unsynced', 10 * hour, { unsynced: 1 });
     await seed('recent', 10 * 60_000);
-    await db.unsaveableYDocs.add({ ...key, ...scope, reason: 'deleted', state: new Uint8Array([0, 0]), at: 0 });
+    await db.unsaveableYDocs.add({ ...key, ...tenant, reason: 'deleted', state: new Uint8Array([0, 0]), at: 0 });
     // Open in this tab: its writer started, and its `lastOpenedAt` is then older than an hour.
     const doc = new Y.Doc();
     startWriter(doc);
@@ -370,7 +380,7 @@ describe('yjs store: parking', () => {
     expect(await rows()).toHaveLength(0);
     expect(await db.yDocStates.get(keyPath)).toBeUndefined();
     const [parked] = await db.unsaveableYDocs.toArray();
-    expect(parked).toMatchObject({ ...key, ...scope, reason: 'denied' });
+    expect(parked).toMatchObject({ ...key, ...tenant, reason: 'denied' });
     const check = new Y.Doc();
     Y.applyUpdate(check, parked.state);
     expect(check.getText('t').toString()).toBe('stored in memory');
@@ -393,7 +403,6 @@ describe('yjs store: parking', () => {
     const storedCheck = new Y.Doc();
     Y.applyUpdate(storedCheck, parkedWithoutWriter.state);
     expect(storedCheck.getText('t').toString()).toBe('gen-1 edits');
-    expect(parkedWithoutWriter.generation).toBe('gen-1');
     expect(await record()).toBeUndefined();
   });
 
@@ -408,7 +417,7 @@ describe('yjs store: parking', () => {
     expect(await db.unsaveableYDocs.count()).toBe(0);
 
     // A clean stored document of another generation is not deleted either.
-    await writer.prove({ kind: 'clean' });
+    await writer.prove({ type: 'clean' });
     expect(await parkStoredYDoc(key, 'gen-0', 'denied')).toBeNull();
     expect(await record()).toMatchObject({ generation: 'gen-1', unsynced: 0 });
   });
@@ -422,10 +431,10 @@ describe('yjs store: parking', () => {
     await flushYjsStore();
     await vi.waitFor(() => expect(lists.at(-1)).toEqual(['doc-1:stored']));
 
-    await writer.prove({ kind: 'clean' });
+    await writer.prove({ type: 'clean' });
     await vi.waitFor(() => expect(lists.at(-1)).toEqual([]));
 
-    await db.unsaveableYDocs.add({ entityType: 'attachment', entityId: 'doc-2', ...scope, reason: 'deleted', state: new Uint8Array([0, 0]), at: 0 });
+    await db.unsaveableYDocs.add({ entityType: 'attachment', entityId: 'doc-2', ...tenant, reason: 'deleted', state: new Uint8Array([0, 0]), at: 0 });
     await vi.waitFor(() => expect(lists.at(-1)).toEqual(['doc-2:deleted']));
     stop();
   });

@@ -2,7 +2,7 @@
 
 import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
-import { guardYjsOwnedFields } from '~/modules/common/description/yjs-owned-fields';
+import { guardYjsOwnedFields } from '~/modules/common/description/description-columns';
 import { cacheRemove, removeDetailQueriesOnceUnobserved, writeKeepingMark } from '~/query/lists/cache-mutations';
 import { type EntityKeys, isFilterSegment } from '~/query/lists/create-query-keys';
 import {

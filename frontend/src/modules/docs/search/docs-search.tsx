@@ -6,18 +6,18 @@ import { ArrowLeftRightIcon, BracesIcon, ChevronRightIcon, FileTextIcon, HashIco
 import { Fragment, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { parseTerms } from 'shared/utils/text-match';
-import { scrollToSectionById } from '~/hooks/scroll-spy-store';
+import { scrollToSectionById } from '~/hooks/scroll-spy';
 import { useDebounce } from '~/hooks/use-debounce';
-import { useFocusByRef } from '~/hooks/use-focus-by-ref';
-import { ComboboxSearchInput } from '~/modules/common/combobox-search-input';
+import { isTouchInteraction } from '~/lib/input-modality';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
-import { dialoger } from '~/modules/common/dialoger/use-dialoger';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
-import { MatchScope } from '~/modules/common/match-highlight/match-scope';
-import { SearchDialogBar } from '~/modules/common/search-dialog-bar';
-import { type HistoryEntry, SearchHistoryGroup } from '~/modules/common/search-history-group';
-import { SearchRowIcon } from '~/modules/common/search-row-icon';
-import { sheeter } from '~/modules/common/sheeter/use-sheeter';
+import { MatchTerms } from '~/modules/common/match-highlight/match-terms';
+import { ComboboxSearchInput } from '~/modules/common/search/combobox-search-input';
+import { SearchDialogBar } from '~/modules/common/search/search-dialog-bar';
+import { type HistoryEntry, SearchHistoryGroup } from '~/modules/common/search/search-history-group';
+import { SearchRowIcon } from '~/modules/common/search/search-row-icon';
+import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { MethodLabel } from '~/modules/docs/operations/method-label';
 import { StruckText } from '~/modules/docs/operations/switched-off-badge';
 import { getDocsSearchClient } from '~/modules/docs/search/client';
@@ -28,7 +28,6 @@ import { docsConfig } from '~/modules/page/content';
 import { Combobox, ComboboxItem, ComboboxList } from '~/modules/ui/combobox';
 import { ScrollArea } from '~/modules/ui/scroll-area';
 import { cn } from '~/utils/cn';
-import { isTouchInteraction } from '~/utils/input-modality';
 import { resolveSearchInput } from '~/utils/recent-searches';
 
 type SelectedResult = DocsSearchResult | HistoryEntry;
@@ -40,9 +39,9 @@ export function DocsSearch() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { focusRef } = useFocusByRef();
 
   const [searchValue, setSearchValue] = useState('');
+  // A shorter pause than typingPause: the search reads a local index.
   const debouncedValue = useDebounce(searchValue, 100, { immediateValue: '' });
   const [scope, setScope] = useState<DocsSearchScope>('all');
   const recentSearches = useDocsSearchStore((state) => state.recentSearches);
@@ -91,7 +90,7 @@ export function DocsSearch() {
 
   const handleSelect = (selection: SelectedResult) => {
     // History entries re-run their query without navigating.
-    if ('kind' in selection) {
+    if (selection.type === 'history') {
       setSearchValue(selection.value);
       return;
     }
@@ -127,7 +126,7 @@ export function DocsSearch() {
       <div className="flex min-h-0 flex-col max-sm:flex-1 sm:rounded-lg sm:shadow-2xl">
         <SearchDialogBar hasSearch={!!searchValue} onClear={() => setSearchValue('')}>
           <ComboboxSearchInput
-            ref={focusRef}
+            data-autofocus
             value={searchValue}
             isSearching={isSearching}
             enterKeyHint="search"
@@ -151,7 +150,7 @@ export function DocsSearch() {
           <ComboboxList className="h-full max-h-none overflow-visible" hidden={results === null ? !recentSearches.length : !results.length}>
             {results === null && <SearchHistoryGroup searches={recentSearches} onRemove={removeRecentSearch} />}
             {results !== null && (
-              <MatchScope terms={parseTerms(debouncedValue)}>
+              <MatchTerms terms={parseTerms(debouncedValue)}>
                 <div className="p-1">
                   {results.map((item) => (
                     <ComboboxItem key={item.id} value={item} className="py-2">
@@ -159,7 +158,7 @@ export function DocsSearch() {
                     </ComboboxItem>
                   ))}
                 </div>
-              </MatchScope>
+              </MatchTerms>
             )}
           </ComboboxList>
         </ScrollArea>

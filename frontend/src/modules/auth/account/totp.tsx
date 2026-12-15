@@ -7,14 +7,14 @@ import { useTranslation } from 'react-i18next';
 import { meAuthQueryOptions, useDeleteTotpMutation } from '~/modules/auth/account/query';
 import { TotpSetup } from '~/modules/auth/account/totp-setup';
 import { ensureStepUp } from '~/modules/auth/step-up';
-import { dialoger } from '~/modules/common/dialoger/use-dialoger';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { ExpandableTile, ExpandableTileDetail } from '~/modules/common/expandable-tile';
 import { RelativeDate } from '~/modules/common/relative-date';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { Button } from '~/modules/ui/button';
 import { Skeleton } from '~/modules/ui/skeleton';
 import { useCurrentUser } from '~/modules/user/user-store';
-import { dateShort } from '~/utils/date-short';
+import { dateShort } from '~/utils/format-date';
 
 export function Totp() {
   const { t } = useTranslation();

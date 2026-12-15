@@ -2,23 +2,23 @@
 
 import { CheckboxGroup } from '@base-ui/react/checkbox-group';
 import { Field } from '@base-ui/react/field';
-import type { UseFormProps } from 'react-hook-form';
+import { FormProvider, type UseFormProps } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { Tenant, UpdateTenantData } from 'sdk';
 import { zUpdateTenantBody } from 'sdk/zod.gen';
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import type { z } from 'zod';
-import { useBeforeUnload } from '~/hooks/use-before-unload';
-import { useFormWithDraft } from '~/modules/common/form-draft/use-form-with-draft';
+import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
-import { SelectFormField } from '~/modules/common/form-fields/select';
+import { SelectFormField } from '~/modules/common/form-fields/select-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
-import { useOverlayClose } from '~/modules/common/overlay-close';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { useTenantUpdateMutation } from '~/modules/tenants/query';
 import { Checkbox } from '~/modules/ui/checkbox';
-import { FieldContent, FieldLabel, FieldLayout, FieldTitle, Form, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/field';
+import { FieldContent, FieldLabel, FieldLayout, FieldTitle } from '~/modules/ui/field';
+import { FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
 import { formResolver, formValuesOf } from '~/utils/form-resolver';
 
 const formSchema = zUpdateTenantBody.pick({ status: true, authMethods: true });
@@ -28,6 +28,8 @@ type FormValues = z.infer<typeof formSchema>;
 export const statusOptions = ['active', 'suspended', 'deleted'] as const;
 
 type SignInMethod = NonNullable<NonNullable<UpdateTenantData['body']>['authMethods']>[number];
+
+export const updateTenantFormId = (tenantId: string) => `update-tenant-${tenantId}`;
 
 export function UpdateTenantForm({ tenant }: { tenant: Tenant }) {
   const { t } = useTranslation();
@@ -44,12 +46,7 @@ export function UpdateTenantForm({ tenant }: { tenant: Tenant }) {
 
   const formOptions: UseFormProps<FormValues> = { resolver: formResolver(formSchema), defaultValues: formValuesOf(formSchema, tenant) };
 
-  // This form fills the `update-tenant` sheet's General section; that section carries the unsaved badge.
-  const sheetId = 'update-tenant';
-  const formContainerId = 'update-tenant-general';
-  const form = useFormWithDraft<FormValues>(`${sheetId}-${tenant.id}`, { formOptions, formContainerId });
-
-  useBeforeUnload(form.isDirty);
+  const form = useFormWithDraft<FormValues>(updateTenantFormId(tenant.id), { formOptions });
 
   const onSubmit = (changes: Partial<FormValues>) =>
     mutate(
@@ -64,7 +61,7 @@ export function UpdateTenantForm({ tenant }: { tenant: Tenant }) {
     );
 
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       <form noValidate onSubmit={form.handleChanges(onSubmit)} className="flex flex-col gap-6">
         <SelectFormField
           control={form.control}
@@ -82,7 +79,7 @@ export function UpdateTenantForm({ tenant }: { tenant: Tenant }) {
               <CheckboxGroup value={field.value ?? []} onValueChange={field.onChange} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {signInMethods.map((method) => (
                   <FieldLabel key={method.value} card>
-                    <Field.Item render={<FieldLayout orientation="horizontal" />}>
+                    <Field.Item render={<FieldLayout />}>
                       <Checkbox value={method.value} />
                       <FieldContent>
                         <FieldTitle>{method.label}</FieldTitle>
@@ -102,6 +99,6 @@ export function UpdateTenantForm({ tenant }: { tenant: Tenant }) {
           <CancelButton dirty={form.isDirty} onClick={() => form.reset()} />
         </FormActions>
       </form>
-    </Form>
+    </FormProvider>
   );
 }

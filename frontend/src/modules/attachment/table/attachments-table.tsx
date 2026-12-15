@@ -11,16 +11,16 @@ import { attachmentsSearchDefaults, attachmentsSearchSchema } from '~/modules/at
 import { AttachmentsTableBar } from '~/modules/attachment/table/attachments-bar';
 import { useColumns } from '~/modules/attachment/table/attachments-columns';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
-import type { RowsChangeData } from '~/modules/common/data-grid';
+import type { CellEdit } from '~/modules/common/data-grid/types';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
-import { useSortColumns } from '~/modules/common/data-table/sort-columns';
+import { orderBySort } from '~/modules/common/data-table/order-by-sort';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
-import { useInfiniteRows } from '~/modules/common/data-table/use-infinite-rows';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
-import { SearchScope } from '~/modules/common/match-highlight/match-scope';
+import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { isDefaultListView } from '~/query/lists/create-query-keys';
+import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 
 const [defaultField, defaultOrder = 'asc'] = attachmentsSearchDefaults.orderBy.split(' ');
 const defaultSortKey = zAttachment.keyof().parse(defaultField);
@@ -46,7 +46,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const { q, orderBy } = search;
 
   const columnState = useColumnVisibility(useColumns());
-  const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
+  const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
   // The default view reads the canonical query, which the background fill prefetches.
   const isDefaultView = isDefaultListView({ q, orderBy }, attachmentsSearchDefaults);
@@ -63,13 +63,8 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const rows = isDefaultView ? canonical.data : filtered.rows;
   const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(rows);
 
-  const onRowsChange = (changedRows: Attachment[], { indexes, column }: RowsChangeData<Attachment>) => {
-    if (column.key !== 'name') return;
-
-    for (const index of indexes) {
-      const attachment = changedRows[index];
-      updateAttachment.mutate({ id: attachment.id, ops: { name: attachment.name } });
-    }
+  const onCellEdit = (attachment: Attachment, { columnKey }: CellEdit) => {
+    if (columnKey === 'name') updateAttachment.mutate({ id: attachment.id, ops: { name: attachment.name } });
   };
 
   const emptyContent = <ContentPlaceholder icon={PaperclipIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:attachment_other') }} />;
@@ -85,7 +80,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
         <DataTable<Attachment>
           {...{
             rows,
-            onRowsChange,
+            onCellEdit,
             rowKeyGetter: rowKeyById,
             columns: columnState.columns,
             paging,

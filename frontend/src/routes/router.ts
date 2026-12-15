@@ -4,19 +4,19 @@ import { createMemoryHistory, createRouter } from '@tanstack/react-router';
 import { type BoundaryType, boundaryOf } from '~/lib/boundary';
 import { memoryBoot } from '~/lib/memory-boot';
 import { trackPageViews } from '~/lib/monitoring';
+import { setHasNavigated, setSkipPageEnter } from '~/lib/nav-transition';
 import type { PlacementDescriptor, Slot } from '~/lib/placements';
-import { sheeter } from '~/modules/common/sheeter/use-sheeter';
+import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { PageSpinner } from '~/modules/common/spinner';
+import { uiStore } from '~/modules/common/ui-store';
 import { navigationStore } from '~/modules/navigation/navigation-store';
 import type { NavItemId } from '~/modules/navigation/types';
-import { uiStore } from '~/modules/ui/ui-store';
 import { streamManager } from '~/query/sync/stream-manager';
 import { releaseTabLeadership } from '~/query/sync/tab-coordinator';
 import { RouteErrorComponent, RouteNotFoundComponent } from '~/routes/-route-utils';
 import { setRouter } from '~/routes/-router-instance';
 import { parseSearch, stringifySearch } from '~/routes/-search-serializer';
 import { routeTree } from '~/routes/routeTree.gen';
-import { setHasNavigated, setSkipPageEnter } from '~/utils/nav-transition';
 
 export const router = createRouter({
   scrollRestoration: true,
@@ -41,7 +41,7 @@ trackPageViews(router);
 
 const cleanupOnBoundaryChange = (current?: BoundaryType, pending?: BoundaryType) => {
   if (!current || !pending || current === pending) return;
-  sheeter.getState().remove(undefined, { isCleanup: true });
+  sheeter.getState().removeAll({ isCleanup: true });
   navigationStore.getState().setNavSheetOpen(null);
   if (pending === 'public') {
     // Release leadership so a follower tab is promoted and keeps the SSE alive.

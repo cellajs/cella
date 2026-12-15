@@ -5,11 +5,12 @@ import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import type { TKey } from '~/lib/i18n-locales';
+import { useServerDown } from '~/lib/server-down-store';
 import { useAlertStore } from '~/modules/common/alerter/alert-store';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { collapseMotion } from '~/modules/common/motion-presets';
+import { useUIStore } from '~/modules/common/ui-store';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '~/modules/ui/alert';
-import { useUIStore } from '~/modules/ui/ui-store';
 
 export type AlertContextMode = 'public' | 'app';
 
@@ -30,7 +31,7 @@ export function AlertBanner({ id, icon: Icon, children, className, title, action
   const { t } = useTranslation();
   const alertsSeen = useAlertStore((state) => state.alertsSeen);
   const setAlertSeen = useAlertStore((state) => state.setAlertSeen);
-  const isServerDown = useAlertStore((state) => state.downAlert);
+  const isServerDown = useServerDown();
   const isOnline = useOnlineManager();
   const publicAlertsSeen = useUIStore((state) => state.publicAlertsSeen);
   const setPublicAlertSeen = useUIStore((state) => state.setPublicAlertSeen);

@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { BellOffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useOnlineManager } from '~/hooks/use-online-manager';
+import { getChannelRoute, pageTopHashNav } from '~/lib/channel-route';
 import { getMenuSection } from '~/lib/entity-modules';
 import { CountBadge } from '~/modules/common/count-badge';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
@@ -15,12 +16,7 @@ import { SubmenuConnector } from '~/modules/navigation/menu-sheet/submenu-connec
 import { closeNavSheet } from '~/modules/navigation/nav-sheet';
 import { navigationStore } from '~/modules/navigation/navigation-store';
 import type { UserMenuItem } from '~/modules/navigation/types';
-import { getChannelRoute, pageTopHashNav } from '~/utils/channel-route';
 import { cn } from '~/utils/cn';
-import { tw } from '~/utils/tw';
-
-/** Aligns a `size-8` icon and text with a `MenuSheetItem`; `px-3 gap-4` matches its `mx-3` avatar box and `gap-1`. */
-export const menuColumnsClass = tw('gap-4 px-3');
 
 interface MenuSheetItemProps {
   item: UserMenuItem;

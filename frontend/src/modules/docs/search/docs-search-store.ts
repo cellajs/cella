@@ -3,7 +3,7 @@
 import { appConfig } from 'shared';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { addRecentSearch, withoutRecentSearch } from '~/utils/recent-searches';
+import { addRecentSearch, withoutRecentEntry } from '~/utils/recent-searches';
 
 interface DocsSearchStoreState {
   recentSearches: string[];
@@ -21,7 +21,7 @@ export const useDocsSearchStore = create<DocsSearchStoreState>()(
         if (recentSearches !== get().recentSearches) set({ recentSearches });
       },
       removeRecentSearch: (value) => {
-        const recentSearches = withoutRecentSearch(get().recentSearches, value);
+        const recentSearches = withoutRecentEntry(get().recentSearches, value);
         if (recentSearches !== get().recentSearches) set({ recentSearches });
       },
     }),

@@ -10,8 +10,9 @@ import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { tileTones } from '~/modules/common/expandable-tile';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { MiddleCut } from '~/modules/common/middle-cut';
-import { SearchResultsSkeleton } from '~/modules/common/search-results-skeleton';
-import { SearchSpinner } from '~/modules/common/search-spinner';
+import { typingPause } from '~/modules/common/search/search-field';
+import { SearchResultsSkeleton } from '~/modules/common/search/search-results-skeleton';
+import { SearchSpinner } from '~/modules/common/search/search-spinner';
 import { StatusDot } from '~/modules/common/status-dot';
 import { inviteCheckQueryOptions } from '~/modules/memberships/query';
 import { Badge } from '~/modules/ui/badge';
@@ -22,7 +23,6 @@ import { outcomeView } from '~/modules/user/invite/use-invite-check';
 import type { InvitePerson } from '~/modules/user/invite/use-invite-list';
 import { usersListQueryOptions } from '~/modules/user/query';
 import { cn } from '~/utils/cn';
-import { focusOnMount } from '~/utils/focus-on-mount';
 
 // How long the badge for the last add or remove stays in the field
 const noticeDuration = 5000;
@@ -42,7 +42,7 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
   const { t } = useTranslation();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const debouncedSearchQuery = useDebounce(searchQuery, 300);
+  const debouncedSearchQuery = useDebounce(searchQuery, typingPause);
   // Results wait for the first typed character: an empty field suggests nobody
   const [open, setOpen] = useState(false);
   const hasSearch = !!searchQuery.trim();
@@ -125,7 +125,7 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
       filter={() => true}
     >
       <ComboboxInput
-        ref={autoFocus ? focusOnMount : undefined}
+        autoFocus={autoFocus}
         placeholder={t('c:placeholder.name_or_email')}
         showTrigger={false}
         // Visual only: the option's selected state already tells a screen reader
@@ -186,7 +186,7 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
                   {view && hasState ? (
                     <span className="flex shrink-0 items-center gap-1.5 text-sm">
                       {!isMember && <StatusDot variant={view.tone} pulse={false} />}
-                      <span className={cn('font-medium', tileTones[view.tone].text)}>{view.word}</span>
+                      <span className={cn('font-medium', tileTones[view.tone])}>{view.word}</span>
                     </span>
                   ) : (
                     <MiddleCut text={email} className="max-sm:hidden" />

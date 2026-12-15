@@ -21,7 +21,7 @@ export function ContentKeyTransition({ contentKey, children }: { contentKey?: st
     <AnimatePresence mode="wait" initial={false}>
       <motion.div key={contentKey} ref={scrollToTop} className="flex flex-1 flex-col" {...fadeMotion} exit={fastExit}>
         {/* Children skip their own `exit`: one that mounts during the fade-out would hold the swap forever */}
-        <PresenceContext.Provider value={null}>{children}</PresenceContext.Provider>
+        <PresenceContext value={null}>{children}</PresenceContext>
       </motion.div>
     </AnimatePresence>
   );

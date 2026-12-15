@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { DeleteItems, type DeleteItemsProps } from '~/modules/common/delete-items';
+import { DeleteItems, type DeleteItemsProps } from '~/modules/common/confirm/delete-items';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { useMembershipsDeleteMutation } from '~/modules/memberships/query-mutations';

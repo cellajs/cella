@@ -3,7 +3,7 @@
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { IndicatorBar } from '~/modules/common/spy-nav-item';
 
-// Mirrors the row height `sidebarLeafClass` sets per screen; rem scales with the root font size
+// Mirrors the row height `SidebarLeaf` sets per screen; rem scales with the root font size
 const rowHeightClass = '[--leaf-row:2rem] no-focus-ring:[--leaf-row:2.25rem]';
 const height = '1rem';
 // Centred on a row, below the list's `py-1`
@@ -16,7 +16,7 @@ interface ActiveIndicatorProps {
   layoutId: string;
 }
 
-/** Assumes a `relative` list with `py-1` whose rows are `sidebarLeafClass` and stack with no gap. */
+/** Assumes a `relative` list with `py-1` whose rows are `SidebarLeaf` and stack with no gap. */
 export function ActiveIndicator({ activeIndex, layoutId }: ActiveIndicatorProps) {
   // Below md the bar moves by a CSS transform, without motion's shared layout
   const isMobile = useBreakpointBelow('md', false);

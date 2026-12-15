@@ -2,7 +2,7 @@
 
 import { createFileRoute } from '@tanstack/react-router';
 import { notificationLinkSearchSchema } from 'shared/notification-link';
-import { embeddedLinkBeforeLoad } from '~/modules/common/embed/route-logic';
+import { embeddedLinkBeforeLoad } from '~/modules/shell/route-logic';
 
 /** A finished LTI launch lands here and forwards to the channel's embedded page. */
 export const Route = createFileRoute('/embed/n')({

@@ -2,15 +2,15 @@
 
 import { useSearchParams } from '~/hooks/use-search-params';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
-import { useSortColumns } from '~/modules/common/data-table/sort-columns';
-import { useInfiniteRows } from '~/modules/common/data-table/use-infinite-rows';
+import { orderBySort } from '~/modules/common/data-table/order-by-sort';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
-import { SearchScope } from '~/modules/common/match-highlight/match-scope';
+import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { usersListQueryOptions } from '~/modules/user/query';
 import { usersSearchSchema } from '~/modules/user/search-params-schemas';
 import { UsersTableBar } from '~/modules/user/table/users-bar';
 import { useColumns } from '~/modules/user/table/users-columns';
 import type { BaseUser } from '~/modules/user/types';
+import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 
 export function UsersTable() {
   const { search, setSearch } = useSearchParams({ schema: usersSearchSchema, from: '/_app/system/users' });
@@ -18,7 +18,7 @@ export function UsersTable() {
   const { q, role, accounts, orderBy } = search;
 
   const columnState = useColumns();
-  const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
+  const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
   const queryOptions = usersListQueryOptions(search);
   const list = useInfiniteRows(queryOptions);

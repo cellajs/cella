@@ -27,6 +27,14 @@ defineFrontendModule({
           } as const,
         ]
       : []),
-    { slot: 'account.settings', id: 'delete-account', label: 'c:delete_account', order: 90, locked: true, render: () => <AccountDeleteCard /> },
+    {
+      slot: 'account.settings',
+      id: 'delete-account',
+      label: 'c:delete_account',
+      order: 90,
+      locked: true,
+      destructive: true,
+      render: () => <AccountDeleteCard />,
+    },
   ],
 });

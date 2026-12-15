@@ -5,13 +5,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OpenAttachmentShareResponse, PresignAttachmentShareUrlsResponse } from 'sdk';
 import { formatBytes } from 'shared/utils/format-bytes';
-import { useDownloader } from '~/hooks/use-downloader';
 import { ApiError } from '~/lib/api';
 import type { VisitorViewProps } from '~/lib/entity-modules';
 import { useSharedAttachment, useSharedAttachmentUrls } from '~/modules/attachment/query';
 import { AttachmentRender } from '~/modules/attachment/render/attachment-render';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { PageSpinner, Spinner } from '~/modules/common/spinner';
+import { useDownloader } from '~/modules/common/use-downloader';
 import { ShareOpensNothing } from '~/modules/share/share-opens-nothing';
 import { Button } from '~/modules/ui/button';
 

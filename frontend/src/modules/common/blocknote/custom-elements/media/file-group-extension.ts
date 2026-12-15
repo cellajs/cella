@@ -5,7 +5,6 @@ import type { ComputeDropPositionContext } from '@blocknote/core/extensions';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, Selection } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
-import type { RefContext } from '~/modules/attachment/helpers/resolve-url';
 import {
   createFileGroupFooter,
   type FileGroup,
@@ -15,8 +14,8 @@ import {
   placedFileGroups,
   sameFileGroups,
 } from '~/modules/common/blocknote/custom-elements/media/file-groups';
-import { uploadsStore } from '~/modules/common/blocknote/custom-elements/media/media-uploads-extension';
 import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
+import { uploadsStore } from '~/modules/common/blocknote/uploads/media-uploads-extension';
 
 /** A tile of a group, a lone document's tile, or a lone picture or video in its natural shape. */
 export type MemberLayout = 'tile' | 'lone' | 'naturalShape';
@@ -26,14 +25,10 @@ interface FileGroupState {
   members: ReadonlyMap<string, MemberLayout>;
   /** The members behind a "+N" tile where not every tile shows. */
   hidden: ReadonlySet<string>;
-  /** True in an editable editor, where a hidden tile could still be selected. */
-  showsAllTiles: boolean;
   /** By group id, in a mounted editor only. */
   footers: ReadonlyMap<string, HTMLElement>;
   /** Preview images by block id, for a render that cannot wait for them: the static render passes them in. */
   previews: ReadonlyMap<string, string>;
-  /** Where the document's files live, for a file whose attachment row is not cached. */
-  media: RefContext;
 }
 
 interface PluginState {
@@ -41,7 +36,7 @@ interface PluginState {
   decorations: DecorationSet;
 }
 
-const pluginKey = new PluginKey<PluginState>('fileGroups');
+const pluginKey = new PluginKey<PluginState>('file-group');
 
 const membersOf = (groups: readonly FileGroup[]): ReadonlyMap<string, MemberLayout> =>
   new Map(groups.flatMap(({ blockIds, spans }) => blockIds.map((id) => [id, spans ? (blockIds.length > 1 ? 'tile' : 'lone') : 'naturalShape'])));
@@ -71,10 +66,8 @@ export const fileGroupExtension = createExtension(({ editor }) => {
     groups: [],
     members: new Map(),
     hidden: new Set(),
-    showsAllTiles: false,
     footers: new Map(),
     previews: new Map(),
-    media: {},
   });
   // One footer element per group for the footer UI's portal; the element lasts as long as the group.
   const footers = new Map<string, HTMLElement>();
@@ -147,6 +140,12 @@ export const fileGroupExtension = createExtension(({ editor }) => {
   };
 });
 
+export const fileGroupStore = (editor: AnyBlockNoteEditor) => {
+  const extension = editor.getExtension(fileGroupExtension);
+  if (!extension) throw new Error('The editor has no file group extension');
+  return extension.store;
+};
+
 /** Draws the drop cursor beside a tile where the default line would cross a row; the drop itself is unchanged. */
 export const fileGroupDropPosition = ({ view, defaultPosition }: ComputeDropPositionContext): ComputeDropPositionContext['defaultPosition'] => {
   if (defaultPosition?.orientation !== 'block-horizontal') return defaultPosition;
@@ -182,8 +181,8 @@ export const renderWithFileGroups = <T>(
   previews: ReadonlyMap<string, string>,
   render: () => T,
 ): T => {
-  const store = editor.getExtension(fileGroupExtension)?.store;
-  if (!store || groups.length === 0) return render();
+  if (groups.length === 0) return render();
+  const store = fileGroupStore(editor);
   const previous = store.state;
   store.setState({ ...previous, groups, members: membersOf(groups), hidden: hiddenFileGroupMembers(groups), previews });
   try {

@@ -38,7 +38,7 @@ export interface YDocRecord extends YjsDocRef {
   generation: string;
   /** The offline seed's base: a server document of another generation takes the seeded edits as blocks. */
   seed?: { description: string | null };
-  /** 1 while a `local` row is left: an edit no server answer has proven saved. */
+  /** 1 while a `local` row is left: the document is unsaved, as the code calls it; the stored name stays. */
   unsynced: 0 | 1;
   /** Base plus update rows, for the byte budget. */
   bytes: number;
@@ -61,13 +61,12 @@ export interface YDocUpdateRecord extends YDocKey {
 }
 
 /** Why edits can never be saved; `replaced` means the server reseeded the document. */
-export type UnsaveableReason = 'deleted' | 'denied' | 'replaced' | 'refused';
+export type ParkReason = 'deleted' | 'denied' | 'replaced' | 'refused';
 
-/** Edits that can never be saved, kept until the user copies or discards them. */
-export interface UnsaveableYDocRecord extends YjsDocRef {
+/** Parked edits: they can never be saved, and stay until the user copies or discards them. */
+export interface ParkedYDocRecord extends YjsDocRef {
   id?: number;
-  generation: string;
-  reason: UnsaveableReason;
+  reason: ParkReason;
   state: Uint8Array;
   at: number;
 }
@@ -105,8 +104,8 @@ export class LocalUserDatabase extends Dexie {
   yDocStates!: Dexie.Table<YDocStateRecord, [ProductEntityType, string]>;
   /** Append-only update log per stored document, one `add` per row so tabs never overwrite each other's rows. */
   yDocUpdates!: EntityTable<YDocUpdateRecord, 'id'>;
-  /** Edits that can never be saved, kept until the user copies or discards them; never evicted. */
-  unsaveableYDocs!: Dexie.Table<UnsaveableYDocRecord, number>;
+  /** Parked edits, never evicted; the stored table name stays. */
+  unsaveableYDocs!: Dexie.Table<ParkedYDocRecord, number>;
 
   constructor(userId: string) {
     super(dbName(userId));

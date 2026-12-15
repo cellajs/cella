@@ -3,12 +3,12 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { memo, useId } from 'react';
 import type { GenComponentSchema } from 'sdk/docs-types';
-import { usePrerenderTrigger } from '~/hooks/use-prerender';
 import { useCurrentSection } from '~/hooks/use-scroll-spy';
 import { schemaAnchor, schemaLinkOptions } from '~/modules/docs/helpers/reference-links';
 import { schemasByTagQueryOptions, schemaTagsQueryOptions } from '~/modules/docs/query';
 import { CollapsibleTagItem } from '~/modules/docs/sidebar/collapsible-tag-item';
 import { SidebarHashItem } from '~/modules/docs/sidebar/sidebar-hash-item';
+import { usePrerenderTrigger } from '~/modules/docs/use-prerender';
 import { SidebarMenu } from '~/modules/ui/sidebar';
 
 function SchemaItemBase({ schema, isActive }: { schema: GenComponentSchema; isActive: boolean }) {

@@ -5,7 +5,7 @@ import { BirdIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { GenExtensionDefinition, GenOperationSummary } from 'sdk/docs-types';
 import { CellLabel } from '~/modules/common/data-table/columns';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { extensionLabel, extensionValue } from '~/modules/docs/helpers/extension-value';
@@ -31,7 +31,7 @@ const prominentExtensions = new Set(['x-guard', 'x-rate-limiter']);
 export const useColumns = (extensions: GenExtensionDefinition[] = [], tagKinds: string[] = []) => {
   const { t, i18n } = useTranslation();
 
-  const extensionColumns: ColumnOrColumnGroup<GenOperationSummary>[] = extensions.map((ext) => ({
+  const extensionColumns: TableColumn<GenOperationSummary>[] = extensions.map((ext) => ({
     key: ext.id,
     name: extensionLabel(ext),
     minBreakpoint: 'md',
@@ -55,7 +55,7 @@ export const useColumns = (extensions: GenExtensionDefinition[] = [], tagKinds: 
   }));
 
   // The tool's name is the operation id: the cell shows only whether the operation is a tool and needs approval
-  const mcpColumn: ColumnOrColumnGroup<GenOperationSummary> = {
+  const mcpColumn: TableColumn<GenOperationSummary> = {
     key: 'mcp',
     name: 'MCP',
     minBreakpoint: 'md',
@@ -75,7 +75,7 @@ export const useColumns = (extensions: GenExtensionDefinition[] = [], tagKinds: 
     },
   };
 
-  const tagKindColumns: ColumnOrColumnGroup<GenOperationSummary>[] = tagKinds.map((kind) => ({
+  const tagKindColumns: TableColumn<GenOperationSummary>[] = tagKinds.map((kind) => ({
     key: `tag-${kind}`,
     name: upperFirst(kind),
     hidden: hiddenTagKinds.has(kind),
@@ -92,7 +92,7 @@ export const useColumns = (extensions: GenExtensionDefinition[] = [], tagKinds: 
     },
   }));
 
-  const columns: ColumnOrColumnGroup<GenOperationSummary>[] = [
+  const columns: TableColumn<GenOperationSummary>[] = [
     {
       key: 'method',
       name: t('c:method'),

@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import i18n from 'i18next';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 
 const faces = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -43,7 +44,7 @@ interface RollingNumberProps {
  */
 export function RollingNumber({ value, roll }: RollingNumberProps) {
   const reduceMotion = useReducedMotion();
-  const formatted = value.toLocaleString();
+  const formatted = value.toLocaleString(i18n.language);
   const chars = [...formatted];
 
   return (

@@ -1,10 +1,8 @@
 // review:unreviewed
 
 import { cva, type VariantProps } from 'class-variance-authority';
-import { XIcon } from 'lucide-react';
 import { type ComponentProps, createContext, use } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Button } from '~/modules/ui/button';
+import { CloseButton } from '~/modules/ui/close-button';
 import { cn } from '~/utils/cn';
 
 const alertVariants = cva(
@@ -27,17 +25,6 @@ const alertVariants = cva(
 
 const AlertCloseContext = createContext<(() => void) | undefined>(undefined);
 
-function AlertClose({ onClose, className }: { onClose: () => void; className?: string }) {
-  const { t } = useTranslation();
-
-  return (
-    <Button variant="ghost" size="icon-micro" onClick={onClose} className={className}>
-      <XIcon className="size-4" />
-      <span className="sr-only">{t('c:close')}</span>
-    </Button>
-  );
-}
-
 /** From `sm` up, `AlertAction` holds the close button; otherwise the button sits top right. */
 export function Alert({
   className,
@@ -47,17 +34,23 @@ export function Alert({
   ...props
 }: ComponentProps<'div'> & VariantProps<typeof alertVariants> & { onClose?: () => void }) {
   return (
-    <AlertCloseContext.Provider value={onClose}>
+    <AlertCloseContext value={onClose}>
       <div
         data-slot="alert"
         role="alert"
         className={cn(alertVariants({ variant }), onClose && 'pr-12 sm:has-[>[data-slot=alert-action]]:pr-4', className)}
         {...props}
       >
-        {onClose && <AlertClose onClose={onClose} className="absolute top-2.5 right-2.5 sm:group-has-[>[data-slot=alert-action]]/alert:hidden" />}
+        {onClose && (
+          <CloseButton
+            size="icon-micro"
+            onClick={onClose}
+            className="absolute top-2.5 right-2.5 sm:group-has-[>[data-slot=alert-action]]/alert:hidden"
+          />
+        )}
         {children}
       </div>
-    </AlertCloseContext.Provider>
+    </AlertCloseContext>
   );
 }
 
@@ -89,7 +82,7 @@ export function AlertAction({ className, children, ...props }: ComponentProps<'d
       {...props}
     >
       {children}
-      {onClose && <AlertClose onClose={onClose} className="aspect-square h-full w-auto max-sm:hidden" />}
+      {onClose && <CloseButton size="icon-micro" onClick={onClose} className="aspect-square h-full w-auto max-sm:hidden" />}
     </div>
   );
 }

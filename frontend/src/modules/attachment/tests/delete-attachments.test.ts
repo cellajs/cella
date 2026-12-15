@@ -18,7 +18,7 @@ const { shown, mutation } = vi.hoisted(() => ({
 
 vi.mock('~/modules/attachment/query', () => ({ useAttachmentDeleteMutation: () => mutation }));
 // The mock renders no buttons: the test presses delete through the form's `onDelete`.
-vi.mock('~/modules/common/delete-form', () => ({
+vi.mock('~/modules/common/confirm/delete-form', () => ({
   DeleteForm: (props: DeleteFormProps) => {
     shown.form = props;
     return null;
@@ -26,7 +26,7 @@ vi.mock('~/modules/common/delete-form', () => ({
 }));
 
 const { DeleteAttachments } = await import('~/modules/attachment/delete-attachments');
-const { OverlayCloseContext } = await import('~/modules/common/overlay-close');
+const { OverlayCloseContext } = await import('~/modules/common/overlay/overlay-close');
 
 const attachments = [{ id: 'att-1', tenantId: 'ten-1', organizationId: 'org-1' }] as Attachment[];
 
@@ -35,7 +35,11 @@ describe('DeleteAttachments', () => {
     const onDeleted = vi.fn();
     const close = vi.fn();
     renderToStaticMarkup(
-      createElement(OverlayCloseContext.Provider, { value: { close, back: vi.fn() } }, createElement(DeleteAttachments, { attachments, onDeleted })),
+      createElement(
+        OverlayCloseContext,
+        { value: { close, back: vi.fn(), surface: 'popup' } },
+        createElement(DeleteAttachments, { attachments, onDeleted }),
+      ),
     );
 
     expect(shown.form?.allowOffline).toBe(true);

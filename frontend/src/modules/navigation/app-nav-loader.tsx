@@ -2,7 +2,7 @@
 
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
-import { HomeIcon } from 'lucide-react';
+import { HomeIcon, LoaderCircleIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useDebounce } from '~/hooks/use-debounce';
@@ -10,7 +10,6 @@ import { useDelayedFlag } from '~/hooks/use-delayed-flag';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { LogoMark } from '~/modules/common/logo-art.gen';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
-import { Spinner } from '~/modules/ui/spinner';
 import { cn } from '~/utils/cn';
 
 // Requests have no client timeout: a hung request, often after a phone wakes, would keep the spinner going.
@@ -147,7 +146,7 @@ export function AppNavLoader({ className, icon: Icon }: { className?: string; ic
             transition={popTransition}
             className="absolute"
           >
-            {isLoading ? <Spinner className={cn('size-5', className)} /> : <Icon className={cn('size-5', className)} />}
+            {isLoading ? <LoaderCircleIcon className={cn('size-5 animate-spin', className)} /> : <Icon className={cn('size-5', className)} />}
           </motion.div>
         )}
       </AnimatePresence>

@@ -1,40 +1,20 @@
 // review:unreviewed
 
-import { Trans, useTranslation } from 'react-i18next';
-import { InlineLinkButton } from '~/modules/common/inline-link-button';
-import { isImageTemplate } from '~/modules/common/uploader/helpers/uppy-helpers';
+import { Spinner } from '~/modules/common/spinner';
+import { isImageTemplate } from '~/modules/common/uploader/helpers/image-editor-options';
 import { UploadPanel } from '~/modules/common/uploader/upload-panel';
-import { uploader } from '~/modules/common/uploader/use-uploader';
-import { useUppyUpload } from '~/modules/common/uploader/use-uppy-upload';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/modules/ui/dialog';
+import { type UppyEvents, type UppyRequest, useUppyUpload } from '~/modules/common/uploader/use-uppy-upload';
 
-export function Uploader() {
-  const { t } = useTranslation();
+/** The body of both upload dialogs: a spinner until Uppy is ready, then the panel. */
+export function Uploader({ request, events }: { request: UppyRequest; events: UppyEvents }) {
+  const uppy = useUppyUpload(request, events);
 
-  const { upload, uploadData } = useUppyUpload();
-
-  if (!upload || !uploadData) return null;
-
-  return (
-    <Dialog
-      defaultOpen
-      onOpenChange={(open) => {
-        if (!open) uploader.getState().remove();
-      }}
-    >
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle className={uploadData.title ? 'h-6 min-w-0 truncate leading-6' : 'sr-only'}>{uploadData.title || t('c:upload')}</DialogTitle>
-        </DialogHeader>
-        {uploadData.onDeleteImage ? (
-          <DialogDescription>
-            <Trans t={t} i18nKey="c:replace_image.text" components={{ delete_anchor: <InlineLinkButton onClick={uploadData.onDeleteImage} /> }} />
-          </DialogDescription>
-        ) : (
-          uploadData.description && <DialogDescription>{uploadData.description}</DialogDescription>
-        )}
-        <UploadPanel uppy={upload.uppy} plugins={upload.plugins} cropOnPick={isImageTemplate(uploadData.templateId)} />
-      </DialogContent>
-    </Dialog>
-  );
+  if (!uppy) {
+    return (
+      <div className="flex h-100 items-center justify-center">
+        <Spinner noDelay />
+      </div>
+    );
+  }
+  return <UploadPanel uppy={uppy} plugins={request.plugins} cropOnPick={isImageTemplate(request.templateId)} />;
 }

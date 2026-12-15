@@ -1,15 +1,7 @@
 // review:unreviewed
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarGroup,
-  AvatarGroupList,
-  type AvatarGroupProps,
-  AvatarImage,
-  AvatarOverflowIndicator,
-} from '~/modules/ui/avatar';
+import { Avatar, AvatarFallback, AvatarGroup, type AvatarGroupProps, AvatarImage } from '~/modules/ui/avatar';
 
 interface GroupStoryArgs extends AvatarGroupProps {
   peopleCount: number;
@@ -50,16 +42,13 @@ type Story = StoryObj<GroupStoryArgs>;
 function GroupRender({ limit, className, peopleCount }: GroupStoryArgs) {
   const people = makePeople(peopleCount ?? 5);
   return (
-    <AvatarGroup limit={limit} className={className}>
-      <AvatarGroupList>
-        {people.map((p, i) => (
-          <Avatar key={i}>
-            <AvatarImage src={p.src} alt={p.initials} />
-            <AvatarFallback>{p.initials}</AvatarFallback>
-          </Avatar>
-        ))}
-      </AvatarGroupList>
-      <AvatarOverflowIndicator className="size-8" />
+    <AvatarGroup limit={limit} className={className} overflowClassName="size-8">
+      {people.map((p, i) => (
+        <Avatar key={i}>
+          <AvatarImage src={p.src} alt={p.initials} />
+          <AvatarFallback>{p.initials}</AvatarFallback>
+        </Avatar>
+      ))}
     </AvatarGroup>
   );
 }

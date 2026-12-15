@@ -8,17 +8,19 @@ import { useTranslation } from 'react-i18next';
 import type { UserBase } from 'sdk';
 import { appConfig, type ChannelEntityType, isChannel } from 'shared';
 import { useDebounce } from '~/hooks/use-debounce';
-import { useFocusByRef } from '~/hooks/use-focus-by-ref';
-import { ComboboxSearchInput } from '~/modules/common/combobox-search-input';
+import { getChannelRoute, pageTopHashNav } from '~/lib/channel-route';
+import { isTouchInteraction } from '~/lib/input-modality';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
-import { dialoger } from '~/modules/common/dialoger/use-dialoger';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
-import { SearchScope } from '~/modules/common/match-highlight/match-scope';
-import { SearchRecentRemoveButton } from '~/modules/common/search-clear-button';
-import { SearchDialogBar } from '~/modules/common/search-dialog-bar';
-import { type HistoryEntry, isHistoryEntry, SearchHistoryGroup } from '~/modules/common/search-history-group';
-import { SearchResultsSkeleton } from '~/modules/common/search-results-skeleton';
+import { SearchScope } from '~/modules/common/match-highlight/match-terms';
+import { ComboboxSearchInput } from '~/modules/common/search/combobox-search-input';
+import { SearchRecentRemoveButton } from '~/modules/common/search/search-buttons';
+import { SearchDialogBar } from '~/modules/common/search/search-dialog-bar';
+import { typingPause } from '~/modules/common/search/search-field';
+import { type HistoryEntry, isHistoryEntry, SearchHistoryGroup } from '~/modules/common/search/search-history-group';
+import { SearchResultsSkeleton } from '~/modules/common/search/search-results-skeleton';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { findMembership, getCachedMemberships } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
@@ -30,9 +32,7 @@ import { usersListQueryOptions } from '~/modules/user/query';
 import { hasUserProfiles } from '~/modules/user/use-open-user-sheet';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { useChannelListQueries } from '~/query/lists/use-channel-list-queries';
-import { getChannelRoute, pageTopHashNav } from '~/utils/channel-route';
 import { cn } from '~/utils/cn';
-import { isTouchInteraction } from '~/utils/input-modality';
 import { resolveSearchInput } from '~/utils/recent-searches';
 
 const allSearchableEntityTypes = ['user', ...appConfig.channelEntityTypes] as const;
@@ -115,7 +115,7 @@ export function AppSearch() {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   const [searchValue, setSearchValue] = useState('');
-  const debouncedSearchValue = useDebounce(searchValue, 300, { immediateValue: '' });
+  const debouncedSearchValue = useDebounce(searchValue, typingPause, { immediateValue: '' });
 
   const collapsedTypes = useNavigationStore((state) => state.searchCollapsedTypes);
   const toggleCollapsed = useNavigationStore((state) => state.toggleSearchCollapsed);
@@ -127,8 +127,6 @@ export function AppSearch() {
   const recentSelections = useNavigationStore((state) => state.recentSelections);
   const saveRecentSelection = useNavigationStore((state) => state.saveRecentSelection);
   const removeRecentSelection = useNavigationStore((state) => state.removeRecentSelection);
-
-  const { focusRef } = useFocusByRef();
 
   const hasQuery = debouncedSearchValue.length > 0;
 
@@ -194,7 +192,7 @@ export function AppSearch() {
       <div className="flex min-h-0 flex-col [--search-icon-size:2rem] max-sm:flex-1 sm:rounded-lg sm:shadow-2xl">
         <SearchDialogBar hasSearch={!!searchValue} onClear={() => setSearchValue('')}>
           <ComboboxSearchInput
-            ref={focusRef}
+            data-autofocus
             value={searchValue}
             isSearching={isFetching}
             enterKeyHint="search"

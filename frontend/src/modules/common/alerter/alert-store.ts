@@ -10,34 +10,23 @@ import { idbKvStorage } from '~/query/idb-kv-storage';
 interface AlertStoreState {
   /** Ids of the banners and explainers the user dismissed. */
   alertsSeen: string[];
-  /** Whether the last answer said the server is down; the offline mark follows the connection in `useOfflineMark`. */
-  downAlert: boolean;
 
   setAlertSeen: (alertId: string) => void;
-  setDownAlert: (downAlert: boolean) => void;
   reset: () => void;
 }
 
-const initStore: Pick<AlertStoreState, 'alertsSeen' | 'downAlert'> = { downAlert: false, alertsSeen: [] };
+const initStore: Pick<AlertStoreState, 'alertsSeen'> = { alertsSeen: [] };
 
 export const useAlertStore = create<AlertStoreState>()(
   devtools(
     immer(
       persist(
-        (set, get) => ({
+        (set) => ({
           ...initStore,
           setAlertSeen: (alertId) =>
             set((state) => {
               state.alertsSeen.push(alertId);
             }),
-          setDownAlert: (downAlert) => {
-            // Every API answer calls this, and each `set` writes the persisted store.
-            if (downAlert === get().downAlert) return;
-
-            set((state) => {
-              state.downAlert = downAlert;
-            });
-          },
           reset: () => set((state) => ({ ...state, ...initStore }), true),
         }),
         {

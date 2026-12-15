@@ -4,13 +4,13 @@
 import { BlockNoteEditor } from '@blocknote/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
-import { checkedExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';
+import { checklistExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';
 
 const mounted: { unmount: () => void }[] = [];
 
 /** Mounts an editor holding one paragraph: input rules and keymaps need a view. */
 const mountWithParagraph = (content: string) => {
-  const editor = BlockNoteEditor.create({ schema: customSchema, extensions: [checkedExtension()] });
+  const editor = BlockNoteEditor.create({ schema: customSchema, extensions: [checklistExtension()] });
   mounted.push(editor);
   editor.mount(document.createElement('div'));
   editor.replaceBlocks(editor.document, [{ type: 'paragraph', content }]);
@@ -37,7 +37,6 @@ describe('checklist input rules', () => {
     const block = typeSpaceAfter('[ ]');
     expect(block.type).toBe('checklistItem');
     expect(block.props).toMatchObject({ checked: false });
-    expect((block.props as { checkboxId?: string }).checkboxId).toBeTruthy();
   });
 
   it.each(['[x]', '[X]'])('turns "%s " into a checked checklist item', (before) => {

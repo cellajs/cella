@@ -8,11 +8,11 @@ import { meAuthQueryOptions, useCreatePasskeyMutation, useDeletePasskeyMutation 
 import type { Passkey } from '~/modules/auth/account/types';
 import { ExpandableList } from '~/modules/common/expandable-list';
 import { ExpandableTileDetail } from '~/modules/common/expandable-tile';
-import { HelpText } from '~/modules/common/help-text';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { Button } from '~/modules/ui/button';
+import { HelpText } from '~/modules/ui/help-toggle';
 import { useCurrentUser } from '~/modules/user/user-store';
-import { dateShort } from '~/utils/date-short';
+import { dateShort } from '~/utils/format-date';
 
 interface PasskeyTileProps {
   passkey: Passkey;

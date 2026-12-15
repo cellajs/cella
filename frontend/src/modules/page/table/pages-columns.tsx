@@ -2,10 +2,10 @@
 
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { EditCellInput, enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers';
+import { enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers/render-enum-select';
+import { EditCellInput } from '~/modules/common/data-grid/edit-cell-input';
 import { CellLabel, dateColumn } from '~/modules/common/data-table/columns';
-import { ExpandToggleColumn } from '~/modules/common/data-table/tree/expand-toggle-column';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { docRenderModes } from '~/modules/page/content';
@@ -45,12 +45,12 @@ function PageSizeCell({ slug }: { slug: string }) {
 }
 
 /** `reorder` is the grip column; null where pages are read-only. */
-export const useColumns = (reorder: ColumnOrColumnGroup<PageTreeRow> | null) => {
+export const useColumns = (reorder: TableColumn<PageTreeRow> | null, expandToggle: TableColumn<PageTreeRow>) => {
   const { t } = useTranslation();
 
-  const columns: ColumnOrColumnGroup<PageTreeRow>[] = [
+  const columns: TableColumn<PageTreeRow>[] = [
     ...(reorder ? [reorder] : []),
-    ExpandToggleColumn,
+    expandToggle,
     {
       key: 'name',
       name: t('c:title'),

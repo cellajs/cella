@@ -1,109 +1,114 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, 28e34c95)
 
-import { useEffect, useRef, useState } from 'react';
+import { useSyncExternalStore } from 'react';
+import { isProgrammaticScroll } from '~/hooks/scroll-spy';
+import { scrollTopOf } from '~/utils/scroll-parent';
 
 const hideThreshold = 10; // Downward travel that hides
 const showThreshold = 64; // Upward travel that shows again, high enough to ignore a finger settling
-const topZone = 8; // Always shows this close to the top; the floating action's label expands at the same offset
+/** Px from the top within which the buttons always show; the floating action's label expands at the same offset. */
+export const topZone = 8;
 const maxGestureDelta = 150; // Larger single-frame jumps are hash jumps/restorations, not finger scrolls
 const minVisibleMs = 800; // Grace period after showing before a down-scroll may hide again
 const resetCooldownMs = 500; // Swallows layout-driven scroll jank after a reset, e.g. a drawer closing
 const initialCooldownMs = 500; // Keeps a restored scroll position from hiding the buttons on mount
 
-const scrollHeight = () => document.documentElement.scrollHeight;
+const heightOf = (scroller: HTMLElement | Window) =>
+  scroller instanceof HTMLElement ? scroller.scrollHeight : document.documentElement.scrollHeight;
 
-/** Visible on window scroll up, hidden on scroll down. */
-export const useScrollVisibility = (enabled = true) => {
-  const [isVisible, setIsVisible] = useState(true);
-  // Read by the scroll handler, where the state would lag a render
-  const isVisibleRef = useRef(true);
-  const lastScrollYRef = useRef(0);
-  const lastScrollHeightRef = useRef(0);
-  const shownAtRef = useRef(0);
-  // Signed travel since the scroll last turned: negative is up
-  const travelRef = useRef(0);
-  const tickingRef = useRef(false);
-  const cooldownUntilRef = useRef(Date.now() + initialCooldownMs);
-
-  const reset = () => {
-    isVisibleRef.current = true;
-    setIsVisible(true);
-    shownAtRef.current = Date.now();
-    lastScrollYRef.current = window.scrollY;
-    lastScrollHeightRef.current = scrollHeight();
-    travelRef.current = 0;
-    cooldownUntilRef.current = Date.now() + resetCooldownMs;
+/**
+ * Calls `onFrame` once a frame while `scroller` scrolls, with the signed travel since the scroll last turned: negative is up.
+ * A programmatic scroll or a jump over `maxGestureDelta` starts the travel over. `byGesture` is false for a frame the layout
+ * scrolled, which keeps the travel. Returns the stop.
+ */
+export function watchScrollTravel(scroller: HTMLElement | Window, onFrame: (travel: number, byGesture: boolean, resetTravel: () => void) => void) {
+  let lastTop = scrollTopOf(scroller);
+  let lastHeight = heightOf(scroller);
+  let travel = 0;
+  let frame = 0;
+  const resetTravel = () => {
+    travel = 0;
   };
 
-  useEffect(() => {
-    if (!enabled) {
-      isVisibleRef.current = true;
-      setIsVisible(true);
-      return;
-    }
+  const update = () => {
+    frame = 0;
+    const top = scrollTopOf(scroller);
+    const height = heightOf(scroller);
+    const delta = top - lastTop;
+    // A height change scrolls by anchoring, not by gesture. Travel stays: a virtual list measures rows mid-scroll.
+    const byGesture = height === lastHeight;
+    lastTop = top;
+    lastHeight = height;
+    if (isProgrammaticScroll() || (byGesture && Math.abs(delta) > maxGestureDelta)) travel = 0;
+    else if (byGesture && delta) travel = Math.sign(delta) === Math.sign(travel) ? travel + delta : delta;
+    onFrame(travel, byGesture, resetTravel);
+  };
 
-    // Start the baselines at the actual position to handle restored scroll on page reload
-    lastScrollYRef.current = window.scrollY;
-    lastScrollHeightRef.current = scrollHeight();
+  const onScroll = () => {
+    if (!frame) frame = requestAnimationFrame(update);
+  };
+  scroller.addEventListener('scroll', onScroll, { passive: true });
+  return () => {
+    cancelAnimationFrame(frame);
+    scroller.removeEventListener('scroll', onScroll);
+  };
+}
 
-    const updateVisibility = () => {
-      const currentY = window.scrollY;
-      tickingRef.current = false;
-      const isAtTop = currentY <= topZone;
+let visible = true;
+let shownAt = 0;
+let cooldownUntil = 0;
+let stopTracking = () => {};
+const listeners = new Set<() => void>();
 
-      // Before the early returns: a jump to the top also shows the buttons
-      if (isAtTop && !isVisibleRef.current) {
-        shownAtRef.current = Date.now();
-        isVisibleRef.current = true;
-        setIsVisible(true);
-      }
+const setVisible = (next: boolean) => {
+  if (next === visible) return;
+  visible = next;
+  for (const listener of listeners) listener();
+};
 
-      // A height change scrolls by anchoring, not by gesture. Travel stays: a virtual list measures rows mid-scroll.
-      const currentHeight = scrollHeight();
-      if (currentHeight !== lastScrollHeightRef.current) {
-        lastScrollHeightRef.current = currentHeight;
-        lastScrollYRef.current = currentY;
-        return;
-      }
+const show = () => {
+  shownAt = Date.now();
+  setVisible(true);
+};
 
-      if (Date.now() < cooldownUntilRef.current) {
-        lastScrollYRef.current = currentY;
-        travelRef.current = 0;
-        return;
-      }
+const onTravel = (travel: number, byGesture: boolean, resetTravel: () => void) => {
+  const isAtTop = window.scrollY <= topZone;
+  // Before the returns: a jump to the top also shows the buttons
+  if (isAtTop && !visible) show();
+  if (!byGesture) return;
+  if (Date.now() < cooldownUntil) return resetTravel();
 
-      const delta = currentY - lastScrollYRef.current;
-      if (delta === 0) return;
-      lastScrollYRef.current = currentY;
+  // Never hides at the top, where iOS springing back from an overscroll travels down
+  if (travel < -showThreshold) show();
+  else if (travel > hideThreshold && !isAtTop && Date.now() - shownAt > minVisibleMs) setVisible(false);
+};
 
-      if (Math.abs(delta) > maxGestureDelta) {
-        travelRef.current = 0;
-        return;
-      }
+/** The first subscriber starts the one window scroll listener, the last stops it. */
+const subscribe = (listener: () => void) => {
+  if (!listeners.size) {
+    visible = true;
+    cooldownUntil = Date.now() + initialCooldownMs;
+    stopTracking = watchScrollTravel(window, onTravel);
+  }
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) stopTracking();
+  };
+};
 
-      travelRef.current = Math.sign(delta) === Math.sign(travelRef.current) ? travelRef.current + delta : delta;
+const subscribeToNothing = () => () => {};
 
-      // Never hides at the top, where iOS springing back from an overscroll travels down
-      if (travelRef.current < -showThreshold) {
-        shownAtRef.current = Date.now();
-        isVisibleRef.current = true;
-        setIsVisible(true);
-      } else if (travelRef.current > hideThreshold && !isAtTop && Date.now() - shownAtRef.current > minVisibleMs) {
-        isVisibleRef.current = false;
-        setIsVisible(false);
-      }
-    };
+const getVisible = () => visible;
 
-    const handleScroll = () => {
-      if (!tickingRef.current) {
-        requestAnimationFrame(updateVisibility);
-        tickingRef.current = true;
-      }
-    };
+/** Shows the buttons of every caller and ignores scrolling for `resetCooldownMs`. */
+export const resetScrollVisibility = () => {
+  cooldownUntil = Date.now() + resetCooldownMs;
+  show();
+};
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [enabled]);
-
-  return { isVisible, reset };
+/** Visible on window scroll up, hidden on scroll down; every caller shares one state. */
+export const useScrollVisibility = (enabled = true) => {
+  const isVisible = useSyncExternalStore(enabled ? subscribe : subscribeToNothing, getVisible);
+  return !enabled || isVisible;
 };

@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import { GripVerticalIcon } from 'lucide-react';
-import { useContext } from 'react';
+import { use } from 'react';
 import { RowDragHandleContext } from '~/modules/common/data-grid/row-drag';
 import { SrOnlyHeader } from '~/modules/common/data-table/columns';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import type { TableColumn } from '~/modules/common/data-table/types';
 import { ReorderHandle, type ReorderPosition } from '~/modules/common/reorder-handle/reorder-handle';
 import { cn } from '~/utils/cn';
 
@@ -34,7 +34,7 @@ export const reorderColumn = <TRow,>({
   onShift,
   hasGrip,
   cellClass,
-}: ReorderColumnOptions<TRow>): ColumnOrColumnGroup<TRow> => ({
+}: ReorderColumnOptions<TRow>): TableColumn<TRow> => ({
   key: 'reorder',
   name: '',
   width: 36,
@@ -69,7 +69,7 @@ interface ReorderCellProps extends ReorderPosition {
 }
 
 function ReorderCell(props: ReorderCellProps) {
-  const registerHandle = useContext(RowDragHandleContext);
+  const registerHandle = use(RowDragHandleContext);
   return (
     <ReorderHandle
       {...props}

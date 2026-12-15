@@ -7,16 +7,16 @@ import { appConfig, isSeenTracked, seenWindowMs } from 'shared';
 import { formatBytes } from 'shared/utils/format-bytes';
 import { DeleteAttachments } from '~/modules/attachment/delete-attachments';
 import { openShareAttachmentDialog } from '~/modules/attachment/share-attachment';
-import { DescriptionCell, DownloadCell, openDescriptionSheetFromCell, ThumbnailCell } from '~/modules/attachment/table/attachment-cells';
-import { EditCellInput, externalEditorOptions, RenderExternalEditor } from '~/modules/common/data-grid/cell-renderers';
-import { CheckboxColumn } from '~/modules/common/data-table/checkbox-column';
+import { DescriptionCell, DownloadCell, openDescriptionSheet, ThumbnailCell } from '~/modules/attachment/table/attachment-cells';
+import { DeleteQuestion } from '~/modules/common/confirm/popconfirm';
+import { checkboxColumn } from '~/modules/common/data-grid/checkbox-column';
+import { EditCellInput } from '~/modules/common/data-grid/edit-cell-input';
 import { dateColumn, ellipsisColumn } from '~/modules/common/data-table/columns';
 import type { EllipsisOption } from '~/modules/common/data-table/table-ellipsis';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
-import { dropdowner } from '~/modules/common/dropdowner/use-dropdowner';
+import type { TableColumn } from '~/modules/common/data-table/types';
+import { dropdowner } from '~/modules/common/dropdowner/dropdowner-store';
 import { HighlightText, MatchReason } from '~/modules/common/match-highlight/highlight-text';
 import { MiddleCut } from '~/modules/common/middle-cut';
-import { DeleteQuestion } from '~/modules/common/popconfirm';
 import { useCan } from '~/modules/entities/use-can';
 import { SeenMark } from '~/modules/seen/seen-mark';
 import { ShareMark } from '~/modules/share/share-mark';
@@ -36,13 +36,13 @@ const isOutsideSeenWindow = (createdAt: string | null | undefined) => {
   return Date.now() - createdTime > seenWindowMs;
 };
 
-export const useColumns = (): ColumnOrColumnGroup<Attachment>[] => {
+export const useColumns = (): TableColumn<Attachment>[] => {
   const { t } = useTranslation();
 
   const can = useCan();
   const canUpdate = (row: Attachment) => can('update', 'attachment', row);
 
-  const viewsColumn: ColumnOrColumnGroup<Attachment> = {
+  const viewsColumn: TableColumn<Attachment> = {
     key: 'viewCount',
     name: t('c:views'),
     minBreakpoint: 'md',
@@ -65,7 +65,7 @@ export const useColumns = (): ColumnOrColumnGroup<Attachment>[] => {
     },
   };
 
-  const sharedColumn: ColumnOrColumnGroup<Attachment> = {
+  const sharedColumn: TableColumn<Attachment> = {
     key: 'shared',
     name: t('c:shared'),
     minBreakpoint: 'md',
@@ -74,7 +74,7 @@ export const useColumns = (): ColumnOrColumnGroup<Attachment>[] => {
   };
 
   return [
-    CheckboxColumn,
+    checkboxColumn(),
     {
       key: 'thumbnail',
       name: '',
@@ -112,9 +112,7 @@ export const useColumns = (): ColumnOrColumnGroup<Attachment>[] => {
       placeholderValue: '-',
       renderCell: ({ row, isCellEditable }) => <DescriptionCell row={row} editable={isCellEditable} />,
       editable: canUpdate,
-      // The editor is the description sheet: entering edit mode opens the sheet and leaves edit mode again.
-      editorOptions: externalEditorOptions,
-      renderEditCell: ({ row, onClose }) => <RenderExternalEditor onClose={onClose} open={(cell) => openDescriptionSheetFromCell(row.id, cell)} />,
+      onActivate: (row, cellRef) => openDescriptionSheet(row.id, cellRef),
     },
     {
       key: 'download',

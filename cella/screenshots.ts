@@ -34,7 +34,7 @@ export const hideDevUi = (page: Page) =>
 /** Waits for the activity and MFA columns: a member row's last cell holds "-" until they arrive. */
 export const membersFilled = (page: Page) =>
   page.waitForFunction(() =>
-    /\d/.test([...(document.querySelector('.rdg-row')?.querySelectorAll('[role="gridcell"]') ?? [])].at(-1)?.textContent ?? ''),
+    /\d/.test([...(document.querySelector('.dg-row')?.querySelectorAll('[role="gridcell"]') ?? [])].at(-1)?.textContent ?? ''),
   );
 
 /**
@@ -137,7 +137,7 @@ export default defineScreenshotsBase({
       // Hides Module: it reads "auth" down the first screen and runs past the right edge at 1280px.
       // The pencil beside "Documentation" is the pages shortcut only a system admin gets.
       open: async (page) => {
-        await page.locator('.rdg-row').first().waitFor();
+        await page.locator('.dg-row').first().waitFor();
         // Its name ends in "Some columns hidden": the table hides a few by default
         await page.getByRole('button', { name: /^View\b.*columns hidden$/ }).click();
         await page.getByRole('menuitemcheckbox', { name: 'Module' }).click();
@@ -157,7 +157,7 @@ export default defineScreenshotsBase({
       // On a phone the menu covers the page and opens on the current organization, with no keep-open preference.
       // The phone table shows name and role only: `membersFilled` would wait for a column it never renders.
       open: async (page) => {
-        await page.locator('.rdg-row').first().waitFor();
+        await page.locator('.dg-row').first().waitFor();
         await tidyHeader(page);
         await openMenuSheet(page);
         await page.locator('#nav-sheet').waitFor();
@@ -172,7 +172,7 @@ export default defineScreenshotsBase({
       path: '{org}/organization/members',
       out: `${marketing}/hero-page`,
       open: async (page) => {
-        await page.locator('.rdg-row').first().waitFor();
+        await page.locator('.dg-row').first().waitFor();
         await tidyHeader(page);
         await hideDevUi(page);
       },

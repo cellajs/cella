@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { KeyRoundIcon, LogOutIcon, SmartphoneIcon, UnplugIcon } from 'lucide-react';
-import { useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isAuthMethodEnabled } from 'shared';
 import {
@@ -10,9 +10,9 @@ import {
   useRemoveUserIdentitiesMutation,
   useRevokeUserSessionsMutation,
 } from '~/modules/auth/account/query';
-import { DeleteForm } from '~/modules/common/delete-form';
-import { dialoger } from '~/modules/common/dialoger/use-dialoger';
-import { useOverlayClose } from '~/modules/common/overlay-close';
+import { DeleteForm } from '~/modules/common/confirm/delete-form';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { Button } from '~/modules/ui/button';
 import type { BaseUser } from '~/modules/user/types';
 import { useCurrentUser, useUserStore } from '~/modules/user/user-store';
@@ -50,7 +50,7 @@ export function AccountRecovery({ user }: { user: BaseUser }) {
 
   if (!isSystemAdmin || currentUser.id === user.id) return null;
 
-  const open = (id: string, title: string, description: string, content: React.ReactNode) =>
+  const open = (id: string, title: string, description: string, content: ReactNode) =>
     dialoger.getState().create(content, { id, triggerRef, className: 'md:max-w-xl', title, description });
 
   const values = { name: user.name };

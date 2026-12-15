@@ -3,6 +3,7 @@
 import { CloudOffIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
+import { useServerDown } from '~/lib/server-down-store';
 import { alertStore, useAlertStore } from '~/modules/common/alerter/alert-store';
 import { collapseMotion } from '~/modules/common/motion-presets';
 import { useOfflineMark } from '~/modules/navigation/use-offline-mark';
@@ -57,7 +58,7 @@ export function OfflineExplainer() {
   const isShown = useOfflineMark();
   const isSeen = useAlertStore((state) => state.alertsSeen.includes(explainerId));
   // The server's down alert takes the same spot
-  const isServerDown = useAlertStore((state) => state.downAlert);
+  const isServerDown = useServerDown();
 
   if (!isShown || isSeen || isServerDown) return null;
 

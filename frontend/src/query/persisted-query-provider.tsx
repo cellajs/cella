@@ -3,7 +3,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useEffect } from 'react';
 import { downloadService } from '~/modules/attachment/offline/download-service';
-import { startYjsStore } from '~/modules/common/yjs/yjs-store';
+import { startYjs } from '~/modules/common/yjs/boot';
 import { initChannelEnrichment } from '~/query/lists/channel-enrichment';
 // Side-effect import: binds the user's database and restores the query cache before any route `beforeLoad` runs.
 import '~/query/local-user-storage';
@@ -29,7 +29,7 @@ if (import.meta.hot) {
 
 /** Provides the query client and starts the services that work from it. */
 export function PersistedQueryProvider({ children }: { children: ReactNode }) {
-  useEffect(() => startYjsStore(), []);
+  useEffect(() => startYjs(), []);
 
   useEffect(() => {
     downloadService.start();

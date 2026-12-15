@@ -6,13 +6,12 @@ import { type ChannelEntityType, type EntityActionType, hierarchy, type ProductE
 import { type ChannelSlot, type Slot, slotArrangement } from 'shared/placements';
 import { type ContextRole, mergeSlotArrangements, type SlotToolsConfig, type ToolsConfig } from 'shared/tools-config';
 import type { TKey } from '~/lib/i18n-locales';
-import { onFrontendModuleRegister } from '~/lib/module';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import type { MeUser } from '~/modules/me/types';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 
 /** `archive` updates a channel even when archived, and `people` reads the channel's people. */
-export type PlacementGrant = EntityActionType | 'archive' | 'people' | `create:${ProductEntityType}`;
+export type PlacementAction = EntityActionType | 'archive' | 'people' | `create:${ProductEntityType}`;
 
 /** Fields of a placed tab or tool; route tabs reuse them in `staticData.navTab`. */
 export interface PlacementDescriptor {
@@ -25,12 +24,14 @@ export interface PlacementDescriptor {
   description?: TKey;
   /** Lower first, 50 by default. Settings slots put built-ins at 10/20, archive at 85 and the danger zone at 90. */
   order?: number;
-  /** Hidden unless the consumer passes this grant. */
-  requires?: PlacementGrant;
+  /** Hidden unless the consumer allows this action. */
+  requires?: PlacementAction;
   /** Context-role pairs that may see this placement. A UI condition, never data authorization. */
   visibleTo?: ContextRole[];
   /** Channel-stored config cannot hide a locked placement; the app's `arrangements` entry still can. */
   locked?: boolean;
+  /** Lists draw the row in the destructive color. */
+  destructive?: true;
 }
 
 /** Render context per channel type, augmented by apps via `declare module '~/lib/placements'`. */
@@ -53,13 +54,13 @@ interface UserProfileContext {
 
 /** The context `render` receives in each slot. */
 export interface SlotContexts extends ChannelSettingsSlotContexts, ChannelTabsSlotContexts {
-  /** The consumer passes no grants or pairs. */
+  /** The consumer passes no allowed actions or pairs. */
   'account.settings': MeUser;
   /** A group per tool below the appearance group. No context: these are settings of this device. */
   'account.preferences': undefined;
-  /** Stacked below the built-in content; the consumer passes no grants or pairs. */
+  /** Stacked below the built-in content; the consumer passes no allowed actions or pairs. */
   'home.sections': MeUser;
-  /** Stacked below the header, with no grants or pairs. Each tool renders its container. */
+  /** Stacked below the header, with no allowed actions or pairs. Each tool renders its container. */
   'user.profile': UserProfileContext;
   /** The system admin panel's tab bar, which shows no entity. */
   'system.tabs': undefined;
@@ -104,7 +105,7 @@ function validateContextRoles(tool: Tool): void {
     const dot = pair.indexOf('.');
     const channelType = pair.slice(0, dot);
     const role = pair.slice(dot + 1);
-    const roles = hierarchy.getRoles(channelType) as readonly string[];
+    const roles: readonly string[] = hierarchy.getRoles(channelType);
     if (!roles.includes(role)) throw new Error(`Tool '${tool.id}' declares invalid context-role pair '${pair}' (slot '${tool.slot}')`);
   }
 }
@@ -118,15 +119,15 @@ export interface DataTab {
 /** Puts a `DataTab` that the channel's stored order does not name after every declared tab. */
 export const dataTabOrder = Number.MAX_SAFE_INTEGER;
 
-onFrontendModuleRegister((module) => {
-  for (const tool of module.tools ?? []) {
+export function registerTools(tools: Tool[]): void {
+  for (const tool of tools) {
     validateContextRoles(tool);
     const list = bySlot.get(tool.slot) ?? [];
     list.push(tool);
     list.sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
     bySlot.set(tool.slot, list);
   }
-});
+}
 
 export function getTools<S extends Slot>(slot: S): (ToolFor<S> & { order: number })[] {
   const registered = bySlot.get(slot) ?? [];
@@ -163,9 +164,9 @@ function orderByIds<T extends Arrangeable>(items: T[], order: readonly string[])
   return [...items].sort((a, b) => rankOf(a) - rankOf(b) || a.order - b.order);
 }
 
-export interface ResolveRowHomeOptions {
-  /** Grants the actor holds; placements declaring `requires` hide without a match. */
-  grants?: readonly PlacementGrant[];
+export interface PlacementListOptions {
+  /** Actions the viewer may take; placements declaring `requires` hide without a match. */
+  allowedActions?: readonly PlacementAction[];
   /** Context-role pairs the actor holds; placements declaring `visibleTo` hide without a match. */
   pairs?: readonly ContextRole[];
   slotConfig?: SlotToolsConfig;
@@ -183,7 +184,7 @@ export const channelSlotConfig = (channel: ArrangedChannel, slot: ChannelSlot): 
   mergeSlotArrangements(channel.included?.inheritedToolsConfig?.[slot], channel.toolsConfig?.[slot]);
 
 /** Ignores `requires` and `visibleTo`. */
-export function isPlacementHidden(slot: Slot, item: Arrangeable, options: Pick<ResolveRowHomeOptions, 'slotConfig'> = {}): boolean {
+export function isPlacementHidden(slot: Slot, item: Arrangeable, options: Pick<PlacementListOptions, 'slotConfig'> = {}): boolean {
   if (slotArrangement(slot)?.hidden?.includes(item.id)) return true;
   return !item.locked && (options.slotConfig?.hidden ?? []).includes(item.id);
 }
@@ -196,12 +197,12 @@ export function arrangePlacements<T extends Arrangeable>(slot: Slot, items: T[],
 }
 
 /** `arrangePlacements` narrowed to what a viewer sees. */
-export function resolvePlacementList<T extends Arrangeable>(slot: Slot, items: T[], options: ResolveRowHomeOptions = {}): T[] {
-  const { grants = [], pairs = [], slotConfig } = options;
+export function resolvePlacementList<T extends Arrangeable>(slot: Slot, items: T[], options: PlacementListOptions = {}): T[] {
+  const { allowedActions = [], pairs = [], slotConfig } = options;
 
   const visible = items
     .filter((item) => !isPlacementHidden(slot, item, { slotConfig }))
-    .filter((item) => !item.requires || grants.includes(item.requires))
+    .filter((item) => !item.requires || allowedActions.includes(item.requires))
     .filter((item) => !item.visibleTo || item.visibleTo.some((pair) => pairs.includes(pair)));
 
   return arrangePlacements(slot, visible, slotConfig);

@@ -1,7 +1,6 @@
 // review:unreviewed
 
 import { useEffect } from 'react';
-import type { Maybe } from '../types';
 
 interface UseNearEndOptions {
   totalRows: number;
@@ -9,7 +8,7 @@ interface UseNearEndOptions {
   /** False until the scroll container is measured. */
   measured: boolean;
   /** Level-triggered: receives the current near-end state whenever it changes, and false on unmount. */
-  onNearEndChange: Maybe<(nearEnd: boolean) => void>;
+  onNearEndChange: ((nearEnd: boolean) => void) | undefined;
 }
 
 /** Level-triggered near-end state for infinite scrolling, so a consumer can retry a load it had to defer. */

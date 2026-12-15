@@ -2,7 +2,7 @@
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { SearchSpinner } from '~/modules/common/search-spinner';
+import { SearchSpinner } from '~/modules/common/search/search-spinner';
 import { Button } from '~/modules/ui/button';
 
 const meta = { title: 'common/SearchSpinner', component: SearchSpinner, tags: ['autodocs'], parameters: { layout: 'centered' } } satisfies Meta<

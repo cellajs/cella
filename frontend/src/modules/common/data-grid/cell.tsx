@@ -1,27 +1,14 @@
 // review:unreviewed
 
 import { PencilIcon } from 'lucide-react';
-import { type MouseEvent, memo } from 'react';
-import { useRovingTabIndex } from './hooks';
-import type { CalculatedColumn, CellRendererProps, MergedSlots, TileSide } from './types';
-import { bodyCellFocusRing, cn, createCellEvent, getCellClassname, getCellStyle, isCellEditableUtil } from './utils/grid-utils';
+import { type Key, type MouseEvent, memo } from 'react';
+import { useRovingTabIndex } from '~/modules/common/data-grid/hooks/use-roving-tab-index';
+import type { CalculatedColumn, CellEdit, CellRendererProps, MergedSlots } from '~/modules/common/data-grid/types';
+import { isCellEditableUtil } from '~/modules/common/data-grid/utils/selected-cell-utils';
+import { bodyCellFocusRing, getCellClassname, getCellStyle } from '~/modules/common/data-grid/utils/style-utils';
 
-function Cell<TRow>({
-  column,
-  isCellSelected,
-  row,
-  rowIdx,
-  className,
-  onMouseDown,
-  onClick,
-  onCellClick,
-  onDoubleClick,
-  onRowChange,
-  selectCell,
-  style,
-  ...props
-}: CellRendererProps<TRow>) {
-  const { tabIndex, childTabIndex, onFocus } = useRovingTabIndex(isCellSelected);
+function Cell<TRow>({ column, isCellActive, row, rowIdx, className, onCellClick, updateRow, activateCell, ref }: CellRendererProps<TRow>) {
+  const { tabIndex, childTabIndex, onFocus } = useRovingTabIndex(isCellActive);
 
   const { cellClass } = column;
 
@@ -32,53 +19,37 @@ function Cell<TRow>({
 
   const effectiveTabIndex = column.focusable === false ? -1 : tabIndex;
 
-  function selectCellWrapper(enableEditor?: boolean) {
-    selectCell({ rowIdx, idx: column.idx }, { enableEditor });
+  function openEditor() {
+    activateCell({ rowIdx, idx: column.idx }, { openEditor: true });
   }
 
   function handleMouseDown(event: MouseEvent<HTMLDivElement>) {
     // Focuses without scrolling: the cell's scroll margin would jump the page. Row drag needs the mousedown default.
     event.currentTarget.focus({ preventScroll: true });
-    onMouseDown?.(event);
-    selectCell({ rowIdx, idx: column.idx });
+    activateCell({ rowIdx, idx: column.idx });
   }
 
   function handleClick(event: MouseEvent<HTMLDivElement>) {
-    onClick?.(event);
-    onCellClick?.({ rowIdx, row, column, selectCell: selectCellWrapper }, createCellEvent(event));
-  }
-
-  function handleDoubleClick(event: MouseEvent<HTMLDivElement>) {
-    onDoubleClick?.(event);
-    selectCellWrapper(true);
-  }
-
-  function handleRowChange(newRow: TRow) {
-    onRowChange(column, rowIdx, newRow);
+    onCellClick?.({ rowIdx, row, column, openEditor }, event);
   }
 
   return (
     <div
       role="gridcell"
       aria-colindex={column.idx + 1} // aria-colindex is 1-based
-      aria-selected={isCellSelected}
+      aria-selected={isCellActive}
       aria-readonly={!isEditable || undefined}
       tabIndex={effectiveTabIndex}
       className={className}
-      style={{ ...getCellStyle(column), ...style }}
+      style={getCellStyle(column)}
       onClick={handleClick}
       onMouseDown={handleMouseDown}
-      onDoubleClick={handleDoubleClick}
+      onDoubleClick={openEditor}
       onFocus={onFocus}
-      {...props}
+      ref={ref}
     >
       {column.mergedSlots != null ? (
-        <MergedCellContent
-          {...{ column, row, rowIdx, onRowChange }}
-          slots={column.mergedSlots}
-          isCellEditable={isEditable}
-          tabIndex={childTabIndex}
-        />
+        <MergedCellContent {...{ column, row, rowIdx, updateRow }} slots={column.mergedSlots} isCellEditable={isEditable} tabIndex={childTabIndex} />
       ) : (
         renderCellContent(column, {
           column,
@@ -86,7 +57,7 @@ function Cell<TRow>({
           rowIdx,
           isCellEditable: isEditable,
           tabIndex: childTabIndex,
-          onRowChange: handleRowChange,
+          onRowChange: (newRow: TRow) => updateRow(newRow, { columnKey: column.key, rowIdx }),
         })
       )}
       {isEditable && (
@@ -103,63 +74,46 @@ interface MergedCellContentProps<TRow> {
   rowIdx: number;
   isCellEditable: boolean;
   tabIndex: number;
-  onRowChange: (column: CalculatedColumn<TRow>, rowIdx: number, newRow: TRow) => void;
+  updateRow: (row: TRow, edit: CellEdit) => void;
 }
 
 /** Slots render no placeholder; an empty slot collapses unless it has a fixed width. */
-function MergedCellContent<TRow>({ column, slots, row, rowIdx, isCellEditable, tabIndex, onRowChange }: MergedCellContentProps<TRow>) {
-  function renderSide(side: TileSide, sideClassName: string) {
-    const sideSlots = slots[side];
-    if (sideSlots.length === 0) return null;
-
-    const children = sideSlots.map(({ column: slotColumn, className, width }) => {
-      const content = slotColumn.renderCell({
-        column: slotColumn,
-        row,
-        rowIdx,
-        isCellEditable: false,
-        tabIndex,
-        onRowChange: (newRow: TRow) => onRowChange(slotColumn, rowIdx, newRow),
-      });
-      // A fixed width holds its place in a row without content, keeping the host's content in line with its header
-      if (content == null && width == null) return null;
-      return (
-        <span
-          key={slotColumn.key}
-          style={width != null ? { width } : undefined}
-          className={cn('inline-flex min-w-0 shrink-0 items-center', className)}
-        >
-          {content}
-        </span>
-      );
+function MergedCellContent<TRow>({ column, slots, row, rowIdx, isCellEditable, tabIndex, updateRow }: MergedCellContentProps<TRow>) {
+  const children = slots.map(({ column: slotColumn, width }) => {
+    const content = slotColumn.renderCell({
+      column: slotColumn,
+      row,
+      rowIdx,
+      isCellEditable: false,
+      tabIndex,
+      onRowChange: (newRow: TRow) => updateRow(newRow, { columnKey: slotColumn.key, rowIdx }),
     });
-    if (children.every((child) => child === null)) return null;
-
+    // A fixed width holds its place in a row without content, keeping the host's content in line with its header
+    if (content == null && width == null) return null;
     return (
-      <div data-tile-slot={side} data-is-compact="true" className={cn('flex min-w-0 items-center gap-2', sideClassName)}>
-        {children}
-      </div>
+      <span key={slotColumn.key} style={width != null ? { width } : undefined} className="inline-flex min-w-0 shrink-0 items-center">
+        {content}
+      </span>
     );
-  }
+  });
 
   return (
-    <div className="flex min-h-0 min-w-0 grow flex-col justify-center gap-0.5">
-      {renderSide('top', '')}
-      <div className="flex min-w-0 items-center gap-2">
-        {renderSide('left', 'shrink-0')}
-        <div data-tile-main className="min-w-0 flex-1">
-          {renderCellContent(column, {
-            column,
-            row,
-            rowIdx,
-            isCellEditable,
-            tabIndex,
-            onRowChange: (newRow: TRow) => onRowChange(column, rowIdx, newRow),
-          })}
+    <div className="flex min-w-0 grow items-center gap-2">
+      {children.some((child) => child !== null) && (
+        <div data-is-compact="true" className="flex min-w-0 shrink-0 items-center gap-2">
+          {children}
         </div>
-        {renderSide('right', 'shrink-0')}
+      )}
+      <div data-tile-main className="min-w-0 flex-1">
+        {renderCellContent(column, {
+          column,
+          row,
+          rowIdx,
+          isCellEditable,
+          tabIndex,
+          onRowChange: (newRow: TRow) => updateRow(newRow, { columnKey: column.key, rowIdx }),
+        })}
       </div>
-      {renderSide('bottom', '')}
     </div>
   );
 }
@@ -172,5 +126,6 @@ function renderCellContent<TRow>(column: CellRendererProps<TRow>['column'], prop
   return content;
 }
 
+// Rows build their cells in a loop, which the compiler cannot cache per cell: memo skips a cell whose props stay the same.
 export const CellComponent = memo(Cell) as typeof Cell;
-export const defaultRenderCell = <TRow,>(key: React.Key, props: CellRendererProps<TRow>) => <CellComponent key={key} {...props} />;
+export const defaultRenderCell = <TRow,>(key: Key, props: CellRendererProps<TRow>) => <CellComponent key={key} {...props} />;

@@ -1,15 +1,15 @@
 // review:unreviewed
 
-import { useForm, useFormState } from 'react-hook-form';
+import { FormProvider, useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { zCreateTotpBody } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import type { z } from 'zod';
+import { defaultOnInvalid } from '~/modules/common/form/form-on-invalid';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { Button } from '~/modules/ui/button';
-import { Form, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/field';
+import { FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '~/modules/ui/input-otp';
-import { defaultOnInvalid } from '~/utils/form-on-invalid';
 import { formResolver } from '~/utils/form-resolver';
 
 const formSchema = zCreateTotpBody;
@@ -40,7 +40,7 @@ export function OneTimeCodeForm({ onSubmit, onCancel, label, loading, layout = '
   };
 
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       <form noValidate onSubmit={form.handleSubmit((data) => onSubmit(data), defaultOnInvalid)}>
         <FormField
           control={form.control}
@@ -85,6 +85,6 @@ export function OneTimeCodeForm({ onSubmit, onCancel, label, loading, layout = '
           </Button>
         </div>
       </form>
-    </Form>
+    </FormProvider>
   );
 }

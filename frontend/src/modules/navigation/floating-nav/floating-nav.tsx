@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useBodyClass } from '~/hooks/use-body-class';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
-import { useScrollVisibility } from '~/hooks/use-scroll-visibility';
+import { resetScrollVisibility, useScrollVisibility } from '~/hooks/use-scroll-visibility';
 import { FloatingNavButton, type FloatingNavItem, labelCollapseDuration } from '~/modules/navigation/floating-nav/button';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
 
@@ -18,12 +18,12 @@ const labelCollapseMs = labelCollapseDuration + 50;
 
 export function FloatingNav({ items, resetTrigger }: FloatingNavProps) {
   const isMobile = useBreakpointBelow('sm');
-  const { isVisible: showButtons, reset } = useScrollVisibility(isMobile);
+  const showButtons = useScrollVisibility(isMobile);
   const setFloatingNavActive = useNavigationStore((state) => state.setFloatingNavActive);
 
   useEffect(() => {
-    if (resetTrigger !== undefined) reset();
-  }, [resetTrigger, reset]);
+    if (resetTrigger !== undefined) resetScrollVisibility();
+  }, [resetTrigger]);
 
   // A scroll down from the top collapses the label and hides the buttons at once: hold the button until the text goes.
   // A label that expanded off-screen never flashes its button: the hold starts only if the buttons showed before.

@@ -1,24 +1,25 @@
 // review:unreviewed
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import i18n, { type TFunction } from 'i18next';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { InviteOutcome } from 'sdk';
 import { hierarchy, menuParentType } from 'shared';
 import { lowercaseLabel } from 'shared/i18n-text';
 import { useDebounce } from '~/hooks/use-debounce';
-import type { TileTone } from '~/modules/common/expandable-tile';
+import type { StatusDotVariant } from '~/modules/common/status-dot';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { inviteCheckQueryOptions } from '~/modules/memberships/query';
 import { declineHoldEnd } from '~/modules/user/invite/decline-hold';
 import type { InvitePerson } from '~/modules/user/invite/use-invite-list';
+import { dateShort } from '~/utils/format-date';
 
 /** What an invite does with an address: `new` sends a first invitation, `again` sends the email again. */
 export type InviteGroupKey = 'fix' | 'unchecked' | 'new' | 'again' | 'out';
 
 interface InviteView {
   group: InviteGroupKey;
-  tone: TileTone;
+  tone: StatusDotVariant;
   word: string;
   note: string;
   /** A date or reason beside the address on its chip; absent where the tile says enough. */
@@ -26,7 +27,7 @@ interface InviteView {
   checking?: boolean;
 }
 
-const day = (date?: string | number) => (date ? new Date(date).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' }) : '');
+const day = (date?: string | number) => dateShort(date, 'day') ?? '';
 
 interface OutcomeViewOptions {
   /** Only addresses not emailed yet get an email, on publish. */

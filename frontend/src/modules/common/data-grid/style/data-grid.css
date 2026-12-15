@@ -2,20 +2,20 @@
 /* Row-level rules that need compound selectors or pseudo-elements */
 
 /* Rows are one-track subgrids: without row 1, cells and pseudo-elements auto-place into an implicit track. */
-.rdg-row > .rdg-cell {
+.dg-row > .dg-cell {
   grid-row: 1;
 }
 
 /* A cell scrolled into view stops below the sticky stack and the grid's own header. */
-.rdg-cell {
+.dg-cell {
   scroll-margin-top: calc(
     max(var(--sticky-stack-top, 0px), var(--sticky-stack-nav, 0px)) +
     var(--sticky-stack-pin, 0px) +
-    var(--rdg-header-row-height, 0px)
+    var(--dg-header-row-height, 0px)
   );
 }
 
-.rdg-row[data-drop-edge]::after {
+.dg-row[data-drop-edge]::after {
   content: "";
   grid-column: 1 / -1;
   grid-row: 1;
@@ -23,26 +23,26 @@
   pointer-events: none;
 }
 
-.rdg-row[data-drop-edge="top"]::after {
+.dg-row[data-drop-edge="top"]::after {
   box-shadow: inset 0 2px 0 0 var(--primary);
 }
 
-.rdg-row[data-drop-edge="bottom"]::after {
+.dg-row[data-drop-edge="bottom"]::after {
   box-shadow: inset 0 -2px 0 0 var(--primary);
 }
 
-.rdg-row[data-drop-edge="center"]::after {
+.dg-row[data-drop-edge="center"]::after {
   background-color: oklch(from var(--primary) l c h / 0.08);
   box-shadow: inset 0 0 0 1px var(--primary);
 }
 
 /* `aria-current` marks the row whose content shows beside the table, e.g. in an open sheet. */
-.rdg-row[aria-current="true"] {
+.dg-row[aria-current="true"] {
   background-color: var(--muted);
 }
 
 /* The start-edge mark shows through the scrim of the sheet the current row opened. */
-.rdg-row[aria-current="true"]::before {
+.dg-row[aria-current="true"]::before {
   content: "";
   grid-column: 1 / -1;
   grid-row: 1;
@@ -53,22 +53,22 @@
 
 /* Rows that replace the pending rows, or nothing, fade in together.
    A row that a scroll or next page mounts later shows at once. */
-@property --rdg-rows-opacity {
+@property --dg-rows-opacity {
   syntax: "<number>";
   inherits: true;
   initial-value: 1;
 }
 
-.rdg:not([aria-busy]) {
-  animation: rdg-rows-arrive 150ms ease-out;
+.dg:not([aria-busy]) {
+  animation: dg-rows-arrive 150ms ease-out;
 }
 
-.rdg-row {
-  opacity: var(--rdg-rows-opacity);
+.dg-row {
+  opacity: var(--dg-rows-opacity);
 }
 
-@keyframes rdg-rows-arrive {
+@keyframes dg-rows-arrive {
   from {
-    --rdg-rows-opacity: 0;
+    --dg-rows-opacity: 0;
   }
 }

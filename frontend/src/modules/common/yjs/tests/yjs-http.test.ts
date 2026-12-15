@@ -5,8 +5,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import type { YjsConnection } from '~/modules/common/yjs/yjs-connections';
-import type { UnsaveableReason, UnsaveableYDocRecord } from '~/query/local-user-db';
+import type { ParkedYDocRecord, ParkReason } from '~/query/local-user-db';
 
 /** The browser socket the provider's WebSocket polyfill extends. */
 class FakeSocket {
@@ -134,36 +133,25 @@ vi.mock('~/query/query-client', () => ({
     getQueryCache: () => ({ find: () => ({ getObserversCount: () => 1 }), subscribe: () => () => {} }),
     // Every connection holds its token.
     getQueryState: () => ({ data: 'token-v1', error: null }),
+    isMutating: () => 0,
   },
 }));
 vi.mock('~/env', () => ({ isDebugMode: false }));
 
-// Wraps the real HTTP link and records each connection in `linked`: a test hands the connection a writer.
-const linked: YjsConnection[] = [];
-let http: typeof import('~/modules/common/yjs/yjs-http') | undefined;
-vi.mock('~/modules/common/yjs/yjs-http', () => ({
-  wsSyncDeadlineMs: 5_000,
-  createHttpLink: (...args: Parameters<typeof import('~/modules/common/yjs/yjs-http').createHttpLink>) => {
-    linked.push(args[0]);
-    if (!http) throw new Error('the HTTP link module is not loaded');
-    return http.createHttpLink(...args);
-  },
-}));
-http = await vi.importActual<typeof import('~/modules/common/yjs/yjs-http')>('~/modules/common/yjs/yjs-http');
-const { httpChunkBytes } = http;
+const { httpChunkBytes } = await import('~/modules/common/yjs/http-transport');
 const { ApiError } = await import('~/lib/api');
-const { useYjsConnection } = await import('~/modules/common/yjs/yjs-connections');
+const { useYjsConnection } = await import('~/modules/common/yjs/use-yjs-connection');
+const { findConnection } = await import('~/modules/common/yjs/connection-state');
 
 const writer = {
   append: vi.fn(),
   prove: vi.fn(async () => {}),
   park: vi.fn(
-    async (reason: UnsaveableReason): Promise<UnsaveableYDocRecord> => ({
+    async (reason: ParkReason): Promise<ParkedYDocRecord> => ({
       entityType: 'attachment',
       entityId: 'doc',
       tenantId: 'tenant-1',
       organizationId: 'org-1',
-      generation: 'gen-1',
       reason,
       state: new Uint8Array([0, 0]),
       at: 0,
@@ -189,11 +177,14 @@ async function mountConnection() {
   root = createRoot(document.createElement('div'));
   await act(async () => root?.render(createElement(Harness)));
   const provider = providers.at(-1);
-  const conn = linked.at(-1);
+  const conn = findConnection(`attachment:${entityId}`);
   if (!provider || !conn) throw new Error('no connection opened');
-  conn.writer = writer;
+  // No user database is bound: the test hands the connection its writer.
+  conn.parts.writer = writer;
   return { provider, conn, doc: provider.doc, state: () => latest };
 }
+
+const transportOf = (state: ReturnType<typeof useYjsConnection>) => (state?.phase === 'ready' ? state.transport : null);
 
 const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
@@ -257,12 +248,12 @@ describe('yjs over HTTP: the switch', () => {
 
     await advance(4_999);
     expect(pullYjsDocument).not.toHaveBeenCalled();
-    expect(state()?.ready).toBe(false);
+    expect(state()?.phase).not.toBe('ready');
 
     await advance(1);
     expect(pullYjsDocument).toHaveBeenCalledOnce();
-    expect(state()?.transport).toBe('http');
-    expect(state()?.ready).toBe(true);
+    expect(transportOf(state())).toBe('http');
+    expect(state()?.phase).toBe('ready');
     // The pull is the handshake's answer: the server's document and its generation.
     expect(doc.getText('t').toString()).toBe('stored. ');
     expect(conn.generation).toBe('gen-1');
@@ -284,14 +275,14 @@ describe('yjs over HTTP: the ledger', () => {
     await advance(5_000);
     expect(pushYjsUpdate).toHaveBeenCalledOnce();
     expect(writer.prove).not.toHaveBeenCalled();
-    expect(state()?.unsynced).toBe(true);
+    expect(state()?.unsaved).toBe(true);
 
     await act(async () => handshake.resolve());
     expect(server.doc.getText('t').toString()).toBe(doc.getText('t').toString());
-    expect(writer.prove).toHaveBeenCalledWith(expect.objectContaining({ kind: 'handshake', applied: { upTo: 0, ids: new Set() } }));
+    expect(writer.prove).toHaveBeenCalledWith(expect.objectContaining({ type: 'handshake', applied: { upTo: 0, ids: new Set() } }));
     // Turning clean proves this tab's own rows too.
-    expect(writer.prove).toHaveBeenLastCalledWith({ kind: 'clean' });
-    expect(state()?.unsynced).toBe(false);
+    expect(writer.prove).toHaveBeenLastCalledWith({ type: 'clean' });
+    expect(state()?.unsaved).toBe(false);
 
     const later = deferred<void>();
     pushYjsUpdate.mockImplementationOnce(async (options) => {
@@ -301,10 +292,10 @@ describe('yjs over HTTP: the ledger', () => {
     await edit(doc, ' and later');
     await advance(500);
     expect(pushYjsUpdate).toHaveBeenCalledTimes(2);
-    expect(state()?.unsynced).toBe(true);
+    expect(state()?.unsaved).toBe(true);
 
     await act(async () => later.resolve());
-    expect(state()?.unsynced).toBe(false);
+    expect(state()?.unsaved).toBe(false);
   });
 });
 
@@ -346,7 +337,7 @@ describe('yjs over HTTP: final answers', () => {
     expect(pullYjsDocument).toHaveBeenCalledTimes(2);
     expect(pushYjsUpdate).toHaveBeenCalledTimes(2);
     expect(server.doc.getText('t').toString()).toBe('stored. edit');
-    expect(state()?.unsynced).toBe(false);
+    expect(state()?.unsaved).toBe(false);
   });
 
   it('backs off on 429 and 5xx: the post goes again after 1 s, then 2 s, and the status stays', async () => {
@@ -363,8 +354,8 @@ describe('yjs over HTTP: final answers', () => {
     expect(pushYjsUpdate).toHaveBeenCalledTimes(2);
     await advance(2_000);
     expect(pushYjsUpdate).toHaveBeenCalledTimes(3);
-    expect(state()?.unsynced).toBe(false);
-    expect(state()?.stopped).toBe(false);
+    expect(state()?.unsaved).toBe(false);
+    expect(state()?.phase).not.toBe('ended');
   });
 });
 
@@ -381,17 +372,17 @@ describe('yjs over HTTP: chunks', () => {
 
     expect(server.pushes).toHaveLength(3);
     expect(server.doc.getText('t').toString()).toBe(doc.getText('t').toString());
-    expect(state()?.unsynced).toBe(false);
+    expect(state()?.unsaved).toBe(false);
 
     // One edit over the cap cannot go over HTTP at all: the socket saves it.
     await edit(doc, 'x'.repeat(httpChunkBytes + 1));
     await advance(2_000);
     expect(server.pushes).toHaveLength(3);
-    expect(state()?.unsynced).toBe(true);
+    expect(state()?.unsaved).toBe(true);
 
     await socketHandshake(provider);
-    expect(state()?.transport).toBe('ws');
-    expect(state()?.unsynced).toBe(false);
+    expect(transportOf(state())).toBe('ws');
+    expect(state()?.unsaved).toBe(false);
     expect(server.pushes.every((update) => update.length <= httpChunkBytes)).toBe(true);
   });
 });
@@ -427,9 +418,9 @@ describe('yjs over HTTP: back to the socket', () => {
 
     await act(async () => provider.dropSocket());
     await enterHttp(provider);
-    expect(state()?.transport).toBe('http');
+    expect(transportOf(state())).toBe('http');
     await act(async () => provider.receiveStep2());
-    expect(state()?.transport).toBe('ws');
+    expect(transportOf(state())).toBe('ws');
 
     expect(provider.disconnect).not.toHaveBeenCalled();
     expect(provider.destroy).not.toHaveBeenCalled();

@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { downloadFile } from '~/lib/export';
+import { downloadFile } from '~/utils/download-file';
 
 /** A file the browser streams to disk, or memory in a browser without a save picker. */
 export interface ZipTarget {

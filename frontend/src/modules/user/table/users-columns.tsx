@@ -3,22 +3,23 @@
 import { PencilIcon, TrashIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AccountRecovery } from '~/modules/auth/account/account-recovery';
-import { CheckboxColumn } from '~/modules/common/data-table/checkbox-column';
+import { DeleteQuestion } from '~/modules/common/confirm/popconfirm';
+import { checkboxColumn } from '~/modules/common/data-grid/checkbox-column';
 import { dateColumn, ellipsisColumn, emailColumn } from '~/modules/common/data-table/columns';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
-import { dropdowner } from '~/modules/common/dropdowner/use-dropdowner';
-import { DeleteQuestion } from '~/modules/common/popconfirm';
+import { dropdowner } from '~/modules/common/dropdowner/dropdowner-store';
+import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
 import { openEditSheet } from '~/modules/common/sheeter/open-edit-sheet';
-import type { TriggerRef } from '~/modules/common/sheeter/use-sheeter';
 import { DeleteUsers } from '~/modules/user/delete-users';
 import type { BaseUser } from '~/modules/user/types';
-import { UpdateUserForm } from '~/modules/user/update-user-form';
+import { UpdateUserForm, updateUserFormId } from '~/modules/user/update-user-form';
 import { UserCell } from '~/modules/user/user-cell';
 
 export const openUpdateUserSheet = (user: BaseUser, triggerRef: TriggerRef) =>
   openEditSheet({
     id: 'update-user',
+    formId: updateUserFormId(user.id),
     resource: 'c:user',
     triggerRef,
     children: (
@@ -32,8 +33,8 @@ export const openUpdateUserSheet = (user: BaseUser, triggerRef: TriggerRef) =>
 export const useColumns = () => {
   const { t } = useTranslation();
 
-  const columns: ColumnOrColumnGroup<BaseUser>[] = [
-    CheckboxColumn,
+  const columns: TableColumn<BaseUser>[] = [
+    checkboxColumn(),
     {
       key: 'name',
       name: t('c:name'),

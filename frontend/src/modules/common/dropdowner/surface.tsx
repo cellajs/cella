@@ -1,29 +1,22 @@
 // review:unreviewed
 
-import { createContext, type ReactNode, useContext } from 'react';
-import { backIfCurrent, type InternalDropdown, removeIfCurrent } from '~/modules/common/dropdowner/use-dropdowner';
-import { OverlayCloseContext } from '~/modules/common/overlay-close';
-
-/** Where dropdowner content renders: a desktop menu or panel popup, or the mobile drawer. */
-type DropdownerSurface = 'menu' | 'panel' | 'drawer';
-
-const DropdownerSurfaceContext = createContext<DropdownerSurface | null>(null);
-
-/** Null outside the dropdowner. */
-export const useDropdownerSurface = () => useContext(DropdownerSurfaceContext);
+import type { ReactNode } from 'react';
+import { backIfCurrent, type InternalDropdown, removeIfCurrent } from '~/modules/common/dropdowner/dropdowner-store';
+import { type OverlayClose, OverlayCloseContext } from '~/modules/common/overlay/overlay-close';
 
 interface DropdownerContentProps {
   dropdown: InternalDropdown;
-  surface: DropdownerSurface;
+  surface: OverlayClose['surface'];
   children: ReactNode;
 }
 
 export function DropdownerContent({ dropdown, surface, children }: DropdownerContentProps) {
-  const overlay = { close: () => removeIfCurrent(dropdown.key), back: () => backIfCurrent(dropdown.key), drawer: surface === 'drawer' };
+  const overlay: OverlayClose = {
+    close: () => removeIfCurrent(dropdown.key),
+    back: () => backIfCurrent(dropdown.key),
+    surface,
+    canGoBack: dropdown.history.length > 0,
+  };
 
-  return (
-    <DropdownerSurfaceContext.Provider value={surface}>
-      <OverlayCloseContext.Provider value={overlay}>{children}</OverlayCloseContext.Provider>
-    </DropdownerSurfaceContext.Provider>
-  );
+  return <OverlayCloseContext value={overlay}>{children}</OverlayCloseContext>;
 }

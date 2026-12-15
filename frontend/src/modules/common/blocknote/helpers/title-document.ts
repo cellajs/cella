@@ -1,7 +1,9 @@
 // review:unreviewed
 
 import { type DescriptionBlock, inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
-import type { TitleLevel } from '~/modules/common/blocknote/types';
+
+/** Heading level of a title document's block 0. */
+type TitleLevel = 1 | 2 | 3;
 
 /** @public Matches `maxLength.field` in backend/src/db/utils/constraints.ts, the name column's limit. */
 export const titleMaxLength = 255;

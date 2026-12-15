@@ -2,10 +2,10 @@
 
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { resolveChannelTabs } from '~/modules/common/page/tab-nav';
+import { getChannelRouteParams } from '~/lib/channel-route';
+import { resolveChannelTabs } from '~/modules/common/page/tab-routes';
 import { useChannelTabOptions } from '~/modules/entities/use-channel-tab-options';
 import type { UserMenuItem } from '~/modules/navigation/types';
-import { getChannelRouteParams } from '~/utils/channel-route';
 import { cn } from '~/utils/cn';
 
 /** A channel's page tabs as menu rows, where `appConfig.navigation.pageTabs` puts them in the menu. */

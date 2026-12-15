@@ -5,9 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { createEntityKeys } from '~/query/lists/create-query-keys';
 import { rangeChunkSize, registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
 
-vi.mock('~/utils/wait-for', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('~/utils/wait-for')>();
-  return { ...actual, waitFor: () => Promise.resolve(), pause: (_ms: number, signal?: AbortSignal) => actual.pause(0, signal) };
+vi.mock('~/utils/waits', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/utils/waits')>();
+  return { ...actual, pause: (_ms: number, signal?: AbortSignal) => actual.pause(0, signal) };
 });
 
 const { readAllRows } = await import('~/modules/bundle/on-demand/read-all-rows');

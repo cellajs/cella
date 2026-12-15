@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
-import * as React from 'react';
+import { type ComponentProps, useEffect, useRef } from 'react';
 import { type ChevronProps, type DayButton, DayPicker, getDefaultClassNames, type RootProps, type WeekNumberProps } from 'react-day-picker';
 import { Button, buttonVariants } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
@@ -35,7 +35,7 @@ export function Calendar({
   formatters,
   components,
   ...props
-}: React.ComponentProps<typeof DayPicker> & { buttonVariant?: React.ComponentProps<typeof Button>['variant'] }) {
+}: ComponentProps<typeof DayPicker> & { buttonVariant?: ComponentProps<typeof Button>['variant'] }) {
   // Compiler gap: String.raw class names whose cooked value differs from the raw one.
   'use no memo';
   const defaultClassNames = getDefaultClassNames();
@@ -102,11 +102,11 @@ export function Calendar({
   );
 }
 
-function CalendarDayButton({ className, day, modifiers, ...props }: React.ComponentProps<typeof DayButton>) {
+function CalendarDayButton({ className, day, modifiers, ...props }: ComponentProps<typeof DayButton>) {
   const defaultClassNames = getDefaultClassNames();
 
-  const ref = React.useRef<HTMLButtonElement>(null);
-  React.useEffect(() => {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
     if (modifiers.focused) ref.current?.focus();
   }, [modifiers.focused]);
 

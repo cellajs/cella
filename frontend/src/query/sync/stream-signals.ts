@@ -1,21 +1,20 @@
 // review:unreviewed
 
 import type { StreamSignal } from 'sdk';
-import { onFrontendModuleRegister } from '~/lib/module';
+import type { StreamSignalType } from 'shared/sync/stream-signal-types';
 import { syncStore } from '~/query/sync/sync-store';
 
 /** `missed` is true when catchup found an unseen version: the signal holds only its type and organization. */
 export type StreamSignalHandler = (frame: StreamSignal, context: { missed: boolean }) => void;
 
-/** `onFrontendModuleRegister` also replays modules registered earlier. */
 const handlers = new Map<string, StreamSignalHandler[]>();
 
-onFrontendModuleRegister((module) => {
-  for (const [type, handler] of Object.entries(module.signals ?? {})) {
+export function registerSignalHandlers(signals: Partial<Record<StreamSignalType, StreamSignalHandler>>): void {
+  for (const [type, handler] of Object.entries(signals)) {
     if (!handler) continue;
     handlers.set(type, [...(handlers.get(type) ?? []), handler]);
   }
-});
+}
 
 /** Runs the handlers of a signal's type. A type this release does not know is ignored. A tab older than the server keeps working. */
 export function handleStreamSignal(frame: StreamSignal, missed = false): void {

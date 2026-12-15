@@ -4,38 +4,23 @@ import '@blocknote/shadcn/style.css';
 import '~/modules/common/blocknote/styles.css';
 
 import DOMPurify from 'dompurify';
-import { type MouseEventHandler, type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { type MouseEventHandler, type RefObject, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import type { MediaRefContext } from 'shared/documents/media-ref';
 import { attachmentIdOf } from 'shared/documents/text-from-block';
 import { childNodes, isDocumentNode, isRefusedMediaBlock } from 'shared/documents/validate-block-media-urls';
-import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';
-import { updateAttachmentDialog } from '~/modules/attachment/dialog/open-attachment-dialog';
 import { getBlockPendingUpload, subscribePendingUploads } from '~/modules/attachment/helpers/pending-uploads';
 import { type RefContext, resolveBlockNoteFileRef, resolvePreviewImageUrl } from '~/modules/attachment/helpers/resolve-url';
 import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { downloadGroupFiles, type GroupDownloadOptions } from '~/modules/common/blocknote/custom-elements/media/file-group-download';
 import { renderWithFileGroups } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
 import { FileGroupFooter } from '~/modules/common/blocknote/custom-elements/media/file-group-footer';
-import {
-  type FileGroup,
-  fileGroupsOf,
-  hiddenFileGroupMembers,
-  markFileGroups,
-  sameFileGroups,
-} from '~/modules/common/blocknote/custom-elements/media/file-groups';
+import { type FileGroup, fileGroupsOf, hiddenFileGroupMembers, markFileGroups } from '~/modules/common/blocknote/custom-elements/media/file-groups';
+import { usePlayingInPlace } from '~/modules/common/blocknote/custom-elements/media/play-in-place';
 import { findClickedMediaBlockId, getHeadlessEditor, getParsedContent } from '~/modules/common/blocknote/helpers/blocknote-helpers';
-import { openMediaCarousel } from '~/modules/common/blocknote/helpers/open-attachment';
-import {
-  openedByMatch,
-  showToggles,
-  storeToggleOpen,
-  subscribeToggleStates,
-  toggleBlockId,
-  toggleButtonSelector,
-} from '~/modules/common/blocknote/helpers/toggle-state';
-import { type CommonBlockNoteProps, type CustomBlock, isMediaBlock } from '~/modules/common/blocknote/types';
-import { useMatchScope } from '~/modules/common/match-highlight/match-scope';
+import { openMediaBlocks } from '~/modules/common/blocknote/helpers/open-attachment';
+import { useStaticToggles } from '~/modules/common/blocknote/helpers/toggle-state';
+import { type CustomBlock, type EditorProps, isMediaBlock } from '~/modules/common/blocknote/types';
 import { useMentionLinks } from '~/modules/user/use-mention-links';
 import { cn } from '~/utils/cn';
 
@@ -44,21 +29,6 @@ const allowedUriRegexp = /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|blo
 
 // DOMPurify drops `target` by default: links keep the serializer's `_blank` and open in a new tab like the editor's.
 const sanitizeConfig = { ALLOWED_URI_REGEXP: allowedUriRegexp, ADD_ATTR: ['target'] };
-
-/** First-pass HTML lays out like the resolved pass: a cache hit paints at full height in the first commit. */
-const firstPassHtmlCache = new Map<string, string>();
-const firstPassCacheMax = 300;
-
-/** Which media a document may show depends on its organization, so the cache keys on both. */
-const firstPassKey = (document: string, organizationId?: string) => `${organizationId ?? ''}:${document}`;
-
-const cacheFirstPass = (key: string, html: string) => {
-  if (firstPassHtmlCache.size >= firstPassCacheMax) {
-    const oldest = firstPassHtmlCache.keys().next().value;
-    if (oldest !== undefined) firstPassHtmlCache.delete(oldest);
-  }
-  firstPassHtmlCache.set(key, html);
-};
 
 /** `blocksToFullHTML` throws on a type outside the schema; own keys only, which keeps out `toString`. */
 const isSchemaBlockType = (type: string) => Object.hasOwn(customSchema.blockSchema, type);
@@ -77,6 +47,22 @@ const renderableBlocks = (nodes: unknown, ctx: MediaRefContext): CustomBlock[] =
 
 const fileGroupsIn = (blocks: CustomBlock[]) =>
   fileGroupsOf(blocks.map((block) => ({ id: block.id, type: block.type, props: block.props, hasChildren: block.children.length > 0 })));
+
+/** Which media a document may show depends on its organization: the cache keys on both. */
+const firstPassKey = (document: string, organizationId?: string) => `${organizationId ?? ''}:${document}`;
+
+interface StoredDocument {
+  /** The document and the organization its media may come from. */
+  key: string;
+  /** None for an empty or unparsable document. */
+  blocks: CustomBlock[];
+  groups: FileGroup[];
+}
+
+const storedDocument = (document: string, organizationId?: string): StoredDocument => {
+  const blocks = renderableBlocks(getParsedContent(document), { organizationId });
+  return { key: firstPassKey(document, organizationId), blocks, groups: fileGroupsIn(blocks) };
+};
 
 /** Null when BlockNote cannot render the blocks: that document shows nothing, and no other document fails with it. */
 const toFullHtml = (blocks: CustomBlock[], groups: FileGroup[], previews: ReadonlyMap<string, string> = new Map()): string | null => {
@@ -105,43 +91,11 @@ const resolveTilePreviews = async (blocks: CustomBlock[], groups: FileGroup[], c
   return new Map(previews.filter((entry) => entry !== null));
 };
 
-/** Caches a document's first-pass HTML ahead of render; never call it in a React render or commit (`flushSync`). */
-export function precomputeDocumentHtml(document: string, organizationId?: string): void {
-  const key = firstPassKey(document, organizationId);
-  if (firstPassHtmlCache.has(key)) return;
-  const parsed = getParsedContent(document);
-  if (!parsed) return;
-  const blocks = renderableBlocks(parsed, { organizationId });
-  cacheFirstPass(key, toFullHtml(blocks, fileGroupsIn(blocks)) ?? '');
-}
-
-// A layout effect may not call `blocksToFullHTML` (flushSync), but a microtask it queues still runs before paint.
-const queuedFirstPasses: (() => (() => void) | undefined)[] = [];
-
-const queueFirstPass = (compute: () => (() => void) | undefined) => {
-  queuedFirstPasses.push(compute);
-  if (queuedFirstPasses.length > 1) return;
-  queueMicrotask(() => {
-    const applies = queuedFirstPasses.splice(0).map((run) => run());
-    flushSync(() => {
-      for (const apply of applies) apply?.();
-    });
-  });
-};
-
-interface BlockNoteFullHtmlProps extends Pick<CommonBlockNoteProps, 'id' | 'className' | 'dense' | 'files'> {
-  defaultValue: string;
-  /** For a one-block summary: what follows it stays on its last line, and the surrounding block sets the line height */
-  inline?: boolean;
-  /** Fires once per mount, when the document's HTML is first computed: for an empty document too. */
-  onReady?: () => void;
-}
-
 async function resolveMediaBlocks(
   blocks: CustomBlock[],
   context: RefContext,
   deferred: ReadonlySet<string>,
-): Promise<{ resolved: CustomBlock[]; items: CarouselItemData[]; dropped: ReadonlySet<string> }> {
+): Promise<{ resolved: CustomBlock[]; resolvedUrls: ReadonlyMap<string, string>; dropped: ReadonlySet<string> }> {
   const resolvedUrls = new Map<string, string>();
   const dropped = new Set<string>();
 
@@ -149,7 +103,7 @@ async function resolveMediaBlocks(
     const walked = await Promise.all(
       blocks.map(async (block): Promise<CustomBlock[]> => {
         let props = block.props;
-        const children = block.children?.length ? await walk(block.children) : block.children;
+        const children = await walk(block.children);
 
         // renderableBlocks ran first: a media block here holds a props object.
         if (isMediaBlock(block) && block.props.url && !deferred.has(block.id)) {
@@ -171,108 +125,94 @@ async function resolveMediaBlocks(
     return walked.flat();
   }
 
-  const resolved = await walk(blocks);
-  const items: CarouselItemData[] = [];
-  // From the stored blocks, in the order of `resolved`: an item's `original` is the stored reference
-  const collect = (blocks: CustomBlock[]) => {
-    for (const block of blocks) {
-      if (isMediaBlock(block) && block.props.url && (resolvedUrls.has(block.id) || deferred.has(block.id))) {
-        const { url, attachmentId, name, mimeType } = block.props;
-        items.push({
-          id: block.id,
-          url: resolvedUrls.get(block.id) ?? '',
-          filename: name,
-          contentType: mimeType || block.type,
-          original: { url, attachmentId, context },
-        });
-      }
-      collect(block.children);
-    }
-  };
-  collect(blocks);
-  return { resolved, items, dropped };
+  return { resolved: await walk(blocks), resolvedUrls, dropped };
 }
 
-export function BlockNoteFullHtml({ id, defaultValue, className, dense = false, inline = false, files, onReady }: BlockNoteFullHtmlProps) {
-  const { organizationId, tenantId, zipName, documentKey, opensPreview } = files ?? {};
-  const containerRef = useRef<HTMLDivElement>(null);
+// `blocksToFullHTML` renders through flushSync, which React refuses inside a render or a commit. A first pass is
+// computed ahead of render (`precomputeDocumentHtml`) or in a microtask a layout effect queues, which runs before paint.
 
-  // An empty first pass counts as `ready`: an empty document has nothing to wait for.
+/** First-pass HTML lays out like the resolved pass: a cache hit paints at full height in the first commit. */
+const firstPassHtmlCache = new Map<string, string>();
+// Characters of key and HTML together, about 16 MB as UTF-16: a few large documents push out many small ones
+const firstPassCacheBudget = 8_000_000;
+let firstPassCacheSize = 0;
+
+const cacheFirstPass = (key: string, html: string) => {
+  firstPassHtmlCache.set(key, html);
+  firstPassCacheSize += key.length + html.length;
+  for (const [oldKey, oldHtml] of firstPassHtmlCache) {
+    if (firstPassCacheSize <= firstPassCacheBudget) break;
+    firstPassHtmlCache.delete(oldKey);
+    firstPassCacheSize -= oldKey.length + oldHtml.length;
+  }
+};
+
+/** Caches a document's first-pass HTML ahead of render. */
+export function precomputeDocumentHtml(document: string, organizationId?: string): void {
+  if (firstPassHtmlCache.has(firstPassKey(document, organizationId))) return;
+  const { key, blocks, groups } = storedDocument(document, organizationId);
+  if (blocks.length) cacheFirstPass(key, toFullHtml(blocks, groups) ?? '');
+}
+
+const queuedFirstPasses: (() => (() => void) | undefined)[] = [];
+
+const queueFirstPass = (compute: () => (() => void) | undefined) => {
+  queuedFirstPasses.push(compute);
+  if (queuedFirstPasses.length > 1) return;
+  queueMicrotask(() => {
+    const applies = queuedFirstPasses.splice(0).map((run) => run());
+    flushSync(() => {
+      for (const apply of applies) apply?.();
+    });
+  });
+};
+
+interface RenderState {
+  /** The document `html` shows; null before its first pass. */
+  key: string | null;
+  html: string;
+  /** The file groups `html` holds, whose footers render into it. */
+  groups: FileGroup[];
+  /** Block id to the URL its media shows. */
+  urls: ReadonlyMap<string, string>;
+}
+
+const noUrls: ReadonlyMap<string, string> = new Map();
+const unrendered: RenderState = { key: null, html: '', groups: [], urls: noUrls };
+
+/** The HTML of `stored`: its first pass, then its resolved pass, again when a pending upload's file arrives. */
+function useDocumentHtml(stored: StoredDocument, context: RefContext): RenderState {
+  const { tenantId, organizationId } = context;
   const [renderState, setRenderState] = useState<RenderState>(() => {
-    const cached = firstPassHtmlCache.get(firstPassKey(defaultValue, organizationId));
-    return { html: cached ?? '', items: [], ready: cached !== undefined, groups: [] };
+    const html = firstPassHtmlCache.get(stored.key);
+    return html === undefined ? unrendered : { key: stored.key, html, groups: stored.groups, urls: noUrls };
   });
-  const footers = useFileGroupFooters(containerRef, renderState.html);
-  const playing = usePlayingInPlace(containerRef, renderState.html);
-
-  useMentionLinks(containerRef, renderState.html);
-
-  const hasToggles = !inline;
-  const terms = useMatchScope();
-  const termsKey = terms.join(' ');
-  // Ids of toggles the reader closed while the current terms held them open for a match.
-  const dismissedRef = useRef({ termsKey, ids: new Set<string>() });
-
-  const applyToggles = useEffectEvent(() => {
-    if (!containerRef.current || !hasToggles) return;
-    if (dismissedRef.current.termsKey !== termsKey) dismissedRef.current = { termsKey, ids: new Set() };
-    showToggles(containerRef.current, { terms, dismissed: dismissedRef.current.ids });
-  });
-  // The HTML draws every toggle open: each takes its state before the browser paints the commit that set the HTML.
-  useLayoutEffect(() => applyToggles(), [renderState.html, termsKey, hasToggles]);
-  useEffect(() => subscribeToggleStates(() => applyToggles()), []);
 
   // Bumped when a pending upload's file arrives, so the resolved pass swaps its placeholder for the file.
   const [uploadsArrived, setUploadsArrived] = useState(0);
   useEffect(() => subscribePendingUploads(() => setUploadsArrived((count) => count + 1)), []);
 
-  const fireReady = useEffectEvent(() => onReady?.());
-  const readyFiredRef = useRef(false);
-  useEffect(() => {
-    if (!renderState.ready || readyFiredRef.current) return;
-    readyFiredRef.current = true;
-    fireReady();
-  }, [renderState.ready]);
-
-  // A re-run for the document already shown keeps its HTML until the resolved pass replaces it
-  const shownKeyRef = useRef<string | null>(null);
-
   useLayoutEffect(() => {
-    const cacheKey = firstPassKey(defaultValue, organizationId);
-    const sameDocument = shownKeyRef.current === cacheKey;
-    shownKeyRef.current = cacheKey;
-
-    const parsed = getParsedContent(defaultValue);
-    if (!parsed) {
-      setRenderState({ html: '', items: [], ready: true, groups: [] });
-      return;
-    }
-    const blocks = renderableBlocks(parsed, { organizationId });
-    const groups = fileGroupsIn(blocks);
-
+    const { key, blocks, groups } = stored;
+    if (!blocks.length) return;
     let cancelled = false;
 
-    const cached = firstPassHtmlCache.get(cacheKey);
-    if (!sameDocument || !renderState.ready) {
-      if (cached !== undefined) {
-        // Covers defaultValue changes after mount; on first mount the initializer already painted it.
-        setRenderState((prev) =>
-          prev.html === cached && prev.ready && sameFileGroups(prev.groups, groups) ? prev : { html: cached, items: [], ready: true, groups },
-        );
-      } else {
-        queueFirstPass(() => {
-          if (cancelled) return;
-          let html = firstPassHtmlCache.get(cacheKey);
-          if (html === undefined) {
-            html = toFullHtml(blocks, groups) ?? '';
-            cacheFirstPass(cacheKey, html);
-          }
-          return () => setRenderState({ html, items: [], ready: true, groups });
-        });
-      }
-    }
+    // A first pass never replaces HTML this document already shows: its resolved pass may be on screen.
+    const showFirstPass = (html: string) => setRenderState((prev) => (prev.key === key ? prev : { key, html, groups, urls: noUrls }));
+    const cached = firstPassHtmlCache.get(key);
+    if (cached !== undefined) showFirstPass(cached);
+    else
+      queueFirstPass(() => {
+        if (cancelled) return;
+        let html = firstPassHtmlCache.get(key);
+        if (html === undefined) {
+          html = toFullHtml(blocks, groups) ?? '';
+          cacheFirstPass(key, html);
+        }
+        return () => showFirstPass(html);
+      });
 
-    async function resolveUrls(blocks: CustomBlock[]) {
+    async function resolveUrls() {
       const context = { tenantId, organizationId };
 
       // Alongside the files: the tiles shown are known from the first pass
@@ -289,75 +229,75 @@ export function BlockNoteFullHtml({ id, defaultValue, className, dense = false, 
       }
       if (cancelled) return;
       // Regrouped: a gone file renders nothing, and its neighbours may then group differently.
-      const { resolved, items } = pass;
+      const { resolved, resolvedUrls } = pass;
       const resolvedGroups = fileGroupsIn(resolved);
+      const showResolved = (previews?: ReadonlyMap<string, string>) =>
+        setRenderState({ key, html: toFullHtml(resolved, resolvedGroups, previews) ?? '', groups: resolvedGroups, urls: resolvedUrls });
       const shownPreviews = previews;
-      setRenderState({ html: toFullHtml(resolved, resolvedGroups, shownPreviews) ?? '', items, ready: true, groups: resolvedGroups });
+      showResolved(shownPreviews);
 
       // First pages and posters render once they arrive; without any, nothing renders again
       const arrived = await resolvingPreviews;
       if (cancelled || shownPreviews || arrived.size === 0) return;
-      setRenderState({ html: toFullHtml(resolved, resolvedGroups, arrived) ?? '', items, ready: true, groups: resolvedGroups });
+      showResolved(arrived);
     }
 
-    void resolveUrls(blocks);
+    void resolveUrls();
     return () => {
       cancelled = true;
     };
-  }, [defaultValue, tenantId, organizationId, uploadsArrived]);
+  }, [stored, tenantId, organizationId, uploadsArrived]);
+
+  // An empty document is ready as it renders: it has nothing to wait for.
+  return stored.blocks.length ? renderState : { ...unrendered, key: stored.key };
+}
+
+interface BlockNoteFullHtmlProps extends Pick<EditorProps, 'id' | 'className' | 'dense' | 'files'> {
+  defaultValue: string;
+  /** For a one-block summary: what follows it stays on its last line, and the surrounding block sets the line height */
+  inline?: boolean;
+  /** Fires once per mount, when the document's HTML is first computed: for an empty document too. */
+  onReady?: () => void;
+}
+
+export function BlockNoteFullHtml({ id, defaultValue, className, dense = false, inline = false, files, onReady }: BlockNoteFullHtmlProps) {
+  const { organizationId, tenantId, zipName, documentKey, opensPreview } = files ?? {};
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Memoized for its identity, which the render effect depends on: parsed once per document
+  const stored = useMemo(() => storedDocument(defaultValue, organizationId), [defaultValue, organizationId]);
+  const { key, html, groups, urls } = useDocumentHtml(stored, { tenantId, organizationId });
+  const footers = useFileGroupFooters(containerRef, html);
+  const playing = usePlayingInPlace(containerRef, html);
+  const toggles = useStaticToggles(containerRef, html, !inline);
+
+  useMentionLinks(containerRef, html);
+
+  const ready = key !== null;
+  const fireReady = useEffectEvent(() => onReady?.());
+  const readyFiredRef = useRef(false);
+  useEffect(() => {
+    if (!ready || readyFiredRef.current) return;
+    readyFiredRef.current = true;
+    fireReady();
+  }, [ready]);
 
   const handleClick: MouseEventHandler = (event) => {
-    const target = event.target instanceof Element ? event.target : null;
-    const play = target?.closest<HTMLElement>('[data-play-src]');
-    if (play) {
-      event.preventDefault();
-      event.stopPropagation();
-      return playing.start(play);
-    }
-    // A video playing in place takes its own clicks, and a card around the render takes none of them
-    if (target?.closest('.bn-file-tile[data-view="playing"]')) return event.stopPropagation();
-    if (target && hasToggles) {
-      const button = target.closest(toggleButtonSelector);
-      const blockId = button ? toggleBlockId(button) : undefined;
-      if (button && blockId) {
-        // The arrow only opens or closes its toggle: nothing around it (editing, a card, the preview) takes the click.
-        event.stopPropagation();
-        const open = button.getAttribute('aria-expanded') !== 'true';
-        if (open) dismissedRef.current.ids.delete(blockId);
-        else dismissedRef.current.ids.add(blockId);
-        storeToggleOpen(blockId, open);
-        return;
-      }
-      // Content a match revealed stays open once clicked into: an editor the click starts shows it at the same place.
-      for (const openedId of openedByMatch(target)) storeToggleOpen(openedId, true);
-    }
+    const { target } = event;
+    if (!(target instanceof Element) || playing.onClick(event, target) || toggles.onClick(event, target)) return;
+    if (!opensPreview || urls.size === 0) return;
 
-    const { items } = renderState;
-    const resolved = items.filter(({ url }) => url);
-    if (!opensPreview || resolved.length === 0) return;
-
-    const blockId = findClickedMediaBlockId(event.target);
+    const blockId = findClickedMediaBlockId(target);
     if (!blockId) return;
 
     event.preventDefault();
     // Opened at the click: a host may swap this render for an editor on the same click, or the page may close meanwhile
-    const viewer = openMediaCarousel(resolved, blockId, containerRef);
-    if (resolved.length === items.length) return;
-    // The files behind a "+N" tile join the viewer once resolved; a file that is gone has no slide
-    const resolveDeferred = async (item: CarouselItemData) =>
-      item.url || !item.original ? item : { ...item, url: await resolveBlockNoteFileRef(item.original.url, item.original.context).catch(() => '') };
-    void Promise.all(items.map(resolveDeferred)).then((all) =>
-      updateAttachmentDialog(
-        viewer,
-        all.filter(({ url }) => url),
-      ),
-    );
+    void openMediaBlocks(stored.blocks, { tenantId, organizationId }, { blockId, triggerRef: containerRef, shown: urls });
   };
 
   // A group's files as stored: their names and references, never the URLs a pass resolved them to.
   const downloadGroup = (group: FileGroup, run: Pick<GroupDownloadOptions, 'signal' | 'onProgress'>) => {
-    const stored = renderableBlocks(getParsedContent(defaultValue) ?? [], { organizationId });
-    const members = group.blockIds.flatMap((blockId) => stored.find((block) => block.id === blockId) ?? []);
+    const members = group.blockIds.flatMap((blockId) => stored.blocks.find((block) => block.id === blockId) ?? []);
     return downloadGroupFiles(members, { tenantId, organizationId }, { zipName, ...run });
   };
 
@@ -374,9 +314,9 @@ export function BlockNoteFullHtml({ id, defaultValue, className, dense = false, 
         // select-text opts this content back into text selection inside the focusable, click-to-expand Card.
         className="bn-static-editor bn-default-styles select-text"
         // biome-ignore lint/security/noDangerouslySetInnerHtml: input is sanitized via DOMPurify before render
-        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(renderState.html, sanitizeConfig) }}
+        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html, sanitizeConfig) }}
       />
-      {renderState.groups.map((group) => {
+      {groups.map((group) => {
         const element = footers.get(group.id);
         return (
           element &&
@@ -387,88 +327,7 @@ export function BlockNoteFullHtml({ id, defaultValue, className, dense = false, 
   );
 }
 
-const showPlaying = (tile: Element, video: HTMLVideoElement) => {
-  video.dataset.view = tile.getAttribute('data-view') ?? '';
-  tile.querySelector('.bn-file-tile-face')?.after(video);
-  tile.setAttribute('data-view', 'playing');
-};
-
-/** Plays a lone video in place of its poster, like the editor's tile. */
-const playInPlace = (button: HTMLElement) => {
-  const tile = button.closest('.bn-file-tile');
-  const src = button.dataset.playSrc;
-  if (!tile || !src) return null;
-  const video = Object.assign(document.createElement('video'), {
-    className: 'bn-file-tile-image',
-    src,
-    controls: true,
-    autoplay: true,
-    playsInline: true,
-  });
-  video.addEventListener(
-    'ended',
-    () => {
-      video.closest('.bn-file-tile')?.setAttribute('data-view', video.dataset.view ?? '');
-      video.remove();
-    },
-    { once: true },
-  );
-  showPlaying(tile, video);
-  video.focus();
-  return video;
-};
-
-interface PlayingVideo {
-  video: HTMLVideoElement;
-  /** Whether the video held focus when the HTML last rendered: a render removes it from the page and blurs it. */
-  focused: boolean;
-}
-
-/** Moves each playing video into its new tile after a render, before the browser pauses it for leaving the page. */
-function usePlayingInPlace(containerRef: RefObject<HTMLDivElement | null>, html: string) {
-  const playingRef = useRef(new Map<string, PlayingVideo>());
-  useLayoutEffect(() => {
-    for (const [blockId, playing] of playingRef.current) {
-      const { video } = playing;
-      if (video.isConnected) continue;
-      const tile = containerRef.current?.querySelector(`[data-id="${CSS.escape(blockId)}"] .bn-file-tile[data-natural-shape]`);
-      if (!tile || video.ended) {
-        video.pause();
-        playingRef.current.delete(blockId);
-        continue;
-      }
-      showPlaying(tile, video);
-      if (playing.focused) video.focus({ preventScroll: true });
-    }
-  }, [containerRef, html]);
-  const start = (button: HTMLElement) => {
-    const video = playInPlace(button);
-    const blockId = button.closest('[data-id]')?.getAttribute('data-id');
-    if (!video || !blockId) return;
-    const playing = { video, focused: document.activeElement === video };
-    video.addEventListener('focus', () => {
-      playing.focused = true;
-    });
-    // A render blurs the video too: only a blur that leaves it in the page is the person's
-    video.addEventListener('blur', () =>
-      queueMicrotask(() => {
-        if (video.isConnected && document.activeElement !== video) playing.focused = false;
-      }),
-    );
-    playingRef.current.set(blockId, playing);
-  };
-  return { start };
-}
-
-interface RenderState {
-  html: string;
-  /** What the viewer opens, in document order. */
-  items: CarouselItemData[];
-  ready: boolean;
-  /** The file groups `html` holds, whose footers render into it. */
-  groups: FileGroup[];
-}
-
+/** The static render's twin of `FileGroupFooters`: the footer elements the HTML holds, by group id. */
 function useFileGroupFooters(containerRef: RefObject<HTMLDivElement | null>, html: string) {
   const [footers, setFooters] = useState<ReadonlyMap<string, Element>>(new Map());
   useLayoutEffect(() => {

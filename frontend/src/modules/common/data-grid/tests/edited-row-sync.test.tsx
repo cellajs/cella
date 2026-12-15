@@ -4,8 +4,8 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it } from 'vitest';
-import { DataGrid } from '../data-grid';
-import type { Column } from '../types';
+import { DataGrid } from '~/modules/common/data-grid/data-grid';
+import type { Column } from '~/modules/common/data-grid/types';
 
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -32,7 +32,20 @@ it('a row synced in above the edited row leaves the editor open on that row with
   const root = createRoot(container);
   const first = { id: 'a', name: 'A' };
   const edited = { id: 'b', name: 'B' };
-  const renderGrid = (rows: Row[]) => act(() => root.render(<DataGrid<Row> columns={columns} rows={rows} rowKeyGetter={(row) => row.id} />));
+  const renderGrid = (rows: Row[]) =>
+    act(() =>
+      root.render(
+        <DataGrid<Row>
+          columns={columns}
+          rows={rows}
+          rowKeyGetter={(row) => row.id}
+          rowHeight={52}
+          enableVirtualization
+          columnWidths={new Map()}
+          onColumnWidthsChange={() => {}}
+        />,
+      ),
+    );
 
   renderGrid([first, edited]);
   const cell = container.querySelector('[role="row"][aria-rowindex="3"] [role="gridcell"]')!;

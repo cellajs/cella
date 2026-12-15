@@ -1,18 +1,10 @@
 // review:unreviewed
 
-import { Field } from '@base-ui/react/field';
-import { cva, type VariantProps } from 'class-variance-authority';
-import * as React from 'react';
-import type { ControllerProps, FieldPath, FieldValues, FormProviderProps } from 'react-hook-form';
-import { Controller, FormProvider, useFormContext, useFormState } from 'react-hook-form';
-import { useTranslation } from 'react-i18next';
-import { isTKey } from '~/lib/i18n-locales';
-import { HelpCollapse, HelpToggle } from '~/modules/ui/help-toggle';
+import type { ComponentProps } from 'react';
 import { Label } from '~/modules/ui/label';
-import { Separator } from '~/modules/ui/separator';
 import { cn } from '~/utils/cn';
 
-export function FieldSet({ className, ...props }: React.ComponentProps<'fieldset'>) {
+export function FieldSet({ className, ...props }: ComponentProps<'fieldset'>) {
   return (
     <fieldset
       data-slot="field-set"
@@ -22,23 +14,19 @@ export function FieldSet({ className, ...props }: React.ComponentProps<'fieldset
   );
 }
 
-export function FieldLegend({ className, variant = 'legend', ...props }: React.ComponentProps<'legend'> & { variant?: 'legend' | 'label' }) {
-  return (
-    <legend
-      data-slot="field-legend"
-      data-variant={variant}
-      className={cn('mb-3 font-medium', 'data-[variant=legend]:text-base', 'data-[variant=label]:text-sm', className)}
-      {...props}
-    />
-  );
+export function FieldLegend({ className, ...props }: ComponentProps<'legend'>) {
+  return <legend data-slot="field-legend" className={cn('mb-3 text-sm font-medium', className)} {...props} />;
 }
 
-export function FieldGroup({ className, ...props }: React.ComponentProps<'div'>) {
+export function FieldLayout({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
-      data-slot="field-group"
+      role="group"
+      data-slot="field"
       className={cn(
-        'group/field-group @container/field-group flex w-full flex-col gap-7 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4',
+        'group/field data-[invalid=true]:text-destructive flex w-full flex-row items-center gap-3',
+        '[&>[data-slot=field-label]]:flex-auto',
+        'has-[>[data-slot=field-content]]:items-start has-[>[data-slot=field-content]]:*:[[role=checkbox],[role=radio]]:mt-px',
         className,
       )}
       {...props}
@@ -46,36 +34,7 @@ export function FieldGroup({ className, ...props }: React.ComponentProps<'div'>)
   );
 }
 
-const fieldLayoutVariants = cva('group/field data-[invalid=true]:text-destructive flex w-full gap-3', {
-  variants: {
-    orientation: {
-      vertical: ['flex-col *:w-full [&>.sr-only]:w-auto'],
-      horizontal: [
-        'flex-row items-center',
-        '[&>[data-slot=field-label]]:flex-auto',
-        'has-[>[data-slot=field-content]]:items-start has-[>[data-slot=field-content]]:*:[[role=checkbox],[role=radio]]:mt-px',
-      ],
-      responsive: [
-        'flex-col *:w-full @md/field-group:flex-row @md/field-group:items-center @md/field-group:*:w-auto [&>.sr-only]:w-auto',
-        '@md/field-group:[&>[data-slot=field-label]]:flex-auto',
-        '@md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:has-[>[data-slot=field-content]]:*:[[role=checkbox],[role=radio]]:mt-px',
-      ],
-    },
-  },
-  defaultVariants: { orientation: 'vertical' },
-});
-
-export function FieldLayout({
-  className,
-  orientation = 'vertical',
-  ...props
-}: React.ComponentProps<'div'> & VariantProps<typeof fieldLayoutVariants>) {
-  return (
-    <div role="group" data-slot="field" data-orientation={orientation} className={cn(fieldLayoutVariants({ orientation }), className)} {...props} />
-  );
-}
-
-export function FieldContent({ className, ...props }: React.ComponentProps<'div'>) {
+export function FieldContent({ className, ...props }: ComponentProps<'div'>) {
   return <div data-slot="field-content" className={cn('group/field-content flex flex-1 flex-col gap-1.5 leading-snug', className)} {...props} />;
 }
 
@@ -83,7 +42,7 @@ export function FieldLabel({
   className,
   card,
   ...props
-}: React.ComponentProps<typeof Label> & {
+}: ComponentProps<typeof Label> & {
   /** Turns the label into a choice tile around a nested `FieldLayout`. */
   card?: boolean;
 }) {
@@ -106,190 +65,20 @@ export function FieldLabel({
   );
 }
 
-export function FieldTitle({ className, ...props }: React.ComponentProps<'div'>) {
+export function FieldTitle({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
-      data-slot="field-label"
+      data-slot="field-title"
       className={cn('flex w-fit items-center gap-2 text-sm leading-snug font-medium group-data-[disabled=true]/field:opacity-50', className)}
       {...props}
     />
   );
 }
 
-export function FieldDescription({ className, ...props }: React.ComponentProps<'p'>) {
+export function FieldDescription({ className, ...props }: ComponentProps<'p'>) {
   return <p data-slot="field-description" className={cn('text-muted-foreground text-sm font-normal', className)} {...props} />;
 }
 
-export function FieldSeparator({ children, className, ...props }: React.ComponentProps<'div'> & { children?: React.ReactNode }) {
-  return (
-    <div
-      data-slot="field-separator"
-      data-content={!!children}
-      className={cn('relative -my-2 h-5 text-sm group-data-[variant=outline]/field-group:-mb-2', className)}
-      {...props}
-    >
-      <Separator className="absolute inset-0 top-1/2" />
-      {children && (
-        <span className="bg-background text-muted-foreground relative mx-auto block w-fit px-2" data-slot="field-separator-content">
-          {children}
-        </span>
-      )}
-    </div>
-  );
-}
-
-export function FieldError({
-  className,
-  children,
-  errors,
-  ...props
-}: React.ComponentProps<'div'> & { errors?: Array<{ message?: string } | undefined> }) {
-  const content = (() => {
-    if (children) return children;
-    if (!errors) return null;
-    if (errors.length === 1 && errors[0]?.message) return errors[0].message;
-    return (
-      <ul className="ml-4 flex list-disc flex-col gap-1">
-        {errors.map(
-          (error, index) =>
-            // biome-ignore lint/suspicious/noArrayIndexKey: error list rendered once at validation time; not reordered.
-            error?.message && <li key={index}>{error.message}</li>,
-        )}
-      </ul>
-    );
-  })();
-
-  if (!content) return null;
-
-  return (
-    <div role="alert" data-slot="field-error" className={cn('text-destructive text-sm font-normal', className)} {...props}>
-      {content}
-    </div>
-  );
-}
-
-interface FieldStateContextValue {
-  invalid: boolean;
-  isDirty: boolean;
-  isTouched: boolean;
-  error?: { type?: string | number; message?: string };
-}
-
-const FieldStateContext = React.createContext<FieldStateContextValue>({ invalid: false, isDirty: false, isTouched: false });
-
-const useFieldState = () => React.useContext(FieldStateContext);
-
-export function Form<TFieldValues extends FieldValues, TContext = unknown, TTransformedValues extends FieldValues = TFieldValues>(
-  props: FormProviderProps<TFieldValues, TContext, TTransformedValues>,
-) {
-  return <FormProvider {...props} />;
-}
-
-export function FormField<TFieldValues extends FieldValues = FieldValues, TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>>({
-  render,
-  ...props
-}: ControllerProps<TFieldValues, TName>) {
-  const { getFieldState } = useFormContext();
-  const formState = useFormState({ name: props.name });
-
-  return (
-    <Controller
-      {...props}
-      render={(renderProps) => {
-        const fieldState = getFieldState(props.name, formState);
-        return (
-          <FieldStateContext.Provider
-            value={{ invalid: fieldState.invalid, isDirty: fieldState.isDirty, isTouched: fieldState.isTouched, error: fieldState.error }}
-          >
-            {render(renderProps)}
-          </FieldStateContext.Provider>
-        );
-      }}
-    />
-  );
-}
-
-export function FormItem({ className, name, ...props }: Omit<React.ComponentProps<'div'>, 'name'> & { name?: string; disabled?: boolean }) {
-  const { invalid, isDirty, isTouched } = useFieldState();
-
-  return (
-    <Field.Root
-      data-slot="form-item"
-      name={name}
-      id={name ? `${name.toLowerCase()}-form-item-container` : undefined}
-      invalid={invalid}
-      dirty={isDirty}
-      touched={isTouched}
-      className={cn('flex flex-col gap-2', className)}
-      {...props}
-    />
-  );
-}
-
-export function RequiredMark() {
-  return <span className="text-muted-foreground ml-1">*</span>;
-}
-
-export function FormLabel({
-  className,
-  nativeLabel = true,
-  help,
-  required,
-  children,
-  ...props
-}: React.ComponentProps<'label'> & {
-  nativeLabel?: boolean;
-  help?: React.ReactNode;
-  required?: boolean;
-}) {
-  const [helpOpen, setHelpOpen] = React.useState(false);
-
-  const label = (
-    <Field.Label
-      data-slot="form-label"
-      nativeLabel={nativeLabel}
-      // Base UI expects a non-native label, which names a group control, to be no `<label>`
-      render={nativeLabel ? undefined : <div />}
-      className={cn('data-invalid:text-destructive w-fit text-sm/4.5 font-medium select-none', className)}
-      {...props}
-    >
-      {children}
-      {required && <RequiredMark />}
-    </Field.Label>
-  );
-
-  if (help === undefined || help === null) return label;
-
-  return (
-    <div className="flex flex-col">
-      <div className="flex items-center gap-2">
-        {label}
-        <HelpToggle open={helpOpen} onToggle={() => setHelpOpen((open) => !open)} className="-my-1" />
-      </div>
-      <HelpCollapse open={helpOpen}>
-        <Field.Description render={<div />}>{help}</Field.Description>
-      </HelpCollapse>
-    </div>
-  );
-}
-
-/** Makes its one child Base UI's input `Field.Control`; a Base UI Select or Checkbox joins `FormItem` without it. */
-export function FormControl({ children }: { children: React.ReactElement }) {
-  return <Field.Control render={children} />;
-}
-
-/** `messages` gives plain words per error type, for a rule whose own message is technical. */
-export function FormMessage({ className, children, messages, ...props }: React.ComponentProps<'p'> & { messages?: Record<string, string> }) {
-  const { t } = useTranslation();
-  const { error } = useFieldState();
-  const message = (error?.type && messages?.[error.type]) || (error?.message ?? '');
-  const body = error ? (message && isTKey(message) ? t(message) : message) : children;
-
-  if (!body) return null;
-
-  return (
-    <Field.Error match={!!error} render={<p />} data-slot="form-message" className={cn('text-destructive text-sm', className)} {...props}>
-      {body}
-    </Field.Error>
-  );
+export function FieldError({ className, ...props }: ComponentProps<'div'>) {
+  return <div role="alert" data-slot="field-error" className={cn('text-destructive text-sm font-normal', className)} {...props} />;
 }

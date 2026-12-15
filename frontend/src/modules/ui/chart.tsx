@@ -1,6 +1,7 @@
 // review:unreviewed
 
-import * as React from 'react';
+import i18n from 'i18next';
+import { type ComponentProps, type ComponentType, createContext, type ReactNode, use, useId } from 'react';
 import * as RechartsPrimitive from 'recharts';
 import type { LegendPayload } from 'recharts/types/component/DefaultLegendContent';
 import type { NameType, Payload, ValueType } from 'recharts/types/component/DefaultTooltipContent';
@@ -14,7 +15,7 @@ import { cn } from '~/utils/cn';
 const themes = { light: '', dark: '.dark' } as const;
 
 export type ChartConfig = {
-  [k in string]: { label?: React.ReactNode; icon?: React.ComponentType } & (
+  [k in string]: { label?: ReactNode; icon?: ComponentType } & (
     | { color?: string; theme?: never }
     | { color?: never; theme: Record<keyof typeof themes, string> }
   );
@@ -32,14 +33,14 @@ type CustomTooltipProps = Omit<TooltipContentProps<ValueType, NameType>, 'active
   indicator?: 'line' | 'dot' | 'dashed';
   nameKey?: string;
   labelKey?: string;
-  labelFormatter?: (label: TooltipContentProps<number, string>['label'], payload: TooltipContentProps<number, string>['payload']) => React.ReactNode;
+  labelFormatter?: (label: TooltipContentProps<number, string>['label'], payload: TooltipContentProps<number, string>['payload']) => ReactNode;
   formatter?: (
     value: number | string,
     name: string,
     item: Payload<number | string, string>,
     index: number,
     payload: readonly Payload<number | string, string>[],
-  ) => React.ReactNode;
+  ) => ReactNode;
   labelClassName?: string;
   color?: string;
 };
@@ -52,10 +53,10 @@ interface ChartLegendContentProps {
   nameKey?: string;
 }
 
-const ChartContext = React.createContext<ChartContextProps | null>(null);
+const ChartContext = createContext<ChartContextProps | null>(null);
 
 function useChart() {
-  const context = React.useContext(ChartContext);
+  const context = use(ChartContext);
 
   if (!context) throw new Error('useChart must be used within a <ChartContainer />');
 
@@ -68,12 +69,12 @@ export function ChartContainer({
   children,
   config,
   ...props
-}: React.ComponentProps<'div'> & { config: ChartConfig; children: React.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>['children'] }) {
-  const uniqueId = React.useId();
+}: ComponentProps<'div'> & { config: ChartConfig; children: ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>['children'] }) {
+  const uniqueId = useId();
   const chartId = `chart-${id || uniqueId.replace(/:/g, '')}`;
 
   return (
-    <ChartContext.Provider value={{ config }}>
+    <ChartContext value={{ config }}>
       <div
         data-slot="chart"
         data-chart={chartId}
@@ -86,7 +87,7 @@ export function ChartContainer({
         <ChartStyle id={chartId} config={config} />
         <RechartsPrimitive.ResponsiveContainer>{children}</RechartsPrimitive.ResponsiveContainer>
       </div>
-    </ChartContext.Provider>
+    </ChartContext>
   );
 }
 
@@ -206,7 +207,9 @@ export function ChartTooltipContent({
                       {nestLabel ? tooltipLabel : null}
                       <span className="text-muted-foreground">{itemConfig?.label || item.name}</span>
                     </div>
-                    {item.value != null && <span className="text-foreground font-mono font-medium tabular-nums">{item.value.toLocaleString()}</span>}
+                    {item.value != null && (
+                      <span className="text-foreground font-mono font-medium tabular-nums">{item.value.toLocaleString(i18n.language)}</span>
+                    )}
                   </div>
                 </>
               )}

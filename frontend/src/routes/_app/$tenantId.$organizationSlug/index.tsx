@@ -1,9 +1,9 @@
 // review:reviewed by:flipvanhaaren (2026-12-14, 17d215a5)
 
 import { createFileRoute } from '@tanstack/react-router';
-import { withSuspense } from '~/modules/common/with-suspense';
 import { OrganizationLobby } from '~/modules/organization/organization-lobby';
 import { cachedOrganizationName } from '~/modules/organization/route-logic';
+import { withSuspense } from '~/modules/shell/with-suspense';
 import { pageHead } from '~/utils/app-title';
 
 export const Route = createFileRoute('/_app/$tenantId/$organizationSlug/')({

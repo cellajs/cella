@@ -3,10 +3,12 @@
 import type { InfiniteQueryExecuteOptions, QueryExecuteOptions, QueryKey } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { type EntityType, isSwitchOn } from 'shared';
+import { userReadShare } from 'shared/sync/sync-pace';
+import { sleep } from 'shared/utils/sleep';
 import { useStore } from 'zustand';
 import { backgroundFillQueries } from '~/background-fill.app';
 import type { ApiError } from '~/lib/api';
-import { msUntilBudget, userReadShare } from '~/lib/reported-budgets';
+import { msUntilBudget } from '~/lib/reported-budgets';
 import { canAccess, currentAccess } from '~/modules/entities/use-can';
 import { memberQueryKeys } from '~/modules/memberships/query';
 import type { UserMenuItem } from '~/modules/navigation/types';
@@ -16,7 +18,7 @@ import { queryClient } from '~/query/query-client';
 import { isOpaqueView } from '~/query/sync/catchup';
 import { streamManager } from '~/query/sync/stream-manager';
 import { syncStore } from '~/query/sync/sync-store';
-import { waitFor, whenVisible } from '~/utils/wait-for';
+import { whenVisible } from '~/utils/waits';
 
 /** Options of a standard or an infinite query. */
 export interface BackgroundFillQuery {
@@ -41,7 +43,7 @@ const isInfiniteCall = (options: SyncInfiniteCall | SyncSingleCall): options is 
 async function runBackgroundFill(signal: AbortSignal): Promise<void> {
   // The fill waits a second for the page's own requests, and after a start over for this client's refetch slot.
   const { refetchDueAt } = syncStore.getState();
-  await waitFor(Math.max(1000, (refetchDueAt ?? 0) - Date.now()));
+  await sleep(Math.max(1000, (refetchDueAt ?? 0) - Date.now()));
   await whenVisible();
   if (signal.aborted) return;
 
@@ -66,7 +68,7 @@ async function runBackgroundFill(signal: AbortSignal): Promise<void> {
   for (const item of otherItems) {
     if (signal.aborted) return;
     // Staggered, so the background seeding does not burst the server.
-    await waitFor(500);
+    await sleep(500);
     await fillWithinBudget(item, signal);
   }
 
@@ -77,7 +79,7 @@ async function runBackgroundFill(signal: AbortSignal): Promise<void> {
 async function fillWithinBudget(item: UserMenuItem, signal: AbortSignal): Promise<void> {
   const wait = msUntilBudget('read', userReadShare);
   if (wait) console.debug(`[BackgroundFill] Waiting ${Math.ceil(wait / 1000)}s for the read budget`);
-  await waitFor(wait);
+  await sleep(wait);
   if (!signal.aborted) await fillMenuItem(item);
 }
 

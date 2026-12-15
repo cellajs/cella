@@ -13,8 +13,7 @@ import { ErrorNotice } from '~/modules/common/error-notice';
 import { NamedText } from '~/modules/common/named-text';
 import { ScopeBadges } from '~/modules/common/scope-badges';
 import { Spinner } from '~/modules/common/spinner';
-import { Button, glassClass } from '~/modules/ui/button';
-import { cn } from '~/utils/cn';
+import { Button } from '~/modules/ui/button';
 
 const refusalLabels: Record<NonNullable<ConsentDetails['refusal']>, TKey> = {
   not_a_member: 'c:oauth_refusal.not_a_member',
@@ -56,7 +55,7 @@ export function OAuthConsentPage() {
         {organization && <p className="text-sm">{t('c:oauth_consent_target.organization', { organization })}</p>}
       </AuthHeader>
 
-      <div className={cn(glassClass, 'rounded-xl border p-3')}>
+      <div className="glass rounded-xl border p-3">
         <ScopeBadges scopes={scopes} withLabels />
       </div>
 

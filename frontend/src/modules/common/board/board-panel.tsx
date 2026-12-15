@@ -1,7 +1,6 @@
 // review:unreviewed
 
 import type { MouseEvent, ReactNode } from 'react';
-import { hintFadeIn, hintFadeOut } from '~/modules/common/resizable-panels/resizable-panels';
 import { cn } from '~/utils/cn';
 import { formatCount } from '~/utils/format-count';
 import { tw } from '~/utils/tw';
@@ -17,7 +16,7 @@ export function BoardPanelHeader({ leading, actions, isCollapsed, className }: B
   return (
     <div className={cn('z-50 flex min-h-13 items-center gap-2 rounded-lg rounded-b-none border border-b-0 p-2 max-sm:hidden', className)}>
       {leading}
-      {!isCollapsed && actions && <div className={cn(hintFadeOut, 'flex grow items-center justify-end gap-2')}>{actions}</div>}
+      {!isCollapsed && actions && <div className="hint-fade-out flex grow items-center justify-end gap-2">{actions}</div>}
     </div>
   );
 }
@@ -42,7 +41,7 @@ export function BoardPanelBody({ children, hasSelection, className, collapsedCou
     >
       {children}
       {collapsedCount !== undefined && (
-        <div aria-hidden className={cn(collapsedCountClass, 'pointer-events-none', hintFadeIn)}>
+        <div aria-hidden className={cn(collapsedCountClass, 'hint-fade-in pointer-events-none')}>
           <span className={stripFade}>{formatCount(collapsedCount)}</span>
         </div>
       )}
@@ -97,13 +96,13 @@ export function CollapsedPanelView({ mainCount, sections = emptySections, expand
     'group/strip group-data-[highlighted=true]/paneldrop:border-primary relative flex flex-1 snap-center flex-col sm:border',
     className,
   );
-  // The wrapper's opacity belongs to `hintFadeOut`: the strip's fade sits on an inner span.
+  // The wrapper's opacity belongs to `hint-fade-out`: the strip's fade sits on an inner span.
   const mainCountText = mainCount !== undefined && <span className={stripFade}>{formatCount(mainCount)}</span>;
   const content = (
     <>
       <CollapsedSections sections={sections} position="top" />
       <div className="grow" />
-      {mainCountText && <div className={cn(collapsedCountClass, hintFadeOut)}>{mainCountText}</div>}
+      {mainCountText && <div className={cn(collapsedCountClass, 'hint-fade-out')}>{mainCountText}</div>}
       <CollapsedSections sections={sections} position="bottom" />
     </>
   );

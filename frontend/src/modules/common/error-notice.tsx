@@ -8,18 +8,18 @@ import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { FallbackProps } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 import { ApiError, isNetworkError, NetworkError } from '~/lib/api';
+import { reloadApp } from '~/lib/app-update';
 import type { BoundaryType } from '~/lib/boundary';
 import { isEmbedded } from '~/lib/embedded-context';
-import { AppFooter } from '~/modules/common/app/app-footer';
-import { Dialoger } from '~/modules/common/dialoger/provider';
-import { Dropdowner } from '~/modules/common/dropdowner/provider';
-import { askForHelp } from '~/modules/common/error-helpers';
+import { getErrorInfo } from '~/lib/get-error-info';
+import { AppFooter } from '~/modules/common/app-footer';
+import { askForHelp } from '~/modules/common/chat-support/ask-for-help';
+import { Dialoger } from '~/modules/common/dialoger/dialoger';
+import { Dropdowner } from '~/modules/common/dropdowner/dropdowner';
 import { collapseMotion } from '~/modules/common/motion-presets';
 import { Button } from '~/modules/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '~/modules/ui/card';
-import { reloadApp } from '~/utils/app-update';
 import { cn } from '~/utils/cn';
-import { getErrorInfo } from '~/utils/get-error-info';
 
 interface ErrorNoticeProps {
   boundary: BoundaryType;
@@ -49,6 +49,35 @@ const errorDetailRows = (error: ApiError) =>
     ['c:app_version', __APP_VERSION__.slice(0, 10)],
   ] as const;
 
+function ErrorDetails({ error }: { error: ApiError }) {
+  const { t } = useTranslation();
+  const [showDetails, setShowDetails] = useState(false);
+
+  return (
+    <CardContent className="text-destructive px-0 py-4 font-mono whitespace-pre-wrap sm:px-0">
+      <Button variant="link" size="sm" onClick={() => setShowDetails((prev) => !prev)} className="text-destructive flex w-full whitespace-pre-wrap">
+        <span>{showDetails ? t('c:hide_details') : t('c:show_details')}</span>
+        <ChevronUpIcon className={cn('transition-transform', !showDetails && 'rotate-180')} />
+      </Button>
+
+      <AnimatePresence>
+        {showDetails && (
+          <motion.div {...collapseMotion} className="overflow-hidden">
+            <div className="mx-auto grid w-fit grid-cols-[auto_1fr] place-items-start gap-1 pb-4 text-sm">
+              {errorDetailRows(error).map(([label, value]) => (
+                <Fragment key={label}>
+                  <div className="justify-self-end pr-4 font-medium">{t(label)}</div>
+                  <div className="wrap-anywhere">{value || '-'}</div>
+                </Fragment>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </CardContent>
+  );
+}
+
 /**
  * `boundary` names the layout still standing around the notice, which decides what the notice renders itself.
  * An embedded page offers no way out of the frame: a reload loses the token, and the footer's links leave the frame.
@@ -56,19 +85,16 @@ const errorDetailRows = (error: ApiError) =>
 export function ErrorNotice({ error, children, resetErrorBoundary, boundary, homePath = '/' }: ErrorNoticeProps) {
   const { t } = useTranslation();
   const router = useRouter();
-  // The search of the page on screen: while a navigation away is pending, `location` already holds the next page's.
-  const errorFromQuery = useRouterState({ select: (state) => (state.resolvedLocation ?? state.location).search.error });
-  const severityFromQuery = useRouterState({ select: (state) => (state.resolvedLocation ?? state.location).search.severity });
+  // The page on screen: while a navigation away is pending, `location` already holds the next page.
+  const shownLocation = useRouterState({ select: (state) => state.resolvedLocation ?? state.location });
   const contactButtonRef = useRef<HTMLButtonElement>(null);
   const secondaryVariant = boundary === 'auth' ? 'glass' : 'secondary';
-
-  const [showDetails, setShowDetails] = useState(false);
 
   // A route chunk that could not load shows the notice of a request without an answer: both wait for the connection.
   const knownError = isChunkLoadFailure(error) ? new NetworkError(error.message, { cause: error }) : error instanceof Error ? error : undefined;
   const apiError = knownError instanceof ApiError ? knownError : undefined;
-  const severity = knownError ? apiError?.severity : severityFromQuery;
-  const { title, message } = getErrorInfo({ error: knownError, errorFromQuery });
+  const severity = knownError ? apiError?.severity : shownLocation.search.severity;
+  const { title, message } = getErrorInfo({ error: knownError, errorFromQuery: shownLocation.search.error });
 
   const ssoConnectionId = apiError?.type === 'sso_required' ? apiError.connectionId : undefined;
 
@@ -118,38 +144,13 @@ export function ErrorNotice({ error, children, resetErrorBoundary, boundary, hom
                 </span>
               </CardDescription>
             </CardHeader>
-            {apiError?.type && (
-              <CardContent className="text-destructive px-0 py-4 font-mono whitespace-pre-wrap sm:px-0">
-                <Button
-                  variant="link"
-                  size="sm"
-                  onClick={() => setShowDetails((prev) => !prev)}
-                  className="text-destructive flex w-full whitespace-pre-wrap"
-                >
-                  <span>{showDetails ? t('c:hide_details') : t('c:show_details')}</span>
-                  <ChevronUpIcon className={cn('transition-transform', !showDetails && 'rotate-180')} />
-                </Button>
-
-                <AnimatePresence>
-                  {showDetails && (
-                    <motion.div {...collapseMotion} className="overflow-hidden">
-                      <div className="mx-auto grid w-fit grid-cols-[auto_1fr] place-items-start gap-1 pb-4 text-sm">
-                        {errorDetailRows(apiError).map(([label, value]) => (
-                          <Fragment key={label}>
-                            <div className="justify-self-end pr-4 font-medium">{t(label)}</div>
-                            <div className="wrap-anywhere">{value || '-'}</div>
-                          </Fragment>
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </CardContent>
-            )}
+            {apiError?.type && <ErrorDetails error={apiError} />}
             <CardFooter className="mt-8 flex-wrap justify-center gap-2 px-0 max-sm:flex-col max-sm:items-stretch sm:px-0">
               {typeof ssoConnectionId === 'string' && (
                 <Button
-                  render={<Link to="/auth/sso/$connectionId" params={{ connectionId: ssoConnectionId }} search={{ redirect: location.pathname }} />}
+                  render={
+                    <Link to="/auth/sso/$connectionId" params={{ connectionId: ssoConnectionId }} search={{ redirect: shownLocation.pathname }} />
+                  }
                 >
                   <BuildingIcon />
                   {t('c:sign_in_with_your_institution')}
@@ -163,7 +164,7 @@ export function ErrorNotice({ error, children, resetErrorBoundary, boundary, hom
                       {t('c:home')}
                     </Button>
                   )}
-                  {!location.pathname.endsWith('/error') && severity !== 'info' && !isEmbedded && (
+                  {!shownLocation.pathname.endsWith('/error') && severity !== 'info' && !isEmbedded && (
                     <Button onClick={handleReload}>
                       <RefreshCwIcon />
                       {t('c:reload')}

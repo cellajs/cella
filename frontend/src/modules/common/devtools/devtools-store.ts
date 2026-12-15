@@ -16,3 +16,5 @@ export const useDevtoolsStore = create<DevtoolsStoreState>()(
     partialize: ({ reactScan }) => ({ reactScan }),
   }),
 );
+
+export { useDevtoolsStore as devtoolsStore };

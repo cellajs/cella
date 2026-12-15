@@ -8,7 +8,7 @@ import { chunks } from 'shared/utils/chunks';
 import { createJSONStorage, devtools, persist } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
 import { isDebugMode } from '~/env';
-import { reportCriticalError } from '~/lib/tracing';
+import { reportHandledError } from '~/lib/tracing';
 import { applyUnseenDelta } from '~/modules/seen/unseen-delta';
 import { idbKvStorage } from '~/query/idb-kv-storage';
 
@@ -116,7 +116,7 @@ export const seenStore = createStore<SeenStoreState>()(
                 }
                 set({ flushedIds });
               } catch (error) {
-                reportCriticalError('seen.flush_failed', error, { product_type: productType });
+                reportHandledError('seen.flush_failed', error, { product_type: productType });
                 const requeued = pending.get(batchKey(organizationId, productType));
                 if (requeued) for (const id of part.productIds) requeued.productIds.add(id);
                 else pending.set(batchKey(organizationId, productType), part);

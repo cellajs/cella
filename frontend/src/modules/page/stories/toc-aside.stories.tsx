@@ -2,7 +2,7 @@
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { getSection } from '~/hooks/scroll-spy-store';
+import { getSection } from '~/hooks/scroll-spy';
 import { useScrollSpy } from '~/hooks/use-scroll-spy';
 import { TocAside } from '~/modules/page/toc-aside';
 import { bars, rowOf, SpyPage } from '~/stories/spy-page';

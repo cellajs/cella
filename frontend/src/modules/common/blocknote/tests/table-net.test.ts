@@ -20,15 +20,18 @@ vi.mock('~/modules/common/blocknote/helpers/table-repair', () => ({ repairTables
 
 const { locales } = await import('~/lib/i18n-locales');
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
-const { settledDocument } = await import('~/modules/common/blocknote/custom-file-panel/file-insertion');
+const { settledDocument } = await import('~/modules/common/blocknote/uploads/settled-document');
 const { pasteByKind } = await import('~/modules/common/blocknote/paste-handler');
-const { blocksForText, putInBlocks } = await import('~/modules/common/blocknote/helpers/text-file');
+const { blocksForText, putInBlocks } = await import('~/modules/common/blocknote/helpers/text-blocks');
 const { isMediaBlock } = await import('~/modules/common/blocknote/types');
 
 beforeAll(() => i18n.init({ lng: 'en', resources: locales, ns: ['c', 'error'], defaultNS: 'c' }));
 
 const createPastingEditor = (maxLines: number) => {
-  const editor = BlockNoteEditor.create({ schema: customSchema, pasteHandler: (context) => pasteByKind(context, media, maxLines) });
+  const editor = BlockNoteEditor.create({
+    schema: customSchema,
+    pasteHandler: (context) => pasteByKind(context, { media, linkCardOrgContext: undefined, maxLines }),
+  });
   editor.mount(document.body.appendChild(document.createElement('div')));
   onTestFinished(() => editor.unmount());
   return editor;

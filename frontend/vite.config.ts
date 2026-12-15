@@ -185,7 +185,8 @@ export default defineConfig({
       // Docs bodies are Fast Refresh boundaries.
       include: /\.(mdx?|[jt]sx?)$/,
       // Loads oxc-transform-react, which nothing imports by name.
-      compiler: { panicThreshold: 'all_errors' },
+      // An effect reads a value it must not re-run on through `useEffectEvent`: a missing dependency fails the build.
+      compiler: { panicThreshold: 'all_errors', environment: { validateExhaustiveEffectDependencies: 'missing-only' } },
     }),
     {
       name: 'react-compiler-compiled',

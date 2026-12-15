@@ -3,8 +3,9 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { computeSpanStats } from 'shared/telemetry/tracing';
 import { clearSpans, getSpans, type SpanData, subscribeToSpans } from '~/lib/tracing';
-import { CloseButton } from '~/modules/common/close-button';
 import { Button } from '~/modules/ui/button';
+import { CloseButton } from '~/modules/ui/close-button';
+import { Input } from '~/modules/ui/input';
 import { cn } from '~/utils/cn';
 
 function formatDuration(ms: number): string {
@@ -132,7 +133,7 @@ export function SyncDevtools({ onClose }: { onClose: () => void }) {
               {tab}
             </Button>
           ))}
-          <CloseButton size="sm" onClick={onClose} />
+          <CloseButton size="icon-micro" onClick={onClose} />
         </div>
       </div>
 
@@ -142,17 +143,17 @@ export function SyncDevtools({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="flex gap-2 border-t p-2">
-        <input
+        <Input
           id="sync-devtools-filter"
           type="text"
           placeholder="Filter spans..."
-          className="bg-card placeholder:text-muted-foreground flex-1 rounded border px-2 py-1.5 outline-none"
+          className="h-8 flex-1"
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
         />
-        <button type="button" className="bg-muted cursor-pointer rounded px-3 py-1.5" onClick={clearSpans}>
+        <Button variant="secondary" size="xs" onClick={clearSpans}>
           Clear
-        </button>
+        </Button>
       </div>
     </div>
   );

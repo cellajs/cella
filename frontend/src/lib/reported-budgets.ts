@@ -1,8 +1,6 @@
 // review:unreviewed
 
-import { pause } from '~/utils/wait-for';
-
-export { userReadShare } from 'shared/sync/sync-pace';
+import { pause } from '~/utils/waits';
 
 /** The API's last report of a budget; `resetsAt` is its window's end. */
 interface ReportedBudget {

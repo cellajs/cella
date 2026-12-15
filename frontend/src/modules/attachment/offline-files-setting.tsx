@@ -16,7 +16,7 @@ import { percentFull, useOfflineFootprint } from '~/modules/attachment/offline/u
 import { NamedText } from '~/modules/common/named-text';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
-import { dateRelative } from '~/utils/date-mini';
+import { dateRelative } from '~/utils/format-date';
 
 export const offlineFilesTierText = {
   off: { label: 'c:offline_files.off', text: 'c:offline_files.off.text', store: 'c:offline_files.store_none' },

@@ -1,7 +1,5 @@
 // review:unreviewed
 
-// @vitest-environment jsdom
-// tab-nav.tsx transitively imports use-breakpoints.ts, which reads `window` at module load.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // A fake route holds only the fields `resolveNavTabs` reads.
@@ -13,8 +11,8 @@ vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ routesById }) 
 import { assumeNoArrangements } from 'shared/testing/arrangements';
 import type { TKey } from '~/lib/i18n-locales';
 import { defineFrontendModule } from '~/lib/module';
-import type { ResolveRowHomeOptions } from '~/lib/placements';
-import { guardNavTabs, navTabRedirectTarget, resolveChannelTabs } from '~/modules/common/page/tab-nav';
+import type { PlacementListOptions } from '~/lib/placements';
+import { guardNavTabs, navTabRedirectTarget, resolveChannelTabs } from '~/modules/common/page/tab-routes';
 
 // Fixtures use synthetic labels that are not real translation keys.
 const key = (s: string) => s as TKey;
@@ -58,7 +56,7 @@ describe('guardNavTabs forwards bare-parent and disabled-tab navigations in befo
   }
 
   /** The thrown redirect's options; undefined when the guard passes. */
-  function runGuard(matches: Match[], options?: Pick<ResolveRowHomeOptions, 'slotConfig' | 'grants'>) {
+  function runGuard(matches: Match[], options?: Pick<PlacementListOptions, 'slotConfig' | 'allowedActions'>) {
     try {
       guardNavTabs(matches, '/org', options);
     } catch (thrown) {
@@ -83,10 +81,10 @@ describe('guardNavTabs forwards bare-parent and disabled-tab navigations in befo
     expect(options?.to).toBe('/org/$tool');
   });
 
-  it('sends a tab the grants refuse to the layout when no tab is left, and lets the layout through', () => {
+  it('sends a tab whose action is not allowed to the layout when no tab is left, and lets the layout through', () => {
     const settingsMatch: Match = { routeId: '/org/settings', fullPath: '/org/settings', params: {} };
-    expect(runGuard([parentMatch, settingsMatch], { grants: [] })?.to).toBe('/org/members');
-    const nothingLeft = { slotConfig: { hidden: ['members', 'reports'] }, grants: [] };
+    expect(runGuard([parentMatch, settingsMatch], { allowedActions: [] })?.to).toBe('/org/members');
+    const nothingLeft = { slotConfig: { hidden: ['members', 'reports'] }, allowedActions: [] };
     expect(runGuard([parentMatch, settingsMatch], nothingLeft)).toMatchObject({ to: '/org', replace: true });
     expect(runGuard([parentMatch], nothingLeft)).toBeUndefined();
   });

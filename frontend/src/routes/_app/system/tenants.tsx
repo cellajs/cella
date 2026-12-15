@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-14, c3158375)
 
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router';
-import { withSuspense } from '~/modules/common/with-suspense';
+import { withSuspense } from '~/modules/shell/with-suspense';
 import { tenantsRouteSearchParamsSchema, tenantsSearchDefaults } from '~/modules/tenants/search-params-schemas';
 import { TenantsTable } from '~/modules/tenants/table/tenants-table';
 import { tabHead } from '~/utils/app-title';

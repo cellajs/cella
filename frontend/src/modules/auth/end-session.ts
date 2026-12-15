@@ -7,7 +7,7 @@ import { ApiError } from '~/lib/api';
 import { boundaryOf } from '~/lib/boundary';
 import { isEmbedded } from '~/lib/embedded-context';
 import { settleOrReport } from '~/lib/tracing';
-import { flushYjsStore } from '~/modules/common/yjs/yjs-store';
+import { flushYjsStore } from '~/modules/common/yjs/stored-docs';
 import type { MeUser } from '~/modules/me/types';
 import { disablePushSubscription } from '~/modules/notification/use-push-subscription';
 import { seenStore } from '~/modules/seen/seen-store';
@@ -17,7 +17,7 @@ import { resetPersister } from '~/query/persister';
 import { queryClient } from '~/query/query-client';
 import { getRouter } from '~/routes/-router-instance';
 import { stringifySearch } from '~/routes/-search-serializer';
-import { longWaitMs, shortWaitMs } from '~/utils/wait-for';
+import { longWaitMs, shortWaitMs } from '~/utils/waits';
 
 /** Why a tab stops being its user; each value is a row of the table in `cella/docs/CLIENT.md`. */
 export type SessionEnd = 'sign-out' | 'lost' | 'elsewhere' | 'expired' | 'replaced';

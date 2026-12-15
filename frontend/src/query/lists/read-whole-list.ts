@@ -1,10 +1,11 @@
 // review:unreviewed
 
+import { userReadShare } from 'shared/sync/sync-pace';
 import { ApiError, gatewayStatuses, isNetworkError, isRateLimited } from '~/lib/api';
-import { msUntilBudget, userReadShare } from '~/lib/reported-budgets';
+import { msUntilBudget } from '~/lib/reported-budgets';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import type { ListPage } from '~/query/types';
-import { abortable, pause } from '~/utils/wait-for';
+import { abortable, pause } from '~/utils/waits';
 
 /** The last pass held fewer rows than `passTotal`; a pass the reader returns holds at least that many. */
 class IncompleteReadError extends Error {

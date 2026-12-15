@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { DeleteItems, type DeleteItemsProps } from '~/modules/common/delete-items';
+import { DeleteItems, type DeleteItemsProps } from '~/modules/common/confirm/delete-items';
 import { useUserDeleteMutation } from '~/modules/user/query';
 import type { BaseUser } from '~/modules/user/types';
 

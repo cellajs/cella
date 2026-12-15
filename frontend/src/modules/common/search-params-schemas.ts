@@ -1,15 +1,9 @@
 // review:unreviewed
 
 import { zApiError } from 'sdk/zod.gen';
-import { fileKindNames } from 'shared/file-kind';
 import { z } from 'zod';
 
 export const errorSearchSchema = z.object({ error: z.string().optional(), severity: zApiError.shape.severity.optional() });
-
-export const thumbnailSearchSchema = z.object({ file: z.enum(fileKindNames).optional() });
-
-/** Opens the user sheet; a page that lists people declares it: the sheet reads the route's search. */
-export const userSheetSearchSchema = z.object({ userSheetId: z.string().optional() });
 
 /** A list route's generated SDK query. */
 interface ListQuery<E extends z.ZodEnum> {

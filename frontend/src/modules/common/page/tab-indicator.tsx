@@ -17,7 +17,10 @@ function paintedGeometry(bar: HTMLElement): Geometry {
   return { x: e, width: a * bar.offsetWidth };
 }
 
-/** Moves the bar with `transform` only: the glide runs on the compositor while the tab switch mounts the next page. */
+/**
+ * Moves the bar with `transform` only: the glide runs on the compositor while the tab switch mounts the next page.
+ * The segmented control's pill animates its width, which keeps its ring and corners from stretching; a side list's bar moves between lists through motion's `layoutId`.
+ */
 function createTabIndicator() {
   let bar: HTMLElement | null = null;
   // Markers of the tabs that mounted an `ActiveTabMarker`, in mount order: the last marker carries the bar

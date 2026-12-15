@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
-import { countText } from '~/modules/common/search-chips/count-text';
+import { countText } from '~/modules/common/search/count-text';
 import { cn } from '~/utils/cn';
 
 interface TableCountProps {

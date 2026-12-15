@@ -2,6 +2,7 @@
 
 import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { spyAnchorId } from '~/hooks/scroll-spy';
 import type { TKey } from '~/lib/i18n-locales';
 import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { cn } from '~/utils/cn';
@@ -15,7 +16,7 @@ interface AboutSectionHeaderProps {
 }
 
 interface AboutSectionProps extends Omit<AboutSectionHeaderProps, 'className'> {
-  /** Sets the section's id to `spy-<sectionId>`, which the scroll spy observes. */
+  /** Gives the section the anchor id the scroll spy observes. */
   sectionId?: string;
   children?: ReactNode;
   alternate?: boolean;
@@ -64,7 +65,7 @@ export function AboutStatement({ text, className }: AboutStatementProps) {
 export function AboutSection({ title, text, textComponents, sectionId, children, alternate }: AboutSectionProps) {
   return (
     <section
-      id={sectionId ? `spy-${sectionId}` : undefined}
+      id={sectionId ? spyAnchorId(sectionId) : undefined}
       className={cn('overflow-hidden px-4 py-8 md:py-12 lg:py-20', alternate && 'bg-accent/40 dark:bg-transparent')}
     >
       <AboutSectionHeader title={title} text={text} textComponents={textComponents} className="mb-12" />

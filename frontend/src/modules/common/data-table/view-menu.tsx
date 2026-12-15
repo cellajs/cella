@@ -1,27 +1,22 @@
 // review:unreviewed
 
 import { DownloadIcon, SlidersHorizontalIcon } from 'lucide-react';
-import { type Dispatch, Fragment, type ReactNode, type SetStateAction, useEffect, useId, useRef, useState } from 'react';
+import { type Dispatch, Fragment, type ReactNode, type SetStateAction, useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useBreakpointBelow, useCurrentBreakpoint } from '~/hooks/use-breakpoints';
-import { useOnlineManager } from '~/hooks/use-online-manager';
-import { exportToCsv } from '~/lib/export';
+import { isBreakpointWithin, useBreakpointBelow, useCurrentBreakpoint } from '~/hooks/use-breakpoints';
 import type { TKey } from '~/lib/i18n-locales';
-import { breakpointOrder } from '~/modules/common/data-grid/utils/breakpoint-utils';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import type { TableColumn } from '~/modules/common/data-table/types';
+import { useViewMenuExport } from '~/modules/common/data-table/view-menu-export';
 import { DropdownActionGroup, DropdownActionItem, DropdownActionSeparator } from '~/modules/common/dropdowner/dropdown-action-item';
 import { DropdownSelectItem } from '~/modules/common/dropdowner/dropdown-select-item';
 import { DropdownToggleItem } from '~/modules/common/dropdowner/dropdown-toggle-item';
-import { dropdowner } from '~/modules/common/dropdowner/use-dropdowner';
+import { dropdowner } from '~/modules/common/dropdowner/dropdowner-store';
 import type { IconComponent } from '~/modules/common/icons/types';
-import { countText } from '~/modules/common/search-chips/count-text';
-import type { ResultCount } from '~/modules/common/search-chips/types';
+import type { ResultCount } from '~/modules/common/search/types';
 import { StatusDot } from '~/modules/common/status-dot';
-import { toaster } from '~/modules/common/toaster/toaster';
 import { TooltipButton } from '~/modules/common/tooltip-button';
 import { Button } from '~/modules/ui/button';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
-import { readWholeList } from '~/query/lists/read-whole-list';
 import type { ListPage } from '~/query/types';
 
 export interface ViewMenuSort {
@@ -51,10 +46,10 @@ interface ViewMenuOwnExport<TRow> extends ViewMenuExportRows<TRow> {
 
 export type ViewMenuExport<TRow> = ViewMenuCsvExport<TRow> | ViewMenuOwnExport<TRow>;
 
-interface ViewMenuProps<TRow extends object> {
+export interface ViewMenuProps<TRow extends object> {
   sort?: ViewMenuSort;
-  columns?: ColumnOrColumnGroup<TRow>[];
-  setColumns?: Dispatch<SetStateAction<ColumnOrColumnGroup<TRow>[]>>;
+  columns?: TableColumn<TRow>[];
+  setColumns?: Dispatch<SetStateAction<TableColumn<TRow>[]>>;
   /** A person hid a column its definition shows, which the button's dot marks. */
   hidesDefaultColumn?: boolean;
   /** A CSV export shows only with `columns`, which name what it writes. */
@@ -67,13 +62,6 @@ interface ViewMenuProps<TRow extends object> {
   highlight?: string;
   /** App rows after the built-in sections, made of dropdowner items like `DropdownToggleItem`. */
   children?: ReactNode;
-}
-
-/** A column the grid hides at breakpoint index `bp` has nothing to toggle. */
-function isShownAt<TRow>(column: ColumnOrColumnGroup<TRow>, bp: number) {
-  if ('minBreakpoint' in column && column.minBreakpoint && bp < breakpointOrder[column.minBreakpoint]) return false;
-  if ('maxBreakpoint' in column && column.maxBreakpoint && bp > breakpointOrder[column.maxBreakpoint]) return false;
-  return true;
 }
 
 /** One dropdowner menu: a popup from `sm` up and a drawer below. */
@@ -89,54 +77,18 @@ export function ViewMenu<TRow extends object>({
   children,
 }: ViewMenuProps<TRow>) {
   const { t } = useTranslation();
-  const isOnline = useOnlineManager();
+  const exporter = useViewMenuExport(exportOptions, columns);
   const breakpoint = useCurrentBreakpoint();
   const isPhone = useBreakpointBelow('sm');
   const triggerRef = useRef<HTMLButtonElement>(null);
   const id = `view-menu-${useId()}`;
 
-  // Columns without a text name (checkbox, ellipsis) have nothing to list
+  // Columns without a text name (checkbox, ellipsis) and columns the grid hides at this breakpoint have nothing to list
   const toggleable = (columns ?? []).filter(
-    (column) => typeof column.name === 'string' && column.name && isShownAt(column, breakpointOrder[breakpoint]),
+    (column) => typeof column.name === 'string' && column.name && isBreakpointWithin(breakpoint, column.minBreakpoint, column.maxBreakpoint),
   );
   const columnsShown = setColumns && toggleable.length > 1;
   const hasHidden = columnsShown && hidesDefaultColumn;
-
-  // One export at a time: while an export reads its pages, the export items wait and a second press does nothing
-  const [isExporting, setIsExporting] = useState(false);
-  const exportingRef = useRef(false);
-
-  const csv = exportOptions && 'fetchRows' in exportOptions ? exportOptions : null;
-  const download = (rows: TRow[]) => {
-    if (columns && csv) exportToCsv(columns, rows, `${csv.filename}.csv`);
-  };
-  // A promise chain: the React Compiler refuses a `try` without `catch`
-  const downloadAll = () => {
-    if (!csv || exportingRef.current) return;
-    exportingRef.current = true;
-    setIsExporting(true);
-    // A short or failed read saves nothing: a CSV that misses rows reads as complete
-    return readWholeList(csv.fetchRows, { list: csv.filename })
-      .then(download, () => toaster.error(t('c:export.stopped.text')))
-      .finally(() => {
-        exportingRef.current = false;
-        setIsExporting(false);
-      });
-  };
-  const exportRowsOf = (rows: TRow[] | null) => {
-    if (exportOptions && 'onExport' in exportOptions) return exportOptions.onExport(rows);
-    return rows ? download(rows) : downloadAll();
-  };
-
-  // Offline only a CSV of the selection stays enabled: its rows are in memory, other exports read from the server
-  const selectedRows = exportOptions?.selectedRows ?? [];
-  const exportRows = [
-    { note: exportOptions?.count ? countText(t, exportOptions.count) : null, rows: null, disabled: !isOnline || exportOptions?.count?.count === 0 },
-    ...(selectedRows.length
-      ? [{ note: t('c:resource_count', { count: selectedRows.length, resource: t('c:selected') }), rows: selectedRows, disabled: !isOnline && !csv }]
-      : []),
-  ];
-  const format = exportOptions && 'format' in exportOptions ? exportOptions.format : 'CSV';
 
   const sections: [string, ReactNode][] = [];
   if (lead) sections.push(['lead', lead]);
@@ -173,19 +125,19 @@ export function ViewMenu<TRow extends object>({
       </DropdownActionGroup>,
     ]);
   }
-  if (exportOptions && (columns || !csv)) {
+  if (exporter) {
     sections.push([
       'export',
       <DropdownActionGroup key="export" label={t('c:export')}>
-        {exportRows.map(({ note, rows, disabled }) => (
+        {exporter.entries.map(({ note, rows, disabled }) => (
           <DropdownActionItem
             key={rows ? 'selected' : 'all'}
             icon={DownloadIcon}
-            onSelect={() => exportRowsOf(rows)}
-            loading={isExporting}
+            onSelect={() => exporter.run(rows)}
+            loading={exporter.isExporting}
             disabled={disabled}
           >
-            <span>{format}</span>
+            <span>{exporter.format}</span>
             {note && <span className="text-muted-foreground text-xs">{note}</span>}
           </DropdownActionItem>
         ))}

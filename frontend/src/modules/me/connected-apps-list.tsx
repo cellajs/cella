@@ -10,7 +10,7 @@ import { toastOffline } from '~/modules/common/toaster/toaster';
 import { meConnectedAppsQueryOptions, useRevokeConnectedAppMutation } from '~/modules/me/query';
 import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
-import { dateShort } from '~/utils/date-short';
+import { dateShort } from '~/utils/format-date';
 
 export function ConnectedAppsList() {
   const { t } = useTranslation();

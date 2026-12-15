@@ -226,8 +226,9 @@ async function experiment(name, run) {
 
 try {
   await a.page.goto(URL_ATTACHMENTS, { waitUntil: 'domcontentloaded', timeout: 120_000 });
-  await a.page.locator('.rdg-row').first().waitFor({ timeout: 60_000 });
-  const names = await a.page.locator('.rdg-row span.truncate.font-medium').allTextContents();
+  // Skeleton rows carry the row class too: wait for a name.
+  await a.page.locator('.dg-row span.truncate.font-medium').first().waitFor({ timeout: 60_000 });
+  const names = await a.page.locator('.dg-row span.truncate.font-medium').allTextContents();
   const ROW = process.env.ROW ?? names[0];
   const DELETE_ROW = process.env.DELETE_ROW ?? names.find((name) => name !== ROW);
   log('harness', 'target', {

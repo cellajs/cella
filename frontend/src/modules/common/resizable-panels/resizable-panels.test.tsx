@@ -50,7 +50,7 @@ describe('ResizableSeparator', () => {
 
   it('resizes and announces its current neighbours after the panels are reordered', async () => {
     const group = (order: string[]) => (
-      <ResizablePanelGroup id="group" defaultLayout={{ a: 400, b: 300 }}>
+      <ResizablePanelGroup defaultLayout={{ a: 400, b: 300 }}>
         {order.flatMap((id, i) => {
           const panel = <ResizablePanel key={id} id={id} minWidth={300} collapsedWidth={50} />;
           if (i === order.length - 1) return [panel];

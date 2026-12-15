@@ -1,28 +1,29 @@
 // review:unreviewed
 
 import { type HTMLMotionProps, motion, useReducedMotion } from 'motion/react';
-import { memo } from 'react';
-import { RowSelectionContext, type RowSelectionContextValue } from './hooks';
-import type { RenderRowProps } from './types';
-import { cn } from './utils/grid-utils';
+import { type Key, memo, type ReactNode } from 'react';
+import { RowCheckboxContext } from '~/modules/common/data-grid/checkbox-column';
+import type { RenderRowProps } from '~/modules/common/data-grid/types';
+import { cn } from '~/utils/cn';
 
 // A subgrid row keeps the root grid's column tracks and gives drag and drop a hit-test box.
-const rowClassname = 'rdg-row group/row col-span-full grid grid-cols-subgrid aria-selected:bg-accent aria-selected:hover:bg-accent';
+const rowClassname = 'dg-row group/row col-span-full grid grid-cols-subgrid aria-selected:bg-accent aria-selected:hover:bg-accent';
 
 function Row<TRow>({
   className,
   rowIdx,
   gridRowStart,
   height,
-  selectedCellIdx,
+  activeCellIdx,
   isRowSelectionDisabled,
   isRowSelected,
+  selectRow,
   row,
   viewportColumns,
-  selectedCellEditor,
+  activeCellEditor,
   onCellClick,
-  onRowChange,
-  selectCell,
+  updateRow,
+  activateCell,
   renderCell,
   animateReorder,
   style,
@@ -30,37 +31,31 @@ function Row<TRow>({
 }: RenderRowProps<TRow>) {
   const reducedMotion = useReducedMotion();
 
-  className = cn(rowClassname, `rdg-row-${rowIdx % 2 === 0 ? 'even' : 'odd'}`, className);
+  className = cn(rowClassname, `dg-row-${rowIdx % 2 === 0 ? 'even' : 'odd'}`, className);
 
-  const cells: React.ReactNode[] = [];
+  const cells: ReactNode[] = [];
 
   for (const column of viewportColumns) {
-    const isCellSelected = selectedCellIdx === column.idx;
+    const isCellActive = activeCellIdx === column.idx;
 
-    if (isCellSelected && selectedCellEditor) {
-      cells.push(selectedCellEditor);
+    if (isCellActive && activeCellEditor) {
+      cells.push(activeCellEditor);
     } else {
-      cells.push(
-        renderCell(column.key, {
-          column,
-          row,
-          rowIdx,
-          isCellSelected,
-          onCellClick,
-          onRowChange,
-          selectCell,
-        }),
-      );
+      cells.push(renderCell(column.key, { column, row, rowIdx, isCellActive, onCellClick, updateRow, activateCell }));
     }
   }
 
-  const selectionValue: RowSelectionContextValue = { isRowSelected, isRowSelectionDisabled };
+  const checkbox = {
+    checked: isRowSelected,
+    disabled: isRowSelectionDisabled,
+    onChange: (checked: boolean, isShiftClick: boolean) => selectRow(row, checked, isShiftClick),
+  };
 
-  const rowStyle = { gridRowStart, '--rdg-row-height': `${height}px`, ...style };
+  const rowStyle = { gridRowStart, '--dg-row-height': `${height}px`, ...style };
 
   if (animateReorder) {
     return (
-      <RowSelectionContext value={selectionValue}>
+      <RowCheckboxContext value={checkbox}>
         <motion.div
           role="row"
           // Position only: rows keep their size on reorder, and scaling would distort cell borders.
@@ -72,18 +67,19 @@ function Row<TRow>({
         >
           {cells}
         </motion.div>
-      </RowSelectionContext>
+      </RowCheckboxContext>
     );
   }
 
   return (
-    <RowSelectionContext value={selectionValue}>
+    <RowCheckboxContext value={checkbox}>
       <div role="row" className={className} style={rowStyle} {...props}>
         {cells}
       </div>
-    </RowSelectionContext>
+    </RowCheckboxContext>
   );
 }
 
+// The grid builds rows in a loop, which the compiler cannot cache per row: memo skips a row whose props stay the same.
 const RowComponent = memo(Row) as typeof Row;
-export const defaultRenderRow = <TRow,>(key: React.Key, props: RenderRowProps<TRow>) => <RowComponent key={key} {...props} />;
+export const defaultRenderRow = <TRow,>(key: Key, props: RenderRowProps<TRow>) => <RowComponent key={key} {...props} />;

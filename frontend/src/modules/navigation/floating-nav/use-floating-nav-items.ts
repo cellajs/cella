@@ -2,9 +2,10 @@
 
 import { ArrowUpIcon, MenuIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useFirstTimeHint } from '~/hooks/use-first-time-hint';
-import { useScrolledPast } from '~/hooks/use-scrolled-past';
+import { topZone } from '~/hooks/use-scroll-visibility';
 import type { FloatingNavItem } from '~/modules/navigation/floating-nav/button';
+import { useFirstTimeHint } from '~/modules/navigation/floating-nav/use-first-time-hint';
+import { useScrolledPast } from '~/modules/navigation/floating-nav/use-scrolled-past';
 import { scrollBehavior } from '~/utils/reduced-motion';
 
 interface FloatingNavItemsOptions {
@@ -21,7 +22,7 @@ export function useFloatingNavItems({ idPrefix, enabled, onToggleMenu }: Floatin
   const { t } = useTranslation();
 
   const showScrollTop = useScrolledPast(300, enabled);
-  const isAtTop = !useScrolledPast(8, enabled);
+  const isAtTop = !useScrolledPast(topZone, enabled);
   const showMenuLabel = useFirstTimeHint(`floating-menu-${idPrefix}`, enabled && isAtTop && !!onToggleMenu);
 
   return [

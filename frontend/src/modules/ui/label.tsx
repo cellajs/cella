@@ -1,9 +1,9 @@
 // review:unreviewed
 
-import type * as React from 'react';
+import type { ComponentProps } from 'react';
 import { cn } from '~/utils/cn';
 
-export function Label({ className, ...props }: React.ComponentProps<'label'>) {
+export function Label({ className, ...props }: ComponentProps<'label'>) {
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: generic Label primitive; consumers supply htmlFor/control via {...props}.
     <label

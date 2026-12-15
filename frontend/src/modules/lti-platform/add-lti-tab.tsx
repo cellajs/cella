@@ -7,9 +7,10 @@ import { useTranslation } from 'react-i18next';
 import type { LtiResourceLink } from 'sdk';
 import { appConfig } from 'shared';
 import { ltiTabId } from 'shared/tools-config';
+import { getChannelRouteParams } from '~/lib/channel-route';
 import { DropdownActionGroup, DropdownActionItem } from '~/modules/common/dropdowner/dropdown-action-item';
-import { dropdowner } from '~/modules/common/dropdowner/use-dropdowner';
-import { resolveChannelTabs } from '~/modules/common/page/tab-nav';
+import { dropdowner } from '~/modules/common/dropdowner/dropdowner-store';
+import { resolveChannelTabs } from '~/modules/common/page/tab-routes';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { useCan } from '~/modules/entities/use-can';
 import { type LtiTabRow, useLtiTabOn, useLtiTabRows } from '~/modules/lti-platform/lti-tab-rows';
@@ -17,7 +18,6 @@ import { LtiToolOrigin } from '~/modules/lti-platform/lti-tool-origin';
 import { ltiResourceLinksQueryOptions } from '~/modules/lti-platform/query';
 import { Button } from '~/modules/ui/button';
 import { queryClient } from '~/query/query-client';
-import { getChannelRouteParams } from '~/utils/channel-route';
 
 const isOffered = ({ tab }: LtiTabRow) => !tab.resourceLink?.enabled && !tab.refusal;
 

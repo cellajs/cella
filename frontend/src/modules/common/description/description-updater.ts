@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { ProductEntityType } from 'shared';
-import { deriveDescriptionFields } from '~/modules/common/description/description-derivation';
+import { deriveDescriptionFields } from '~/modules/common/description/description-columns';
 import { cacheUpdate, writeKeepingMark } from '~/query/lists/cache-mutations';
 import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { findInCache } from '~/query/lists/find-in-list-cache';
@@ -17,14 +17,9 @@ interface DescribedEntity {
 type DescriptionMutation = (ops: { description: string }) => unknown;
 
 /** Views render the query cache, not the Y.Doc: this patch shows the edit until the relay's row arrives over SSE. */
-export function patchCollaborativeDescription(
-  entityType: ProductEntityType,
-  entity: DescribedEntity,
-  description: string,
-  extra: Record<string, unknown> = {},
-): void {
+export function patchCollaborativeDescription(entityType: ProductEntityType, entity: DescribedEntity, description: string): void {
   const keys = getEntityQueryKeys(entityType);
-  const patch = { description, ...deriveDescriptionFields(entityType, description), ...extra, updatedAt: new Date().toISOString() };
+  const patch = { description, ...deriveDescriptionFields(entityType, description), updatedAt: new Date().toISOString() };
   writeKeepingMark<RowBase>(keys.detail.byId(entity.id), (old) => old && { ...old, ...patch });
   const cached = findInCache<RowBase>(entityType, entity.id);
   if (cached) cacheUpdate(keys.list.org(entity.organizationId), [{ ...cached, ...patch }]);
@@ -45,10 +40,14 @@ export async function persistStandaloneDescription(
   await update({ description });
 }
 
-/** `updateData` for `CollaborativeBlockNote`; an editor with derived fields or debounce composes the halves itself. */
-export function createDescriptionUpdater(entityType: ProductEntityType, entity: DescribedEntity, update: DescriptionMutation) {
-  return (description: string, collaborative: boolean) =>
-    collaborative
-      ? patchCollaborativeDescription(entityType, entity, description)
-      : persistStandaloneDescription(entityType, entity, description, update);
+/** Called from `CollaborativeBlockNote`'s `onCommit`; an editor with derived fields or debounce composes the halves itself. */
+export function saveDescription(
+  entityType: ProductEntityType,
+  entity: DescribedEntity,
+  description: string,
+  collaborative: boolean,
+  update: DescriptionMutation,
+): Promise<void> | void {
+  if (collaborative) return patchCollaborativeDescription(entityType, entity, description);
+  return persistStandaloneDescription(entityType, entity, description, update);
 }

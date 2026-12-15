@@ -33,7 +33,13 @@ function NavItemIcon({ navItem }: { navItem: NavItem }) {
   return <Icon className={navItemIconClass} />;
 }
 
-function NavItemBadge({ navItem, isActive, className }: { navItem: NavItem; isActive: boolean; className?: string }) {
+interface NavItemBadgeProps {
+  navItem: NavItem;
+  isActive: boolean;
+  className?: string;
+}
+
+function NavItemBadge({ navItem, isActive, className }: NavItemBadgeProps) {
   if (!navItem.badge) return null;
   const ItemBadge = navItem.badge;
   return <ItemBadge isActive={isActive} className={className} />;

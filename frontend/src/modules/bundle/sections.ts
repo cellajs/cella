@@ -6,7 +6,7 @@ import { type BundleEntry, relativeHref, safeFileName } from 'shared/bundle/entr
 import { countDescriptionBlocks } from 'shared/documents/derive-description-core';
 import { type DescriptionBlock, inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import { asRecord, isRecord } from 'shared/utils/as-record';
-import { getDeclaredBundleSection, getDeclaredChannelBundleSection } from '~/lib/entity-modules';
+import { getChannelModule, getProductModule } from '~/lib/entity-modules';
 import type { BundleSection, BundleSectionContext } from '~/modules/bundle/types';
 import type { RowBase } from '~/query/lists/types';
 
@@ -79,7 +79,7 @@ export const defaultBundleSection: BundleSection = {
   documents,
 };
 
-export const getBundleSection = (entityType: ProductEntityType): BundleSection => getDeclaredBundleSection(entityType) ?? defaultBundleSection;
+export const getBundleSection = (entityType: ProductEntityType): BundleSection => getProductModule(entityType)?.bundleSection ?? defaultBundleSection;
 
 export const defaultChannelBundleSection: BundleSection = {
   version: 1,
@@ -88,4 +88,4 @@ export const defaultChannelBundleSection: BundleSection = {
 };
 
 export const getChannelBundleSection = (entityType: ChannelEntityType): BundleSection =>
-  getDeclaredChannelBundleSection(entityType) ?? defaultChannelBundleSection;
+  getChannelModule(entityType)?.bundleSection ?? defaultChannelBundleSection;

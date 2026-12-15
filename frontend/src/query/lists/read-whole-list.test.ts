@@ -6,9 +6,9 @@ import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import { readWholeList } from '~/query/lists/read-whole-list';
 import type { ListPage } from '~/query/types';
 
-vi.mock('~/utils/wait-for', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('~/utils/wait-for')>();
-  return { ...actual, waitFor: () => Promise.resolve(), pause: (_ms: number, signal?: AbortSignal) => actual.pause(0, signal) };
+vi.mock('~/utils/waits', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/utils/waits')>();
+  return { ...actual, pause: (_ms: number, signal?: AbortSignal) => actual.pause(0, signal) };
 });
 
 interface Row {

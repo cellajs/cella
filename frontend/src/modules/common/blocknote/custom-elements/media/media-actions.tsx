@@ -15,26 +15,23 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from 'shared/utils/format-bytes';
-import { useDownloader } from '~/hooks/use-downloader';
 import type { TKey } from '~/lib/i18n-locales';
 import { readTextUpTo } from '~/modules/attachment/helpers/read-text';
 import { type RefContext, resolveOriginalFileUrl } from '~/modules/attachment/helpers/resolve-url';
-import { fileGroupExtension } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
+import { editorPropsExtension } from '~/modules/common/blocknote/custom-elements/media/editor-props-extension';
+import type { MediaBlockShape } from '~/modules/common/blocknote/custom-elements/media/media-props';
 import { openAttachment } from '~/modules/common/blocknote/helpers/open-attachment';
-import { blocksForText, putInBlocks, putInLimits, type TextFormat, textFormatOf } from '~/modules/common/blocknote/helpers/text-file';
+import { blocksForText, putInBlocks, putInLimits } from '~/modules/common/blocknote/helpers/text-blocks';
+import { type TextFormat, textFormatOf } from '~/modules/common/blocknote/helpers/text-file';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 import { DropdownActionItem, DropdownActionSeparator } from '~/modules/common/dropdowner/dropdown-action-item';
-import { dropdowner } from '~/modules/common/dropdowner/use-dropdowner';
+import { dropdowner } from '~/modules/common/dropdowner/dropdowner-store';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { toaster } from '~/modules/common/toaster/toaster';
-
-interface FileRef {
-  id: string;
-  props: { url: string; name: string; attachmentId: string; mimeType: string; size: number; excerpt: string };
-}
+import { useDownloader } from '~/modules/common/use-downloader';
 
 // One undo brings the file back. The download stops at the byte limit even when the block claims a smaller size.
-const putIn = async (editor: CustomBlockNoteEditor, { id, props }: FileRef, format: TextFormat, media: RefContext) => {
+const putIn = async (editor: CustomBlockNoteEditor, { id, props }: MediaBlockShape, format: TextFormat, media: RefContext) => {
   const url = await resolveOriginalFileUrl(props, media);
   const response = url ? await fetch(url).catch(() => null) : null;
   const text = response?.ok ? await readTextUpTo(response, putInLimits.bytes).catch(() => null) : null;
@@ -53,7 +50,7 @@ const putInActions: Record<TextFormat['type'], { icon: IconComponent; label: TKe
 };
 
 interface MediaActionsProps {
-  block: FileRef;
+  block: MediaBlockShape;
   editor: CustomBlockNoteEditor;
   onEdit: (field: 'name' | 'caption') => void;
   /** On a tile: adds a download button, out of the Tab order when `grouped` (the menu holds Download too). */
@@ -64,13 +61,13 @@ interface MediaActionsProps {
 export function MediaActions({ block, editor, onEdit, tile }: MediaActionsProps) {
   const { t } = useTranslation();
   const { download } = useDownloader();
-  const media = useExtensionState(fileGroupExtension, { editor, selector: (state) => state.media });
+  const files = useExtensionState(editorPropsExtension, { editor, selector: (state) => state.files });
   const editable = editor.isEditable;
   const format =
     editable && block.props.size <= putInLimits.bytes ? textFormatOf(block.props.name, block.props.mimeType, block.props.excerpt) : undefined;
   const putInAction = format && putInActions[format.type];
 
-  const downloadFile = () => download(resolveOriginalFileUrl(block.props, media), block.props.name);
+  const downloadFile = () => download(resolveOriginalFileUrl(block.props, files), block.props.name);
 
   const openMenu = (trigger: HTMLButtonElement) => {
     let edit: 'name' | 'caption' | null = null;
@@ -116,7 +113,7 @@ export function MediaActions({ block, editor, onEdit, tile }: MediaActionsProps)
   return (
     <div className="bn-file-actions" data-pinned={!!format || undefined} contentEditable={false}>
       {format && putInAction && (
-        <button type="button" className="bn-file-action" aria-label={t(putInAction.label)} onClick={() => void putIn(editor, block, format, media)}>
+        <button type="button" className="bn-file-action" aria-label={t(putInAction.label)} onClick={() => void putIn(editor, block, format, files)}>
           <putInAction.icon className="size-4" />
           <span className="bn-file-action-label" data-length="long">
             {t(putInAction.label)}

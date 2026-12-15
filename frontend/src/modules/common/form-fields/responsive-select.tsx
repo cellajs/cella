@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { Fragment, type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useId, useState } from 'react';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { InputTriggerButton } from '~/modules/common/form-fields/input-trigger-button';
 import { groupRuns, SelectDrawer } from '~/modules/common/form-fields/select-drawer';
@@ -41,13 +41,24 @@ interface ResponsiveSelectProps<V extends string> {
   value?: V;
   onChange: (value: V) => void;
   placeholder?: string;
+  /** The id of the label that names the phone's trigger ahead of its choice: Base UI's `Field` names only the select. */
+  labelId?: string;
   className?: string;
   disabled?: boolean;
 }
 
-export function ResponsiveSelect<V extends string>({ options, value, onChange, placeholder, className, disabled = false }: ResponsiveSelectProps<V>) {
+export function ResponsiveSelect<V extends string>({
+  options,
+  value,
+  onChange,
+  placeholder,
+  labelId,
+  className,
+  disabled = false,
+}: ResponsiveSelectProps<V>) {
   const isMobile = useBreakpointBelow('sm');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const triggerId = useId();
 
   const selectedOption = options.find((option) => option.value === value);
   const triggerContent = selectedOption ? <span className="truncate">{labelOf(selectedOption)}</span> : placeholder;
@@ -55,7 +66,13 @@ export function ResponsiveSelect<V extends string>({ options, value, onChange, p
   if (isMobile) {
     return (
       <>
-        <InputTriggerButton disabled={disabled} className={className} onClick={() => setDrawerOpen(true)}>
+        <InputTriggerButton
+          id={triggerId}
+          aria-labelledby={labelId ? `${labelId} ${triggerId}` : undefined}
+          disabled={disabled}
+          className={className}
+          onClick={() => setDrawerOpen(true)}
+        >
           {selectedOption?.icon}
           <span className="truncate">{triggerContent}</span>
         </InputTriggerButton>
@@ -66,7 +83,7 @@ export function ResponsiveSelect<V extends string>({ options, value, onChange, p
           title={placeholder}
           titleHidden
           options={options.map((option) => ({ value: option.value, label: optionRow(option), group: option.group }))}
-          value={value}
+          selected={value === undefined ? [] : [value]}
           onSelect={(next) => {
             onChange(next);
             setDrawerOpen(false);

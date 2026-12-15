@@ -54,17 +54,13 @@ describe('seed and materialize round-trip', () => {
   });
 
   it('round-trips checklist items with checked state and nested children', () => {
-    const blocks = [
-      block('checklistItem', { checkboxId: 'cb-1', checked: true }, text('done'), [
-        block('checklistItem', { checkboxId: 'cb-2', checked: false }, text('nested')),
-      ]),
-    ];
+    const blocks = [block('checklistItem', { checked: true }, text('done'), [block('checklistItem', { checked: false }, text('nested'))])];
     const restored = roundTrip(blocks);
 
     expect(restored[0].type).toBe('checklistItem');
-    expect(restored[0].props).toMatchObject({ checkboxId: 'cb-1', checked: true });
+    expect(restored[0].props).toMatchObject({ checked: true });
     expect(restored[0].children[0].type).toBe('checklistItem');
-    expect(restored[0].children[0].props).toMatchObject({ checkboxId: 'cb-2', checked: false });
+    expect(restored[0].children[0].props).toMatchObject({ checked: false });
   });
 
   it('round-trips notify blocks and mention inline content', () => {

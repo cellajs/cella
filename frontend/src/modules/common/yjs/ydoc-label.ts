@@ -4,7 +4,6 @@ import i18n from 'i18next';
 import type { ProductEntityType } from 'shared';
 import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import * as Y from 'yjs';
-import { getRegisteredProductEntityTypes } from '~/query/lists/entity-query-registry';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 
 const maxLineLength = 60;
@@ -38,18 +37,14 @@ export function firstLineOfUpdates(updates: Uint8Array[]): string | null {
   }
 }
 
-/** Without a type, tries each registered product type: ids are unique across types. */
-export function cachedEntityName(entityId: string, entityType?: ProductEntityType): string | null {
-  for (const type of entityType ? [entityType] : getRegisteredProductEntityTypes()) {
-    const name = findInCache<{ id: string; name?: unknown }>(type, entityId)?.name;
-    if (typeof name === 'string' && name.trim()) return name.trim();
-  }
-  return null;
+export function cachedEntityName(entityId: string, entityType: ProductEntityType): string | null {
+  const name = findInCache<{ id: string; name?: unknown }>(entityType, entityId)?.name;
+  return typeof name === 'string' && name.trim() ? name.trim() : null;
 }
 
-export function yDocLabel({ entityId, entityType, firstLine }: { entityId: string; entityType?: ProductEntityType; firstLine?: string | null }) {
+export function yDocLabel({ entityId, entityType, firstLine }: { entityId: string; entityType: ProductEntityType; firstLine?: string | null }) {
   const name = cachedEntityName(entityId, entityType);
   if (name) return name;
   if (firstLine) return `“${firstLine.length > maxLineLength ? `${firstLine.slice(0, maxLineLength).trimEnd()}…` : firstLine}”`;
-  return entityType ? i18n.t(`c:${entityType}`) : i18n.t('c:unknown');
+  return i18n.t(`c:${entityType}`);
 }

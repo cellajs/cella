@@ -2,8 +2,8 @@
 
 import { useTranslation } from 'react-i18next';
 import { type TenantKind, tenantKindValues } from 'shared';
-import { manyValuesFilter } from '~/modules/common/search-chips/filter-group';
-import type { SearchFilters } from '~/modules/common/search-chips/types';
+import { manyValuesFilter } from '~/modules/common/search/filter-group';
+import type { SearchFilters } from '~/modules/common/search/types';
 
 interface TenantKindFilterOptions {
   /** The kinds picked; none reads as the kinds the app lists by default. */

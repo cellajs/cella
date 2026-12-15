@@ -11,7 +11,7 @@ import {
   usePortalElement,
 } from '@blocknote/react';
 import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon, Trash2Icon } from 'lucide-react';
-import { type ComponentProps, type DragEvent, type ReactNode, useRef, useState } from 'react';
+import { type ComponentProps, createContext, type DragEvent, type ReactNode, use, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getChecklistTypeItem } from '~/modules/common/blocknote/custom-elements/checklist/checklist-item-block';
 import { fileGroupExtension, fileGroupSelection } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
@@ -21,8 +21,15 @@ import { useBlockNoteComponents } from '~/modules/common/blocknote/hooks/use-blo
 import type { CustomBlock, CustomBlockNoteEditor, CustomBlockNoteMenuProps, CustomBlockTypes } from '~/modules/common/blocknote/types';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '~/modules/ui/dropdown-menu';
 
-export function CustomSideMenu({ editor, allowedTypes, headingLevels }: CustomBlockNoteMenuProps) {
-  return <SideMenuController sideMenu={() => <BlockSideMenu {...{ editor, allowedTypes, headingLevels }} />} />;
+const SideMenuProps = createContext<CustomBlockNoteMenuProps | null>(null);
+
+// A module-level menu keeps its type across renders: an inline one would remount on every new props object.
+export function CustomSideMenu(props: CustomBlockNoteMenuProps) {
+  return (
+    <SideMenuProps value={props}>
+      <SideMenuController sideMenu={BlockSideMenu} />
+    </SideMenuProps>
+  );
 }
 
 // Tiles wrap by a container query on the editor's width: only the laid-out blocks give their relative position.
@@ -32,7 +39,10 @@ const offsetBetween = (editor: CustomBlockNoteEditor, fromId: string, toId: stri
   return from && to ? { x: to.left - from.left, y: to.top - from.top } : { x: 0, y: 0 };
 };
 
-function BlockSideMenu({ editor, allowedTypes, headingLevels }: CustomBlockNoteMenuProps) {
+function BlockSideMenu() {
+  const props = use(SideMenuProps);
+  if (!props) throw new Error('BlockSideMenu renders inside CustomSideMenu');
+  const { editor, allowedTypes, headingLevels } = props;
   const block = useExtensionState(SideMenuExtension, { editor, selector: (state) => state?.block });
   const group = useExtensionState(fileGroupExtension, {
     editor,
@@ -42,13 +52,13 @@ function BlockSideMenu({ editor, allowedTypes, headingLevels }: CustomBlockNoteM
   if (block === undefined) return null;
   return (
     <SideMenu>
-      {group && <GroupHandle editor={editor} group={group} offset={offsetBetween(editor, block.id, group.blockIds[0])} />}
+      {group && <GroupHandle editor={editor} group={group} hoveredId={block.id} />}
       <DragHandle {...{ block, editor, allowedTypes, headingLevels }} insideTile={!!group} />
     </SideMenu>
   );
 }
 
-interface HandleProps extends Pick<ComponentProps<'button'>, 'style'> {
+interface HandleProps extends Pick<ComponentProps<'button'>, 'ref'> {
   label: string;
   onDragStart: (event: DragEvent<HTMLButtonElement>) => void;
   /** The menu's items; call `close` after an item that changes the document. */
@@ -108,7 +118,7 @@ function Handle({ label, onDragStart, menu, ...buttonProps }: HandleProps) {
     <DropdownMenu
       open={menuOpen}
       onOpenChange={(open, details) => {
-        // onClick handles every open and close, so only external dismiss events (escape, outside press) apply here.
+        // onClick handles every open and close: only external dismiss events (escape, outside press) apply here.
         if (details.reason === 'trigger-press') return;
         setMenuOpen(open);
         if (!open) sideMenu.unfreezeMenu();
@@ -138,7 +148,11 @@ function DragHandle({ block, editor, allowedTypes, headingLevels, insideTile }: 
       onDragStart={(event) => sideMenu.blockDragStart(event, block)}
       menu={(close) => (
         <>
-          <MoveBlockItems editor={editor} block={block} onMoved={close} />
+          <MoveItems
+            editor={editor}
+            move={(direction) => (direction === 'up' ? editor.moveBlocksUp(block) : editor.moveBlocksDown(block))}
+            onMoved={close}
+          />
           <BlockTypeItems {...{ editor, block, allowedTypes, headingLevels }} />
         </>
       )}
@@ -149,14 +163,27 @@ function DragHandle({ block, editor, allowedTypes, headingLevels, insideTile }: 
 interface GroupHandleProps {
   editor: CustomBlockNoteEditor;
   group: FileGroup;
-  /** The first tile's position relative to the hovered tile, which the side menu stands beside. */
-  offset: { x: number; y: number };
+  /** The tile the side menu stands beside. */
+  hoveredId: string;
 }
 
 /** Sits beside the group's first tile for any hovered tile; drags, moves or removes the group's files together. */
-function GroupHandle({ editor, group, offset }: GroupHandleProps) {
+function GroupHandle({ editor, group, hoveredId }: GroupHandleProps) {
   const { t } = useTranslation();
   const sideMenu = useExtension(SideMenuExtension);
+  const handleRef = useRef<HTMLButtonElement>(null);
+  const firstId = group.blockIds[0];
+
+  useLayoutEffect(() => {
+    const place = () => {
+      const { x, y } = offsetBetween(editor, hoveredId, firstId);
+      if (handleRef.current) handleRef.current.style.transform = `translate(${x}px, ${y}px)`;
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    if (editor.domElement) observer.observe(editor.domElement);
+    return () => observer.disconnect();
+  }, [editor, hoveredId, firstId]);
 
   const handleDragStart = (event: DragEvent<HTMLButtonElement>) => {
     const view = editor.prosemirrorView;
@@ -172,14 +199,21 @@ function GroupHandle({ editor, group, offset }: GroupHandleProps) {
     <Handle
       label={t('c:move_files')}
       data-group-handle
-      style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
+      ref={handleRef}
       onDragStart={handleDragStart}
-      menu={(close) => <FileGroupItems editor={editor} blockIds={group.blockIds} onDone={close} />}
+      menu={(close) => (
+        <>
+          <MoveItems editor={editor} move={(direction) => moveBlocks(editor, group.blockIds, direction)} onMoved={close} />
+          <FileGroupItems editor={editor} blockIds={group.blockIds} onDone={close} />
+        </>
+      )}
     />
   );
 }
 
-const moveBlocks = (editor: CustomBlockNoteEditor, blockIds: readonly string[], direction: 'up' | 'down') => {
+type MoveDirection = 'up' | 'down';
+
+const moveBlocks = (editor: CustomBlockNoteEditor, blockIds: readonly string[], direction: MoveDirection) => {
   const edge = editor.getBlock(direction === 'up' ? blockIds[0] : blockIds[blockIds.length - 1]);
   const neighbour = edge && (direction === 'up' ? editor.getPrevBlock(edge) : editor.getNextBlock(edge));
   if (!neighbour) return;
@@ -201,62 +235,49 @@ function FileGroupItems({ editor, blockIds, onDone }: FileGroupItemsProps) {
   const Components = useBlockNoteComponents();
   if (!editor.isEditable) return null;
 
-  const items = [
-    { key: 'up', icon: <ArrowUpIcon className="size-4" />, label: t('c:move_up'), run: () => moveBlocks(editor, blockIds, 'up') },
-    { key: 'down', icon: <ArrowDownIcon className="size-4" />, label: t('c:move_down'), run: () => moveBlocks(editor, blockIds, 'down') },
-    { key: 'remove', icon: <Trash2Icon className="size-4" />, label: t('c:remove'), run: () => editor.removeBlocks([...blockIds]) },
-  ];
-  return items.map(({ key, icon, label, run }) => (
+  return (
     <Components.Generic.Menu.Item
-      key={key}
       className="bn-menu-item"
-      icon={icon}
+      icon={<Trash2Icon className="size-4" />}
       onClick={() => {
-        run();
+        editor.removeBlocks([...blockIds]);
         onDone();
+      }}
+    >
+      {t('c:remove')}
+    </Components.Generic.Menu.Item>
+  );
+}
+
+interface MoveItemsProps {
+  editor: CustomBlockNoteEditor;
+  move: (direction: MoveDirection) => void;
+  onMoved: () => void;
+}
+
+/** Moves the block or group one place, for a pointer that cannot drag; the keyboard has the editor's own shortcut. */
+function MoveItems({ editor, move, onMoved }: MoveItemsProps) {
+  const { t } = useTranslation();
+  const Components = useBlockNoteComponents();
+  if (!editor.isEditable) return null;
+
+  const items = [
+    { direction: 'up', icon: ArrowUpIcon, label: t('c:move_up') },
+    { direction: 'down', icon: ArrowDownIcon, label: t('c:move_down') },
+  ] as const;
+  return items.map(({ direction, icon: Icon, label }) => (
+    <Components.Generic.Menu.Item
+      key={direction}
+      className="bn-menu-item"
+      icon={<Icon className="size-4" />}
+      onClick={() => {
+        move(direction);
+        onMoved();
       }}
     >
       {label}
     </Components.Generic.Menu.Item>
   ));
-}
-
-interface MoveBlockItemsProps {
-  editor: CustomBlockNoteEditor;
-  block: CustomBlock;
-  onMoved: () => void;
-}
-
-/** Moves the block one place, for a pointer that cannot drag; the keyboard has the editor's own shortcut. */
-function MoveBlockItems({ editor, block, onMoved }: MoveBlockItemsProps) {
-  const { t } = useTranslation();
-  const Components = useBlockNoteComponents();
-  if (!editor.isEditable) return null;
-
-  return (
-    <>
-      <Components.Generic.Menu.Item
-        className="bn-menu-item"
-        icon={<ArrowUpIcon className="size-4" />}
-        onClick={() => {
-          editor.moveBlocksUp(block);
-          onMoved();
-        }}
-      >
-        {t('c:move_up')}
-      </Components.Generic.Menu.Item>
-      <Components.Generic.Menu.Item
-        className="bn-menu-item"
-        icon={<ArrowDownIcon className="size-4" />}
-        onClick={() => {
-          editor.moveBlocksDown(block);
-          onMoved();
-        }}
-      >
-        {t('c:move_down')}
-      </Components.Generic.Menu.Item>
-    </>
-  );
 }
 
 const blockTypeSwitchTypes: CustomBlockTypes[] = ['heading', 'paragraph', 'bulletListItem', 'numberedListItem', 'checklistItem'];

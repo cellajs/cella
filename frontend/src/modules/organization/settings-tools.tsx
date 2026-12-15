@@ -3,15 +3,15 @@
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import type { Organization } from 'sdk';
 import { appConfig } from 'shared';
-import type { CallbackArgs } from '~/modules/common/data-table/types';
+import type { CallbackArgs } from '~/modules/common/form/types';
 import { ToolCard } from '~/modules/common/tool-card';
 import { DeleteToolCard, HideForMe } from '~/modules/entities/channel-settings-tools';
 import { DeleteChannels } from '~/modules/entities/delete-channels';
 import { TabsArrangementCard } from '~/modules/entities/tabs-arrangement-card';
 import { deleteOrganizations, useOrganizationUpdateMutation } from '~/modules/organization/query';
 import type { EnrichedOrganization } from '~/modules/organization/types';
-import { UpdateOrganizationDetailsForm } from '~/modules/organization/update-organization-details-form';
-import { UpdateOrganizationForm } from '~/modules/organization/update-organization-form';
+import { UpdateOrganizationDetailsForm, updateOrganizationDetailsFormId } from '~/modules/organization/update-organization-details-form';
+import { UpdateOrganizationForm, updateOrganizationFormId } from '~/modules/organization/update-organization-form';
 
 interface OrganizationCardProps {
   organization: EnrichedOrganization;
@@ -37,7 +37,7 @@ function useSlugChangeCallback(organization: EnrichedOrganization) {
 export function OrganizationGeneralCard({ organization }: OrganizationCardProps) {
   const callback = useSlugChangeCallback(organization);
   return (
-    <ToolCard label="c:general" formContainerId="update-organization">
+    <ToolCard label="c:general" formId={updateOrganizationFormId(organization.id)}>
       <UpdateOrganizationForm organization={organization} callback={callback} />
     </ToolCard>
   );
@@ -46,7 +46,7 @@ export function OrganizationGeneralCard({ organization }: OrganizationCardProps)
 export function OrganizationDetailsCard({ organization }: OrganizationCardProps) {
   const callback = useSlugChangeCallback(organization);
   return (
-    <ToolCard label="c:details" formContainerId="update-organization-details">
+    <ToolCard label="c:details" formId={updateOrganizationDetailsFormId(organization.id)}>
       <UpdateOrganizationDetailsForm organization={organization} callback={callback} />
     </ToolCard>
   );

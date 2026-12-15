@@ -286,7 +286,7 @@ await experiment('description', async () => {
     if (socket.url().includes('/yjs/')) ids.entity = new URL(socket.url()).pathname.split('/').pop();
   });
   await other.page.reload({ waitUntil: 'domcontentloaded' });
-  const name = process.env.ROW ?? (await other.page.locator('.rdg-row span.truncate.font-medium').first().textContent());
+  const name = process.env.ROW ?? (await other.page.locator('.dg-row span.truncate.font-medium').first().textContent());
   const editor = await openDescription(other.page, name);
   await caretToEnd(other.page, editor);
   await other.page.keyboard.type(` online-${Date.now() % 100000}`, { delay: 20 });

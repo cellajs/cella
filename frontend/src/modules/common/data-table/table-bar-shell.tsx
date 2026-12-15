@@ -7,13 +7,12 @@ import type { TKey } from '~/lib/i18n-locales';
 import { TableBarSearch, type TableBarSearchProps } from '~/modules/common/data-table/table-bar-search';
 import { TableCount } from '~/modules/common/data-table/table-count';
 import { TableFilterBar } from '~/modules/common/data-table/table-filter-bar';
-import type { ColumnState } from '~/modules/common/data-table/types';
-import { ViewMenu, type ViewMenuExport, type ViewMenuSort } from '~/modules/common/data-table/view-menu';
-import type { TriggerRef } from '~/modules/common/dialoger/use-dialoger';
+import { ViewMenu, type ViewMenuProps } from '~/modules/common/data-table/view-menu';
 import { FocusView } from '~/modules/common/focus-view';
 import type { IconComponent } from '~/modules/common/icons/types';
-import { countText } from '~/modules/common/search-chips/count-text';
-import type { SearchChipsFieldProps, SearchFilters } from '~/modules/common/search-chips/types';
+import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
+import { countText } from '~/modules/common/search/count-text';
+import type { SearchChipsFieldProps, SearchFilters } from '~/modules/common/search/types';
 import { SelectionActionBar } from '~/modules/common/selection-action-bar';
 import { FloatingAction } from '~/modules/navigation/floating-nav/floating-action';
 import { Button } from '~/modules/ui/button';
@@ -26,7 +25,7 @@ interface TableBarFiltersOptions<T extends { q?: string }> {
   reset: Partial<T>;
 }
 
-export function useTableBarFilters<T extends { q?: string }>(options: TableBarFiltersOptions<T>) {
+export function tableBarFilters<T extends { q?: string }>(options: TableBarFiltersOptions<T>) {
   const { searchVars, setSearch, clearSelection, reset } = options;
   const isFiltered = Object.entries(reset).some(([key, value]) => {
     const current = searchVars[key as keyof T];
@@ -70,7 +69,7 @@ export function TableBarActionButton({ action }: { action: TableBarAction }) {
   );
 }
 
-export interface TableBarShellProps<TRow extends object> extends Omit<ReturnType<typeof useTableBarFilters>, 'onSearch'> {
+export interface TableBarShellProps<TRow extends object> extends Omit<ReturnType<typeof tableBarFilters>, 'onSearch'> {
   onSearch: SearchChipsFieldProps['onSearch'];
   searchVars: { q?: string };
   /** Null while loading keeps the last count shown; undefined shows no count. */
@@ -83,8 +82,6 @@ export interface TableBarShellProps<TRow extends object> extends Omit<ReturnType
   allowOfflineSearch?: boolean;
   /** `onOpen` is called on a focus or press in the field, e.g. to start reading its options. */
   searchField?: Partial<Pick<TableBarSearchProps, 'wide' | 'label' | 'isSearching'>> & { onOpen?: () => void };
-  /** Columns the view menu lists and an export writes; a grid has none. */
-  columnState?: ColumnState<TRow>;
   /** Before the count; on a phone a floating button */
   action?: TableBarAction;
   /** False keeps the action in the row on a phone. */
@@ -92,17 +89,8 @@ export interface TableBarShellProps<TRow extends object> extends Omit<ReturnType
   /** Beside the count; a wide search leaves it out. */
   countExtra?: ReactNode;
   searchFilters?: SearchFilters;
-  sort?: ViewMenuSort;
-  /** The export takes the bar's count unless the options set `count`, even to undefined. */
-  export?: ViewMenuExport<TRow>;
-  /** Dropdowner items the view menu shows after its own sections. */
-  viewMenuRows?: ReactNode;
-  /** Dropdowner items the view menu shows before its own sections, such as a period. */
-  viewMenuLead?: ReactNode;
-  /** Short text the view button shows in place of its label, such as the period "14d". */
-  viewValue?: string;
-  /** A state the view menu holds that stays on, such as a live follow: the view button takes the brand's color, and this text names it to a screen reader. */
-  viewHighlight?: string;
+  /** Its export takes the bar's count unless the export sets `count`, even to undefined. */
+  viewMenu?: ViewMenuProps<TRow>;
   /** After the view menu */
   controls?: ReactNode;
   /** Shows the focus view toggle from `lg` up */
@@ -126,17 +114,11 @@ export function TableBarShell<TRow extends object>({
   searchName,
   allowOfflineSearch,
   searchField = {},
-  columnState,
   action,
   floatAction = true,
   countExtra,
   searchFilters = noFilters,
-  sort,
-  export: exportOptions,
-  viewMenuRows,
-  viewMenuLead,
-  viewValue,
-  viewHighlight,
+  viewMenu,
   controls,
   focusView = true,
   sticky,
@@ -195,16 +177,7 @@ export function TableBarShell<TRow extends object>({
         }
         controls={
           <>
-            <ViewMenu
-              sort={sort}
-              {...columnState}
-              export={exportOptions && { count: resultCount, ...exportOptions }}
-              lead={viewMenuLead}
-              value={viewValue}
-              highlight={viewHighlight}
-            >
-              {viewMenuRows}
-            </ViewMenu>
+            <ViewMenu {...viewMenu} export={viewMenu?.export && { count: resultCount, ...viewMenu.export }} />
             {controls}
             {focusView && <FocusView />}
           </>

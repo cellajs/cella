@@ -4,7 +4,7 @@ import { BotIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ActorRef } from 'sdk';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
-import { MatchScope } from '~/modules/common/match-highlight/match-scope';
+import { MatchTerms } from '~/modules/common/match-highlight/match-terms';
 import { Badge } from '~/modules/ui/badge';
 import { UserCell } from '~/modules/user/user-cell';
 import { cn } from '~/utils/cn';
@@ -22,9 +22,9 @@ export function ActorCell({ actor, tabIndex, className }: ActorCellProps) {
   if (actor.kind === 'user') {
     // No list searches its writers, so a writer's name never takes the list's marks
     return (
-      <MatchScope terms={[]}>
+      <MatchTerms terms={[]}>
         <UserCell user={{ ...actor, entityType: 'user' }} tabIndex={tabIndex} compactable className={className} />
-      </MatchScope>
+      </MatchTerms>
     );
   }
 

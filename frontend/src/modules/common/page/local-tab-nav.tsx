@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import { useRef } from 'react';
-import type { AvatarEntity } from '~/modules/common/entity-avatar';
-import { ActiveTabMarker, useTabIndicator } from '~/modules/common/page/tab-indicator';
-import { type TabLabel, TabNavLabel, TabNavShell, tabNavItemClass } from '~/modules/common/page/tab-nav-shell';
-import { getScrollParent, viewportTopOf } from '~/utils/scroll-parent';
+import type { PageHeaderContent } from '~/modules/common/page/header';
+import { useTabIndicator } from '~/modules/common/page/tab-indicator';
+import { type TabLabel, TabNavItem, TabNavShell } from '~/modules/common/page/tab-nav-shell';
+import { scrollBackTo } from '~/modules/common/scroll-reset';
 
 export type LocalTab = TabLabel & { id: string };
 
@@ -12,51 +12,39 @@ interface LocalTabNavProps {
   tabs: LocalTab[];
   activeId: string;
   onTabChange: (id: string) => void;
-  title?: string;
-  avatar?: AvatarEntity;
+  header?: PageHeaderContent;
   className?: string;
 }
 
 /** `PageTabNav` for a view without URL state. */
-export function LocalTabNav({ tabs, activeId, onTabChange, title, avatar, className }: LocalTabNavProps) {
+export function LocalTabNav({ tabs, activeId, onTabChange, header, className }: LocalTabNavProps) {
   const indicator = useTabIndicator();
-  // Scroll-reset target above the bar: inside a sheet the window-scoped useScrollReset() has no effect
+  // Scroll-back target above the bar: a view in a sheet sits in no `ScrollReset`
   const sentinelRef = useRef<HTMLDivElement>(null);
-
-  const scrollToReset = () => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel) return;
-    if (sentinel.getBoundingClientRect().top < viewportTopOf(getScrollParent(sentinel))) {
-      sentinel.scrollIntoView({ behavior: 'instant', block: 'start' });
-    }
-  };
 
   // The new tab's `ActiveTabMarker` scrolls the tab into view
   const select = (id: string) => {
     onTabChange(id);
-    scrollToReset();
+    if (sentinelRef.current) scrollBackTo(sentinelRef.current);
   };
 
   return (
     <>
       <div ref={sentinelRef} aria-hidden className="h-0" />
-      <TabNavShell title={title} avatar={avatar} className={className} indicator={indicator}>
+      <TabNavShell header={header} className={className} indicator={indicator}>
         {tabs.map(({ id, ...caption }) => {
           const isActive = id === activeId;
           return (
-            <button
+            <TabNavItem
               key={id}
-              // data-tab, not id="tab-…": PageTabNav uses those ids and may render on the page behind this sheet
-              data-tab={id}
-              type="button"
-              className={tabNavItemClass}
-              data-active={isActive || undefined}
-              aria-current={isActive || undefined}
-              onClick={() => select(id)}
-            >
-              <TabNavLabel {...caption} />
-              {isActive && <ActiveTabMarker indicator={indicator} />}
-            </button>
+              {...caption}
+              active={isActive}
+              indicator={indicator}
+              render={
+                // data-tab, not id="tab-…": PageTabNav uses those ids and may render on the page behind this sheet
+                <button type="button" data-tab={id} aria-current={isActive || undefined} onClick={() => select(id)} />
+              }
+            />
           );
         })}
       </TabNavShell>

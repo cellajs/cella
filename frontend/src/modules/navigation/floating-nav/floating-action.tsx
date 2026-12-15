@@ -3,10 +3,10 @@
 import { type RefObject, useRef } from 'react';
 import { appConfig } from 'shared';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
-import { useScrollVisibility } from '~/hooks/use-scroll-visibility';
-import { useScrolledPast } from '~/hooks/use-scrolled-past';
+import { topZone, useScrollVisibility } from '~/hooks/use-scroll-visibility';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { FloatingNavButton } from '~/modules/navigation/floating-nav/button';
+import { useScrolledPast } from '~/modules/navigation/floating-nav/use-scrolled-past';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
 
 interface FloatingActionProps {
@@ -21,8 +21,8 @@ interface FloatingActionProps {
 /** A page's main action on a phone; render at most one per page. */
 export function FloatingAction({ icon, label, ariaLabel, onClick }: FloatingActionProps) {
   const isMobile = useBreakpointBelow('sm');
-  const { isVisible } = useScrollVisibility(isMobile);
-  const isAtTop = !useScrolledPast(8, isMobile);
+  const isVisible = useScrollVisibility(isMobile);
+  const isAtTop = !useScrolledPast(topZone, isMobile);
   const floatingNavActive = useNavigationStore((state) => state.floatingNavActive);
   const buttonRef = useRef<HTMLButtonElement>(null);
 

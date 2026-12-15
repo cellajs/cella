@@ -20,13 +20,13 @@ import { appConfig } from 'shared';
 import { nanoid } from 'shared/utils/nanoid';
 import type { TKey } from '~/lib/i18n-locales';
 import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';
-import { ElementIcon } from '~/modules/common/icons/element';
 import type { IconComponent } from '~/modules/common/icons/types';
 import type { InfoCard } from '~/modules/marketing/about/info-cards';
 import type { PricingPlan } from '~/modules/marketing/about/pricing';
 import type { ShowcaseItem } from '~/modules/marketing/about/showcase';
 import type { StandardsItem } from '~/modules/marketing/about/standards';
 import type { FooterLinkProps } from '~/modules/marketing/footer';
+import { ElementIcon } from '~/modules/marketing/icons/element';
 import type { InfoGridItem } from '~/modules/marketing/info-grid';
 
 // The app's marketing copy. The module's pages import each export by name: edit the values, keep the names.

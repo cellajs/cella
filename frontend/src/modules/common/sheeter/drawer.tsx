@@ -1,20 +1,20 @@
 // review:unreviewed
 
-import { useDropdowner } from '~/modules/common/dropdowner/use-dropdowner';
-import { OverlayCloseContext } from '~/modules/common/overlay-close';
-import { finalFocusFor } from '~/modules/common/overlay-store-helpers';
+import { isTouchInteraction } from '~/lib/input-modality';
+import { useDropdowner } from '~/modules/common/dropdowner/dropdowner-store';
+import { OverlayCloseContext } from '~/modules/common/overlay/overlay-close';
+import { finalFocusFor } from '~/modules/common/overlay/trigger-focus';
 import { ContentKeyTransition } from '~/modules/common/sheeter/content-key-transition';
-import { type InternalSheet, sheeter } from '~/modules/common/sheeter/use-sheeter';
+import { type InternalSheet, sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '~/modules/ui/drawer';
-import { isTouchInteraction } from '~/utils/input-modality';
 
 const sideToSwipeDirection = { top: 'up', bottom: 'down', left: 'left', right: 'right' } as const;
 
-export function SheeterDrawer({ sheet, onExited }: { sheet: InternalSheet; onExited?: () => void }) {
-  const { id, side, title, description, open = true } = sheet;
+export function SheeterDrawer({ sheet }: { sheet: InternalSheet }) {
+  const { id, side, title, description, open } = sheet;
 
   const isDropdownOpen = useDropdowner((state) => !!state.dropdown);
-  const closeSheet = () => sheeter.getState().remove(sheet.id);
+  const closeSheet = () => sheeter.getState().remove(id);
 
   return (
     <Drawer
@@ -23,13 +23,12 @@ export function SheeterDrawer({ sheet, onExited }: { sheet: InternalSheet; onExi
       disablePointerDismissal={isDropdownOpen}
       swipeDirection={sideToSwipeDirection[side]}
       onOpenChange={closeSheet}
-      onOpenChangeComplete={(isOpen) => !isOpen && onExited?.()}
+      onOpenChangeComplete={(isOpen) => !isOpen && sheeter.getState().drop(id)}
     >
       {/* Touch keeps Base UI's default: focusing a trigger out of view would scroll the page under the finger */}
       <DrawerContent
         id={String(id)}
         className={sheet.className}
-        keepMounted={sheet.keepMounted}
         finalFocus={() => isTouchInteraction() || finalFocusFor(sheet.triggerRef, String(id))}
       >
         {/* p-3 and px-3 match the `container` inset of the content below */}
@@ -41,9 +40,9 @@ export function SheeterDrawer({ sheet, onExited }: { sheet: InternalSheet; onExi
           </DrawerHeader>
         )}
         {description && <DrawerDescription>{description}</DrawerDescription>}
-        <OverlayCloseContext.Provider value={{ close: closeSheet, back: closeSheet, drawer: true }}>
+        <OverlayCloseContext value={{ close: closeSheet, back: closeSheet, surface: 'drawer' }}>
           <ContentKeyTransition contentKey={sheet.contentKey}>{sheet.content}</ContentKeyTransition>
-        </OverlayCloseContext.Provider>
+        </OverlayCloseContext>
       </DrawerContent>
     </Drawer>
   );

@@ -9,7 +9,7 @@ import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { meInvitationsQueryOptions, useHandleInvitationMutation } from '~/modules/me/query';
 import type { Invitation } from '~/modules/me/types';
 import { Button } from '~/modules/ui/button';
-import { dateShort } from '~/utils/date-short';
+import { dateShort } from '~/utils/format-date';
 import { tw } from '~/utils/tw';
 
 // From this many invitations on, one summary row counts them and hides the rows until opened
