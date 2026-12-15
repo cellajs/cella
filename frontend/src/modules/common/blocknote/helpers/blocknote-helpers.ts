@@ -46,11 +46,13 @@ const mediaForExport = (block: Extract<CustomBlock, { type: CustomBlockMediaType
   const ref = parseMediaRef(block.props.url, { organizationId });
   const fileUrl = ref.kind === 'asset' ? ref.url : ref.kind === 'orgKey' ? getPublicFileUrl(ref.key) : null;
   const url = fileUrl ?? (ref.kind === 'attachment' ? fileLink?.(ref.id) : null) ?? '';
-  const preview = block.type === 'file' ? {} : { showPreview: block.type === 'image' && !!fileUrl };
   const caption = block.props.caption;
   const children = block.children.flatMap((child) => blockForExport(child, options));
   return [
-    { ...block, props: { ...block.props, url, caption: '', ...preview }, children },
+    block.type === 'image' && fileUrl
+      ? { ...block, props: { ...block.props, url, caption: '' }, children }
+      : // A file block writes the link alone, whatever the file is
+        { ...block, type: 'file', props: { ...block.props, url, caption: '' }, children },
     ...(caption ? [{ type: 'paragraph', content: [{ type: 'text', text: caption, styles: { italic: true } }] } satisfies ExportBlock] : []),
   ];
 };

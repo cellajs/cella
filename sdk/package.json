@@ -24,7 +24,7 @@
     "@types/node": "^26.6.12",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "chokidar": "^6.0.1",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "6.0.3"
   }
 }

@@ -23,8 +23,6 @@
       "drizzle": false,
       "entry": [
         "drizzle.config.ts",
-        // The root `sdk` runs it after a `cd`, which knip cannot follow.
-        "scripts/generate-sdk.ts",
         // Loaded by readdir in scripts/generate.ts and scripts/seeds.ts.
         "scripts/migrations/*.migration.ts",
         "scripts/seeds/*.seed.ts",

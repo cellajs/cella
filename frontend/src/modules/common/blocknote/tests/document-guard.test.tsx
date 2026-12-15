@@ -365,7 +365,8 @@ describe('the document guard, standalone', () => {
     expect(bytesOf(editor)).toBe(before);
     expect(titles(toaster.warning)).toEqual(['c:add_too_large.text']);
     await act(async () => new Promise((resolve) => setTimeout(resolve, 1100)));
-    expect(container.querySelectorAll('[role="status"]')).toHaveLength(0);
+    // BlockNote keeps a live region of its own in the editor
+    expect(container.querySelectorAll('[role="status"]:not(.bn-live-announcer)')).toHaveLength(0);
   });
 
   it('must let a checklist item be unticked at the limit', async () => {
