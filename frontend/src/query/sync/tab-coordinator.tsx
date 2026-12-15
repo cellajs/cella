@@ -3,10 +3,10 @@
 import { useEffect } from 'react';
 import type { CatchUpMyStreamResponse, StreamChange, StreamSignal } from 'sdk';
 import { appConfig } from 'shared';
-import { createStore } from 'zustand/vanilla';
 import { isEmbedded, sharedNamePrefix } from '~/lib/embedded-context';
 import type { SyncHealth } from '~/query/lists/sync-stale-state';
 import { markReleaseStale } from '~/query/stale-release';
+import { tabCoordinatorStore } from '~/query/sync/tab-coordinator-store';
 
 const channelName = `${sharedNamePrefix}-tab-sync`;
 const leaderLockName = `${sharedNamePrefix}-tab-leader`;
@@ -29,20 +29,6 @@ interface TabAnnouncement {
 type BroadcastMessage = LeaderMessage | TabAnnouncement;
 
 const announcement: TabAnnouncement = { type: 'tab-announcement', cacheVersion: appConfig.clientCacheVersion };
-
-interface TabCoordinatorState {
-  isLeader: boolean;
-  isReady: boolean;
-  setIsLeader: (isLeader: boolean) => void;
-  setIsReady: (isReady: boolean) => void;
-}
-
-export const tabCoordinatorStore = createStore<TabCoordinatorState>((set) => ({
-  isLeader: false,
-  isReady: false,
-  setIsLeader: (isLeader) => set({ isLeader }),
-  setIsReady: (isReady) => set({ isReady }),
-}));
 
 let broadcastChannel: BroadcastChannel | null = null;
 let lockController: AbortController | null = null;
@@ -193,8 +179,6 @@ export function postToFollowers(message: LeaderMessage): void {
   }
   broadcastChannel?.postMessage(message);
 }
-
-export const isLeader = (): boolean => tabCoordinatorStore.getState().isLeader;
 
 export function TabCoordinator() {
   useEffect(() => {

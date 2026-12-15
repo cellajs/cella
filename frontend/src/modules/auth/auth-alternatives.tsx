@@ -4,7 +4,7 @@ import { ChevronRightIcon, LoaderCircleIcon } from 'lucide-react';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { IconComponent } from '~/modules/common/icons/types';
-import { Button, glassClass } from '~/modules/ui/button';
+import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
 /** A link (`href`) or a button (`onClick`). */
@@ -53,11 +53,7 @@ export function AuthAlternatives({ items, verb }: AuthAlternativesProps) {
           <span className="truncate">{single.label}</span>
         </Button>
       ) : (
-        <fieldset
-          data-slot="auth-alternatives"
-          aria-labelledby={captionId}
-          className={cn(glassClass, 'flex min-w-0 flex-col overflow-hidden rounded-xl border')}
-        >
+        <fieldset data-slot="auth-alternatives" aria-labelledby={captionId} className="glass flex min-w-0 flex-col overflow-hidden rounded-xl border">
           {items.map((item, index) => (
             <Button
               key={item.id}

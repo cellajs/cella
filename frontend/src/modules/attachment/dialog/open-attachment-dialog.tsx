@@ -3,8 +3,8 @@
 import { type ComponentProps, cloneElement, type ReactElement } from 'react';
 import { AttachmentViewer, type CarouselItemData } from '~/modules/attachment/attachment-viewer';
 import { attachmentDialogId, attachmentDialogOptions } from '~/modules/attachment/dialog/params';
-import { dialoger, type TriggerRef } from '~/modules/common/dialoger/use-dialoger';
-import { fallbackContentRef } from '~/utils/fallback-content-ref';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
+import { lastTriggerRef, type TriggerRef } from '~/modules/common/overlay/trigger-focus';
 
 type OpenedViewer = ReactElement<ComponentProps<typeof AttachmentViewer>>;
 
@@ -21,7 +21,7 @@ export function openAttachmentDialog({ attachmentIndex, attachments, triggerRef 
     viewer,
     attachmentDialogOptions({
       id: attachmentDialogId,
-      triggerRef: triggerRef ?? fallbackContentRef,
+      triggerRef: triggerRef ?? lastTriggerRef,
     }),
   );
   return viewer;

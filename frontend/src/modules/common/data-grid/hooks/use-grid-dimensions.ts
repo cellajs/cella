@@ -16,13 +16,12 @@ interface GridDimensionsResult extends GridDimensions {
 }
 
 const initialDimensions: GridDimensions = { viewportHeight: 1, scrollTop: 0, measured: false };
-const getServerSnapshot = () => initialDimensions;
 
 /** Scrolling commits at most once per step; the 16px rounding error stays inside the overscan of `useViewportRows`. */
 const scrollStep = 32;
 
 /** Measures the scroll container for row virtualization only: CSS sizes the columns. */
-export function useGridDimensions(scrollContainerRef?: RefObject<HTMLElement | null>, enableRowVirtualization = true): GridDimensionsResult {
+export function useGridDimensions(enableRowVirtualization: boolean): GridDimensionsResult {
   const gridRef = useRef<HTMLDivElement>(null);
   const snapshotRef = useRef<GridDimensions>(initialDimensions);
   // The layout effect reads the notifier from this ref and does not re-run when `subscribe` runs again.
@@ -37,16 +36,16 @@ export function useGridDimensions(scrollContainerRef?: RefObject<HTMLElement | n
 
   const getSnapshot = () => snapshotRef.current;
 
-  const dimensions = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const dimensions = useSyncExternalStore(subscribe, getSnapshot);
 
   useLayoutEffect(() => {
     const { ResizeObserver } = window;
     const grid = gridRef.current;
 
-    // SSR, jsdom and some browsers have no `ResizeObserver`.
+    // jsdom has no `ResizeObserver`.
     if (ResizeObserver == null || grid == null) return;
 
-    const scrollContainer = scrollContainerRef?.current ?? getScrollParent(grid);
+    const scrollContainer = getScrollParent(grid);
     const isWindowScroll = !(scrollContainer instanceof HTMLElement);
 
     // useSyncExternalStore re-reads getSnapshot after notify and bails out on an identical reference.
@@ -104,7 +103,7 @@ export function useGridDimensions(scrollContainerRef?: RefObject<HTMLElement | n
         scrollContainer.removeEventListener('scroll', remeasure);
       }
     };
-  }, [scrollContainerRef, enableRowVirtualization]);
+  }, [enableRowVirtualization]);
 
   return { gridRef, ...dimensions };
 }

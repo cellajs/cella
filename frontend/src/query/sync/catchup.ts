@@ -16,8 +16,8 @@ import { getSyncTier } from '~/query/sync/on-screen';
 import { handleStreamSignal } from '~/query/sync/stream-signals';
 import { publishRowsMissed } from '~/query/sync/sync-events';
 import { syncStore } from '~/query/sync/sync-store';
-import { dayMs } from '~/utils/date-mini';
-import { whenVisible } from '~/utils/wait-for';
+import { dayMs } from '~/utils/format-date';
+import { whenVisible } from '~/utils/waits';
 
 type PropagationHint = NonNullable<CatchUpMyStreamResponse['organizations'][string]['propagation']>[number];
 

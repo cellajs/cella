@@ -4,11 +4,11 @@ import { LinkIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ProductEntityType } from 'shared';
 import { productLinkLetter, productRef, productRefNumber } from 'shared/numbered-products';
-import { useCopyToClipboard } from '~/hooks/use-copy-to-clipboard';
-import { announce, prepareAnnouncement } from '~/modules/common/announce';
-import { useMatchScope } from '~/modules/common/match-highlight/match-scope';
+import { prepareAnnouncement } from '~/modules/common/announce';
+import { useMatchTerms } from '~/modules/common/match-highlight/match-terms';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { TooltipButton } from '~/modules/common/tooltip-button';
+import { useCopyToClipboard } from '~/modules/common/use-copy-to-clipboard';
 import { cn } from '~/utils/cn';
 import '~/modules/common/product-ref/product-ref.css';
 
@@ -29,7 +29,7 @@ interface ProductRefProps {
 export function ProductRef({ type, number, link, tabIndex, side = 'top', className }: ProductRefProps) {
   const { t } = useTranslation();
   // A search finds a product by its number, not by the text `A7`
-  const named = useMatchScope().some((term) => productRefNumber(type, term) === number);
+  const named = useMatchTerms().some((term) => productRefNumber(type, term) === number);
   const { copied, copyToClipboard } = useCopyToClipboard(checkDuration);
   const ref = productRef(type, number);
 
@@ -37,11 +37,7 @@ export function ProductRef({ type, number, link, tabIndex, side = 'top', classNa
 
   const handleClick = async (target: HTMLElement) => {
     const text = link();
-    if (!text || !(await copyToClipboard(text))) {
-      toaster.error(t('c:copy_failed'));
-      return;
-    }
-    announce(target, t('c:copied'));
+    if (!text || !(await copyToClipboard(text, target))) toaster.error(t('c:copy_failed'));
   };
 
   const content = (

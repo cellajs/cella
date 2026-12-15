@@ -4,8 +4,8 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it } from 'vitest';
-import { DataGrid } from '../data-grid';
-import type { Column } from '../types';
+import { DataGrid } from '~/modules/common/data-grid/data-grid';
+import type { Column } from '~/modules/common/data-grid/types';
 
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -64,7 +64,19 @@ it.each(cases)('$name', ({ columns, widths, tracks }) => {
   document.body.append(container);
   const root = createRoot(container);
 
-  act(() => root.render(<DataGrid<Row> columns={columns} rows={[{ id: 'a' }]} rowKeyGetter={(row) => row.id} columnWidths={new Map(widths)} />));
+  act(() =>
+    root.render(
+      <DataGrid<Row>
+        columns={columns}
+        rows={[{ id: 'a' }]}
+        rowKeyGetter={(row) => row.id}
+        rowHeight={52}
+        enableVirtualization
+        columnWidths={new Map(widths)}
+        onColumnWidthsChange={() => {}}
+      />,
+    ),
+  );
 
   expect(container.querySelector<HTMLElement>('[role="grid"]')!.style.gridTemplateColumns).toBe(tracks);
   act(() => root.unmount());

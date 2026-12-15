@@ -2,8 +2,8 @@
 
 import { HashIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useCopyToClipboard } from '~/hooks/use-copy-to-clipboard';
 import { CopiedIcon } from '~/modules/common/copied-icon';
+import { useCopyToClipboard } from '~/modules/common/use-copy-to-clipboard';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
@@ -25,7 +25,12 @@ export function HashUrlButton({ hash, href, className }: HashUrlButtonProps) {
       variant="ghost"
       tabIndex={-1}
       size="xs"
-      onClick={() => copyToClipboard(`${window.location.origin}${href ?? `${window.location.pathname}${window.location.search}#${hash}`}`)}
+      onClick={(event) =>
+        void copyToClipboard(
+          `${window.location.origin}${href ?? `${window.location.pathname}${window.location.search}#${hash}`}`,
+          event.currentTarget,
+        )
+      }
       className={cn('opacity-0 transition-opacity group-hover/hash-url:opacity-70 hover:opacity-100 pointer-coarse:opacity-70', className)}
       aria-label={t('c:copy_link')}
     >

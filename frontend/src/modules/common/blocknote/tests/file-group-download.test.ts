@@ -10,7 +10,7 @@ const events: string[] = [];
 const saved: { name: string; blob: Blob }[] = [];
 const toasts = { error: vi.fn(), warning: vi.fn() };
 
-vi.mock('~/lib/export', () => ({ downloadFile: (name: string, blob: Blob) => void saved.push({ name, blob }) }));
+vi.mock('~/utils/download-file', () => ({ downloadFile: (name: string, blob: Blob) => void saved.push({ name, blob }) }));
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: toasts }));
 vi.mock('~/modules/attachment/helpers/resolve-url', () => ({
   resolveOriginalFileUrl: async ({ url }: { url: string }) => {

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
-import { useMatchRanges } from '~/modules/common/match-highlight/match-scope';
+import { useMatchRanges } from '~/modules/common/match-highlight/match-terms';
 import { cn } from '~/utils/cn';
 
 // The kept end: 12 characters for an extension or domain, up to 20 to start at a word or an `@`.

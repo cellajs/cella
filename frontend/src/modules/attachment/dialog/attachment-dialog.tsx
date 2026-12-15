@@ -9,16 +9,16 @@ import { AttachmentViewer, type CarouselItemData } from '~/modules/attachment/at
 import { attachmentDialogParam, attachmentGroupParam, clearAttachmentDialogFromUrl } from '~/modules/attachment/dialog/params';
 import { type ResolvableItem, useResolvedAttachments } from '~/modules/attachment/hooks/use-resolved-attachments';
 import { attachmentQueryOptions, useGroupAttachments } from '~/modules/attachment/query';
-import { CloseButton } from '~/modules/common/close-button';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
-import { useDialoger } from '~/modules/common/dialoger/use-dialoger';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { Spinner } from '~/modules/common/spinner';
 import { Button } from '~/modules/ui/button';
+import { CloseButton } from '~/modules/ui/close-button';
 
 export function AttachmentDialog() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const removeDialog = useDialoger((state) => state.remove);
+  const overlay = useOverlayClose();
   // Primitive selects: the match object is rebuilt on every carousel URL write.
   const tenantId = useMatch({ from: '/_app/$tenantId/$organizationSlug', shouldThrow: false, select: (m) => m.params.tenantId });
   const organizationId = useMatch({ from: '/_app/$tenantId/$organizationSlug', shouldThrow: false, select: (m) => m.context.organizationId });
@@ -55,7 +55,7 @@ export function AttachmentDialog() {
   const selectItem = (item: CarouselItemData | undefined) => {
     if (!item) {
       clearAttachmentDialogFromUrl();
-      removeDialog();
+      overlay?.close();
       return;
     }
     void navigate({ to: '.', replace: true, resetScroll: false, search: (prev) => ({ ...prev, [attachmentDialogParam]: item.id }) });
@@ -74,10 +74,10 @@ export function AttachmentDialog() {
     return (
       <>
         <div className="bg-background/60 absolute top-0 left-0 z-20 flex w-full justify-end p-3 backdrop-blur-xs">
-          <CloseButton onClick={() => removeDialog()} className="-my-1 shrink-0" />
+          <CloseButton onClick={() => overlay?.close()} className="-my-1 shrink-0" />
         </div>
         <ContentPlaceholder icon={FlameKindlingIcon} title="error:not_found.text">
-          <Button variant="secondary" onClick={() => removeDialog()}>
+          <Button variant="secondary" onClick={() => overlay?.close()}>
             {t('c:close')}
           </Button>
         </ContentPlaceholder>

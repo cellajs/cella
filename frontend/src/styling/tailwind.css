@@ -233,9 +233,24 @@
   border-color: var(--intent-color);
 }
 
+/* A see-through material a button, a panel and an input share. */
+@utility glass {
+  @apply border-glass-edge bg-glass backdrop-blur-md;
+}
+
 /* Heads content (a column, group or key), never a field label; a one-property utility beside it wins. */
 @utility group-label {
   @apply font-medium text-muted-foreground text-sm;
+}
+
+/* Aligns a `size-8` icon and text with a menu sheet row: `px-3 gap-4` matches its `mx-3` avatar box and `gap-1`. */
+@utility menu-columns {
+  @apply gap-4 px-3;
+}
+
+/* A docs sidebar row that sticks; opaque, so rows scrolling under its translucent hover fill stay hidden. */
+@utility sidebar-sticky-row {
+  @apply bg-card sticky top-2 z-10;
 }
 
 /* Ported from shadcn's tailwind.css: Base UI sets `data-orientation`, never shadcn's `data-horizontal`. */
@@ -426,6 +441,16 @@
   }
 }
 
+/* Content the other collapse state lacks: fades out with a resize hint, and fades in when its panel opens. */
+@utility hint-fade-out {
+  @apply in-data-opening:mount-fade opacity-(--content-opacity,1) in-data-gliding:transition-opacity;
+}
+
+/* Content only the collapsed state shows, previewed in the expanded panel: fades in with a collapse hint. */
+@utility hint-fade-in {
+  @apply opacity-[calc(1_-_var(--content-opacity,1))] in-data-gliding:transition-opacity;
+}
+
 /* For popups Base UI positions; a transition lets a close mid-enter reverse from where the popup is. */
 @utility popup-motion {
   transform-origin: var(--transform-origin);
@@ -465,8 +490,14 @@
   }
 }
 
-/* virtua's row wrappers have `contain: layout style`: the lift over the z-110 overlay goes on the wrapper itself.
-   z-111 matches `spotlightLift` in spotlighter/use-spotlighter.ts. */
+/* Raises a spotlit region above the overlay (z-110) and below dialogs, sheets and dropdowns (z-113+).
+   On the region's outermost element: an ancestor with a stacking context traps the region under the overlay. */
+@utility spotlight-lift {
+  position: relative;
+  z-index: 111;
+}
+
+/* The lift for a virtua list row, whose wrapper has `contain: layout style`: the wrapper itself goes over the overlay. */
 :has(> .spotlight-lift-row) {
   position: relative;
   z-index: 111;
@@ -691,7 +722,7 @@
     stroke-width: 2.5;
   }
 
-  /* Where a scroll-spy section comes to rest below its scroller's top (scroll-spy-store.ts). */
+  /* Where a scroll-spy section comes to rest below its scroller's top (scroll-spy.ts). */
   :where([id^="spy-"]) {
     @apply scroll-mt-4;
   }

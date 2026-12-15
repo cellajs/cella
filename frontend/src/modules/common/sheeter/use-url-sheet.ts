@@ -1,9 +1,9 @@
 // review:unreviewed
 
 import { useMatch, useNavigate, useSearch } from '@tanstack/react-router';
-import { type ReactNode, useEffect } from 'react';
-import { type SheetData, sheeter } from '~/modules/common/sheeter/use-sheeter';
-import { fallbackContentRef } from '~/utils/fallback-content-ref';
+import { type ReactNode, useEffect, useEffectEvent } from 'react';
+import { lastTriggerRef } from '~/modules/common/overlay/trigger-focus';
+import { type SheetData, sheeter } from '~/modules/common/sheeter/sheeter-store';
 
 type UrlSheetOptions = Omit<SheetData, 'id' | 'triggerRef' | 'onClose'>;
 
@@ -34,27 +34,33 @@ export function useUrlSheet(config: UseUrlSheetConfig) {
   });
   const navigate = useNavigate();
 
+  // Reads the config as the sheet opens: a new `renderContent` or `options` on a render never reopens it
+  const openSheet = useEffectEvent((id: string, value: string) => {
+    const handleClose = (isCleanup?: boolean) => {
+      if (isCleanup) return;
+      onAfterClose?.(value);
+      void navigate({ to: '.', replace: true, resetScroll: false, search: (prev) => ({ ...prev, [searchParamKey]: undefined }) });
+    };
+    const sheetOptions = typeof options === 'function' ? options(value) : options;
+    sheeter.getState().create(renderContent(value, organizationId), { id, triggerRef: lastTriggerRef, onClose: handleClose, ...sheetOptions });
+  });
+
   useEffect(() => {
     if (!value) return;
 
     const id = `${searchParamKey}-${value}`;
     if (sheeter.getState().get(id)) return;
 
-    const handleClose = (isCleanup?: boolean) => {
-      if (isCleanup) return;
-      onAfterClose?.(value);
-      void navigate({ to: '.', replace: true, resetScroll: false, search: (prev) => ({ ...prev, [searchParamKey]: undefined }) });
-    };
-
+    let cancelled = false;
     queueMicrotask(() => {
-      const sheetOptions = typeof options === 'function' ? options(value) : options;
-      sheeter.getState().create(renderContent(value, organizationId), { id, triggerRef: fallbackContentRef, onClose: handleClose, ...sheetOptions });
+      if (!cancelled) openSheet(id, value);
     });
 
     return () => {
+      cancelled = true;
       sheeter.getState().remove(id, { isCleanup: true });
     };
-  }, [value, organizationId]);
+  }, [value, organizationId, searchParamKey]);
 
   return value;
 }

@@ -1,11 +1,11 @@
 // review:unreviewed
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { foldText, matchesTerms, parseTerms } from 'shared/utils/text-match';
 import { expect, userEvent } from 'storybook/test';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
-import { MatchScope } from '~/modules/common/match-highlight/match-scope';
+import { MatchTerms } from '~/modules/common/match-highlight/match-terms';
 import { useMatchHighlight } from '~/modules/common/match-highlight/use-match-highlight';
 import { useMatchSteps } from '~/modules/docs/find-steps';
 import { Button } from '~/modules/ui/button';
@@ -16,8 +16,7 @@ const documentHtml = '<p>Realtime <strong>sync</strong> drops updates after the 
 
 /** For HTML the app does not render itself, the Highlight API paints matches without marks in the DOM. */
 function StaticDocument() {
-  const ref = useRef<HTMLDivElement>(null);
-  useMatchHighlight(ref);
+  const ref = useMatchHighlight();
   // biome-ignore lint/security/noDangerouslySetInnerHtml: fixed story markup
   return <div ref={ref} className="rounded-md border p-3 text-sm" dangerouslySetInnerHTML={{ __html: documentHtml }} />;
 }
@@ -29,7 +28,7 @@ function MatchHighlightDemo({ query: initialQuery }: { query: string }) {
   const steps = useMatchSteps(matching, () => {});
 
   return (
-    <MatchScope terms={terms}>
+    <MatchTerms terms={terms}>
       <div className="flex w-96 flex-col gap-3">
         <div className="flex items-center gap-2">
           <Input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search" />
@@ -55,7 +54,7 @@ function MatchHighlightDemo({ query: initialQuery }: { query: string }) {
           {steps.announcement}
         </span>
       </div>
-    </MatchScope>
+    </MatchTerms>
   );
 }
 

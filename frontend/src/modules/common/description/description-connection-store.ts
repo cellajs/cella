@@ -2,8 +2,8 @@
 
 import { create } from 'zustand';
 
-/** A mounted description's wait for a live editor: offline with edits that no server has yet is `offline-unsynced`. */
-export type DescriptionConnection = 'connecting' | 'offline' | 'offline-unsynced';
+/** A mounted description's wait for a live editor: offline with edits that no server has yet is `offline-unsaved`. */
+export type DescriptionConnection = 'connecting' | 'offline' | 'offline-unsaved';
 
 const useDescriptionConnectionStore = create<Record<string, DescriptionConnection>>(() => ({}));
 

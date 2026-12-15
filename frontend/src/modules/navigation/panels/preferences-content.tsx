@@ -4,11 +4,11 @@ import { MoonIcon, SunIcon } from 'lucide-react';
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getTools, resolvePlacementList } from '~/lib/placements';
+import { useUIStore } from '~/modules/common/ui-store';
 import { useUpdateSelfMutation } from '~/modules/me/query';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
 import { PreferenceSwitch, PreferencesGroup, PreferencesGroupSkeleton } from '~/modules/navigation/panels/preferences-group';
 import { SegmentedControl, SegmentedControlItem } from '~/modules/ui/segmented-control';
-import { useUIStore } from '~/modules/ui/ui-store';
 
 const slot = 'account.preferences';
 

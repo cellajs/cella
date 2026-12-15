@@ -6,6 +6,7 @@ import i18n from 'i18next';
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GenOperationDetail, GenOperationSummary } from 'sdk/docs-types';
+import { spyAnchorId } from '~/hooks/scroll-spy';
 import { useScrollSpy } from '~/hooks/use-scroll-spy';
 import { HashUrlButton } from '~/modules/common/hash-url-button';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
@@ -71,7 +72,7 @@ function OperationDetail({ operation, detail: detailProp, className }: Operation
   const kinds = Object.entries(operation.tagsByKind).toSorted(([a], [b]) => Number(a === 'maintainer') - Number(b === 'maintainer'));
 
   return (
-    <Card id={`spy-${operation.hash}`} className={cn('border-0 sm:py-5', className)}>
+    <Card id={spyAnchorId(operation.hash)} className={cn('border-0 sm:py-5', className)}>
       <CardHeader className="group/hash-url">
         <div className="flex items-center justify-between">
           <CardTitle level={3} className="gap-2 leading-8 sm:text-xl">

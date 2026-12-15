@@ -3,20 +3,12 @@
 // @vitest-environment jsdom
 import { fileKindOf, splitFileName, textFileTypeOf } from 'shared/file-kind';
 import { describe, expect, it, vi } from 'vitest';
-import { getFileKind, isTextFile } from '~/modules/attachment/file-placeholder';
 import { codeBlockLanguage, extensionLanguage, languageExtension, supportedLanguage } from '~/modules/common/blocknote/helpers/code-language';
 import { fromCsv, toCsv } from '~/modules/common/blocknote/helpers/csv';
 import { classifyPaste } from '~/modules/common/blocknote/helpers/pasted-text';
-import {
-  excerptOf,
-  formattedTextHeader,
-  nameFromContent,
-  pastedFile,
-  putInLimits,
-  type TextFormat,
-  textFormatOf,
-  withinPutInLimits,
-} from '~/modules/common/blocknote/helpers/text-file';
+import { nameFromContent, pastedFile, putInLimits, withinPutInLimits } from '~/modules/common/blocknote/helpers/text-blocks';
+import { excerptOf, formattedTextHeader, type TextFormat, textFormatOf } from '~/modules/common/blocknote/helpers/text-file';
+import { getFileKind, isTextFile } from '~/modules/common/file-placeholder';
 
 // biome-ignore format: one case a line reads as a table
 const csvCases: [string, string[][], string][] = [
@@ -112,9 +104,6 @@ describe('what "Put in" and a failed paste put in', () => {
     ['666 cells, 2 a row beside a row span: 3 wide over 333 rows', 1, tableOf([[cell(1, 400), cell()], ...rows(332, 2)]), true],
     ['the same over 334 rows', 1, tableOf([[cell(1, 400), cell()], ...rows(333, 2)]), false],
     ['a row span of a million past the last of 3 rows', 1, tableOf([[cell(500, 1_000_000)], row(1), row(1)]), false],
-    ['a span the table cannot count by', 1, tableOf([[cell(0), cell()]]), false],
-    ['two such spans over the rows below, which summed to no number', 1, tableOf([[cell(0, 2)], [cell(0, 2)], row(1)]), false],
-    ['a row span the table cannot count by', 1, tableOf([[cell(1, 0)], row(1)]), false],
   ] as [string, number, Blocks, boolean][])('%s', (_name, size, parsed, fits) => {
     expect(withinPutInLimits('x'.repeat(size), () => parsed)?.length).toBe(fits ? parsed.length : undefined);
   });

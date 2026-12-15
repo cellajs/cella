@@ -3,7 +3,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentProps } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
-import { AvatarFormField } from '~/modules/common/form-fields/avatar';
+import { AvatarFormField } from '~/modules/common/form-fields/avatar-form-field';
 
 interface AvatarStoryValues {
   thumbnailUrl: string | null;

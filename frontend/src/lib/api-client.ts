@@ -7,13 +7,14 @@ import { appConfig } from 'shared';
 import { embeddedSessionHeader } from 'shared/embedded-session';
 import { releaseHeader } from 'shared/release-header';
 import { ApiError, gatewayStatuses, NetworkError } from '~/lib/api';
+import { takesUpdates } from '~/lib/app-update';
 import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
+import { setSessionBaggage } from '~/lib/monitoring';
 import { noteOwnWrite } from '~/lib/own-writes';
 import { recordReportedBudgets, reportsSpent, untilReadBudget } from '~/lib/reported-budgets';
-import { alertStore } from '~/modules/common/alerter/alert-store';
+import { serverDownStore } from '~/lib/server-down-store';
 import { reportNetworkFailure, reportReachable } from '~/query/connectivity';
 import { noteApiRelease } from '~/query/stale-release';
-import { takesUpdates } from '~/utils/app-update';
 
 /** A 4xx gets no `type`: its status describes the error. */
 const apiErrorFromStatus = (status: number) => {
@@ -27,7 +28,7 @@ const errorBodySchema = zApiError.partial().required({ type: true, status: true 
 const failedResponseError = async (response: Response) => {
   const body = errorBodySchema.safeParse(await response.json().catch(() => null)).data;
   const error = body ? new ApiError(body) : apiErrorFromStatus(response.status);
-  if (error.type === 'service_unavailable') alertStore.getState().setDownAlert(true);
+  if (error.type === 'service_unavailable') serverDownStore.getState().setDown(true);
   return error;
 };
 
@@ -59,6 +60,8 @@ onlineManager.subscribe((online) => {
 /** Most resends of a read the read budget refused: other tabs and devices spend the budget too. */
 const maxReadResends = 2;
 
+const isRead = (request: Request) => request.method === 'GET' || request.method === 'HEAD';
+
 /**
  * Sends a request once and reports what its answer says about the service and the budgets.
  * @throws {NetworkError} Without a response, or a JSON body, within its limit.
@@ -68,15 +71,14 @@ const send = async (request: Request): Promise<Response> => {
   const slowResponse = onlineManager.isOnline()
     ? setTimeout(() => (onlineManager.isOnline() ? void reportNetworkFailure() : abortUnreachable(unreachable)), responseWaitMs)
     : setTimeout(() => abortUnreachable(unreachable), offlineResponseWaitMs);
-  const responseLimitMs = ['GET', 'HEAD'].includes(request.method) ? readLimitMs : writeLimitMs;
-  const noResponse = setTimeout(() => abortUnreachable(unreachable), responseLimitMs);
+  const noResponse = setTimeout(() => abortUnreachable(unreachable), isRead(request) ? readLimitMs : writeLimitMs);
   let noBody: ReturnType<typeof setTimeout> | undefined;
   waitingRequests.add(unreachable);
   let response: Response;
 
   try {
     response = await fetch(new Request(request, { signal: AbortSignal.any([request.signal, unreachable.signal]) }));
-    if (!['GET', 'HEAD'].includes(request.method)) noteOwnWrite(response.headers.get('x-request-id'));
+    if (!isRead(request)) noteOwnWrite(response.headers.get('x-request-id'));
     clearTimeout(slowResponse);
     clearTimeout(noResponse);
     // A JSON body is read here to enforce `jsonBodyLimitMs`, and parsed later from memory.
@@ -100,13 +102,13 @@ const send = async (request: Request): Promise<Response> => {
   // A gateway status does not prove the API is reachable; the connectivity probe reads it the same way.
   if (!gatewayStatuses.has(response.status)) reportReachable();
   // Below 500 the API itself answered: the service is back.
-  if (response.status < 500) alertStore.getState().setDownAlert(false);
+  if (response.status < 500) serverDownStore.getState().setDown(false);
   recordReportedBudgets(response);
   if (takesUpdates()) noteApiRelease(response.headers.get(releaseHeader));
   return response;
 };
 
-/** A GET the read budget refuses goes again: its caller sees that refusal only after `maxReadResends` resends. */
+/** A read the read budget refuses goes again: its caller sees that refusal only after `maxReadResends` resends. */
 export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   // OTel FetchInstrumentation drops the init argument when the input is a Request: credentials go on the Request.
   const request = new Request(input, { ...init, credentials: 'include' });
@@ -114,15 +116,15 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
   if (takesUpdates()) request.headers.set(releaseHeader, __APP_VERSION__);
   // With this header the API reads only the embedded session; the token stays empty until the handoff.
   if (isEmbedded) request.headers.set(embeddedSessionHeader, embeddedSessionToken());
-  const isRead = request.method === 'GET';
+  setSessionBaggage(request.headers);
 
   for (let resends = 0; ; ) {
     // The wait runs before the request's own limits start.
-    const asksAgain = isRead && (await untilReadBudget(request.signal));
+    const asksAgain = isRead(request) && (await untilReadBudget(request.signal));
     const response = await send(request);
     if (response.ok) return response;
     // A refusal reports the budget of the limiter that refused: a route's own limiter says nothing of the read budget.
-    const refusedByReadBudget = isRead && response.status === 429 && reportsSpent(response, 'read');
+    const refusedByReadBudget = isRead(request) && response.status === 429 && reportsSpent(response, 'read');
     // A read that asked again for every held read keeps its resends.
     if (!refusedByReadBudget || (!asksAgain && ++resends > maxReadResends)) throw await failedResponseError(response);
   }

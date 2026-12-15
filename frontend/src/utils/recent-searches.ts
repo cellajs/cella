@@ -26,16 +26,13 @@ export function addRecentSearch(searches: string[], value: string): string[] {
   return [keep, ...rest].slice(0, maxRecentSearches);
 }
 
-export const withoutRecentSearch = (searches: string[], value: string): string[] =>
-  searches.includes(value) ? searches.filter((entry) => entry !== value) : searches;
-
-/** @public */
+/** Returns `entries` itself when nothing matches: a store then skips its persisted write. */
 export const withoutRecentEntry = <T>(entries: T[], entry: T): T[] => {
   const key = JSON.stringify(entry);
-  return entries.filter((other) => JSON.stringify(other) !== key);
+  const rest = entries.filter((other) => JSON.stringify(other) !== key);
+  return rest.length === entries.length ? entries : rest;
 };
 
-/** @public */
 export const addRecentEntry = <T>(entries: T[], entry: T): T[] => [entry, ...withoutRecentEntry(entries, entry)].slice(0, maxRecentSearches);
 
 /** A bare index typed into an empty input picks that history entry: the list shows only while the input is empty. */

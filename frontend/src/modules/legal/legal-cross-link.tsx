@@ -6,9 +6,7 @@ import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import type { LegalSubject } from '~/modules/legal/legal-config';
 
 /** Null on the `/legal` page itself, where cross-links fall back to router links. */
-const LegalDialogNavContext = createContext<((subject: LegalSubject) => void) | null>(null);
-
-export const LegalDialogNavProvider = LegalDialogNavContext.Provider;
+export const LegalDialogNavContext = createContext<((subject: LegalSubject) => void) | null>(null);
 
 export function LegalCrossLink({ subject, children }: { subject: LegalSubject; children: ReactNode }) {
   const navigateInDialog = use(LegalDialogNavContext);

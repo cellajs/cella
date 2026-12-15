@@ -1,15 +1,15 @@
 // review:unreviewed
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LtiResourceLink } from 'sdk';
+import { getErrorInfo } from '~/lib/get-error-info';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { Spinner } from '~/modules/common/spinner';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import { answerStorageMessage, type PlatformStorage } from '~/modules/lti-platform/platform-storage';
 import { type ResourceLinkChannel, useStartLtiLaunchMutation } from '~/modules/lti-platform/query';
 import { Button } from '~/modules/ui/button';
-import { getErrorInfo } from '~/utils/get-error-info';
 
 interface LtiLaunchFrameProps {
   channel: ResourceLinkChannel;
@@ -28,10 +28,11 @@ export function LtiLaunchFrame({ channel, resourceLink }: LtiLaunchFrameProps) {
     mutate({ path: { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel), ltiResourceLinkId: resourceLink.id } });
 
   // A launch record is spent once: every mount starts its own launch.
+  const startOnMount = useEffectEvent(start);
   useEffect(() => {
     if (startedForRef.current === resourceLink.id) return;
     startedForRef.current = resourceLink.id;
-    start();
+    startOnMount();
   }, [resourceLink.id]);
 
   useEffect(() => {

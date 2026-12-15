@@ -1,17 +1,15 @@
 // review:unreviewed
 
-import { type ReactNode, Suspense } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInView } from '~/hooks/use-in-view';
 import type { TKey } from '~/lib/i18n-locales';
 import { KeyedTrans } from '~/modules/common/keyed-trans';
+import { MorphAnimation } from '~/modules/common/morph-animation/morph-animation';
+import { useUIStore } from '~/modules/common/ui-store';
 import { HeroStack } from '~/modules/marketing/about/hero-stack';
 import { BackgroundCurve } from '~/modules/marketing/background-curve';
-import { useUIStore } from '~/modules/ui/ui-store';
 import { cn } from '~/utils/cn';
-import { lazyNamed } from '~/utils/lazy-named';
-
-const MorphAnimation = lazyNamed(() => import('~/modules/common/morph-animation/morph-animation'), 'MorphAnimation');
 
 interface HeroProps {
   title: TKey;
@@ -75,11 +73,9 @@ export function Hero({ title, text, children }: HeroProps) {
         </div>
       </div>
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <Suspense fallback={null}>
-          <div className="absolute top-[75%] left-1/2 aspect-square w-[min(170vmin,1600px)] -translate-x-1/2 -translate-y-1/2 opacity-20 mix-blend-multiply max-sm:w-[230vmin] dark:opacity-17 dark:mix-blend-normal">
-            <MorphAnimation variant="single" grid={300} stamp="plus" speed={0.45} />
-          </div>
-        </Suspense>
+        <div className="absolute top-[75%] left-1/2 aspect-square w-[min(170vmin,1600px)] -translate-x-1/2 -translate-y-1/2 opacity-20 mix-blend-multiply max-sm:w-[230vmin] dark:opacity-17 dark:mix-blend-normal">
+          <MorphAnimation variant="single" grid={300} speed={0.45} />
+        </div>
       </div>
       <BackgroundCurve />
     </section>

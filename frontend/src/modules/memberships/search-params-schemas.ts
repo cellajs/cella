@@ -1,7 +1,8 @@
 // review:unreviewed
 
 import { zListMembersQuery } from 'sdk/zod.gen';
-import { listSearchDefaults, listSearchSchema, userSheetSearchSchema } from '~/modules/common/search-params-schemas';
+import { listSearchDefaults, listSearchSchema } from '~/modules/common/search-params-schemas';
+import { userSheetSearchSchema } from '~/modules/user/search-params-schemas';
 
 export const membersSearchDefaults = listSearchDefaults(zListMembersQuery);
 

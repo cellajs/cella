@@ -1,12 +1,9 @@
 // review:unreviewed
 
 import type { ReactNode } from 'react';
+import { Button, type ButtonProps } from '~/modules/ui/button';
 import { SidebarGroup, SidebarGroupContent, SidebarGroupLabel } from '~/modules/ui/sidebar';
 import { cn } from '~/utils/cn';
-import { tw } from '~/utils/tw';
-
-/** Opaque: rows scrolling under the sticky row's translucent hover fill stay hidden. */
-export const sidebarStickyRowClass = tw('bg-card sticky top-2 z-10');
 
 interface SidebarRailProps {
   expanded: boolean;
@@ -30,6 +27,18 @@ export function SidebarRail({ expanded, line = true, lineClassName }: SidebarRai
         )}
       />
     </>
+  );
+}
+
+/** A leaf row starts right of its parent's rail: the row's fill never covers the rail. */
+export function SidebarLeaf({ className, ...props }: ButtonProps) {
+  return (
+    <Button
+      variant="nav"
+      size="xs"
+      className={cn('no-focus-ring:h-9 data-[active=true]:text-foreground ml-4 flex w-auto gap-2 pl-2 data-[active=true]:font-medium', className)}
+      {...props}
+    />
   );
 }
 

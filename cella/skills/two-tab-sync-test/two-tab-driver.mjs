@@ -96,7 +96,7 @@ const shot = async (page, name) => {
 };
 
 async function visibleRowNames(page) {
-  return page.locator('.rdg-row span.truncate.font-medium').allTextContents();
+  return page.locator('.dg-row span.truncate.font-medium').allTextContents();
 }
 
 async function pollFor(page, tab, what, predicate, timeoutMs) {
@@ -153,11 +153,11 @@ instrument(tabB, 'tabB');
 try {
   log('harness', 'target', { url: URL_ATTACHMENTS, email: EMAIL, cookie: COOKIE.name });
   await tabA.goto(URL_ATTACHMENTS, { waitUntil: 'domcontentloaded', timeout: 120_000 });
-  await tabA.locator('.rdg-row').first().waitFor({ timeout: 60_000 });
+  await tabA.locator('.dg-row').first().waitFor({ timeout: 60_000 });
   log('tabA', 'loaded', { visibility: await tabA.evaluate(() => document.visibilityState) });
 
   await tabB.goto(URL_ATTACHMENTS, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-  await tabB.locator('.rdg-row').first().waitFor({ timeout: 60_000 });
+  await tabB.locator('.dg-row').first().waitFor({ timeout: 60_000 });
   log('tabB', 'loaded', { visibility: await tabB.evaluate(() => document.visibilityState) });
   await tabA.waitForTimeout(3000); // let catchup/SSE settle
 
@@ -201,15 +201,10 @@ try {
   try {
     // NOT /upload/i: that also matches the org page-header "Upload cover" button
     await tabA.getByRole('button', { name: 'Upload', exact: true }).click();
-    const dlg = tabA.getByRole('dialog').filter({ has: tabA.locator('.uppy-Dashboard') });
+    const dlg = tabA.getByRole('dialog').filter({ has: tabA.locator('input[type="file"]') });
     await dlg.waitFor({ timeout: 10_000 });
     await dlg.locator('input[type="file"]').first().setInputFiles(pdfPath);
-    const proceed = dlg.locator('.uppy-StatusBar-actionBtn--upload');
-    try {
-      await proceed.click({ timeout: 8000 });
-    } catch {
-      log('tabA', 'note', { text: 'no uppy proceed button (autoProceed?)' });
-    }
+    await dlg.getByRole('button', { name: /^Upload \d+ files?$/ }).click({ timeout: 8000 });
     log('tabA', 'action', { did: 'upload', file: `${probeName}.pdf` });
     await pollFor(tabA, 'tabA', 'create POST fired', async () => createPosts.length > 0, 20_000);
     createOk = (await pollFor(tabA, 'tabA', 'created row visible in acting tab', async () => (await rowByName(tabA, probeName).count()) > 0, 15_000))
@@ -293,7 +288,7 @@ try {
 
   {
     await tabB.reload({ waitUntil: 'domcontentloaded' });
-    await tabB.locator('.rdg-row').first().waitFor({ timeout: 30_000 });
+    await tabB.locator('.dg-row').first().waitFor({ timeout: 30_000 });
     await tabB.waitForTimeout(2000);
     const names = await visibleRowNames(tabB);
     log('tabB', 'exp6-after-reload', {

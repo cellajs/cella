@@ -5,17 +5,16 @@ import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import type { BreakpointKey } from '~/hooks/use-breakpoints';
-import { exportDate } from '~/lib/export';
 import type { TKey } from '~/lib/i18n-locales';
 import { cellValue } from '~/modules/common/data-grid/utils/cell-value';
 import { type EllipsisOption, type EllipsisRow, TableEllipsis } from '~/modules/common/data-table/table-ellipsis';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import type { TableColumn } from '~/modules/common/data-table/types';
 import { DateTooltip } from '~/modules/common/date-tooltip';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { cn } from '~/utils/cn';
-import { dateShort } from '~/utils/date-short';
 import { formatCount } from '~/utils/format-count';
+import { dateShort, dateStamp } from '~/utils/format-date';
 
 /** Label inside a `cell` Button: the underline follows the button's hover and press. */
 export function CellLabel({ className, ...props }: ComponentProps<'span'>) {
@@ -51,7 +50,7 @@ export const dateColumn = <T,>(
       return typeof value === 'string' || value instanceof Date ? value : null;
     },
   }: DateColumnOptions<T>,
-): ColumnOrColumnGroup<T> => ({
+): TableColumn<T> => ({
   key,
   name,
   ...(sortable && { sortable, sortDescendingFirst: true }),
@@ -64,7 +63,7 @@ export const dateColumn = <T,>(
     const text = dateShort(date, appConfig.listDatePrecision);
     return text && <DateTooltip date={date}>{text}</DateTooltip>;
   },
-  exportValue: (row) => exportDate(get(row)),
+  exportValue: (row) => dateStamp(get(row)),
 });
 
 interface CountColumnOptions<T> {
@@ -75,7 +74,7 @@ interface CountColumnOptions<T> {
 }
 
 /** Abbreviated count whose header turns to its icon when slim; hover and exports give the exact number. */
-export const countColumn = <T,>(key: string, { name, icon = BoxIcon, hidden, get }: CountColumnOptions<T>): ColumnOrColumnGroup<T> => ({
+export const countColumn = <T,>(key: string, { name, icon = BoxIcon, hidden, get }: CountColumnOptions<T>): TableColumn<T> => ({
   key,
   name,
   icon,
@@ -100,7 +99,7 @@ interface EmailColumnOptions {
   cellClass?: string;
 }
 
-export const emailColumn = <T extends { email?: string | null }>(options: EmailColumnOptions): ColumnOrColumnGroup<T> => ({
+export const emailColumn = <T extends { email?: string | null }>(options: EmailColumnOptions): TableColumn<T> => ({
   key: 'email',
   minWidth: 140,
   resizable: true,
@@ -127,7 +126,7 @@ export function SrOnlyHeader({ label }: { label: TKey }) {
 export const ellipsisColumn = <T extends EllipsisRow>(
   getOptions: (row: T) => EllipsisOption<T>[],
   maxBreakpoint?: BreakpointKey,
-): ColumnOrColumnGroup<T> => ({
+): TableColumn<T> => ({
   key: 'ellipsis',
   name: '',
   ...(maxBreakpoint && { maxBreakpoint }),

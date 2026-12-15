@@ -4,8 +4,9 @@ import type { Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/types';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { type Dispatch, type SetStateAction, useState } from 'react';
 import { expect, userEvent, waitFor } from 'storybook/test';
+import { DataGrid, type DataGridProps } from '~/modules/common/data-grid/data-grid';
+import type { Column, ColumnWidths, SortColumn } from '~/modules/common/data-grid/types';
 import { reorderColumn } from '~/modules/common/data-table/reorder-column';
-import { type Column, type ColumnWidths, DataGrid, type DataGridProps, type SortColumn } from '../data-grid';
 
 interface Person {
   id: number;
@@ -188,6 +189,8 @@ const responsiveColumns: Column<Person>[] = [
   { key: 'role', name: 'Role', width: 150, minBreakpoint: 'xl' },
 ];
 
+const noColumnWidths: ColumnWidths = new Map();
+
 /** Data grid with keyboard cell navigation, column resize, sorting, responsive columns and copy/paste. */
 const meta: Meta<DataGridProps<Person>> = {
   title: 'common/DataGrid',
@@ -199,7 +202,15 @@ const meta: Meta<DataGridProps<Person>> = {
     enableVirtualization: { control: 'boolean' },
     isCompact: { control: 'boolean' },
   },
-  args: { rows: sampleData, columns: basicColumns, rowKeyGetter: (row) => row.id, rowHeight: 35, enableVirtualization: true },
+  args: {
+    rows: sampleData,
+    columns: basicColumns,
+    rowKeyGetter: (row) => String(row.id),
+    rowHeight: 35,
+    enableVirtualization: true,
+    columnWidths: noColumnWidths,
+    onColumnWidthsChange: () => {},
+  },
   decorators: [
     (Story) => (
       <div style={{ height: 400, width: '100%' }}>
@@ -291,7 +302,7 @@ export const CopyCell: Story = {
       await userEvent.click(cell, { delay: 100 });
 
       await waitFor(() => {
-        const cellElement = cell.closest('.rdg-cell');
+        const cellElement = cell.closest('.dg-cell');
         expect(cellElement).toHaveAttribute('aria-selected', 'true');
       });
     });
@@ -313,7 +324,7 @@ export const ShouldSelectCellOnClick: Story = {
       const cell = await canvas.findByText('Alice');
       await userEvent.click(cell, { delay: 100 });
       await waitFor(() => {
-        expect(cell.closest('.rdg-cell')).toHaveAttribute('aria-selected', 'true');
+        expect(cell.closest('.dg-cell')).toHaveAttribute('aria-selected', 'true');
       });
     });
   },
@@ -331,7 +342,7 @@ export const ShouldNavigateWithArrowKeys: Story = {
     await step('Press ArrowRight to move to next cell', async () => {
       await userEvent.keyboard('{ArrowRight}');
       await waitFor(() => {
-        expect(canvas.getByText('Johnson').closest('.rdg-cell')).toHaveAttribute('aria-selected', 'true');
+        expect(canvas.getByText('Johnson').closest('.dg-cell')).toHaveAttribute('aria-selected', 'true');
       });
     });
   },
@@ -484,7 +495,7 @@ export const ShouldPinHeaderBelowStickyStack: Story = {
   args: { columns: basicColumns },
   play: async ({ canvas, step }) => {
     const grid = canvas.getByRole('grid');
-    const firstHeaderCell = () => grid.querySelector('.rdg-header-row > .rdg-cell') as HTMLElement;
+    const firstHeaderCell = () => grid.querySelector('.dg-header-row > .dg-cell') as HTMLElement;
 
     await step('The header pins at the stack offset once the grid top passes it', async () => {
       window.scrollTo(0, 600);
@@ -527,7 +538,7 @@ export const ShouldKeepHeaderInPlaceInScrollContainer: Story = {
     await waitFor(() => expect(grid.getBoundingClientRect().top).toBeLessThan(0));
     // Two frames: a pin would be applied in the frame after the scroll event.
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    expect((grid.querySelector('.rdg-header-row > .rdg-cell') as HTMLElement).style.position).not.toBe('fixed');
+    expect((grid.querySelector('.dg-header-row > .dg-cell') as HTMLElement).style.position).not.toBe('fixed');
   },
 };
 
@@ -581,9 +592,11 @@ export const RowDragDrop: Story = {
           <DataGrid
             rows={rows}
             columns={draggableColumns(rows, setRows)}
-            rowKeyGetter={(row) => row.id}
+            rowKeyGetter={(row) => String(row.id)}
             rowHeight={35}
             enableVirtualization={false}
+            columnWidths={noColumnWidths}
+            onColumnWidthsChange={() => {}}
             onRowReorder={onRowReorder}
           />
         </div>
@@ -610,9 +623,11 @@ export const ShouldReorderRowOnDragDrop: Story = {
         <DataGrid
           rows={rows}
           columns={draggableColumns(rows, setRows)}
-          rowKeyGetter={(row) => row.id}
+          rowKeyGetter={(row) => String(row.id)}
           rowHeight={35}
           enableVirtualization={false}
+          columnWidths={noColumnWidths}
+          onColumnWidthsChange={() => {}}
           onRowReorder={onRowReorder}
         />
         <div data-testid="row-order">{rows.map((r) => r.firstName).join(',')}</div>
@@ -664,9 +679,11 @@ export const RowDragDropAutoScroll: Story = {
           <DataGrid
             rows={rows}
             columns={draggableColumns(rows, setRows)}
-            rowKeyGetter={(row) => row.id}
+            rowKeyGetter={(row) => String(row.id)}
             rowHeight={35}
             enableVirtualization={true}
+            columnWidths={noColumnWidths}
+            onColumnWidthsChange={() => {}}
             enableDragAutoScroll={true}
             onRowReorder={onRowReorder}
           />

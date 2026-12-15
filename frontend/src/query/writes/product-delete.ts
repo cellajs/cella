@@ -15,8 +15,8 @@ import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
 import { invalidateIfLastMutation, isUnsent, removeQueuedUpdates } from '~/query/writes/mutation-queue';
 import { createRowsOf, type DeleteVariables } from '~/query/writes/mutation-variables';
+import { createResourceError } from '~/query/writes/resource-error';
 import { createStxForDelete } from '~/query/writes/stx';
-import { createResourceError } from '~/utils/resource-error';
 
 interface ProductRow extends RowBase {
   entityType: ProductEntityType;

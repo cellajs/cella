@@ -9,7 +9,6 @@ export function OperationSection({ title, children }: { title: string; children:
   return (
     <Collapsible defaultOpen className="mt-5">
       <CollapsibleTrigger
-        nativeButton
         render={
           <Button variant="ghost" size="sm" className="group/operation-section gap-2 aria-expanded:not-hover:bg-transparent">
             <span>{title}</span>

@@ -3,11 +3,11 @@
 import { ShieldCheckIcon, ShieldMinusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type ChannelEntityType, hierarchy, isChannel, isSwitchOn } from 'shared';
-import { getMemberStatIcon, isMemberCountHidden } from '~/lib/entity-modules';
-import { enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers';
-import { CheckboxColumn } from '~/modules/common/data-table/checkbox-column';
+import { getProductModule, isMemberCountHidden } from '~/lib/entity-modules';
+import { enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers/render-enum-select';
+import { checkboxColumn } from '~/modules/common/data-grid/checkbox-column';
 import { countColumn, dateColumn, emailColumn } from '~/modules/common/data-table/columns';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
 import type { Member } from '~/modules/memberships/types';
 import { UserCell } from '~/modules/user/user-cell';
@@ -25,8 +25,8 @@ export const useColumns = ({ canUpdate, canRemove, ownsPage, entityType }: Membe
   const [primaryStatType] = appConfig.memberCountProductTypes;
   const statTypes = appConfig.memberCountProductTypes.filter((type) => isSwitchOn({ product: type }));
 
-  const columns: ColumnOrColumnGroup<Member>[] = [
-    ...(canRemove ? [CheckboxColumn] : []),
+  const columns: TableColumn<Member>[] = [
+    ...(canRemove ? [checkboxColumn<Member>()] : []),
     {
       key: 'name',
       name: t('c:name'),
@@ -79,7 +79,7 @@ export const useColumns = ({ canUpdate, canRemove, ownsPage, entityType }: Membe
               );
             },
             exportValue: (row) => (row.mfaRequired === undefined ? undefined : t(row.mfaRequired ? 'c:mfa_on' : 'c:mfa_off')),
-          } satisfies ColumnOrColumnGroup<Member>,
+          } satisfies TableColumn<Member>,
         ]
       : []),
     dateColumn('createdAt', { name: t('c:created_at'), hidden: !ownsPage }),
@@ -100,7 +100,7 @@ export const useColumns = ({ canUpdate, canRemove, ownsPage, entityType }: Membe
     ...statTypes.map((type) =>
       countColumn<Member>(`${type}Count`, {
         name: t(`c:${type}`, { count: 2 }),
-        icon: getMemberStatIcon(type),
+        icon: getProductModule(type)?.memberStatIcon,
         hidden: isMemberCountHidden(type),
         get: (row) => row.counts?.products[type],
       }),

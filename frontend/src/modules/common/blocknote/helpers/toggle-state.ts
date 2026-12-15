@@ -1,7 +1,9 @@
 // review:unreviewed
 
 import { defaultToggledState } from '@blocknote/core';
+import { type MouseEvent, type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { findMatchRanges } from 'shared/utils/text-match';
+import { useMatchTerms } from '~/modules/common/match-highlight/match-terms';
 
 // BlockNote's toggle: a frame holds the arrow and a slot with the nested blocks.
 const toggleFrame = '.bn-toggle-frame';
@@ -31,7 +33,7 @@ export const isToggleStoredOpen = (blockId: string): boolean => {
 };
 
 /** Stores a toggle's state like the editor's arrow does, and tells the static renders in this tab. */
-export const storeToggleOpen = (blockId: string, open: boolean) => {
+const storeToggleOpen = (blockId: string, open: boolean) => {
   try {
     defaultToggledState.set({ id: blockId }, open);
   } catch {}
@@ -44,7 +46,7 @@ export const notifyToggleStates = () => {
 };
 
 /** Calls `listener` when a stored toggle state may have changed, in this tab or another. */
-export const subscribeToggleStates = (listener: () => void) => {
+const subscribeToggleStates = (listener: () => void) => {
   listeners.add(listener);
   window.addEventListener('storage', listener);
   return () => {
@@ -60,7 +62,7 @@ const hidesMatch = (button: Element, terms: string[]) => {
 };
 
 /** Opens a static render's toggles that are stored open or hide a match the reader has not closed (`dismissed`). */
-export const showToggles = (container: Element, { terms, dismissed }: { terms: string[]; dismissed: Set<string> }) => {
+const showToggles = (container: Element, { terms, dismissed }: { terms: string[]; dismissed: Set<string> }) => {
   for (const button of container.querySelectorAll(toggleButtonSelector)) {
     const blockId = toggleBlockId(button);
     if (!blockId) continue;
@@ -70,7 +72,7 @@ export const showToggles = (container: Element, { terms, dismissed }: { terms: s
 };
 
 /** Ids of the toggles around `target` that show open only for a match while stored closed. */
-export const openedByMatch = (target: Element): string[] => {
+const openedByMatch = (target: Element): string[] => {
   const ids: string[] = [];
   for (let group = target.closest(toggleChildrenSelector); group; group = group.parentElement?.closest(toggleChildrenSelector) ?? null) {
     const button = group.closest(toggleFrame)?.querySelector(`:scope > ${toggleArrow}`);
@@ -79,3 +81,43 @@ export const openedByMatch = (target: Element): string[] => {
   }
   return ids;
 };
+
+/**
+ * The static render's twin of BlockNote's toggle arrow: its toggles show their stored state, or open for a match.
+ * With `enabled` false, every toggle stays as the HTML draws it: open.
+ */
+export function useStaticToggles(containerRef: RefObject<HTMLDivElement | null>, html: string, enabled: boolean) {
+  const terms = useMatchTerms();
+  const termsKey = terms.join(' ');
+  // Ids of toggles the reader closed while the current terms held them open for a match.
+  const dismissedRef = useRef({ termsKey, ids: new Set<string>() });
+
+  const applyToggles = useEffectEvent(() => {
+    if (!containerRef.current || !enabled) return;
+    if (dismissedRef.current.termsKey !== termsKey) dismissedRef.current = { termsKey, ids: new Set() };
+    showToggles(containerRef.current, { terms, dismissed: dismissedRef.current.ids });
+  });
+  // The HTML draws every toggle open: each takes its state before the browser paints the commit that set the HTML.
+  useLayoutEffect(() => applyToggles(), [html, termsKey, enabled]);
+  useEffect(() => subscribeToggleStates(() => applyToggles()), []);
+
+  /** True when the click was on a toggle's arrow. */
+  const onClick = (event: MouseEvent, target: Element) => {
+    if (!enabled) return false;
+    const button = target.closest(toggleButtonSelector);
+    const blockId = button ? toggleBlockId(button) : undefined;
+    if (!button || !blockId) {
+      // Content a match revealed stays open once clicked into: an editor the click starts shows it at the same place.
+      for (const openedId of openedByMatch(target)) storeToggleOpen(openedId, true);
+      return false;
+    }
+    // The arrow only opens or closes its toggle: nothing around it (editing, a card, the preview) takes the click.
+    event.stopPropagation();
+    const open = button.getAttribute('aria-expanded') !== 'true';
+    if (open) dismissedRef.current.ids.delete(blockId);
+    else dismissedRef.current.ids.add(blockId);
+    storeToggleOpen(blockId, open);
+    return true;
+  };
+  return { onClick };
+}

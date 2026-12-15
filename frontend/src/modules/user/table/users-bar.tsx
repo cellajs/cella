@@ -5,13 +5,13 @@ import { TrashIcon, UserRoundPlusIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
+import { openDeleteDialog } from '~/modules/common/confirm/open-confirm';
 import { TableBarButton } from '~/modules/common/data-table/table-bar-button';
-import { TableBarShell, useTableBarFilters } from '~/modules/common/data-table/table-bar-shell';
+import { TableBarShell, tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import type { BaseTableBarProps } from '~/modules/common/data-table/types';
-import type { TriggerRef } from '~/modules/common/dialoger/use-dialoger';
-import { useRoleSearchFilter } from '~/modules/common/form-fields/use-role-search-filter';
 import { NamedText } from '~/modules/common/named-text';
-import { openDeleteDialog } from '~/modules/common/open-confirm';
+import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
+import { useRoleSearchFilter } from '~/modules/common/search/use-role-search-filter';
 import { DeleteUsers } from '~/modules/user/delete-users';
 import { openInviteDialog } from '~/modules/user/invite/invite-users';
 import { pendingSystemInvitesQueryOptions } from '~/modules/user/query';
@@ -30,7 +30,7 @@ export function UsersTableBar({ selected, queryKey, searchVars, setSearch, colum
   const inviteContainerRef = useRef<HTMLDivElement>(null);
 
   const { role, accounts } = searchVars;
-  const barFilters = useTableBarFilters({ searchVars, setSearch, clearSelection, reset: { q: '', role: undefined, accounts: [] } });
+  const barFilters = tableBarFilters({ searchVars, setSearch, clearSelection, reset: { q: '', role: undefined, accounts: [] } });
 
   const roleFilters = useRoleSearchFilter({
     roles: appConfig.systemRoles,
@@ -76,7 +76,8 @@ export function UsersTableBar({ selected, queryKey, searchVars, setSearch, colum
   return (
     <TableBarShell
       {...barFilters}
-      {...{ searchVars, total, columnState }}
+      {...{ searchVars, total }}
+      viewMenu={columnState}
       label="c:user"
       searchName="userSearch"
       action={{ icon: UserRoundPlusIcon, label: t('c:invite'), onClick: openInvite }}

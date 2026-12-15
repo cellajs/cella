@@ -4,10 +4,10 @@ import { PartyPopperIcon, TrashIcon } from 'lucide-react';
 import { useRef } from 'react';
 import type { Request } from 'sdk';
 import { appConfig } from 'shared';
+import { openDeleteDialog } from '~/modules/common/confirm/open-confirm';
 import { TableBarButton } from '~/modules/common/data-table/table-bar-button';
-import { TableBarShell, useTableBarFilters } from '~/modules/common/data-table/table-bar-shell';
+import { TableBarShell, tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import type { BaseTableBarProps } from '~/modules/common/data-table/types';
-import { openDeleteDialog } from '~/modules/common/open-confirm';
 import { DeleteRequests } from '~/modules/requests/delete-requests';
 import { fetchRequestsForExport, useSendApprovalInviteMutation } from '~/modules/requests/query';
 import type { RequestsRouteSearchParams } from '~/modules/requests/types';
@@ -22,7 +22,7 @@ export function RequestsTableBar({ selected, queryKey, searchVars, setSearch, co
 
   const uninvited = selected.filter((request) => request.kind === 'waitlist' && !request.invited);
 
-  const barFilters = useTableBarFilters({ searchVars, setSearch, clearSelection, reset: { q: '' } });
+  const barFilters = tableBarFilters({ searchVars, setSearch, clearSelection, reset: { q: '' } });
 
   const { mutate: invite } = useSendApprovalInviteMutation();
 
@@ -40,10 +40,10 @@ export function RequestsTableBar({ selected, queryKey, searchVars, setSearch, co
   return (
     <TableBarShell
       {...barFilters}
-      {...{ searchVars, total, columnState }}
+      {...{ searchVars, total }}
       label="c:request"
       searchName="requestSearch"
-      export={{ filename: `${appConfig.slug}-requests`, fetchRows: (page) => fetchRequestsForExport(searchVars, page) }}
+      viewMenu={{ ...columnState, export: { filename: `${appConfig.slug}-requests`, fetchRows: (page) => fetchRequestsForExport(searchVars, page) } }}
       selection={{
         count: selected.length,
         onClear: clearSelection,

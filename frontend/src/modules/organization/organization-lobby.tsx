@@ -8,6 +8,7 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hierarchy } from 'shared';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
+import { getChannelRoute } from '~/lib/channel-route';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { swapMotion } from '~/modules/common/motion-presets';
 import { CenteredPage } from '~/modules/common/page/centered-page';
@@ -17,7 +18,6 @@ import { useNavigationStore } from '~/modules/navigation/navigation-store';
 import { openOrganizationMenu } from '~/modules/navigation/trigger-nav-item';
 import { organizationQueryOptions } from '~/modules/organization/query';
 import { Button } from '~/modules/ui/button';
-import { getChannelRoute } from '~/utils/channel-route';
 
 const lobbyRouteApi = getRouteApi('/_app/$tenantId/$organizationSlug/');
 

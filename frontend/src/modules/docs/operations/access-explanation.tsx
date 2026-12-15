@@ -1,11 +1,12 @@
 // review:unreviewed
 
+import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEventListener } from '~/hooks/use-event-listener';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
-import { createPopoverHandle, Popover, PopoverContent, PopoverTrigger } from '~/modules/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '~/modules/ui/popover';
 import { cn } from '~/utils/cn';
 
 /** One thing an operation's access depends on: a proof, a guard, a limit, a scope or its MCP tool. */
@@ -83,7 +84,7 @@ export function ExplainedValue({ item, enabled, className, children }: Explained
   );
 }
 
-const cellHandle = createPopoverHandle<{ label: string; items: AccessValue[] }>();
+const cellHandle = PopoverPrimitive.createHandle<{ label: string; items: AccessValue[] }>();
 
 /** Past this length a cell shows its first value and a count: the card lists them all. */
 const maxCellText = 28;

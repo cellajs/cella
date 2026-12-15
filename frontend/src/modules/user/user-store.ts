@@ -10,8 +10,8 @@ import { immer } from 'zustand/middleware/immer';
 import { isDebugMode } from '~/env';
 import { isEmbedded, sharedNamePrefix } from '~/lib/embedded-context';
 import { memoryBoot, memoryStorage } from '~/lib/memory-boot';
+import { uiStore } from '~/modules/common/ui-store';
 import type { MeUser } from '~/modules/me/types';
-import { uiStore } from '~/modules/ui/ui-store';
 
 /** Every tab of the browser shares this `localStorage` key. */
 export const userStorageKey = `${sharedNamePrefix}-user`;

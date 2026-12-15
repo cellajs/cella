@@ -135,9 +135,9 @@ export const LargeCounts: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(canvas.getByText('2.6k')).toBeInTheDocument();
-    await expect(canvas.getByText('+1.2k')).toBeInTheDocument();
-    await expect(canvas.getByText(/^21k/)).toBeInTheDocument();
+    await expect(canvas.getByText('2.6K')).toBeInTheDocument();
+    await expect(canvas.getByText('+1.2K')).toBeInTheDocument();
+    await expect(canvas.getByText(/^21K/)).toBeInTheDocument();
     await expect(canvas.queryByText(/2610|1200|21312/)).toBeNull();
   },
 };

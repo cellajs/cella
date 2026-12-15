@@ -4,7 +4,7 @@ import { Link2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { type ShareMarkFields, shareStatus } from '~/modules/share/share-status';
 import { cn } from '~/utils/cn';
-import { dateShort } from '~/utils/date-short';
+import { dateShort } from '~/utils/format-date';
 
 export function ShareMark({ row }: { row: ShareMarkFields }) {
   const { t } = useTranslation();

@@ -3,25 +3,24 @@
 import { useQuery } from '@tanstack/react-query';
 import { CopyIcon, ServerCrashIcon, TrashIcon } from 'lucide-react';
 import type { MouseEvent } from 'react';
-import type { UseFormProps } from 'react-hook-form';
+import { FormProvider, type UseFormProps } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { Connection, CreateConnectionData, Tenant } from 'sdk';
 import { appConfig } from 'shared';
 import { z } from 'zod';
-import { useCopyToClipboard } from '~/hooks/use-copy-to-clipboard';
+import { openConfirm } from '~/modules/common/confirm/open-confirm';
+import { DeleteQuestion } from '~/modules/common/confirm/popconfirm';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { CopiedIcon } from '~/modules/common/copied-icon';
-import { useFormWithDraft } from '~/modules/common/form-draft/use-form-with-draft';
+import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
-import { SelectFormField } from '~/modules/common/form-fields/select';
+import { SelectFormField } from '~/modules/common/form-fields/select-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
-import { HelpText } from '~/modules/common/help-text';
-import { openConfirm } from '~/modules/common/open-confirm';
-import { DeleteQuestion } from '~/modules/common/popconfirm';
 import { Spinner } from '~/modules/common/spinner';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { ToolCard } from '~/modules/common/tool-card';
+import { useCopyToClipboard } from '~/modules/common/use-copy-to-clipboard';
 import {
   connectionsQueryOptions,
   useConnectionCreateMutation,
@@ -30,7 +29,8 @@ import {
 } from '~/modules/tenants/query';
 import { Badge } from '~/modules/ui/badge';
 import { Button } from '~/modules/ui/button';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/field';
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
+import { HelpText } from '~/modules/ui/help-toggle';
 import { Input } from '~/modules/ui/input';
 import { Label } from '~/modules/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/modules/ui/select';
@@ -72,8 +72,8 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
     defaultValues: { federation: federationItems[0]?.value ?? '', name: '', claimValues: '', idpEntityIds: '' },
   };
 
-  const formContainerId = 'tenant-connections';
-  const form = useFormWithDraft<FormValues>(`create-connection-${tenant.id}`, { formOptions, formContainerId });
+  const formId = `create-connection-${tenant.id}`;
+  const form = useFormWithDraft<FormValues>(formId, { formOptions });
 
   const onSubmit = (values: FormValues) =>
     create(
@@ -107,7 +107,7 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
   const ssoConnections = (connections?.results ?? []).filter((connection) => connection.kind === 'sso');
 
   return (
-    <ToolCard label="c:connection_other" description={t('c:connections.text')} formContainerId={formContainerId} className={className}>
+    <ToolCard label="c:connection_other" description={t('c:connections.text')} formId={formId} className={className}>
       {/* A failed first read shows the failure: an empty list would offer to create the tenant's first connection. */}
       {!connections && (isPending ? <Spinner /> : <ContentPlaceholder icon={ServerCrashIcon} title="error:request_failed" />)}
       {connections && (
@@ -158,7 +158,7 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
               </div>
               <div className="flex flex-wrap items-start gap-2">
                 <HelpText content={t('c:sso_entry_link.text')}>
-                  <Button variant="secondary" size="sm" onClick={() => copyToClipboard(entryLink(connection))}>
+                  <Button variant="secondary" size="sm" onClick={(event) => void copyToClipboard(entryLink(connection), event.currentTarget)}>
                     <CopiedIcon copied={copied} icon={CopyIcon} />
                     {t('c:sso_entry_link')}
                   </Button>
@@ -172,7 +172,7 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
           ))}
 
           {ssoConnections.length === 0 && federationItems.length > 0 && (
-            <Form {...form}>
+            <FormProvider {...form}>
               <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
                 <SelectFormField control={form.control} name="federation" label={t('c:federation')} options={federationItems} />
                 <FormField
@@ -221,7 +221,7 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
                   <CancelButton dirty={form.isDirty} onClick={() => form.reset()} />
                 </FormActions>
               </form>
-            </Form>
+            </FormProvider>
           )}
         </div>
       )}

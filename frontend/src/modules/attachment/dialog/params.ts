@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { DialogData } from '~/modules/common/dialoger/use-dialoger';
+import type { DialogData } from '~/modules/common/dialoger/dialoger-store';
 import { getRouter } from '~/routes/-router-instance';
 import { tw } from '~/utils/tw';
 

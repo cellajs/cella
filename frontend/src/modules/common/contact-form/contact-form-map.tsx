@@ -10,11 +10,11 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type CompanyAddress } from 'shared';
 import { settledAfterMountMs, useDelayedFlag } from '~/hooks/use-delayed-flag';
-import { CloseButton } from '~/modules/common/close-button';
 import '~/modules/common/contact-form/contact-form-map.css';
 import { errorNoticeFallback } from '~/modules/common/error-notice';
+import { useUIStore } from '~/modules/common/ui-store';
 import { Button } from '~/modules/ui/button';
-import { useUIStore } from '~/modules/ui/ui-store';
+import { CloseButton } from '~/modules/ui/close-button';
 import { regionName } from '~/utils/region-name';
 import logoUrl from '/static/common/logo/logo-icon-only.svg';
 
@@ -31,7 +31,7 @@ function CompanyMarker({ address }: { address: CompanyAddress }) {
         <div className="bg-popover text-popover-foreground absolute bottom-full left-1/2 mb-3 w-max max-w-60 min-w-36 -translate-x-1/2 rounded-md border p-2 text-xs shadow-md">
           <div className="flex items-center justify-between gap-2">
             <strong className="text-[0.8125rem] leading-tight">{appConfig.company.name}</strong>
-            <CloseButton onClick={() => setCardOpen(false)} size="sm" />
+            <CloseButton onClick={() => setCardOpen(false)} size="icon-micro" />
           </div>
           <span className="block">{address.streetAddress}</span>
           <span className="block">
@@ -60,7 +60,13 @@ function CompanyMarker({ address }: { address: CompanyAddress }) {
   );
 }
 
-function CompanyMap({ styleUrl, address, center }: { styleUrl: string; address: CompanyAddress; center: { lat: number; lng: number } }) {
+interface CompanyMapProps {
+  styleUrl: string;
+  address: CompanyAddress;
+  center: { lat: number; lng: number };
+}
+
+function CompanyMap({ styleUrl, address, center }: CompanyMapProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);

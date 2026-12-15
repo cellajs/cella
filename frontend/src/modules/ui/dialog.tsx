@@ -1,11 +1,9 @@
 // review:unreviewed
 
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
-import { XIcon } from 'lucide-react';
-import { type ComponentProps, useEffect, useRef } from 'react';
-import { useTranslation } from 'react-i18next';
-import { useStuck } from '~/hooks/use-stuck';
-import { Button } from '~/modules/ui/button';
+import type { ComponentProps } from 'react';
+import { CloseButton } from '~/modules/ui/close-button';
+import { useStuck } from '~/modules/ui/use-stuck';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
@@ -21,22 +19,15 @@ const phoneRiseClass = tw(
   'max-sm:[--phone-rise:144px] max-sm:motion-safe:data-ending-style:translate-y-(--phone-rise) max-sm:motion-safe:starting:translate-y-(--phone-rise)',
 );
 
-/** Ends a full screen dialog at the keyboard; set on the dialog, not `:root`, the height restyles only its subtree. */
-function VisualViewportHeight() {
-  const ref = useRef<HTMLSpanElement>(null);
+/** Ends a full screen dialog at the keyboard; set on the dialog's viewport, not `:root`, the height restyles only its subtree. */
+function followVisualViewport(element: HTMLDivElement) {
+  const viewport = window.visualViewport;
+  if (!viewport) return;
 
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    const popup = ref.current?.closest<HTMLElement>('[data-slot="dialog-content"]');
-    if (!viewport || !popup) return;
-
-    const update = () => popup.style.setProperty('--visual-viewport-height', `${viewport.height}px`);
-    update();
-    viewport.addEventListener('resize', update);
-    return () => viewport.removeEventListener('resize', update);
-  }, []);
-
-  return <span ref={ref} hidden />;
+  const update = () => element.style.setProperty('--visual-viewport-height', `${viewport.height}px`);
+  update();
+  viewport.addEventListener('resize', update);
+  return () => viewport.removeEventListener('resize', update);
 }
 
 export function Dialog({ ...props }: DialogPrimitive.Root.Props) {
@@ -104,11 +95,13 @@ export function DialogContent({
   const { type } = placement;
   const layer = placement.type === 'dock' ? placement.layer : null;
   const container = placement.type === 'inline' ? placement.container : undefined;
+  const fullScreenOnPhone = type === 'center' || type === 'scroll-outside';
 
   return (
     <DialogPortal container={container ?? layer ?? undefined}>
       {type !== 'inline' && <DialogOverlay className={cn(layer && 'absolute', type !== 'dock' && phoneMotionClass)} />}
       <DialogPrimitive.Viewport
+        ref={fullScreenOnPhone ? followVisualViewport : undefined}
         data-slot="dialog-viewport"
         className={cn(
           type !== 'inline' && ['inset-0 z-115 in-[.sheeter-open]:z-125', layer ? 'absolute' : 'fixed', viewportPlacementClass[type]],
@@ -124,12 +117,11 @@ export function DialogContent({
             // The dialoger mounts each dialog open, without `data-starting-style`: `starting:` runs the enter.
             'transition-[opacity,translate,scale] duration-200 ease-out data-ending-style:opacity-0 starting:opacity-0',
             popupPlacementClass[type],
-            (type === 'center' || type === 'scroll-outside') && [phoneScreenClass, phoneMotionClass, phoneRiseClass],
+            fullScreenOnPhone && [phoneScreenClass, phoneMotionClass, phoneRiseClass],
             className,
           )}
           {...props}
         >
-          <VisualViewportHeight />
           {children}
         </DialogPrimitive.Popup>
       </DialogPrimitive.Viewport>
@@ -146,8 +138,7 @@ export interface HeaderBarProps extends Omit<ComponentProps<'div'>, 'ref'> {
 
 /** One row: the title, anything placed after it and a close button. */
 export function DialogHeader({ className, sticky, closeButton = true, children, ...props }: HeaderBarProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  useStuck(ref, !!sticky);
+  const ref = useStuck(!!sticky);
 
   return (
     <div
@@ -172,15 +163,8 @@ export function DialogHeader({ className, sticky, closeButton = true, children, 
   );
 }
 
-export function HeaderClose() {
-  const { t } = useTranslation();
-
-  return (
-    <DialogPrimitive.Close data-slot="dialog-close" render={<Button variant="ghost" size="icon-xs" />} className="-my-1 ml-auto shrink-0">
-      <XIcon className="size-4" />
-      <span className="sr-only">{t('c:close')}</span>
-    </DialogPrimitive.Close>
-  );
+export function HeaderClose({ className }: { className?: string }) {
+  return <DialogPrimitive.Close data-slot="dialog-close" render={<CloseButton />} className={cn('-my-1 ml-auto shrink-0', className)} />;
 }
 
 export function DialogFooter({ className, ...props }: ComponentProps<'div'>) {

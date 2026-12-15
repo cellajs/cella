@@ -2,16 +2,17 @@
 
 import { onlineManager, useSuspenseQuery } from '@tanstack/react-query';
 import { PlusIcon } from 'lucide-react';
-import { type RefObject, useEffect, useRef, useState } from 'react';
-import { useForm, useFormState } from 'react-hook-form';
+import { type RefObject, useRef, useState } from 'react';
+import { FormProvider, useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { zStartLtiToolRegistrationBody } from 'sdk/zod.gen';
 import { z } from 'zod';
-import { dialoger } from '~/modules/common/dialoger/use-dialoger';
+import { useEventListener } from '~/hooks/use-event-listener';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { TileListHeading } from '~/modules/common/expandable-tile';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
-import { InputFormField } from '~/modules/common/form-fields/input';
+import { InputFormField } from '~/modules/common/form-fields/input-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { LtiInstallationTile } from '~/modules/lti-platform/lti-installation-tile';
@@ -19,7 +20,6 @@ import { ltiInstallationsQueryOptions, useStartLtiToolRegistrationMutation } fro
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
-import { Form } from '~/modules/ui/field';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
 import { formResolver } from '~/utils/form-resolver';
@@ -50,20 +50,16 @@ function LtiRegistrationFrame({ url, context, onClose }: LtiRegistrationFramePro
   const listOptions = ltiInstallationsQueryOptions(context);
   const [knownIds] = useState(() => new Set(queryClient.getQueryData(listOptions.queryKey)?.results.map(({ id }) => id)));
 
-  useEffect(() => {
-    const onMessage = async (event: MessageEvent) => {
-      if (!event.source || event.source !== frameRef.current?.contentWindow || !isCloseMessage(event.data)) return;
-      // A list that cannot be read tells nothing: the dialog closes
-      const arrived = await queryClient.query({ ...listOptions, staleTime: 0 }).then(
-        ({ results }) => results.some(({ id }) => !knownIds.has(id)),
-        () => true,
-      );
-      if (arrived) return onClose();
-      setUnregistered(true);
-    };
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, [url]);
+  useEventListener('message', async (event) => {
+    if (!event.source || event.source !== frameRef.current?.contentWindow || !isCloseMessage(event.data)) return;
+    // A list that cannot be read tells nothing: the dialog closes
+    const arrived = await queryClient.query({ ...listOptions, staleTime: 0 }).then(
+      ({ results }) => results.some(({ id }) => !knownIds.has(id)),
+      () => true,
+    );
+    if (arrived) return onClose();
+    setUnregistered(true);
+  });
 
   if (unregistered) {
     return (
@@ -122,7 +118,7 @@ function AddLtiToolForm({ context, triggerRef }: AddLtiToolFormProps) {
   };
 
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
         <InputFormField
           control={form.control}
@@ -138,7 +134,7 @@ function AddLtiToolForm({ context, triggerRef }: AddLtiToolFormProps) {
           <CancelButton dirty={isDirty} onClick={() => form.reset()} />
         </FormActions>
       </form>
-    </Form>
+    </FormProvider>
   );
 }
 

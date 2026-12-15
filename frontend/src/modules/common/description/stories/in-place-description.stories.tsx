@@ -8,15 +8,15 @@ import { BlockNoteFullHtml } from '~/modules/common/blocknote/full-html';
 import { blockProps, text, toggleFixture } from '~/modules/common/blocknote/stories/toggle-fixtures';
 import { DescriptionLayers } from '~/modules/common/description/description-layers';
 import { useInPlaceDescription } from '~/modules/common/description/use-in-place-description';
-import { SearchScope } from '~/modules/common/match-highlight/match-scope';
+import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { withApp } from '~/stories/with-app';
 
 const { document: toggleDocument, forget: forgetToggles, stored: storedToggle, arrow: toggleArrow } = toggleFixture('in-place');
 
-const checklistItem = (checkboxId: string, value: string, checked: boolean) => ({
-  id: checkboxId,
+const checklistItem = (id: string, value: string, checked: boolean) => ({
+  id,
   type: 'checklistItem',
-  props: { textColor: 'default', textAlignment: 'left', checkboxId, checked },
+  props: { textColor: 'default', textAlignment: 'left', checked },
   content: text(value),
   children: [],
 });
@@ -78,7 +78,7 @@ function InPlaceDescriptionDemo({ document = sampleDocument, q }: InPlaceDescrip
             <BlockNote
               id="description-editor"
               defaultValue={description}
-              updateData={setDescription}
+              onCommit={setDescription}
               contentApiRef={inPlace.apiRef}
               onEditorReady={inPlace.onEditorReady}
               onEscape={() => setEditing(false)}
@@ -106,8 +106,8 @@ type Story = StoryObj<typeof meta>;
 /** The static view; the warm editor behind it renders the same text. */
 const staticView = (canvasElement: HTMLElement) => within(canvasElement.querySelector('#description-static') as HTMLElement);
 
-const staticCheckbox = (canvasElement: HTMLElement, checkboxId: string) =>
-  canvasElement.querySelector<HTMLInputElement>(`#description-static input[data-checkbox-id="${checkboxId}"]`);
+const staticCheckbox = (canvasElement: HTMLElement, blockId: string) =>
+  canvasElement.querySelector<HTMLInputElement>(`#description-static .bn-block-outer[data-id="${blockId}"] input.checklist-checkbox`);
 
 /** Hover warms the editor, a checkbox on the static toggles through it, a text click edits, Escape leaves. */
 export const Lifecycle: Story = {

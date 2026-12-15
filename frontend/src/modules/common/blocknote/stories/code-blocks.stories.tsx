@@ -35,7 +35,7 @@ const meta = {
   component: BlockNote,
   decorators: [withApp],
   parameters: { layout: 'padded' },
-  args: { id: 'code-blocks', defaultValue: allLanguages, updateData: () => {}, sideMenu: false },
+  args: { id: 'code-blocks', defaultValue: allLanguages, onCommit: () => {}, sideMenu: false },
 } satisfies Meta<typeof BlockNote>;
 
 export default meta;

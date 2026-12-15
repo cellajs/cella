@@ -2,8 +2,19 @@
 
 import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element';
 import { ScrollArea as ScrollAreaPrimitive } from '@base-ui/react/scroll-area';
-import * as React from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 import { cn } from '~/utils/cn';
+
+interface ScrollAreaProps extends ScrollAreaPrimitive.Root.Props {
+  viewportRef?: RefObject<HTMLDivElement | null>;
+  viewportClassName?: string;
+  /** Keeps Base UI's `min-width: fit-content` on the content. */
+  horizontalScroll?: boolean;
+  autoScrollOnDrag?: boolean | 'vertical' | 'horizontal';
+  disableTrackClick?: boolean;
+  /** Takes the viewport out of the tab order: only for content whose own tab stops scroll it. */
+  disableViewportTabStop?: boolean;
+}
 
 export function ScrollArea({
   className,
@@ -16,27 +27,18 @@ export function ScrollArea({
   disableTrackClick,
   disableViewportTabStop,
   ...props
-}: ScrollAreaPrimitive.Root.Props & {
-  viewportRef?: React.RefObject<HTMLDivElement | null>;
-  viewportClassName?: string;
-  /** Keeps Base UI's `min-width: fit-content` on the content. */
-  horizontalScroll?: boolean;
-  autoScrollOnDrag?: boolean | 'vertical' | 'horizontal';
-  disableTrackClick?: boolean;
-  /** Takes the viewport out of the tab order: only for content whose own tab stops scroll it. */
-  disableViewportTabStop?: boolean;
-}) {
-  const internalViewportRef = React.useRef<HTMLDivElement | null>(null);
+}: ScrollAreaProps) {
+  const internalViewportRef = useRef<HTMLDivElement | null>(null);
   const viewportRef = externalViewportRef ?? internalViewportRef;
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!autoScrollOnDrag || !viewportRef.current) return;
     const axis = typeof autoScrollOnDrag === 'string' ? autoScrollOnDrag : undefined;
     return autoScrollForElements({ element: viewportRef.current, ...(axis && { getAllowedAxis: () => axis }) });
   }, [autoScrollOnDrag, viewportRef]);
 
   // Base UI's ResizeObserver cannot fire on content pinned to 100% height: a scroll event triggers the recompute
-  React.useEffect(() => {
+  useEffect(() => {
     const viewport = viewportRef.current;
     if (typeof MutationObserver === 'undefined' || !viewport) return;
     let lastWidth = viewport.scrollWidth;

@@ -6,16 +6,16 @@ import { useTranslation } from 'react-i18next';
 import { foldText, matchesTerms, parseTerms } from 'shared/utils/text-match';
 import { useSearchParams } from '~/hooks/use-search-params';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
-import type { RowsChangeData } from '~/modules/common/data-grid/types';
+import type { CellEdit } from '~/modules/common/data-grid/types';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
 import { reorderColumn } from '~/modules/common/data-table/reorder-column';
 import { RowDragPreview } from '~/modules/common/data-table/row-drag-preview';
-import { TableBarShell, useTableBarFilters } from '~/modules/common/data-table/table-bar-shell';
-import { TreeProvider } from '~/modules/common/data-table/tree/tree-context';
-import { siblingPosition, useTreeRows } from '~/modules/common/data-table/tree/use-tree-rows';
+import { TableBarShell, tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
+import { expandToggleColumn } from '~/modules/common/data-table/tree/expand-toggle-column';
+import { useTreeRows } from '~/modules/common/data-table/tree/use-tree-rows';
 import type { ColumnState } from '~/modules/common/data-table/types';
 import { FocusViewContainer } from '~/modules/common/focus-view';
-import { SearchScope } from '~/modules/common/match-highlight/match-scope';
+import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { type DocPage, getDocPages, useDocPages } from '~/modules/page/content';
 import { pagesRouteSearchParamsSchema } from '~/modules/page/search-params-schemas';
 import { maxPageDepth, type PageTreeRow, pagesRowHeight } from '~/modules/page/table/page-tree';
@@ -34,9 +34,9 @@ interface PagesTableBarProps {
 }
 
 export function PagesTableBar({ total, searchVars, setSearch, columnState }: PagesTableBarProps) {
-  const barFilters = useTableBarFilters({ searchVars, setSearch, reset: { q: '' } });
+  const barFilters = tableBarFilters({ searchVars, setSearch, reset: { q: '' } });
 
-  return <TableBarShell {...barFilters} {...{ searchVars, total, columnState }} label="c:page" searchName="pageSearch" />;
+  return <TableBarShell {...barFilters} {...{ searchVars, total }} viewMenu={columnState} label="c:page" searchName="pageSearch" />;
 }
 
 /** Edits persist to frontmatter in development; production content is read-only. */
@@ -69,8 +69,6 @@ export function PagesTable() {
     applyEdit(id, patch, ops);
   };
 
-  const tree = useTreeRows<DocPage>({ rowHeight: pagesRowHeight, maxDepth: maxPageDepth, mutate: treeMutate });
-
   const terms = parseTerms(q);
   const filtered = terms.length
     ? pages.filter((page) =>
@@ -81,7 +79,8 @@ export function PagesTable() {
       )
     : pages;
   // `rows` omits collapsed descendants: the header count reads `filtered.length`.
-  const rows = tree.buildRows(filtered);
+  const tree = useTreeRows(filtered, { maxDepth: maxPageDepth, mutate: treeMutate });
+  const { rows } = tree;
 
   const columnState = useColumns(
     canEditDocs
@@ -89,43 +88,39 @@ export function PagesTable() {
           getId: rowKeyById,
           getName: (row) => row.name,
           rowCount: rows.length,
-          getPosition: (rowIdx) => siblingPosition(rows, rowIdx),
-          onMove: (rowIdx, step) => tree.onStep(rows, rowIdx, step),
-          onShift: (rowIdx, direction) => tree.onShift(filtered, rows, rowIdx, direction),
+          getPosition: tree.position,
+          onMove: tree.onStep,
+          onShift: tree.onShift,
         })
       : null,
+    expandToggleColumn({ onToggle: tree.onToggle, rowHeight: pagesRowHeight, maxDepth: maxPageDepth }),
   );
 
-  const onRowsChange = (changedRows: PageTreeRow[], { indexes, column }: RowsChangeData<PageTreeRow>) => {
-    if (column.key !== 'name' && column.key !== 'renderMode' && column.key !== 'status') return;
-    for (const index of indexes) {
-      const { id, name, renderMode, draft } = changedRows[index];
-      const original = pages.find((page) => page.id === id);
-      if (!original) continue;
+  const onCellEdit = ({ id, name, renderMode, draft }: PageTreeRow, { columnKey }: CellEdit) => {
+    const original = pages.find((page) => page.id === id);
+    if (!original) return;
 
-      if (column.key === 'name' && name !== original.name) applyEdit(id, { name }, { title: name });
-      if (column.key === 'renderMode' && renderMode !== original.renderMode) applyEdit(id, { renderMode }, { renderMode });
-      if (column.key === 'status' && draft !== original.draft) applyEdit(id, { draft }, { draft });
-    }
+    if (columnKey === 'name' && name !== original.name) applyEdit(id, { name }, { title: name });
+    if (columnKey === 'renderMode' && renderMode !== original.renderMode) applyEdit(id, { renderMode }, { renderMode });
+    if (columnKey === 'status' && draft !== original.draft) applyEdit(id, { draft }, { draft });
   };
 
   return (
     <FocusViewContainer>
       <PagesTableBar total={filtered.length} searchVars={search} setSearch={setSearch} columnState={columnState} />
-      <TreeProvider value={tree.context}>
-        <SearchScope q={q}>
-          <DataTable
-            {...tree.gridProps(rows, { movable: canEditDocs })}
-            rows={rows}
-            rowKeyGetter={rowKeyById}
-            columns={columnState.columns}
-            isFiltered={!!q}
-            onResetFilters={() => setSearch({ q: '' })}
-            {...(canEditDocs && { enableDragAutoScroll: true, onRowsChange, renderRowDragPreview })}
-            emptyContent={<ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:page_other') }} />}
-          />
-        </SearchScope>
-      </TreeProvider>
+      <SearchScope q={q}>
+        <DataTable
+          {...tree.gridProps({ movable: canEditDocs })}
+          rows={rows}
+          rowHeight={pagesRowHeight}
+          rowKeyGetter={rowKeyById}
+          columns={columnState.columns}
+          isFiltered={!!q}
+          onResetFilters={() => setSearch({ q: '' })}
+          {...(canEditDocs && { enableDragAutoScroll: true, onCellEdit, renderRowDragPreview })}
+          emptyContent={<ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:page_other') }} />}
+        />
+      </SearchScope>
     </FocusViewContainer>
   );
 }

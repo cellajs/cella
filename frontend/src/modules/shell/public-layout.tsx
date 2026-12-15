@@ -1,0 +1,33 @@
+// review:unreviewed
+
+import { Outlet } from '@tanstack/react-router';
+import { Suspense } from 'react';
+import { ErrorBoundary } from 'react-error-boundary';
+import { appConfig } from 'shared';
+import { Alerter } from '~/modules/common/alerter/alerter';
+import { errorNoticeFallback } from '~/modules/common/error-notice';
+import { OverlayHosts } from '~/modules/shell/overlay-hosts';
+import { lazyNamed } from '~/utils/lazy-named';
+
+// Staging and tunnel keep the devtools but don't show public visitors a 🐞
+const DebugDropdown =
+  __DEV_TOOLS__ && appConfig.mode === 'development'
+    ? lazyNamed(() => import('~/modules/common/devtools/debug-dropdown'), 'DebugDropdown')
+    : () => null;
+
+export function PublicLayout() {
+  return (
+    <div>
+      <ErrorBoundary fallbackRender={errorNoticeFallback('root')}>
+        <Alerter mode="public" />
+        <OverlayHosts />
+        <Outlet />
+      </ErrorBoundary>
+
+      {/* Above the docs sidebar but under the dev sign-in banner; below md it clears the docs floating nav */}
+      <Suspense fallback={null}>
+        <DebugDropdown className="bg-secondary/70 fixed bottom-[calc(1rem+var(--bottom-inset))] left-4 z-35 size-8 rounded-full opacity-60 hover:opacity-100 max-md:bottom-[calc(5rem+var(--bottom-inset))]" />
+      </Suspense>
+    </div>
+  );
+}

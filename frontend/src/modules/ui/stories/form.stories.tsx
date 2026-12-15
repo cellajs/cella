@@ -1,22 +1,22 @@
 // review:unreviewed
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useForm } from 'react-hook-form';
+import { FormProvider, useForm } from 'react-hook-form';
 import { action } from 'storybook/actions';
 import { expect, userEvent } from 'storybook/test';
 import * as z from 'zod';
 import { Button } from '~/modules/ui/button';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/field';
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
 import { formResolver } from '~/utils/form-resolver';
 
 /** Building forms with React Hook Form and Zod. */
-const meta: Meta<typeof Form> = {
+const meta: Meta<typeof FormProvider> = {
   title: 'ui/Form',
-  component: Form,
+  component: FormProvider,
   tags: ['autodocs'],
   argTypes: {},
   render: (args) => <ProfileForm {...args} />,
-} satisfies Meta<typeof Form>;
+} satisfies Meta<typeof FormProvider>;
 
 export default meta;
 
@@ -30,7 +30,7 @@ function ProfileForm(args: Story['args']) {
     action('onSubmit')(values);
   }
   return (
-    <Form {...args} {...form}>
+    <FormProvider {...args} {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-8">
         <FormField
           control={form.control}
@@ -49,7 +49,7 @@ function ProfileForm(args: Story['args']) {
           Submit
         </Button>
       </form>
-    </Form>
+    </FormProvider>
   );
 }
 

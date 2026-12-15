@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useInView } from '~/hooks/use-in-view';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { useFetchMoreOnDemand } from '~/modules/common/data-table/use-fetch-more-on-demand';
-import type { ListPaging } from '~/modules/common/data-table/use-infinite-rows';
+import type { ListPaging } from '~/query/lists/use-infinite-rows';
 
 interface InfiniteLoaderProps {
   paging: ListPaging;

@@ -4,7 +4,6 @@ import i18n from 'i18next';
 import { appConfig } from 'shared';
 import { safeFileName, takenPaths, uniquePath } from 'shared/bundle/entries';
 import { browserMemoryBytes } from 'shared/bundle/limits';
-import { downloadFile } from '~/lib/export';
 import { type RefContext, resolveOriginalFileUrl } from '~/modules/attachment/helpers/resolve-url';
 import { defaultExportName } from '~/modules/bundle/export-definition';
 import type { ZipFile } from '~/modules/bundle/on-demand/zip-to-disk';
@@ -12,8 +11,9 @@ import { memoryZipTarget, openZipTarget, type ZipTarget } from '~/modules/bundle
 import { sizeOf, stringProp } from '~/modules/common/blocknote/custom-elements/media/file-groups';
 import { type CustomBlock, isMediaBlock } from '~/modules/common/blocknote/types';
 import { toaster } from '~/modules/common/toaster/toaster';
+import { downloadFile } from '~/utils/download-file';
 import { formatList } from '~/utils/format-list';
-import { abortable } from '~/utils/wait-for';
+import { abortable } from '~/utils/waits';
 
 export interface GroupDownloadOptions {
   /** The zip's name without `.zip`; a missing name falls back to the date. */

@@ -8,7 +8,6 @@ import { appConfig } from 'shared';
 import { LogoMark, LogoText } from '~/modules/common/logo-art.gen';
 import { AccountNavIcon } from '~/modules/navigation/account-nav-icon';
 import { AccountSheet } from '~/modules/navigation/account-sheet';
-import { menuColumnsClass } from '~/modules/navigation/menu-sheet/item';
 import { openStackedNavSheet } from '~/modules/navigation/nav-sheet';
 import { NavSheetDivider } from '~/modules/navigation/nav-sheet-divider';
 import { NotificationsSheet } from '~/modules/notification/notifications-sheet';
@@ -34,7 +33,7 @@ export function MenuSheetHeader() {
         <Link
           to="/home"
           draggable={false}
-          className={cn('focus-effect active:press flex items-center rounded-md transition-transform hover:scale-105', menuColumnsClass)}
+          className="focus-effect active:press menu-columns flex items-center rounded-md transition-transform hover:scale-105"
           aria-label={t('c:go_to_home')}
           title={t('c:go_to_home')}
         >

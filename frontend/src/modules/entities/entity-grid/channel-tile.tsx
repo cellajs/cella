@@ -3,10 +3,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { UsersIcon } from 'lucide-react';
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, type ReactNode, use } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type EntityRole, hierarchy, isSwitchOn, isUnpublishedDraft } from 'shared';
-import { getMemberStatIcon } from '~/lib/entity-modules';
+import { getChannelRoute, pageTopHashNav } from '~/lib/channel-route';
+import { getProductModule } from '~/lib/entity-modules';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
@@ -18,17 +19,15 @@ import { JoinedButton } from '~/modules/memberships/joined-button';
 import { Badge } from '~/modules/ui/badge';
 import { Card } from '~/modules/ui/card';
 import { MemberAvatarGroup } from '~/modules/user/member-avatar';
-import { getChannelRoute, pageTopHashNav } from '~/utils/channel-route';
 import { cn } from '~/utils/cn';
-import { dateFull } from '~/utils/date-full';
-import { dateShort } from '~/utils/date-short';
 import { formatCount } from '~/utils/format-count';
+import { dateFull, dateShort } from '~/utils/format-date';
 import { placeholderCoverClass } from '~/utils/placeholder-color-class';
 
 const ChannelTileContext = createContext<ChannelTileEntity | null>(null);
 
 function useTileEntity(): ChannelTileEntity {
-  const entity = useContext(ChannelTileContext);
+  const entity = use(ChannelTileContext);
   if (!entity) throw new Error('ChannelTile parts render inside a ChannelTileCard');
   return entity;
 }
@@ -56,7 +55,7 @@ interface ChannelTileCardProps {
 /** Hands the entity to its parts, and draws the tile link's focus ring and press state. */
 export function ChannelTileCard({ entity, className, children }: ChannelTileCardProps) {
   return (
-    <ChannelTileContext.Provider value={entity}>
+    <ChannelTileContext value={entity}>
       <Card
         className={cn(
           // The edge draws over the content to stay visible on a white cover
@@ -66,7 +65,7 @@ export function ChannelTileCard({ entity, className, children }: ChannelTileCard
       >
         {children}
       </Card>
-    </ChannelTileContext.Provider>
+    </ChannelTileContext>
   );
 }
 
@@ -166,7 +165,7 @@ export function ChannelTileStats() {
     <div className="text-muted-foreground inline-flex items-center gap-2 truncate text-xs sm:text-sm">
       {postTypes.map((type) => {
         const count = counts?.entities?.[type] ?? 0;
-        return <TileCount key={type} icon={getMemberStatIcon(type)} count={count} resource={t(`c:${type}`, { count })} />;
+        return <TileCount key={type} icon={getProductModule(type)?.memberStatIcon} count={count} resource={t(`c:${type}`, { count })} />;
       })}
       {postTypes.length > 0 && <span aria-hidden="true">·</span>}
       <TooltipButton toolTipContent={dateLabel}>

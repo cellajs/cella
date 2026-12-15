@@ -3,11 +3,8 @@
 import { useRender } from '@base-ui/react/use-render';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { LoaderCircleIcon } from 'lucide-react';
-import type * as React from 'react';
+import type { ComponentProps, MouseEvent } from 'react';
 import { cn } from '~/utils/cn';
-import { tw } from '~/utils/tw';
-
-export const glassClass = tw('border-glass-edge bg-glass backdrop-blur-md');
 
 export const buttonVariants = cva(
   'focus-effect inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-default aria-busy:opacity-50',
@@ -28,7 +25,7 @@ export const buttonVariants = cva(
         quiet:
           'text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground',
         link: 'link-inline text-primary',
-        glass: [glassClass, 'hover:border-foreground/30 more-contrast:hover:border-foreground hover:bg-background/60 aria-busy:opacity-100'],
+        glass: 'glass hover:border-foreground/30 more-contrast:hover:border-foreground hover:bg-background/60 aria-busy:opacity-100',
         cell: 'group/cell-button text-foreground-soft hover:text-foreground flex w-full justify-start font-normal focus-visible:ring-transparent focus-visible:ring-offset-transparent *:data-[slot=avatar]:transition-opacity hover:*:data-[slot=avatar]:opacity-100 sm:*:data-[slot=avatar]:opacity-80',
         input: 'border-input bg-background aria-invalid:border-destructive',
         // A list row in a `DrawerRowGroup`
@@ -84,12 +81,12 @@ export const buttonVariants = cva(
   },
 );
 
-export interface ButtonProps extends React.ComponentProps<'button'>, VariantProps<typeof buttonVariants> {
+export interface ButtonProps extends ComponentProps<'button'>, VariantProps<typeof buttonVariants> {
   loading?: boolean;
   render?: useRender.RenderProp;
 }
 
-const preventActivation = (event: React.MouseEvent) => event.preventDefault();
+const preventActivation = (event: MouseEvent) => event.preventDefault();
 
 /** A `loading` button refuses activation but keeps its width, name and focus, like `focusableWhenDisabled`. */
 export function Button({ className, variant, soft, size, press, render, loading, disabled, onClick, children, ...props }: ButtonProps) {

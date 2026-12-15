@@ -1,20 +1,19 @@
 // review:unreviewed
 
-import { ChevronUpIcon, DownloadIcon, ExternalLinkIcon, InfoIcon } from 'lucide-react';
+import { ChevronUpIcon, DownloadIcon, ExternalLinkIcon, InfoIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { textFromDocument } from 'shared/documents/text-from-block';
 import { isCDNUrl } from 'shared/is-cdn-url';
-import { useDownloader } from '~/hooks/use-downloader';
 import { useLatestCallback, useLatestRef } from '~/hooks/use-latest-ref';
-import { FilePlaceholder } from '~/modules/attachment/file-placeholder';
 import type { PendingUpload } from '~/modules/attachment/helpers/pending-uploads';
 import { type RefContext, resolveOriginalFileUrl } from '~/modules/attachment/helpers/resolve-url';
 import { AttachmentRender } from '~/modules/attachment/render/attachment-render';
-import { CloseButton } from '~/modules/common/close-button';
-import { useDialoger } from '~/modules/common/dialoger/use-dialoger';
+import { FilePlaceholder } from '~/modules/common/file-placeholder';
 import { MiddleCut } from '~/modules/common/middle-cut';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { Spinner } from '~/modules/common/spinner';
+import { useDownloader } from '~/modules/common/use-downloader';
 import { Button } from '~/modules/ui/button';
 import { Carousel, type CarouselApi, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '~/modules/ui/carousel';
 import { DialogTitle } from '~/modules/ui/dialog';
@@ -48,7 +47,7 @@ interface AttachmentViewerProps {
 /** The attachment dialog's slides, under a header with the title, the description toggle, Open, Download and close. */
 export function AttachmentViewer({ items, itemIndex = 0, onSelect }: AttachmentViewerProps) {
   const { t } = useTranslation();
-  const removeDialog = useDialoger((state) => state.remove);
+  const overlay = useOverlayClose();
   const { download, isInProgress } = useDownloader();
 
   const [descriptionOpen, setDescriptionOpen] = useState(false);
@@ -145,7 +144,9 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect }: AttachmentV
             </Button>
           )}
 
-          <CloseButton onClick={() => removeDialog()} className="-my-1 shrink-0" />
+          <Button variant="ghost" size="icon-xs" aria-label={t('c:close')} className="-my-1 shrink-0" onClick={() => overlay?.close()}>
+            <XIcon className="size-5" />
+          </Button>
         </div>
         {descriptionText && (
           <HelpCollapse open={descriptionOpen}>
@@ -158,7 +159,7 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect }: AttachmentV
         {items.map((item, index) => (
           <CarouselItem key={item.id}>
             {/* A fitted image clears the 3rem header and, from sm up, the zoom controls. */}
-            <AttachmentRender item={item} active={currentItemIndex === index} className="pt-12 sm:pb-14" onBackdropClick={() => removeDialog()} />
+            <AttachmentRender item={item} active={currentItemIndex === index} className="pt-12 sm:pb-14" onBackdropClick={() => overlay?.close()} />
           </CarouselItem>
         ))}
       </CarouselContent>

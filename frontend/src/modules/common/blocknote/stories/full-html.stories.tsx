@@ -6,7 +6,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { BlockNote } from '~/modules/common/blocknote/blocknote-editor';
 import { BlockNoteFullHtml } from '~/modules/common/blocknote/full-html';
 import { blockProps, type ToggleName, text, toggleFixture } from '~/modules/common/blocknote/stories/toggle-fixtures';
-import { SearchScope } from '~/modules/common/match-highlight/match-scope';
+import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { Badge } from '~/modules/ui/badge';
 import { withApp } from '~/stories/with-app';
 
@@ -225,7 +225,7 @@ export const ToggleFollowsEditor: Story = {
   render: () => (
     <div className="flex items-start gap-4">
       <div data-testid="editor" className="w-md rounded-md border p-3">
-        <BlockNote id="toggles-editor" defaultValue={toggleDocument} updateData={() => {}} sideMenu={false} dense />
+        <BlockNote id="toggles-editor" defaultValue={toggleDocument} onCommit={() => {}} sideMenu={false} dense />
       </div>
       <div data-testid="toggles" className="w-md rounded-md border p-3">
         <BlockNoteFullHtml id="toggles" defaultValue={toggleDocument} dense />

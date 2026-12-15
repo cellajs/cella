@@ -5,7 +5,7 @@ import i18n from 'i18next';
 import { useState } from 'react';
 import { hierarchy } from 'shared';
 import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
-import { draftStore } from '~/modules/common/form-draft/draft-store';
+import { draftStore } from '~/modules/common/form/draft-store';
 import { toaster } from '~/modules/common/toaster/toaster';
 import type { EnrichedChannel } from '~/modules/entities/types';
 // Registers the organization query keys that a membership invite updates; the app does this at boot.

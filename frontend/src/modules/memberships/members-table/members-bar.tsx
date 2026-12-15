@@ -5,13 +5,13 @@ import { TrashIcon, UserRoundPlusIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, hierarchy } from 'shared';
+import { openDeleteDialog } from '~/modules/common/confirm/open-confirm';
 import { TableBarButton } from '~/modules/common/data-table/table-bar-button';
-import { TableBarShell, useTableBarFilters } from '~/modules/common/data-table/table-bar-shell';
+import { TableBarShell, tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import type { BaseTableBarProps } from '~/modules/common/data-table/types';
-import type { TriggerRef } from '~/modules/common/dialoger/use-dialoger';
-import { useRoleSearchFilter } from '~/modules/common/form-fields/use-role-search-filter';
 import { NamedText } from '~/modules/common/named-text';
-import { openDeleteDialog } from '~/modules/common/open-confirm';
+import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
+import { useRoleSearchFilter } from '~/modules/common/search/use-role-search-filter';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import { ChannelInvitationsCount } from '~/modules/memberships/channel-invitations-count';
@@ -46,7 +46,7 @@ export function MembersTableBar({
   const inviteContainerRef = useRef<HTMLDivElement>(null);
 
   const { q, role, orderBy } = searchVars;
-  const barFilters = useTableBarFilters({ searchVars, setSearch, clearSelection, reset: { q: '', role: undefined } });
+  const barFilters = tableBarFilters({ searchVars, setSearch, clearSelection, reset: { q: '', role: undefined } });
 
   const organizationId = channelOrganizationId(channel);
 
@@ -89,16 +89,20 @@ export function MembersTableBar({
   return (
     <TableBarShell
       {...barFilters}
-      {...{ searchVars, total, columnState }}
+      {...{ searchVars, total }}
       label="c:member"
       searchName="memberSearch"
       action={canUpdate ? { icon: UserRoundPlusIcon, label: t('c:invite'), onClick: openInvite } : undefined}
       floatAction={ownsPage}
       countExtra={canUpdate && !barFilters.isFiltered && <ChannelInvitationsCount channel={channel} />}
       searchFilters={searchFilters}
-      export={
-        ownsPage && canUpdate ? { filename: `${appConfig.slug}-${channel.slug}-members`, selectedRows: selected, fetchRows: fetchExport } : undefined
-      }
+      viewMenu={{
+        ...columnState,
+        export:
+          ownsPage && canUpdate
+            ? { filename: `${appConfig.slug}-${channel.slug}-members`, selectedRows: selected, fetchRows: fetchExport }
+            : undefined,
+      }}
       focusView={ownsPage}
       selection={{
         count: selected.length,

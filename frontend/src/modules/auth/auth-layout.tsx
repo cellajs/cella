@@ -3,16 +3,13 @@
 import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
-import { useBreakpointBelow } from '~/hooks/use-breakpoints';
-import { AppFooterLinks, type FooterLinkProps } from '~/modules/common/app/app-footer';
+import { AuthArt } from '~/auth-art.app';
+import { AppFooterLinks, type FooterLinkProps } from '~/modules/common/app-footer';
 import { Logo } from '~/modules/common/logo';
-// Static, or the art trails the column: a lazy import suspends, and React holds a fallback's content back 300ms.
-import { MorphAnimation } from '~/modules/common/morph-animation/morph-animation';
 import '~/modules/auth/auth-layout.css';
 
 export function AuthLayout() {
   const { t } = useTranslation();
-  const isMobile = useBreakpointBelow('sm');
   const pathname = useRouterState({ select: (state) => (state.resolvedLocation ?? state.location).pathname });
 
   const authFooterLinks: FooterLinkProps[] = [{ id: 'about', href: appConfig.aboutUrl }];
@@ -24,8 +21,7 @@ export function AuthLayout() {
       data-slot="auth-layout"
       className="group/auth-layout rich-gradient container flex min-h-[90svh] flex-col items-center overflow-y-clip pt-8 pb-40 before:fixed after:fixed sm:min-h-svh"
     >
-      {/* Overscan below 1 zooms in to crop the colony; the zoom magnifies motion, hence the lower speed */}
-      <MorphAnimation variant="colony" grid={192} stamp="plus" overscan={isMobile ? 0.26 : 0.31} speed={0.4} />
+      <AuthArt />
 
       {/* Containing block for the veil, outside the content column's entrance transform */}
       <div className="relative my-auto">

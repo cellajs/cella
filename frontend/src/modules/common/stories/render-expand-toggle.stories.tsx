@@ -3,7 +3,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { RenderExpandToggle } from '~/modules/common/data-grid/cell-renderers';
+import { RenderExpandToggle } from '~/modules/common/data-table/tree/render-expand-toggle';
 
 /** Tree-table toggle: solid connectors on inner levels, thin lines and hollow bullets on the deepest allowed level. */
 const meta = {

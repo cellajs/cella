@@ -1,28 +1,29 @@
 // review:unreviewed
 
 import i18n from 'i18next';
-import { type UseFormProps, useWatch } from 'react-hook-form';
+import { FormProvider, type UseFormProps, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { Organization } from 'sdk';
 import { zBatchCreateOrganizationsBody } from 'sdk/zod.gen';
 import { hierarchy } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { z } from 'zod';
-import type { CallbackArgs } from '~/modules/common/data-table/types';
-import { dialoger, type TriggerRef } from '~/modules/common/dialoger/use-dialoger';
-import { useFormWithDraft } from '~/modules/common/form-draft/use-form-with-draft';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
+import type { CallbackArgs } from '~/modules/common/form/types';
+import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
-import { InputFormField } from '~/modules/common/form-fields/input';
-import { SlugFormField } from '~/modules/common/form-fields/slug';
+import { InputFormField } from '~/modules/common/form-fields/input-form-field';
+import { SlugFormField } from '~/modules/common/form-fields/slug-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
-import { useOverlayClose } from '~/modules/common/overlay-close';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
+import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { UnsavedBadge } from '~/modules/common/unsaved-badge';
 import { prepareRolesText } from '~/modules/entities/draft-roles';
 import { useOrganizationCreateMutation } from '~/modules/organization/query';
 import { useSelfCreateTenantMutation } from '~/modules/tenants/query';
-import { Form, FormField, FormItem, FormLabel } from '~/modules/ui/field';
+import { FormField, FormItem, FormLabel } from '~/modules/ui/form';
 import { Switch } from '~/modules/ui/switch';
 import { formResolver } from '~/utils/form-resolver';
 
@@ -35,7 +36,8 @@ const formSchema = zBatchCreateOrganizationsBody.def.items[0].omit({ id: true })
 
 type FormValues = z.infer<typeof formSchema>;
 
-const formContainerId = 'create-organization';
+// The dialog's id too.
+const formId = 'create-organization';
 
 function CreateOrganizationForm({ callback }: CreateOrganizationFormProps) {
   const { t } = useTranslation();
@@ -43,7 +45,7 @@ function CreateOrganizationForm({ callback }: CreateOrganizationFormProps) {
 
   const formOptions: UseFormProps<FormValues> = { resolver: formResolver(formSchema), defaultValues: { name: '', slug: '', draft: false } };
 
-  const form = useFormWithDraft<FormValues>(formContainerId, { formOptions });
+  const form = useFormWithDraft<FormValues>(formId, { formOptions });
 
   const name = useWatch({ control: form.control, name: 'name' });
 
@@ -72,7 +74,7 @@ function CreateOrganizationForm({ callback }: CreateOrganizationFormProps) {
   };
 
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
         <InputFormField
           control={form.control}
@@ -107,7 +109,7 @@ function CreateOrganizationForm({ callback }: CreateOrganizationFormProps) {
           <CancelButton dirty={form.isDirty} onClick={() => form.reset()} />
         </FormActions>
       </form>
-    </Form>
+    </FormProvider>
   );
 }
 
@@ -118,10 +120,10 @@ export function openCreateOrganizationDialog(triggerRef: TriggerRef, onCreated?:
   };
 
   dialoger.getState().create(<CreateOrganizationForm callback={callback} />, {
-    id: formContainerId,
+    id: formId,
     triggerRef,
     className: 'md:max-w-2xl',
-    title: <UnsavedBadge title={title} />,
+    title: <UnsavedBadge title={title} formId={formId} />,
     description: i18n.t('c:create_organization.text'),
   });
 }

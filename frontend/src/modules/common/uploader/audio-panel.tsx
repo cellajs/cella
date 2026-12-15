@@ -29,7 +29,6 @@ export function AudioPanel({ uppy, onBack }: { uppy: CustomUppy; onBack: () => v
       <BackButton onBack={onBack} />
       <div className="bg-muted flex aspect-video flex-col items-center justify-center gap-3 rounded-md p-6">
         {recording ? (
-          // biome-ignore lint/a11y/useMediaCaption: the person hears back what they just recorded
           <audio controls src={recording.url} className="w-full max-w-sm" />
         ) : (
           <>

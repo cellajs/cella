@@ -4,11 +4,11 @@ import i18n from 'i18next';
 import { ChevronRightIcon, ClipboardPasteIcon, ClockIcon, MailIcon, SendIcon, UsersRoundIcon } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { type ComponentType, Fragment, type RefObject, type SubmitEvent, useRef, useState } from 'react';
-import { useWatch } from 'react-hook-form';
+import { FormProvider, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { type ChannelEntityType, hierarchy, isUnpublishedDraft } from 'shared';
 import type { TKey } from '~/lib/i18n-locales';
-import { dialoger, type TriggerRef } from '~/modules/common/dialoger/use-dialoger';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { SelectRoleRadio } from '~/modules/common/form-fields/select-role-radio';
@@ -16,14 +16,16 @@ import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { fadeMotion, scaleInMotion } from '~/modules/common/motion-presets';
 import { NamedText } from '~/modules/common/named-text';
-import { useOverlayClose } from '~/modules/common/overlay-close';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
+import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
 import { UnsavedBadge } from '~/modules/common/unsaved-badge';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
-import { Form, FormField, FormItem, FormLabel } from '~/modules/ui/field';
+import { FormField, FormItem, FormLabel } from '~/modules/ui/form';
 import { InviteBulkField, InviteEmailField, type InviteFieldProps, InviteSearchField } from '~/modules/user/invite/invite-fields';
 import { InviteGroups } from '~/modules/user/invite/invite-groups';
+import { inviteFormId } from '~/modules/user/invite/invite-result';
 import { type InviteForm, inviteDialogId, useInviteFormDraft, useInviteSubmit } from '~/modules/user/invite/invite-submit';
 import { useInviteCheck } from '~/modules/user/invite/use-invite-check';
 import { useInviteList } from '~/modules/user/invite/use-invite-list';
@@ -47,7 +49,7 @@ export function openInviteDialog({ channel, triggerRef, containerRef }: OpenInvi
     drawerOnMobile: false,
     className: tw('w-auto max-w-4xl border shadow-none'),
     container: containerRef && { ref: containerRef, overlay: true },
-    title: <UnsavedBadge title={i18n.t('c:invite')} />,
+    title: <UnsavedBadge title={i18n.t('c:invite')} formId={inviteFormId(channel?.id)} />,
     description: channel ? <NamedText i18nKey="c:invite_members.text" name={channel.name} /> : i18n.t('c:invite_users.text'),
   });
 }
@@ -60,11 +62,12 @@ const inviteModes: Record<InviteMode, { label: TKey; crumb: TKey; icon: IconComp
 };
 
 interface InviteTitleProps {
+  formId: string;
   mode: InviteMode | null;
   onBack: () => void;
 }
 
-function InviteTitle({ mode, onBack }: InviteTitleProps) {
+function InviteTitle({ formId, mode, onBack }: InviteTitleProps) {
   const { t } = useTranslation();
 
   return (
@@ -74,13 +77,13 @@ function InviteTitle({ mode, onBack }: InviteTitleProps) {
           {t('c:invite')}
         </button>
       ) : (
-        <UnsavedBadge title={t('c:invite')} />
+        <UnsavedBadge title={t('c:invite')} formId={formId} />
       )}
       <AnimatePresence>
         {mode && (
           <motion.span className="flex items-center gap-2" {...fadeMotion}>
             <ChevronRightIcon className="text-muted-foreground" />
-            <UnsavedBadge title={t(inviteModes[mode].crumb)} />
+            <UnsavedBadge title={t(inviteModes[mode].crumb)} formId={formId} />
           </motion.span>
         )}
       </AnimatePresence>
@@ -191,7 +194,8 @@ export function InviteUsers({ channel }: InviteUsersProps) {
   const chooseMode = (mode: InviteMode | null) => {
     list.leaveField();
     setInviteMode(mode);
-    dialoger.getState().update(inviteDialogId, { title: <InviteTitle mode={mode} onBack={() => chooseMode(null)} /> });
+    const title = <InviteTitle formId={inviteFormId(channel?.id)} mode={mode} onBack={() => chooseMode(null)} />;
+    dialoger.getState().update(inviteDialogId, { title });
   };
 
   // Searching people needs a channel to check them against.
@@ -215,7 +219,7 @@ export function InviteUsers({ channel }: InviteUsersProps) {
 
   return (
     <MotionConfig transition={scaleInMotion.transition}>
-      <Form {...form}>
+      <FormProvider {...form}>
         {/* popLayout takes the leaving chooser out of the flow, which needs a positioned parent */}
         <form ref={formRef} noValidate onSubmit={submit} className="relative">
           <AnimatePresence mode="popLayout">
@@ -269,7 +273,7 @@ export function InviteUsers({ channel }: InviteUsersProps) {
             )}
           </AnimatePresence>
         </form>
-      </Form>
+      </FormProvider>
     </MotionConfig>
   );
 }

@@ -5,38 +5,22 @@ import { insertOrUpdateBlockForSlashMenu } from '@blocknote/core/extensions';
 import { type BlockTypeSelectItem, createReactBlockSpec, type ReactCustomBlockRenderProps, useExtensionState } from '@blocknote/react';
 import i18n from 'i18next';
 import { SquareCheckBigIcon } from 'lucide-react';
-import { useEffect } from 'react';
 import { checklistItemConfig } from 'shared/documents/blocknote-schema-configs';
-import { nanoid } from 'shared/utils/nanoid';
-import { checkedExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';
+import { checklistExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';
 import type { AnyBlockNoteEditor, CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
-
-const newCheckboxId = () => nanoid(12);
-
-/** `addToHistory: false` on the outer `transact` covers both the Yjs UndoManager and ProseMirror history. */
-const updateBlockWithoutHistory = <TEditor extends AnyBlockNoteEditor>(
-  editor: TEditor,
-  block: Parameters<TEditor['updateBlock']>[0],
-  update: Parameters<TEditor['updateBlock']>[1],
-) =>
-  editor.transact((tr: { setMeta: (key: string, value: boolean) => void }) => {
-    tr.setMeta('addToHistory', false);
-    editor.updateBlock(block, update);
-  });
 
 interface ChecklistItemViewProps {
   checked: boolean;
-  checkboxId: string;
   contentRef: (node: HTMLElement | null) => void;
   /** The editor's checkbox toggles the item; the exported HTML's is read-only. */
   input: { readOnly: true } | { disabled: boolean; onChange: () => void };
 }
 
-function ChecklistItemView({ checked, checkboxId, contentRef, input }: ChecklistItemViewProps) {
+function ChecklistItemView({ checked, contentRef, input }: ChecklistItemViewProps) {
   return (
     <div className="checklist-item" data-checked={checked}>
       <div contentEditable={false} className="checklist-checkbox-wrapper">
-        <input type="checkbox" checked={checked} data-checkbox-id={checkboxId} className="checklist-checkbox" {...input} />
+        <input type="checkbox" checked={checked} className="checklist-checkbox" {...input} />
       </div>
       <p className="checklist-content" ref={contentRef} />
     </div>
@@ -46,39 +30,15 @@ function ChecklistItemView({ checked, checkboxId, contentRef, input }: Checklist
 type ChecklistItemRenderProps = ReactCustomBlockRenderProps<typeof checklistItemConfig>;
 
 function ChecklistItemRender({ block, editor, contentRef }: ChecklistItemRenderProps) {
-  // A missing or duplicated checkboxId is replaced: an Enter split copies props, and the first block keeps the id.
-  useEffect(() => {
-    const id = block.props.checkboxId;
-    let needsId = !id;
-    if (id) {
-      editor.forEachBlock((other) => {
-        if (other.type !== 'checklistItem' || other.props.checkboxId !== id) return true;
-        needsId = other.id !== block.id;
-        return false;
-      });
-    }
-    if (!needsId) return;
-    // Defer to avoid flushSync inside React lifecycle
-    const timer = setTimeout(() => updateBlockWithoutHistory(editor, block, { props: { checkboxId: newCheckboxId() } }), 0);
-    return () => clearTimeout(timer);
-  }, [block.id, block.props.checkboxId, editor]);
-
-  const { persisted } = useExtensionState(checkedExtension, { editor });
+  const { toggles } = useExtensionState(checklistExtension, { editor });
   const isChecked = block.props.checked ?? false;
 
   const handleToggle = () => {
-    if (!persisted) return;
+    if (!toggles) return;
     editor.updateBlock(block, { props: { checked: !isChecked } });
   };
 
-  return (
-    <ChecklistItemView
-      checked={isChecked}
-      checkboxId={block.props.checkboxId}
-      contentRef={contentRef}
-      input={{ disabled: !persisted, onChange: handleToggle }}
-    />
-  );
+  return <ChecklistItemView checked={isChecked} contentRef={contentRef} input={{ disabled: !toggles, onChange: handleToggle }} />;
 }
 
 /** Enter turns an empty item into a paragraph and splits a non-empty item; returns true when handled. */
@@ -101,10 +61,10 @@ export const handleChecklistItemEnter = (editor: AnyBlockNoteEditor): boolean =>
     const pos = tr.selection.from;
     const info = getBlockInfoFromSelection(tr);
     if (!info.hasContent) return;
-    // Empty container attrs give the new block default props.
+    // Empty attrs give the new block default props.
     tr.split(pos, 2, [
       { type: info.block.node.type, attrs: {} },
-      { type: info.content.node.type, attrs: { checkboxId: newCheckboxId() } },
+      { type: info.content.node.type, attrs: {} },
     ]);
   });
   // Deferred until React renders the new block; the hop through `prevBlock` makes the DOM selection follow.
@@ -119,23 +79,23 @@ export const handleChecklistItemEnter = (editor: AnyBlockNoteEditor): boolean =>
 const convertToChecklistItem = (editor: AnyBlockNoteEditor): boolean => {
   const { block } = editor.getTextCursorPosition();
   if (editor.schema.blockSchema[block.type].content !== 'inline') return false;
-  editor.updateBlock(block, { type: 'checklistItem', props: { checkboxId: newCheckboxId() } });
+  editor.updateBlock(block, { type: 'checklistItem', props: {} });
   return true;
 };
 
 const checklistShortcutsExtension = createExtension({
-  key: 'checklist-item-shortcuts' as const,
+  key: 'checklistShortcuts' as const,
   // BlockNote's own `checkListItem` binds the same keys and input rules; running first makes them create this block.
   runsBefore: ['check-list-item-shortcuts'],
   keyboardShortcuts: { Enter: ({ editor }) => handleChecklistItemEnter(editor), 'Mod-Shift-9': ({ editor }) => convertToChecklistItem(editor) },
   inputRules: [
     {
       find: /^\s?\[\s*]\s$/,
-      replace: () => ({ type: 'checklistItem' as const, props: { checkboxId: newCheckboxId() } }),
+      replace: () => ({ type: 'checklistItem' as const, props: {} }),
     },
     {
       find: /^\s?\[[Xx]]\s$/,
-      replace: () => ({ type: 'checklistItem' as const, props: { checkboxId: newCheckboxId(), checked: true } }),
+      replace: () => ({ type: 'checklistItem' as const, props: { checked: true } }),
     },
   ],
 });
@@ -144,14 +104,9 @@ export const checklistItemBlock = createReactBlockSpec(
   checklistItemConfig,
   {
     meta: { isolating: false },
-    render: (props) => <ChecklistItemRender {...props} />,
+    render: ChecklistItemRender,
     toExternalHTML: ({ block, contentRef }) => (
-      <ChecklistItemView
-        checked={block.props.checked ?? false}
-        checkboxId={block.props.checkboxId}
-        contentRef={contentRef}
-        input={{ readOnly: true }}
-      />
+      <ChecklistItemView checked={block.props.checked ?? false} contentRef={contentRef} input={{ readOnly: true }} />
     ),
   },
   [checklistShortcutsExtension],
@@ -164,7 +119,7 @@ export const getChecklistSlashItem = (editor: CustomBlockNoteEditor) => ({
   title: i18n.t('c:todos'),
   key: 'checklistItem',
   onItemClick: () => {
-    insertOrUpdateBlockForSlashMenu(editor, { type: 'checklistItem' as const, props: { checkboxId: newCheckboxId() } });
+    insertOrUpdateBlockForSlashMenu(editor, { type: 'checklistItem' as const });
   },
   aliases: ['checklist', 'checkbox', 'todo', 'task', 'check', 'todos'],
   icon: <SquareCheckBigIcon />,

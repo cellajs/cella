@@ -1,6 +1,5 @@
 // review:unreviewed
 
-import { memo } from 'react';
 import type { EntityType } from 'shared';
 import { getInitials } from 'shared/utils/get-initials';
 import type { IconComponent } from '~/modules/common/icons/types';
@@ -22,7 +21,7 @@ export interface EntityAvatarProps extends AvatarProps {
   icon?: IconComponent;
 }
 
-export const EntityAvatar = memo(function EntityAvatar({ entity = {}, icon: Icon, className, ...props }: EntityAvatarProps) {
+export function EntityAvatar({ entity = {}, icon: Icon, className, ...props }: EntityAvatarProps) {
   const { id, entityType, name, thumbnailUrl } = entity;
   if (Icon)
     return (
@@ -59,4 +58,4 @@ export const EntityAvatar = memo(function EntityAvatar({ entity = {}, icon: Icon
       </AvatarFallback>
     </Avatar>
   );
-});
+}

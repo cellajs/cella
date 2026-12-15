@@ -2,10 +2,10 @@
 
 import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
 import { cva } from 'class-variance-authority';
-import { type ComponentProps, useRef } from 'react';
-import { useStuck } from '~/hooks/use-stuck';
+import type { ComponentProps } from 'react';
 import { type HeaderBarProps, HeaderClose } from '~/modules/ui/dialog';
 import { ScrollArea } from '~/modules/ui/scroll-area';
+import { useStuck } from '~/modules/ui/use-stuck';
 import { cn } from '~/utils/cn';
 
 export function Sheet({ ...props }: SheetPrimitive.Root.Props) {
@@ -52,18 +52,13 @@ const sheetSideVariants = cva('fixed z-114 transition-transform transition-discr
   },
 });
 
-export function SheetContent({
-  className,
-  children,
-  side = 'right',
-  overlay = true,
-  keepMounted,
-  ...props
-}: SheetPrimitive.Popup.Props & {
+interface SheetContentProps extends SheetPrimitive.Popup.Props {
   side?: 'top' | 'right' | 'bottom' | 'left';
   overlay?: boolean;
   keepMounted?: boolean;
-}) {
+}
+
+export function SheetContent({ className, children, side = 'right', overlay = true, keepMounted, ...props }: SheetContentProps) {
   return (
     <SheetPortal keepMounted={keepMounted}>
       {overlay && <SheetOverlay />}
@@ -88,8 +83,7 @@ export function SheetContent({
 }
 
 export function SheetHeader({ className, sticky, closeButton = true, children, ...props }: HeaderBarProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  useStuck(ref, !!sticky);
+  const ref = useStuck(!!sticky);
 
   return (
     <div

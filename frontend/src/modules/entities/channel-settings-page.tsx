@@ -8,8 +8,8 @@ import {
   type ChannelEntityContext,
   channelSlotConfig,
   getTools,
+  type PlacementAction,
   type PlacementDescriptor,
-  type PlacementGrant,
   resolvePlacementList,
 } from '~/lib/placements';
 import { AsideAnchor } from '~/modules/common/aside-anchor';
@@ -33,7 +33,7 @@ export function useChannelSettingsSections<C extends ChannelEntityType>(entity: 
 
   const can = useCan();
   const canIgnoringArchive = useCan({ ignoreArchive: true });
-  const grants: PlacementGrant[] = [
+  const allowedActions: PlacementAction[] = [
     ...appConfig.entityActions.filter((action) => can(action, channelType, entity)),
     ...(canIgnoringArchive('update', channelType, entity) ? (['archive'] as const) : []),
     ...appConfig.productEntityTypes.filter((type) => can('create', type, entity)).map((type) => `create:${type}` as const),
@@ -44,7 +44,7 @@ export function useChannelSettingsSections<C extends ChannelEntityType>(entity: 
 
   const tools: ChannelSettingsSection<C>[] = getTools(slot);
 
-  return resolvePlacementList(slot, tools, { grants, pairs, slotConfig: channelSlotConfig(entity, slot) });
+  return resolvePlacementList(slot, tools, { allowedActions, pairs, slotConfig: channelSlotConfig(entity, slot) });
 }
 
 interface ChannelSettingsPageProps<C extends ChannelEntityType> {

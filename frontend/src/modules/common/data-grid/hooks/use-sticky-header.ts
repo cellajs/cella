@@ -4,7 +4,10 @@ import { type RefObject, useLayoutEffect } from 'react';
 import { stackOffset, stackOffsetCss } from '~/modules/common/sticky-box';
 import { getScrollParent } from '~/utils/scroll-parent';
 
-/** Pins the header of a window-scrolled grid only: fixed cells measure from the viewport, not a sheet or dialog. */
+/**
+ * Pins the header of a window-scrolled grid only: fixed cells measure from the viewport, not a sheet or dialog.
+ * Fixed cells, not `position: sticky`: the grid scrolls sideways in its own box, which a sticky header would stick inside.
+ */
 export function useStickyHeader(gridRef: RefObject<HTMLDivElement | null>, headerRowHeight: number, enabled: boolean) {
   useLayoutEffect(() => {
     const grid = gridRef.current;
@@ -23,7 +26,7 @@ export function useStickyHeader(gridRef: RefObject<HTMLDivElement | null>, heade
     let originalStyles: { cssText: string }[] = [];
 
     const applyFixed = () => {
-      headerCells = Array.from(grid.querySelectorAll<HTMLElement>('.rdg-header-row > .rdg-cell'));
+      headerCells = Array.from(grid.querySelectorAll<HTMLElement>('.dg-header-row > .dg-cell'));
       originalStyles = headerCells.map((cell) => ({ cssText: cell.style.cssText }));
 
       // Measure each cell's bounding rect before changing position

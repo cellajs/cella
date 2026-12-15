@@ -3,7 +3,7 @@
 import { getRouteApi, useLocation } from '@tanstack/react-router';
 import { Suspense } from 'react';
 import { isProduct } from 'shared';
-import { getVisitorView } from '~/lib/entity-modules';
+import { getProductModule } from '~/lib/entity-modules';
 import { PageSpinner } from '~/modules/common/spinner';
 import { shareCodeFrom } from '~/modules/share/share-code';
 import { ShareOpensNothing } from '~/modules/share/share-opens-nothing';
@@ -17,7 +17,7 @@ const route = getRouteApi('/share/$tenantId/$entityType');
 export function SharePage() {
   const { tenantId, entityType } = route.useParams();
   const shareCode = useLocation({ select: (location) => shareCodeFrom(location.hash) });
-  const View = isProduct(entityType) ? getVisitorView(entityType) : undefined;
+  const View = isProduct(entityType) ? getProductModule(entityType)?.visitorView : undefined;
 
   return (
     <main className="container flex h-dvh flex-col py-6">

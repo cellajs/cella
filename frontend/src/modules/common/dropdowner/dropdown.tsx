@@ -1,43 +1,20 @@
 // review:unreviewed
 
+import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { useLatestRef } from '~/hooks/use-latest-ref';
+import { useTranslation } from 'react-i18next';
+import { dropdowner, type InternalDropdown, removeIfCurrent } from '~/modules/common/dropdowner/dropdowner-store';
 import { DropdownerContent } from '~/modules/common/dropdowner/surface';
-import { type MorphTiming, useSwapMorph } from '~/modules/common/dropdowner/swap-morph';
-import { dropdowner, type InternalDropdown, removeIfCurrent } from '~/modules/common/dropdowner/use-dropdowner';
-import { FocusTrap } from '~/modules/common/focus-trap';
+import { useSwapFocus } from '~/modules/common/dropdowner/swap-focus';
+import { touchInitialFocus } from '~/modules/common/overlay/trigger-focus';
 import { DropdownMenu, DropdownMenuContent } from '~/modules/ui/dropdown-menu';
 import { Popover, PopoverContent } from '~/modules/ui/popover';
-import { isTouchInteraction } from '~/utils/input-modality';
-
-const popupMorph: MorphTiming = { duration: 200, ease: 'out' };
 
 // Outlasts positioning and the popup's enter animation; the scroll pin releases after this delay
 const pinReleaseMs = 400;
 
-export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown }) {
-  const trigger = dropdown.triggerRef.current;
-  const triggerFocusRef = useLatestRef(trigger ?? null);
-  const popupRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
-
-  useSwapMorph({
-    dropdownKey: dropdown.key,
-    content: dropdown.content,
-    containerRef: popupRef,
-    contentRef,
-    anchor: () => ({ x: dropdown.align, y: popupRef.current?.getAttribute('data-side') === 'top' ? 'bottom' : 'top' }),
-    timing: popupMorph,
-    positioned: true,
-  });
-
-  // A confirmation opened straight from a button starts on its safe option, after Base UI has focused the menu
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => contentRef.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true }));
-    return () => cancelAnimationFrame(frame);
-  }, [dropdown.key]);
-
-  // Portaled content can jump the document scroll to the top across async frames while the popup sits at (0,0)
+/** Portaled content can jump the document scroll to the top across async frames while the popup sits at (0,0). */
+function usePinScroll() {
   useLayoutEffect(() => {
     const scroller = document.scrollingElement ?? document.documentElement;
     const pinned = { top: scroller.scrollTop, left: scroller.scrollLeft };
@@ -67,10 +44,10 @@ export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown })
       release();
     };
   }, []);
+}
 
+function useCloseOnTriggerRemoval(trigger: HTMLElement) {
   useEffect(() => {
-    if (!trigger) return;
-
     const observer = new MutationObserver(() => {
       if (!document.body.contains(trigger)) dropdowner.getState().remove();
     });
@@ -78,8 +55,25 @@ export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown })
     observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, [trigger]);
+}
 
-  if (!trigger) return null;
+export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown }) {
+  const { t } = useTranslation();
+  const { trigger } = dropdown;
+  const popupRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  useSwapFocus({ dropdownKey: dropdown.key, content: dropdown.content, contentRef });
+
+  // A confirmation opened straight from a button starts on its safe option, after Base UI has focused the menu: a menu takes no `initialFocus`
+  useEffect(() => {
+    if (dropdown.kind !== 'menu') return;
+    const frame = requestAnimationFrame(() => contentRef.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [dropdown.key, dropdown.kind]);
+
+  usePinScroll();
+  useCloseOnTriggerRemoval(trigger);
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) removeIfCurrent(dropdown.key);
@@ -89,12 +83,11 @@ export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown })
     return (
       <DropdownMenu key={dropdown.key} open onOpenChange={handleOpenChange} modal={false}>
         <DropdownMenuContent
-          ref={popupRef}
           anchor={trigger}
           align={dropdown.align}
           positionerClassName="z-301"
           className={dropdown.popupClassName}
-          finalFocus={triggerFocusRef}
+          finalFocus={dropdown.triggerRef}
         >
           <DropdownerContent dropdown={dropdown} surface="menu">
             <div ref={contentRef}>{dropdown.content}</div>
@@ -105,24 +98,22 @@ export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown })
   }
 
   return (
-    <Popover key={dropdown.key} open onOpenChange={handleOpenChange}>
+    <Popover key={dropdown.key} open onOpenChange={handleOpenChange} modal="trap-focus">
       <PopoverContent
+        ref={popupRef}
         anchor={trigger}
         align={dropdown.align}
         positionerClassName="z-301"
         className="p-0"
-        // After touch, `FocusTrap` sets focus: Base UI misses a touch open from code and would focus a text field
-        initialFocus={() => !isTouchInteraction()}
-        finalFocus={triggerFocusRef}
+        initialFocus={() => touchInitialFocus(popupRef)}
+        finalFocus={dropdown.triggerRef}
         aria-label={dropdown.triggerLabel}
       >
-        <FocusTrap strict>
-          <div className="contents">
-            <DropdownerContent dropdown={dropdown} surface="panel">
-              {dropdown.content}
-            </DropdownerContent>
-          </div>
-        </FocusTrap>
+        <DropdownerContent dropdown={dropdown} surface="popup">
+          {dropdown.content}
+        </DropdownerContent>
+        {/* Base UI asks for a close under a focus trap: a touch screen reader leaves the popup through it */}
+        <PopoverPrimitive.Close className="sr-only">{t('c:close')}</PopoverPrimitive.Close>
       </PopoverContent>
     </Popover>
   );

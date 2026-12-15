@@ -1,148 +1,16 @@
 // review:unreviewed
 
-import type { KeyboardEventHandler, PointerEventHandler, ReactNode } from 'react';
-import { createContext, useContext, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { KeyboardEventHandler, PointerEventHandler, ReactNode, Ref } from 'react';
+import { createContext, use, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLatestRef } from '~/hooks/use-latest-ref';
-import {
-  type DragState,
-  distributeWidths,
-  fitPanels,
-  fitsAtMinWidth,
-  type HintData,
-  idealWidthFactor,
-  type LayoutResult,
-  type PanelConfig,
-  resolveLayout,
-} from '~/modules/common/resizable-panels/panel-layout';
+import { useLatestCallback } from '~/hooks/use-latest-ref';
+import { createPanelGroup, type PanelGroup, type PanelGroupProps } from '~/modules/common/resizable-panels/panel-group';
+import { ResizeHint } from '~/modules/common/resizable-panels/resize-hint';
 import { cn } from '~/utils/cn';
-import { tw } from '~/utils/tw';
 
 // Rules & visual examples → resizable-panels.md
 
-interface PanelEntry extends PanelConfig {
-  element: HTMLElement;
-}
-
-interface PanelGroupContextValue {
-  groupId: string;
-  registerPanel: (entry: PanelEntry) => void;
-  unregisterPanel: (id: string) => void;
-  registerSeparator: (index: number, element: HTMLDivElement) => void;
-  unregisterSeparator: (index: number) => void;
-  startDrag: (separatorIndex: number, startX: number, pointerId: number) => void;
-  applyKeyboardStep: (separatorIndex: number, delta: number, toLimit?: boolean) => void;
-  toggleCollapseAtSeparator: (separatorIndex: number) => void;
-}
-
-const PanelGroupContext = createContext<PanelGroupContextValue | null>(null);
-
-let cursorStyleSheet: CSSStyleSheet | null = null;
-
-function setCursorOverride(cursor: string) {
-  if (!cursorStyleSheet) {
-    cursorStyleSheet = new CSSStyleSheet();
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, cursorStyleSheet];
-  }
-  cursorStyleSheet.replaceSync(`* { cursor: ${cursor} !important; }`);
-}
-
-function clearCursorOverride() {
-  if (cursorStyleSheet) {
-    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== cursorStyleSheet);
-    cursorStyleSheet = null;
-  }
-}
-
-/** Content the other collapse state lacks: fades out with a resize hint, and fades in when its panel opens. */
-export const hintFadeOut = tw('in-data-opening:mount-fade opacity-(--content-opacity,1) in-data-gliding:transition-opacity');
-
-/** Content only the collapsed state shows, previewed in the expanded panel: fades in with a collapse hint. */
-export const hintFadeIn = tw('opacity-[calc(1_-_var(--content-opacity,1))] in-data-gliding:transition-opacity');
-
-const curtainPleats = 'repeating-linear-gradient(90deg, transparent 0 9px, color-mix(in oklch, var(--foreground) 4%, transparent) 9px 14px)';
-
-// A curtain drawn from the dragged separator, its leading edge lit at the pointer's height
-function ResizeHint() {
-  return (
-    <div
-      data-resize-hint=""
-      className="pointer-events-none absolute inset-y-0 right-0 z-999 flex opacity-(--hint-strength,0) data-[side=left]:right-auto data-[side=left]:left-0 data-[side=left]:flex-row-reverse"
-    >
-      {/* Widens to the separator's width: at the snap the dragged separator stops on this edge (G4) */}
-      <div
-        className="bg-primary relative shrink-0 rounded"
-        style={{ width: 'calc(2px + (var(--separator-width, 2px) - 2px) * var(--hint-strength, 0))' }}
-      >
-        <div
-          className="absolute top-(--hint-y) left-1/2 h-40 w-12 -translate-x-1/2 -translate-y-1/2"
-          style={{ background: 'radial-gradient(closest-side, color-mix(in oklch, var(--primary) 35%, transparent), transparent)' }}
-        />
-      </div>
-      <div className="bg-card/92 grow" style={{ backgroundImage: curtainPleats }} />
-    </div>
-  );
-}
-
-// Eased so the curtain answers the first pixels of the zone and settles as it nears its reach
-const curtainProgress = (hint: HintData) => (hint.reach ? 1 - (1 - hint.progress) ** 2 : 0);
-
-function showResizeHint(element: HTMLElement, hint: HintData, clientY: number) {
-  element.setAttribute('data-resizing', `${hint.mode}-${hint.side}`);
-  if (hint.mode !== 'cover') element.style.setProperty('--content-opacity', `${1 - hint.progress}`);
-
-  const curtain = element.querySelector<HTMLElement>(':scope > [data-resize-hint]');
-  if (!curtain) return;
-  const strength = curtainProgress(hint);
-  curtain.dataset.side = hint.side;
-  curtain.style.width = `${strength * hint.reach}px`;
-  curtain.style.setProperty('--hint-strength', `${strength}`);
-  curtain.style.setProperty('--hint-y', `${clientY - element.getBoundingClientRect().top}px`);
-}
-
-function clearResizeHint(element: HTMLElement) {
-  if (!element.hasAttribute('data-resizing')) return;
-  element.removeAttribute('data-resizing');
-  element.style.removeProperty('--content-opacity');
-  const curtain = element.querySelector<HTMLElement>(':scope > [data-resize-hint]');
-  if (!curtain) return;
-  curtain.style.removeProperty('width');
-  curtain.style.removeProperty('--hint-strength');
-  curtain.style.removeProperty('--hint-y');
-}
-
-/** How long a toggle glides the widths (T6): matches the `duration-200` on `ResizablePanel`. */
-export const panelGlideDuration = 200;
-
-// The glide, plus time for the render that swaps a panel's content after `onCollapseChange`
-const swapWindowMs = panelGlideDuration + 100;
-
-const openingTimers = new WeakMap<HTMLElement, number>();
-
-// `data-opening` outlasts the render that swaps in the expanded content: `hintFadeOut` content mounts with it set
-function markOpening(element: HTMLElement) {
-  clearTimeout(openingTimers.get(element));
-  element.setAttribute('data-opening', '');
-  openingTimers.set(
-    element,
-    window.setTimeout(() => element.removeAttribute('data-opening'), swapWindowMs),
-  );
-}
-
-// The open content stays faded at its open width until the collapsed content swaps in
-function releaseAfterSwap(element: HTMLElement) {
-  const release = () => {
-    observer.disconnect();
-    clearTimeout(timer);
-    element.style.removeProperty('--content-opacity');
-    element.style.removeProperty('--open-width');
-  };
-  const observer = new MutationObserver(release);
-  observer.observe(element, { childList: true, subtree: true });
-  const timer = window.setTimeout(release, swapWindowMs);
-}
-
-const resizeSaveDelay = 150;
+const PanelGroupContext = createContext<PanelGroup | null>(null);
 
 export interface PanelGroupApi {
   /** No-op when the panel is already expanded */
@@ -150,647 +18,31 @@ export interface PanelGroupApi {
   togglePanel: (panelId: string) => void;
 }
 
-interface ResizablePanelGroupProps {
-  /** A new id re-registers every panel against `defaultLayout` */
-  id: string;
-  /** Widths as { panelId: pixels }, read whenever a panel registers */
-  defaultLayout?: Record<string, number>;
-  /** Fires with the final { panelId: pixels } layout after a drag, a key step, a toggle or a refit */
-  onLayoutChanged?: (layout: Record<string, number>) => void;
-  /** Fires with a collapsible panel's state when the panel registers and on each change */
-  onCollapseChange?: (panelId: string, collapsed: boolean) => void;
-  onReady?: (api: PanelGroupApi) => void;
-  /** Fixed per `id`: panels close to fit the parent, and `onLayoutChanged` reports the user's choice (F rules). */
-  mustFit?: boolean;
+interface ResizablePanelGroupProps extends PanelGroupProps {
+  ref?: Ref<PanelGroupApi>;
   className?: string;
   children: ReactNode;
 }
 
-export function ResizablePanelGroup({
-  id,
-  defaultLayout,
-  onLayoutChanged,
-  onCollapseChange,
-  onReady,
-  mustFit = false,
-  className,
-  children,
-}: ResizablePanelGroupProps) {
-  const panelsRef = useRef<PanelEntry[]>([]);
-  const widthsRef = useRef<Record<string, number>>({});
-  const dragRef = useRef<(DragState & { pointerId: number }) | null>(null);
-  const expandedWidthsRef = useRef<Record<string, number>>({});
-  const panelChangePendingRef = useRef(false);
-  const unregisteredPanelsRef = useRef<Set<string>>(new Set());
-  const mustFitRef = useLatestRef(mustFit);
-  // F8: what the user chose. Rendered widths come from this, and only a user action writes it.
-  const chosenRef = useRef<Record<string, number>>({});
-  const chosenOpenRef = useRef<Record<string, number>>({});
-  const autoCollapsedRef = useRef<string[]>([]);
-  const recencyRef = useRef<string[]>([]);
-  const fittedParentWidthRef = useRef(0);
-  const resizeSaveRef = useRef(0);
-  // T6: panels whose collapse is reported when the glide ends
-  const glideRef = useRef<{ closing: Set<string>; timer: number } | null>(null);
-  const separatorsRef = useRef<Map<number, HTMLDivElement>>(new Map());
-  const containerRef = useRef<HTMLDivElement>(null);
-  const onLayoutChangedRef = useLatestRef(onLayoutChanged);
-  const onCollapseChangeRef = useLatestRef(onCollapseChange);
-  const defaultLayoutRef = useLatestRef(defaultLayout);
-
-  const widthOf = (panel: PanelConfig) => widthsRef.current[panel.id] ?? panel.minWidth;
-  const isCollapsed = (panel: PanelConfig, width = widthOf(panel)) => panel.collapsible && width <= panel.collapsedWidth;
-
-  const applyWidths = () => {
-    for (const panel of panelsRef.current) panel.element.style.width = `${widthOf(panel)}px`;
-    updateSeparatorAria();
-  };
-
-  // A closing panel reports at the glide's end, keeping its open content mounted and faded while the edge covers it
-  const reportCollapse = (panel: PanelEntry, collapsed: boolean) => {
-    const closing = glideRef.current?.closing;
-    if (closing && collapsed) {
-      closing.add(panel.id);
-      panel.element.style.setProperty('--content-opacity', '0');
-      return;
-    }
-    // Reopened before its report: the parent still shows it open
-    if (closing?.delete(panel.id)) {
-      panel.element.style.removeProperty('--content-opacity');
-      return;
-    }
-    onCollapseChangeRef.current?.(panel.id, collapsed);
-    if (!collapsed) markOpening(panel.element);
-  };
-
-  // T6: a toggle moves every width in one eased step, from what is on screen to the widths `change` sets
-  const glide = (change: () => void) => {
-    const container = containerRef.current;
-    if (!container || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return change();
-    const before = new Map(
-      panelsRef.current.map((panel) => [panel.id, { width: panel.element.getBoundingClientRect().width, collapsed: isCollapsed(panel) }]),
-    );
-    clearTimeout(glideRef.current?.timer);
-    if (!glideRef.current) glideRef.current = { closing: new Set(), timer: 0 };
-    const run = glideRef.current;
-    container.setAttribute('data-gliding', '');
-    change();
-    // A panel that opens or closes keeps its content at its open width, so its cards do not reflow while the edge moves
-    for (const panel of panelsRef.current) {
-      const start = before.get(panel.id);
-      if (start && start.collapsed !== isCollapsed(panel)) {
-        panel.element.style.setProperty('--open-width', `${Math.max(start.width, widthOf(panel))}px`);
-      }
-    }
-    // Past the transition's last frame: removing the attribute before it would cut the transition short
-    run.timer = window.setTimeout(endGlide, panelGlideDuration + 50);
-  };
-
-  const endGlide = () => {
-    const run = glideRef.current;
-    if (!run) return;
-    clearTimeout(run.timer);
-    glideRef.current = null;
-    containerRef.current?.removeAttribute('data-gliding');
-    for (const panel of panelsRef.current) {
-      if (!run.closing.has(panel.id)) {
-        panel.element.style.removeProperty('--open-width');
-        continue;
-      }
-      onCollapseChangeRef.current?.(panel.id, true);
-      releaseAfterSwap(panel.element);
-    }
-  };
-
-  const setWidth = (panel: PanelEntry, width: number) => {
-    const wasCollapsed = isCollapsed(panel);
-    widthsRef.current[panel.id] = width;
-
-    const collapsed = isCollapsed(panel, width);
-    if (wasCollapsed !== collapsed) reportCollapse(panel, collapsed);
-
-    if (width > panel.collapsedWidth) expandedWidthsRef.current[panel.id] = width;
-  };
-
-  const saveLayout = () => {
-    clearTimeout(resizeSaveRef.current);
-    onLayoutChangedRef.current?.(getWidths());
-  };
-
-  // P1: a resize refits on every frame, and each save re-renders the parent
-  const saveAfterResize = () => {
-    clearTimeout(resizeSaveRef.current);
-    resizeSaveRef.current = window.setTimeout(saveLayout, resizeSaveDelay);
-  };
-
-  const commitLayout = () => {
-    applyWidths();
-    updateContainerWidth();
-    redistributePanels();
-    saveLayout();
-  };
-
-  // Every width is in place before anyone hears of a change: a listener can call back into the group
-  const setWidths = (widths: Record<string, number>) => {
-    const flipped = panelsRef.current.filter((panel) => isCollapsed(panel) !== isCollapsed(panel, widths[panel.id] ?? widthOf(panel)));
-    for (const panel of panelsRef.current) {
-      if (widths[panel.id] !== undefined) widthsRef.current[panel.id] = widths[panel.id];
-    }
-    for (const panel of flipped) reportCollapse(panel, isCollapsed(panel));
-  };
-
-  const touch = (panelIds: string[]) => {
-    recencyRef.current = [...recencyRef.current.filter((id) => !panelIds.includes(id)), ...panelIds];
-  };
-
-  // The one place rendered widths come from in must-fit
-  const fitRow = (keep: string[] = []) => {
-    const parent = containerRef.current?.parentElement;
-    if (!parent) return;
-    const parentWidth = parent.getBoundingClientRect().width;
-    const available = parentWidth - getSeparatorSpace();
-    if (available <= 0) return;
-    fittedParentWidthRef.current = parentWidth;
-
-    sortPanels();
-    const focused = panelsRef.current.find((panel) => panel.element.contains(document.activeElement));
-    const result = fitPanels({
-      panels: panelsRef.current,
-      chosen: chosenRef.current,
-      autoCollapsed: autoCollapsedRef.current,
-      available,
-      recency: recencyRef.current,
-      keep: focused ? [...keep, focused.id] : keep,
-    });
-    autoCollapsedRef.current = result.autoCollapsed;
-    setWidths(result.widths);
-    applyWidths();
-  };
-
-  const saveChosen = () => {
-    const layout: Record<string, number> = {};
-    for (const panel of panelsRef.current) {
-      const width = chosenRef.current[panel.id];
-      if (Number.isFinite(width)) layout[panel.id] = width;
-    }
-    onLayoutChangedRef.current?.(layout);
-  };
-
-  // A drag or key makes the rendered widths the user's choice, except for a panel the fit closed
-  const chooseRendered = () => {
-    for (const panel of panelsRef.current) {
-      if (!isCollapsed(panel)) {
-        chosenRef.current[panel.id] = widthOf(panel);
-        autoCollapsedRef.current = autoCollapsedRef.current.filter((id) => id !== panel.id);
-      } else if (!autoCollapsedRef.current.includes(panel.id)) {
-        closeChosen(panel);
-      }
-    }
-  };
-
-  const closeChosen = (panel: PanelConfig) => {
-    const width = chosenRef.current[panel.id];
-    if (width > panel.collapsedWidth) chosenOpenRef.current[panel.id] = width;
-    chosenRef.current[panel.id] = panel.collapsedWidth;
-  };
-
-  const toggleFitted = (panel: PanelConfig) => {
-    if (isCollapsed(panel)) {
-      autoCollapsedRef.current = autoCollapsedRef.current.filter((id) => id !== panel.id);
-      if (chosenRef.current[panel.id] <= panel.collapsedWidth) chosenRef.current[panel.id] = chosenOpenRef.current[panel.id] ?? panel.minWidth;
-      touch([panel.id]);
-      fitRow([panel.id]);
-    } else {
-      // F5
-      if (panelsRef.current.filter((other) => !isCollapsed(other)).length <= 1) return;
-      closeChosen(panel);
-      fitRow();
-    }
-    saveChosen();
-  };
-
-  const commitFitted = (touched: string[]) => {
-    chooseRendered();
-    touch(touched);
-    fitRow(touched);
-    saveChosen();
-  };
-
-  const applyLayoutResult = (result: LayoutResult, clientY: number) => {
-    for (const panel of panelsRef.current) {
-      const newWidth = result.widths[panel.id];
-      if (newWidth !== undefined) setWidth(panel, newWidth);
-    }
-
-    const hintedPanelIds = new Set(result.hints.map((hint) => hint.panelId));
-    for (const panel of panelsRef.current) {
-      if (!hintedPanelIds.has(panel.id)) clearResizeHint(panel.element);
-    }
-    let handoff = 0;
-    for (const hint of result.hints) {
-      const panel = panelsRef.current.find((entry) => entry.id === hint.panelId);
-      if (panel) showResizeHint(panel.element, hint, clientY);
-      handoff = Math.max(handoff, curtainProgress(hint));
-    }
-    const drag = dragRef.current;
-    if (drag) separatorsRef.current.get(drag.separatorIndex)?.style.setProperty('--hint-strength', `${handoff}`);
-
-    applyWidths();
-  };
-
-  const getWidths = (): Record<string, number> => Object.fromEntries(panelsRef.current.map((panel) => [panel.id, widthOf(panel)]));
-
-  // Measures the parent (G6): `updateContainerWidth()` can set a min-width on the container
-  const isAutoFill = (container: HTMLElement) => {
-    if (mustFitRef.current) return true;
-    const parentWidth = (container.parentElement ?? container).getBoundingClientRect().width;
-    return fitsAtMinWidth(panelsRef.current, widthsRef.current, parentWidth - getSeparatorSpace());
-  };
-
-  const computeAutoFill = () => {
-    const container = containerRef.current;
-    return !container || isAutoFill(container);
-  };
-
-  // `toLimit` is Home/End: the victim goes to its limit in a glide (T6), collapsed if collapsible
-  const applyKeyboardStep = (separatorIndex: number, delta: number, toLimit = false) => {
-    sortPanels();
-    if (toLimit) return glide(() => stepKeyboard(separatorIndex, delta, true));
-    stepKeyboard(separatorIndex, delta, false);
-  };
-
-  const stepKeyboard = (separatorIndex: number, delta: number, toLimit: boolean) => {
-    const panels = panelsRef.current;
-    const draggingLeft = delta < 0;
-    const victim = panels[draggingLeft ? separatorIndex : separatorIndex + 1];
-    const grower = panels[draggingLeft ? separatorIndex + 1 : separatorIndex];
-    if (!victim || !grower) return;
-
-    const victimBefore = widthOf(victim);
-    const growerBefore = widthOf(grower);
-
-    if (!isCollapsed(victim)) {
-      const victimWidth = widthOf(victim);
-      const growerWidth = widthOf(grower);
-      const limit = toLimit && victim.collapsible ? victim.collapsedWidth : victim.minWidth;
-      const newVictimWidth = toLimit ? limit : Math.max(limit, victimWidth - Math.abs(delta));
-      const victimShrunk = Math.max(0, victimWidth - newVictimWidth);
-      if (victimShrunk > 0) setWidth(victim, newVictimWidth);
-
-      if (isCollapsed(grower, growerWidth)) setWidth(grower, grower.minWidth);
-      else if (victimShrunk > 0) setWidth(grower, Math.max(grower.minWidth, growerWidth + victimShrunk));
-    }
-
-    if (mustFitRef.current) {
-      if (widthOf(victim) !== victimBefore || widthOf(grower) !== growerBefore) commitFitted([grower.id]);
-      return;
-    }
-    commitLayout();
-  };
-
-  const togglePanel = (panelId: string) => {
-    const panel = panelsRef.current.find((entry) => entry.id === panelId);
-    if (!panel?.collapsible) return;
-
-    glide(() => {
-      if (mustFitRef.current) return toggleFitted(panel);
-      setWidth(panel, isCollapsed(panel) ? (expandedWidthsRef.current[panelId] ?? panel.minWidth) : panel.collapsedWidth);
-      commitLayout();
-    });
-  };
-
-  const expandPanel = (panelId: string) => {
-    const panel = panelsRef.current.find((entry) => entry.id === panelId);
-    if (panel && isCollapsed(panel)) togglePanel(panelId);
-  };
-
-  const toggleCollapseAtSeparator = (separatorIndex: number) => {
-    sortPanels();
-    const leftPanel = panelsRef.current[separatorIndex];
-    if (leftPanel) togglePanel(leftPanel.id);
-  };
-
-  const startDrag = (separatorIndex: number, startX: number, pointerId: number) => {
-    // The pointer sets the widths from here: a glide still running lands on its target
-    endGlide();
-    sortPanels();
-    const collapsedAtStart = new Set<string>();
-    const initialWidths: Record<string, number> = {};
-
-    for (const panel of panelsRef.current) {
-      initialWidths[panel.id] = widthOf(panel);
-      if (isCollapsed(panel)) collapsedAtStart.add(panel.id);
-    }
-
-    dragRef.current = {
-      separatorIndex,
-      startX,
-      pointerId,
-      autoFill: computeAutoFill(),
-      mustFit: mustFitRef.current,
-      initialWidths,
-      collapsedAtStart,
-    };
-
-    // clientWidth leaves out the border, which the board draws in the background color
-    const separatorWidth = separatorsRef.current.get(separatorIndex)?.clientWidth;
-    if (separatorWidth) containerRef.current?.style.setProperty('--separator-width', `${separatorWidth}px`);
-
-    setCursorOverride('col-resize');
-  };
-
-  const cleanupDrag = () => {
-    dragRef.current = null;
-    clearCursorOverride();
-    containerRef.current?.style.removeProperty('--separator-width');
-    for (const panel of panelsRef.current) clearResizeHint(panel.element);
-    for (const separator of separatorsRef.current.values()) {
-      separator.style.removeProperty('--hint-strength');
-      separator.removeAttribute('data-separator');
-    }
-  };
-
-  const endDrag = () => {
-    const drag = dragRef.current;
-    if (!drag) return;
-    cleanupDrag();
-    if (!mustFitRef.current) return commitLayout();
-
-    const grown = panelsRef.current.filter((panel) => widthOf(panel) > drag.initialWidths[panel.id]).map((panel) => panel.id);
-    const moved = panelsRef.current.some((panel) => widthOf(panel) !== drag.initialWidths[panel.id]);
-    if (moved) commitFitted(grown);
-  };
-
-  const abortDrag = () => {
-    if (!dragRef.current) return;
-    const { initialWidths } = dragRef.current;
-    for (const panel of panelsRef.current) {
-      if (initialWidths[panel.id] !== undefined) setWidth(panel, initialWidths[panel.id]);
-    }
-    cleanupDrag();
-    applyWidths();
-    updateContainerWidth();
-  };
-
-  // Reordering moves panel elements without re-registering them, so every separator-index lookup re-sorts first.
-  const sortPanels = () => {
-    panelsRef.current.sort((a, b) => {
-      const position = a.element.compareDocumentPosition(b.element);
-      return position & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : position & Node.DOCUMENT_POSITION_PRECEDING ? 1 : 0;
-    });
-  };
-
-  const initializePanel = (entry: PanelEntry) => {
-    const width = defaultLayoutRef.current?.[entry.id] ?? expandedWidthsRef.current[entry.id] ?? entry.minWidth;
-    widthsRef.current[entry.id] = width;
-    if (mustFitRef.current) {
-      chosenRef.current[entry.id] = width;
-      autoCollapsedRef.current = autoCollapsedRef.current.filter((id) => id !== entry.id);
-    }
-
-    if (entry.collapsible) onCollapseChangeRef.current?.(entry.id, isCollapsed(entry, width));
-    if (width > entry.collapsedWidth) expandedWidthsRef.current[entry.id] = width;
-  };
-
-  // Waits a microtask, which still precedes the first paint: panels register before the `useLatestRef` refs update
-  const schedulePanelChange = () => {
-    if (panelChangePendingRef.current) return;
-    panelChangePendingRef.current = true;
-    queueMicrotask(() => {
-      panelChangePendingRef.current = false;
-      if (dragRef.current) abortDrag();
-
-      const added = [...unregisteredPanelsRef.current];
-      unregisteredPanelsRef.current.clear();
-      const isAddition = added.length < panelsRef.current.length;
-      sortPanels();
-      for (const panel of panelsRef.current) {
-        if (added.includes(panel.id)) initializePanel(panel);
-      }
-      applyWidths();
-
-      if (!mustFitRef.current) return refit();
-      // F3: a panel added next to others is the one just opened
-      if (isAddition) touch(added);
-      fitRow(isAddition ? added : []);
-    });
-  };
-
-  const registerPanel = (entry: PanelEntry) => {
-    const existingIndex = panelsRef.current.findIndex((panel) => panel.id === entry.id);
-    if (existingIndex >= 0) panelsRef.current[existingIndex] = entry;
-    else panelsRef.current.push(entry);
-
-    unregisteredPanelsRef.current.add(entry.id);
-    schedulePanelChange();
-  };
-
-  const unregisterPanel = (panelId: string) => {
-    panelsRef.current = panelsRef.current.filter((panel) => panel.id !== panelId);
-    delete widthsRef.current[panelId];
-    unregisteredPanelsRef.current.delete(panelId);
-    schedulePanelChange();
-  };
-
-  const registerSeparator = (index: number, element: HTMLDivElement) => {
-    separatorsRef.current.set(index, element);
-    updateSeparatorAria();
-    schedulePanelChange();
-  };
-
-  // Separators render before panels register and resizes bypass React, so their value and neighbours are written here.
-  const updateSeparatorAria = () => {
-    sortPanels();
-    for (const [index, element] of separatorsRef.current) {
-      const left = panelsRef.current[index];
-      if (!left) continue;
-      const right = panelsRef.current[index + 1];
-      const leftWidth = widthOf(left);
-      const maxWidth = right ? leftWidth + widthOf(right) - (right.collapsible ? right.collapsedWidth : right.minWidth) : leftWidth;
-      element.setAttribute('aria-controls', right ? `${left.element.id} ${right.element.id}` : left.element.id);
-      element.setAttribute('aria-valuemin', `${left.collapsible ? left.collapsedWidth : left.minWidth}`);
-      element.setAttribute('aria-valuemax', `${Math.round(maxWidth)}`);
-      element.setAttribute('aria-valuenow', `${Math.round(leftWidth)}`);
-    }
-  };
-
-  const unregisterSeparator = (index: number) => {
-    separatorsRef.current.delete(index);
-  };
-
-  const getSeparatorSpace = () => {
-    let separatorSpace = 0;
-    for (const separator of separatorsRef.current.values()) {
-      // A removed panel's separator stays registered until its cleanup, and a detached element's margins parse to NaN
-      if (!separator.isConnected) continue;
-      const style = getComputedStyle(separator);
-      separatorSpace += separator.getBoundingClientRect().width + Number.parseFloat(style.marginLeft) + Number.parseFloat(style.marginRight);
-    }
-    return separatorSpace;
-  };
-
-  const getPanelSum = () => panelsRef.current.reduce((sum, panel) => sum + widthOf(panel), 0);
-
-  // A row that has to scroll anyway gives its panels room (G6)
-  const getIdealPanelSum = () =>
-    panelsRef.current.reduce((sum, panel) => sum + (isCollapsed(panel) ? panel.collapsedWidth : panel.minWidth * idealWidthFactor), 0);
-
-  const updateContainerWidth = () => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    if (isAutoFill(container)) {
-      container.style.minWidth = '';
-      return;
-    }
-
-    const separatorSpace = getSeparatorSpace();
-    // max(ideal, actual) keeps panels that grew past their ideal width from being shrunk.
-    const targetWidth = Math.max(getIdealPanelSum(), getPanelSum()) + separatorSpace;
-    container.style.minWidth = `${Math.ceil(targetWidth)}px`;
-  };
-
-  // Resizing the parent can cross the autoFill/overflow threshold
-  const refit = (save = saveLayout) => {
-    updateContainerWidth();
-    if (redistributePanels()) save();
-  };
-
-  // Scale non-collapsed panels so their total matches the available container space.
-  const redistributePanels = () => {
-    const container = containerRef.current;
-    if (!container) return false;
-
-    const separatorSpace = getSeparatorSpace();
-    const available = container.getBoundingClientRect().width - separatorSpace;
-    if (available <= 0) return false;
-
-    // Viewport clamp: no single panel should exceed the scroll parent's visible width
-    const scrollParent = container.parentElement;
-    const viewportWidth = scrollParent ? scrollParent.getBoundingClientRect().width - separatorSpace : available;
-
-    let changed = false;
-    for (const panel of panelsRef.current) {
-      if (widthOf(panel) > viewportWidth && viewportWidth >= panel.minWidth) {
-        widthsRef.current[panel.id] = viewportWidth;
-        if (viewportWidth > panel.collapsedWidth) expandedWidthsRef.current[panel.id] = viewportWidth;
-        changed = true;
-      }
-    }
-
-    const panelSum = getPanelSum();
-    if (panelSum <= 0) return false;
-
-    // R2: a pixel over would scroll the board sideways; a gap under a pixel is overflow mode's ceiled min-width
-    const gap = available - panelSum;
-    if (gap > -0.01 && gap < 1) {
-      // The pre-pass clamp may have changed widths even when the row fits
-      if (changed) {
-        applyWidths();
-        updateContainerWidth();
-      }
-      return changed;
-    }
-
-    const expandedPanels = panelsRef.current.filter((panel) => !isCollapsed(panel));
-    const allocated = panelsRef.current.reduce((sum, panel) => sum + (isCollapsed(panel) ? widthOf(panel) : 0), 0);
-    const weights = Object.fromEntries(expandedPanels.map((panel) => [panel.id, widthOf(panel)]));
-    const shares = distributeWidths(expandedPanels, weights, available - allocated);
-
-    for (const panel of expandedPanels) {
-      const width = widthOf(panel);
-      const newWidth = Math.min(shares[panel.id], viewportWidth);
-      if (newWidth !== width) {
-        widthsRef.current[panel.id] = newWidth;
-        if (newWidth > panel.collapsedWidth) expandedWidthsRef.current[panel.id] = newWidth;
-        changed = true;
-      }
-    }
-
-    if (changed) {
-      applyWidths();
-      updateContainerWidth();
-    }
-    return changed;
-  };
-
-  // Observe the container for auto-fill and its parent for fixed-min-width overflow resizing.
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const handleResize = () => {
-      if (dragRef.current) return;
-      if (!mustFitRef.current) return refit(saveAfterResize);
-
-      // F9: list heights change this page's size all the time, and only a width can change the fit
-      const parentWidth = container.parentElement?.getBoundingClientRect().width;
-      if (parentWidth !== fittedParentWidthRef.current) fitRow();
-    };
-
-    const observer = new ResizeObserver(handleResize);
-    observer.observe(container);
-    if (container.parentElement) observer.observe(container.parentElement);
-    return () => {
-      observer.disconnect();
-      // Dropped: a remount refits the stored widths to the new width anyway
-      clearTimeout(resizeSaveRef.current);
-      clearTimeout(glideRef.current?.timer);
-    };
-  }, []);
-
-  const notifyReady = useEffectEvent(() => onReady?.({ expandPanel, togglePanel }));
-  useEffect(() => {
-    notifyReady();
-  }, []);
+/** A `key` change remounts the group, which re-registers every panel against `defaultLayout` (L5). */
+export function ResizablePanelGroup({ ref, className, children, ...props }: ResizablePanelGroupProps) {
+  const getProps = useLatestCallback(() => props);
+  const [group] = useState(() => createPanelGroup(getProps));
+
+  useImperativeHandle(ref, () => group, [group]);
 
   // A reorder re-renders the group but registers nothing
-  useEffect(() => updateSeparatorAria());
+  useEffect(() => group.updateSeparatorAria());
 
-  useEffect(() => {
-    const handlePointerMove = (event: PointerEvent) => {
-      const drag = dragRef.current;
-      if (drag?.pointerId !== event.pointerId) return;
-      applyLayoutResult(resolveLayout(panelsRef.current, drag, event.clientX - drag.startX), event.clientY);
-    };
-
-    const handlePointerUp = (event: PointerEvent) => {
-      if (dragRef.current?.pointerId === event.pointerId) endDrag();
-    };
-
-    const handlePointerCancel = (event: PointerEvent) => {
-      if (dragRef.current?.pointerId === event.pointerId) abortDrag();
-    };
-
-    document.addEventListener('pointermove', handlePointerMove);
-    document.addEventListener('pointerup', handlePointerUp);
-    document.addEventListener('pointercancel', handlePointerCancel);
-    return () => {
-      document.removeEventListener('pointermove', handlePointerMove);
-      document.removeEventListener('pointerup', handlePointerUp);
-      document.removeEventListener('pointercancel', handlePointerCancel);
-      clearCursorOverride();
-    };
-  }, []);
-
-  // These functions only touch refs, which keeps first-render copies valid; a new context value aborts a drag
-  const [actions] = useState(() => ({
-    registerPanel,
-    unregisterPanel,
-    registerSeparator,
-    unregisterSeparator,
-    startDrag,
-    applyKeyboardStep,
-    toggleCollapseAtSeparator,
-  }));
-  const contextValue = useMemo<PanelGroupContextValue>(() => ({ groupId: id, ...actions }), [id, actions]);
+  // `ref={group.observe}` would make the compiler refuse `group` as a ref read during render
+  const { observe } = group;
 
   return (
-    <PanelGroupContext.Provider value={contextValue}>
-      <div ref={containerRef} className={cn('relative flex', className)}>
+    <PanelGroupContext value={group}>
+      <div ref={observe} className={cn('relative flex', className)}>
         {children}
       </div>
-    </PanelGroupContext.Provider>
+    </PanelGroupContext>
   );
 }
 
@@ -799,26 +51,24 @@ interface ResizablePanelProps {
   /** In pixels */
   minWidth: number;
   /** In pixels, below `minWidth` */
-  collapsedWidth?: number;
-  /** What a resize hint fades: all content (default), or only elements carrying `hintFadeOut` / `hintFadeIn` */
-  fade?: 'all' | 'marked';
+  collapsedWidth: number;
   /** Named, the panel is a region landmark; unnamed it stays generic */
   label?: string;
   children?: ReactNode;
 }
 
-export function ResizablePanel({ id, minWidth, collapsedWidth = 0, fade = 'all', label, children }: ResizablePanelProps) {
-  const context = useContext(PanelGroupContext);
+/** Its content marks what a resize hint fades with `hint-fade-out` and `hint-fade-in`. */
+export function ResizablePanel({ id, minWidth, collapsedWidth, label, children }: ResizablePanelProps) {
+  const group = use(PanelGroupContext);
   const panelRef = useRef<HTMLElement>(null);
   const domId = useId();
 
   useLayoutEffect(() => {
     const element = panelRef.current;
-    if (!element || !context) return;
-    const entry: PanelEntry = { id, element, minWidth, collapsedWidth, collapsible: true };
-    context.registerPanel(entry);
-    return () => context.unregisterPanel(id);
-  }, [id, minWidth, collapsedWidth, context]);
+    if (!element || !group) return;
+    group.registerPanel({ id, element, minWidth, collapsedWidth });
+    return () => group.unregisterPanel(id);
+  }, [id, minWidth, collapsedWidth, group]);
 
   return (
     <section
@@ -829,9 +79,7 @@ export function ResizablePanel({ id, minWidth, collapsedWidth = 0, fade = 'all',
       // clip, not hidden: hidden makes this a scroll container and captures the panel's sticky elements
       className="relative shrink-0 overflow-clip in-data-gliding:transition-[width] in-data-gliding:duration-200 in-data-gliding:ease-in-out"
     >
-      <div className={cn('h-full min-w-(--open-width)', fade === 'all' && 'opacity-(--content-opacity,1) in-data-gliding:transition-opacity')}>
-        {children}
-      </div>
+      <div className="h-full min-w-(--open-width)">{children}</div>
       <ResizeHint />
     </section>
   );
@@ -839,12 +87,12 @@ export function ResizablePanel({ id, minWidth, collapsedWidth = 0, fade = 'all',
 
 const keyboardStep = 20;
 
-const separatorKeys: Record<string, (context: PanelGroupContextValue, index: number) => void> = {
-  ArrowLeft: (context, index) => context.applyKeyboardStep(index, -keyboardStep),
-  ArrowRight: (context, index) => context.applyKeyboardStep(index, keyboardStep),
-  Home: (context, index) => context.applyKeyboardStep(index, -keyboardStep, true),
-  End: (context, index) => context.applyKeyboardStep(index, keyboardStep, true),
-  Enter: (context, index) => context.toggleCollapseAtSeparator(index),
+const separatorKeys: Record<string, (group: PanelGroup, index: number) => void> = {
+  ArrowLeft: (group, index) => group.applyKeyboardStep(index, -keyboardStep),
+  ArrowRight: (group, index) => group.applyKeyboardStep(index, keyboardStep),
+  Home: (group, index) => group.applyKeyboardStep(index, -keyboardStep, true),
+  End: (group, index) => group.applyKeyboardStep(index, keyboardStep, true),
+  Enter: (group, index) => group.toggleCollapseAtSeparator(index),
 };
 
 interface ResizableSeparatorProps {
@@ -855,31 +103,32 @@ interface ResizableSeparatorProps {
 
 export function ResizableSeparator({ index, className }: ResizableSeparatorProps) {
   const { t } = useTranslation();
-  const context = useContext(PanelGroupContext);
+  const group = use(PanelGroupContext);
   const separatorRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const element = separatorRef.current;
-    if (!element || !context) return;
-    context.registerSeparator(index, element);
-    return () => context.unregisterSeparator(index);
-  }, [index, context]);
+    if (!element || !group) return;
+    group.registerSeparator(index, element);
+    return () => group.unregisterSeparator(index);
+  }, [index, group]);
 
+  // The pointer capture sends the drag's later events to this separator
   const handlePointerDown: PointerEventHandler<HTMLDivElement> = (event) => {
-    if (!context || !separatorRef.current || event.button !== 0) return;
+    if (!group || !separatorRef.current || event.button !== 0) return;
     event.preventDefault();
     separatorRef.current.setPointerCapture(event.pointerId);
     separatorRef.current.setAttribute('data-separator', 'drag');
     // A separator on a window-scrolled page can reach past the fold: a plain focus would scroll to show all of it
     separatorRef.current.focus({ preventScroll: true });
-    context.startDrag(index, event.clientX, event.pointerId);
+    group.startDrag(index, event);
   };
 
   const handleKeyDown: KeyboardEventHandler<HTMLDivElement> = (event) => {
     const action = separatorKeys[event.key];
-    if (!context || !action) return;
+    if (!group || !action) return;
     event.preventDefault();
-    action(context, index);
+    action(group, index);
   };
 
   return (
@@ -899,6 +148,9 @@ export function ResizableSeparator({ index, className }: ResizableSeparatorProps
         scale: 'calc(1 - 0.6 * var(--hint-strength, 0)) 1',
       }}
       onPointerDown={handlePointerDown}
+      onPointerMove={(event) => group?.moveDrag(event)}
+      onPointerUp={(event) => group?.endDrag(event)}
+      onPointerCancel={(event) => group?.cancelDrag(event)}
       onKeyDown={handleKeyDown}
     />
   );

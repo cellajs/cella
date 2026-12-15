@@ -2,7 +2,7 @@
 
 // @vitest-environment jsdom
 import { BlockNoteEditor } from '@blocknote/core';
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -94,7 +94,7 @@ const groupMarks = (root: Element) => {
 
 describe('file groups', () => {
   const containers: HTMLElement[] = [];
-  const mount = async (element: React.ReactNode) => {
+  const mount = async (element: ReactNode) => {
     const container = window.document.createElement('div');
     window.document.body.append(container);
     containers.push(container);
@@ -114,7 +114,7 @@ describe('file groups', () => {
     // Behind the "+N" tile nothing is signed or loaded
     expect(signed).not.toHaveBeenCalledWith(hiddenImageId);
     expect(rendered.container.querySelectorAll('[data-file-group-hidden-4] img[src], [data-file-group-hidden-4] video[src]')).toHaveLength(0);
-    const editor = await mount(<BlockNote id="editor" defaultValue={document} updateData={() => {}} files={{ tenantId, organizationId }} />);
+    const editor = await mount(<BlockNote id="editor" defaultValue={document} onCommit={() => {}} files={{ tenantId, organizationId }} />);
 
     const marks = groupMarks(editor.container);
     expect(marks).toEqual(groupMarks(rendered.container));
@@ -154,7 +154,7 @@ describe('file groups', () => {
 
   it('signs and loads nothing behind the "+N" tile of a read-only editor, and every tile once it is editable', async () => {
     signed.mockClear();
-    const props = { id: 'read-only', defaultValue: document, updateData: () => {}, files: { tenantId, organizationId } };
+    const props = { id: 'read-only', defaultValue: document, onCommit: () => {}, files: { tenantId, organizationId } };
     const readOnly = await mount(<BlockNote {...props} editable={false} />);
     await vi.waitFor(() => expect(readOnly.container.querySelector('img[src^="https://signed.example.test/"]')).not.toBeNull());
     expect(signed).not.toHaveBeenCalledWith(hiddenImageId);

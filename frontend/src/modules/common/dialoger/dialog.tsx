@@ -2,13 +2,14 @@
 
 import { useRef } from 'react';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
-import { dialoger, type InternalDialog } from '~/modules/common/dialoger/use-dialoger';
-import { isDropdownOpen } from '~/modules/common/dropdowner/use-dropdowner';
-import { OverlayCloseContext } from '~/modules/common/overlay-close';
-import { finalFocusFor, type OverlayCloseDetails, touchInitialFocus, useRemoveAfterExit } from '~/modules/common/overlay-store-helpers';
-import { searchDialogLayout } from '~/modules/common/search-dialog-bar';
-import { sheetLayerOf } from '~/modules/common/sheeter/sheet-layer';
-import { spotlightLift, useSpotlight } from '~/modules/common/spotlighter/use-spotlighter';
+import { dialoger, type InternalDialog } from '~/modules/common/dialoger/dialoger-store';
+import { isDropdownOpen } from '~/modules/common/dropdowner/dropdowner-store';
+import { OverlayCloseContext } from '~/modules/common/overlay/overlay-close';
+import { sheetLayerOf } from '~/modules/common/overlay/sheet-layer';
+import type { OverlayCloseDetails } from '~/modules/common/overlay/store-helpers';
+import { finalFocusFor, touchInitialFocus } from '~/modules/common/overlay/trigger-focus';
+import { searchDialogLayout } from '~/modules/common/search/search-dialog-bar';
+import { useSpotlight } from '~/modules/common/spotlighter/spotlighter-store';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, type DialogPlacement, DialogTitle } from '~/modules/ui/dialog';
 import { cn } from '~/utils/cn';
 import { isHoverContentOpen } from '~/utils/is-hover-content-open';
@@ -30,24 +31,26 @@ export function DialogerDialog({ dialog }: { dialog: InternalDialog }) {
       ? { type: 'dock', layer }
       : { type: layout === 'page' ? 'scroll-outside' : 'center' };
 
-  const { close: dismiss, onOpenChangeComplete } = useRemoveAfterExit(
-    () => dialoger.getState().hide(id),
-    () => dialoger.getState().remove(id),
-  );
+  const close = () => dialoger.getState().remove(id);
 
   const handleOpenChange = (_nextOpen: boolean, eventDetails: OverlayCloseDetails) => {
     if (eventDetails.reason === 'escape-key' && isHoverContentOpen()) return;
     if (eventDetails.reason === 'outside-press' && (isDropdownOpen() || inline)) return;
     if (dialog.keepOpen?.()) return;
-    dismiss();
+    close();
   };
 
   const popupRef = useRef<HTMLDivElement>(null);
 
-  useSpotlight(`dialog-${id}`, !!open && !!container?.overlay, dismiss, sheetLayerOf(containerElement));
+  useSpotlight(`dialog-${id}`, open && !!container?.overlay, close, sheetLayerOf(containerElement));
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange} onOpenChangeComplete={onOpenChangeComplete} modal={inline ? 'trap-focus' : true}>
+    <Dialog
+      open={open}
+      onOpenChange={handleOpenChange}
+      onOpenChangeComplete={(isOpen) => !isOpen && dialoger.getState().drop(id)}
+      modal={inline ? 'trap-focus' : true}
+    >
       <DialogContent
         ref={popupRef}
         id={String(id)}
@@ -56,7 +59,7 @@ export function DialogerDialog({ dialog }: { dialog: InternalDialog }) {
         className={cn(
           isSearch && ['shadow-floating border-0 p-0 sm:mb-4', searchDialogLayout.className],
           className,
-          containerElement && (container?.overlay ? spotlightLift : 'z-40'),
+          containerElement && (container?.overlay ? 'spotlight-lift' : 'z-40'),
         )}
         initialFocus={() => touchInitialFocus(popupRef)}
         finalFocus={() => finalFocusFor(dialog.triggerRef, String(id))}
@@ -72,7 +75,7 @@ export function DialogerDialog({ dialog }: { dialog: InternalDialog }) {
           </DialogHeader>
         )}
         {description && <DialogDescription className={cn(isDock && 'text-center')}>{description}</DialogDescription>}
-        <OverlayCloseContext.Provider value={{ close: dismiss, back: dismiss }}>{dialog.content}</OverlayCloseContext.Provider>
+        <OverlayCloseContext value={{ close, back: close, surface: 'popup' }}>{dialog.content}</OverlayCloseContext>
       </DialogContent>
     </Dialog>
   );

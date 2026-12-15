@@ -3,7 +3,7 @@
 import { CropIcon, XIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from 'shared/utils/format-bytes';
-import { getFileKind } from '~/modules/attachment/file-placeholder';
+import { getFileKind } from '~/modules/common/file-placeholder';
 import type { CustomUppy, CustomUppyFile } from '~/modules/common/uploader/types';
 import { Button } from '~/modules/ui/button';
 import { Progress } from '~/modules/ui/progress';

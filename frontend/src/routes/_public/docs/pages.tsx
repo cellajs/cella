@@ -3,11 +3,11 @@
 import { createFileRoute } from '@tanstack/react-router';
 import i18n from 'i18next';
 import { requireSession } from '~/modules/auth/route-logic';
-import { withSuspense } from '~/modules/common/with-suspense';
+import { stripForeignParams } from '~/modules/docs/strip-foreign-params';
 import { pagesRouteSearchParamsSchema } from '~/modules/page/search-params-schemas';
 import { PagesTable } from '~/modules/page/table/pages-table';
+import { withSuspense } from '~/modules/shell/with-suspense';
 import { pageHead } from '~/utils/app-title';
-import { stripForeignParams } from '~/utils/strip-foreign-params';
 
 /** The pages table is for signed-in editors: the only page under the public layout that needs a session. */
 export const Route = createFileRoute('/_public/docs/pages')({

@@ -4,7 +4,7 @@ import { Link, type LinkProps } from '@tanstack/react-router';
 import { ChevronDownIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '~/modules/common/spinner';
-import { buttonVariants } from '~/modules/ui/button';
+import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
 interface TagExpandLinkProps extends Pick<LinkProps, 'to' | 'search'> {
@@ -21,13 +21,12 @@ export function TagExpandLink({ isOpen, tagName, loading, to, search }: TagExpan
 
   return (
     <div className="flex justify-center">
-      <Link
-        {...{ to, search }}
-        replace
-        draggable={false}
-        resetScroll={false}
-        className={cn(buttonVariants({ variant: isOpen ? 'glass' : 'secondary', size: 'lg' }), 'rounded-full')}
+      <Button
+        variant={isOpen ? 'glass' : 'secondary'}
+        size="lg"
+        className="rounded-full"
         aria-label={`${text}: ${tagName}`}
+        render={<Link {...{ to, search }} replace resetScroll={false} />}
       >
         {text}
         {loading ? (
@@ -35,7 +34,7 @@ export function TagExpandLink({ isOpen, tagName, loading, to, search }: TagExpan
         ) : (
           <ChevronDownIcon className={cn('opacity-50 transition-transform duration-200', isOpen && 'rotate-180')} />
         )}
-      </Link>
+      </Button>
     </div>
   );
 }

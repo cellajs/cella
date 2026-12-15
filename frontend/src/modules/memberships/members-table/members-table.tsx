@@ -4,12 +4,11 @@ import { UsersIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from '~/hooks/use-search-params';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
-import type { RowsChangeData } from '~/modules/common/data-grid';
+import type { CellEdit } from '~/modules/common/data-grid/types';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
-import { useSortColumns } from '~/modules/common/data-table/sort-columns';
-import { useInfiniteRows } from '~/modules/common/data-table/use-infinite-rows';
+import { orderBySort } from '~/modules/common/data-table/order-by-sort';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
-import { SearchScope } from '~/modules/common/match-highlight/match-scope';
+import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { useCan } from '~/modules/entities/use-can';
@@ -19,6 +18,7 @@ import { membersListQueryOptions } from '~/modules/memberships/query';
 import { useMemberUpdateMutation } from '~/modules/memberships/query-mutations';
 import { membersSearchDefaults, membersSearchSchema } from '~/modules/memberships/search-params-schemas';
 import type { Member } from '~/modules/memberships/types';
+import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 
 export interface MembersTableProps {
   channel: EnrichedChannel;
@@ -46,7 +46,7 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
   const { q, role, orderBy } = search;
 
   const columnState = useColumns({ canUpdate, canRemove, ownsPage, entityType: channelType });
-  const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
+  const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
   // `counts` and `mfa` feed the insight and MFA columns
   const queryOptions = membersListQueryOptions({ channelId, channelType, tenantId, organizationId, ...search, include: 'counts,mfa' });
@@ -54,18 +54,9 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
   const list = useInfiniteRows(queryOptions);
   const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(list.rows);
 
-  const onRowsChange = (changedRows: Member[], { indexes, column }: RowsChangeData<Member>) => {
-    if (column.key !== 'role') return;
-
-    for (const index of indexes) {
-      const { membership } = changedRows[index];
-      updateMembership({
-        path: { membershipId: membership.id, tenantId, organizationId },
-        body: { role: membership.role },
-        channelId,
-        channelType,
-      });
-    }
+  const onCellEdit = ({ membership }: Member, { columnKey }: CellEdit) => {
+    if (columnKey !== 'role') return;
+    updateMembership({ path: { membershipId: membership.id, tenantId, organizationId }, body: { role: membership.role }, channelId, channelType });
   };
 
   return (
@@ -79,7 +70,7 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
         <DataTable<Member>
           {...{
             ...list,
-            onRowsChange,
+            onCellEdit,
             rowKeyGetter: rowKeyById,
             columns: columnState.columns,
             isFiltered: role !== undefined || !!q,

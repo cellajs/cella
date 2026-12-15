@@ -2,15 +2,15 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const setDownAlert = vi.hoisted(() => vi.fn());
+const setDown = vi.hoisted(() => vi.fn());
 
 vi.mock('~/query/connectivity', () => ({ reportNetworkFailure: vi.fn(), reportReachable: vi.fn() }));
-vi.mock('~/modules/common/alerter/alert-store', () => ({ alertStore: { getState: () => ({ setDownAlert }) } }));
+vi.mock('~/lib/server-down-store', () => ({ serverDownStore: { getState: () => ({ setDown }) } }));
 
 const { ApiError } = await import('~/lib/api');
 const { createClientConfig } = await import('~/lib/api-client');
 const { onReadsHeld, recordReportedBudgets } = await import('~/lib/reported-budgets');
-const { getConsentDetails } = await import('~/lib/oauth-interaction');
+const { getConsentDetails } = await import('~/modules/auth/oauth-interaction');
 
 const { fetch: clientFetch } = createClientConfig({});
 
@@ -58,18 +58,18 @@ describe('API client error responses', () => {
 
   // A sign-out during an outage failed without saying why: sign-out calls the SDK directly, past the query cache.
   it('raises the down alert for a service that is down, on a call outside the query cache, and clears it once the API answers', async () => {
-    setDownAlert.mockClear();
+    setDown.mockClear();
     await failWith(new Response('Bad Gateway', { status: 504 }));
-    expect(setDownAlert).toHaveBeenLastCalledWith(true);
+    expect(setDown).toHaveBeenLastCalledWith(true);
 
     // The API's own 503 for a missing setting and any other 5xx say nothing about the service as a whole.
-    setDownAlert.mockClear();
+    setDown.mockClear();
     await failWith(Response.json({ type: 'server_error', status: 503 }, { status: 503 }));
     await failWith(new Response('', { status: 500 }));
-    expect(setDownAlert).not.toHaveBeenCalled();
+    expect(setDown).not.toHaveBeenCalled();
 
     await failWith(new Response('Not Found', { status: 404 }));
-    expect(setDownAlert).toHaveBeenLastCalledWith(false);
+    expect(setDown).toHaveBeenLastCalledWith(false);
   });
 
   // The consent page sends a 401 to sign-in; the details route answers a 401 with a details object that has no type.

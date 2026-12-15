@@ -3,7 +3,7 @@
 import { Link } from '@tanstack/react-router';
 import type { Ref } from 'react';
 import type { IconComponent } from '~/modules/common/icons/types';
-import { sheeter } from '~/modules/common/sheeter/use-sheeter';
+import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { navigationStore } from '~/modules/navigation/navigation-store';
 import { Button, type ButtonProps } from '~/modules/ui/button';
@@ -25,7 +25,7 @@ export function NavSheetRow(props: NavSheetRowProps) {
         disabled={isDisabled}
         onClick={() => {
           if (isDisabled) return toastOffline();
-          if (!navigationStore.getState().keepNavOpen) sheeter.getState().remove();
+          if (!navigationStore.getState().keepNavOpen) sheeter.getState().removeAll();
         }}
         to={props.to}
       />

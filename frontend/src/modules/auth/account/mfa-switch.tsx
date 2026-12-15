@@ -5,9 +5,9 @@ import { ShieldCheckIcon, ShieldMinusIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { meAuthQueryOptions, useToggleMfaMutation } from '~/modules/auth/account/query';
-import { ConfirmForm } from '~/modules/common/confirm-form';
-import { dialoger } from '~/modules/common/dialoger/use-dialoger';
-import { useOverlayClose } from '~/modules/common/overlay-close';
+import { ConfirmForm } from '~/modules/common/confirm/confirm-form';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { FieldContent, FieldDescription, FieldLabel, FieldLayout, FieldTitle } from '~/modules/ui/field';
 import { Switch } from '~/modules/ui/switch';
 import { useCurrentUser } from '~/modules/user/user-store';
@@ -57,7 +57,7 @@ export function MfaSwitch() {
   return (
     <div className="mb-8">
       <FieldLabel htmlFor="mfaRequired" card>
-        <FieldLayout orientation="horizontal" data-disabled={!canEnable || undefined}>
+        <FieldLayout data-disabled={!canEnable || undefined}>
           <Switch
             id="mfaRequired"
             ref={triggerRef}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type DateMiniOptions, dateMini, dateMiniKind, dayMs, hourMs, minuteMs, msFromNow } from '~/utils/date-mini';
+import { type DateMiniOptions, dateMini, dateMiniKind, dayMs, hourMs, minuteMs, msFromNow } from '~/utils/format-date';
 
 const getDelay = (date: string, compact?: boolean) => {
   const age = -msFromNow(date);

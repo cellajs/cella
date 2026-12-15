@@ -65,7 +65,7 @@
         "src/modules/common/date-tooltip.tsx",
         "src/modules/common/dropdowner/dropdown-segmented.tsx",
         "src/modules/common/dropdowner/dropdown-select-item.tsx",
-        "src/modules/common/form-draft/refused-drafts.ts",
+        "src/modules/common/form/refused-drafts.ts",
         "src/modules/common/form-fields/select-combobox/parent.tsx",
         "src/modules/common/list-skeleton.tsx",
         "src/modules/common/page/local-tab-nav.tsx",
@@ -73,8 +73,6 @@
         "src/modules/marketing/about/counters.tsx",
         "src/modules/marketing/about/faq.tsx",
         "src/hooks/use-organization-layout-context.ts",
-        "src/utils/clean-url.ts",
-        "src/utils/date-full.ts",
         "src/utils/is-in-range.ts",
         "src/utils/stable-array.ts",
         // The service worker, which @serwist/vite builds from vite.config.ts.

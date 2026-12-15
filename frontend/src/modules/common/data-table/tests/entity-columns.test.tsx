@@ -18,7 +18,8 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 const { queryClient } = await import('~/query/query-client');
 const users = await import('~/modules/user/table/users-columns');
 const members = await import('~/modules/memberships/members-table/members-columns');
-const { exportDate, exportToCsv } = await import('~/lib/export');
+const { exportToCsv } = await import('~/modules/common/data-table/export-csv');
+const { dateStamp } = await import('~/utils/format-date');
 
 type Column = { key: string; renderHeaderCell?: () => ReactNode } & Record<string, unknown>;
 
@@ -72,7 +73,7 @@ describe('csv export', () => {
   }
 
   // The export writes dates with a comma in them, so the cell is quoted.
-  const dateCell = (value: string | number) => `"${exportDate(value)}"`;
+  const dateCell = (value: string | number) => `"${dateStamp(value)}"`;
 
   // Count columns derive from the hierarchy and config: the tests stay valid for an app's own entities.
   const orgDescendants = hierarchy.getOrderedDescendants('organization');

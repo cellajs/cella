@@ -55,7 +55,7 @@ Never pass `rem` to the canonicalizer: the root font size differs on phones, so 
 1. No shorthand, existing class, component or primitive variant covers it.
 2. Coupled: most tokens are not layout, and removing one causes a visual bug.
 3. More than one file uses it with the same variant stack. A site that needs another selector or group name does not count, because a class takes no parameter.
-4. No base or caller class on the element sets a property it sets. A custom utility with several declarations sorts before every single-property utility and every variant, and tailwind-merge does not know its properties: a primitive's base class it would override wins, where `cn` drops that class for a `tw` constant. `glassClass` stays a constant for this reason.
+4. No base or caller class on the element sets a property it sets. A custom utility with several declarations sorts before every single-property utility and every variant, and tailwind-merge does not know its properties: a primitive's base class it would override wins, where `cn` drops that class for a `tw` constant. A utility that `utils/cn.ts` registers passes anyway: a class group of its own whose `conflictingClassGroups` entry names the groups it sets lets `cn` drop that base class, as for `glass`.
 
 `popup-motion` passes (six popup primitives, a README rule, nothing on the popups sets its properties). A utility doing what plain tokens cannot (a media query inside a state, a pseudo-element) is judged on that capability, with at least 2 sites or a documented app contract. A family member of a passing class passes with it.
 

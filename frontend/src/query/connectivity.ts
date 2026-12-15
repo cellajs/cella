@@ -2,7 +2,7 @@
 
 import { onlineManager } from '@tanstack/react-query';
 import { appConfig } from 'shared';
-import { waitFor } from '~/utils/wait-for';
+import { sleep } from 'shared/utils/sleep';
 
 /** Shallow (204): whether the network reaches the API, not whether its database is up. */
 const healthUrl = `${appConfig.apiUrl}/health`;
@@ -46,7 +46,7 @@ export async function reportNetworkFailure(): Promise<void> {
       const attemptedAt = Date.now();
       if (await isReachable()) return;
       if (attempt === probeRetries || Date.now() - attemptedAt >= probeTimeoutMs) break;
-      await waitFor(probeRetryDelayMs);
+      await sleep(probeRetryDelayMs);
     }
     if (reachableAt < startedAt) onlineManager.setOnline(false);
   } finally {

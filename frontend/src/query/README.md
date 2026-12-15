@@ -22,10 +22,12 @@ Reading lists and details, and writing rows into the lists and details the cache
 - `preserve-included.ts`: keeps a detail's cached `included` fields when a read omits them.
 - `read-whole-list.ts`: reads every row of a list for an export, again where a page lost its place.
 - `resolve-channel-by-slug.ts`: finds a channel by its slug, in the cache first.
+- `rewrite-url-to-slug.ts`: replaces the ids in a route's address with slugs.
 - `sync-stale-state.ts`: how long a synced list counts as fresh, from the health of live delivery.
 - `synced-list-options.ts`: the options of a list that sync keeps fresh, read against the cursor of its home.
 - `types.ts`: the row shapes written into lists, a row base and a row of an organization.
 - `use-channel-list-queries.ts`: runs the list queries of every channel type.
+- `use-infinite-rows.ts`: the rows and paging state of a list that a table or grid pages through.
 - `use-list-query-total.ts`: reads the total of a list.
 - `write-rows.ts`: writes rows into every cached list and detail that shows them, at their canonical home.
 
@@ -45,6 +47,7 @@ Mutations: the stx each edit carries, the queue of writes that wait offline, the
 - `product-delete.ts`: the cache steps of a product's delete and its rollback.
 - `product-update.ts`: the cache steps of a product's update and its rollback.
 - `replaced-fields.ts`: tells the person when another writer replaced a field a replayed update sent.
+- `resource-error.ts`: the toast of a product write that failed.
 - `stx.ts`: the stx of a write: its mutation id, this tab's source id and a hybrid logical clock per changed field.
 
 ## sync/
@@ -63,6 +66,7 @@ The client half of the sync engine: the change stream, the catchup after a time 
 - `sync-events.ts`: the events modules hear for rows synced, removed or missed.
 - `sync-store.ts`: this user's sync cursors, one per organization and product type.
 - `tab-coordinator.tsx`: elects the leader tab that holds the one stream connection and relays its messages to the others.
+- `tab-coordinator-store.ts`: whether this tab leads.
 
 ## Root
 

@@ -7,7 +7,7 @@ import { lowercaseLabel } from 'shared/i18n-text';
 import { tileTones } from '~/modules/common/expandable-tile';
 import { StatusDot } from '~/modules/common/status-dot';
 import type { EnrichedChannel } from '~/modules/entities/types';
-import { FormControl, FormItem, FormLabel } from '~/modules/ui/field';
+import { FormControl, FormItem, FormLabel } from '~/modules/ui/form';
 import { Input, skipPasswordManagers } from '~/modules/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '~/modules/ui/input-group';
 import { isInviteEmail, parseInviteText } from '~/modules/user/invite/invite-text';
@@ -15,7 +15,6 @@ import type { InviteCheck } from '~/modules/user/invite/use-invite-check';
 import type { InviteList } from '~/modules/user/invite/use-invite-list';
 import { UserCombobox } from '~/modules/user/invite/user-combobox';
 import { cn } from '~/utils/cn';
-import { focusOnMount } from '~/utils/focus-on-mount';
 
 export interface InviteFieldProps {
   channel?: EnrichedChannel;
@@ -55,7 +54,7 @@ function InviteFieldLine({ list, check }: { list: InviteList; check: InviteCheck
         <>
           <StatusDot variant="destructive" pulse={false} />
           <span className="min-w-0">
-            <span className={cn('font-medium', tileTones.destructive.text)}>{t('c:invite_state_not_address')}</span>
+            <span className={cn('font-medium', tileTones.destructive)}>{t('c:invite_state_not_address')}</span>
             {` · ${lowercaseLabel(t('c:invite_state_check_spelling'))}`}
           </span>
         </>
@@ -102,10 +101,8 @@ export function InviteEmailField({ check, list, autoFocus }: InviteFieldProps) {
       <FormLabel help={t('c:invite_hint_email')}>{t('c:invite_who')}</FormLabel>
       <FormControl>
         <Input
-          ref={(node) => {
-            inputRef.current = node;
-            if (autoFocus) focusOnMount(node);
-          }}
+          ref={inputRef}
+          autoFocus={autoFocus}
           type="text"
           inputMode="email"
           autoComplete="off"
@@ -168,10 +165,8 @@ export function InviteBulkField({ check, list, autoFocus }: InviteFieldProps) {
       <InputGroup>
         <FormControl>
           <InputGroupTextarea
-            ref={(node) => {
-              textareaRef.current = node;
-              if (autoFocus) focusOnMount(node);
-            }}
+            ref={textareaRef}
+            autoFocus={autoFocus}
             value={list.pasted}
             onChange={({ target }) => list.setPasted(target.value)}
             onKeyDown={(event) => {

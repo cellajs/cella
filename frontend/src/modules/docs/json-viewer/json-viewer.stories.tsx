@@ -1,0 +1,337 @@
+// review:unreviewed
+
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
+import { expect, spyOn, userEvent, waitFor } from 'storybook/test';
+import { JsonViewer } from '~/modules/docs/json-viewer/json-viewer';
+
+const simpleObject = { name: 'John Doe', age: 30, email: 'john@example.com', active: true, role: null };
+
+const nestedObject = {
+  user: {
+    id: 1,
+    profile: { firstName: 'John', lastName: 'Doe', settings: { theme: 'dark', notifications: true } },
+  },
+  metadata: { createdAt: '2024-01-15T10:30:00Z', version: '1.0.0' },
+};
+
+const arrayData = {
+  users: [
+    { id: 1, name: 'Alice' },
+    { id: 2, name: 'Bob' },
+    { id: 3, name: 'Charlie' },
+  ],
+  tags: ['javascript', 'typescript', 'react'],
+  scores: [95, 87, 92, 78, 88],
+};
+
+const longStringData = {
+  title: 'Short title',
+  description:
+    'This is a very long description that should be truncated when displayed in the JSON viewer. It contains a lot of text to demonstrate the string collapsing functionality that helps keep the view clean and readable. A string over two hundred characters collapses.',
+  content:
+    'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.',
+};
+
+const openApiSchemaData = {
+  type: 'object',
+  required: true,
+  ref: '#/components/schemas/User',
+  properties: {
+    id: { type: 'string', required: true },
+    email: { type: 'string', format: 'email', required: true },
+    age: { type: 'integer' },
+    active: { type: 'boolean' },
+    roles: { type: 'array', items: { type: 'string' } },
+    profile: {
+      type: 'object',
+      ref: '#/components/schemas/Profile',
+      properties: { bio: { type: 'string' } },
+    },
+  },
+};
+
+/** A JSON viewer with collapsible nodes, search highlighting, copy to clipboard and an OpenAPI schema mode. */
+const meta = {
+  title: 'common/JsonViewer',
+  component: JsonViewer,
+  tags: ['autodocs'],
+  parameters: { layout: 'padded' },
+  argTypes: {
+    value: { control: 'object', description: 'The JSON data to display' },
+    defaultInspectDepth: { control: { type: 'number', min: 0, max: 10 }, description: 'Default depth to expand nodes' },
+    enableClipboard: { control: 'boolean', description: 'Enable copy to clipboard button' },
+    indentWidth: { control: { type: 'number', min: 1, max: 8 }, description: 'Indentation width in characters' },
+    openapi: { control: 'object', description: 'OpenAPI display mode' },
+    searchText: { control: 'text', description: 'Text to search and highlight' },
+    expandAll: { control: 'boolean', description: 'Expand all nodes' },
+    showKeyQuotes: { control: 'boolean', description: 'Show quotes around object keys' },
+  },
+  args: {
+    value: simpleObject,
+    defaultInspectDepth: 3,
+    enableClipboard: false,
+    indentWidth: 2,
+    expandAll: false,
+    showKeyQuotes: true,
+  },
+} satisfies Meta<typeof JsonViewer>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** Default JSON viewer with a simple object. */
+export const Default: Story = { args: { value: simpleObject } };
+
+/** Nested object with multiple levels of depth. */
+export const NestedObject: Story = { args: { value: nestedObject, defaultInspectDepth: 2 } };
+
+export const WithArrays: Story = { args: { value: arrayData, defaultInspectDepth: 3 } };
+
+/** Single-line primitive arrays in schema mode. */
+export const SingleLineArrays: Story = { args: { value: arrayData, openapi: { mode: 'schema' }, defaultInspectDepth: 3 } };
+
+/** Copy to clipboard enabled on hover. */
+export const WithClipboard: Story = { args: { value: nestedObject, enableClipboard: true } };
+
+/** Long strings are truncated with click to expand. */
+export const LongStrings: Story = { args: { value: longStringData } };
+
+export const WithoutKeyQuotes: Story = { args: { value: simpleObject, showKeyQuotes: false } };
+
+/** All nodes expanded regardless of depth. */
+export const ExpandAll: Story = { args: { value: nestedObject, expandAll: true } };
+
+export const ShallowExpansion: Story = { args: { value: nestedObject, defaultInspectDepth: 1 } };
+
+export const WideIndent: Story = { args: { value: nestedObject, indentWidth: 4, defaultInspectDepth: 4 } };
+
+/** Interactive search with highlighting. */
+export const WithSearch: Story = {
+  render: function Render(args) {
+    const [searchText, setSearchText] = useState('');
+    return (
+      <div className="flex flex-col gap-4">
+        <input
+          type="text"
+          placeholder="Search JSON..."
+          value={searchText}
+          onChange={(event) => setSearchText(event.target.value)}
+          className="w-64 rounded-md border px-3 py-2"
+        />
+        <div className="rounded-md border p-4">
+          <JsonViewer {...args} searchText={searchText} />
+        </div>
+      </div>
+    );
+  },
+  args: { value: nestedObject, defaultInspectDepth: 4 },
+};
+
+/** OpenAPI schema mode with type labels and required indicators. */
+export const OpenApiSchemaMode: Story = {
+  args: { value: openApiSchemaData, openapi: { mode: 'schema' }, showKeyQuotes: false, defaultInspectDepth: 4 },
+};
+
+export const ComplexApiResponse: Story = {
+  args: {
+    value: {
+      success: true,
+      data: {
+        users: [
+          {
+            id: 'usr_123',
+            email: 'alice@example.com',
+            profile: { firstName: 'Alice', lastName: 'Smith', avatar: 'https://example.com/avatars/alice.jpg' },
+            permissions: ['read', 'write', 'admin'],
+            createdAt: '2024-01-15T10:30:00Z',
+            metadata: { lastLogin: '2024-06-20T14:22:00Z', loginCount: 42, verified: true },
+          },
+          {
+            id: 'usr_456',
+            email: 'bob@example.com',
+            profile: { firstName: 'Bob', lastName: 'Jones', avatar: null },
+            permissions: ['read'],
+            createdAt: '2024-03-22T08:15:00Z',
+            metadata: { lastLogin: '2024-06-19T09:45:00Z', loginCount: 7, verified: false },
+          },
+        ],
+        pagination: { page: 1, pageSize: 20, total: 2, hasMore: false },
+      },
+      meta: { requestId: 'req_abc123', timestamp: '2024-06-21T12:00:00Z', version: 'v1' },
+    },
+    defaultInspectDepth: 2,
+    enableClipboard: true,
+  },
+};
+
+/** Empty and edge case values. */
+export const EdgeCases: Story = {
+  args: {
+    value: {
+      emptyObject: {},
+      emptyArray: [],
+      nullValue: null,
+      undefinedLike: undefined,
+      zero: 0,
+      emptyString: '',
+      falseBoolean: false,
+      nestedEmpty: { inner: {}, list: [] },
+    },
+    defaultInspectDepth: 3,
+  },
+};
+
+export const AllFeatures: Story = {
+  render: function Render(args) {
+    const [searchText, setSearchText] = useState('');
+    return (
+      <div className="flex flex-col gap-4">
+        <input
+          type="text"
+          placeholder="Search..."
+          value={searchText}
+          onChange={(event) => setSearchText(event.target.value)}
+          className="w-64 rounded-md border px-3 py-2"
+        />
+        <div className="max-h-[500px] overflow-auto rounded-md border p-4">
+          <JsonViewer {...args} searchText={searchText} enableClipboard />
+        </div>
+      </div>
+    );
+  },
+  args: { value: { ...nestedObject, ...arrayData, config: longStringData }, defaultInspectDepth: 2, showKeyQuotes: false },
+};
+
+export const ShouldExpandOnClick: Story = {
+  name: 'when collapsed node is clicked, should expand to show children',
+  tags: ['!dev', '!autodocs'],
+  args: { value: nestedObject, defaultInspectDepth: 1 },
+  play: async ({ canvas, step }) => {
+    await step('Click to expand user node', async () => {
+      const userNode = await canvas.findByText('"user"');
+      await userEvent.click(userNode, { delay: 100 });
+      await waitFor(() => expect(canvas.queryByText('"id"')).toBeVisible());
+      await waitFor(() => expect(canvas.queryByText('"profile"')).toBeVisible());
+    });
+  },
+};
+
+export const ShouldCollapseOnClick: Story = {
+  name: 'when expanded node is clicked, should collapse',
+  tags: ['!dev', '!autodocs'],
+  args: { value: nestedObject, defaultInspectDepth: 2 },
+  play: async ({ canvas, step }) => {
+    await waitFor(() => expect(canvas.queryByText('"id"')).toBeVisible());
+
+    await step('Click to collapse user node', async () => {
+      const userNode = await canvas.findByText('"user"');
+      await userEvent.click(userNode, { delay: 100 });
+      await waitFor(() => expect(canvas.queryByText('"id"')).toBeNull());
+    });
+  },
+};
+
+/** The copy button stays faded until its node is hovered, and a click copies the node. */
+export const ShouldShowCopyOnHover: Story = {
+  name: 'when node is hovered, should show copy button',
+  tags: ['!dev', '!autodocs'],
+  args: { value: simpleObject, enableClipboard: true, defaultInspectDepth: 0 },
+  play: async ({ canvas, step }) => {
+    const copyButton = await canvas.findByRole('button', { name: /copy/i });
+
+    await step('Copy button is faded out inside the hover group of its node', async () => {
+      // Checks the resting state: synthetic pointer events do not set the :hover that reveals the button.
+      await expect(copyButton).not.toBeVisible();
+      // Storybook tests run without translations: the item count renders as its key.
+      await expect(copyButton.closest('.group\\/node')).toHaveTextContent(/item/);
+    });
+
+    await step('Click copies the node and shows a check', async () => {
+      // A synthetic click grants no user activation, which the real clipboard requires.
+      const writeText = spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+      await userEvent.click(copyButton);
+      await expect(writeText).toHaveBeenCalledWith(JSON.stringify(simpleObject, null, 2));
+      await waitFor(() => expect(copyButton.querySelector('.lucide-check')).not.toBeNull());
+    });
+  },
+};
+
+export const ShouldExpandLongString: Story = {
+  name: 'when truncated string is clicked, should expand full text',
+  tags: ['!dev', '!autodocs'],
+  args: { value: longStringData, defaultInspectDepth: 2 },
+  play: async ({ canvas, step }) => {
+    await step('Verify string is truncated', async () => {
+      const ellipses = canvas.queryAllByText('…');
+      expect(ellipses.length).toBeGreaterThan(0);
+    });
+
+    await step('Click to expand string', async () => {
+      const ellipses = canvas.getAllByText('…');
+      const parentSpan = ellipses[0].closest('span[title]');
+      if (parentSpan) await userEvent.click(parentSpan, { delay: 100 });
+      await waitFor(() => expect(canvas.queryAllByText('…').length).toBe(ellipses.length - 1));
+    });
+  },
+};
+
+export const ShouldHighlightSearchMatches: Story = {
+  name: 'when search text matches, should highlight matches',
+  tags: ['!dev', '!autodocs'],
+  args: { value: simpleObject, searchText: 'john', defaultInspectDepth: 2 },
+  play: async ({ canvas, step }) => {
+    await step('Verify search match is highlighted', async () => {
+      const johnText = await canvas.findByText('John');
+      expect(johnText.tagName).toBe('MARK');
+      expect(johnText).toBeVisible();
+    });
+  },
+};
+
+export const ShouldMarkCurrentMatch: Story = {
+  name: 'when searchMatchPath points into a collapsed node, should expand it and mark the row current',
+  tags: ['!dev', '!autodocs'],
+  args: { value: nestedObject, searchText: 'john', searchMatchPath: ['user', 'profile', 'firstName'], defaultInspectDepth: 1 },
+  play: async ({ canvas, step }) => {
+    await step('Verify the row along the path is expanded and current', async () => {
+      const johnText = await canvas.findByText('John');
+      expect(johnText.closest('[data-match-current]')).not.toBeNull();
+    });
+  },
+};
+
+export const ShouldRenderSingleLineArrays: Story = {
+  name: 'when openapi mode is schema, primitive arrays render inline',
+  tags: ['!dev', '!autodocs'],
+  args: {
+    value: { numbers: [1, 2, 3, 4, 5] },
+    openapi: { mode: 'schema' },
+    defaultInspectDepth: 2,
+  },
+  play: async ({ canvas, step }) => {
+    await step('Verify array is on single line', async () => {
+      expect(canvas.queryByText('1')).toBeVisible();
+      expect(canvas.queryByText('5')).toBeVisible();
+      expect(canvas.queryByText(/items/)).toBeNull();
+    });
+  },
+};
+
+export const ShouldShowTypeLabelsInSchemaMode: Story = {
+  name: 'when openapi mode is schema, should show type labels',
+  tags: ['!dev', '!autodocs'],
+  args: { value: openApiSchemaData, openapi: { mode: 'schema' }, defaultInspectDepth: 2, showKeyQuotes: false },
+  play: async ({ canvas, step }) => {
+    await step('Verify type label is displayed', async () => {
+      const objectLabels = await canvas.findAllByText('object');
+      expect(objectLabels.length).toBeGreaterThan(0);
+    });
+
+    await step('Verify ref label is displayed', async () => {
+      // The label comes from the nested `ref` `#/components/schemas/Profile`.
+      expect(canvas.queryByText('Profile')).toBeVisible();
+    });
+  },
+};

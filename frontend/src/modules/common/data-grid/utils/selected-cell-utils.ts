@@ -1,9 +1,12 @@
 // review:unreviewed
 
-import type { CalculatedColumn, CellNavigationMode, Position } from '../types';
+import type { CalculatedColumn, CellNavigationMode, Position } from '~/modules/common/data-grid/types';
+
+export const isSamePosition = (p1: Position, p2: Position) => p1.idx === p2.idx && p1.rowIdx === p2.rowIdx;
 
 export function isCellEditableUtil<TRow>(column: CalculatedColumn<TRow>, row: TRow): boolean {
-  return column.renderEditCell != null && (typeof column.editable === 'function' ? column.editable(row) : column.editable) !== false;
+  const opens = column.renderEditCell != null || column.onActivate != null;
+  return opens && (typeof column.editable === 'function' ? column.editable(row) : column.editable) !== false;
 }
 
 interface GetNextSelectedCellPositionOptions<TRow> {
@@ -76,11 +79,11 @@ interface CanExitGridOptions {
   maxColIdx: number;
   minRowIdx: number;
   maxRowIdx: number;
-  selectedPosition: Position;
+  activePosition: Position;
   shiftKey: boolean;
 }
 
-export function canExitGrid({ maxColIdx, minRowIdx, maxRowIdx, selectedPosition: { rowIdx, idx }, shiftKey }: CanExitGridOptions): boolean {
+export function canExitGrid({ maxColIdx, minRowIdx, maxRowIdx, activePosition: { rowIdx, idx }, shiftKey }: CanExitGridOptions): boolean {
   const atLastCellInRow = idx === maxColIdx;
   const atFirstCellInRow = idx === 0;
   const atLastRow = rowIdx === maxRowIdx;

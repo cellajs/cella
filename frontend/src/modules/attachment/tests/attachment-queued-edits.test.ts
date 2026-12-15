@@ -32,7 +32,7 @@ const { fetchRangeAndPatch } = await import('~/query/sync/cache-ops');
 const { handleStreamChange } = await import('~/query/sync/stream-changes');
 const { sourceId } = await import('~/query/writes/stx');
 const { userStore } = await import('~/modules/user/user-store');
-const { registerDescriptionColumns } = await import('~/modules/common/description/yjs-owned-fields');
+const { registerDescriptionColumns } = await import('~/modules/common/description/description-columns');
 
 const ctx = { tenantId: 'ten-1', organizationId: 'org-1' };
 const home = requiredAttachmentHome(ctx.organizationId);
@@ -236,8 +236,8 @@ describe('the echo of the tab’s own write', () => {
   // An echo that writes the stored stamps into the cached row makes the answer's derived columns read as unwritten.
   it('takes the columns the server derived from a new description when the echo arrives before the answer', async () => {
     // The template's attachment derives no column from its description: `name` stands in for an app's title.
-    registerDescriptionColumns('attachment', ['name']);
-    onTestFinished(() => registerDescriptionColumns('attachment', []));
+    registerDescriptionColumns('attachment', { columns: ['name'] });
+    onTestFinished(() => registerDescriptionColumns('attachment', { columns: [] }));
     const elsewhere = { mutationId: 'm-0', sourceId: 'elsewhere', fieldTimestamps: { description: '100:0000:aaaaa' } };
     seedHomeList([attachment(att1, { description: 'old', name: 'old', stx: elsewhere })]);
     userStore.setState({ user: { id: 'user-a' } as never });

@@ -4,7 +4,6 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
 import { memo, useId } from 'react';
 import type { GenOperationSummary } from 'sdk/docs-types';
-import { usePrerenderTrigger } from '~/hooks/use-prerender';
 import { useCurrentSection } from '~/hooks/use-scroll-spy';
 import { operationLinkOptions } from '~/modules/docs/helpers/reference-links';
 import { MethodLabel } from '~/modules/docs/operations/method-label';
@@ -14,6 +13,7 @@ import { nonEmptyTagsQueryOptions, operationsByTagQueryOptions, prefetchTagDetai
 import { CollapsibleTagItem } from '~/modules/docs/sidebar/collapsible-tag-item';
 import { SidebarHashItem } from '~/modules/docs/sidebar/sidebar-hash-item';
 import type { OperationSearch } from '~/modules/docs/types';
+import { usePrerenderTrigger } from '~/modules/docs/use-prerender';
 import { SidebarMenu } from '~/modules/ui/sidebar';
 
 /** Reads the router state: the sidebar sits in the docs layout, outside the operations route. */

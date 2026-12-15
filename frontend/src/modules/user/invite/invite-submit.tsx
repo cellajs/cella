@@ -7,7 +7,7 @@ import { zInviteMembersBody } from 'sdk/zod.gen';
 import { type ChannelEntityType, hierarchy } from 'shared';
 import { z } from 'zod';
 import { withStepUp } from '~/modules/auth/step-up';
-import { useFormWithDraft } from '~/modules/common/form-draft/use-form-with-draft';
+import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { sendInBatches } from '~/modules/memberships/query';
@@ -37,7 +37,6 @@ const defaultInviteRole = (entityType?: ChannelEntityType): InviteFormValues['ro
 /** One form for every invite mode of a channel: switching mode keeps the addresses. */
 export const useInviteFormDraft = (entityId?: string, entityType?: ChannelEntityType) =>
   useFormWithDraft<InviteFormValues>(inviteFormId(entityId), {
-    formContainerId: inviteDialogId,
     formOptions: {
       resolver: formResolver(inviteFormSchema),
       defaultValues: { emails: [], unparsed: [], typed: '', pasted: '', people: [], role: defaultInviteRole(entityType) },

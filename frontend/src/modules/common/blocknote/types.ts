@@ -1,7 +1,6 @@
 // review:unreviewed
 
 import type { BlockNoteEditor, ExtensionFactoryInstance, HeadingOptions } from '@blocknote/core';
-import type { DefaultSuggestionItem } from '@blocknote/core/extensions';
 import type { Attachment } from 'sdk';
 import type { UploadTemplateId } from 'shared';
 import { type MediaBlockType, mediaBlockTypes } from 'shared/documents/text-from-block';
@@ -25,8 +24,6 @@ export type CustomBlockMediaTypes = Extract<CustomBlockTypes, MediaBlockType>;
 export const isMediaBlockType = (type: CustomBlockTypes): type is CustomBlockMediaTypes => mediaBlockTypes.has(type);
 
 export const isMediaBlock = (block: CustomBlock): block is Extract<CustomBlock, { type: CustomBlockMediaTypes }> => mediaBlockTypes.has(block.type);
-
-export type SlashItemKeys = DefaultSuggestionItem['key'] | 'notify' | 'checklistItem';
 
 /** How an upload is referenced: by attachment id, or by cloud key when its upload template stores publicly. */
 export type BlockNoteMediaMode = 'public-no-attachment' | 'public-attachment' | 'private-attachment';
@@ -61,7 +58,8 @@ export interface EditorMedia extends Pick<DocumentFiles, 'organizationId' | 'ten
   upload?: MediaUpload;
 }
 
-export interface CommonBlockNoteProps {
+/** The props every editor host passes through to `BlockNote`. */
+export interface EditorProps {
   id: string;
   /** The stored blocks, as a JSON string. */
   defaultValue?: string;
@@ -103,8 +101,5 @@ export interface CommonBlockNoteProps {
 export interface CustomBlockNoteMenuProps {
   editor: CustomBlockNoteEditor;
   allowedTypes: CustomBlockTypes[];
-  headingLevels: NonNullable<CommonBlockNoteProps['headingLevels']>;
+  headingLevels: NonNullable<EditorProps['headingLevels']>;
 }
-
-/** Heading level of a title document's block 0 (helpers/title-document). */
-export type TitleLevel = 1 | 2 | 3;

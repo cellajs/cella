@@ -3,8 +3,9 @@
 import { Link } from '@tanstack/react-router';
 import { ChevronRightIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { getChannelRoute } from '~/lib/channel-route';
 import { CountBadge } from '~/modules/common/count-badge';
-import { channelTabsInMenu } from '~/modules/common/page/tab-nav';
+import { channelTabsInMenu } from '~/modules/common/page/tab-routes';
 import { useCan } from '~/modules/entities/use-can';
 import { MenuSheetChannelTabs } from '~/modules/navigation/menu-sheet/channel-tabs';
 import { FoldingChevron } from '~/modules/navigation/menu-sheet/folding-chevron';
@@ -14,7 +15,6 @@ import { RowEndSlot } from '~/modules/navigation/menu-sheet/row-end-slot';
 import { MenuSheetSection, mayCreateIn } from '~/modules/navigation/menu-sheet/section';
 import { NavSheetDivider } from '~/modules/navigation/nav-sheet-divider';
 import type { UserMenu, UserMenuItem } from '~/modules/navigation/types';
-import { getChannelRoute } from '~/utils/channel-route';
 
 const hasTabsInMenu = channelTabsInMenu('organization');
 

@@ -3,7 +3,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { type EntityRole, hierarchy } from 'shared';
-import { SelectRoles } from '~/modules/common/form-fields/select-roles';
+import { SelectRoles } from '~/modules/system/select-roles';
 
 /** The organization's default role, `member` in the template: an app that renames it runs this file unchanged. */
 const memberRole = hierarchy.getDefaultRole('organization');

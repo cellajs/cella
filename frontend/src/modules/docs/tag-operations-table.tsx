@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { GenOperationSummary } from 'sdk/docs-types';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import type { TableColumn } from '~/modules/common/data-table/types';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { MethodLabel } from '~/modules/docs/operations/method-label';
 import { ShortPath } from '~/modules/docs/operations/short-path';
@@ -13,7 +13,7 @@ interface TagOperationsTableProps {
   tagName: string;
 }
 
-const operationColumns = (tagName: string): ColumnOrColumnGroup<GenOperationSummary>[] => [
+const operationColumns = (tagName: string): TableColumn<GenOperationSummary>[] => [
   {
     key: 'method',
     name: '',

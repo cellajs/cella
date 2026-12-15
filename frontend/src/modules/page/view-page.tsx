@@ -5,7 +5,7 @@ import { notFound } from '@tanstack/react-router';
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
-import { spyPrefix } from '~/hooks/scroll-spy-store';
+import { spyAnchorId } from '~/hooks/scroll-spy';
 import { RegisterSpySections } from '~/hooks/use-scroll-spy';
 import { Spinner } from '~/modules/common/spinner';
 import { DocsTileCard } from '~/modules/docs/docs-landing-page';
@@ -13,7 +13,7 @@ import { type DocReview, getDocPageComponent, pageSectionId, useChildDocPages, u
 import { mdxComponents } from '~/modules/page/mdx-components';
 import { TocAside } from '~/modules/page/toc-aside';
 import { cn } from '~/utils/cn';
-import { dateShort } from '~/utils/date-short';
+import { dateShort } from '~/utils/format-date';
 
 /** Who reviewed the page and when; while no person has, a link to the README's AI policy where the app names its repository. */
 function ReviewNote({ review }: { review: DocReview }) {
@@ -49,7 +49,7 @@ export function ViewPage({ slug }: { slug: string }) {
     <div className="container">
       <div className="mx-auto flex max-w-4xl justify-center gap-10 lg:max-w-292">
         <div className={cn('min-w-0 flex-1', wide ? 'max-w-292' : 'max-w-208')}>
-          <div id={`${spyPrefix}${pageSectionId}`} className="prose max-w-none">
+          <div id={spyAnchorId(pageSectionId)} className="prose max-w-none">
             <h1 className="pt-6">{page.name}</h1>
             <p className="text-muted-foreground text-sm">
               {page.updatedAt && `${t('c:last_edited')} ${dateShort(page.updatedAt)} · `}

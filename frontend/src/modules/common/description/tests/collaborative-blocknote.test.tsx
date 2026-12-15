@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 interface EditorProps {
   editable?: boolean;
   collaboration?: { fragment: unknown; provider: { awareness: unknown } };
-  updateData: (blocks: string) => void;
+  onCommit: (blocks: string) => void;
   fillStatus?: boolean;
 }
 
@@ -26,29 +26,35 @@ vi.mock('~/modules/common/blocknote/blocknote-editor', () => ({
 vi.mock('~/modules/common/blocknote/lazy-full-html', () => ({
   BlockNoteFullHtml: ({ defaultValue }: { defaultValue: string }) => <div data-static>{defaultValue}</div>,
 }));
+// One loose record for every phase: the component reads `transport` only when ready, `reason` and `wasReady` only when ended.
 const connectionDefaults = {
-  ready: true,
+  phase: 'ready' as 'syncing' | 'ready' | 'ended',
   transport: 'ws' as 'none' | 'ws' | 'http',
-  stopped: false,
-  stopReason: null as 'denied' | 'refused' | 'expired' | null,
+  reason: null as 'denied' | 'refused' | 'expired' | null,
+  wasReady: true,
   rebuilds: 0,
-  unsynced: false,
-  deleted: false,
+  unsaved: false,
+  storageFailed: false,
+  presenceLive: true,
   refusal: null as 'too-large' | 'too-deep' | 'other' | null,
 };
 const connection = { awareness: {}, fragment: {}, ...connectionDefaults };
-vi.mock('~/modules/common/yjs/yjs-connections', () => ({
-  useYjsConnection: (editSessionId: string | undefined) => (editSessionId ? { ...connection } : null),
+vi.mock('~/modules/common/yjs/use-yjs-connection', () => ({
+  useYjsConnection: ({ enabled }: { enabled: boolean }) => (enabled ? { ...connection } : null),
   useCreatePending: () => false,
+  useIsStoredYDoc: () => false,
 }));
-vi.mock('~/modules/common/yjs/use-yjs-token', () => ({ useYjsToken: () => ({ token: 'token', refused: false, deleted: false }) }));
+vi.mock('@tanstack/react-query', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-query')>()),
+  useQuery: () => ({ data: 'token', error: null }),
+}));
 vi.mock('~/hooks/use-online-manager', () => ({ useOnlineManager: () => true }));
-vi.mock('~/modules/common/yjs/yjs-store', () => ({ isYjsEnabled: () => true, useStoredYDoc: () => ({ stored: false, unsynced: false }) }));
+vi.mock('~/modules/common/yjs/boot', () => ({ isYjsEnabled: () => true }));
 vi.mock('~/modules/user/user-store', () => ({ useCurrentUser: () => ({ name: 'Editor' }) }));
-vi.mock('~/modules/common/blocknote/custom-file-panel/upload-host', () => ({
+vi.mock('~/modules/common/blocknote/uploads/upload-host', () => ({
   UploadHostProvider: ({ children }: { children: unknown }) => children,
 }));
-vi.mock('~/utils/random-color', () => ({ getRandomColor: () => '#000000' }));
+vi.mock('~/modules/common/description/random-color', () => ({ getRandomColor: () => '#000000' }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 
 const { CollaborativeBlockNote } = await import('~/modules/common/description/collaborative-blocknote');
@@ -70,7 +76,7 @@ async function render(props: Partial<ComponentProps<typeof CollaborativeBlockNot
         organizationId="org-1"
         canEdit
         description={null}
-        updateData={() => {}}
+        onCommit={() => {}}
         waitingFallback={<p>waiting</p>}
         {...props}
       />,
@@ -96,13 +102,13 @@ describe('CollaborativeBlockNote after the relay reseeded the document', () => {
     expect(dropped).toBe(connection.fragment);
 
     // The connection replaced its document; the new one is not ready yet.
-    Object.assign(connection, { fragment: {}, ready: false, transport: 'none', rebuilds: 1 });
+    Object.assign(connection, { fragment: {}, phase: 'syncing', rebuilds: 1 });
     const rendered = editors.length;
     await render();
     expect(editors).toHaveLength(rendered);
     expect(showsStatic()).toBe(true);
 
-    Object.assign(connection, { ready: true, transport: 'ws' });
+    Object.assign(connection, { phase: 'ready', transport: 'ws' });
     await render();
     expect(editorMounts).toBe(2);
     expect(showsStatic()).toBe(false);
@@ -119,7 +125,7 @@ describe('CollaborativeBlockNote after the session ends', () => {
     expect(editors.at(-1)?.editable).toBe(true);
     expect(status()).toBeNull();
 
-    Object.assign(connection, { stopped: true, stopReason: 'expired' });
+    Object.assign(connection, { phase: 'ended', reason: 'expired' });
     await render();
 
     const last = editors.at(-1);

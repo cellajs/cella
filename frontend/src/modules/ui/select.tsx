@@ -2,25 +2,30 @@
 
 import { Select as SelectPrimitive } from '@base-ui/react/select';
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
-import { createContext, useContext, useState } from 'react';
+import { createContext, use, useState } from 'react';
 import { type PositionedContentProps, popupSideOffset } from '~/modules/ui/popover';
 import { cn } from '~/utils/cn';
 
 // Hands the value to SelectItem for its check mark: Base UI's ItemIndicator can show a stale selection.
-const SelectValueContext = createContext<string | null | undefined>(undefined);
+const SelectValueContext = createContext<string | readonly string[] | null | undefined>(undefined);
 
-interface SelectProps<V extends string> extends Omit<SelectPrimitive.Root.Props<V>, 'onValueChange'> {
+interface SelectProps<V extends string, Multiple extends boolean | undefined> extends Omit<SelectPrimitive.Root.Props<V, Multiple>, 'onValueChange'> {
   /** Not called when Base UI sets the value to `null`. */
-  onValueChange?: (value: V) => void;
+  onValueChange?: (value: Multiple extends true ? V[] : V) => void;
 }
 
 /** Pass `items` when labels differ from values: SelectValue reads them before the popup has ever mounted. */
-export function Select<V extends string>({ onValueChange, value, defaultValue, ...props }: SelectProps<V>) {
+export function Select<V extends string, Multiple extends boolean | undefined = false>({
+  onValueChange,
+  value,
+  defaultValue,
+  ...props
+}: SelectProps<V, Multiple>) {
   // Mirrors an uncontrolled value for the check mark in SelectItem
   const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue);
 
   return (
-    <SelectValueContext.Provider value={value === undefined ? uncontrolledValue : value}>
+    <SelectValueContext value={value === undefined ? uncontrolledValue : value}>
       <SelectPrimitive.Root
         data-slot="select"
         value={value}
@@ -31,7 +36,7 @@ export function Select<V extends string>({ onValueChange, value, defaultValue, .
         }}
         {...props}
       />
-    </SelectValueContext.Provider>
+    </SelectValueContext>
   );
 }
 
@@ -98,8 +103,8 @@ export function SelectLabel({ className, ...props }: SelectPrimitive.GroupLabel.
 }
 
 export function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Props) {
-  const selectValue = useContext(SelectValueContext);
-  const isSelected = selectValue !== undefined && props.value !== undefined && selectValue === props.value;
+  const selectValue = use(SelectValueContext);
+  const isSelected = Array.isArray(selectValue) ? selectValue.includes(props.value) : selectValue !== undefined && selectValue === props.value;
 
   return (
     <SelectPrimitive.Item

@@ -7,8 +7,8 @@ import { appConfig } from 'shared';
 import { addI18nFormatters, i18nDefaultVariables } from 'shared/i18n-text';
 import { z } from 'zod';
 import { env } from '~/env';
+import { formErrorMessage } from '~/lib/form-error-message';
 import { lazyLocaleBackend, locales } from '~/lib/i18n-locales';
-import { formErrorMessage } from '~/utils/form-error-message';
 
 /** Bundles the default language; the others load as lazy hashed chunks. */
 const initOptions: InitOptions = {

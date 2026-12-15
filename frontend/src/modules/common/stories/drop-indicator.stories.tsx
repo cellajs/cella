@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { ReactNode } from 'react';
 import { DropIndicator } from '~/modules/common/drop-indicator';
 
 const meta = { title: 'common/DropIndicator', component: DropIndicator, tags: ['autodocs'], parameters: { layout: 'centered' } } satisfies Meta<
@@ -10,7 +11,7 @@ const meta = { title: 'common/DropIndicator', component: DropIndicator, tags: ['
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const Container = ({ children }: { children: React.ReactNode }) => (
+const Container = ({ children }: { children: ReactNode }) => (
   <div className="border-muted-foreground/30 text-muted-foreground relative flex h-24 w-48 items-center justify-center rounded-md border border-dashed text-sm">
     Drop target
     {children}

@@ -2,16 +2,16 @@
 
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
+import type { RenderEditCellProps } from '~/modules/common/data-grid/types';
 import { SelectDrawer, type SelectDrawerOption } from '~/modules/common/form-fields/select-drawer';
 import { NamedText } from '~/modules/common/named-text';
 import { Combobox, ComboboxItem, ComboboxItemIndicator, ComboboxList } from '~/modules/ui/combobox';
 import { Popover, PopoverContent } from '~/modules/ui/popover';
-import type { RenderEditCellProps } from '../types';
 
 /** No outside-click commit: a click in the portaled popover would commit the edit twice. */
 export const enumSelectEditorOptions = { editorType: 'select', commitOnOutsideClick: false, displayCellContent: true } as const;
 
-interface Props<TRow, TValue extends string> extends Pick<RenderEditCellProps<TRow>, 'column' | 'onRowChange' | 'onClose'> {
+interface EnumSelectProps<TRow, TValue extends string> extends Pick<RenderEditCellProps<TRow>, 'column' | 'onRowChange' | 'onClose'> {
   row: TRow;
   options: readonly TValue[];
   renderOption: (value: TValue) => ReactNode;
@@ -29,7 +29,7 @@ export function RenderEnumSelect<TRow extends { id: string; name?: string | null
   renderOption,
   currentValue,
   setValue,
-}: Props<TRow, TValue>) {
+}: EnumSelectProps<TRow, TValue>) {
   // Resolved once the probe mounts: base-ui accepts a `null` anchor and repositions once it is set.
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const isMobile = useBreakpointBelow('sm');
@@ -62,7 +62,7 @@ export function RenderEnumSelect<TRow extends { id: string; name?: string | null
         title={column.name}
         lead={lead}
         options={normalized}
-        value={currentValue}
+        selected={[currentValue]}
         onSelect={handleSelect}
       />
     );
@@ -88,15 +88,13 @@ export function RenderEnumSelect<TRow extends { id: string; name?: string | null
   );
 }
 
-function EnumSelectMenu<TValue extends string>({
-  currentValue,
-  options,
-  onSelect,
-}: {
+interface EnumSelectMenuProps<TValue extends string> {
   currentValue: TValue;
   options: SelectDrawerOption<TValue>[];
   onSelect: (value: TValue) => void;
-}) {
+}
+
+function EnumSelectMenu<TValue extends string>({ currentValue, options, onSelect }: EnumSelectMenuProps<TValue>) {
   // The Popover does not auto-focus a child, so the listbox is focused for arrow and typeahead keys.
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => listRef.current?.focus({ preventScroll: true }), []);

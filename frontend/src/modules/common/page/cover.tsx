@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { ImageUpIcon } from 'lucide-react';
-import { memo, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { openImageUpload } from '~/modules/common/uploader/open-image-upload';
@@ -19,11 +19,11 @@ export interface CoverEdit {
 
 interface PageCoverProps {
   id: string;
-  url?: string | null;
+  url: string | null;
   edit?: CoverEdit;
 }
 
-function PageCoverBase({ id, url, edit }: PageCoverProps) {
+export function PageCover({ id, url, edit }: PageCoverProps) {
   const { t } = useTranslation();
   // A fresh upload shows at once and holds until `url` moves off the value the upload replaced
   const [upload, setUpload] = useState<{ url: string; replaces: PageCoverProps['url'] } | null>(null);
@@ -31,23 +31,22 @@ function PageCoverBase({ id, url, edit }: PageCoverProps) {
 
   const uploadLabel = t(coverUrl ? 'c:change_resource' : 'c:upload_resource', { resource: t('c:cover') });
 
-  const openUploadDialog = () => {
+  const openUploadDialog = (edit: CoverEdit) => {
     openImageUpload({
       templateId: 'banner',
-      organizationId: edit?.organizationId,
+      organizationId: edit.organizationId,
       title: uploadLabel,
       onUploaded: (bannerUrl) => {
         setUpload({ url: bannerUrl, replaces: url });
-        edit?.onUpdate(bannerUrl);
+        edit.onUpdate(bannerUrl);
       },
-      onDelete:
-        coverUrl && edit
-          ? () => {
-              // Without this, a cover uploaded over no cover shows again once `url` is back to null
-              setUpload(null);
-              edit.onDelete();
-            }
-          : undefined,
+      onDelete: coverUrl
+        ? () => {
+            // Without this, a cover uploaded over no cover shows again once `url` is back to null
+            setUpload(null);
+            edit.onDelete();
+          }
+        : undefined,
     });
   };
 
@@ -62,7 +61,7 @@ function PageCoverBase({ id, url, edit }: PageCoverProps) {
           variant="glass"
           size="xs"
           className="bg-background/50 hover:bg-background/75 dark:bg-background/75 absolute top-4 right-4 backdrop-blur-xs max-sm:size-10"
-          onClick={openUploadDialog}
+          onClick={() => openUploadDialog(edit)}
         >
           <ImageUpIcon />
           <span className="max-sm:sr-only">{uploadLabel}</span>
@@ -71,5 +70,3 @@ function PageCoverBase({ id, url, edit }: PageCoverProps) {
     </div>
   );
 }
-
-export const PageCover = memo(PageCoverBase);

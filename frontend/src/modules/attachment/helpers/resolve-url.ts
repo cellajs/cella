@@ -11,7 +11,7 @@ import { downloadService } from '~/modules/attachment/offline/download-service';
 import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
 import { getPresignedUrlBatched, PresignRejectedError } from '~/modules/attachment/presign-batch';
 import { fetchAttachment, findAttachmentInCache } from '~/modules/attachment/query';
-import { useUserStore } from '~/modules/user/user-store';
+import { userStore } from '~/modules/user/user-store';
 
 interface ResolvedUrl {
   url: string;
@@ -136,7 +136,7 @@ export async function resolveBlockNoteFileRef(ref: string, ctx: RefContext = {})
   return getPresignedUrlBatched(media.id, variant, tenantId, organizationId).catch(async (error) => {
     if (!(error instanceof PresignRejectedError)) throw error;
     // Signed out, no row is readable: the read would answer 401.
-    if (!useUserStore.getState().user) return '';
+    if (!userStore.getState().user) return '';
     // The permission-checked read tells a row not uploaded yet apart from a row gone or denied.
     const row = await fetchAttachment(tenantId, organizationId, media.id);
     if (row && isPendingUpload(row)) markPendingUpload(media.id, row.createdBy);

@@ -3,6 +3,7 @@
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group';
+import { useRender } from '@base-ui/react/use-render';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { type ComponentProps, useLayoutEffect, useRef } from 'react';
 import { cn } from '~/utils/cn';
@@ -22,7 +23,7 @@ const trackVariants = cva(
 );
 
 /** One weight in both states: a heavier active label would resize its segment and shift the others. */
-export const segmentClassName =
+const segmentClassName =
   'focus-effect active:press relative inline-flex min-w-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-sm px-(--segment-px) font-medium text-muted-foreground transition-colors hover:text-foreground not-data-checked:not-aria-[current=page]:hover:bg-hover data-disabled:pointer-events-none data-disabled:opacity-50 data-checked:text-foreground aria-[current=page]:text-foreground';
 
 /** Finds the active segment in the DOM: a caller's selection state never has to reach the pill. */
@@ -106,7 +107,7 @@ export function SegmentedMenuItem({ className, ...props }: MenuPrimitive.RadioIt
   );
 }
 
-/** For routes: each child is a `<Link>` with `segmentClassName`, the active child with `aria-current="page"`. */
+/** For routes: each child is a `SegmentedNavItem` that renders a `<Link>`, the active child with `aria-current="page"`. */
 export function SegmentedNav({ className, size, children, ...props }: ComponentProps<'nav'> & VariantProps<typeof trackVariants>) {
   return (
     <nav data-slot="segmented-nav" className={cn(trackVariants({ size }), className)} {...props}>
@@ -114,4 +115,12 @@ export function SegmentedNav({ className, size, children, ...props }: ComponentP
       <SegmentedPill />
     </nav>
   );
+}
+
+export function SegmentedNavItem({ className, render, ...props }: useRender.ComponentProps<'a'>) {
+  return useRender({
+    defaultTagName: 'a',
+    render,
+    props: { 'data-slot': 'segmented-nav-item', draggable: false, className: cn(segmentClassName, className), ...props },
+  });
 }

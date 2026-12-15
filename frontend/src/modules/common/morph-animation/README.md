@@ -33,7 +33,7 @@ How it works:
   marketing hues instead: each frame has a specific one-or-two-hue palette that slowly rotates.
 - **Soft-edge grains.** The field is quantized to a fine grid; cells outside the
   boundary survive probabilistically, shrink and fade individually, so the edge
-  dissolves granularly. A grain stamps as a square or a small plus (`stamp` prop).
+  dissolves granularly. A grain is a small plus.
 - **Theme-aware shading.** Dark mode glows: brighter band core, white rim. Light mode
   uses saturated hues and an even band body with a faint contour, so a band reads as
   one color in the low-opacity `mix-blend-multiply` layer both variants are shown in. The
@@ -55,7 +55,7 @@ How it works:
 
 The component props are the tuning surface per page: `variant`, `grid` (pixel density),
 `speed` (clock scale, 1 = prototype pace), `overscan` (canvas margin around the shape;
-below 1 it magnifies), `stamp`, `palette`, `still` and `fizz`.
+below 1 it magnifies), `palette`, `still` and `fizz`.
 
 A still freezes the clock at a chosen value: the piece condenses in on mount, in view or not,
 then holds that frame and draws again only when the theme or another prop changes. A page

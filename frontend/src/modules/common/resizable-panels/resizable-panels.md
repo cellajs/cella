@@ -71,10 +71,7 @@ In collapse and expand zones a curtain grows from the dragged separator with pro
 
 The leading edge ends where the dragged separator stops after the snap. As the curtain grows, the edge widens to the separator's width while the separator thins and fades, so at the snap the separator takes the edge's place.
 
-As progress grows, the panel content fades out:
-
-- `fade="all"` (default): all content fades.
-- `fade="marked"`: only content the other state lacks fades, so whatever both states show (frame, avatar, counts) stays solid. Content that only the collapsed state shows can fade in at its collapsed position, so a collapse hint at full progress already shows the collapsed panel.
+As progress grows, the content the other state lacks fades out (`hint-fade-out`). Whatever both states show (frame, avatar, counts) stays solid. Content that only the collapsed state shows can fade in at its collapsed position (`hint-fade-in`): a collapse hint at full progress already shows the collapsed panel.
 
 When a panel opens, its marked content fades in.
 
@@ -84,7 +81,7 @@ No cascade: a key only touches the two panels beside the separator. A collapsed 
 
 - **Arrow keys** move the separator by 20px. The victim stops at `minWidth`: an arrow never collapses a panel. The grower takes what the victim gave, uncapped.
 - **A collapsed grower** opens to `minWidth` when an arrow or Home/End pulls it open, also when the victim is already at `minWidth`. Then L2's refit rules apply, because the total grew.
-- **Home/End** take the separator to its limit in one press: Home collapses the left panel, End the right one, and the other takes the freed width. If the other was collapsed, that swaps them. A non-collapsible panel stops at `minWidth`.
+- **Home/End** take the separator to its limit in one press: Home collapses the left panel, End the right one, and the other takes the freed width. If the other was collapsed, that swaps them.
 - **Enter** toggles collapse on the left panel of the separator. The last panel has no separator of its own: only its handle reaches it.
 
 ## G6: Mode detection
@@ -102,7 +99,6 @@ During a drag every pixel freed by victims goes to the grower, uncapped in both 
 - Phase 1: shrink victims toward `minWidth` in order away from the separator.
 - Phase 2: collapse, only after all victims are at min, nearest first: each victim enters the collapse zone and collapses before the next is touched; freed pixels fund the grower (G8).
 - Panels collapsed at drag start are skipped in both phases.
-- Non-collapsible victims stop at `minWidth` in phase 1 and are skipped in phase 2.
 
 ```
   Before:
@@ -187,11 +183,11 @@ The expand cost (`minWidth - collapsedWidth`) is subtracted from the remaining d
 
 ## Lifecycle
 
-- **L1, first mount:** a panel's width is its `defaultLayout` entry, else its last expanded width in this group, else `minWidth`. Every collapsible panel reports its state through `onCollapseChange`. The row then refits (R1) and, if that changes a width, saves (P1).
+- **L1, first mount:** a panel's width is its `defaultLayout` entry, else its last expanded width in this group, else `minWidth`. Every panel reports its state through `onCollapseChange`. The row then refits (R1) and, if that changes a width, saves (P1).
 - **L2, panel added:** it takes its width as in L1, and the row refits: autoFill scales the others to make room, overflow grows the container. Crossing the min sum switches the mode (G6).
 - **L3, panel removed:** the row refits to take up the room. The consumer keeps the stored width, so a panel that returns takes its old place in the proportions; failing that, the group remembers its last expanded width.
 - **L4, reorder:** widths stay with their panels and a separator stays at its index, so it now sits between other panels. Every separator-index lookup re-sorts by DOM order. A reorder saves nothing.
-- **L5, group `id`:** a new `id` re-registers every panel against `defaultLayout`. With the same `id`, a changed `defaultLayout` is only read when a panel registers.
+- **L5, group `key`:** a new `key` remounts the group, which re-registers every panel against `defaultLayout`. With the same `key`, a changed `defaultLayout` is only read when a panel registers.
 - **L6, panel set changes during a drag:** the drag aborts. Widths go back to the drag's start, nothing is saved, and the rest of that pointer gesture is ignored.
 - **L7, observers:** a `ResizeObserver` watches the container and its parent, on both axes, and refits unless a drag runs. On a board whose height follows its lists, a list changing height therefore refits too.
 - **L8, pointer:** only the primary button starts a drag, only the pointer that started it moves it, and a `pointercancel` aborts it as in L6.
@@ -217,34 +213,17 @@ The expand cost (`minWidth - collapsedWidth`) is subtracted from the remaining d
 - **T2, `expandPanel`:** a no-op on an open panel, nothing saved. `BoardLayout` calls it when the store marks a panel open from outside.
 - **T3, no room to open:** the row goes to overflow (G6). A panel never closes to make room for another.
 - **T4, all closed:** allowed. The row shows its strips and empty space, with no min-width. Opening one fills the row.
-- **T5, non-collapsible:** toggling does nothing.
 - **T6, glide:** a toggle, `expandPanel` and Home/End (G5) move every width in one 200ms eased step. A panel that opens or closes keeps its content at its open width: the moving edge uncovers or covers it. A closing panel's content fades as a collapse hint fades it (G4), and its open content stays mounted until the step ends, when its collapse is reported (P3). A drag never glides: starting one lands a running glide on its target. With reduced motion the widths change at once.
 
 ## Saving
 
 - **P1, `onLayoutChanged`** fires with the widths of all mounted panels after: a drag ends, a keyboard action (also one that moved nothing), a toggle, a refit that changed a width. A refit from a resize fires once no resize followed for 150ms, because a resize refits on every frame, and one still pending at unmount is dropped. It does not fire on an aborted drag.
 - **P2, what is saved:** rendered widths. A stored width at or below `collapsedWidth` means collapsed; the consumer keeps entries of unmounted panels.
-- **P3, `onCollapseChange`** fires when a collapsible panel registers and on each change, for a panel a glide closes once the glide ends (T6). Collapsed is `width <= collapsedWidth`.
+- **P3, `onCollapseChange`** fires when a panel registers and on each change, for a panel a glide closes once the glide ends (T6). Collapsed is `width <= collapsedWidth`.
 
 ## Contract with the parent and panels
 
 - **C1, parent:** the group measures its parent and fills it. Overflow mode only works if the parent can scroll, as `ScrollArea` does: a clipping parent cuts off what overflows, with no way to reach it.
-- **C2, sizes:** `minWidth` and `collapsedWidth` are per panel, and every panel is collapsible. The layout rules also handle mixed sizes and a panel that is not collapsible, but every consumer today uses one size.
+- **C2, sizes:** `minWidth` and `collapsedWidth` are per panel, and every panel is collapsible. The layout rules also handle mixed sizes, but every consumer today uses one size.
 - **C3, direction:** left to right only.
 - **C4, separators:** separator `i` sits between panels `i` and `i + 1`, so `index` has no gaps. The last panel has none after it.
-
-## Must-fit (`mustFit`)
-
-For a parent that cannot scroll, such as a public page. The rules above hold unless one of these replaces them. Fixed for the group's lifetime.
-
-- **F1, the row fits:** it always fills its parent exactly, with no container min-width and no overflow mode. G6, O2, R2, R3 and R5 do not apply.
-- **F2, closing:** a panel that does not fit collapses to its strip. It is not hidden, because its tasks would look gone.
-- **F3, which closes:** the least recently touched, among equals the rightmost. A panel just opened, just added or holding focus closes last.
-- **F4, room returns:** panels the fit closed reopen, last closed first, once one fits with 24px to spare. Without the margin a classic scrollbar appearing could close a panel, shorten the page, remove the scrollbar and reopen it. A panel the user closed stays closed.
-- **F5, one stays open:** toggling the last open panel does nothing.
-- **F6, too narrow for one:** one panel stays open and the rest is clipped. Give the group few enough panels for the narrowest width it renders at.
-- **F7, swap:** dragging a closed panel open with no room closes the direct victim, instead of G10. Until the victims can pay for it, the drag holds at the gate, whatever the pointer does. The total never changes.
-- **F8, what is saved:** the user's choice, not the rendered widths (replaces P2 and T1). A drag or keyboard action that moved something makes the row as it now stands the choice, leaving out panels the fit closed. A toggle changes only that panel, and reopens it at its own earlier choice. Nothing else writes the choice, so a resize, mount, or added or removed panel never saves, and narrowing and widening again brings back the same widths.
-- **F9, observers:** only a change of the parent's width refits (replaces L7). Lists changing height do not.
-
-Rendered widths come from one function of the choice and the available width, `fitPanels`. It holds for any stored value, so a stale or corrupt width can change proportions but not break the layout.

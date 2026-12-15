@@ -1,160 +1,106 @@
 // review:unreviewed
 
-import type { Key, KeyboardEvent } from 'react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import type { ClipboardEvent, ComponentProps, Key, KeyboardEvent, ReactNode } from 'react';
+import '~/modules/common/data-grid/style/data-grid.css';
 import { useCurrentBreakpoint } from '~/hooks/use-breakpoints';
 import { useLatestCallback } from '~/hooks/use-latest-ref';
-import { defaultRenderCell } from './cell';
-import { EditCell } from './edit-cell';
-import { HeaderRow } from './header-row';
-import {
-  HeaderRowSelectionChangeContext,
-  HeaderRowSelectionContext,
-  type HeaderRowSelectionContextValue,
-  measureAllColumnWidths,
-  RowSelectionChangeContext,
-  useCalculatedColumns,
-  useColumnWidths,
-  useDragAutoScroll,
-  useGridDimensions,
-  useMeasuredRowHeights,
-  useNearEnd,
-  useViewportRows,
-} from './hooks';
-import { useStickyHeader } from './hooks/use-sticky-header';
-import { PendingRows } from './pending-rows';
-import { defaultRenderRow } from './row';
-import { RowDragCell, type RowDragConfig, RowDropTarget } from './row-drag';
+import { HeaderCheckboxContext, useRowCheckboxes } from '~/modules/common/data-grid/checkbox-column';
+import { EditCell } from '~/modules/common/data-grid/edit-cell';
+import { HeaderRow } from '~/modules/common/data-grid/header-row';
+import { headerRowIdx, useActiveCell } from '~/modules/common/data-grid/hooks/use-active-cell';
+import { useCalculatedColumns } from '~/modules/common/data-grid/hooks/use-calculated-columns';
+import { useColumnWidths } from '~/modules/common/data-grid/hooks/use-column-widths';
+import { useDragAutoScroll } from '~/modules/common/data-grid/hooks/use-drag-auto-scroll';
+import { useGridDimensions } from '~/modules/common/data-grid/hooks/use-grid-dimensions';
+import { useNearEnd } from '~/modules/common/data-grid/hooks/use-near-end';
+import { useRowLayout } from '~/modules/common/data-grid/hooks/use-row-layout';
+import { useStickyHeader } from '~/modules/common/data-grid/hooks/use-sticky-header';
+import { renderMeasuringCells } from '~/modules/common/data-grid/measuring-cells';
+import { PendingRows } from '~/modules/common/data-grid/pending-rows';
+import { defaultRenderRow } from '~/modules/common/data-grid/row';
+import { useRowDrag } from '~/modules/common/data-grid/row-drag';
 import type {
   ActiveModes,
   CalculatedColumn,
+  CellEdit,
   CellMouseEventHandler,
   CellNavigationMode,
-  CellRendererProps,
-  ColumnOrColumnGroup,
+  Column,
   ColumnWidths,
-  Maybe,
-  Position,
-  Renderers,
   RenderRowProps,
-  RowsChangeData,
-  SelectCellOptions,
-  SelectHeaderRowEvent,
-  SelectRowEvent,
   SortColumn,
   TreeRowAttributes,
-} from './types';
-import {
-  canExitGrid,
-  cellValue,
-  cellValueToText,
-  cn,
-  computeMergedSlotExtraHeight,
-  computeWrapTextRowHeight,
-  getNextSelectedCellPosition,
-  hasWrapTextColumns,
-  isCellEditableUtil,
-  isCtrlKeyHeldDown,
-  isDefaultCellInput,
-  renderMeasuringCells,
-  scrollIntoView,
-  sign,
-} from './utils/grid-utils';
+} from '~/modules/common/data-grid/types';
+import { cellValue } from '~/modules/common/data-grid/utils/cell-value';
+import { getNextPosition, isCtrlKeyHeldDown, isDefaultCellInput } from '~/modules/common/data-grid/utils/keyboard-utils';
+import { canExitGrid, getNextSelectedCellPosition, isSamePosition } from '~/modules/common/data-grid/utils/selected-cell-utils';
+import { cn } from '~/utils/cn';
 
-/** Matches the default row height of `DataTable`; a header over taller rows stays this tall. */
-const maxHeaderRowHeight = 52;
-
-const getHeaderRowHeight = (rowHeight: number | ((row: never) => number)) =>
-  Math.min(typeof rowHeight === 'number' ? rowHeight : 35, maxHeaderRowHeight);
-
-interface SelectCellState extends Position {
-  readonly mode: 'SELECT';
+function cellValueToText(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value === 'object') return 'name' in value && value.name != null ? String(value.name) : '';
+  return String(value);
 }
 
-interface EditCellState<TRow> extends Position {
-  readonly mode: 'EDIT';
-  readonly row: TRow;
-  readonly originalRow: TRow;
-}
-
-type SharedDivProps = Pick<
-  React.ComponentProps<'div'>,
-  'aria-label' | 'aria-labelledby' | 'aria-description' | 'aria-describedby' | 'aria-rowcount' | 'className'
->;
-
-export interface DataGridProps<TRow, K extends Key = Key> extends SharedDivProps {
-  columns: readonly ColumnOrColumnGroup<NoInfer<TRow>>[];
+export interface DataGridProps<TRow> extends Pick<ComponentProps<'div'>, 'aria-label' | 'className'> {
+  columns: readonly Column<TRow>[];
   rows: readonly TRow[];
   /** Number of loading rows to draw while `rows` is empty. */
-  pendingRows?: Maybe<number>;
-  rowKeyGetter: (row: NoInfer<TRow>) => K;
-  onRowsChange?: Maybe<(rows: NoInfer<TRow>[], data: RowsChangeData<NoInfer<TRow>>) => void>;
+  pendingRows?: number;
+  rowKeyGetter: (row: NoInfer<TRow>) => string;
+  /** Runs once per committed cell edit, with the edited row. */
+  onCellEdit?: (row: TRow, edit: CellEdit) => void;
 
   /** In px */
-  rowHeight?: Maybe<number | ((row: NoInfer<TRow>) => number)>;
-  columnWidths?: Maybe<ColumnWidths>;
-  onColumnWidthsChange?: Maybe<(columnWidths: ColumnWidths) => void>;
+  rowHeight: number;
+  columnWidths: ColumnWidths;
+  onColumnWidthsChange: (columnWidths: ColumnWidths) => void;
 
-  selectedRows?: Maybe<ReadonlySet<K>>;
-  isRowSelectionDisabled?: Maybe<(row: NoInfer<TRow>) => boolean>;
-  onSelectedRowsChange?: Maybe<(selectedRows: Set<NoInfer<K>>) => void>;
-  sortColumns?: Maybe<readonly SortColumn[]>;
-  onSortColumnsChange?: Maybe<(sortColumns: SortColumn[]) => void>;
+  selectedRows?: ReadonlySet<string>;
+  isRowSelectionDisabled?: (row: TRow) => boolean;
+  onSelectedRowsChange?: (selectedRows: Set<string>) => void;
+  sortColumns?: readonly SortColumn[];
+  onSortColumnsChange?: (sortColumns: SortColumn[]) => void;
 
   onCellClick?: CellMouseEventHandler<TRow>;
   /** Turns on row drag by the `rowDragHandle` column. */
-  onRowReorder?: Maybe<(fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => void>;
+  onRowReorder?: (fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => void;
   /** Makes the middle half of each row a drop zone that reparents, for tree data. */
-  onRowReparent?: Maybe<(fromIdx: number, toIdx: number) => void>;
+  onRowReparent?: (fromIdx: number, toIdx: number) => void;
   /** Checked on every drag move; a refused zone falls back to the nearest allowed zone, else nothing drops. */
-  canDropRow?: Maybe<(args: { fromIdx: number; toIdx: number; zone: 'top' | 'bottom' | 'center' }) => boolean>;
+  canDropRow?: (args: { fromIdx: number; toIdx: number; zone: 'top' | 'bottom' | 'center' }) => boolean;
   /** Fills the native drag preview; defaults to a generic preview. */
-  renderRowDragPreview?: Maybe<(row: NoInfer<TRow>) => React.ReactNode>;
+  renderRowDragPreview?: (row: TRow) => ReactNode;
 
-  enableVirtualization?: Maybe<boolean>;
+  enableVirtualization: boolean;
   /** Pins header rows below the sticky stack while a window-scrolled grid passes the viewport top; never below `sm` */
-  enableStickyHeader?: Maybe<boolean>;
+  enableStickyHeader?: boolean;
   /** Vertical auto-scroll of the viewport during a row drag */
-  enableDragAutoScroll?: Maybe<boolean>;
+  enableDragAutoScroll?: boolean;
 
   /** Level-triggered near-end state, reported as false on exit and on unmount. */
-  onNearEndChange?: Maybe<(nearEnd: boolean) => void>;
+  onNearEndChange?: (nearEnd: boolean) => void;
 
-  renderers?: Maybe<Renderers<NoInfer<TRow>>>;
+  /** Defaults to `defaultRenderRow`. */
+  renderRow?: (key: Key, props: RenderRowProps<TRow>) => ReactNode;
   /** Makes the grid a treegrid; each row takes the attributes returned for its index. */
-  treeRow?: Maybe<(rowIdx: number) => TreeRowAttributes>;
-  isCompact?: Maybe<boolean>;
-  hideHeader?: Maybe<boolean>;
+  treeRow?: (rowIdx: number) => TreeRowAttributes;
+  isCompact?: boolean;
+  hideHeader?: boolean;
 }
-
-const emptyColumnWidths: ReadonlyMap<string, number> = new Map();
-
-/** The header row's `rowIdx`; body rows count from 0. */
-const headerRowIdx = -1;
 
 const navigationKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
 
-/** Ignores sub-pixel jitter to skip redundant state updates. */
-function sameColumnWidths(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean {
-  if (a.size !== b.size) return false;
-  for (const [key, width] of a) {
-    const other = b.get(key);
-    if (other === undefined || Math.abs(other - width) > 0.5) return false;
-  }
-  return true;
-}
-
-export function DataGrid<TRow, K extends Key = Key>(props: DataGridProps<TRow, K>) {
+export function DataGrid<TRow>(props: DataGridProps<TRow>) {
   const {
     columns: rawColumns,
     rows,
     pendingRows: rawPendingRows,
     rowKeyGetter,
-    onRowsChange,
-    rowHeight: rawRowHeight,
-    columnWidths: columnWidthsRaw,
-    onColumnWidthsChange: onColumnWidthsChangeRaw,
+    onCellEdit,
+    rowHeight,
+    columnWidths,
+    onColumnWidthsChange,
     selectedRows,
     isRowSelectionDisabled,
     onSelectedRowsChange,
@@ -165,56 +111,17 @@ export function DataGrid<TRow, K extends Key = Key>(props: DataGridProps<TRow, K
     onRowReparent,
     canDropRow,
     renderRowDragPreview,
-    enableVirtualization: rawEnableVirtualization,
+    enableVirtualization,
     enableStickyHeader: rawEnableStickyHeader,
-    enableDragAutoScroll: rawEnableDragAutoScroll,
+    enableDragAutoScroll = false,
     onNearEndChange,
-    renderers,
+    renderRow = defaultRenderRow,
     className,
     treeRow,
     'aria-label': ariaLabel,
-    'aria-labelledby': ariaLabelledBy,
-    'aria-description': ariaDescription,
-    'aria-describedby': ariaDescribedBy,
-    'aria-rowcount': rawAriaRowCount,
     isCompact,
     hideHeader,
   } = props;
-
-  const baseRowHeight = rawRowHeight ?? 35;
-  const headerRowHeight = hideHeader ? 0 : getHeaderRowHeight(baseRowHeight);
-  const userRenderRow = renderers?.renderRow ?? defaultRenderRow;
-  const userRenderCell = renderers?.renderCell ?? defaultRenderCell;
-  // Latest refs keep the row-drag config stable when callers pass non-memoized callbacks.
-  const onRowReorderLatest = useLatestCallback(onRowReorder ?? (() => {}));
-  const onRowReparentLatest = useLatestCallback(onRowReparent ?? (() => {}));
-  const canDropRowLatest = useLatestCallback(canDropRow ?? (() => true));
-  const renderRowDragPreviewLatest = useLatestCallback(renderRowDragPreview ?? (() => null));
-  // Row-DnD renderCell identity keys only on which features are enabled, not on the caller's callbacks.
-  const rowDragEnabled = onRowReorder != null;
-  const reparentEnabled = onRowReparent != null;
-  const canDropRowEnabled = canDropRow != null;
-  const dragPreviewEnabled = renderRowDragPreview != null;
-  const rowDragConfig: RowDragConfig<TRow> | null = rowDragEnabled
-    ? {
-        onRowReorder: onRowReorderLatest,
-        onRowReparent: reparentEnabled ? onRowReparentLatest : undefined,
-        canDropRow: canDropRowEnabled ? canDropRowLatest : undefined,
-        renderRowDragPreview: dragPreviewEnabled ? renderRowDragPreviewLatest : undefined,
-      }
-    : null;
-  const renderCell = rowDragConfig
-    ? (key: Key, props: CellRendererProps<TRow>) =>
-        props.column.rowDragHandle === true ? <RowDragCell<TRow> key={key} {...props} config={rowDragConfig} /> : userRenderCell(key, props)
-    : userRenderCell;
-  const renderRow = rowDragConfig
-    ? (key: Key, props: RenderRowProps<TRow>) => (
-        <RowDropTarget<TRow> key={key} rowKey={key} {...props} config={rowDragConfig} renderRow={userRenderRow} />
-      )
-    : userRenderRow;
-  const noRowsFallback = renderers?.noRowsFallback;
-  const enableVirtualization = rawEnableVirtualization ?? true;
-  const enableDragAutoScroll = rawEnableDragAutoScroll ?? false;
 
   const currentBreakpoint = useCurrentBreakpoint();
 
@@ -222,346 +129,80 @@ export function DataGrid<TRow, K extends Key = Key>(props: DataGridProps<TRow, K
   const isMobileBreakpoint = currentBreakpoint === 'xs';
   const activeModes: ActiveModes = { compact: isCompact ?? false, mobile: isMobileBreakpoint };
 
-  // Disable row selection on the smallest breakpoint (xs) where checkboxes are hidden
-  const effectiveSelectedRows = isMobileBreakpoint ? undefined : selectedRows;
-  const effectiveOnSelectedRowsChange = isMobileBreakpoint ? undefined : onSelectedRowsChange;
-
   // Never pinned on xs, where the header would take a row of a short screen.
   const enableStickyHeader = (rawEnableStickyHeader ?? true) && !isMobileBreakpoint && !hideHeader;
-
-  const [columnWidthsInternal, setColumnWidthsInternal] = useState((): ColumnWidths => columnWidthsRaw ?? new Map());
-  const shouldFocusCellRef = useRef(false);
-  // Skips the scroll when an editor closes onto the same cell: its sticky-header margin would jump the page.
-  const skipScrollOnFocusRef = useRef(false);
-  // The row a Shift-click extends from, by key: its index changes when the rows sort or filter.
-  const [selectionAnchorKey, setSelectionAnchorKey] = useState<K | null>(null);
-
-  const isColumnWidthsControlled = columnWidthsRaw != null && onColumnWidthsChangeRaw != null;
-  const columnWidths = isColumnWidthsControlled ? columnWidthsRaw : columnWidthsInternal;
-  const onColumnWidthsChange = isColumnWidthsControlled ? onColumnWidthsChangeRaw : setColumnWidthsInternal;
+  const pendingRows = rows.length === 0 ? (rawPendingRows ?? 0) : 0;
 
   const getColumnWidth = (column: CalculatedColumn<TRow>) => columnWidths.get(column.key) ?? column.width;
 
-  const { gridRef, viewportHeight, scrollTop, measured } = useGridDimensions(undefined, enableVirtualization);
-
+  const { gridRef, viewportHeight, scrollTop, measured } = useGridDimensions(enableVirtualization);
   const { columns, templateColumns } = useCalculatedColumns({ rawColumns, getColumnWidth, currentBreakpoint, activeModes });
-
-  // Motion-animated reorder needs every row mounted: virtualized rows unmount mid-scroll and break FLIP.
-  const animateReorder = rowDragEnabled && !enableVirtualization;
-
-  useStickyHeader(gridRef, headerRowHeight, enableStickyHeader);
-
-  useDragAutoScroll(gridRef, enableDragAutoScroll);
-
-  // Measuring cells give flex-resolved widths, which keep wrapped-row estimates in step with resizing.
-  const [renderedColumnWidths, setRenderedColumnWidths] = useState<ReadonlyMap<string, number>>(emptyColumnWidths);
-  const wrapTextEnabled = hasWrapTextColumns(columns);
-  useLayoutEffect(() => {
-    if (!wrapTextEnabled) {
-      setRenderedColumnWidths((prev) => (prev.size === 0 ? prev : emptyColumnWidths));
-      return;
-    }
-    const grid = gridRef.current;
-    const remeasure = () => {
-      const next = measureAllColumnWidths(gridRef);
-      setRenderedColumnWidths((prev) => (sameColumnWidths(prev, next) ? prev : next));
-    };
-    remeasure();
-    if (!grid || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(remeasure);
-    observer.observe(grid);
-    return () => observer.disconnect();
-  }, [wrapTextEnabled, columns, gridRef]);
-
-  // Mobile rows scale up for touch targets.
-  const rowHeight = useMemo(() => {
-    const slotExtra = computeMergedSlotExtraHeight(columns);
-    const mobileScale = isMobileBreakpoint ? 1.2 : 1;
-    if (typeof baseRowHeight === 'function') {
-      if (mobileScale === 1 && slotExtra === 0) return baseRowHeight;
-      return (row: TRow) => baseRowHeight(row) * mobileScale + slotExtra;
-    }
-    const scaledBase = baseRowHeight * mobileScale;
-    if (!hasWrapTextColumns(columns)) return slotExtra === 0 ? scaledBase : () => scaledBase + slotExtra;
-    const getRenderedWidth = (column: CalculatedColumn<TRow>) =>
-      renderedColumnWidths.get(column.key) ?? (typeof column.width === 'number' ? column.width : column.minWidth);
-    const wrapColumns = columns;
-    return (row: TRow) => computeWrapTextRowHeight(scaledBase, wrapColumns, row, getRenderedWidth) + slotExtra;
-  }, [baseRowHeight, columns, isMobileBreakpoint, renderedColumnWidths]);
-
-  const { getMeasuredHeight, renderWindowRef } = useMeasuredRowHeights({
+  const { gridTemplateColumns, handleColumnResize } = useColumnWidths(columns, templateColumns, gridRef, columnWidths, onColumnWidthsChange);
+  const drag = useRowDrag({ onRowReorder, onRowReparent, canDropRow, renderRowDragPreview, renderRow, enableVirtualization });
+  const checkboxes = useRowCheckboxes({ rows, rowKeyGetter, columns, selectedRows, onSelectedRowsChange, isRowSelectionDisabled });
+  const layout = useRowLayout({
     gridRef,
     rows,
+    rowKeyGetter,
+    columns,
     rowHeight,
-    // Only an estimated height can be wrong, and without virtualization every row is rendered
-    enabled: enableVirtualization && typeof rowHeight === 'function',
-    getRowKey: rowKeyGetter,
-    // Not rowHeight or columns themselves: a caller passing them inline would reset the cache on every render
-    resetKeys: [renderedColumnWidths, isMobileBreakpoint, typeof baseRowHeight === 'number' ? baseRowHeight : null],
+    isMobile: isMobileBreakpoint,
+    hideHeader,
+    pendingRows,
+    enableVirtualization,
+    viewportHeight,
+    scrollTop,
+    measured,
   });
+  const active = useActiveCell({ gridRef, rows, columns, rowKeyGetter, hideHeader, onCellEdit });
+  const { activePosition } = active;
 
-  const minRowIdx = hideHeader ? 0 : headerRowIdx;
-  const maxRowIdx = rows.length - 1;
-
-  const [selectedPosition, setSelectedPosition] = useState((): SelectCellState | EditCellState<TRow> => ({
-    idx: -1,
-    rowIdx: minRowIdx - 1,
-    mode: 'SELECT',
-  }));
-
-  // The selection follows its row to a new index: Tab and the arrows continue from the moved row.
-  const selectedRowRef = useRef<{ key: K; rows: readonly TRow[]; position: typeof selectedPosition } | null>(null);
-  useLayoutEffect(() => {
-    const row = rows[selectedPosition.rowIdx];
-    const previous = selectedRowRef.current;
-    const rowsChangedAlone = previous !== null && previous.rows !== rows && previous.position === selectedPosition;
-    if (previous && rowsChangedAlone && selectedPosition.mode === 'SELECT' && (row === undefined || rowKeyGetter(row) !== previous.key)) {
-      const movedTo = rows.findIndex((candidate) => rowKeyGetter(candidate) === previous.key);
-      if (movedTo !== -1) {
-        setSelectedPosition({ ...selectedPosition, rowIdx: movedTo });
-        return;
-      }
-    }
-    selectedRowRef.current = row !== undefined ? { key: rowKeyGetter(row), rows, position: selectedPosition } : null;
-  }, [rows, selectedPosition, rowKeyGetter]);
-
-  // Blocks a second commit when both `commitEditorChanges` and `EditCell`'s outside-click handler fire.
-  const editCommittedRef = useRef(false);
-
-  const clientHeight = viewportHeight - headerRowHeight;
-  const isSelectable = effectiveSelectedRows != null && effectiveOnSelectedRowsChange != null;
-  const ariaRowCount = rawAriaRowCount ?? rows.length + 1;
-
-  const headerSelectionValue = useMemo((): HeaderRowSelectionContextValue => {
-    if (!isSelectable) return { isRowSelected: false, isIndeterminate: false };
-
-    let hasSelectedRow = false;
-    let hasUnselectedRow = false;
-    if (effectiveSelectedRows.size > 0) {
-      for (const row of rows) {
-        if (effectiveSelectedRows.has(rowKeyGetter(row))) hasSelectedRow = true;
-        else hasUnselectedRow = true;
-        if (hasSelectedRow && hasUnselectedRow) break;
-      }
-    }
-    return { isRowSelected: hasSelectedRow && !hasUnselectedRow, isIndeterminate: hasSelectedRow && hasUnselectedRow };
-  }, [rows, effectiveSelectedRows, rowKeyGetter, isSelectable]);
-
-  const { rowOverscanStartIdx, rowOverscanEndIdx, totalRowHeight, gridTemplateRows, getRowTop, getRowHeight, getRowEstimate, findRowIdx } =
-    useViewportRows({
-      rows,
-      rowHeight,
-      clientHeight,
-      scrollTop,
-      enableVirtualization,
-      measured,
-      getMeasuredHeight,
-    });
-
-  useLayoutEffect(() => {
-    renderWindowRef.current = [rowOverscanStartIdx, rowOverscanEndIdx];
-  });
-
-  const { gridTemplateColumns, handleColumnResize } = useColumnWidths(columns, templateColumns, gridRef, columnWidths, onColumnWidthsChange);
-
-  const maxColIdx = columns.length - 1;
-
-  const isColIdxWithinSelectionBounds = (idx: number) => idx >= 0 && idx <= maxColIdx;
-  const isRowIdxWithinViewportBounds = (rowIdx: number) => rowIdx >= 0 && rowIdx < rows.length;
-  const isCellWithinSelectionBounds = ({ idx, rowIdx }: Position) => rowIdx >= minRowIdx && rowIdx <= maxRowIdx && isColIdxWithinSelectionBounds(idx);
-  const isCellWithinViewportBounds = ({ idx, rowIdx }: Position) => isRowIdxWithinViewportBounds(rowIdx) && isColIdxWithinSelectionBounds(idx);
-  const isCellEditable = (position: Position) =>
-    isCellWithinViewportBounds(position) && isCellEditableUtil(columns[position.idx], rows[position.rowIdx]);
-
-  const selectedCellIsWithinSelectionBounds = isCellWithinSelectionBounds(selectedPosition);
-  const selectedCellIsWithinViewportBounds = isCellWithinViewportBounds(selectedPosition);
-
-  function selectHeaderRow(args: SelectHeaderRowEvent) {
-    if (!effectiveOnSelectedRowsChange) return;
-
-    const newSelectedRows = new Set(effectiveSelectedRows);
-    for (const row of rows) {
-      if (isRowSelectionDisabled?.(row) === true) continue;
-      const rowKey = rowKeyGetter(row);
-      if (args.checked) newSelectedRows.add(rowKey);
-      else newSelectedRows.delete(rowKey);
-    }
-    effectiveOnSelectedRowsChange(newSelectedRows);
-  }
-
-  function selectRow(args: SelectRowEvent<TRow>) {
-    if (!effectiveOnSelectedRowsChange) return;
-
-    const { row, checked, isShiftClick } = args;
-    if (isRowSelectionDisabled?.(row) === true) return;
-
-    const newSelectedRows = new Set(effectiveSelectedRows);
-    const rowKey = rowKeyGetter(row);
-    const rowIdx = rows.indexOf(row);
-    const anchorIdx =
-      isShiftClick && selectionAnchorKey !== null ? rows.findIndex((candidate) => rowKeyGetter(candidate) === selectionAnchorKey) : -1;
-    setSelectionAnchorKey(rowKey);
-
-    if (checked) newSelectedRows.add(rowKey);
-    else newSelectedRows.delete(rowKey);
-
-    if (anchorIdx !== -1 && anchorIdx !== rowIdx) {
-      const step = sign(rowIdx - anchorIdx);
-      for (let i = anchorIdx + step; i !== rowIdx; i += step) {
-        const row = rows[i];
-        if (isRowSelectionDisabled?.(row) === true) continue;
-        if (checked) newSelectedRows.add(rowKeyGetter(row));
-        else newSelectedRows.delete(rowKeyGetter(row));
-      }
-    }
-
-    effectiveOnSelectedRowsChange(newSelectedRows);
-  }
-
-  function updateRow(column: CalculatedColumn<TRow>, rowIdx: number, row: TRow) {
-    if (typeof onRowsChange !== 'function') return;
-    if (row === rows[rowIdx]) return;
-    const updatedRows = rows.with(rowIdx, row);
-    onRowsChange(updatedRows, { indexes: [rowIdx], column });
-  }
-
-  function commitEditorChanges() {
-    if (selectedPosition.mode !== 'EDIT') return;
-    if (editCommittedRef.current) return;
-    editCommittedRef.current = true;
-    updateRow(columns[selectedPosition.idx], selectedPosition.rowIdx, selectedPosition.row);
-  }
-
-  function selectCell(position: Position, options?: SelectCellOptions): void {
-    if (!isCellWithinSelectionBounds(position)) return;
-    commitEditorChanges();
-
-    const samePosition = isSamePosition(selectedPosition, position);
-
-    if (options?.enableEditor && isCellEditable(position)) {
-      const row = rows[position.rowIdx];
-      setSelectedPosition({ ...position, mode: 'EDIT', row, originalRow: row });
-    } else if (samePosition) {
-      const grid = gridRef.current;
-      // Scroll only for explicit keyboard or programmatic focus: mouse-selected cells are already visible.
-      if (options?.shouldFocusCell === true && grid) scrollIntoView(getCellToScroll(grid));
-    } else {
-      shouldFocusCellRef.current = options?.shouldFocusCell === true;
-      setSelectedPosition({ ...position, mode: 'SELECT' });
-    }
-  }
-
-  function selectHeaderCell(idx: number): void {
-    selectCell({ rowIdx: headerRowIdx, idx });
-  }
+  useStickyHeader(gridRef, layout.headerRowHeight, enableStickyHeader);
+  useDragAutoScroll(gridRef, enableDragAutoScroll);
+  useNearEnd({ totalRows: rows.length, rowOverscanEndIdx: layout.rowOverscanEndIdx, measured, onNearEndChange });
 
   // Stable wrapper identity, so memoized children are not invalidated.
   const handleColumnResizeLatest = useLatestCallback(handleColumnResize);
   const onSortColumnsChangeLatest = useLatestCallback(onSortColumnsChange);
   const onCellClickLatest = useLatestCallback(onCellClick);
-  const selectHeaderRowLatest = useLatestCallback(selectHeaderRow);
-  const selectRowLatest = useLatestCallback(selectRow);
-  const handleFormatterRowChangeLatest = useLatestCallback(updateRow);
-  const selectCellLatest = useLatestCallback(selectCell);
-  const selectHeaderCellLatest = useLatestCallback(selectHeaderCell);
+  const updateRowLatest = useLatestCallback(active.updateRow);
+  const activateCellLatest = useLatestCallback(active.activateCell);
+  const activateHeaderCellLatest = useLatestCallback((idx: number) => active.activateCell({ rowIdx: headerRowIdx, idx }));
 
-  const focusCell = (shouldScroll = true) => {
-    const grid = gridRef.current;
-    if (!grid) return;
-    const cell = getCellToScroll(grid);
-    if (cell === null) return;
-    if (shouldScroll) scrollIntoView(cell);
-    cell.focus({ preventScroll: true });
-  };
-
-  useLayoutEffect(() => {
-    if (!shouldFocusCellRef.current) return;
-    shouldFocusCellRef.current = false;
-    const shouldScroll = !skipScrollOnFocusRef.current;
-    skipScrollOnFocusRef.current = false;
-    focusCell(shouldScroll);
-    // `selectedPosition.mode` is a dep so an EDIT to SELECT transition on the same cell still refocuses it.
-  }, [focusCell, selectedPosition.idx, selectedPosition.rowIdx, selectedPosition.mode]);
-
-  // Resets the commit guard after render, once the old EditCell has unmounted and dropped its outside-click handler.
-  useEffect(() => {
-    if (selectedPosition.mode === 'EDIT') editCommittedRef.current = false;
-  }, [selectedPosition.mode]);
-
-  useNearEnd({ totalRows: rows.length, rowOverscanEndIdx, measured, onNearEndChange });
-
-  function handleCellCopy(event: React.ClipboardEvent<HTMLDivElement>) {
-    if (!selectedCellIsWithinViewportBounds) return;
+  function handleCellCopy(event: ClipboardEvent<HTMLDivElement>) {
+    if (!active.isActiveCellInViewport) return;
     // Text the user selected is what they mean to copy.
     if (window.getSelection()?.isCollapsed === false) return;
 
-    const { idx, rowIdx } = selectedPosition;
-    const column = columns[idx];
-    const row = rows[rowIdx];
-    const value = cellValue(row, column.key);
+    const value = cellValue(rows[activePosition.rowIdx], columns[activePosition.idx].key);
     // A column whose key names no row field copies what it renders.
-    const text = cellValueToText(value) || (event.target instanceof Element ? event.target.closest('.rdg-cell')?.textContent : '');
+    const text = cellValueToText(value) || (event.target instanceof Element ? event.target.closest('.dg-cell')?.textContent : '');
     if (!text) return;
     event.clipboardData.setData('text/plain', text);
     event.preventDefault();
   }
 
   function handleCellInput(event: KeyboardEvent<HTMLDivElement>) {
-    if (!selectedCellIsWithinViewportBounds) return;
-    const row = rows[selectedPosition.rowIdx];
-    const { key, shiftKey } = event;
+    if (!active.isActiveCellInViewport) return;
+    const row = rows[activePosition.rowIdx];
 
-    if (isSelectable && shiftKey && key === ' ') {
-      const rowKey = rowKeyGetter(row);
-      selectRow({ row, checked: !effectiveSelectedRows.has(rowKey), isShiftClick: false });
+    if (checkboxes.isSelectable && event.shiftKey && event.key === ' ') {
+      checkboxes.selectRow(row, !checkboxes.isRowSelected(rowKeyGetter(row)), false);
       event.preventDefault();
       return;
     }
 
-    if (isCellEditable(selectedPosition) && isDefaultCellInput(event)) {
-      setSelectedPosition(({ idx, rowIdx }) => ({ idx, rowIdx, mode: 'EDIT', row, originalRow: row }));
-    }
-  }
-
-  function getNextPosition(key: string, ctrlKey: boolean, shiftKey: boolean): Position {
-    const { idx, rowIdx } = selectedPosition;
-
-    switch (key) {
-      case 'ArrowUp':
-        return { idx, rowIdx: rowIdx - 1 };
-      case 'ArrowDown':
-        return { idx, rowIdx: rowIdx + 1 };
-      case 'ArrowLeft':
-        return { idx: idx - 1, rowIdx };
-      case 'ArrowRight':
-        return { idx: idx + 1, rowIdx };
-      case 'Tab':
-        return { idx: idx + (shiftKey ? -1 : 1), rowIdx };
-      case 'Home':
-        return { idx: 0, rowIdx: ctrlKey ? minRowIdx : rowIdx };
-      case 'End':
-        return { idx: maxColIdx, rowIdx: ctrlKey ? maxRowIdx : rowIdx };
-      case 'PageUp': {
-        if (rowIdx < 0) return selectedPosition;
-        const nextRowY = getRowTop(rowIdx) + getRowHeight(rowIdx) - clientHeight;
-        return { idx, rowIdx: nextRowY > 0 ? findRowIdx(nextRowY) : 0 };
-      }
-      case 'PageDown': {
-        const nextRowY = getRowTop(rowIdx) + clientHeight;
-        return { idx, rowIdx: nextRowY < totalRowHeight ? findRowIdx(nextRowY) : rows.length - 1 };
-      }
-      default:
-        return selectedPosition;
-    }
+    if (isDefaultCellInput(event)) active.activateCell(activePosition, { openEditor: true });
   }
 
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
     const { key, shiftKey } = event;
+    const { minRowIdx, maxRowIdx, maxColIdx } = active;
     let cellNavigationMode: CellNavigationMode = 'NONE';
-    // Only an open editor sends Tab here, to commit and move on; a selected cell lets Tab leave the grid.
+    // Only an open editor sends Tab here, to commit and move on; an active cell lets Tab leave the grid.
     if (key === 'Tab') {
-      if (canExitGrid({ shiftKey, maxColIdx, minRowIdx, maxRowIdx, selectedPosition })) {
-        commitEditorChanges();
+      if (canExitGrid({ shiftKey, maxColIdx, minRowIdx, maxRowIdx, activePosition })) {
+        active.commitEditorChanges();
         return;
       }
 
@@ -572,103 +213,91 @@ export function DataGrid<TRow, K extends Key = Key>(props: DataGridProps<TRow, K
     event.preventDefault();
 
     const ctrlKey = isCtrlKeyHeldDown(event);
-    const nextPosition = getNextPosition(key, ctrlKey, shiftKey);
-    if (isSamePosition(selectedPosition, nextPosition)) return;
+    const nextPosition = getNextPosition({ key, ctrlKey, shiftKey, position: activePosition, minRowIdx, maxRowIdx, maxColIdx, layout });
+    if (isSamePosition(activePosition, nextPosition)) return;
 
-    const nextSelectedCellPosition = getNextSelectedCellPosition({
+    const nextActivePosition = getNextSelectedCellPosition({
       moveNext: key === 'ArrowRight' || (key === 'Tab' && !shiftKey),
       columns,
       minRowIdx,
       maxRowIdx,
       cellNavigationMode,
-      currentPosition: selectedPosition,
+      currentPosition: activePosition,
       nextPosition,
     });
 
-    selectCell(nextSelectedCellPosition, { shouldFocusCell: true });
+    active.activateCell(nextActivePosition, { shouldFocusCell: true });
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (selectedPosition.mode === 'EDIT') return;
+    if (activePosition.mode === 'EDIT') return;
     if (!(event.target instanceof Element)) return;
-    if (event.target.closest('.rdg-cell') === null) return;
+    if (event.target.closest('.dg-cell') === null) return;
     if (navigationKeys.has(event.key)) navigate(event);
     else handleCellInput(event);
   }
 
   function getCellEditor(rowIdx: number) {
-    const isEditingRow = selectedPosition.mode === 'EDIT' && selectedPosition.rowIdx === rowIdx;
-    if (!isEditingRow || !isCellWithinViewportBounds(selectedPosition)) return;
-
-    const { idx, row } = selectedPosition;
-    const column = columns[idx];
-
-    const closeEditor = (shouldFocusCell: boolean) => {
-      shouldFocusCellRef.current = shouldFocusCell;
-      skipScrollOnFocusRef.current = true;
-      setSelectedPosition(({ idx, rowIdx }) => ({ idx, rowIdx, mode: 'SELECT' }));
-    };
-
-    const onRowChange = (row: TRow, commitChanges: boolean, shouldFocusCell: boolean) => {
-      if (commitChanges) {
-        if (editCommittedRef.current) return;
-        editCommittedRef.current = true;
-        // Flushing the update and the close together keeps re-entrant commits from firing `onRowChange` twice.
-        flushSync(() => {
-          updateRow(column, selectedPosition.rowIdx, row);
-          closeEditor(shouldFocusCell);
-        });
-      } else {
-        setSelectedPosition((position) => ({ ...position, row }));
-      }
-    };
+    if (activePosition.mode !== 'EDIT' || activePosition.rowIdx !== rowIdx || !active.isActiveCellInViewport) return;
+    const column = columns[activePosition.idx];
 
     return (
-      <EditCell key={column.key} column={column} row={row} rowIdx={rowIdx} onRowChange={onRowChange} closeEditor={closeEditor} navigate={navigate} />
+      <EditCell
+        key={column.key}
+        column={column}
+        row={activePosition.row}
+        rowIdx={rowIdx}
+        editRow={active.editRow}
+        closeEditor={active.closeEditor}
+        navigate={navigate}
+      />
     );
   }
 
   function getViewportRows() {
-    const rowElements: React.ReactNode[] = [];
+    const rowElements: ReactNode[] = [];
 
-    const { idx: selectedIdx, rowIdx: selectedRowIdx } = selectedPosition;
+    const { idx: activeIdx, rowIdx: activeRowIdx } = activePosition;
+    const { rowOverscanStartIdx, rowOverscanEndIdx } = layout;
 
-    const startRowIdx = selectedCellIsWithinViewportBounds && selectedRowIdx < rowOverscanStartIdx ? rowOverscanStartIdx - 1 : rowOverscanStartIdx;
-    const endRowIdx = selectedCellIsWithinViewportBounds && selectedRowIdx > rowOverscanEndIdx ? rowOverscanEndIdx + 1 : rowOverscanEndIdx;
+    const startRowIdx = active.isActiveCellInViewport && activeRowIdx < rowOverscanStartIdx ? rowOverscanStartIdx - 1 : rowOverscanStartIdx;
+    const endRowIdx = active.isActiveCellInViewport && activeRowIdx > rowOverscanEndIdx ? rowOverscanEndIdx + 1 : rowOverscanEndIdx;
 
     for (let viewportRowIdx = startRowIdx; viewportRowIdx <= endRowIdx; viewportRowIdx++) {
       const isRowOutsideViewport = viewportRowIdx === rowOverscanStartIdx - 1 || viewportRowIdx === rowOverscanEndIdx + 1;
-      const rowIdx = isRowOutsideViewport ? selectedRowIdx : viewportRowIdx;
+      const rowIdx = isRowOutsideViewport ? activeRowIdx : viewportRowIdx;
 
-      const selectedColumn = selectedIdx === -1 ? undefined : columns[selectedIdx];
-      const rowColumns = isRowOutsideViewport && selectedColumn !== undefined ? [selectedColumn] : columns;
+      const activeColumn = activeIdx === -1 ? undefined : columns[activeIdx];
+      const rowColumns = isRowOutsideViewport && activeColumn !== undefined ? [activeColumn] : columns;
 
       const row = rows[rowIdx];
       const key = rowKeyGetter(row);
-      const isRowSelected = effectiveSelectedRows?.has(key) ?? false;
+      const isRowSelected = checkboxes.isRowSelected(key);
       // 1 based, after the header row
       const gridRowStart = rowIdx + 2;
 
       rowElements.push(
-        renderRow(key, {
+        drag.renderRow(key, {
           'aria-rowindex': gridRowStart,
           ...treeRow?.(rowIdx),
-          'aria-selected': isSelectable ? isRowSelected : undefined,
+          'aria-selected': checkboxes.isSelectable ? isRowSelected : undefined,
+          ...(isRowOutsideViewport && { 'data-active-only': true }),
           rowIdx,
           row,
           viewportColumns: rowColumns,
-          isRowSelectionDisabled: isRowSelectionDisabled?.(row) ?? false,
+          isRowSelectionDisabled: checkboxes.isDisabled(row),
           isRowSelected,
+          selectRow: checkboxes.selectRow,
           onCellClick: onCellClickLatest,
-          animateReorder,
+          animateReorder: drag.animateReorder,
           gridRowStart,
-          // Not the measured height: a cell sized from `--rdg-row-height` would hold the row at its tallest
-          height: getRowEstimate(rowIdx),
-          selectedCellIdx: selectedRowIdx === rowIdx ? selectedIdx : undefined,
-          onRowChange: handleFormatterRowChangeLatest,
-          selectCell: selectCellLatest,
-          selectedCellEditor: getCellEditor(rowIdx),
-          renderCell,
+          // Not the measured height: a cell sized from `--dg-row-height` would hold the row at its tallest
+          height: layout.getRowEstimate(rowIdx),
+          activeCellIdx: activeRowIdx === rowIdx ? activeIdx : undefined,
+          updateRow: updateRowLatest,
+          activateCell: activateCellLatest,
+          activeCellEditor: getCellEditor(rowIdx),
+          renderCell: drag.renderCell,
         }),
       );
     }
@@ -676,88 +305,45 @@ export function DataGrid<TRow, K extends Key = Key>(props: DataGridProps<TRow, K
     return rowElements;
   }
 
-  if (selectedPosition.mode === 'EDIT' && rows[selectedPosition.rowIdx] !== selectedPosition.originalRow) {
-    // The editor follows its row to a new index; any other outside change to the row discards the edit.
-    const originalKey = rowKeyGetter(selectedPosition.originalRow);
-    const movedTo = rows.findIndex((candidate) => rowKeyGetter(candidate) === originalKey);
-    if (movedTo !== -1 && movedTo !== selectedPosition.rowIdx) setSelectedPosition({ ...selectedPosition, rowIdx: movedTo });
-    else setSelectedPosition(({ idx, rowIdx }) => ({ idx, rowIdx, mode: 'SELECT' }));
-  } else if (selectedPosition.idx > maxColIdx || selectedPosition.rowIdx > maxRowIdx) {
-    setSelectedPosition({ idx: -1, rowIdx: minRowIdx - 1, mode: 'SELECT' });
-  }
-
-  // The grid's tab stop sits on the first header cell; without a header row it needs a cell of the first row.
-  const firstFocusableIdx = hideHeader && rows.length > 0 && selectedPosition.rowIdx < 0 ? columns.findIndex((column) => column.focusable) : -1;
-  if (firstFocusableIdx !== -1) setSelectedPosition({ idx: firstFocusableIdx, rowIdx: 0, mode: 'SELECT' });
-
-  const pendingRows = rows.length === 0 ? (rawPendingRows ?? 0) : 0;
-  // A pending row has no content to size it
-  const pendingRowHeight =
-    (typeof baseRowHeight === 'number' ? baseRowHeight : 35) * (isMobileBreakpoint ? 1.2 : 1) + computeMergedSlotExtraHeight(columns);
-
-  // Without the space, `35pxrepeat(...)` is invalid CSS and the browser drops every row track.
-  const templateRows =
-    rows.length > 0
-      ? `${headerRowHeight}px ${gridTemplateRows}`
-      : pendingRows > 0
-        ? `${headerRowHeight}px repeat(${pendingRows}, ${pendingRowHeight}px)`
-        : `${headerRowHeight}px`;
-
   return (
     <div
       role={treeRow ? 'treegrid' : 'grid'}
       aria-label={ariaLabel}
-      aria-labelledby={ariaLabelledBy}
-      aria-description={ariaDescription}
-      aria-describedby={ariaDescribedBy}
-      aria-multiselectable={isSelectable ? true : undefined}
+      aria-multiselectable={checkboxes.isSelectable || undefined}
       aria-colcount={columns.length}
-      aria-rowcount={ariaRowCount}
+      aria-rowcount={rows.length + 1}
       aria-busy={pendingRows > 0 || undefined}
       // The roving cell is the grid's one Tab stop; -1 keeps the scroll container from adding a second.
       tabIndex={-1}
-      className={cn('rdg text-foreground accent-primary grid h-full overflow-x-auto text-sm tabular-nums [contain:style]', className)}
+      className={cn('dg text-foreground accent-primary grid h-full overflow-x-auto text-sm tabular-nums [contain:style]', className)}
       style={{
-        scrollPaddingBlock: isRowIdxWithinViewportBounds(selectedPosition.rowIdx) ? `${headerRowHeight}px` : undefined,
+        scrollPaddingBlock: active.isActiveCellInViewport ? `${layout.headerRowHeight}px` : undefined,
         gridTemplateColumns,
-        gridTemplateRows: templateRows,
-        '--rdg-header-row-height': `${headerRowHeight}px`,
+        gridTemplateRows: layout.templateRows,
+        '--dg-header-row-height': `${layout.headerRowHeight}px`,
       }}
       dir="ltr"
       ref={gridRef}
       onKeyDown={handleKeyDown}
       onCopy={handleCellCopy}
       data-is-compact={isCompact || undefined}
-      data-tiled={(activeModes.mobile && columns.some((column) => column.mergedSlots != null)) || undefined}
     >
       {!hideHeader && (
-        <HeaderRowSelectionChangeContext value={selectHeaderRowLatest}>
-          <HeaderRowSelectionContext value={headerSelectionValue}>
-            <HeaderRow
-              columns={columns}
-              onColumnResize={handleColumnResizeLatest}
-              sortColumns={sortColumns}
-              onSortColumnsChange={onSortColumnsChangeLatest}
-              selectedCellIdx={selectedPosition.rowIdx === headerRowIdx ? selectedPosition.idx : undefined}
-              selectCell={selectHeaderCellLatest}
-              shouldFocusGrid={!selectedCellIsWithinSelectionBounds}
-            />
-          </HeaderRowSelectionContext>
-        </HeaderRowSelectionChangeContext>
+        <HeaderCheckboxContext value={checkboxes.header}>
+          <HeaderRow
+            columns={columns}
+            onColumnResize={handleColumnResizeLatest}
+            sortColumns={sortColumns}
+            onSortColumnsChange={onSortColumnsChangeLatest}
+            activeCellIdx={activePosition.rowIdx === headerRowIdx ? activePosition.idx : undefined}
+            activateCell={activateHeaderCellLatest}
+            shouldFocusGrid={!active.isActiveCellInBounds}
+          />
+        </HeaderCheckboxContext>
       )}
-      {pendingRows > 0 ? (
-        <PendingRows columns={columns} count={pendingRows} />
-      ) : rows.length === 0 && noRowsFallback ? (
-        noRowsFallback
-      ) : (
-        <RowSelectionChangeContext value={selectRowLatest}>{getViewportRows()}</RowSelectionChangeContext>
-      )}
+      {pendingRows > 0 ? <PendingRows columns={columns} count={pendingRows} /> : getViewportRows()}
 
       {renderMeasuringCells(columns)}
     </div>
   );
 }
-
-const getCellToScroll = (gridEl: HTMLDivElement) => gridEl.querySelector<HTMLDivElement>(':scope > [role="row"] > [tabindex="0"]');
-
-const isSamePosition = (p1: Position, p2: Position) => p1.idx === p2.idx && p1.rowIdx === p2.rowIdx;

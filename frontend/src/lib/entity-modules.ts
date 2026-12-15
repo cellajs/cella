@@ -2,18 +2,17 @@
 
 import type { ComponentType } from 'react';
 import { appConfig, type ChannelEntityType, isChannel, isProduct, type ProductEntityType } from 'shared';
-import { onFrontendModuleRegister } from '~/lib/module';
+import type { ChannelRoute, ProductLocation } from '~/lib/channel-route';
 import type { BundleSection } from '~/modules/bundle/types';
 import type { IconComponent } from '~/modules/common/icons/types';
-import type { MenuSectionOptions } from '~/modules/navigation/menu-sheet/section';
+import type { MenuSectionOptions } from '~/modules/navigation/types';
 import type { ChannelListParams, ChannelListQuery, ChannelListQueryOptions, QueryOrgContext } from '~/query/types';
-import type { ChannelRoute, ProductLocation } from '~/utils/channel-route';
 
-export interface QueryOptionsWithKey {
+interface QueryOptionsWithKey {
   queryKey: readonly unknown[];
 }
 
-export type ChannelListQueryMap = Partial<Record<ChannelEntityType, ChannelListQuery>>;
+type ChannelListQueryMap = Partial<Record<ChannelEntityType, ChannelListQuery>>;
 
 /** Declared by the channel's module: an app adding a channel edits no central map. */
 export interface ChannelModuleConfig {
@@ -75,7 +74,13 @@ const menuSections = new Map<ChannelEntityType, MenuSectionOptions>();
 const hiddenMemberCounts = new Set<string>();
 let listQueries: ChannelListQueryMap | null = null;
 
-onFrontendModuleRegister(({ name, channel, product }) => {
+interface EntityModule {
+  name: string;
+  channel?: ChannelModuleConfig;
+  product?: ProductModuleConfig;
+}
+
+export function registerEntityModule({ name, channel, product }: EntityModule): void {
   if (channel) {
     if (!isChannel(channel.entityType))
       throw new Error(`Module '${name}' declares channel '${channel.entityType}', which is no channel in the hierarchy`);
@@ -90,7 +95,11 @@ onFrontendModuleRegister(({ name, channel, product }) => {
   }
   const entity = channel ?? product;
   if (entity?.hiddenMemberCount) hiddenMemberCounts.add(entity.entityType);
-});
+}
+
+export const getChannelModule = (entityType: ChannelEntityType) => channels.get(entityType);
+
+export const getProductModule = (entityType: ProductEntityType) => products.get(entityType);
 
 export const getMenuSection = (entityType: ChannelEntityType): MenuSectionOptions | undefined => menuSections.get(entityType);
 
@@ -109,10 +118,6 @@ export function getChannelListQueries(): ChannelListQueryMap {
   return map;
 }
 
-export const getChannelReader = (entityType: ChannelEntityType) => channels.get(entityType)?.readOne;
-
-export const getChannelProductRoute = (entityType: ChannelEntityType) => channels.get(entityType)?.productRoute;
-
 const ownedHost = (entityType: ProductEntityType) =>
   appConfig.productEmbeddings.find(({ embeddedProductType, lifecycle }) => embeddedProductType === entityType && lifecycle === 'owned')
     ?.hostProductType;
@@ -123,16 +128,5 @@ export function getProductDeepLink(entityType: ProductEntityType): { param?: str
   const host = product?.deepLinkHost ?? ownedHost(entityType);
   return { param: product?.deepLinkParam, hostParam: host ? products.get(host)?.deepLinkParam : undefined };
 }
-
-export const getDeclaredBundleSection = (entityType: ProductEntityType): BundleSection | undefined => products.get(entityType)?.bundleSection;
-
-export const getDeclaredChannelBundleSection = (entityType: ChannelEntityType): BundleSection | undefined => channels.get(entityType)?.bundleSection;
-
-export const getProductPageRoute = (entityType: ProductEntityType) => products.get(entityType)?.pageRoute;
-
-export const getVisitorView = (entityType: ProductEntityType) => products.get(entityType)?.visitorView;
-
-/** When undefined, the members table shows a generic icon. */
-export const getMemberStatIcon = (entityType: ProductEntityType): IconComponent | undefined => products.get(entityType)?.memberStatIcon;
 
 export const isMemberCountHidden = (entityType: string): boolean => hiddenMemberCounts.has(entityType);

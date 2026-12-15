@@ -1,6 +1,6 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, a6525b52)
 
-import { useEffect, useEffectEvent } from 'react';
+import { useEventListener } from '~/hooks/use-event-listener';
 
 interface KeyboardModifiers {
   alt: boolean;
@@ -52,12 +52,9 @@ function isExactHotkey(hotkey: Hotkey, event: KeyboardEvent): boolean {
 
 type HotkeyItem = [string, (event: KeyboardEvent) => void, { preventDefault?: boolean }?];
 
-export function shouldFireEvent(event: KeyboardEvent, tagsToIgnore: string[], triggerOnContentEditable = false) {
-  if (event.target instanceof HTMLElement) {
-    if (triggerOnContentEditable) return !tagsToIgnore.includes(event.target.tagName);
-    return !event.target.isContentEditable && !tagsToIgnore.includes(event.target.tagName);
-  }
-  return true;
+export function shouldFireEvent(event: KeyboardEvent, tagsToIgnore: string[]) {
+  if (!(event.target instanceof HTMLElement)) return true;
+  return !event.target.isContentEditable && !tagsToIgnore.includes(event.target.tagName);
 }
 
 const defaultIgnoredTags = ['INPUT', 'TEXTAREA', 'SELECT'];
@@ -66,23 +63,18 @@ const defaultIgnoredTags = ['INPUT', 'TEXTAREA', 'SELECT'];
 const isNativeActivation = ({ key, target }: KeyboardEvent) =>
   target instanceof Element && ((key === 'Enter' && !!target.closest('a[href], button')) || (key === ' ' && !!target.closest('button')));
 
-export function useHotkeys(hotkeys: HotkeyItem[], tagsToIgnore: string[] = defaultIgnoredTags, triggerOnContentEditable = false) {
-  const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
+/** Listens on the window: a key that a handler on the document or below prevents is no shortcut. */
+export function useHotkeys(hotkeys: HotkeyItem[], tagsToIgnore: string[] = defaultIgnoredTags) {
+  useEventListener('keydown', (event) => {
+    const { target } = event;
     // A key the focused control handles is not a shortcut
     if (event.defaultPrevented || isNativeActivation(event)) return;
-    const isFormElement = tagsToIgnore.some((tag) => event.target instanceof HTMLElement && event.target.closest(tag));
-    if (isFormElement) return;
+    if (target instanceof HTMLElement && (target.isContentEditable || tagsToIgnore.some((tag) => target.closest(tag)))) return;
 
     for (const [hotkey, handler, options] of hotkeys) {
-      if (isExactHotkey(parseHotkey(hotkey), event) && shouldFireEvent(event, tagsToIgnore, triggerOnContentEditable)) {
-        if (options ? options.preventDefault : true) event.preventDefault();
-        handler(event);
-      }
+      if (!isExactHotkey(parseHotkey(hotkey), event)) continue;
+      if (options ? options.preventDefault : true) event.preventDefault();
+      handler(event);
     }
   });
-
-  useEffect(() => {
-    document.documentElement.addEventListener('keydown', handleKeyDown);
-    return () => document.documentElement.removeEventListener('keydown', handleKeyDown);
-  }, []);
 }

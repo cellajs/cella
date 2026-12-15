@@ -4,11 +4,11 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { nanoid } from 'shared/utils/nanoid';
-import { scrollToSectionById } from '~/hooks/scroll-spy-store';
+import { scrollToSectionById } from '~/hooks/scroll-spy';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { useCurrentSection } from '~/hooks/use-scroll-spy';
 import type { TKey } from '~/lib/i18n-locales';
-import { expandRowLinkClass, handleExpandKeys, RowExpandToggle } from '~/modules/common/row-expand-toggle';
+import { ExpandRow } from '~/modules/common/row-expand-toggle';
 import { SpyNavItem } from '~/modules/common/spy-nav-item';
 import type { LegalSubject } from '~/modules/legal/legal-config';
 import { type LegalSectionConfig, legalOverviewId } from '~/modules/legal/legal-types';
@@ -62,32 +62,30 @@ export function LegalAside({ subjects, currentSubject, className }: LegalAsidePr
         return (
           <Collapsible key={id} open={isExpanded}>
             <div className="group/subject relative" data-active={isActive} data-expanded={isExpanded}>
-              <div className="group/expand-row relative">
-                <Link
-                  to="/legal/$subject"
-                  params={{ subject: id }}
-                  hash={isMobile ? '' : legalOverviewId}
-                  hashScrollIntoView={{ behavior: 'instant' }}
-                  resetScroll
-                  draggable={false}
-                  aria-expanded={isExpanded}
-                  onKeyDown={(event) => handleExpandKeys(event, isExpanded, toggle)}
-                  onClick={() => {
-                    if (!isExpanded || isAtSubject) toggle();
-                    // A link to the current subject only changes the hash, which doesn't scroll
-                    if (isActive && !isAtSubject) requestAnimationFrame(() => scrollToSectionById(legalOverviewId));
-                  }}
-                  className={cn(
-                    expandRowLinkClass,
-                    'focus-inset group-data-[active=true]/subject:bg-accent w-full justify-start pr-9 pl-5 text-left font-medium group-data-[active=true]/subject:font-semibold',
-                  )}
-                >
-                  {/* Caps the guideline, on its center line */}
-                  {isActive && isExpanded && <div className="bg-muted-foreground/30 absolute left-[0.53rem] size-1 rounded-full" />}
-                  <span className="truncate">{t(label)}</span>
-                </Link>
-                <RowExpandToggle isExpanded={isExpanded} onToggle={toggle} />
-              </div>
+              <ExpandRow
+                isExpanded={isExpanded}
+                onToggle={toggle}
+                render={
+                  <Link
+                    to="/legal/$subject"
+                    params={{ subject: id }}
+                    hash={isMobile ? '' : legalOverviewId}
+                    hashScrollIntoView={{ behavior: 'instant' }}
+                    resetScroll
+                    draggable={false}
+                    onClick={() => {
+                      if (!isExpanded || isAtSubject) toggle();
+                      // A link to the current subject only changes the hash, which doesn't scroll
+                      if (isActive && !isAtSubject) requestAnimationFrame(() => scrollToSectionById(legalOverviewId));
+                    }}
+                    className="focus-inset group-data-[active=true]/subject:bg-accent w-full justify-start pl-5 text-left font-medium group-data-[active=true]/subject:font-semibold"
+                  />
+                }
+              >
+                {/* Caps the guideline, on its center line */}
+                {isActive && isExpanded && <div className="bg-muted-foreground/30 absolute left-[0.53rem] size-1 rounded-full" />}
+                <span className="truncate">{t(label)}</span>
+              </ExpandRow>
               <div className="pointer-events-none absolute top-5.5 bottom-3 left-2.5 hidden flex-col items-center group-data-[expanded=true]/subject:flex">
                 <div className="bg-muted-foreground/30 w-px flex-1" />
               </div>

@@ -14,9 +14,6 @@ export interface PositionedContentProps {
 /** Gap in px between a control and its popup: the focus ring takes 4 (2 offset plus 2 ring), leaving 4 clear. */
 export const popupSideOffset = 8;
 
-/** Lets many triggers share one popover: pass the handle to the root and to each trigger. */
-export const createPopoverHandle = PopoverPrimitive.createHandle;
-
 export function Popover<Payload = unknown>({ ...props }: PopoverPrimitive.Root.Props<Payload>) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />;
 }

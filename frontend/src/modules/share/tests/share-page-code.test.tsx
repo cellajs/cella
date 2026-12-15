@@ -121,7 +121,7 @@ describe('share page', () => {
 
   it('starts no support widget on the share page when the device comes back online', async () => {
     // Loaded on an earlier page of this tab.
-    await import('~/modules/common/gleap-support');
+    await import('~/modules/common/chat-support/gleap-support');
     gleap.initialize.mockClear();
 
     act(() => onlineManager.setOnline(false));
@@ -133,7 +133,7 @@ describe('share page', () => {
   it("keeps a member's link in no cache once the share settled and its control closed", async () => {
     const { attachmentQueryKeys } = await import('~/modules/attachment/query');
     const { openShareAttachmentDialog } = await import('~/modules/attachment/share-attachment');
-    const { dialoger } = await import('~/modules/common/dialoger/use-dialoger');
+    const { dialoger } = await import('~/modules/common/dialoger/dialoger-store');
 
     // A partial row: the share control reads its ids, its mark and its version.
     const row = {
@@ -162,7 +162,7 @@ describe('share page', () => {
     expect(cachedText()).toContain(memberCode);
 
     act(() => control.unmount());
-    act(() => dialoger.getState().remove());
+    act(() => dialoger.getState().removeAll());
     await vi.waitFor(() => expect(queryClient.getMutationCache().getAll()).toHaveLength(0));
     expect(cachedText()).not.toContain(memberCode);
   });

@@ -2,12 +2,12 @@
 
 import { redirect } from '@tanstack/react-router';
 import type { z } from 'zod';
+import { getErrorInfo } from '~/lib/get-error-info';
 import { meAuthQueryOptions } from '~/modules/auth/account/query';
 import { toaster } from '~/modules/common/toaster/toaster';
 import type { accountRouteSearchParamsSchema } from '~/modules/me/search-params-schemas';
 import { toastTypeBySeverity } from '~/query/on-error';
 import { queryClient } from '~/query/query-client';
-import { getErrorInfo } from '~/utils/get-error-info';
 
 /** Toasts the `error` a backend connect redirect appends, then strips it from the URL. */
 export function accountBeforeLoad(search: z.infer<typeof accountRouteSearchParamsSchema>): void {

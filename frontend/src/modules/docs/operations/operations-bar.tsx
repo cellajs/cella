@@ -4,12 +4,12 @@ import { Link } from '@tanstack/react-router';
 import { ListIcon, TableIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { GenOperationSummary } from 'sdk/docs-types';
-import { TableBarShell, useTableBarFilters } from '~/modules/common/data-table/table-bar-shell';
+import { TableBarShell, tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import type { ColumnState } from '~/modules/common/data-table/types';
 import { TooltipButton } from '~/modules/common/tooltip-button';
 import { useOperationFilterOptions } from '~/modules/docs/operations/operations-filter';
 import type { OperationSearch } from '~/modules/docs/types';
-import { SegmentedNav, segmentClassName } from '~/modules/ui/segmented-control';
+import { SegmentedNav, SegmentedNavItem } from '~/modules/ui/segmented-control';
 
 /** A view switch keeps the search and filter; the sort and the expanded tag stay with their view. */
 const carrySearch = ({ q, filter }: OperationSearch) => ({ q, filter });
@@ -23,14 +23,14 @@ function ViewModeToggle() {
   return (
     <SegmentedNav aria-label={t('c:view_mode')}>
       <TooltipButton toolTipContent={t('c:list_view')}>
-        <Link to="/docs/operations" search={carrySearch} activeOptions={activeOptions} draggable={false} className={segmentClassName}>
+        <SegmentedNavItem render={<Link to="/docs/operations" search={carrySearch} activeOptions={activeOptions} />}>
           <ListIcon />
-        </Link>
+        </SegmentedNavItem>
       </TooltipButton>
       <TooltipButton toolTipContent={t('c:table_view')}>
-        <Link to="/docs/operations/table" search={carrySearch} activeOptions={activeOptions} draggable={false} className={segmentClassName}>
+        <SegmentedNavItem render={<Link to="/docs/operations/table" search={carrySearch} activeOptions={activeOptions} />}>
           <TableIcon />
-        </Link>
+        </SegmentedNavItem>
       </TooltipButton>
     </SegmentedNav>
   );
@@ -48,14 +48,15 @@ interface OperationsBarProps {
 
 export function OperationsBar({ operations, total, search, setSearch, columnState, sticky }: OperationsBarProps) {
   const { t } = useTranslation();
-  const barFilters = useTableBarFilters({ searchVars: search, setSearch, reset: { q: '', filter: undefined } });
+  const barFilters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', filter: undefined } });
   const filterOptions = useOperationFilterOptions(operations);
   const pickedFilter = filterOptions.find((option) => option.value === search.filter);
 
   return (
     <TableBarShell
       {...barFilters}
-      {...{ total, columnState, sticky }}
+      {...{ total, sticky }}
+      viewMenu={columnState}
       searchVars={search}
       label="c:operation"
       searchName="operationsSearch"

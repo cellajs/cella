@@ -5,13 +5,13 @@ import { parseMediaRef } from 'shared/documents/media-ref';
 import { parseBlocks } from 'shared/documents/text-from-block';
 import { getPublicFileUrl } from '~/modules/attachment/file-url';
 import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
-import { checkedExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';
+import { checklistExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';
 import { type CustomBlock, type CustomBlockMediaTypes, type CustomBlockNoteEditor, isMediaBlock } from '~/modules/common/blocknote/types';
 
 // One shared headless editor: `BlockNoteEditor.create()` is too expensive per call.
 let headlessEditor: CustomBlockNoteEditor | null = null;
 export const getHeadlessEditor = () => {
-  if (!headlessEditor) headlessEditor = BlockNoteEditor.create({ schema: customSchema, _headless: true, extensions: [checkedExtension()] });
+  if (!headlessEditor) headlessEditor = BlockNoteEditor.create({ schema: customSchema, _headless: true, extensions: [checklistExtension()] });
   return headlessEditor;
 };
 

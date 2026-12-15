@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import { resendInvitation } from 'sdk';
 import { lowercaseLabel } from 'shared/i18n-text';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
-import { useInfiniteRows } from '~/modules/common/data-table/use-infinite-rows';
 import { ExpandableTile, ExpandableTileDetail, TileListHeading } from '~/modules/common/expandable-tile';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
@@ -19,10 +18,10 @@ import { ResendInvitationButton } from '~/modules/memberships/resend-invitation-
 import type { ChannelInvitation } from '~/modules/memberships/types';
 import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
+import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 import { queryClient } from '~/query/query-client';
-import { dateRelative } from '~/utils/date-mini';
-import { dateShort } from '~/utils/date-short';
+import { dateRelative, dateShort } from '~/utils/format-date';
 
 /** Inviting the same address again undoes a withdrawal. */
 function WithdrawInvitationButton({ channel, invitationId }: { channel: EnrichedChannel; invitationId: string }) {

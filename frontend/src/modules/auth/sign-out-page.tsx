@@ -1,18 +1,19 @@
 // review:unreviewed
 
 import { useRouter, useSearch } from '@tanstack/react-router';
-import { CircleCheckIcon, CloudOffIcon, LoaderCircleIcon } from 'lucide-react';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { CircleCheckIcon, CloudOffIcon } from 'lucide-react';
+import { Suspense, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { reportUnanswered, settleOrReport } from '~/lib/tracing';
 import { AuthHeader } from '~/modules/auth/auth-header';
 import { endSession } from '~/modules/auth/end-session';
 import type { UnsavedEdit } from '~/modules/auth/unsaved-edits-dialog';
-import { flushYjsStore } from '~/modules/common/yjs/yjs-store';
+import { Spinner } from '~/modules/common/spinner';
+import { flushYjsStore } from '~/modules/common/yjs/stored-docs';
 import { Button } from '~/modules/ui/button';
 import { lazyNamed } from '~/utils/lazy-named';
-import { longWaitMs, shortWaitMs } from '~/utils/wait-for';
+import { longWaitMs, shortWaitMs } from '~/utils/waits';
 
 const loadUnsavedEdits = () => import('~/modules/auth/unsaved-edits-dialog');
 const UnsavedEditsGate = lazyNamed(loadUnsavedEdits, 'UnsavedEditsGate');
@@ -35,7 +36,7 @@ export function SignOutPage() {
   const [flushed, setFlushed] = useState(!!force);
   useEffect(() => {
     if (!force) void settleOrReport('sign_out.yjs_flush', shortWaitMs, flushYjsStore()).then(() => setFlushed(true));
-  }, []);
+  }, [force]);
 
   const [unsaved, setUnsaved] = useState<UnsavedEdit[]>();
   const [confirmed, setConfirmed] = useState(false);
@@ -48,7 +49,7 @@ export function SignOutPage() {
       setUnsaved([]);
     }, longWaitMs);
     return () => clearTimeout(timer);
-  }, [flushed, unsaved]);
+  }, [force, flushed, unsaved]);
 
   const signOut = async () => {
     setStatus('ending');
@@ -63,11 +64,12 @@ export function SignOutPage() {
   };
 
   const signOutTriggeredRef = useRef(false);
+  const startSignOut = useEffectEvent(() => void signOut());
   useEffect(() => {
     if (!canSignOut || signOutTriggeredRef.current) return;
 
     signOutTriggeredRef.current = true;
-    void signOut();
+    startSignOut();
   }, [canSignOut]);
 
   const backToApp = () => {
@@ -75,7 +77,7 @@ export function SignOutPage() {
     else router.navigate({ to: appConfig.defaultRedirectPath, replace: true });
   };
 
-  const spinner = <LoaderCircleIcon className="text-muted-foreground size-12 animate-spin" strokeWidth={1.5} />;
+  const spinner = <Spinner size="lg" />;
   const header = {
     checking: { image: spinner, title: t('c:signing_out'), description: t('c:sign_out_step.checking') },
     ending: { image: spinner, title: t('c:signing_out'), description: t('c:sign_out_step.ending') },

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { type ReactNode, Suspense } from 'react';
-import { sheeter } from '~/modules/common/sheeter/use-sheeter';
+import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { Spinner } from '~/modules/common/spinner';
 
 interface DocsSheetOptions {

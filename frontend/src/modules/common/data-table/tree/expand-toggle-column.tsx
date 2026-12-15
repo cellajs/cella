@@ -1,32 +1,24 @@
 // review:unreviewed
 
-import { RenderExpandToggle } from '~/modules/common/data-grid/cell-renderers';
 import type { TreeRow } from '~/modules/common/data-table/tree/build-tree';
-import { useTreeContext } from '~/modules/common/data-table/tree/tree-context';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import { RenderExpandToggle } from '~/modules/common/data-table/tree/render-expand-toggle';
+import type { TableColumn } from '~/modules/common/data-table/types';
 import { cn } from '~/utils/cn';
 
-type AnyTreeRow = TreeRow<{ id: string }>;
-
-/** Separate component so `useTreeContext()` runs inside a React render, not in the renderCell callback. */
-function ExpandToggleCell({ row, tabIndex }: { row: AnyTreeRow; tabIndex: number }) {
-  const { onToggle, rowHeight, maxDepth } = useTreeContext();
-  return (
-    <RenderExpandToggle
-      expanded={row._isExpanded}
-      hasChildren={row._hasChildren}
-      rowHeight={rowHeight}
-      depth={row._depth}
-      isLastChild={row._isLastChild}
-      parentIsLastChild={row._parentIsLastChild}
-      maxDepth={maxDepth}
-      tabIndex={tabIndex}
-      onToggle={() => onToggle(row.id)}
-    />
-  );
+interface ExpandToggleColumnOptions {
+  onToggle: (id: string) => void;
+  /** In px, the grid's `rowHeight` */
+  rowHeight: number;
+  /** Max nesting depth, inclusive; rows at `maxDepth - 1` take a "deepest" visual. */
+  maxDepth?: number;
 }
 
-const column: ColumnOrColumnGroup<AnyTreeRow> = {
+/** Toggle column of a tree, for rows from `useTreeRows`. */
+export const expandToggleColumn = <TRow extends TreeRow<{ id: string }>>({
+  onToggle,
+  rowHeight,
+  maxDepth,
+}: ExpandToggleColumnOptions): TableColumn<TRow> => ({
   key: 'expand-toggle-column',
   name: '',
   width: 36,
@@ -38,9 +30,17 @@ const column: ColumnOrColumnGroup<AnyTreeRow> = {
       row._hasChildren &&
         'aria-selected:[&_[data-slot=expand-toggle]]:ring-ring aria-selected:[&_[data-slot=expand-toggle]]:ring-offset-background aria-selected:outline-hidden aria-selected:[&_[data-slot=expand-toggle]]:ring-2 aria-selected:[&_[data-slot=expand-toggle]]:ring-offset-2',
     ),
-  renderCell: ({ row, tabIndex }) => <ExpandToggleCell row={row} tabIndex={tabIndex} />,
-};
-
-/** Needs a `TreeProvider` above it and rows from `useTreeRows`. */
-// biome-ignore lint/suspicious/noExplicitAny: column is structurally compatible with any TreeRow<T>; the cast keeps consumers from needing a factory.
-export const ExpandToggleColumn = column as ColumnOrColumnGroup<any>;
+  renderCell: ({ row, tabIndex }) => (
+    <RenderExpandToggle
+      expanded={row._isExpanded}
+      hasChildren={row._hasChildren}
+      rowHeight={rowHeight}
+      depth={row._depth}
+      isLastChild={row._isLastChild}
+      parentIsLastChild={row._parentIsLastChild}
+      maxDepth={maxDepth}
+      tabIndex={tabIndex}
+      onToggle={() => onToggle(row.id)}
+    />
+  ),
+});

@@ -1,31 +1,38 @@
 // review:unreviewed
 
 import { useRouter } from '@tanstack/react-router';
-import { createContext, type ReactNode, useContext, useRef } from 'react';
+import { createContext, type ReactNode, use, useRef } from 'react';
+import { getScrollParent, scrollTopOf, viewportTopOf } from '~/utils/scroll-parent';
 
 const ScrollResetContext = createContext<(() => void) | null>(null);
+
+/** Scrolls the sentinel's scroller back to the sentinel once the sentinel has passed the scroller's top. */
+export function scrollBackTo(sentinel: HTMLElement) {
+  const scroller = getScrollParent(sentinel);
+  const passed = viewportTopOf(scroller) - sentinel.getBoundingClientRect().top;
+  if (passed > 0) scroller.scrollTo({ top: Math.floor(scrollTopOf(scroller) - passed), behavior: 'instant' });
+}
 
 /** A sentinel that descendants scroll back to with `useScrollReset()`. */
 export function ScrollReset({ children }: { children: ReactNode }) {
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   const scrollToReset = () => {
-    const rect = sentinelRef.current?.getBoundingClientRect();
-    if (rect && rect.top < 0) window.scrollTo({ top: Math.floor(window.scrollY + rect.top), behavior: 'instant' });
+    if (sentinelRef.current) scrollBackTo(sentinelRef.current);
   };
 
   return (
-    <ScrollResetContext.Provider value={scrollToReset}>
+    <ScrollResetContext value={scrollToReset}>
       {/* One element for a parent's flex gap to space, with the sentinel inside it */}
       <div className="min-h-svh">
         <div ref={sentinelRef} className="h-0" aria-hidden />
         {children}
       </div>
-    </ScrollResetContext.Provider>
+    </ScrollResetContext>
   );
 }
 
-export const useScrollReset = () => useContext(ScrollResetContext) ?? (() => {});
+export const useScrollReset = () => use(ScrollResetContext) ?? (() => {});
 
 /** Scrolls to the sentinel after the new route renders: the router saves the old page's scroll at load start. */
 export function useScrollResetOnNavigate() {

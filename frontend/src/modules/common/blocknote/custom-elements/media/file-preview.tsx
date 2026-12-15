@@ -5,8 +5,7 @@ import DOMPurify from 'dompurify';
 import { useEffect, useState } from 'react';
 import { codeBlockConfig } from 'shared/documents/blocknote-schema-configs';
 import { fromCsv } from '~/modules/common/blocknote/helpers/csv';
-import { excerptLength } from '~/modules/common/blocknote/helpers/pasted-text';
-import { excerptPreview, formattedTextHeader, textFormatOf } from '~/modules/common/blocknote/helpers/text-file';
+import { excerptLength, excerptPreview, formattedTextHeader, textFormatOf } from '~/modules/common/blocknote/helpers/text-file';
 import type { HighlightedLanguage } from '~/modules/common/blocknote/syntax-highlighter';
 
 // `rows` counts the rows below the header.
@@ -125,7 +124,14 @@ function useHighlightedCode(code: string, language: HighlightedLanguage | null, 
 
 const italic = 1;
 
-function CodePreview({ text, language, truncated, live }: { text: string; language: string; truncated: boolean; live: boolean }) {
+interface CodePreviewProps {
+  text: string;
+  language: string;
+  truncated: boolean;
+  live: boolean;
+}
+
+function CodePreview({ text, language, truncated, live }: CodePreviewProps) {
   const tokens = useHighlightedCode(text, isHighlightedLanguage(language) ? language : null, live);
   // Line ends are text nodes, colored or not: both lay out alike.
   const lines = tokens

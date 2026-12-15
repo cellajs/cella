@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { defaultOfflineFilesTier, offlineFilesRules, useOfflineFilesStore } from '~/modules/attachment/offline/offline-files-store';
 import { isAlmostFull, percentFull, useOfflineFootprint } from '~/modules/attachment/offline/use-offline-footprint';
 import { OfflineFilesSetting, offlineFilesTierText } from '~/modules/attachment/offline-files-setting';
-import { dialoger } from '~/modules/common/dialoger/use-dialoger';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { StatusDot } from '~/modules/common/status-dot';
 import { PreferencesGroup } from '~/modules/navigation/panels/preferences-group';
 import { Button } from '~/modules/ui/button';

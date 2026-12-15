@@ -79,7 +79,7 @@ export function MockupCarousel({ items, containerClassName }: MockupCarouselProp
         </>
       )}
       <div className="relative mx-auto mt-[calc(1.5rem+2%)] w-fit">
-        <CarouselDots size="sm" gap="lg" />
+        <CarouselDots />
         {/* Reduced motion only: autoplay starts from this control, and a pause holds until it is pressed again. */}
         {items.length > 1 && reducedMotion && (
           <Button

@@ -6,6 +6,10 @@ import type { ComponentProps } from 'react';
 import { type PositionedContentProps, popupSideOffset } from '~/modules/ui/popover';
 import { cn } from '~/utils/cn';
 
+/**
+ * An inline menu at every width, for a trigger whose press also drags (the reorder grip, the editor's side menu) and the debug menu.
+ * A menu a feature opens from a button goes through the dropdowner, which turns into a drawer below `sm`.
+ */
 export function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
 }

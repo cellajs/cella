@@ -9,7 +9,7 @@ import { csvValue, spreadsheetCsv } from 'shared/bundle/tables';
 import { isSignableFile } from 'shared/storage-key';
 import { asRecord, isRecord } from 'shared/utils/as-record';
 import { ApiError } from '~/lib/api';
-import { getChannelListQuery, getChannelReader } from '~/lib/entity-modules';
+import { getChannelListQuery, getChannelModule } from '~/lib/entity-modules';
 import { fetchAttachment } from '~/modules/attachment/query';
 import { isGone, readAllRows } from '~/modules/bundle/on-demand/read-all-rows';
 import { defaultBundleSection, defaultChannelBundleSection, fileIdsOf, getBundleSection, getChannelBundleSection } from '~/modules/bundle/sections';
@@ -100,7 +100,7 @@ async function readChannelList(listQuery: ChannelListQuery, organizationId: stri
  * @throws any other failure that outlasts the retries: an export never leaves out a channel it could have read.
  */
 async function readChannelRow(entityType: ChannelEntityType, { tenantId, organizationId }: ChannelBundleScope, id: string, signal: AbortSignal) {
-  const readOne = getChannelReader(entityType);
+  const readOne = getChannelModule(entityType)?.readOne;
   if (!readOne) return null;
   try {
     return await readRequest(() => readOne({ tenantId, organizationId, id }), signal);

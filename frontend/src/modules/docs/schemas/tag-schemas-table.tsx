@@ -2,7 +2,7 @@
 
 import { useTranslation } from 'react-i18next';
 import type { GenComponentSchema } from 'sdk/docs-types';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import type { TableColumn } from '~/modules/common/data-table/types';
 import { schemaAnchor } from '~/modules/docs/helpers/reference-links';
 import { upperFirst } from '~/modules/docs/helpers/upper-first';
 import { TagBadges, TagHashLink, TagTable } from '~/modules/docs/tag-table';
@@ -13,10 +13,10 @@ interface TagSchemasTableProps {
   tagKinds: string[];
 }
 
-function useColumns(tagName: string, tagKinds: string[]): ColumnOrColumnGroup<GenComponentSchema>[] {
+function useColumns(tagName: string, tagKinds: string[]): TableColumn<GenComponentSchema>[] {
   const { t } = useTranslation();
 
-  const tagKindColumns: ColumnOrColumnGroup<GenComponentSchema>[] = tagKinds.map((kind) => ({
+  const tagKindColumns: TableColumn<GenComponentSchema>[] = tagKinds.map((kind) => ({
     key: `tag-${kind}`,
     name: upperFirst(kind),
     minBreakpoint: 'md',

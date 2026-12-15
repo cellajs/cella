@@ -23,7 +23,7 @@ const fetchedRows = new Map<string, Row>();
 const fetchAttachment = vi.fn(async (_tenantId: string, _organizationId: string, id: string) => fetchedRows.get(id) ?? null);
 vi.mock('~/modules/attachment/query', () => ({ findAttachmentInCache: (id: string) => cachedRows.get(id), fetchAttachment }));
 let signedIn = true;
-vi.mock('~/modules/user/user-store', () => ({ useUserStore: { getState: () => ({ user: signedIn ? { id: 'user-1' } : null }) } }));
+vi.mock('~/modules/user/user-store', () => ({ userStore: { getState: () => ({ user: signedIn ? { id: 'user-1' } : null }) } }));
 
 const { resolveBlockNoteFileRef } = await import('~/modules/attachment/helpers/resolve-url');
 const { getPendingUpload } = await import('~/modules/attachment/helpers/pending-uploads');

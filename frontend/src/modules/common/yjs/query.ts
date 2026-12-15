@@ -6,16 +6,23 @@ import { getYjsToken, pullYjsDocument, pushYjsUpdate } from 'sdk';
 import type { ProductEntityType, YjsDocRef } from 'shared';
 import { yjsTokenRenewMs } from 'shared/documents/yjs-protocol';
 import { ApiError } from '~/lib/api';
+import type { ParkReason } from '~/query/local-user-db';
 import { retryDelayMs } from '~/query/writes/mutation-retry';
+
+/** A server's answer no retry changes, from a socket close, an HTTP route or the token route. */
+export type FinalAnswer = Exclude<ParkReason, 'replaced'>;
 
 export const yjsTokenKeys = { entity: (entityType: ProductEntityType, entityId: string) => ['yjs', 'token', entityType, entityId] as const };
 
 /** Why the backend refuses a token for good: `denied` (403, no edit rights) or `deleted` (404, entity gone). */
-export const yjsTokenRefusal = (error: unknown) => {
+export const yjsTokenRefusal = (error: unknown): FinalAnswer | null => {
   if (!(error instanceof ApiError)) return null;
   if (error.status === 404) return 'deleted';
   return error.status === 403 ? 'denied' : null;
 };
+
+/** A refusal wins over a cached token: revoked access or a deletion disables collaborative mode. */
+export const usableToken = (data: string | undefined, error: unknown) => (yjsTokenRefusal(error) ? null : (data ?? null));
 
 /** Each renewed token goes out on the connection's open socket and moves the relay's deadline. */
 export const yjsTokenQueryOptions = ({ entityType, entityId, tenantId, organizationId }: YjsDocRef) =>

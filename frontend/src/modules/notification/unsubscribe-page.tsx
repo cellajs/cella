@@ -6,8 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { AuthHeader } from '~/modules/auth/auth-header';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { useEmailCategoryMutation } from '~/modules/notification/query';
-import { Button, buttonVariants } from '~/modules/ui/button';
-import { cn } from '~/utils/cn';
+import { Button } from '~/modules/ui/button';
 
 const route = getRouteApi('/_public/auth/unsubscribe');
 
@@ -22,10 +21,9 @@ export function UnsubscribePage() {
   const resubscribed = isSuccess && variables?.enabled === true;
 
   const settingsLink = (
-    // `cn` lets the glass variant's edge color replace the base's transparent border
-    <Link to="/account" hash="notifications" className={cn(buttonVariants({ variant: 'glass', size: 'block' }))}>
+    <Button variant="glass" size="block" render={<Link to="/account" hash="notifications" />}>
       {t('c:notification_settings')}
-    </Link>
+    </Button>
   );
 
   if (resubscribed) {

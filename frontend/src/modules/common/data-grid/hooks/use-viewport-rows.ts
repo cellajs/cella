@@ -1,8 +1,5 @@
 // review:unreviewed
 
-import { useMemo } from 'react';
-import { floor, max, min } from '../utils/grid-utils';
-
 const unmeasuredRowCount = 30;
 
 interface ViewportRowsArgs<TRow> {
@@ -46,6 +43,66 @@ function buildTemplate(tracks: Iterable<string>) {
   return template;
 }
 
+/** Row tops and heights: a fixed height computes them, an estimate per row stores them. */
+function getRowLayout<TRow>(
+  rows: readonly TRow[],
+  rowHeight: ViewportRowsArgs<TRow>['rowHeight'],
+  getMeasuredHeight: ViewportRowsArgs<TRow>['getMeasuredHeight'],
+) {
+  if (typeof rowHeight === 'number') {
+    return {
+      positions: null,
+      fixedTemplate: `repeat(${rows.length}, ${rowHeight}px)`,
+      totalRowHeight: rowHeight * rows.length,
+      getRowTop: (rowIdx: number) => rowIdx * rowHeight,
+      getRowHeight: () => rowHeight,
+      getRowEstimate: () => rowHeight,
+      findRowIdx: (offset: number) => Math.floor(offset / rowHeight),
+    };
+  }
+
+  // Computing all row heights upfront is an accepted performance cost.
+  let totalRowHeight = 0;
+  const positions = rows.map((row, rowIdx): RowPosition => {
+    const estimate = rowHeight(row);
+    const height = getMeasuredHeight?.(row, rowIdx) ?? estimate;
+    const position = { top: totalRowHeight, height, estimate };
+    totalRowHeight += height;
+    return position;
+  });
+
+  // Header rows take the position of the closest row.
+  const getRowPosition = (rowIdx: number): RowPosition => {
+    if (positions.length === 0) return emptyRowPosition;
+    return positions[Math.max(0, Math.min(positions.length - 1, rowIdx))];
+  };
+
+  return {
+    positions,
+    fixedTemplate: null,
+    totalRowHeight,
+    getRowTop: (rowIdx: number) => getRowPosition(rowIdx).top,
+    getRowHeight: (rowIdx: number) => getRowPosition(rowIdx).height,
+    getRowEstimate: (rowIdx: number) => getRowPosition(rowIdx).estimate,
+    findRowIdx(offset: number) {
+      let start = 0;
+      let end = positions.length - 1;
+      while (start <= end) {
+        const middle = start + Math.floor((end - start) / 2);
+        const currentOffset = positions[middle].top;
+
+        if (currentOffset === offset) return middle;
+
+        if (currentOffset < offset) start = middle + 1;
+        else if (currentOffset > offset) end = middle - 1;
+
+        if (start > end) return end;
+      }
+      return 0;
+    },
+  };
+}
+
 export function useViewportRows<TRow>({
   rows,
   rowHeight,
@@ -55,60 +112,7 @@ export function useViewportRows<TRow>({
   measured,
   getMeasuredHeight,
 }: ViewportRowsArgs<TRow>) {
-  const layout = useMemo(() => {
-    if (typeof rowHeight === 'number') {
-      return {
-        positions: null,
-        fixedTemplate: `repeat(${rows.length}, ${rowHeight}px)`,
-        totalRowHeight: rowHeight * rows.length,
-        getRowTop: (rowIdx: number) => rowIdx * rowHeight,
-        getRowHeight: () => rowHeight,
-        getRowEstimate: () => rowHeight,
-        findRowIdx: (offset: number) => floor(offset / rowHeight),
-      };
-    }
-
-    // Computing all row heights upfront is an accepted performance cost.
-    let totalRowHeight = 0;
-    const positions = rows.map((row, rowIdx): RowPosition => {
-      const estimate = rowHeight(row);
-      const height = getMeasuredHeight?.(row, rowIdx) ?? estimate;
-      const position = { top: totalRowHeight, height, estimate };
-      totalRowHeight += height;
-      return position;
-    });
-
-    // Header rows take the position of the closest row.
-    const getRowPosition = (rowIdx: number): RowPosition => {
-      if (positions.length === 0) return emptyRowPosition;
-      return positions[max(0, min(positions.length - 1, rowIdx))];
-    };
-
-    return {
-      positions,
-      fixedTemplate: null,
-      totalRowHeight,
-      getRowTop: (rowIdx: number) => getRowPosition(rowIdx).top,
-      getRowHeight: (rowIdx: number) => getRowPosition(rowIdx).height,
-      getRowEstimate: (rowIdx: number) => getRowPosition(rowIdx).estimate,
-      findRowIdx(offset: number) {
-        let start = 0;
-        let end = positions.length - 1;
-        while (start <= end) {
-          const middle = start + floor((end - start) / 2);
-          const currentOffset = positions[middle].top;
-
-          if (currentOffset === offset) return middle;
-
-          if (currentOffset < offset) start = middle + 1;
-          else if (currentOffset > offset) end = middle - 1;
-
-          if (start > end) return end;
-        }
-        return 0;
-      },
-    };
-  }, [rowHeight, rows, getMeasuredHeight]);
+  const layout = getRowLayout(rows, rowHeight, getMeasuredHeight);
 
   const { positions, fixedTemplate, findRowIdx } = layout;
 
@@ -120,11 +124,11 @@ export function useViewportRows<TRow>({
       const overscanThreshold = 4;
       const rowVisibleStartIdx = findRowIdx(scrollTop);
       const rowVisibleEndIdx = findRowIdx(scrollTop + clientHeight);
-      rowOverscanStartIdx = max(0, rowVisibleStartIdx - overscanThreshold);
-      rowOverscanEndIdx = min(rows.length - 1, rowVisibleEndIdx + overscanThreshold);
+      rowOverscanStartIdx = Math.max(0, rowVisibleStartIdx - overscanThreshold);
+      rowOverscanEndIdx = Math.min(rows.length - 1, rowVisibleEndIdx + overscanThreshold);
     } else {
       // Layout not measured yet: render a bounded slice, not every row.
-      rowOverscanEndIdx = min(rows.length - 1, unmeasuredRowCount - 1);
+      rowOverscanEndIdx = Math.min(rows.length - 1, unmeasuredRowCount - 1);
     }
   }
 
@@ -132,14 +136,14 @@ export function useViewportRows<TRow>({
   const isMeasuring = getMeasuredHeight !== undefined;
   const windowStart = isMeasuring ? rowOverscanStartIdx : 0;
   const windowEnd = isMeasuring ? rowOverscanEndIdx : rows.length - 1;
-  const gridTemplateRows = useMemo(() => {
-    if (positions === null) return fixedTemplate ?? '';
-    return buildTemplate(
-      positions.map(({ height, estimate }, rowIdx) =>
-        rowIdx >= windowStart && rowIdx <= windowEnd ? `minmax(${estimate}px,max-content)` : `${height}px`,
-      ),
-    );
-  }, [positions, fixedTemplate, windowStart, windowEnd]);
+  const gridTemplateRows =
+    positions === null
+      ? (fixedTemplate ?? '')
+      : buildTemplate(
+          positions.map(({ height, estimate }, rowIdx) =>
+            rowIdx >= windowStart && rowIdx <= windowEnd ? `minmax(${estimate}px,max-content)` : `${height}px`,
+          ),
+        );
 
   const { totalRowHeight, getRowTop, getRowHeight, getRowEstimate } = layout;
   return { rowOverscanStartIdx, rowOverscanEndIdx, totalRowHeight, gridTemplateRows, getRowTop, getRowHeight, getRowEstimate, findRowIdx };

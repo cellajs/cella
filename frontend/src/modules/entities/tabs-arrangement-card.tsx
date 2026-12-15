@@ -10,14 +10,14 @@ import { type ArrangedChannel, arrangePlacements, dataTabOrder, keepUnshownIds }
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
 import { reorderColumn } from '~/modules/common/data-table/reorder-column';
 import { RowDragPreview } from '~/modules/common/data-table/row-drag-preview';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
-import { HelpText } from '~/modules/common/help-text';
-import { getNavTabCandidates, getTabsRouteId, hostsDataTabs } from '~/modules/common/page/tab-nav';
+import type { TableColumn } from '~/modules/common/data-table/types';
+import { getNavTabCandidates, getTabsRouteId, hostsDataTabs } from '~/modules/common/page/tab-routes';
 import { ToolCard } from '~/modules/common/tool-card';
 import { invalidateChannelsInside } from '~/modules/entities/channel-caches';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { LtiTabNameCell, type LtiTabRow, LtiTabSwitch, useLtiTabRows } from '~/modules/lti-platform/lti-tab-rows';
 import { Button } from '~/modules/ui/button';
+import { HelpText } from '~/modules/ui/help-toggle';
 import { Switch } from '~/modules/ui/switch';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
@@ -44,7 +44,7 @@ type ChannelTabsSlot = `${ChannelEntityType}.tabs`;
 const isUnplaced = (row: TabRow) => !!row.lti && !row.lti.tab.resourceLink;
 
 // Content stays on the row's first line: nothing shifts while a description unfolds
-const firstLineCellClass = tw('grid grid-rows-(--rdg-row-height) content-start justify-center');
+const firstLineCellClass = tw('grid grid-rows-(--dg-row-height) content-start justify-center');
 
 const renderRowDragPreview = (row: TabRow) => <RowDragPreview name={row.name} />;
 
@@ -185,7 +185,7 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
     reorder(ids);
   };
 
-  const columns: ColumnOrColumnGroup<TabRow>[] = [
+  const columns: TableColumn<TabRow>[] = [
     // A single tab has no order to change
     ...(movable > 1
       ? [
@@ -207,7 +207,7 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
       wrapText: true,
       // 1.5rem is the help toggle's height: the name keeps its centred place while the description unfolds
       cellClass: (row) =>
-        cn('flex-col items-stretch justify-center py-2', row.description && 'justify-start pt-[calc((var(--rdg-row-height)-1.5rem)/2)] pb-3'),
+        cn('flex-col items-stretch justify-center py-2', row.description && 'justify-start pt-[calc((var(--dg-row-height)-1.5rem)/2)] pb-3'),
       renderCell: ({ row, tabIndex }) => {
         if (row.lti) return <LtiTabNameCell channel={entity} row={row.lti} tabIndex={tabIndex} />;
         const name = <span className="text-sm leading-tight font-medium">{row.name}</span>;

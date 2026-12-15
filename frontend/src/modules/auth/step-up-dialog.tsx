@@ -3,7 +3,7 @@
 import { useMutation } from '@tanstack/react-query';
 import i18n from 'i18next';
 import { FingerprintPatternIcon, MailIcon, SmartphoneIcon } from 'lucide-react';
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getStepUp, type StepUpData, sendStepUpCode, stepUp } from 'sdk';
 import { isAuthMethodEnabled } from 'shared';
@@ -11,15 +11,16 @@ import { useCreatePasskeyMutation } from '~/modules/auth/account/query';
 import { OneTimeCodeForm } from '~/modules/auth/one-time-code-form';
 import { getPasskeyStepUpCredential } from '~/modules/auth/passkey-credentials';
 import { StepUpDismissedError, type StepUpMethod } from '~/modules/auth/step-up-retry';
-import { dialoger } from '~/modules/common/dialoger/use-dialoger';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { NamedText } from '~/modules/common/named-text';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { Button } from '~/modules/ui/button';
 import { Skeleton } from '~/modules/ui/skeleton';
 import { getCurrentUser } from '~/modules/user/user-store';
+import { lazyNamed } from '~/utils/lazy-named';
 
-const TotpSetup = lazy(() => import('~/modules/auth/account/totp-setup').then((module) => ({ default: module.TotpSetup })));
+const TotpSetup = lazyNamed(() => import('~/modules/auth/account/totp-setup'), 'TotpSetup');
 
 const dialogId = 'step-up';
 

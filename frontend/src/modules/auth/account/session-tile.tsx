@@ -6,11 +6,11 @@ import { appConfig, type FederationKey, isFederationKey } from 'shared';
 import { DeviceTile } from '~/modules/auth/account/device-tile';
 import type { Session } from '~/modules/auth/account/types';
 import { CountryFlag } from '~/modules/common/country-flag';
-import { ExpandableTileDetail, type TileTone } from '~/modules/common/expandable-tile';
+import { ExpandableTileDetail } from '~/modules/common/expandable-tile';
+import type { StatusDotVariant } from '~/modules/common/status-dot';
 import { Badge } from '~/modules/ui/badge';
 import { Button } from '~/modules/ui/button';
-import { dateRelative } from '~/utils/date-mini';
-import { dateShort } from '~/utils/date-short';
+import { dateRelative, dateShort } from '~/utils/format-date';
 import { regionName } from '~/utils/region-name';
 
 export const isLiveSession = (session: Session) => session.revokedAt === null && new Date(session.expiresAt).getTime() > Date.now();
@@ -22,7 +22,7 @@ const statuses = {
   active: { tone: 'info', endLabel: 'c:expires_at' },
   expired: { tone: 'muted', endLabel: 'c:expired' },
   signed_out: { tone: 'muted', endLabel: 'c:signed_out' },
-} as const satisfies Record<string, { tone: TileTone; endLabel: string }>;
+} as const satisfies Record<string, { tone: StatusDotVariant; endLabel: string }>;
 
 const sessionStatus = (session: Session): keyof typeof statuses => {
   if (session.revokedAt !== null) return 'signed_out';

@@ -2,18 +2,18 @@
 
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { ChevronsDownUpIcon, ChevronsUpDownIcon, CopyIcon, DownloadIcon, ExternalLinkIcon } from 'lucide-react';
-import { useState } from 'react';
+import { type MouseEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCopyToClipboard } from '~/hooks/use-copy-to-clipboard';
-import { useDownloader } from '~/hooks/use-downloader';
 import { CopiedIcon } from '~/modules/common/copied-icon';
-import { JsonViewer } from '~/modules/common/json-viewer/json-viewer';
-import { type JsonPath, matchRowPaths } from '~/modules/common/json-viewer/utils';
-import { SearchField } from '~/modules/common/search-field';
+import { SearchField } from '~/modules/common/search/search-field';
 import { Spinner } from '~/modules/common/spinner';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { TooltipButton } from '~/modules/common/tooltip-button';
+import { useCopyToClipboard } from '~/modules/common/use-copy-to-clipboard';
+import { useDownloader } from '~/modules/common/use-downloader';
 import { FindSteps, stepOnEnter, useMatchSteps } from '~/modules/docs/find-steps';
+import { JsonViewer } from '~/modules/docs/json-viewer/json-viewer';
+import { type JsonPath, matchRowPaths } from '~/modules/docs/json-viewer/utils';
 import { openApiSpecQueryOptions, openApiUrl } from '~/modules/docs/query';
 import { Button } from '~/modules/ui/button';
 import { ButtonGroup } from '~/modules/ui/button-group';
@@ -98,8 +98,8 @@ function JsonActions({ data, className }: JsonActionsProps) {
   const { copyToClipboard, copied } = useCopyToClipboard();
   const { download, isInProgress } = useDownloader();
 
-  const handleCopy = () => {
-    void copyToClipboard(JSON.stringify(data, null, 2));
+  const handleCopy = ({ currentTarget }: MouseEvent) => {
+    void copyToClipboard(JSON.stringify(data, null, 2), currentTarget);
     toaster.success(t('c:success.copy_resource', { resource: t('c:docs.openapi_json') }));
   };
 

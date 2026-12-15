@@ -1,10 +1,10 @@
 // review:unreviewed
 
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
-import { type MorphPalette, MorphRenderer, type MorphStamp, type MorphVariant } from '~/modules/common/morph-animation/renderer';
+import { type MorphPalette, MorphRenderer, type MorphVariant } from '~/modules/common/morph-animation/renderer';
 import { fragmentSource } from '~/modules/common/morph-animation/shader';
-import { useUIStore } from '~/modules/ui/ui-store';
+import { useUIStore } from '~/modules/common/ui-store';
 import { cn } from '~/utils/cn';
 
 interface MorphAnimationProps {
@@ -16,7 +16,6 @@ interface MorphAnimationProps {
   speed?: number;
   /** Canvas margin around the shape; below 1 it magnifies. */
   overscan?: number;
-  stamp?: MorphStamp;
   /** `violet` suits the marketing gradient, `brand` a plain page background. */
   palette?: MorphPalette;
   /** Clock value to hold, after condensing in on mount. */
@@ -26,13 +25,12 @@ interface MorphAnimationProps {
   className?: string;
 }
 
-/** Generative mark animation on a transparent canvas; mount it lazily with a `null` Suspense fallback. */
+/** Generative mark animation on a transparent canvas. */
 export function MorphAnimation({
   variant = 'single',
   grid = 96,
   speed = 0.7,
   overscan = 1.2,
-  stamp = 'square',
   palette = 'violet',
   still,
   fizz = 0,
@@ -43,19 +41,6 @@ export function MorphAnimation({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<MorphRenderer | null>(null);
 
-  // A new renderer starts from the current props; the effects below keep it in step after that
-  const seed = useEffectEvent((renderer: MorphRenderer) => {
-    renderer.setDark(mode === 'dark');
-    renderer.setGrid(grid);
-    renderer.setPhone(isPhone);
-    renderer.setOverscan(overscan);
-    renderer.setStamp(stamp);
-    renderer.setPalette(palette);
-    renderer.setSpeed(speed);
-    renderer.setStill(still ?? null);
-    renderer.setFizz(fizz);
-  });
-
   // fragmentSource in the deps only changes under HMR, where it forces a rebuild so shader edits apply live
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -63,7 +48,6 @@ export function MorphAnimation({
 
     const renderer = new MorphRenderer(canvas, variant);
     rendererRef.current = renderer;
-    seed(renderer);
 
     const observer = new IntersectionObserver(([entry]) => renderer.setPaused(!entry.isIntersecting));
     observer.observe(canvas);
@@ -77,41 +61,19 @@ export function MorphAnimation({
     };
   }, [variant, fragmentSource]);
 
+  // `variant` in the deps applies every prop again to the renderer a rebuild creates
   useEffect(() => {
-    rendererRef.current?.setDark(mode === 'dark');
-  }, [mode]);
-
-  useEffect(() => {
-    rendererRef.current?.setGrid(grid);
-  }, [grid]);
-
-  useEffect(() => {
-    rendererRef.current?.setPhone(isPhone);
-  }, [isPhone]);
-
-  useEffect(() => {
-    rendererRef.current?.setSpeed(speed);
-  }, [speed]);
-
-  useEffect(() => {
-    rendererRef.current?.setOverscan(overscan);
-  }, [overscan]);
-
-  useEffect(() => {
-    rendererRef.current?.setStamp(stamp);
-  }, [stamp]);
-
-  useEffect(() => {
-    rendererRef.current?.setPalette(palette);
-  }, [palette]);
-
-  useEffect(() => {
-    rendererRef.current?.setStill(still ?? null);
-  }, [still]);
-
-  useEffect(() => {
-    rendererRef.current?.setFizz(fizz);
-  }, [fizz]);
+    const renderer = rendererRef.current;
+    if (!renderer) return;
+    renderer.setDark(mode === 'dark');
+    renderer.setGrid(grid);
+    renderer.setPhone(isPhone);
+    renderer.setOverscan(overscan);
+    renderer.setPalette(palette);
+    renderer.setSpeed(speed);
+    renderer.setStill(still ?? null);
+    renderer.setFizz(fizz);
+  }, [variant, mode, grid, isPhone, overscan, palette, speed, still, fizz]);
 
   // The shader's entrance brings the piece in; under reduced motion the canvas crossfades while the shader opens at rest
   const canvas = (

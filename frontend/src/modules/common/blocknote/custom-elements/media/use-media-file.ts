@@ -7,9 +7,9 @@ import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 /** `gone`: the reference resolves to no file (deleted, denied, refused by the media grammar). */
 export type MediaFile = { status: 'loading' } | { status: 'ready'; src: string } | { status: 'pending'; pending: PendingUpload } | { status: 'gone' };
 
-/** Resolves again when a file still on its uploader's device arrives. */
+/** Resolves again when a file still on its uploader's device arrives; `loading` until the current url resolves. */
 export function useMediaFile(editor: CustomBlockNoteEditor, url: string, attachmentId: string): MediaFile {
-  const [file, setFile] = useState<MediaFile>({ status: 'loading' });
+  const [resolved, setResolved] = useState<{ url: string; attachmentId: string; file: MediaFile }>();
 
   useEffect(() => {
     let active = true;
@@ -20,8 +20,8 @@ export function useMediaFile(editor: CustomBlockNoteEditor, url: string, attachm
       const src = await Promise.resolve(editor.resolveFileUrl ? editor.resolveFileUrl(url) : url).catch(() => '');
       if (!active || run !== latest) return;
       const pending = getBlockPendingUpload({ url, attachmentId });
-      if (pending) setFile({ status: 'pending', pending });
-      else setFile(src ? { status: 'ready', src } : { status: 'gone' });
+      const file: MediaFile = pending ? { status: 'pending', pending } : src ? { status: 'ready', src } : { status: 'gone' };
+      setResolved({ url, attachmentId, file });
     };
     void resolve();
     const unsubscribe = subscribePendingUploads(() => void resolve());
@@ -31,5 +31,5 @@ export function useMediaFile(editor: CustomBlockNoteEditor, url: string, attachm
     };
   }, [editor, url, attachmentId]);
 
-  return file;
+  return resolved?.url === url && resolved.attachmentId === attachmentId ? resolved.file : { status: 'loading' };
 }

@@ -1,27 +1,28 @@
 // review:unreviewed
 
-import { useEffectEvent, useLayoutEffect, useRef } from 'react';
-import type { Omit, RenderEditCellProps } from './types';
-import { bodyCellFocusRing, getCellClassname, getCellStyle, onEditorNavigation } from './utils/grid-utils';
+import { type KeyboardEvent, useEffectEvent, useLayoutEffect, useRef } from 'react';
+import type { RenderEditCellProps } from '~/modules/common/data-grid/types';
+import { tabLeavesEditor } from '~/modules/common/data-grid/utils/keyboard-utils';
+import { bodyCellFocusRing, getCellClassname, getCellStyle } from '~/modules/common/data-grid/utils/style-utils';
 
 const canUsePostTask = typeof scheduler !== 'undefined' && typeof scheduler.postTask === 'function';
 
 interface EditCellProps<TRow> extends Omit<RenderEditCellProps<TRow>, 'onRowChange' | 'onClose'> {
   rowIdx: number;
-  onRowChange: (row: TRow, commitChanges: boolean, shouldFocusCell: boolean) => void;
+  editRow: (row: TRow, commitChanges: boolean, shouldFocusCell: boolean) => void;
   closeEditor: (shouldFocusCell: boolean) => void;
-  navigate: (event: React.KeyboardEvent<HTMLDivElement>) => void;
+  navigate: (event: KeyboardEvent<HTMLDivElement>) => void;
 }
 
 /** Commits on an outside mousedown before blur unmounts the editor; a scheduled task commits if propagation stops. */
-export function EditCell<TRow>({ column, row, rowIdx, onRowChange, closeEditor, navigate }: EditCellProps<TRow>) {
+export function EditCell<TRow>({ column, row, rowIdx, editRow, closeEditor, navigate }: EditCellProps<TRow>) {
   const captureEventRef = useRef<MouseEvent | undefined>(undefined);
   const abortControllerRef = useRef<AbortController>(undefined);
   const frameRequestRef = useRef<number>(undefined);
   const commitOnOutsideClick = column.editorOptions?.commitOnOutsideClick ?? true;
 
   function onClose(commitChanges = false, shouldFocusCell = true) {
-    if (commitChanges) onRowChange(row, true, shouldFocusCell);
+    if (commitChanges) editRow(row, true, shouldFocusCell);
     else closeEditor(shouldFocusCell);
   }
 
@@ -69,23 +70,23 @@ export function EditCell<TRow>({ column, row, rowIdx, onRowChange, closeEditor, 
       removeEventListener('mousedown', onWindowMouseDown);
       cancelTask();
     };
-  }, [commitOnOutsideClick]);
+  }, [commitOnOutsideClick, cancelTask]);
 
-  function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') onClose();
     else if (event.key === 'Enter') onClose(true);
-    else if (onEditorNavigation(event)) navigate(event);
+    else if (tabLeavesEditor(event)) navigate(event);
   }
 
   function onEditorRowChange(row: TRow, commitChangesAndFocus = false) {
-    onRowChange(row, commitChangesAndFocus, commitChangesAndFocus);
+    editRow(row, commitChangesAndFocus, commitChangesAndFocus);
   }
 
   const { cellClass } = column;
   const className = getCellClassname(
     column,
     bodyCellFocusRing,
-    'rdg-editor-container',
+    'dg-editor-container',
     !column.editorOptions?.displayCellContent && 'p-0! [&>input]:border-0 [&>input]:bg-transparent',
     typeof cellClass === 'function' ? cellClass(row) : cellClass,
   );

@@ -6,10 +6,13 @@ import { type RefObject, useRef } from 'react';
 import type { Tenant } from 'sdk';
 import { appConfig } from 'shared';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { Sheeter } from '~/modules/common/sheeter/provider';
+import { draftStore } from '~/modules/common/form/draft-store';
+import { Sheeter } from '~/modules/common/sheeter/sheeter';
 import { openUpdateTenantSheet } from '~/modules/tenants/table/tenants-columns';
+import { updateTenantFormId } from '~/modules/tenants/update-tenant-form';
 import { openUpdateUserSheet } from '~/modules/user/table/users-columns';
 import type { BaseUser } from '~/modules/user/types';
+import { updateUserFormId } from '~/modules/user/update-user-form';
 import { userStore } from '~/modules/user/user-store';
 import { withApp } from '~/stories/with-app';
 
@@ -49,9 +52,13 @@ const meta = {
     i18n.addResourceBundle('en', 'c', translations, true, true);
     // The user form compares the edited user with the signed-in one.
     userStore.setState({ user: { ...user, id: 'me' } as never });
+    // A stored draft shows the unsaved badge.
+    const draftIds = [updateUserFormId(user.id), updateTenantFormId(tenant.id)];
+    for (const formId of draftIds) draftStore.getState().setForm(formId, { name: 'Unsaved' });
     return () => {
       i18n.removeResourceBundle('en', 'c');
       userStore.setState({ user: null });
+      for (const formId of draftIds) draftStore.getState().resetForm(formId);
     };
   },
 } satisfies Meta<typeof EditSheetTrigger>;
@@ -124,10 +131,8 @@ export const TenantSheet: Story = {
     const cards = [...sheet.querySelectorAll('[data-slot="card"]')];
     await expect(cards).toHaveLength(2);
     await expect(cards[0]).toHaveClass('mb-4');
-    await expect(cards[0].id).toBe('update-tenant-general');
     await expect(cards[0]).toHaveTextContent('General');
     await expect(cards[0].querySelector('form')).not.toBeNull();
-    await expect(cards[1].id).toBe('tenant-connections');
     await expect(cards[0]).toHaveTextContent('Unsaved changes');
     await expect(sheet.querySelector('[data-slot="sheet-title"]')).not.toHaveTextContent('Unsaved changes');
     await expect(cards[1]).toHaveClass('mb-20');

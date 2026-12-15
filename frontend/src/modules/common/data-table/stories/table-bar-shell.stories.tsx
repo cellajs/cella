@@ -7,7 +7,7 @@ import { hierarchy } from 'shared';
 import { unboundColumns } from 'shared/testing/unbound-columns';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { AttachmentsTableBar } from '~/modules/attachment/table/attachments-bar';
-import { Dropdowner } from '~/modules/common/dropdowner/provider';
+import { Dropdowner } from '~/modules/common/dropdowner/dropdowner';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { meKeys } from '~/modules/me/query';
 // The members bar reads organization query keys, which this module registers.

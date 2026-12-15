@@ -4,8 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { appConfig, type Language } from 'shared';
 import { expect, userEvent, within } from 'storybook/test';
-import { Dropdowner } from '~/modules/common/dropdowner/provider';
-import { SelectLanguages } from '~/modules/common/form-fields/select-languages';
+import { SelectLanguages } from '~/modules/organization/select-languages';
 
 const meta = { title: 'common/SelectLanguages', component: SelectLanguages, tags: ['autodocs'], parameters: { layout: 'centered' } } satisfies Meta<
   typeof SelectLanguages
@@ -18,12 +17,9 @@ function SelectLanguagesStory({ initialValue }: { initialValue: Language[] }) {
   const [value, setValue] = useState<Language[]>(initialValue);
 
   return (
-    <>
-      <div className="w-80">
-        <SelectLanguages value={value} onChange={setValue} />
-      </div>
-      <Dropdowner />
-    </>
+    <div className="w-80">
+      <SelectLanguages value={value} onChange={setValue} />
+    </div>
   );
 }
 
@@ -69,7 +65,7 @@ export const ShouldOpenAndToggleLanguage: Story = {
   },
   play: async ({ canvasElement, step }) => {
     const body = within(canvasElement.ownerDocument.body);
-    const trigger = await body.findByRole('button', { name: /select.languages/i });
+    const trigger = await body.findByRole('combobox', { name: /select.languages/i });
     // With one language there is nothing to choose
     if (appConfig.languageCodes.length < 2) return expect(trigger).toBeDisabled();
 

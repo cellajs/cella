@@ -1,18 +1,16 @@
 // review:unreviewed
 
 import { CheckIcon } from 'lucide-react';
-import { type ReactNode, Suspense } from 'react';
+import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useBreakpointAbove } from '~/hooks/use-breakpoints';
 import { AboutSection, AboutStatement } from '~/modules/marketing/about/section';
 import { SyncDiagram } from '~/modules/marketing/about/sync-diagram';
 import '~/modules/marketing/glow.css';
+import { MorphAnimation } from '~/modules/common/morph-animation/morph-animation';
 import { InfoGrid } from '~/modules/marketing/info-grid';
 import { MarketingLayout } from '~/modules/marketing/layout';
 import { syncCategoryIcons, syncPageItems } from '~/modules/marketing/marketing-config';
-import { lazyNamed } from '~/utils/lazy-named';
-
-const MorphAnimation = lazyNamed(() => import('~/modules/common/morph-animation/morph-animation'), 'MorphAnimation');
 
 function PointRow({ marker, children }: { marker: ReactNode; children: ReactNode }) {
   return (
@@ -57,11 +55,9 @@ export function SyncEnginePage() {
       {/* Anchored between the two sections, outside their clipping; the mask hides it up to 1rem past the 48rem content column, so it only fills the side margin */}
       {isDesktop && (
         <div className="relative overflow-x-clip" aria-hidden="true">
-          <Suspense fallback={null}>
-            <div className="pointer-events-none absolute -top-24 left-[calc(50%+18rem)] size-300 -translate-y-1/2 mask-[linear-gradient(to_right,transparent_7rem,black_11rem)] opacity-30 saturate-300 dark:opacity-25">
-              <MorphAnimation palette="brand" still={31} fizz={1} grid={230} stamp="plus" />
-            </div>
-          </Suspense>
+          <div className="pointer-events-none absolute -top-24 left-[calc(50%+18rem)] size-300 -translate-y-1/2 mask-[linear-gradient(to_right,transparent_7rem,black_11rem)] opacity-30 saturate-300 dark:opacity-25">
+            <MorphAnimation palette="brand" still={31} fizz={1} grid={230} />
+          </div>
         </div>
       )}
 

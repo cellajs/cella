@@ -16,15 +16,15 @@ import { ssoEntryQueryOptions } from '~/modules/auth/query';
 import { ssoStartUrl } from '~/modules/auth/sso-method';
 import { withStepUp } from '~/modules/auth/step-up';
 import { ExpandableTile, ExpandableTileDetail } from '~/modules/common/expandable-tile';
-import { HelpText } from '~/modules/common/help-text';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { ToolCard } from '~/modules/common/tool-card';
 import { Accordion } from '~/modules/ui/accordion';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
 import { Badge } from '~/modules/ui/badge';
 import { Button } from '~/modules/ui/button';
+import { HelpText } from '~/modules/ui/help-toggle';
 import { useCurrentUser } from '~/modules/user/user-store';
-import { dateShort } from '~/utils/date-short';
+import { dateShort } from '~/utils/format-date';
 
 export function AccountSessionsCard() {
   const { t } = useTranslation();

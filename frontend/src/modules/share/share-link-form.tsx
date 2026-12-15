@@ -3,16 +3,16 @@
 import { CopyIcon, Link2Icon, Link2OffIcon } from 'lucide-react';
 import { type MouseEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCopyToClipboard } from '~/hooks/use-copy-to-clipboard';
 import { useOnlineManager } from '~/hooks/use-online-manager';
-import { announce } from '~/modules/common/announce';
 import { CopiedIcon } from '~/modules/common/copied-icon';
+import { useCopyToClipboard } from '~/modules/common/use-copy-to-clipboard';
 import { isPassedEndRefusal, type ShareMarkFields, useShareStatus } from '~/modules/share/share-status';
 import { Button } from '~/modules/ui/button';
-import { FieldDescription, FieldLabel } from '~/modules/ui/field';
+import { FieldDescription } from '~/modules/ui/field';
 import { Input } from '~/modules/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '~/modules/ui/input-group';
-import { dateShort } from '~/utils/date-short';
+import { Label } from '~/modules/ui/label';
+import { dateShort } from '~/utils/format-date';
 
 interface ShareLinkFormProps {
   row: ShareMarkFields & { id: string; updatedAt: string | null };
@@ -57,10 +57,6 @@ export function ShareLinkForm({ row, share, unshare }: ShareLinkFormProps) {
     setPending(false);
   };
 
-  const copy = async (target: HTMLElement, value: string) => {
-    if (await copyToClipboard(value)) announce(target, t('c:copied'));
-  };
-
   const shareAndHold = async (shareEndsAt?: string) => {
     const answer = await share(shareEndsAt);
     setHeld(answer);
@@ -78,7 +74,7 @@ export function ShareLinkForm({ row, share, unshare }: ShareLinkFormProps) {
   const copyLink = ({ currentTarget }: MouseEvent<HTMLButtonElement>) => {
     const shownEnd = row.shareEndsAt;
     return run(
-      async () => copy(currentTarget, shownLink ?? (await shareAndHold(shownEnd ?? undefined))),
+      async () => copyToClipboard(shownLink ?? (await shareAndHold(shownEnd ?? undefined)), currentTarget),
       () => setRefusedEnd(shownEnd),
     );
   };
@@ -97,7 +93,11 @@ export function ShareLinkForm({ row, share, unshare }: ShareLinkFormProps) {
             <InputGroup>
               <InputGroupInput readOnly value={shownLink} aria-label={t('c:share.link')} onFocus={({ target }) => target.select()} />
               <InputGroupAddon align="inline-end">
-                <InputGroupButton size="icon-xs" aria-label={t('c:copy_link')} onClick={({ currentTarget }) => copy(currentTarget, shownLink)}>
+                <InputGroupButton
+                  size="icon-xs"
+                  aria-label={t('c:copy_link')}
+                  onClick={({ currentTarget }) => void copyToClipboard(shownLink, currentTarget)}
+                >
                   <CopiedIcon copied={copied} icon={CopyIcon} />
                 </InputGroupButton>
               </InputGroupAddon>
@@ -120,7 +120,7 @@ export function ShareLinkForm({ row, share, unshare }: ShareLinkFormProps) {
             <p className="text-muted-foreground text-sm">{t('c:share.ended_on', { date: dateShort(row.shareEndsAt, 'day') })}</p>
           )}
           <div className="flex flex-col gap-1.5">
-            <FieldLabel htmlFor={`share-last-day-${row.id}`}>{t('c:share.last_day')}</FieldLabel>
+            <Label htmlFor={`share-last-day-${row.id}`}>{t('c:share.last_day')}</Label>
             <Input
               id={`share-last-day-${row.id}`}
               type="date"

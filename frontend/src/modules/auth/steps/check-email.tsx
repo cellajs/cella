@@ -2,7 +2,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import { ArrowRightIcon } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { FormProvider, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { type CheckEmailData, checkEmail } from 'sdk';
 import { appConfig, isAuthMethodEnabled } from 'shared';
@@ -14,9 +14,8 @@ import { useOtherAccountInvitation, useSendMagicLinkMutation } from '~/modules/a
 import { SignUpDisabled } from '~/modules/auth/sign-up-disabled';
 import { EmailField, type EmailFormValues, emailFormSchema } from '~/modules/auth/steps/email-field';
 import { useRestrictedMode } from '~/modules/auth/use-restricted-mode';
+import { defaultOnInvalid } from '~/modules/common/form/form-on-invalid';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
-import { Form } from '~/modules/ui/field';
-import { defaultOnInvalid } from '~/utils/form-on-invalid';
 import { formResolver } from '~/utils/form-resolver';
 
 const magicLinkEnabled = isAuthMethodEnabled('magic');
@@ -64,7 +63,7 @@ export function CheckEmailStep() {
   });
 
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       {/* An invitation in hand needs no sign-up: its line shows without the sign-up notice */}
       <AuthHeader
         image={invitation && <InvitationAvatar invitation={invitation} />}
@@ -87,6 +86,6 @@ export function CheckEmailStep() {
           </SubmitButton>
         </form>
       )}
-    </Form>
+    </FormProvider>
   );
 }

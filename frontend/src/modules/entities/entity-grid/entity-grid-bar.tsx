@@ -6,9 +6,9 @@ import type { ReactNode } from 'react';
 import { type ChannelEntityType, type EntityRole, hierarchy } from 'shared';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import type { TKey } from '~/lib/i18n-locales';
-import { type TableBarAction, TableBarActionButton, TableBarShell, useTableBarFilters } from '~/modules/common/data-table/table-bar-shell';
-import { useRoleSearchFilter } from '~/modules/common/form-fields/use-role-search-filter';
+import { type TableBarAction, TableBarActionButton, TableBarShell, tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import type { IconComponent } from '~/modules/common/icons/types';
+import { useRoleSearchFilter } from '~/modules/common/search/use-role-search-filter';
 import { gridPreviewLimit } from '~/modules/entities/entity-grid/base-entity-grid';
 import { FloatingAction } from '~/modules/navigation/floating-nav/floating-action';
 import { useListQueryTotal } from '~/query/lists/use-list-query-total';
@@ -61,7 +61,7 @@ export function EntityGridBar<TOrderBy extends string>(props: EntityGridBarProps
   const isMobile = useBreakpointBelow('sm');
 
   const total = useListQueryTotal(props.queryKey);
-  const barFilters = useTableBarFilters({ searchVars, setSearch, reset: { q: '', role: undefined } });
+  const barFilters = tableBarFilters({ searchVars, setSearch, reset: { q: '', role: undefined } });
   const roles = roleFilter ? hierarchy.getRoles(roleFilter) : [];
   const searchFilters = useRoleSearchFilter({ roles, value: role, onChange: (role) => setSearch({ role }) });
 
@@ -82,12 +82,14 @@ export function EntityGridBar<TOrderBy extends string>(props: EntityGridBarProps
       label={props.label}
       searchName="entitySearch"
       searchFilters={roleFilter ? searchFilters : undefined}
-      sort={{
-        options: sortOptions,
-        value: orderBy,
-        onChange: (value) => {
-          const option = sortOptions.find((option) => option.value === value);
-          if (option) setSearch({ orderBy: option.value });
+      viewMenu={{
+        sort: {
+          options: sortOptions,
+          value: orderBy,
+          onChange: (value) => {
+            const option = sortOptions.find((option) => option.value === value);
+            if (option) setSearch({ orderBy: option.value });
+          },
         },
       }}
       controls={props.viewToggle}

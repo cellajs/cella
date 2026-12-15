@@ -87,7 +87,8 @@ const fakeLocks = new FakeLocks();
 vi.stubGlobal('navigator', { locks: fakeLocks });
 vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel);
 
-const { initTabCoordinator, isLeader, onLeaderMessage, postToFollowers, releaseTabLeadership } = await import('~/query/sync/tab-coordinator');
+const { initTabCoordinator, onLeaderMessage, postToFollowers, releaseTabLeadership } = await import('~/query/sync/tab-coordinator');
+const { isLeader } = await import('~/query/sync/tab-coordinator-store');
 
 /** Flush microtasks + timers so lock grants and promotions settle. */
 const tick = () => new Promise((r) => setTimeout(r, 0));

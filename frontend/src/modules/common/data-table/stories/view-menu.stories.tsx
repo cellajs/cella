@@ -6,7 +6,7 @@ import i18n from 'i18next';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { locales } from '~/lib/i18n-locales';
 import { ViewMenu } from '~/modules/common/data-table/view-menu';
-import { Dropdowner } from '~/modules/common/dropdowner/provider';
+import { Dropdowner } from '~/modules/common/dropdowner/dropdowner';
 import { withApp } from '~/stories/with-app';
 
 const selected = [{ id: 't1' }, { id: 't2' }];

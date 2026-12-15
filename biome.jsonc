@@ -93,7 +93,9 @@
         "noDynamicNamespaceImportAccess": "off"
       },
       "a11y": {
-        "noStaticElementInteractions": "off"
+        "noStaticElementInteractions": "off",
+        // The app plays only uploads and recordings, which carry no caption track
+        "useMediaCaption": "off"
       },
       "complexity": {
         "noUselessFragments": { "level": "error", "fix": "safe" },

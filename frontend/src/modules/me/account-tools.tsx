@@ -4,22 +4,22 @@ import { useNavigate } from '@tanstack/react-router';
 import { TrashIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DeleteForm } from '~/modules/common/delete-form';
-import { dialoger } from '~/modules/common/dialoger/use-dialoger';
+import { DeleteForm } from '~/modules/common/confirm/delete-form';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { NamedText } from '~/modules/common/named-text';
-import { useOverlayClose } from '~/modules/common/overlay-close';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { ToolCard } from '~/modules/common/tool-card';
 import { ConnectedAppsList } from '~/modules/me/connected-apps-list';
 import { useDeleteSelfMutation } from '~/modules/me/query';
 import { Button } from '~/modules/ui/button';
-import { UpdateUserForm } from '~/modules/user/update-user-form';
+import { UpdateUserForm, updateUserFormId } from '~/modules/user/update-user-form';
 import { useCurrentUser } from '~/modules/user/user-store';
 
 export function AccountGeneralCard() {
   const user = useCurrentUser();
 
   return (
-    <ToolCard label="c:general" formContainerId="update-user">
+    <ToolCard label="c:general" formId={updateUserFormId(user.id)}>
       <UpdateUserForm user={user} />
     </ToolCard>
   );

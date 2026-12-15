@@ -7,7 +7,7 @@ import { immer } from 'zustand/middleware/immer';
 import { isDebugMode } from '~/env';
 import type { NavItemId, RecentSelection } from '~/modules/navigation/types';
 import { idbKvStorage } from '~/query/idb-kv-storage';
-import { addRecentSearch, withoutRecentSearch } from '~/utils/recent-searches';
+import { addRecentSearch, withoutRecentEntry } from '~/utils/recent-searches';
 
 interface NavigationStoreState {
   recentSearches: string[]; // Search values entered in AppSearch
@@ -95,7 +95,7 @@ export const useNavigationStore = create<NavigationStoreState>()(
             });
           },
           removeRecentSearch: (value) => {
-            const recentSearches = withoutRecentSearch(get().recentSearches, value);
+            const recentSearches = withoutRecentEntry(get().recentSearches, value);
             if (recentSearches === get().recentSearches) return;
             set((state) => {
               state.recentSearches = recentSearches;

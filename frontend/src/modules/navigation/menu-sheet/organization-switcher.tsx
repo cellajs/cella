@@ -5,25 +5,24 @@ import { ArrowRightIcon, ChevronsUpDownIcon, EyeOffIcon, PlusIcon } from 'lucide
 import { type RefObject, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
+import { getChannelRoute, pageTopHashNav } from '~/lib/channel-route';
 import { getMenuSection } from '~/lib/entity-modules';
 import { CountBadge } from '~/modules/common/count-badge';
 import { DropdownActionItem, DropdownActionSeparator } from '~/modules/common/dropdowner/dropdown-action-item';
 import { DropdownSelectItem } from '~/modules/common/dropdowner/dropdown-select-item';
-import { dropdowner } from '~/modules/common/dropdowner/use-dropdowner';
+import { dropdowner } from '~/modules/common/dropdowner/dropdowner-store';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { StatusDot } from '~/modules/common/status-dot';
 import { menuOrganizations, openOrganizationLobby } from '~/modules/navigation/menu-sheet/helpers/menu-organizations';
 import { sortAndFilterMenu } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
 import { useMenu } from '~/modules/navigation/menu-sheet/helpers/use-menu';
 import { useOrganizationUnseenCounts } from '~/modules/navigation/menu-sheet/helpers/use-menu-item-unseen-count';
-import { menuColumnsClass } from '~/modules/navigation/menu-sheet/item';
 import { closeNavSheet, showMenuOrganization } from '~/modules/navigation/nav-sheet';
 import { NavSheetDivider } from '~/modules/navigation/nav-sheet-divider';
 import { navigationStore } from '~/modules/navigation/navigation-store';
 import type { UserMenuItem } from '~/modules/navigation/types';
 import { Button } from '~/modules/ui/button';
 import { useUserStore } from '~/modules/user/user-store';
-import { getChannelRoute, pageTopHashNav } from '~/utils/channel-route';
 import { cn } from '~/utils/cn';
 
 function useSwitcherOrganizations() {
@@ -137,7 +136,7 @@ export function OrganizationSwitcher({ organization }: { organization: UserMenuI
           variant="ghost"
           onClick={openMenu}
           aria-label={t(hasUnseenElsewhere ? 'c:switch_organization_unseen' : 'c:switch_organization', { name: organization.name })}
-          className={cn('text-md data-dropdowner-active:bg-muted h-12 w-full justify-start border-0', menuColumnsClass)}
+          className="text-md data-dropdowner-active:bg-muted menu-columns h-12 w-full justify-start border-0"
         >
           <EntityAvatar className="size-8 shrink-0" entity={organization} />
           <span className="min-w-0 grow truncate text-left">{organization.name}</span>

@@ -6,14 +6,14 @@ import type { Request } from 'sdk';
 import { useSearchParams } from '~/hooks/use-search-params';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
-import { useSortColumns } from '~/modules/common/data-table/sort-columns';
-import { useInfiniteRows } from '~/modules/common/data-table/use-infinite-rows';
+import { orderBySort } from '~/modules/common/data-table/order-by-sort';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
-import { SearchScope } from '~/modules/common/match-highlight/match-scope';
+import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { requestsListQueryOptions } from '~/modules/requests/query';
 import { requestsRouteSearchParamsSchema } from '~/modules/requests/search-params-schemas';
 import { RequestsTableBar } from '~/modules/requests/table/requests-bar';
 import { useColumns } from '~/modules/requests/table/requests-columns';
+import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 
 export function RequestsTable() {
   const { t } = useTranslation();
@@ -22,7 +22,7 @@ export function RequestsTable() {
   const { q, orderBy } = search;
 
   const columnState = useColumns();
-  const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
+  const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
   const queryOptions = requestsListQueryOptions(search);
   const list = useInfiniteRows(queryOptions);

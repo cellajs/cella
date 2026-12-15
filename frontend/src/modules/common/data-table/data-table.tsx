@@ -5,16 +5,16 @@ import { type Key, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isNetworkError } from '~/lib/api';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
-import { type ColumnWidths, DataGrid, type DataGridProps, type RenderRowProps, type RowsChangeData } from '~/modules/common/data-grid';
-import { EditStatusContext, useEditStatus } from '~/modules/common/data-grid/cell-renderers';
+import { DataGrid, type DataGridProps } from '~/modules/common/data-grid/data-grid';
 import { defaultRenderRow } from '~/modules/common/data-grid/row';
+import type { CellEdit, ColumnWidths, RenderRowProps } from '~/modules/common/data-grid/types';
+import { GridTooltip } from '~/modules/common/data-table/grid-tooltip';
 import { InfiniteLoader } from '~/modules/common/data-table/infinite-loader';
 import { NoRows } from '~/modules/common/data-table/no-rows';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import type { TableColumn } from '~/modules/common/data-table/types';
 import { useFetchMoreOnDemand } from '~/modules/common/data-table/use-fetch-more-on-demand';
-import type { ListPaging } from '~/modules/common/data-table/use-infinite-rows';
-import { useTableTooltip } from '~/modules/common/data-table/use-table-tooltip';
 import { toaster } from '~/modules/common/toaster/toaster';
+import type { ListPaging } from '~/query/lists/use-infinite-rows';
 import { cn } from '~/utils/cn';
 
 const maxSelectableRows = 1000;
@@ -25,6 +25,7 @@ const noRows: readonly never[] = [];
 
 type ForwardedGridProps<TData> = Pick<
   DataGridProps<TData>,
+  | 'aria-label'
   | 'onCellClick'
   | 'isRowSelectionDisabled'
   | 'sortColumns'
@@ -36,16 +37,16 @@ type ForwardedGridProps<TData> = Pick<
   | 'canDropRow'
   | 'renderRowDragPreview'
   | 'treeRow'
+  | 'renderRow'
   | 'enableStickyHeader'
   | 'enableDragAutoScroll'
 >;
 
 interface DataTableProps<TData> extends ForwardedGridProps<TData> {
-  columns: ColumnOrColumnGroup<TData>[];
+  columns: TableColumn<TData>[];
   rows: TData[] | undefined;
   rowKeyGetter: (row: TData) => string;
-  /** Returning the save's promise shows the edited cells saving in a `RenderEditStatus` until it settles. */
-  onRowsChange?: (rows: TData[], data: RowsChangeData<TData>) => unknown;
+  onCellEdit?: (row: TData, edit: CellEdit) => void;
 
   /** The list query's state, for the pending rows, the error and the end marker; absent when the table holds every row. */
   paging?: ListPaging;
@@ -78,7 +79,7 @@ export function DataTable<TData>({
   columns,
   rows,
   rowKeyGetter,
-  onRowsChange,
+  onCellEdit,
   paging,
   isFiltered,
   onResetFilters,
@@ -89,6 +90,7 @@ export function DataTable<TData>({
   selectedRows,
   onSelectedRowsChange,
   currentRowKey,
+  renderRow = defaultRenderRow,
   rowHeight = 52,
   ...gridProps
 }: DataTableProps<TData>) {
@@ -99,11 +101,10 @@ export function DataTable<TData>({
 
   // Only the old and new current row get new props: the other memoized rows skip a render.
   const renderRowWithCurrent = (key: Key, props: RenderRowProps<TData>) =>
-    defaultRenderRow(key, key === currentRowKey ? { ...props, 'aria-current': true } : props);
+    renderRow(key, key === currentRowKey ? { ...props, 'aria-current': true } : props);
 
   // The grid div remounts after an empty state; held in state, each new element gets the tooltip listeners
   const [gridElement, setGridElement] = useState<HTMLDivElement | null>(null);
-  useTableTooltip(gridElement);
 
   const [widths, setWidths] = useState({ key: resetWidthsKey, map: noWidths });
   const columnWidths = widths.key === resetWidthsKey ? widths.map : noWidths;
@@ -136,8 +137,6 @@ export function DataTable<TData>({
   const keepsRows = isLoadingRows && !error && loaded.sortKey !== sortKey && !!loaded.rows?.length;
   const shownRows = keepsRows ? loaded.rows : rows;
 
-  const edits = useEditStatus(shownRows ?? [], rowKeyGetter, onRowsChange);
-
   const frameClass = cn('mb-4 size-full md:mb-8', className);
 
   // A failed first load has no rows: the pending rows show only while no error is known.
@@ -160,26 +159,25 @@ export function DataTable<TData>({
   return (
     <div className={frameClass}>
       <div className="relative grid" ref={setGridElement}>
-        <EditStatusContext value={edits.statusOf}>
-          <DataGrid
-            {...gridProps}
-            columns={columns}
-            rows={isPending ? noRows : edits.rows}
-            pendingRows={isPending ? pendingRowCount : undefined}
-            rowKeyGetter={rowKeyGetter}
-            onRowsChange={edits.onRowsChange}
-            rowHeight={rowHeight}
-            enableVirtualization={enableVirtualization}
-            columnWidths={columnWidths}
-            onColumnWidthsChange={(map) => setWidths({ key: resetWidthsKey, map })}
-            selectedRows={selectedRows}
-            onSelectedRowsChange={handleSelectedRowsChange}
-            onNearEndChange={enableVirtualization ? setNearEnd : undefined}
-            renderers={currentRowKey == null ? undefined : { renderRow: renderRowWithCurrent }}
-          />
-        </EditStatusContext>
+        <DataGrid
+          {...gridProps}
+          columns={columns}
+          rows={isPending || !shownRows ? noRows : shownRows}
+          pendingRows={isPending ? pendingRowCount : undefined}
+          rowKeyGetter={rowKeyGetter}
+          onCellEdit={onCellEdit}
+          rowHeight={rowHeight}
+          enableVirtualization={enableVirtualization}
+          columnWidths={columnWidths}
+          onColumnWidthsChange={(map) => setWidths({ key: resetWidthsKey, map })}
+          selectedRows={selectedRows}
+          onSelectedRowsChange={handleSelectedRowsChange}
+          onNearEndChange={enableVirtualization ? setNearEnd : undefined}
+          renderRow={currentRowKey == null ? renderRow : renderRowWithCurrent}
+        />
         {paging && !isPending && <InfiniteLoader paging={paging} fetchOnView={!enableVirtualization} />}
       </div>
+      <GridTooltip grid={gridElement} />
     </div>
   );
 }

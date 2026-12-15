@@ -5,22 +5,21 @@ import { useTranslation } from 'react-i18next';
 import type { ProductEntityType } from 'shared';
 import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import type * as Y from 'yjs';
+import { type UnstoredYDoc, watchUnstoredYDocs } from '~/modules/common/yjs/connection-state';
+import { loadYDoc, type UnsavedYDoc, watchUnsavedYDocs } from '~/modules/common/yjs/stored-docs';
 import { cachedEntityName, firstLineOf, firstLineOfUpdates, yDocLabel } from '~/modules/common/yjs/ydoc-label';
-import { type UnstoredYDoc, watchUnstoredYDocs } from '~/modules/common/yjs/yjs-connections';
-import { loadYDoc, type UnsavedYDoc, watchUnsavedYDocs } from '~/modules/common/yjs/yjs-store';
 import { Button } from '~/modules/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '~/modules/ui/dialog';
-import { getLocalUserDb, type UnsaveableReason } from '~/query/local-user-db';
+import { getLocalUserDb, type ParkReason } from '~/query/local-user-db';
 
 /** A document whose edits no server holds. */
 export interface UnsavedEdit {
   /** Stable per entry: one document can be listed stored and parked at once. */
   key: string;
   entityId: string;
-  /** Unknown for edits held in memory only. */
-  entityType?: ProductEntityType;
+  entityType: ProductEntityType;
   /** Why the edits can never be saved, once parked; null while they can still save. */
-  parkReason: UnsaveableReason | null;
+  parkReason: ParkReason | null;
   /** The live document, for edits held in memory only. */
   yDoc?: Y.Doc;
 }
@@ -29,14 +28,16 @@ export interface UnsavedEdit {
 function combine(stored: UnsavedYDoc[], unstored: UnstoredYDoc[]): UnsavedEdit[] {
   const seen = new Map<string, number>();
   const withKey = (edit: Omit<UnsavedEdit, 'key'>): UnsavedEdit => {
-    const base = `${edit.parkReason ?? 'unsynced'}:${edit.entityType ?? ''}:${edit.entityId}`;
+    const base = `${edit.parkReason ?? 'unsynced'}:${edit.entityType}:${edit.entityId}`;
     const count = (seen.get(base) ?? 0) + 1;
     seen.set(base, count);
     return { ...edit, key: count > 1 ? `${base}#${count}` : base };
   };
   const listed = stored.map(({ entityType, entityId, parkReason }) => withKey({ entityType, entityId, parkReason }));
   const storedIds = new Set(stored.filter((doc) => !doc.parkReason).map((doc) => doc.entityId));
-  const inMemory = unstored.filter((doc) => !storedIds.has(doc.entityId)).map(({ entityId, yDoc }) => withKey({ entityId, yDoc, parkReason: null }));
+  const inMemory = unstored
+    .filter((doc) => !storedIds.has(doc.entityId))
+    .map(({ entityType, entityId, yDoc }) => withKey({ entityType, entityId, yDoc, parkReason: null }));
   return [...listed, ...inMemory];
 }
 
@@ -54,7 +55,6 @@ function useUnsavedEdits(): UnsavedEdit[] | undefined {
 
 async function readFirstLine({ entityId, entityType, parkReason, yDoc }: Omit<UnsavedEdit, 'key'>): Promise<string | null> {
   if (yDoc) return firstLineOf(yDoc.getXmlFragment(yjsFragmentName));
-  if (!entityType) return null;
   if (parkReason) {
     const row = await getLocalUserDb()?.unsaveableYDocs.where('[entityType+entityId]').equals([entityType, entityId]).last();
     return row ? firstLineOfUpdates([row.state]) : null;

@@ -1,12 +1,17 @@
 // review:unreviewed
 
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip';
-import { useCloseOnEscape } from '~/hooks/use-close-on-escape';
 import type { PositionedContentProps } from '~/modules/ui/popover';
+import { useCloseOnEscape } from '~/modules/ui/use-close-on-escape';
 import { cn } from '~/utils/cn';
 
-export function TooltipProvider({ delay = 200, ...props }: TooltipPrimitive.Provider.Props) {
-  return <TooltipPrimitive.Provider data-slot="tooltip-provider" delay={delay} {...props} />;
+/** Hover time before a tooltip opens (ms). */
+export const tooltipDelay = 300;
+/** Within this time after a tooltip closes, the next one opens without delay (ms). */
+export const tooltipTimeout = 400;
+
+export function TooltipProvider({ delay = tooltipDelay, timeout = tooltipTimeout, ...props }: TooltipPrimitive.Provider.Props) {
+  return <TooltipPrimitive.Provider data-slot="tooltip-provider" delay={delay} timeout={timeout} {...props} />;
 }
 
 /** Not hoverable by default: a label kept open under the pointer covers what the pointer moves on to. */

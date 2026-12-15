@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { TooltipButton } from '~/modules/common/tooltip-button';
-import { dateFull } from '~/utils/date-full';
+import { dateFull } from '~/utils/format-date';
 
 interface DateTooltipProps {
   date?: string | null | Date;

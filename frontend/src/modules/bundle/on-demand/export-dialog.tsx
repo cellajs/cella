@@ -12,6 +12,7 @@ import { appConfig, isSwitchOn } from 'shared';
 import { unhandled } from 'shared/utils/unhandled';
 import { useBeforeUnload } from '~/hooks/use-before-unload';
 import { useOnlineManager } from '~/hooks/use-online-manager';
+import type { EntityRoute } from '~/lib/channel-route';
 import type { TKey } from '~/lib/i18n-locales';
 import { bundlesPageRoute } from '~/modules/bundle/bundles-page-route';
 import { exportLevels, runExport } from '~/modules/bundle/on-demand/run-export';
@@ -19,18 +20,17 @@ import { useRefreshBuilding } from '~/modules/bundle/on-demand/use-refresh-build
 import { exportDialogId } from '~/modules/bundle/open-export-dialog';
 import { bundlesCanonicalOptions } from '~/modules/bundle/query';
 import type { ExportDefinition, ExportGaps, ExportLevel, ExportOutcome, ExportProgress, ExportRefusal } from '~/modules/bundle/types';
-import { ConfirmForm } from '~/modules/common/confirm-form';
-import { dialoger } from '~/modules/common/dialoger/use-dialoger';
+import { ConfirmForm } from '~/modules/common/confirm/confirm-form';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { useCan } from '~/modules/entities/use-can';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
-import { Button, buttonVariants } from '~/modules/ui/button';
+import { Button } from '~/modules/ui/button';
 import { FieldContent, FieldDescription, FieldError, FieldLabel, FieldLayout, FieldLegend, FieldSet, FieldTitle } from '~/modules/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '~/modules/ui/input-group';
 import { Label } from '~/modules/ui/label';
 import { Progress } from '~/modules/ui/progress';
 import { RadioGroup, RadioGroupItem } from '~/modules/ui/radio-group';
-import type { EntityRoute } from '~/utils/channel-route';
 import { cn } from '~/utils/cn';
 
 /** A closed save picker and a run the user cancelled show the form as it was. */
@@ -244,9 +244,7 @@ export function ExportForm({ level, onLevelChange, filesOff, name, onNameChange,
       )}
 
       <FieldSet>
-        <FieldLegend id={legendId} variant="label">
-          {t('c:export.level')}
-        </FieldLegend>
+        <FieldLegend id={legendId}>{t('c:export.level')}</FieldLegend>
         <RadioGroup value={level} onValueChange={(value: ExportLevel) => onLevelChange(value)} aria-labelledby={legendId}>
           {exportLevels.map((option) => {
             const disabled = option === 'files' && !!filesOff;
@@ -255,7 +253,7 @@ export function ExportForm({ level, onLevelChange, filesOff, name, onNameChange,
             const hint = disabled && filesOff ? t(filesOff) : t(`c:export.level.${option}.text`, { days });
             return (
               <FieldLabel key={option} htmlFor={`${fieldId}-${option}`} className={disabled ? 'cursor-not-allowed' : 'cursor-pointer'}>
-                <FieldLayout orientation="horizontal">
+                <FieldLayout>
                   {/* Labelled by the title alone: the hint in the wrapping label is the item's description */}
                   <RadioGroupItem
                     id={`${fieldId}-${option}`}
@@ -359,7 +357,14 @@ export function ExportConfirmStop({ onStop, onContinue }: { onStop: () => void; 
   );
 }
 
-function Outcome({ icon, text, gaps, live }: { icon: ReactNode; text: string; gaps?: ExportGaps; live?: boolean }) {
+interface OutcomeProps {
+  icon: ReactNode;
+  text: string;
+  gaps?: ExportGaps;
+  live?: boolean;
+}
+
+function Outcome({ icon, text, gaps, live }: OutcomeProps) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-1 text-sm">
@@ -425,9 +430,9 @@ export function ExportPacked({ status, route, gaps }: ExportPackedProps) {
       <Outcome icon={icon} text={t(text)} gaps={gaps} live />
       <FormActions>
         {status !== 'unlisted' && (
-          <Link {...route} onClick={close} className={buttonVariants({ variant: status === 'ready' ? 'default' : 'secondary' })}>
+          <Button variant={status === 'ready' ? 'default' : 'secondary'} onClick={close} render={<Link {...route} />}>
             {t('c:export.go_to_exports')}
-          </Link>
+          </Button>
         )}
         <Button variant={status === 'unlisted' ? 'default' : 'ghost'} onClick={close}>
           {t('c:close')}

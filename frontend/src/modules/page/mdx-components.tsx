@@ -2,12 +2,11 @@
 
 import { Link } from '@tanstack/react-router';
 import { type ComponentProps, useRef } from 'react';
-import { scrollToSectionById, spyPrefix } from '~/hooks/scroll-spy-store';
+import { scrollToSectionOnClick, spyPrefix } from '~/hooks/scroll-spy';
 import { CodeCopyButton } from '~/modules/common/code-copy-button';
 import { HashUrlButton } from '~/modules/common/hash-url-button';
 import { CodeBlock, CodeBlockActions, CodeBlockContent } from '~/modules/ui/code-block';
 import { cn } from '~/utils/cn';
-import { isModifiedClick } from '~/utils/is-modified-click';
 
 /** `#` anchors scroll through the spy store, which waits until lazy content is laid out. */
 function MdxLink({ href = '', children, ...props }: ComponentProps<'a'>) {
@@ -20,15 +19,7 @@ function MdxLink({ href = '', children, ...props }: ComponentProps<'a'>) {
   }
   if (href.startsWith('#')) {
     return (
-      <a
-        href={href}
-        {...props}
-        onClick={(event) => {
-          if (isModifiedClick(event)) return;
-          event.preventDefault();
-          scrollToSectionById(decodeURIComponent(href.slice(1)));
-        }}
-      >
+      <a href={href} {...props} onClick={(event) => scrollToSectionOnClick(event, decodeURIComponent(href.slice(1)))}>
         {children}
       </a>
     );

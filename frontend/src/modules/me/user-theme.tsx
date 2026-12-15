@@ -6,12 +6,12 @@ import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { objectEntries } from 'shared/utils/object-keys';
 import { DropdownSelectItem } from '~/modules/common/dropdowner/dropdown-select-item';
-import { dropdowner } from '~/modules/common/dropdowner/use-dropdowner';
+import { dropdowner } from '~/modules/common/dropdowner/dropdowner-store';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { TooltipButton } from '~/modules/common/tooltip-button';
+import { uiStore, useUIStore } from '~/modules/common/ui-store';
 import { Button } from '~/modules/ui/button';
 import { Separator } from '~/modules/ui/separator';
-import { uiStore, useUIStore } from '~/modules/ui/ui-store';
 import { cn } from '~/utils/cn';
 
 interface ThemeItem {

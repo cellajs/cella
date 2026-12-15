@@ -2,7 +2,7 @@
 
 import { CheckIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useInDropdownerDrawer } from '~/modules/common/dropdowner/drawer';
+import { useInDrawer } from '~/modules/common/overlay/overlay-close';
 import { Button } from '~/modules/ui/button';
 import { DropdownMenuCheckboxItem } from '~/modules/ui/dropdown-menu';
 
@@ -14,7 +14,7 @@ interface DropdownToggleItemProps {
 
 /** Turns one setting on or off and keeps the menu open. */
 export function DropdownToggleItem({ checked, onCheckedChange, children }: DropdownToggleItemProps) {
-  const inDrawer = useInDropdownerDrawer();
+  const inDrawer = useInDrawer();
 
   if (inDrawer) {
     return (

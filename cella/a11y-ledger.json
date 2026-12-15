@@ -643,7 +643,7 @@
         {
           "check": "code:keyboard-handlers",
           "result": "review",
-          "summary": "11 elements handle pointer events without a keyboard equivalent, in frontend/src/modules/attachment/render/attachment-render.tsx, frontend/src/modules/attachment/table/description-cell.tsx, frontend/src/modules/common/blocknote/full-html.tsx, frontend/src/modules/common/board/board-panel.tsx, frontend/src/modules/common/data-grid/cell.tsx, frontend/src/modules/common/form-fields/select-emails.tsx, frontend/src/modules/common/json-viewer/json-node.tsx, frontend/src/modules/docs/tag-table.tsx, frontend/src/modules/marketing/about/sync-diagram.tsx, frontend/src/modules/navigation/menu-sheet/sheet-panel.tsx; check that each has a keyboard path.",
+          "summary": "11 elements handle pointer events without a keyboard equivalent, in frontend/src/modules/attachment/render/attachment-render.tsx, frontend/src/modules/attachment/table/description-cell.tsx, frontend/src/modules/common/blocknote/full-html.tsx, frontend/src/modules/common/board/board-panel.tsx, frontend/src/modules/common/data-grid/cell.tsx, frontend/src/modules/common/form-fields/select-emails.tsx, frontend/src/modules/docs/json-viewer/json-node.tsx, frontend/src/modules/docs/tag-table.tsx, frontend/src/modules/marketing/about/sync-diagram.tsx, frontend/src/modules/navigation/menu-sheet/sheet-panel.tsx; check that each has a keyboard path.",
           "where": [
             "frontend/src/modules/attachment/render/attachment-render.tsx",
             "frontend/src/modules/attachment/table/description-cell.tsx",
@@ -651,7 +651,7 @@
             "frontend/src/modules/common/board/board-panel.tsx",
             "frontend/src/modules/common/data-grid/cell.tsx",
             "frontend/src/modules/common/form-fields/select-emails.tsx",
-            "frontend/src/modules/common/json-viewer/json-node.tsx",
+            "frontend/src/modules/docs/json-viewer/json-node.tsx",
             "frontend/src/modules/docs/tag-table.tsx",
             "frontend/src/modules/marketing/about/sync-diagram.tsx",
             "frontend/src/modules/navigation/menu-sheet/sheet-panel.tsx"

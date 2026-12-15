@@ -5,18 +5,19 @@ import i18n from 'i18next';
 import { Suspense } from 'react';
 import type { Attachment } from 'sdk';
 import { hierarchy } from 'shared';
+import { isTouchInteraction } from '~/lib/input-modality';
 import { attachmentsCanonicalOptions, useAttachmentUpdateMutation } from '~/modules/attachment/query';
 import { BlockNoteFullHtml } from '~/modules/common/blocknote/lazy-full-html';
-import { createDescriptionUpdater } from '~/modules/common/description/description-updater';
+import { saveDescription } from '~/modules/common/description/description-updater';
 import { LazyCollaborativeBlockNote } from '~/modules/common/description/lazy-collaborative-blocknote';
 import { MiddleCut } from '~/modules/common/middle-cut';
-import { sheeter, type TriggerRef } from '~/modules/common/sheeter/use-sheeter';
+import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
+import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { useCan } from '~/modules/entities/use-can';
 import { membersListQueryOptions } from '~/modules/memberships/query';
 import type { Member } from '~/modules/memberships/types';
 import { listRows } from '~/query/lists/list-data';
 import { cn } from '~/utils/cn';
-import { isTouchInteraction } from '~/utils/input-modality';
 import { tw } from '~/utils/tw';
 
 /** Mention candidates come from the row's home channel, its deepest ancestor; with Yjs off, the mutation saves. */
@@ -44,7 +45,8 @@ function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Atta
   const members = listRows<Member>(membersQuery.data);
 
   const { mutate } = useAttachmentUpdateMutation(tenantId, organizationId);
-  const updateData = createDescriptionUpdater('attachment', attachment, (ops) => mutate({ id: attachment.id, ops }));
+  const onCommit = (description: string, collaborative: boolean) =>
+    saveDescription('attachment', attachment, description, collaborative, (ops) => mutate({ id: attachment.id, ops }));
 
   // The stored text until the editor is live; `min-h-40` matches the editor to avoid a reflow on the swap.
   const waitingFallback = (
@@ -67,7 +69,7 @@ function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Atta
         autoFocus={canEdit && !isTouchInteraction()}
         className="min-h-40"
         trailingBlock
-        {...{ tenantId, organizationId, canEdit, updateData, members, waitingFallback }}
+        {...{ tenantId, organizationId, canEdit, onCommit, members, waitingFallback }}
       />
     </Suspense>
   );

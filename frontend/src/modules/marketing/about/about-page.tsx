@@ -3,10 +3,10 @@
 import { Link } from '@tanstack/react-router';
 import { CopyIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useCopyToClipboard } from '~/hooks/use-copy-to-clipboard';
 import { useScrollSpy } from '~/hooks/use-scroll-spy';
 import { CopiedIcon } from '~/modules/common/copied-icon';
 import { CountryFlag } from '~/modules/common/country-flag';
+import { useCopyToClipboard } from '~/modules/common/use-copy-to-clipboard';
 import { CallToAction } from '~/modules/marketing/about/call-to-action';
 // import { Counters } from '~/modules/marketing/about/counters';
 // import { FAQ } from '~/modules/marketing/about/faq';
@@ -58,7 +58,7 @@ export function AboutPage() {
               )}
 
               <Button
-                onClick={() => copyToClipboard(installCommand)}
+                onClick={(event) => void copyToClipboard(installCommand, event.currentTarget)}
                 aria-label={t('c:copy')}
                 size="icon"
                 variant="ghost"

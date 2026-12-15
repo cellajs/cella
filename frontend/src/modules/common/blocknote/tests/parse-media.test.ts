@@ -16,7 +16,10 @@ const fetched = watchPageMedia(/outside\.test/);
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { pasteByKind } = await import('~/modules/common/blocknote/paste-handler');
 
-const editor = BlockNoteEditor.create({ schema: customSchema, pasteHandler: (context) => pasteByKind(context, undefined, 40) });
+const editor = BlockNoteEditor.create({
+  schema: customSchema,
+  pasteHandler: (context) => pasteByKind(context, { media: undefined, linkCardOrgContext: undefined, maxLines: 40 }),
+});
 editor.mount(document.body.appendChild(document.createElement('div')));
 
 const paste = (text: string) => {

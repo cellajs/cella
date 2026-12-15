@@ -3,9 +3,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { createRootRoute, createRoute, createRouter, Link, Outlet, RouterProvider } from '@tanstack/react-router';
 import { BookmarkIcon, InfoIcon, SettingsIcon, ShieldIcon, Trash2Icon } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { type ElementType, useMemo, useRef, useState } from 'react';
 import { expect, waitFor } from 'storybook/test';
-import { getSection, scrollToSectionById } from '~/hooks/scroll-spy-store';
+import { getSection, scrollToSectionById } from '~/hooks/scroll-spy';
 import { useScrollSpy } from '~/hooks/use-scroll-spy';
 import { AsideAnchor } from '~/modules/common/aside-anchor';
 import { Button } from '~/modules/ui/button';
@@ -16,7 +16,7 @@ import { cn } from '~/utils/cn';
 interface SidebarTab {
   id: string;
   label: string;
-  icon: React.ElementType;
+  icon: ElementType;
 }
 
 const tabs: SidebarTab[] = [

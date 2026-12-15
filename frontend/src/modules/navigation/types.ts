@@ -3,6 +3,7 @@
 import type { ComponentType, ReactNode, RefObject } from 'react';
 import type { MembershipBase } from 'sdk';
 import type { ChannelEntityType, MenuSection } from 'shared';
+import type { TKey } from '~/lib/i18n-locales';
 import type { IconComponent } from '~/modules/common/icons/types';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import type { navItems } from '~/modules/navigation/nav-items';
@@ -47,3 +48,17 @@ export type NavItem = {
   | { href: string; action?: never; sheet?: never }
   | { sheet: () => ReactNode; action?: never; href?: never }
 );
+
+export interface MenuSectionOptions {
+  label: TKey;
+  entityType: ChannelEntityType;
+  /** `organizationId` is set when the create flow starts from one organization's menu sheet. */
+  createAction?: (ref: RefObject<HTMLButtonElement | null>, organizationId?: string) => void;
+  icon?: IconComponent;
+  /** Rows at sub-row size, for a section listing a type that another section nests as sub-rows. */
+  compact?: true;
+  /** False keeps the section open with a plain label for its header, even beside other sections. */
+  collapsible?: false;
+  /** A badge rendered as a sibling of the row's avatar; `label` adds to the row's accessible name. */
+  rowMark?: (item: UserMenuItem, isCompact: boolean) => { badge: ReactNode; label: TKey } | undefined;
+}

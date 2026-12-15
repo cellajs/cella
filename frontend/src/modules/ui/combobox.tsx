@@ -29,6 +29,13 @@ function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
   );
 }
 
+interface ComboboxInputProps extends ComboboxPrimitive.Input.Props {
+  showTrigger?: boolean;
+  showClear?: boolean;
+  /** Muted text ahead of the trigger and clear buttons. */
+  detail?: ReactNode;
+}
+
 export function ComboboxInput({
   className,
   children,
@@ -37,12 +44,7 @@ export function ComboboxInput({
   showTrigger = true,
   showClear = false,
   ...props
-}: ComboboxPrimitive.Input.Props & {
-  showTrigger?: boolean;
-  showClear?: boolean;
-  /** Muted text ahead of the trigger and clear buttons. */
-  detail?: ReactNode;
-}) {
+}: ComboboxInputProps) {
   // Base UI's group part anchors the popup: the popup takes the field's full width
   return (
     <ComboboxPrimitive.InputGroup render={<InputGroup className={cn('w-auto', className)} />}>
@@ -178,5 +180,3 @@ export function ComboboxSeparator({ className, dashed, ...props }: ComboboxPrimi
     />
   );
 }
-
-export { ComboboxPrimitive };

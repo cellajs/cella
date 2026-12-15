@@ -1,10 +1,11 @@
 // review:unreviewed
 
 import { CopyIcon } from 'lucide-react';
+import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCopyToClipboard } from '~/hooks/use-copy-to-clipboard';
 import type { ApiError } from '~/lib/api';
 import { CopiedIcon } from '~/modules/common/copied-icon';
+import { useCopyToClipboard } from '~/modules/common/use-copy-to-clipboard';
 import { Button } from '~/modules/ui/button';
 
 interface ApiErrorDescriptionProps {
@@ -19,7 +20,7 @@ export function ApiErrorDescription({ message, cause, report }: ApiErrorDescript
   const { t } = useTranslation();
   const { copied, copyToClipboard } = useCopyToClipboard(2000);
 
-  const copyReport = () => {
+  const copyReport = ({ currentTarget }: MouseEvent) => {
     if (!report) return;
     const lines = [
       [t('c:request_id'), report.instance],
@@ -33,6 +34,7 @@ export function ApiErrorDescription({ message, cause, report }: ApiErrorDescript
         .filter(([, value]) => value)
         .map(([label, value]) => `${label}: ${value}`)
         .join('\n'),
+      currentTarget,
     );
   };
 

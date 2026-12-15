@@ -5,41 +5,55 @@ import { Fragment, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import type { ChannelBase, UserBase } from 'sdk';
 import { appConfig } from 'shared';
-import { useBreakpointBelow } from '~/hooks/use-breakpoints';
+import { useBreakpointAbove, useBreakpointBelow } from '~/hooks/use-breakpoints';
+import { getChannelRoute, pageTopHashNav } from '~/lib/channel-route';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { type CoverEdit, PageCover } from '~/modules/common/page/cover';
 import type { EnrichedChannel } from '~/modules/entities/types';
-import { getChannelRoute, pageTopHashNav } from '~/utils/channel-route';
 import { cn } from '~/utils/cn';
 
-interface PageHeaderProps {
+/** What a page's header shows: from `xl` the tab row holds the `line` header's title and panel. */
+export interface PageHeaderContent {
   entity: ChannelBase | UserBase;
-  /** Absent for a read-only cover. */
-  cover?: CoverEdit;
   panel?: ReactNode;
   subline?: ReactNode;
-  /** Replaces the entity type word that opens the context line, e.g. "Public project". */
-  typeLabel?: string;
+  /** Right after the name in the `line` header, as a project's address. */
+  nameEnd?: ReactNode;
   avatarBadge?: ReactNode;
   /** Root first. */
   parents?: EnrichedChannel[];
 }
 
-export function PageHeader({ entity, cover, panel, subline, typeLabel, avatarBadge, parents = [] }: PageHeaderProps) {
-  const isUser = entity.entityType === 'user';
-  const context = subline ?? (
-    <p className="text-muted-foreground flex min-w-0 items-center gap-1 pr-1">
-      <ContextLine type={entity.entityType} typeLabel={typeLabel} ancestors={parents} />
-      {appConfig.mode === 'development' && <span className="mt-0.5 ml-2 text-xs opacity-50 max-sm:hidden">{entity.id}</span>}
-    </p>
-  );
+interface PageHeaderProps extends PageHeaderContent {
+  /** Absent for a read-only cover. */
+  cover?: CoverEdit;
+  /** The page's tab row takes this content as its `header`. */
+  hasTabRow?: boolean;
+}
+
+export const useTitleInTabRow = () => useBreakpointAbove('xl') && appConfig.theme.pageHeader === 'line';
+
+export function PageHeader({ cover, hasTabRow, ...header }: PageHeaderProps) {
+  const titleInTabRow = useTitleInTabRow();
+  // The anchor stays for the links that scroll to the page's top
+  if (hasTabRow && titleInTabRow) return <div id={pageTopHashNav.hash} />;
 
   if (appConfig.theme.pageHeader === 'line') {
-    // Without parents the context line only repeats the type: a top channel shows its name alone
-    const shownContext = subline != null || parents.length > 0 ? context : undefined;
-    return <PageHeaderLine entity={entity} context={shownContext} panel={panel} avatarBadge={avatarBadge} />;
+    // 68 px high, its content centered 32 px from the top like the sidebar's first button; lower on a phone, which has no sidebar
+    return (
+      <header
+        id={pageTopHashNav.hash}
+        className="container flex min-h-17 flex-wrap items-center gap-x-5 gap-y-1.5 pb-1 max-sm:min-h-14 max-sm:gap-x-2.5"
+      >
+        <PageTitle {...header} />
+        {header.panel}
+      </header>
+    );
   }
+
+  const { entity, panel, avatarBadge } = header;
+  const isUser = entity.entityType === 'user';
 
   return (
     <div className="relative w-full">
@@ -57,52 +71,64 @@ export function PageHeader({ entity, cover, panel, subline, typeLabel, avatarBad
             {entity.name}
           </h1>
 
-          <div className="flex items-center gap-2 text-sm">{context}</div>
+          <div className="flex items-center gap-2 text-sm">
+            <PageContext {...header} />
+          </div>
         </div>
-        {panel && <div className="ml-auto flex items-center">{panel}</div>}
+        {panel && <div className="ml-auto flex items-center p-2">{panel}</div>}
       </div>
     </div>
   );
 }
 
-function PageHeaderLine({ entity, context, panel, avatarBadge }: Pick<PageHeaderProps, 'entity' | 'panel' | 'avatarBadge'> & { context: ReactNode }) {
-  // A profile is known by its picture: a user's avatar is one step larger than a channel's
-  const avatarSize = entity.entityType === 'user' ? 'size-12' : context ? 'size-10' : 'size-8';
+/** The avatar, the name with `nameEnd`, and the context line under them. */
+export function PageTitle(header: PageHeaderContent) {
+  const { entity, subline, parents = [], nameEnd, avatarBadge } = header;
+  // Without parents the context line only repeats the type: a top channel shows its name alone
+  const hasContext = subline != null || parents.length > 0;
 
   return (
-    <header id={pageTopHashNav.hash} className="container flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-3.5 pb-1.5">
-      <div className="flex min-w-0 flex-1 items-center gap-2.5">
-        <div className={cn('relative shrink-0', avatarSize)}>
-          <EntityAvatar entity={entity} className="size-full" />
-          {avatarBadge}
-        </div>
-        <div className="flex min-w-0 flex-col">
-          <h1 className="truncate text-lg font-bold">{entity.name}</h1>
-          {context && <div className="flex items-center gap-2 text-sm">{context}</div>}
-        </div>
+    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+      {/* A profile is known by its picture: a user's avatar is one step larger, its badge the smallest target size */}
+      <div className={cn('relative shrink-0', entity.entityType === 'user' ? 'size-12 *:data-[slot=button]:size-6' : 'size-8')}>
+        <EntityAvatar entity={entity} className="size-full" />
+        {avatarBadge}
       </div>
-      {panel}
-    </header>
+      <div className="flex min-w-0 flex-col">
+        <div className="flex min-w-0 items-center gap-0.5">
+          <h1 className="truncate text-base leading-6 font-semibold">{entity.name}</h1>
+          {nameEnd}
+        </div>
+        {hasContext && (
+          <div className="flex min-w-0 items-center gap-2 text-sm">
+            <PageContext {...header} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PageContext({ entity, subline, parents = [] }: PageHeaderContent) {
+  return (
+    subline ?? (
+      <p className="text-muted-foreground flex min-w-0 items-center gap-1 pr-1">
+        <ContextLine type={entity.entityType} ancestors={parents} />
+        {appConfig.mode === 'development' && <span className="mt-0.5 ml-2 text-xs opacity-50 max-sm:hidden">{entity.id}</span>}
+      </p>
+    )
   );
 }
 
 /** Reads like "Project in Course (Class, Group) by Organization"; a phone keeps the top channel only. */
-function ContextLine({
-  type,
-  typeLabel,
-  ancestors,
-}: {
-  type: (ChannelBase | UserBase)['entityType'];
-  typeLabel?: string;
-  ancestors: EnrichedChannel[];
-}) {
+function ContextLine({ type, ancestors }: { type: (ChannelBase | UserBase)['entityType']; ancestors: EnrichedChannel[] }) {
   const { t } = useTranslation();
   const isMobile = useBreakpointBelow('sm');
 
   const organization = ancestors.find((ancestor) => ancestor.entityType === 'organization');
   const [channel, ...subChannels] = ancestors.filter((ancestor) => ancestor.entityType !== 'organization');
 
-  const label = typeLabel ?? t(`c:${type}`);
+  const label = t(`c:${type}`);
   const trail = channel && <ChannelTrail channel={channel} subChannels={isMobile ? [] : subChannels} />;
   const organizationLink = organization && !isMobile && <ContextLink channel={organization} />;
 

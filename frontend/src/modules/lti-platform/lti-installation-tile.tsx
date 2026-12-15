@@ -8,13 +8,15 @@ import { type MouseEvent, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ListLtiInstallationTabsResponse, LtiInstallation } from 'sdk';
 import { zUpdateLtiInstallationBody } from 'sdk/zod.gen';
-import { DeleteForm } from '~/modules/common/delete-form';
-import { dialoger } from '~/modules/common/dialoger/use-dialoger';
-import { ExpandableTile, ExpandableTileDetail, type TileTone } from '~/modules/common/expandable-tile';
+import { type EntityRoute, getChannelPageRoute } from '~/lib/channel-route';
+import { DeleteForm } from '~/modules/common/confirm/delete-form';
+import { openConfirm } from '~/modules/common/confirm/open-confirm';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
+import { ExpandableTile, ExpandableTileDetail } from '~/modules/common/expandable-tile';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { NamedText } from '~/modules/common/named-text';
-import { openConfirm } from '~/modules/common/open-confirm';
 import { scopeLabel } from '~/modules/common/scope-badges';
+import type { StatusDotVariant } from '~/modules/common/status-dot';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { LtiToolOrigin } from '~/modules/lti-platform/lti-tool-origin';
 import {
@@ -28,7 +30,6 @@ import {
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { Button } from '~/modules/ui/button';
 import type { QueryOrgContext } from '~/query/types';
-import { type EntityRoute, getChannelPageRoute } from '~/utils/channel-route';
 
 type PersonalField = LtiInstallation['requestedFields'][number];
 
@@ -41,7 +42,7 @@ const tabChannelTypes = zUpdateLtiInstallationBody.shape.channelTypes.unwrap().e
 
 const fieldLabels = { name: 'c:name', email: 'c:email', picture: 'c:profile_picture' } as const satisfies Record<PersonalField, string>;
 
-const statusTones = { pending: 'warning', active: 'info', disabled: 'muted' } as const satisfies Record<LtiInstallation['status'], TileTone>;
+const statusTones = { pending: 'warning', active: 'info', disabled: 'muted' } as const satisfies Record<LtiInstallation['status'], StatusDotVariant>;
 
 const statusLabels = { pending: 'c:waiting_for_approval', active: 'c:active', disabled: 'c:disabled' } as const;
 
@@ -195,21 +196,17 @@ function InstallationTabs({ installation, context }: { installation: LtiInstalla
   );
 }
 
-/** One consent the organization gives an LTI tool: a field shared, an access scope or a channel type allowed. */
-function ConsentRow({
-  label,
-  on,
-  disabled,
-  offLabel,
-  onChange,
-}: {
+interface ConsentRowProps {
   label: string;
   on: boolean;
   disabled: boolean;
   /** The button's label while off. */
   offLabel: 'c:grant' | 'c:allow' | 'c:share';
   onChange: (event: MouseEvent<HTMLButtonElement>) => void;
-}) {
+}
+
+/** One consent the organization gives an LTI tool: a field shared, an access scope or a channel type allowed. */
+function ConsentRow({ label, on, disabled, offLabel, onChange }: ConsentRowProps) {
   const { t } = useTranslation();
   const [labelId, actionId] = [useId(), useId()];
 

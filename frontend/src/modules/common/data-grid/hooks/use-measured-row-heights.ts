@@ -27,28 +27,26 @@ interface HeightCache {
 
 const sameKeys = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((key, index) => Object.is(key, b[index]));
 
+// A row kept mounted outside the render window holds only the active cell: its height says nothing.
+const isMeasurableRow = (row: Element) => Number(row.getAttribute('aria-rowindex')) >= firstRowAriaIndex && !row.hasAttribute('data-active-only');
+
 /** Keeps a row's measured height after it leaves the render window: the estimate would make rows below it jump. */
 export function useMeasuredRowHeights<TRow>({ gridRef, rows, rowHeight, enabled, getRowKey, resetKeys }: MeasuredRowHeightsArgs<TRow>) {
   const [cache, setCache] = useState<HeightCache>(() => ({ resetKeys, heights: new Map() }));
   const heights = sameKeys(cache.resetKeys, resetKeys) ? cache.heights : null;
-
-  // Rows rendered for the viewport; a selected row kept mounted outside it holds one cell, so its height says nothing.
-  const renderWindowRef = useRef<[start: number, end: number]>([0, -1]);
 
   const observerRef = useRef<ResizeObserver | null>(null);
   const observedRef = useRef(new Set<Element>());
   const observedResetKeysRef = useRef(resetKeys);
 
   const handleResize = useEffectEvent((entries: ResizeObserverEntry[]) => {
-    const [start, end] = renderWindowRef.current;
-
     setCache((prev) => {
       const base = sameKeys(prev.resetKeys, resetKeys) ? prev.heights : new Map<unknown, number>();
       let next: Map<unknown, number> | null = null;
 
       for (const entry of entries) {
         const rowIdx = Number(entry.target.getAttribute('aria-rowindex')) - firstRowAriaIndex;
-        if (rowIdx < start || rowIdx > end || rowIdx >= rows.length) continue;
+        if (!isMeasurableRow(entry.target) || rowIdx >= rows.length) continue;
 
         const row = rows[rowIdx];
         const key = getRowKey(row);
@@ -97,7 +95,7 @@ export function useMeasuredRowHeights<TRow>({ gridRef, rows, rowHeight, enabled,
     }
     const current = new Set<Element>();
     for (const row of grid.querySelectorAll(':scope > [role="row"]')) {
-      if (Number(row.getAttribute('aria-rowindex')) >= firstRowAriaIndex) current.add(row);
+      if (isMeasurableRow(row)) current.add(row);
     }
     for (const row of observed) {
       if (current.has(row)) continue;
@@ -113,5 +111,5 @@ export function useMeasuredRowHeights<TRow>({ gridRef, rows, rowHeight, enabled,
 
   const getMeasuredHeight = (row: TRow) => heights?.get(getRowKey(row));
 
-  return { getMeasuredHeight: enabled ? getMeasuredHeight : undefined, renderWindowRef };
+  return enabled ? getMeasuredHeight : undefined;
 }

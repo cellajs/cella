@@ -6,7 +6,7 @@ import { offlineFilesStore } from '~/modules/attachment/offline/offline-files-st
 import { endSession, sweepForgottenUserDbs } from '~/modules/auth/end-session';
 import { alertStore } from '~/modules/common/alerter/alert-store';
 import { boardStore } from '~/modules/common/board/board-store';
-import { draftStore } from '~/modules/common/form-draft/draft-store';
+import { draftStore } from '~/modules/common/form/draft-store';
 import { navigationStore } from '~/modules/navigation/navigation-store';
 import { seenStore } from '~/modules/seen/seen-store';
 import { storedUserIds, userStorageKey, userStore } from '~/modules/user/user-store';
@@ -15,7 +15,7 @@ import { extraLocalUserStores } from '~/query/local-user-stores.app';
 import { resetPersister, restorePersistedCache } from '~/query/persister';
 import { queryClient } from '~/query/query-client';
 import { syncStore } from '~/query/sync/sync-store';
-import { longWaitMs } from '~/utils/wait-for';
+import { longWaitMs } from '~/utils/waits';
 
 export interface LocalUserStore {
   persist: { rehydrate: () => void | Promise<void> };

@@ -5,16 +5,16 @@ import { useTranslation } from 'react-i18next';
 import type { Tenant } from 'sdk';
 import { useSearchParams } from '~/hooks/use-search-params';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
-import type { RowsChangeData } from '~/modules/common/data-grid';
+import type { CellEdit } from '~/modules/common/data-grid/types';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
-import { useSortColumns } from '~/modules/common/data-table/sort-columns';
-import { useInfiniteRows } from '~/modules/common/data-table/use-infinite-rows';
+import { orderBySort } from '~/modules/common/data-table/order-by-sort';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
-import { SearchScope } from '~/modules/common/match-highlight/match-scope';
+import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { tenantsListQueryOptions, useTenantUpdateMutation } from '~/modules/tenants/query';
 import { tenantsRouteSearchParamsSchema } from '~/modules/tenants/search-params-schemas';
 import { TenantsTableBar } from '~/modules/tenants/table/tenants-bar';
 import { useColumns } from '~/modules/tenants/table/tenants-columns';
+import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 
 export function TenantsTable() {
   const { t } = useTranslation();
@@ -23,19 +23,15 @@ export function TenantsTable() {
   const { q, kind, orderBy } = search;
 
   const columnState = useColumns();
-  const { sortColumns, setSortColumns: onSortColumnsChange } = useSortColumns(orderBy, setSearch);
+  const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
   const updateTenant = useTenantUpdateMutation();
 
   const queryOptions = tenantsListQueryOptions(search);
   const list = useInfiniteRows(queryOptions);
   const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(list.rows);
 
-  const onRowsChange = (changedRows: Tenant[], { indexes, column }: RowsChangeData<Tenant>) => {
-    if (column.key !== 'status') return;
-    for (const index of indexes) {
-      const tenant = changedRows[index];
-      updateTenant.mutate({ path: { tenantId: tenant.id }, body: { status: tenant.status } });
-    }
+  const onCellEdit = (tenant: Tenant, { columnKey }: CellEdit) => {
+    if (columnKey === 'status') updateTenant.mutate({ path: { tenantId: tenant.id }, body: { status: tenant.status } });
   };
 
   return (
@@ -46,7 +42,7 @@ export function TenantsTable() {
           {...{
             ...list,
             rowKeyGetter: rowKeyById,
-            onRowsChange,
+            onCellEdit,
             columns: columnState.columns,
             isFiltered: !!q || kind.length > 0,
             onResetFilters: () => setSearch({ q: '', kind: [] }),

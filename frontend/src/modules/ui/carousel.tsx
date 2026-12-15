@@ -1,9 +1,8 @@
 // review:unreviewed
 
-import { cva, type VariantProps } from 'class-variance-authority';
 import useEmblaCarousel, { type UseEmblaCarouselType } from 'embla-carousel-react';
 import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
-import * as React from 'react';
+import { type ComponentProps, createContext, use, useEffect, useEffectEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEventListener } from '~/hooks/use-event-listener';
 import { Button } from '~/modules/ui/button';
@@ -32,7 +31,7 @@ interface CarouselContextProps extends CarouselProps {
   canScrollNext: boolean;
 }
 
-const CarouselContext = React.createContext<CarouselContextProps | null>(null);
+const CarouselContext = createContext<CarouselContextProps | null>(null);
 
 /** Slide content marked `data-carousel-hold` keeps the drags and arrow keys that otherwise page the carousel. */
 const holdSelector = '[data-carousel-hold]';
@@ -40,7 +39,7 @@ const holdSelector = '[data-carousel-hold]';
 const dragOutsideHold = (_api: unknown, event: MouseEvent | TouchEvent) => !(event.target instanceof Element && event.target.closest(holdSelector));
 
 function useCarousel() {
-  const context = React.useContext(CarouselContext);
+  const context = use(CarouselContext);
 
   if (!context) throw new Error('useCarousel must be used within a <Carousel />');
 
@@ -56,26 +55,26 @@ export function Carousel({
   className,
   children,
   ...props
-}: React.ComponentProps<'div'> & CarouselProps) {
+}: ComponentProps<'div'> & CarouselProps) {
   const { t } = useTranslation();
   const [carouselRef, api] = useEmblaCarousel(
     { ...opts, axis: orientation === 'horizontal' ? 'x' : 'y', watchDrag: opts?.watchDrag === false ? false : dragOutsideHold },
     plugins,
   );
-  const [canScrollPrev, setCanScrollPrev] = React.useState(false);
-  const [canScrollNext, setCanScrollNext] = React.useState(false);
+  const [canScrollPrev, setCanScrollPrev] = useState(false);
+  const [canScrollNext, setCanScrollNext] = useState(false);
 
   const scrollPrev = () => api?.scrollPrev();
 
   const scrollNext = () => api?.scrollNext();
 
   // Once per api: `setApi` registers listeners on the api, and an inline `setApi` changes every render.
-  const notifyApi = React.useEffectEvent((api: CarouselApi) => setApi?.(api));
-  React.useEffect(() => {
+  const notifyApi = useEffectEvent((api: CarouselApi) => setApi?.(api));
+  useEffect(() => {
     if (api) notifyApi(api);
   }, [api]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!api) return;
     const onSelect = () => {
       setCanScrollPrev(api.canScrollPrev());
@@ -91,8 +90,8 @@ export function Carousel({
     };
   }, [api]);
 
-  const [pointerInside, setPointerInside] = React.useState(false);
-  const [focusInside, setFocusInside] = React.useState(false);
+  const [pointerInside, setPointerInside] = useState(false);
+  const [focusInside, setFocusInside] = useState(false);
   const arrowKeysActive = !!api && (arrowKeysAlways || pointerInside || focusInside);
 
   useEventListener(
@@ -112,7 +111,7 @@ export function Carousel({
   );
 
   return (
-    <CarouselContext.Provider
+    <CarouselContext
       value={{
         carouselRef,
         api: api,
@@ -139,11 +138,11 @@ export function Carousel({
       >
         {children}
       </div>
-    </CarouselContext.Provider>
+    </CarouselContext>
   );
 }
 
-export function CarouselContent({ className, ...props }: React.ComponentProps<'div'>) {
+export function CarouselContent({ className, ...props }: ComponentProps<'div'>) {
   const { carouselRef, orientation } = useCarousel();
 
   return (
@@ -153,7 +152,7 @@ export function CarouselContent({ className, ...props }: React.ComponentProps<'d
   );
 }
 
-export function CarouselItem({ className, ...props }: React.ComponentProps<'div'>) {
+export function CarouselItem({ className, ...props }: ComponentProps<'div'>) {
   const { t } = useTranslation();
   const { orientation } = useCarousel();
 
@@ -168,7 +167,7 @@ export function CarouselItem({ className, ...props }: React.ComponentProps<'div'
   );
 }
 
-export function CarouselPrevious({ className, variant = 'outline', size = 'icon', ...props }: React.ComponentProps<typeof Button>) {
+export function CarouselPrevious({ className, variant = 'outline', size = 'icon', ...props }: ComponentProps<typeof Button>) {
   const { t } = useTranslation();
   const { orientation, scrollPrev, canScrollPrev } = useCarousel();
 
@@ -192,7 +191,7 @@ export function CarouselPrevious({ className, variant = 'outline', size = 'icon'
   );
 }
 
-export function CarouselNext({ className, variant = 'outline', size = 'icon', ...props }: React.ComponentProps<typeof Button>) {
+export function CarouselNext({ className, variant = 'outline', size = 'icon', ...props }: ComponentProps<typeof Button>) {
   const { t } = useTranslation();
   const { orientation, scrollNext, canScrollNext } = useCarousel();
 
@@ -216,20 +215,13 @@ export function CarouselNext({ className, variant = 'outline', size = 'icon', ..
   );
 }
 
-const carouselDotsVariants = cva('group/dot focus-effect relative mx-1 flex cursor-pointer items-center justify-center rounded-full', {
-  variants: { size: { default: 'size-5', sm: 'size-6', lg: 'size-7' }, gap: { default: '', sm: '', lg: '' } },
-  defaultVariants: { size: 'default', gap: 'default' },
-});
-
-interface CarouselDotsProps extends React.ComponentProps<'div'>, VariantProps<typeof carouselDotsVariants> {}
-
-export function CarouselDots({ className, size, gap, ...props }: CarouselDotsProps) {
+export function CarouselDots({ className, ...props }: ComponentProps<'div'>) {
   const { t } = useTranslation();
   const { api } = useCarousel();
-  const [current, setCurrent] = React.useState(0);
+  const [current, setCurrent] = useState(0);
   const length = api?.scrollSnapList().length ?? 1;
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!api) return;
     const handleSelect = () => setCurrent(api.selectedScrollSnap());
     handleSelect();
@@ -259,7 +251,7 @@ export function CarouselDots({ className, size, gap, ...props }: CarouselDotsPro
           aria-selected={current === index}
           aria-label={t('c:slide_number', { number: index + 1 })}
           onClick={() => api?.scrollTo(index)}
-          className={carouselDotsVariants({ size, gap })}
+          className="group/dot focus-effect relative mx-1 flex size-6 cursor-pointer items-center justify-center rounded-full"
         >
           <span
             aria-hidden="true"

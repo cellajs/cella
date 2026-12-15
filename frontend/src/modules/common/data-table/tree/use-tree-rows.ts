@@ -2,15 +2,11 @@
 
 import { useState } from 'react';
 import { getEdgeOrder, getRelativeOrder } from 'shared/utils/display-order';
-import { useLatestRef } from '~/hooks/use-latest-ref';
 import type { TreeRowAttributes } from '~/modules/common/data-grid/types';
 import { buildTree, type TreeItem, type TreeRow } from '~/modules/common/data-table/tree/build-tree';
-import type { TreeContextValue } from '~/modules/common/data-table/tree/tree-context';
 import type { ReorderPosition } from '~/modules/common/reorder-handle/reorder-handle';
 
 interface UseTreeRowsOptions {
-  /** In px */
-  rowHeight: number;
   /** Maximum allowed nesting depth, inclusive. */
   maxDepth?: number;
   mutate: (id: string, ops: { displayOrder?: number; parentId?: string | null }) => void;
@@ -38,7 +34,7 @@ function isSelfOrDescendantOf(rootId: string, candidateId: string, byId: Map<str
 const siblingPlaces = new WeakMap<readonly TreeItem[], Map<string, ReorderPosition>>();
 
 /** The place of the row at `rowIdx` among its visible siblings. */
-export function siblingPosition(rows: readonly TreeItem[], rowIdx: number): ReorderPosition {
+function siblingPosition(rows: readonly TreeItem[], rowIdx: number): ReorderPosition {
   let places = siblingPlaces.get(rows);
   if (!places) {
     places = new Map();
@@ -52,7 +48,7 @@ export function siblingPosition(rows: readonly TreeItem[], rowIdx: number): Reor
 }
 
 /** ARIA treegrid attributes of the row at `rowIdx`, for the table's `treeRow`. */
-function treeRowAttributes(rows: readonly TreeRow<TreeItem>[], rowIdx: number): TreeRowAttributes {
+export function treeRowAttributes(rows: readonly TreeRow<TreeItem>[], rowIdx: number): TreeRowAttributes {
   const row = rows[rowIdx];
   const { index, total } = siblingPosition(rows, rowIdx);
   return {
@@ -66,11 +62,10 @@ function treeRowAttributes(rows: readonly TreeRow<TreeItem>[], rowIdx: number): 
 const sortedChildren = <T extends TreeItem>(items: readonly T[], parentId: string | null) =>
   items.filter((item) => item.parentId === parentId).toSorted((a, b) => a.displayOrder - b.displayOrder);
 
-/** Pair with `TreeProvider` and `ExpandToggleColumn`, and spread `gridProps` on the table; every parent starts expanded. */
-export function useTreeRows<T extends TreeItem>(options: UseTreeRowsOptions) {
+/** The visible rows of `items`, every parent expanded at first, and the handlers that read them; spread `gridProps` on the table. */
+export function useTreeRows<T extends TreeItem>(items: T[], { maxDepth, mutate }: UseTreeRowsOptions) {
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
-  // The handlers below stay stable and read the current options through this ref; render reads `options` itself
-  const optionsRef = useLatestRef(options);
+  const rows = buildTree(items, collapsedIds);
 
   const onToggle = (id: string) => {
     setCollapsedIds((prev) => {
@@ -81,14 +76,10 @@ export function useTreeRows<T extends TreeItem>(options: UseTreeRowsOptions) {
     });
   };
 
-  const buildRows = (items: T[]): TreeRow<T>[] => buildTree(items, collapsedIds);
-
-  const canDrop = (rows: readonly TreeRow<T>[] | undefined, { fromIdx, toIdx, zone }: CanDropArgs): boolean => {
-    if (!rows) return false;
+  const canDrop = ({ fromIdx, toIdx, zone }: CanDropArgs): boolean => {
     const dragged = rows[fromIdx];
     const target = rows[toIdx];
     if (!dragged || !target) return false;
-    const { maxDepth } = optionsRef.current;
 
     // Prevents a cycle.
     const byId = new Map(rows.map((row) => [row.id, row] as const));
@@ -100,12 +91,11 @@ export function useTreeRows<T extends TreeItem>(options: UseTreeRowsOptions) {
     return true;
   };
 
-  const onReorder = (rows: readonly TreeRow<T>[] | undefined, fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => {
-    if (!rows) return;
+  const onReorder = (fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => {
     const dragged = rows[fromIdx];
     const target = rows[toIdx];
     if (!dragged || !target) return;
-    if (!canDrop(rows, { fromIdx, toIdx, zone: edge })) return;
+    if (!canDrop({ fromIdx, toIdx, zone: edge })) return;
 
     const dropAsFirstChild = edge === 'bottom' && target._hasChildren && target._isExpanded;
     const targetParentId = dropAsFirstChild ? target.id : target.parentId;
@@ -120,7 +110,7 @@ export function useTreeRows<T extends TreeItem>(options: UseTreeRowsOptions) {
     const ops: { displayOrder?: number; parentId?: string | null } = {};
     if (orderChanged) ops.displayOrder = newOrder;
     if (parentChanged) ops.parentId = targetParentId;
-    optionsRef.current.mutate(dragged.id, ops);
+    mutate(dragged.id, ops);
   };
 
   // Expands a new parent: the row that moved into it stays visible.
@@ -133,37 +123,35 @@ export function useTreeRows<T extends TreeItem>(options: UseTreeRowsOptions) {
     });
   };
 
-  const onReparent = (rows: readonly TreeRow<T>[] | undefined, fromIdx: number, toIdx: number) => {
-    if (!rows) return;
+  const onReparent = (fromIdx: number, toIdx: number) => {
     const dragged = rows[fromIdx];
     const target = rows[toIdx];
     if (!dragged || !target) return;
     if (dragged.parentId === target.id) return;
-    if (!canDrop(rows, { fromIdx, toIdx, zone: 'center' })) return;
+    if (!canDrop({ fromIdx, toIdx, zone: 'center' })) return;
 
-    optionsRef.current.mutate(dragged.id, { parentId: target.id });
+    mutate(dragged.id, { parentId: target.id });
     expand(target.id);
   };
 
   /** Moves the row and its subtree one place among its visible siblings. */
-  const onStep = (rows: readonly TreeRow<T>[], rowIdx: number, step: -1 | 1) => {
+  const onStep = (rowIdx: number, step: -1 | 1) => {
     const row = rows[rowIdx];
     if (!row) return;
     const siblings = rows.filter((sibling) => sibling.parentId === row.parentId);
     const target = siblings[siblings.indexOf(row) + step];
     if (!target) return;
     const displayOrder = getRelativeOrder(siblings, target.displayOrder, row.id, step < 0 ? 'top' : 'bottom');
-    if (displayOrder !== row.displayOrder) optionsRef.current.mutate(row.id, { displayOrder });
+    if (displayOrder !== row.displayOrder) mutate(row.id, { displayOrder });
   };
 
   /**
    * Outdents (-1) or indents (1) the row; `items` also holds the rows a collapsed parent hides from `rows`.
    * @returns The row's new place among its siblings, or null when it cannot move.
    */
-  const onShift = (items: readonly T[], rows: readonly TreeRow<T>[], rowIdx: number, direction: -1 | 1): ReorderPosition | null => {
+  const onShift = (rowIdx: number, direction: -1 | 1): ReorderPosition | null => {
     const row = rows[rowIdx];
     if (!row) return null;
-    const { mutate, maxDepth } = optionsRef.current;
 
     if (direction === 1) {
       const siblings = sortedChildren(items, row.parentId);
@@ -189,26 +177,18 @@ export function useTreeRows<T extends TreeItem>(options: UseTreeRowsOptions) {
     return { index: parentSiblings.indexOf(parent) + 1, total: parentSiblings.length + 1 };
   };
 
-  const context: TreeContextValue = { onToggle, rowHeight: options.rowHeight, maxDepth: options.maxDepth };
-
-  /** The table props of `rows`: their tree attributes and height, and with `movable` the drag and drop handlers. */
-  const gridProps = (rows: readonly TreeRow<T>[], { movable }: { movable: boolean }) => ({
+  /** The table props of `rows`: their tree attributes, and with `movable` the drag and drop handlers. */
+  const gridProps = ({ movable }: { movable: boolean }) => ({
     treeRow: (rowIdx: number) => treeRowAttributes(rows, rowIdx),
-    rowHeight: options.rowHeight,
-    ...(movable && {
-      onRowReorder: (fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => onReorder(rows, fromIdx, toIdx, edge),
-      onRowReparent: (fromIdx: number, toIdx: number) => onReparent(rows, fromIdx, toIdx),
-      canDropRow: (args: CanDropArgs) => canDrop(rows, args),
-    }),
+    ...(movable && { onRowReorder: onReorder, onRowReparent: onReparent, canDropRow: canDrop }),
   });
 
   return {
-    buildRows,
-    /** Stable across renders. */
+    rows,
     onToggle,
     onStep,
     onShift,
-    context,
+    position: (rowIdx: number) => siblingPosition(rows, rowIdx),
     gridProps,
   };
 }

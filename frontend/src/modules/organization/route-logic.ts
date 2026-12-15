@@ -2,8 +2,8 @@
 
 import { getOrganization } from 'sdk';
 import { channelSlotConfig } from '~/lib/placements';
-import { guardNavTabs } from '~/modules/common/page/tab-nav';
-import { loadChannelTabGrants } from '~/modules/entities/use-channel-tab-options';
+import { guardNavTabs } from '~/modules/common/page/tab-routes';
+import { loadChannelTabActions } from '~/modules/entities/use-channel-tab-options';
 import { findOrganizationByIdOrSlug, organizationQueryOptions } from '~/modules/organization/query';
 import { resolveChannelBySlug } from '~/query/lists/resolve-channel-by-slug';
 import { queryClient } from '~/query/query-client';
@@ -50,6 +50,6 @@ export const organizationTabsBeforeLoad = async ({ context, matches }: Organizat
   const organization = await queryClient.query({ ...options, staleTime: 'static' });
   guardNavTabs(matches, '/_app/$tenantId/$organizationSlug/organization', {
     slotConfig: channelSlotConfig(organization, 'organization.tabs'),
-    grants: await loadChannelTabGrants(organization),
+    allowedActions: await loadChannelTabActions(organization),
   });
 };

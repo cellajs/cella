@@ -31,7 +31,7 @@ stubLocalStorage();
 const { createEntityKeys } = await import('~/query/lists/create-query-keys');
 const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
-const { registerDescriptionColumns } = await import('~/modules/common/description/yjs-owned-fields');
+const { registerDescriptionColumns } = await import('~/modules/common/description/description-columns');
 const { patchCollaborativeDescription } = await import('~/modules/common/description/description-updater');
 const { fetchRangeAndPatch } = await import('~/query/sync/cache-ops');
 
@@ -100,7 +100,7 @@ function buildPendingUpdate(id: string) {
 }
 
 afterEach(() => {
-  registerDescriptionColumns(task, []);
+  registerDescriptionColumns(task, { columns: [] });
   queryClient.clear();
 });
 
@@ -170,7 +170,7 @@ describe('Yjs-owned fields on a server row', () => {
   });
 
   it('guards a derived field by the description stamp', async () => {
-    registerDescriptionColumns(task, ['summary']);
+    registerDescriptionColumns(task, { columns: ['summary'] });
     seedCaches(row('patched', { summary: 'patched summary' }));
     serverReturns(row('older', { summary: 'older summary' }));
 

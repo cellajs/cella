@@ -3,13 +3,13 @@
 import { ServerOffIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAlertStore } from '~/modules/common/alerter/alert-store';
+import { useServerDown } from '~/lib/server-down-store';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
 
 /** A dismissed down alert stays hidden until the outage ends. */
 export function DownAlert() {
   const { t } = useTranslation();
-  const isServerDown = useAlertStore((state) => state.downAlert);
+  const isServerDown = useServerDown();
   const [isDismissed, setIsDismissed] = useState(false);
 
   // Reset during render, so the next outage shows from its first frame.

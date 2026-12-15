@@ -8,7 +8,7 @@ import { appConfig } from 'shared';
 import { unhandled } from 'shared/utils/unhandled';
 import { attachmentAtAddress } from '~/modules/attachment/helpers/attachment-at-address';
 import type { customSchema } from '~/modules/common/blocknote/blocknote-schema';
-import { type AttachmentMedia, insertFiles } from '~/modules/common/blocknote/custom-file-panel/file-insertion';
+import { pasteLinkCard } from '~/modules/common/blocknote/custom-elements/link-card/link-card-paste';
 import { documentRoom, fileBlockRoom } from '~/modules/common/blocknote/document-guard-extension';
 import { mediaLine, pictureTaker, readPastedBlobs } from '~/modules/common/blocknote/helpers/pasted-media';
 import { classifyPaste, countRenderedLines, type InsertedContent, unixLines } from '~/modules/common/blocknote/helpers/pasted-text';
@@ -22,9 +22,13 @@ import {
   pastedFile,
   plainBlocks,
   withinPutInLimits,
-} from '~/modules/common/blocknote/helpers/text-file';
+} from '~/modules/common/blocknote/helpers/text-blocks';
 import type { CustomBlockNoteEditor, InsertedBlock, InsertedBlocks } from '~/modules/common/blocknote/types';
+import type { AttachmentMedia } from '~/modules/common/blocknote/uploads/file-blocks';
+import { pasteFiles } from '~/modules/common/blocknote/uploads/file-entry-extension';
+import { insertFiles } from '~/modules/common/blocknote/uploads/insert-files';
 import { toaster } from '~/modules/common/toaster/toaster';
+import type { QueryOrgContext } from '~/query/types';
 
 type EditorOptions = BlockNoteEditorOptions<
   typeof customSchema.blockSchema,
@@ -161,15 +165,31 @@ const pastePlain = (editor: CustomBlockNoteEditor, event: PasteContext['event'],
   return true;
 };
 
+interface PasteOptions {
+  /** Set while pasted files become attachment rows. */
+  media: AttachmentMedia | undefined;
+  /** Undefined where the editor makes no link cards. */
+  linkCardOrgContext: QueryOrgContext | undefined;
+  maxLines: number;
+}
+
 /**
- * Pastes up to `maxLines` lines as blocks and more as one file where `media` keeps attachment rows.
+ * Decides an editable editor's paste, in order: files become one upload, a lone link on an empty line a card, text in
+ * code stays code, up to `maxLines` lines go in as blocks, and more go in as one file where `media` keeps attachment rows.
  * A throw falls back to `pastePlain` only while the document is unchanged: after a change it would paste twice.
+ * These apply to every paste, whoever inserts it:
+ * - `pasteScrollExtension`'s capture listener reveals the caret and keeps the pasted content's start in view.
+ * - `pastedMediaExtension`'s `transformPasted` turns media of another site into a line and a picture into an upload.
+ * - `documentGuardExtension`'s `filterTransaction` refuses a paste past the document's limits.
+ * - `appendTransaction` plugins keep the written media lines, move headings to allowed levels and lift deep nesting.
  */
-export const pasteByKind = ({ event, editor, defaultPasteHandler }: PasteContext, media: AttachmentMedia | undefined, maxLines: number) => {
+export const pasteByKind = ({ event, editor, defaultPasteHandler }: PasteContext, { media, linkCardOrgContext, maxLines }: PasteOptions) => {
   const before = editor.prosemirrorState.doc;
   try {
     const data = event.clipboardData;
-    if (!data || inCode(editor)) return defaultPasteHandler();
+    if (!data) return defaultPasteHandler();
+    if (pasteFiles(editor, data, media) || pasteLinkCard(editor, data, linkCardOrgContext)) return true;
+    if (inCode(editor)) return defaultPasteHandler();
     const content = classifyPaste(data);
     if (content.type === 'internal' || content.type === 'none') return defaultPasteHandler();
 

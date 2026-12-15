@@ -7,6 +7,7 @@ import { useId } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from 'shared/utils/format-bytes';
+import { editorPropsExtension } from '~/modules/common/blocknote/custom-elements/media/editor-props-extension';
 import { downloadGroupFiles, type GroupDownloadOptions } from '~/modules/common/blocknote/custom-elements/media/file-group-download';
 import {
   endGroupDownload,
@@ -17,8 +18,8 @@ import {
 } from '~/modules/common/blocknote/custom-elements/media/file-group-download-store';
 import { fileGroupExtension } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
 import type { FileGroup } from '~/modules/common/blocknote/custom-elements/media/file-groups';
-import { setAddAt } from '~/modules/common/blocknote/custom-elements/media/media-uploads-extension';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
+import { setAddAt } from '~/modules/common/blocknote/uploads/media-uploads-extension';
 
 interface FileGroupFooterProps {
   group: FileGroup;
@@ -81,7 +82,7 @@ interface FileGroupFootersProps {
 export function FileGroupFooters({ editor, canAdd, zipName, documentKey }: FileGroupFootersProps) {
   const groups = useExtensionState(fileGroupExtension, { editor, selector: (state) => state.groups });
   const footers = useExtensionState(fileGroupExtension, { editor, selector: (state) => state.footers });
-  const media = useExtensionState(fileGroupExtension, { editor, selector: (state) => state.media });
+  const files = useExtensionState(editorPropsExtension, { editor, selector: (state) => state.files });
   return groups.map((group) => {
     const element = footers.get(group.id);
     if (!element) return null;
@@ -93,7 +94,7 @@ export function FileGroupFooters({ editor, canAdd, zipName, documentKey }: FileG
         onDownload={(run) =>
           downloadGroupFiles(
             group.blockIds.flatMap((id) => editor.getBlock(id) ?? []),
-            media,
+            files,
             { zipName, ...run },
           )
         }

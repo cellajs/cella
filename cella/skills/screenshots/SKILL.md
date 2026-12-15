@@ -99,7 +99,7 @@ this skill inside the raak checkout, whose shot list writes the four files to it
 
 ## Gotchas
 
-- The color mode and the one-time UI flags live in the persisted ui store (`frontend/src/modules/ui/ui-store.ts`),
+- The color mode and the one-time UI flags live in the persisted ui store (`frontend/src/modules/common/ui-store.ts`),
   whose key carries the app slug.
 - The menu sheet is the sheeter's `#nav-sheet`, opened with `openMenuSheet` from `cella/a11y.ts` (`openSearchSheet`,
   `openAccountSheet`). The `#<id>-nav` buttons are the mobile bottom bar's only: the desktop sidebar's carry no id. A

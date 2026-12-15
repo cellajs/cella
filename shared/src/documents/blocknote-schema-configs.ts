@@ -16,7 +16,6 @@ export const checklistItemConfig = {
   propSchema: {
     textAlignment: defaultProps.textAlignment,
     textColor: defaultProps.textColor,
-    checkboxId: { default: '' },
     checked: { default: false },
   },
   content: 'inline' as const,

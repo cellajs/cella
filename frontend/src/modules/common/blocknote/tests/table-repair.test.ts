@@ -19,10 +19,10 @@ vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { error: vi.fn(), 
 const fetched = watchPageMedia(/outside\.test/);
 
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
-const { settledDocument } = await import('~/modules/common/blocknote/custom-file-panel/file-insertion');
+const { settledDocument } = await import('~/modules/common/blocknote/uploads/settled-document');
 const { pasteByKind } = await import('~/modules/common/blocknote/paste-handler');
-const { pastedMediaExtension } = await import('~/modules/common/blocknote/custom-file-panel/pasted-media-extension');
-const { blocksForText } = await import('~/modules/common/blocknote/helpers/text-file');
+const { pastedMediaExtension } = await import('~/modules/common/blocknote/uploads/pasted-media-extension');
+const { blocksForText } = await import('~/modules/common/blocknote/helpers/text-blocks');
 const { changeWithinLimit, replaceBlock } = await import('~/modules/common/blocknote/document-guard-extension');
 const { repairTables } = await import('~/modules/common/blocknote/helpers/table-repair');
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
@@ -32,7 +32,7 @@ const { isMediaBlock } = await import('~/modules/common/blocknote/types');
 const createPastingEditor = (maxLines: number) => {
   const editor = BlockNoteEditor.create({
     schema: customSchema,
-    pasteHandler: (context) => pasteByKind(context, media, maxLines),
+    pasteHandler: (context) => pasteByKind(context, { media, linkCardOrgContext: undefined, maxLines }),
     extensions: [pastedMediaExtension({ getOrganizationId: () => media.organizationId, getMedia: () => undefined })],
   });
   editor.mount(document.body.appendChild(document.createElement('div')));
@@ -176,7 +176,7 @@ describe("a picture in an email's layout", () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const container = document.body.appendChild(document.createElement('div'));
     const root = createRoot(container);
-    await act(async () => root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, files: media, upload: media.upload })));
+    await act(async () => root.render(createElement(BlockNote, { id: 'doc', onCommit: () => {}, files: media, upload: media.upload })));
     const editor = editorIn(container);
     await act(async () => editor.setTextCursorPosition(editor.document[editor.document.length - 1], 'end'));
     fetched.length = 0;

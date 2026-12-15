@@ -3,8 +3,8 @@
 import { Toast, type ToastManager, type ToastManagerAddOptions } from '@base-ui/react/toast';
 import i18n from 'i18next';
 import type { ReactNode } from 'react';
-import { prefersMoreContrast } from '~/hooks/use-more-contrast';
 import type { TKey } from '~/lib/i18n-locales';
+import { prefersMoreContrast } from '~/modules/common/use-more-contrast';
 import type { ToastData } from '~/modules/ui/toast';
 
 /** Toast variants with their own icon. */

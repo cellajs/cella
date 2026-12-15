@@ -2,7 +2,7 @@
 
 import { useRender } from '@base-ui/react/use-render';
 import { cva, type VariantProps } from 'class-variance-authority';
-import type * as React from 'react';
+import type { ComponentProps } from 'react';
 import { Separator } from '~/modules/ui/separator';
 import { cn } from '~/utils/cn';
 
@@ -19,7 +19,7 @@ export const buttonGroupVariants = cva(
   },
 );
 
-export function ButtonGroup({ className, orientation, ...props }: React.ComponentProps<'div'> & VariantProps<typeof buttonGroupVariants>) {
+export function ButtonGroup({ className, orientation, ...props }: ComponentProps<'div'> & VariantProps<typeof buttonGroupVariants>) {
   return (
     <div
       role="group"
@@ -45,7 +45,7 @@ export function ButtonGroupText({ className, render, ...props }: useRender.Compo
   });
 }
 
-export function ButtonGroupSeparator({ className, orientation = 'vertical', ...props }: React.ComponentProps<typeof Separator>) {
+export function ButtonGroupSeparator({ className, orientation = 'vertical', ...props }: ComponentProps<typeof Separator>) {
   return (
     <Separator
       data-slot="button-group-separator"

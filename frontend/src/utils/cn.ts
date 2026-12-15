@@ -14,6 +14,17 @@ export const cn = createCn({
       'text-decoration-color': ['link-decoration'],
       shadow: ['shadow-floating'],
       intent: [{ intent: ['primary', 'brand', 'destructive', 'success', 'info', 'warning'] }],
+      glass: ['glass'],
+      'spotlight-lift': ['spotlight-lift'],
+      'menu-columns': ['menu-columns'],
+      'sidebar-sticky-row': ['sidebar-sticky-row'],
+    },
+    // A utility of several declarations sorts before a single-property one: it drops the base classes it replaces.
+    conflictingClassGroups: {
+      glass: ['bg-color', 'border-color', 'backdrop-blur'],
+      'spotlight-lift': ['position', 'z'],
+      'menu-columns': ['gap', 'px'],
+      'sidebar-sticky-row': ['position'],
     },
   },
 });

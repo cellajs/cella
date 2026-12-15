@@ -14,8 +14,8 @@ import {
   sendMagicLink,
 } from 'sdk';
 import { ApiError } from '~/lib/api';
-import { decideConsent, getConsentDetails } from '~/lib/oauth-interaction';
 import { type MagicLinkMode, useAuthStore } from '~/modules/auth/auth-store';
+import { decideConsent, getConsentDetails } from '~/modules/auth/oauth-interaction';
 import { invitationResumePath } from '~/modules/auth/post-auth-redirect';
 import { withStepUp } from '~/modules/auth/step-up';
 

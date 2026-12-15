@@ -5,7 +5,7 @@ import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, useEffect, 
 import { useTranslation } from 'react-i18next';
 import { useBreakpointAbove } from '~/hooks/use-breakpoints';
 import { useHotkeys } from '~/hooks/use-hotkeys';
-import { type SheetData, sheeter, useSheeter } from '~/modules/common/sheeter/use-sheeter';
+import { type SheetData, sheeter, useSheeter } from '~/modules/common/sheeter/sheeter-store';
 import { toggleDocsSearch } from '~/modules/docs/search/open-docs-search';
 import { DocsSidebar } from '~/modules/docs/sidebar/docs-sidebar';
 import { docsSidebarSheetId, isDocsSidebarOpen } from '~/modules/docs/sidebar/docs-sidebar-sheet';
@@ -14,7 +14,6 @@ import { useFloatingNavItems } from '~/modules/navigation/floating-nav/use-float
 import { BackToStart, SkipLink } from '~/modules/navigation/focus-bridge';
 import { ScrollArea } from '~/modules/ui/scroll-area';
 import { cn } from '~/utils/cn';
-import { cancelIdle, scheduleIdle } from '~/utils/schedule-idle';
 import { tw } from '~/utils/tw';
 
 const minSidebarWidth = 220;
@@ -83,17 +82,12 @@ export function DocsLayout() {
     titleHidden: true,
     className: tw('w-72 p-0 [--sheet-bg:var(--card)]'),
     keepOnRouteChange: true,
-    keepMounted: true,
   };
 
-  // Below `md` the sheet mounts closed at idle: a menu tap only has to slide it in
+  // The sheet holds the sidebar below `md` alone
   useEffect(() => {
     if (isDesktop) return;
-    const handle = scheduleIdle(() => sheeter.getState().create(sidebarContent, { ...sidebarSheet, open: false }), 1000);
-    return () => {
-      cancelIdle(handle);
-      sheeter.getState().unmount(docsSidebarSheetId);
-    };
+    return () => sheeter.getState().remove(docsSidebarSheetId, { isCleanup: true });
   }, [isDesktop]);
 
   useHotkeys([

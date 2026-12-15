@@ -4,12 +4,13 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { GenOperationSummary } from 'sdk/docs-types';
 import { useSearchParams } from '~/hooks/use-search-params';
-import type { SortColumn } from '~/modules/common/data-grid';
+import type { SortColumn } from '~/modules/common/data-grid/types';
 import { DataTable } from '~/modules/common/data-table/data-table';
-import { useSortColumns } from '~/modules/common/data-table/sort-columns';
+import { orderBySort } from '~/modules/common/data-table/order-by-sort';
 import { FocusViewContainer } from '~/modules/common/focus-view';
-import { SearchScope } from '~/modules/common/match-highlight/match-scope';
+import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { ScrollReset } from '~/modules/common/scroll-reset';
+import { useUIStore } from '~/modules/common/ui-store';
 import { DocsPageHeader } from '~/modules/docs/docs-page-header';
 import { AccessCellPopover } from '~/modules/docs/operations/access-explanation';
 import { OperationsBar } from '~/modules/docs/operations/operations-bar';
@@ -18,7 +19,6 @@ import { useColumns } from '~/modules/docs/operations/operations-table/operation
 import { infoQueryOptions, operationsQueryOptions } from '~/modules/docs/query';
 import { operationsTableRouteSearchParamsSchema } from '~/modules/docs/search-params-schemas';
 import { collectTagKinds } from '~/modules/docs/tag-table';
-import { useUIStore } from '~/modules/ui/ui-store';
 
 /** `''` for missing or empty values: the comparator pins those last. */
 const arrayKey = (values: string[] | undefined): string => (values?.length ? [...values].sort().join(',') : '');
@@ -49,7 +49,7 @@ export function OperationsTable() {
   const { search, setSearch } = useSearchParams({ schema: operationsTableRouteSearchParamsSchema, from: '/_public/docs/operations_/table' });
   const { q, filter } = search;
 
-  const { sortColumns, setSortColumns } = useSortColumns(search.orderBy, setSearch);
+  const { sortColumns, setSortColumns } = orderBySort(search.orderBy, setSearch);
 
   const { data: info } = useSuspenseQuery(infoQueryOptions);
   const extensions = info.extensions.filter((ext) => ext.kind === 'middleware');

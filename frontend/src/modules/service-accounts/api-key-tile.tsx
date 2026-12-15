@@ -4,20 +4,21 @@ import { KeyRoundIcon, UnplugIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ApiKey, ServiceAccount } from 'sdk';
+import { DeleteForm } from '~/modules/common/confirm/delete-form';
+import { TileConfirm } from '~/modules/common/confirm/tile-confirm';
 import { DateTooltip } from '~/modules/common/date-tooltip';
-import { DeleteForm } from '~/modules/common/delete-form';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
-import { ExpandableTile, ExpandableTileDetail, type TileTone } from '~/modules/common/expandable-tile';
+import { ExpandableTile, ExpandableTileDetail } from '~/modules/common/expandable-tile';
 import { NamedText } from '~/modules/common/named-text';
 import { RelativeDate } from '~/modules/common/relative-date';
 import { ScopeBadges } from '~/modules/common/scope-badges';
 import { SecretBox } from '~/modules/common/secret-box';
-import { TileConfirm } from '~/modules/common/tile-confirm';
+import type { StatusDotVariant } from '~/modules/common/status-dot';
 import { useRevokeApiKeyMutation } from '~/modules/service-accounts/query';
 import { Button } from '~/modules/ui/button';
 import { useOpenUserSheet } from '~/modules/user/use-open-user-sheet';
 import type { QueryOrgContext } from '~/query/types';
-import { dateShort } from '~/utils/date-short';
+import { dateShort } from '~/utils/format-date';
 
 export const isEndedKey = (apiKey: ApiKey) =>
   apiKey.revokedAt !== null || (apiKey.expiresAt !== null && new Date(apiKey.expiresAt).getTime() <= Date.now());
@@ -27,7 +28,7 @@ export const keyEndedAt = (apiKey: ApiKey) => apiKey.revokedAt ?? apiKey.expires
 
 const statusTones = { new: 'success', active: 'info', disabled: 'muted', expired: 'warning', revoked: 'destructive' } as const satisfies Record<
   string,
-  TileTone
+  StatusDotVariant
 >;
 
 const keyStatus = (apiKey: ApiKey, account: ServiceAccount, isNew: boolean): keyof typeof statusTones => {

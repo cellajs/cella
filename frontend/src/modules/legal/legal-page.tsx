@@ -3,6 +3,7 @@
 import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { objectEntries } from 'shared/utils/object-keys';
+import { spyAnchorId } from '~/hooks/scroll-spy';
 import { RegisterSpySections } from '~/hooks/use-scroll-spy';
 import { SimpleHeader } from '~/modules/common/simple-header';
 import { LegalAside } from '~/modules/legal/legal-aside';
@@ -35,7 +36,7 @@ export function LegalPage() {
         <div className="flex min-h-svh flex-col md:w-3/4">
           <div
             key={currentSubject}
-            id={`spy-${legalOverviewId}`}
+            id={spyAnchorId(legalOverviewId)}
             className="prose bg-background mb-40 min-h-svh max-w-full px-4 pt-4 md:px-8 lg:mx-auto lg:max-w-4xl"
           >
             <h2 className="pt-8 pb-4 text-2xl font-bold">{t(label)}</h2>

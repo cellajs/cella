@@ -2,9 +2,9 @@
 
 import type { ModuleConfig } from 'shared/module-registry';
 import type { StreamSignalType } from 'shared/sync/stream-signal-types';
-import type { ChannelModuleConfig, ProductModuleConfig } from '~/lib/entity-modules';
-import type { Tool } from '~/lib/placements';
-import type { StreamSignalHandler } from '~/query/sync/stream-signals';
+import { type ChannelModuleConfig, type ProductModuleConfig, registerEntityModule } from '~/lib/entity-modules';
+import { registerTools, type Tool } from '~/lib/placements';
+import { registerSignalHandlers, type StreamSignalHandler } from '~/query/sync/stream-signals';
 
 interface FrontendModule extends Omit<ModuleConfig, 'hidden'> {
   tools?: Tool[];
@@ -13,16 +13,8 @@ interface FrontendModule extends Omit<ModuleConfig, 'hidden'> {
   signals?: { [T in StreamSignalType]?: StreamSignalHandler };
 }
 
-const frontendModules: FrontendModule[] = [];
-const listeners: ((module: FrontendModule) => void)[] = [];
-
 export function defineFrontendModule(module: FrontendModule): void {
-  frontendModules.push(module);
-  for (const listener of listeners) listener(module);
-}
-
-/** Replays modules already registered. */
-export function onFrontendModuleRegister(listener: (module: FrontendModule) => void): void {
-  listeners.push(listener);
-  for (const module of frontendModules) listener(module);
+  registerTools(module.tools ?? []);
+  registerEntityModule(module);
+  registerSignalHandlers(module.signals ?? {});
 }

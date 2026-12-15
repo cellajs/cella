@@ -55,8 +55,8 @@ import { withVariablesFrom } from '~/query/writes/prepared-mutation';
 import { removeCreatedRows, writeCreatedRows } from '~/query/writes/product-create';
 import { productDeleteOptions, productDeleteVariables } from '~/query/writes/product-delete';
 import { productUpdateOptions, productUpdateVariables, writeAnsweredRow } from '~/query/writes/product-update';
+import { createResourceError } from '~/query/writes/resource-error';
 import { createStxForCreate } from '~/query/writes/stx';
-import { createResourceError } from '~/utils/resource-error';
 
 type AttachmentFilters = ListFilters<NonNullable<ListAttachmentsData['query']>>;
 

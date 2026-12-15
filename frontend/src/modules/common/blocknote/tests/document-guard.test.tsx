@@ -32,7 +32,7 @@ vi.mock('~/modules/attachment/helpers/upload-file', () => ({ uploadAttachmentFil
 
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
-const { settledDocument } = await import('~/modules/common/blocknote/custom-file-panel/file-insertion');
+const { settledDocument } = await import('~/modules/common/blocknote/uploads/settled-document');
 const { changeWithinLimit, measureDocument, replaceBlock } = await import('~/modules/common/blocknote/document-guard-extension');
 
 interface Block {
@@ -74,7 +74,7 @@ const renderEditor = async (props: {
 }) => {
   await act(async () =>
     root.render(
-      createElement(BlockNote, { id: 'doc', updateData: () => {}, ...(props.withMedia && { files: media, upload: media.upload }), ...props }),
+      createElement(BlockNote, { id: 'doc', onCommit: () => {}, ...(props.withMedia && { files: media, upload: media.upload }), ...props }),
     ),
   );
   return editorIn(container);
@@ -369,8 +369,7 @@ describe('the document guard, standalone', () => {
   });
 
   it('must let a checklist item be unticked at the limit', async () => {
-    // An id up front: a missing id is assigned on a timer after the block renders
-    const check = { id: crypto.randomUUID(), type: 'checklistItem', props: { checked: true, checkboxId: 'box-1' }, content: 'done item' };
+    const check = { id: crypto.randomUUID(), type: 'checklistItem', props: { checked: true }, content: 'done item' };
     const editor = await renderEditor({ defaultValue: JSON.stringify([...proseOf(limit - 6000), check]) });
     await act(async () => {
       const view = editor.prosemirrorView!;
@@ -395,7 +394,7 @@ describe('the document guard, across editors', () => {
     const element = document.body.appendChild(document.createElement('div'));
     const other = createRoot(element);
     mounted.push({ root: other, element });
-    await act(async () => other.render(createElement(BlockNote, { id, updateData: () => {}, defaultValue: JSON.stringify(blocks) })));
+    await act(async () => other.render(createElement(BlockNote, { id, onCommit: () => {}, defaultValue: JSON.stringify(blocks) })));
     return editorIn(element);
   };
   const blockAt = (editor: Editor, text: string) => {

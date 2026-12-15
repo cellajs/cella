@@ -29,16 +29,16 @@ Behavior is preserved by default. The maintainer's rule: less code wins; a bug o
 Code shape
 - Components are `function` declarations; a wrapper takes a named function expression (`memo(function X() {})`), or `memo(XBase)` where the inner name would shadow the wrapper. A component stored as a value is `ComponentType<Props>`. Props are `interface XProps`, except a shape of one or two undocumented members that one component reads, which sits inline on its signature when the line stays within 150 characters; a union of shapes stays a `type`. React types are imported by name, never `React.X`.
 - Imports use the `~/` alias, as named imports. No `index.ts` barrels.
-- Outside hooks a store is reached through its alias (`sheeter.getState()`, `uiStore`, `navigationStore`). Every store exports `export { useX as x };`.
+- Outside hooks a store is reached through its alias (`sheeter.getState()`, `uiStore`, `navigationStore`). A store another file reads outside React exports its alias: `export { useX as x };`.
 - An unavoidable `any` carries a `biome-ignore` line with its reason. A `useMemo` or `useCallback` stays only with a comment that says why.
-- Callback props are `onX`; handlers inside a component are `handleX` or a plain verb; a function that answers yes or no is `isX`/`canX`. Refs end in `Ref`. Lambda parameters are nouns, not letters (`a, b` in a comparator and an index are fine). Files are named after their main export.
+- A callback prop that reports an event is `onX`; a setter or command a parent hands down keeps its verb (`setSearch`, `clearSelection`). Handlers inside a component are `handleX` or a plain verb; a function that answers yes or no is `isX`/`canX`. Refs end in `Ref`. Lambda parameters are nouns, not letters (`a, b` in a comparator and an index are fine). Files are named after their main export.
 - An offline refusal is `toastOffline()`. `aria-hidden` on a lucide icon is redundant (lucide sets it); an `aria-label` that repeats visible text goes.
 
 Comments
 - Keep a comment that explains a non-obvious constraint or a bug workaround; trim or delete one that restates the code, names a location that moved, or promises behavior the code does not have.
 
 Tailwind
-- `cn()` joins a conditional, the incoming `className` (last) or a shared `tw` constant (first); a static list is a string literal; a class constant that does not depend on props is a module-level `tw(...)`.
+- `cn()` joins a conditional, the incoming `className` (last) or a file's own `tw` constant (first); a static list is a string literal; a class constant that does not depend on props is a module-level `tw(...)`.
 - One mechanism per state: a boolean the element exposes as `data-*` is styled through `data-[x=true]:` (React renders the boolean as a string; bare `data-x:` is for Base UI's presence attributes); a one-off with no attribute uses `cn(base, cond && ...)`; a child styled by a parent's state uses a named kebab-case group. `hasStarted` is `data-started` plus `data-[started=false]:...`.
 - A class that restates an initial value, repeats a component base, or has no consumer goes, each with its proof. `!` only where the cascade needs it. `transition-all` becomes the properties that change when they can be listed.
 - Do not change `z-*` values, color, opacity or spacing steps for their own sake; a visible change is only the by-product of removing code, and the report names it.

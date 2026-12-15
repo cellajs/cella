@@ -192,26 +192,34 @@ vi.mock('~/modules/common/yjs/query', () => ({
   yjsTokenQueryOptions: (params: unknown) => ({ params }),
   // Mirrors the token route: 404 for a deleted entity, 403 when the caller may not edit.
   yjsTokenRefusal: (error: { status: number } | null) => (error?.status === 404 ? 'deleted' : error?.status === 403 ? 'denied' : null),
+  usableToken: (data: string | undefined, error: { status: number } | null) =>
+    error?.status === 404 || error?.status === 403 ? null : (data ?? null),
 }));
-/** Each `parkUnsaveable` call; `unsynced` is the connection's state at the call. */
-const parked: { reason: string; scope: unknown; doc: unknown; unsynced: boolean }[] = [];
-vi.mock('~/modules/common/yjs/unsaveable-notices', () => ({
-  parkUnsaveable: (conn: { yDoc: unknown; unsynced: boolean }, scope: unknown, reason: string) =>
-    parked.push({ reason, scope, doc: conn.yDoc, unsynced: conn.unsynced }),
+/** Each `parkEdits` call; `unsaved` is the connection's state at the call. */
+const parked: { reason: string; scope: unknown; doc: unknown; unsaved: boolean }[] = [];
+vi.mock('~/modules/common/yjs/parked-edits', () => ({
+  parkEdits: (conn: { yDoc: unknown; unsaved: boolean }, scope: unknown, reason: string) =>
+    parked.push({ reason, scope, doc: conn.yDoc, unsaved: conn.unsaved }),
 }));
 vi.mock('~/env', () => ({ isDebugMode: false }));
 // The HTTP link never answers, leaving the socket to sync; `httpHandlers` lets a test give the routes' final answer.
 const httpHandlers: { onEnd: (reason: string) => void }[] = [];
-vi.mock('~/modules/common/yjs/yjs-http', () => ({
+vi.mock('~/modules/common/yjs/http-transport', () => ({
   wsSyncDeadlineMs: 5_000,
-  createHttpLink: (_conn: unknown, handlers: { onEnd: (reason: string) => void }) => {
-    httpHandlers.push(handlers);
-    return { enter: () => new Promise(() => {}), leave: () => {}, queue: () => {}, clean: false };
+  HttpLink: class {
+    clean = false;
+    constructor(port: { onEnd: (reason: string) => void }) {
+      httpHandlers.push(port);
+    }
+    enter = () => new Promise(() => {});
+    leave = () => {};
+    queue = () => {};
   },
 }));
 
 const { userStore } = await import('~/modules/user/user-store');
-const { useYjsConnection, watchUnstoredYDocs } = await import('~/modules/common/yjs/yjs-connections');
+const { useYjsConnection } = await import('~/modules/common/yjs/use-yjs-connection');
+const { watchUnstoredYDocs } = await import('~/modules/common/yjs/connection-state');
 
 type Connection = ReturnType<typeof useYjsConnection>;
 
@@ -303,7 +311,7 @@ describe('yjs connection: opening', () => {
     online = false;
     await act(async () => onlineListener?.(false));
     await act(async () => settleToken(entityId, { error: { status: 403 } }));
-    expect(state()?.stopped).toBe(true);
+    expect(state()?.phase).toBe('ended');
     online = true;
     await act(async () => onlineListener?.(true));
     expect(provider.connect).toHaveBeenCalledOnce();
@@ -358,7 +366,7 @@ describe('yjs connection: transient closes', () => {
     // y-websocket backs off and resyncs with the same token.
     expect(provider.disconnect).not.toHaveBeenCalled();
     expect(provider.params.token).toBe('token-v1');
-    expect(state()?.stopped).toBe(false);
+    expect(state()?.phase).not.toBe('ended');
     expect(warning).not.toHaveBeenCalled();
   });
 
@@ -374,7 +382,7 @@ describe('yjs connection: a reseeded document', () => {
     const { provider, state } = await mountConnection();
     await announce(provider, 'gen-1');
     await act(async () => provider.emit('sync', true));
-    expect(state()).toMatchObject({ ready: true, transport: 'ws' });
+    expect(state()).toMatchObject({ phase: 'ready', transport: 'ws' });
 
     // A local edit; a reconnect announces the same generation, and nothing happens.
     provider.doc.onUpdate?.(new Uint8Array(), 'editor');
@@ -393,18 +401,18 @@ describe('yjs connection: a reseeded document', () => {
     expect(next.awareness).not.toBe(provider.awareness);
     expect(provider.awareness?.destroy).toHaveBeenCalledTimes(1);
     expect(next.connect).toHaveBeenCalledOnce();
-    expect(state()).toMatchObject({ ready: false, transport: 'none' });
+    expect(state()).toMatchObject({ phase: 'syncing' });
     expect(state()?.rebuilds).toBe(1);
-    expect(state()?.stopped).toBe(false);
+    expect(state()?.phase).not.toBe('ended');
     // The edits the relay never saved are parked with the dropped document, and the notice replaces a toast.
-    expect(parked).toMatchObject([{ reason: 'replaced', unsynced: true, doc: provider.doc }]);
+    expect(parked).toMatchObject([{ reason: 'replaced', unsaved: true, doc: provider.doc }]);
     expect(warning).not.toHaveBeenCalled();
 
     // The fresh document takes the new generation as its own and syncs.
     await announce(next, 'gen-2');
     await act(async () => next.emit('sync', true));
     expect(next.destroy).not.toHaveBeenCalled();
-    expect(state()).toMatchObject({ ready: true, transport: 'ws' });
+    expect(state()).toMatchObject({ phase: 'ready', transport: 'ws' });
   });
 });
 
@@ -450,11 +458,11 @@ describe('yjs connection: token refusals', () => {
     expect(provider.disconnect).not.toHaveBeenCalled();
     await refuseToken(provider);
     expect(provider.disconnect).toHaveBeenCalledTimes(1);
-    expect(state()?.stopped).toBe(true);
+    expect(state()?.phase).toBe('ended');
     expect(warning).toHaveBeenCalledWith('error:sync_token_expired.text');
 
     // Not parked: the edits stay for the next load, and the released connection keeps them.
-    expect(state()?.unsynced).toBe(true);
+    expect(state()?.unsaved).toBe(true);
     expect(parked).toEqual([]);
     await act(async () => root?.unmount());
     root = undefined;
@@ -495,40 +503,40 @@ describe('yjs connection: edits the relay has not saved', () => {
     });
     // An edit sent before the handshake answer: only this client's Step2 covers what the relay lacked.
     await editLocally(provider);
-    expect(state()?.unsynced).toBe(true);
+    expect(state()?.unsaved).toBe(true);
     await act(async () => provider.receiveStep2());
     await relaySaved(provider);
-    expect(state()?.unsynced).toBe(true);
+    expect(state()?.unsaved).toBe(true);
     await act(async () => provider.sendSync(1));
-    expect(state()?.unsynced).toBe(true);
+    expect(state()?.unsaved).toBe(true);
     await relaySaved(provider);
-    expect(state()?.unsynced).toBe(false);
+    expect(state()?.unsaved).toBe(false);
 
     // A later edit waits for its own `Saved`.
     await editLocally(provider);
-    expect(state()?.unsynced).toBe(true);
+    expect(state()?.unsaved).toBe(true);
     await relaySaved(provider);
-    expect(state()?.unsynced).toBe(false);
+    expect(state()?.unsaved).toBe(false);
 
     // What a socket left unconfirmed travels in the next handshake, which a new socket counts afresh.
     await editLocally(provider);
     await act(async () => provider.dropSocket());
     await handshake(provider);
     await relaySaved(provider);
-    expect(state()?.unsynced).toBe(false);
+    expect(state()?.unsaved).toBe(false);
 
     // An edit made while disconnected travels in this client's Step2: the relay's answer alone proves nothing.
     await act(async () => provider.dropSocket());
     await editLocally(provider);
-    expect(state()?.unsynced).toBe(true);
+    expect(state()?.unsaved).toBe(true);
     await act(async () => {
       provider.openSocket();
       provider.receiveStep2();
     });
-    expect(state()?.unsynced).toBe(true);
+    expect(state()?.unsaved).toBe(true);
     await act(async () => provider.sendSync(1));
     await relaySaved(provider);
-    expect(state()?.unsynced).toBe(false);
+    expect(state()?.unsaved).toBe(false);
   });
 
   it('keeps a released connection holding unsaved edits past its grace period, and destroys it once the relay saved them', async () => {
@@ -540,7 +548,7 @@ describe('yjs connection: edits the relay has not saved', () => {
 
     await act(async () => provider.dropSocket());
     await editLocally(provider);
-    expect(state()?.unsynced).toBe(true);
+    expect(state()?.unsaved).toBe(true);
     expect(unloadAsks()).toBe(true);
 
     await act(async () => root?.unmount());
@@ -595,12 +603,10 @@ describe('yjs connection: ending for good', () => {
 
       await act(async () => answer(mounted));
 
-      expect(parked).toEqual([{ reason, scope: scopeOf(entityId), doc: provider.doc, unsynced: true }]);
+      expect(parked).toEqual([{ reason, scope: scopeOf(entityId), doc: provider.doc, unsaved: true }]);
       expect(provider.disconnect).toHaveBeenCalledTimes(1);
-      expect(state()?.stopped).toBe(true);
-      expect(state()?.stopReason).toBe(reason === 'deleted' ? null : reason);
-      expect(state()?.deleted).toBe(reason === 'deleted');
-      expect(state()?.unsynced).toBe(false);
+      expect(state()).toMatchObject({ phase: 'ended', reason });
+      expect(state()?.unsaved).toBe(false);
       // The notice names the reason, so the stop's own toast stays away.
       expect(warning).not.toHaveBeenCalled();
       expect(unloadAsks()).toBe(false);
@@ -645,7 +651,7 @@ describe('yjs connection: a document the entity refuses as it stands', () => {
     // The relay still logs each edit: its `Saved` clears them as before.
     await editLocally(provider);
     await relaySaved(provider);
-    expect(state()).toMatchObject({ refusal: 'too-large', unsynced: false, stopped: false });
+    expect(state()).toMatchObject({ refusal: 'too-large', unsaved: false, phase: 'ready' });
     await tell(provider, 2);
     expect(state()?.refusal).toBe('too-deep');
     // A reason a later relay adds and this client cannot name is still a refusal.

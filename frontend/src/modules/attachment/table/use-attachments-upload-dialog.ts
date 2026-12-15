@@ -6,8 +6,8 @@ import { parseUploadedAttachments } from '~/modules/attachment/helpers/parse-upl
 import { useAttachmentCreateMutation } from '~/modules/attachment/query';
 import type { AttachmentPlacement } from '~/modules/attachment/types';
 import { toaster } from '~/modules/common/toaster/toaster';
+import { closeUploader, openUploader } from '~/modules/common/uploader/open-uploader';
 import type { UploadResults } from '~/modules/common/uploader/types';
-import { uploader } from '~/modules/common/uploader/use-uploader';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
 
@@ -23,7 +23,7 @@ export const useAttachmentsUploadDialog = (channel: EnrichedChannel) => {
       const attachments = parseUploadedAttachments(result, organizationId, placement);
 
       // Close the uploader either way; the optimistic row is what the user watches from here.
-      uploader.getState().remove();
+      closeUploader();
 
       if (attachments.length === 0) {
         toaster.error(i18n.t('error:create_resource', { resource: i18n.t('c:attachment') }));
@@ -35,7 +35,7 @@ export const useAttachmentsUploadDialog = (channel: EnrichedChannel) => {
     };
 
     const resource = i18n.t('c:attachment_other');
-    uploader.getState().create({
+    void openUploader({
       organizationId,
       templateId: 'attachment',
       restrictions: { maxNumberOfFiles: appConfig.uploads.maxFilesPerUpload, allowedFileTypes: appConfig.uploads.attachmentTypes },

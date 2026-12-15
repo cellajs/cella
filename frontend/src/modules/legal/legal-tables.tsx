@@ -262,7 +262,6 @@ export function RetentionSchedule() {
   return (
     <Collapsible>
       <CollapsibleTrigger
-        nativeButton
         render={
           <Button variant="ghost" size="sm" className="group/retention-schedule -ml-3 gap-2 aria-expanded:not-hover:bg-transparent">
             <span>{t('c:retention.full_schedule')}</span>

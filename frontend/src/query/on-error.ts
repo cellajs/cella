@@ -4,12 +4,12 @@ import { createElement, Fragment, type ReactNode } from 'react';
 import { appConfig } from 'shared';
 import { isSessionLost } from 'shared/session-lost';
 import { ApiError, isNetworkError } from '~/lib/api';
+import { getErrorInfo, getErrorMessage } from '~/lib/get-error-info';
 import { endSession } from '~/modules/auth/end-session';
 import { ApiErrorDescription } from '~/modules/common/toaster/api-error-description';
 import { RetryWait } from '~/modules/common/toaster/retry-wait';
 import { toaster } from '~/modules/common/toaster/toaster';
 import type { QueryMeta } from '~/query/query-meta';
-import { getErrorInfo, getErrorMessage } from '~/utils/get-error-info';
 
 export const toastTypeBySeverity: Record<NonNullable<ApiError['severity']>, 'error' | 'warning' | 'info'> = {
   fatal: 'error',

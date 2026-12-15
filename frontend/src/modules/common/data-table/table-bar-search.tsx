@@ -3,8 +3,8 @@
 import { useIsFetching } from '@tanstack/react-query';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { useOnlineManager } from '~/hooks/use-online-manager';
-import { SearchChipsField } from '~/modules/common/search-chips/search-chips-field';
-import type { SearchChipsFieldProps } from '~/modules/common/search-chips/types';
+import { SearchChipsField } from '~/modules/common/search/search-chips-field';
+import type { SearchChipsFieldProps } from '~/modules/common/search/types';
 import { cn } from '~/utils/cn';
 
 export interface TableBarSearchProps extends Omit<SearchChipsFieldProps, 'disabled'> {

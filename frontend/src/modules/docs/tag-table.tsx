@@ -2,9 +2,9 @@
 
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { ComponentProps } from 'react';
-import { scrollToSectionById } from '~/hooks/scroll-spy-store';
+import { scrollToSectionById } from '~/hooks/scroll-spy';
 import { DataTable } from '~/modules/common/data-table/data-table';
-import type { ColumnOrColumnGroup } from '~/modules/common/data-table/types';
+import type { TableColumn } from '~/modules/common/data-table/types';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { type DocsReference, docsReferences } from '~/modules/docs/helpers/reference-links';
 import { Badge } from '~/modules/ui/badge';
@@ -50,7 +50,7 @@ export function TagHashLink({ reference, tagName, hash, tabIndex, title, dir, ch
 
 interface TagTableProps<T> {
   rows: T[];
-  columns: ColumnOrColumnGroup<T>[];
+  columns: TableColumn<T>[];
   rowKeyGetter: (row: T) => string;
   hideHeader?: boolean;
 }

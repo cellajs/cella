@@ -4,8 +4,8 @@
 import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it } from 'vitest';
-import { DataGrid } from '../data-grid';
-import type { Column, ColumnWidths } from '../types';
+import { DataGrid } from '~/modules/common/data-grid/data-grid';
+import type { Column, ColumnWidths } from '~/modules/common/data-grid/types';
 
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -31,6 +31,8 @@ function Table({ resetKey }: { resetKey: number }) {
       columns={columns}
       rows={[{ id: 'a', name: 'A' }]}
       rowKeyGetter={(row) => row.id}
+      rowHeight={52}
+      enableVirtualization
       columnWidths={widths.key === resetKey ? widths.map : new Map()}
       onColumnWidthsChange={(map) => setWidths({ key: resetKey, map })}
     />

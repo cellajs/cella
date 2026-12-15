@@ -40,7 +40,8 @@ const fetched = watchPageMedia(/outside\.test/);
 const { appConfig } = await import('shared');
 const { locales } = await import('~/lib/i18n-locales');
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
-const { blocksForText, textFormatOf } = await import('~/modules/common/blocknote/helpers/text-file');
+const { blocksForText } = await import('~/modules/common/blocknote/helpers/text-blocks');
+const { textFormatOf } = await import('~/modules/common/blocknote/helpers/text-file');
 const { pictureTaker } = await import('~/modules/common/blocknote/helpers/pasted-media');
 const { attachmentStorage } = await import('~/modules/attachment/offline/storage-service');
 const { isMediaBlock } = await import('~/modules/common/blocknote/types');
@@ -82,7 +83,7 @@ const contentApiRef = createRef<BlockNoteContentApi>();
 const renderEditor = async (maxLines = 2, collaboration?: Parameters<typeof BlockNote>[0]['collaboration']) => {
   pasteLimit.lines = maxLines;
   await act(async () =>
-    root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, files: media, upload: media.upload, collaboration, contentApiRef })),
+    root.render(createElement(BlockNote, { id: 'doc', onCommit: () => {}, files: media, upload: media.upload, collaboration, contentApiRef })),
   );
   const editor = editorIn(container);
   await act(async () => editor.setTextCursorPosition(editor.document[editor.document.length - 1], 'end'));
@@ -485,7 +486,8 @@ describe('pictures whose bytes the clipboard holds', () => {
     await act(async () => {
       const view = editor.prosemirrorView;
       // Mimics a document guard near its limit: a change that makes the document larger is refused
-      const guard = new Plugin({ filterTransaction: (tr) => !refuse || !tr.docChanged || tr.doc.content.size <= tr.before.content.size });
+      const bytes = (doc: { toJSON: () => unknown }) => JSON.stringify(doc.toJSON()).length;
+      const guard = new Plugin({ filterTransaction: (tr) => !refuse || !tr.docChanged || bytes(tr.doc) <= bytes(tr.before) });
       view?.updateState(view.state.reconfigure({ plugins: [...view.state.plugins, guard] }));
     });
     const first = `blob:${location.origin}/1b2c3d4e-5f6a-7b8c-9d0e-1f2a3b4c5d64`;

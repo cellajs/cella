@@ -3,7 +3,7 @@
 import type { ToastManagerEvent } from '@base-ui/react/toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toaster, toastManager } from '~/modules/common/toaster/toaster';
-import { uiStore } from '~/modules/ui/ui-store';
+import { uiStore } from '~/modules/common/ui-store';
 
 // Stands in for the Toaster: the Base UI provider subscribes the same way.
 let events: ToastManagerEvent[] = [];

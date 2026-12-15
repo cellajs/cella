@@ -4,7 +4,7 @@ import { type DehydratedState, type DehydrateOptions, dehydrate, hydrate, type Q
 import { appConfig } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import { sharedNamePrefix } from '~/lib/embedded-context';
-import { reportCriticalError } from '~/lib/tracing';
+import { reportHandledError } from '~/lib/tracing';
 import { cacheWriteRecords, onCacheWriteRecord } from '~/query/idb-kv-storage';
 import { getLocalUserDb, type LocalUserDatabase, type PersistedMetaRecord, type PersistedQueryRecord } from '~/query/local-user-db';
 import { isReleaseStale, markReleaseStale } from '~/query/stale-release';
@@ -315,7 +315,7 @@ async function readStore(db: LocalUserDatabase): Promise<DehydratedState | null>
     return { queries: queryRecords.map(({ id: _id, ...query }) => query), mutations: inCurrentShape(tabMutations) };
   } catch (error) {
     console.error('[QueryPersister] Failed to restore client:', error);
-    reportCriticalError('persister.restore_failed', error);
+    reportHandledError('persister.restore_failed', error);
     return null;
   }
 }

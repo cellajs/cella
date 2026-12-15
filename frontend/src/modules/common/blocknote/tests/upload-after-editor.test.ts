@@ -51,7 +51,8 @@ vi.stubGlobal(
 );
 
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
-const { insertFiles, writeFileBlocks } = await import('~/modules/common/blocknote/custom-file-panel/file-insertion');
+const { insertFiles } = await import('~/modules/common/blocknote/uploads/insert-files');
+const { writeFileBlocks } = await import('~/modules/common/blocknote/uploads/file-blocks');
 const { isMediaBlock } = await import('~/modules/common/blocknote/types');
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { userStore } = await import('~/modules/user/user-store');
@@ -160,7 +161,7 @@ const mount = async (doc: Doc, options: MountOptions = {}) => {
       presenceLive,
     };
     return act(async () =>
-      root.render(createElement(BlockNote, { id: 'doc', updateData: () => {}, files: media, upload: media.upload, collaboration })),
+      root.render(createElement(BlockNote, { id: 'doc', onCommit: () => {}, files: media, upload: media.upload, collaboration })),
     );
   };
   await render(options);

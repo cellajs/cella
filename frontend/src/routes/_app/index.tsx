@@ -2,9 +2,9 @@
 
 import { createFileRoute } from '@tanstack/react-router';
 import i18n from 'i18next';
-import { userSheetSearchSchema } from '~/modules/common/search-params-schemas';
-import { withSuspense } from '~/modules/common/with-suspense';
 import { HomePage } from '~/modules/home/home-page';
+import { withSuspense } from '~/modules/shell/with-suspense';
+import { userSheetSearchSchema } from '~/modules/user/search-params-schemas';
 import { pageHead } from '~/utils/app-title';
 
 /** Renders the home page at `/` as well as at `/home`. */

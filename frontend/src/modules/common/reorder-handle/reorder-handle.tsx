@@ -3,8 +3,8 @@
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon } from 'lucide-react';
 import { type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMoreContrast } from '~/hooks/use-more-contrast';
 import { announce, prepareAnnouncement } from '~/modules/common/announce';
+import { useMoreContrast } from '~/modules/common/use-more-contrast';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '~/modules/ui/dropdown-menu';
 
 type Step = -1 | 1;

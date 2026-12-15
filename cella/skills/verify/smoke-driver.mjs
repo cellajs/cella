@@ -218,7 +218,7 @@ try {
   if (organization) {
     const orgPath = `/${organization.tenantId}/${organization.slug}`;
     await open(`${orgPath}/organization/attachments`);
-    const rows = page.locator('.rdg-row');
+    const rows = page.locator('.dg-row');
     await rows
       .first()
       .waitFor({ timeout: 60_000 })

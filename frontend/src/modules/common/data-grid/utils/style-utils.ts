@@ -1,16 +1,15 @@
 // review:unreviewed
 
+import type { CSSProperties } from 'react';
+import type { CalculatedColumn } from '~/modules/common/data-grid/types';
+import { resolveWrapTextLines } from '~/modules/common/data-grid/utils/wrap-text-utils';
 import { cn } from '~/utils/cn';
-import type { CalculatedColumn } from '../types';
-import { resolveWrapTextLines } from './wrap-text-utils';
 
-export { cn } from '~/utils/cn';
-
-export function getCellStyle<TRow>(column: CalculatedColumn<TRow>): React.CSSProperties {
+export function getCellStyle<TRow>(column: CalculatedColumn<TRow>): CSSProperties {
   const wrapLines = resolveWrapTextLines(column.wrapText);
   return {
     gridColumnStart: column.idx + 1,
-    ...(wrapLines > 0 ? { '--rdg-wrap-text-lines': String(wrapLines) } : undefined),
+    ...(wrapLines > 0 ? { '--dg-wrap-text-lines': String(wrapLines) } : undefined),
   };
 }
 
@@ -32,10 +31,10 @@ export function getCellClassname<TRow>(column: CalculatedColumn<TRow>, ...extraC
         column.wrapText === true
         ? 'whitespace-pre-line overflow-hidden'
         : hasMergedSlots
-          ? 'whitespace-pre-line overflow-hidden [&_[data-tile-main]>*]:line-clamp-[var(--rdg-wrap-text-lines,none)] [&_[data-tile-main]>*]:text-ellipsis [&_[data-tile-main]>*]:py-0!'
-          : 'whitespace-pre-line overflow-hidden [&>*]:line-clamp-[var(--rdg-wrap-text-lines,none)] [&>*]:text-ellipsis [&>*]:py-0!';
+          ? 'whitespace-pre-line overflow-hidden [&_[data-tile-main]>*]:line-clamp-[var(--dg-wrap-text-lines,none)] [&_[data-tile-main]>*]:text-ellipsis [&_[data-tile-main]>*]:py-0!'
+          : 'whitespace-pre-line overflow-hidden [&>*]:line-clamp-[var(--dg-wrap-text-lines,none)] [&>*]:text-ellipsis [&>*]:py-0!';
   return cn(
-    `rdg-cell group/cell border-border relative flex items-center border-t-[0.05rem] bg-inherit px-2 py-0 outline-hidden ${textOverflow}`,
+    `dg-cell group/cell border-border relative flex items-center border-t-[0.05rem] bg-inherit px-2 py-0 outline-hidden ${textOverflow}`,
     'sm:group-hover/row:bg-hover',
     'outline-ring -outline-offset-2',
     ...extraClasses,

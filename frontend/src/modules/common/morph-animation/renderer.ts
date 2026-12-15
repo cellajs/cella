@@ -4,7 +4,6 @@ import { recordFromKeys } from 'shared';
 import { fragmentSource, vertexSource } from '~/modules/common/morph-animation/shader';
 
 export type MorphVariant = 'single' | 'colony' | 'database';
-export type MorphStamp = 'square' | 'plus';
 export type MorphPalette = 'violet' | 'brand';
 
 // The grain look tolerates a low render resolution, so touch devices get a lower cap to save battery
@@ -45,7 +44,6 @@ const uniformNames = [
   'uWidth',
   'uZoom',
   'uGrid',
-  'uStamp',
   'uEnter',
   'uFizz',
   'uFizzAmount',
@@ -95,7 +93,6 @@ export class MorphRenderer {
   private grid = 96;
   private shortSide = 0;
   private minGrain = minGrainPx;
-  private stamp = 0;
   private palette = 0;
   private overscan = 1.2;
   private dark = false;
@@ -158,11 +155,6 @@ export class MorphRenderer {
   /** A phone-sized viewport gets the larger minimum grain: see `minGrainPxPhone`. */
   setPhone(isPhone: boolean) {
     this.minGrain = isPhone ? minGrainPxPhone : minGrainPx;
-    this.redrawStill();
-  }
-
-  setStamp(stamp: MorphStamp) {
-    this.stamp = stamp === 'plus' ? 1 : 0;
     this.redrawStill();
   }
 
@@ -307,7 +299,6 @@ export class MorphRenderer {
     gl.uniform1f(u.uTime, this.time);
     gl.uniform1f(u.uDark, this.dark ? 1 : 0);
     gl.uniform1f(u.uGrid, Math.max(1, Math.min(this.grid, this.shortSide / (gridSpan * this.minGrain))));
-    gl.uniform1i(u.uStamp, this.stamp);
     gl.uniform1i(u.uPalette, this.palette);
     gl.uniform1f(u.uEnter, this.enter);
     gl.uniform1f(u.uFizz, this.fizzTime);

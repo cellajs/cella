@@ -55,8 +55,7 @@ export function UserProfile({ user, organizationId }: UserProfileProps) {
             {appConfig.mode === 'development' && <span className="ml-2 shrink-0 text-xs max-sm:hidden">{user.id}</span>}
           </div>
         }
-        // On the 48px avatar of the 'line' header, the badge takes the smallest target size, 24px
-        avatarBadge={isSelf && <ProfilePictureButton user={user} className={appConfig.theme.pageHeader === 'line' ? 'size-6' : 'sm:size-8'} />}
+        avatarBadge={isSelf && <ProfilePictureButton user={user} />}
       />
       <Suspense>
         {/* No wrapper: each tool brings its own container, and may run a full-width tab nav */}

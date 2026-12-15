@@ -3,7 +3,7 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ChannelEntityType } from 'shared';
 import type { ApiError } from '~/lib/api';
-import { DeleteItems, type DeleteItemsProps } from '~/modules/common/delete-items';
+import { DeleteItems, type DeleteItemsProps } from '~/modules/common/confirm/delete-items';
 import { toastDeleteResult } from '~/modules/common/toaster/toaster';
 import { cacheRemove, removeDetailQueriesOnceUnobserved } from '~/query/lists/cache-mutations';
 import { createEntityKeys } from '~/query/lists/create-query-keys';

@@ -57,7 +57,7 @@ export function SelectDrawerRows<TValue extends string>({ options, selected, onS
   );
 }
 
-interface SelectDrawerProps<TValue extends string> extends Pick<SelectDrawerRowsProps<TValue>, 'options' | 'onSelect'> {
+interface SelectDrawerProps<TValue extends string> extends SelectDrawerRowsProps<TValue> {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: ReactNode;
@@ -65,10 +65,9 @@ interface SelectDrawerProps<TValue extends string> extends Pick<SelectDrawerRows
   titleHidden?: boolean;
   /** Names what the choice applies to, in place of the visible title. */
   lead?: ReactNode;
-  value: TValue | undefined;
 }
 
-/** The caller closes the sheet on select. */
+/** The caller closes the sheet on select, or keeps it open to toggle many. */
 export function SelectDrawer<TValue extends string>({
   open,
   onOpenChange,
@@ -76,7 +75,7 @@ export function SelectDrawer<TValue extends string>({
   titleHidden,
   lead,
   options,
-  value,
+  selected,
   onSelect,
 }: SelectDrawerProps<TValue>) {
   const headerShown = !titleHidden && !lead;
@@ -90,7 +89,7 @@ export function SelectDrawer<TValue extends string>({
         {/* Matches the dropdowner drawer's inset: a select sheet and a menu sheet start their rows at one height */}
         <div className="flex flex-col gap-2 p-4 pb-[calc(1rem+var(--bottom-inset))]">
           {lead && <DrawerLead className="line-clamp-2">{lead}</DrawerLead>}
-          <SelectDrawerRows options={options} selected={value === undefined ? [] : [value]} onSelect={onSelect} />
+          <SelectDrawerRows options={options} selected={selected} onSelect={onSelect} />
         </div>
       </DrawerContent>
     </Drawer>

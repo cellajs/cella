@@ -4,11 +4,11 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { GetNotificationPreferencesResponse } from 'sdk';
 import { appConfig } from 'shared';
-import { HelpText } from '~/modules/common/help-text';
 import { ToolCard } from '~/modules/common/tool-card';
 import { notificationPreferencesQueryOptions, useUpdateNotificationPreferencesMutation } from '~/modules/notification/query';
 import { usePushSubscription } from '~/modules/notification/use-push-subscription';
 import { FieldContent, FieldLabel, FieldLayout, FieldTitle } from '~/modules/ui/field';
+import { HelpText } from '~/modules/ui/help-toggle';
 import { Label } from '~/modules/ui/label';
 import { RadioGroup, RadioGroupItem } from '~/modules/ui/radio-group';
 import { Switch } from '~/modules/ui/switch';
@@ -67,7 +67,7 @@ export function AccountNotificationsCard() {
           >
             {digestOptions.map(({ value, label }) => (
               <FieldLabel key={value} htmlFor={`digest-${value}`} card>
-                <FieldLayout orientation="horizontal">
+                <FieldLayout>
                   <RadioGroupItem id={`digest-${value}`} value={value} />
                   <FieldContent>
                     <FieldTitle>{t(label)}</FieldTitle>

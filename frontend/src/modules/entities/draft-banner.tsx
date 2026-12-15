@@ -4,7 +4,7 @@ import { PencilLineIcon, RocketIcon } from 'lucide-react';
 import { type ReactNode, useRef } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import type { ChannelEntityType } from 'shared';
-import { dialoger } from '~/modules/common/dialoger/use-dialoger';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { NamedText } from '~/modules/common/named-text';
 import { prepareRolesText } from '~/modules/entities/draft-roles';
 import { Alert, AlertDescription } from '~/modules/ui/alert';

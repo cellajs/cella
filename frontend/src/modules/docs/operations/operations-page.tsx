@@ -1,15 +1,15 @@
 // review:unreviewed
 
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GenOperationSummary, GenTagSummary } from 'sdk/docs-types';
-import { scrollToSectionById } from '~/hooks/scroll-spy-store';
+import { scrollToSectionById } from '~/hooks/scroll-spy';
 import { useScrollSpy } from '~/hooks/use-scroll-spy';
 import { useSearchParams } from '~/hooks/use-search-params';
 import { NoRows } from '~/modules/common/data-table/no-rows';
 import { FocusViewContainer } from '~/modules/common/focus-view';
-import { SearchScope } from '~/modules/common/match-highlight/match-scope';
+import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { ScrollReset } from '~/modules/common/scroll-reset';
 import { DocsPageHeader } from '~/modules/docs/docs-page-header';
 import { TagOperationsList } from '~/modules/docs/operations/operation-detail';
@@ -41,10 +41,13 @@ export function OperationsPage() {
   useScrollSpy(tagSectionIds);
 
   // Retry hash scrolling on mount to cover child registration races and collapsed content layout.
-  useEffect(() => {
+  const scrollToHash = useEffectEvent(() => {
     const hash = window.location.hash.slice(1);
     if (hash && tagSectionIds.includes(hash)) scrollToSectionById(hash);
-    // Mount only. Re-running on tag changes would fight user scrolling.
+  });
+  // Mount only. Re-running on tag changes would fight user scrolling.
+  useEffect(() => {
+    scrollToHash();
   }, []);
 
   return (

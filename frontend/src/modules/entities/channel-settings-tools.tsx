@@ -7,8 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { type ChannelEntityType, hierarchy, type ProductEntityType } from 'shared';
 import type { TKey } from '~/lib/i18n-locales';
 import type { PlacementDescriptor } from '~/lib/placements';
-import { ConfirmForm } from '~/modules/common/confirm-form';
-import { dialoger } from '~/modules/common/dialoger/use-dialoger';
+import { ConfirmForm } from '~/modules/common/confirm/confirm-form';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { NamedText } from '~/modules/common/named-text';
 import { ToolCard } from '~/modules/common/tool-card';
 import { useArchiveChannelMutation } from '~/modules/entities/query';
@@ -34,7 +34,7 @@ export function archiveToolBase(channelType: ChannelEntityType, resource: TKey):
 }
 
 export function dangerToolBase(channelType: ChannelEntityType, resource: TKey): PlacementDescriptor {
-  return { id: `delete-${channelType}`, label: 'c:delete_resource', resource, order: 90, locked: true, requires: 'delete' };
+  return { id: `delete-${channelType}`, label: 'c:delete_resource', resource, order: 90, locked: true, destructive: true, requires: 'delete' };
 }
 
 interface ArchiveChannelFormProps {

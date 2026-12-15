@@ -1,9 +1,8 @@
 // review:unreviewed
 
 import '~/modules/common/match-highlight/match-highlight.css';
-import { type RefObject, useLayoutEffect } from 'react';
 import { findMatchRanges, type TextFold } from 'shared/utils/text-match';
-import { useMatchFold, useMatchScope } from '~/modules/common/match-highlight/match-scope';
+import { useMatchFold, useMatchTerms } from '~/modules/common/match-highlight/match-terms';
 
 /** Styled by `::highlight(match)` in match-highlight.css. */
 const highlightName = 'match';
@@ -46,12 +45,11 @@ const rangesIn = (container: HTMLElement, terms: string[], fold: TextFold): Stat
 };
 
 /** For HTML the app sets itself; the CSS Custom Highlight API paints the terms without adding DOM nodes. */
-export function useMatchHighlight(elementRef: RefObject<HTMLElement | null>): void {
-  const terms = useMatchScope();
+export function useMatchHighlight() {
+  const terms = useMatchTerms();
   const fold = useMatchFold();
 
-  useLayoutEffect(() => {
-    const element = elementRef.current;
+  return (element: HTMLElement | null) => {
     if (!element || !isHighlightApiSupported || !terms.length) return;
 
     const highlight = getSharedHighlight();
@@ -76,5 +74,5 @@ export function useMatchHighlight(elementRef: RefObject<HTMLElement | null>): vo
       cancelAnimationFrame(frame);
       for (const range of paintedRanges) highlight.delete(range);
     };
-  }, [elementRef, terms, fold]);
+  };
 }

@@ -1,12 +1,12 @@
 // review:unreviewed
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Suspense } from 'react';
+import { type ReactNode, Suspense } from 'react';
 import type { GenComponentSchema, GenOperationDetail, GenOperationSummary, GenResponseSummary } from 'sdk/docs-types';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { getSection, isProgrammaticScroll } from '~/hooks/scroll-spy-store';
+import { getSection, isProgrammaticScroll } from '~/hooks/scroll-spy';
 import { useScrollSpy } from '~/hooks/use-scroll-spy';
-import { sheeter } from '~/modules/common/sheeter/use-sheeter';
+import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { OperationExamples } from '~/modules/docs/operations/operation-examples';
 import { OperationResponses } from '~/modules/docs/operations/operation-responses';
 import { TagSchemasTable } from '~/modules/docs/schemas/tag-schemas-table';
@@ -70,7 +70,7 @@ const docsQueries = (details: GenOperationDetail[]): [readonly unknown[], unknow
 ];
 
 /** A tall page with a scroll-spy anchor far below the fold, so a queued scroll has somewhere to go. */
-function WithAnchor({ id, children }: { id: string; children: React.ReactNode }) {
+function WithAnchor({ id, children }: { id: string; children: ReactNode }) {
   return (
     <div>
       {children}

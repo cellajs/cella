@@ -1,33 +1,27 @@
 // review:unreviewed
 
+import type { RegisteredRouter, RouterState } from '@tanstack/react-router';
 import { noPageOrganization } from 'shared/page-organization';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { queryClient } from '~/query/query-client';
 import { getRouter } from '~/routes/-router-instance';
 
-/** Null outside an org layout. */
-export function getRouteOrganizationId(): string | null {
-  for (const match of getRouter().state.matches) {
-    const context = match.context;
-    if (context && 'organizationId' in context) return context.organizationId;
+/** The organization layout's context among `matches`, matched by shape: importing the layout route would create an import cycle that breaks Vite HMR. */
+export function organizationContextOf(matches: RouterState<RegisteredRouter['routeTree']>['matches']) {
+  for (const { context } of matches) {
+    if (context && 'organizationId' in context) return context;
   }
-  return null;
+  return undefined;
 }
+
+/** Null outside an org layout. */
+export const getRouteOrganizationId = (): string | null => organizationContextOf(getRouter().state.matches)?.organizationId ?? null;
 
 /** Undefined while the router loads a page: reads for the page being opened count as the person's. */
 export function getPageOrganizationId(): string | undefined {
   const { status, isLoading } = getRouter().state;
   if (status === 'pending' || isLoading) return undefined;
   return getRouteOrganizationId() ?? noPageOrganization;
-}
-
-/** Null outside an org layout. */
-function getRouteTenantId(): string | null {
-  for (const match of getRouter().state.matches) {
-    const context = match.context;
-    if (context && 'tenantId' in context) return context.tenantId;
-  }
-  return null;
 }
 
 interface OrgTenantIdSource {
@@ -37,7 +31,7 @@ interface OrgTenantIdSource {
 
 export function resolveQueryOrgTenantIds(cached: OrgTenantIdSource | undefined, resource: string): { organizationId: string; tenantId: string } {
   const organizationId = cached?.organizationId ?? getRouteOrganizationId();
-  const tenantId = cached?.tenantId ?? getRouteTenantId();
+  const tenantId = cached?.tenantId ?? organizationContextOf(getRouter().state.matches)?.tenantId;
   if (!organizationId || !tenantId) throw new Error(`Cannot resolve organizationId/tenantId for ${resource} fetch`);
   return { organizationId, tenantId };
 }

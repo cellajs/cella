@@ -2,12 +2,11 @@
 
 import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { usePreloadLazyComponents } from '~/hooks/use-preload-lazy-components';
-import { dialoger } from '~/modules/common/dialoger/use-dialoger';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { Spinner } from '~/modules/common/spinner';
 import { type LegalSubject, legalConfig } from '~/modules/legal/legal-config';
-import { LegalDialogNavProvider } from '~/modules/legal/legal-cross-link';
+import { LegalDialogNavContext } from '~/modules/legal/legal-cross-link';
 import { legalTextComponents } from '~/modules/legal/legal-text-components';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
@@ -24,13 +23,13 @@ function LegalDialog({ initialSubject }: { initialSubject: LegalSubject }) {
   }, [subject, t]);
 
   return (
-    <LegalDialogNavProvider value={setSubject}>
+    <LegalDialogNavContext value={setSubject}>
       <Suspense fallback={<Spinner size="lg" className="mt-10" />}>
         <div className="prose max-w-none">
           <SubjectText />
         </div>
       </Suspense>
-    </LegalDialogNavProvider>
+    </LegalDialogNavContext>
   );
 }
 
@@ -70,7 +69,9 @@ interface LegalNoticeProps {
 
 export function LegalNotice({ mode, className }: LegalNoticeProps) {
   const { t } = useTranslation();
-  usePreloadLazyComponents(linkedTexts);
+  useEffect(() => {
+    for (const text of linkedTexts) void text.preload();
+  }, []);
 
   return (
     <p className={cn('text-center', className)}>

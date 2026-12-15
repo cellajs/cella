@@ -1,15 +1,15 @@
 // review:unreviewed
 
-import { useState } from 'react';
+import { type FocusEvent, useState } from 'react';
 
 // https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_general_within
-export function useRovingTabIndex(isSelected: boolean) {
+export function useRovingTabIndex(isActive: boolean) {
   // https://www.w3.org/WAI/ARIA/apg/patterns/grid/#keyboardinteraction-settingfocusandnavigatinginsidecells
   const [isChildFocused, setIsChildFocused] = useState(false);
 
-  if (isChildFocused && !isSelected) setIsChildFocused(false);
+  if (isChildFocused && !isActive) setIsChildFocused(false);
 
-  function onFocus(event: React.FocusEvent<HTMLDivElement>) {
+  function onFocus(event: FocusEvent<HTMLDivElement>) {
     // Do not steal focus if event originates from a focusable child
     if (event.target === event.currentTarget) {
       const elementToFocus = event.currentTarget.querySelector<Element & HTMLOrSVGElement>('[tabindex="0"]');
@@ -25,7 +25,7 @@ export function useRovingTabIndex(isSelected: boolean) {
     }
   }
 
-  const isFocusable = isSelected && !isChildFocused;
+  const isFocusable = isActive && !isChildFocused;
 
-  return { tabIndex: isFocusable ? 0 : -1, childTabIndex: isSelected ? 0 : -1, onFocus: isSelected ? onFocus : undefined };
+  return { tabIndex: isFocusable ? 0 : -1, childTabIndex: isActive ? 0 : -1, onFocus: isActive ? onFocus : undefined };
 }
