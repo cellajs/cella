@@ -15,7 +15,12 @@ import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { downloadGroupFiles, type GroupDownloadOptions } from '~/modules/common/blocknote/custom-elements/media/file-group-download';
 import { renderWithFileGroups } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
 import { FileGroupFooter } from '~/modules/common/blocknote/custom-elements/media/file-group-footer';
-import { type FileGroup, fileGroupsOf, hiddenFileGroupMembers, markFileGroups } from '~/modules/common/blocknote/custom-elements/media/file-groups';
+import {
+  decorateFileGroups,
+  type FileGroup,
+  fileGroupsOf,
+  hiddenFileGroupMembers,
+} from '~/modules/common/blocknote/custom-elements/media/file-groups';
 import { fileDefaults, type MediaBlockShape } from '~/modules/common/blocknote/custom-elements/media/media-props';
 import { usePlayingInPlace } from '~/modules/common/blocknote/custom-elements/media/play-in-place';
 import { TextFileRow } from '~/modules/common/blocknote/custom-elements/media/text-file-row';
@@ -80,7 +85,7 @@ const storedFile = (blocks: CustomBlock[], blockId: string): MediaBlockShape | u
 const toFullHtml = (blocks: CustomBlock[], groups: FileGroup[], previews: ReadonlyMap<string, string> = new Map()): string | null => {
   try {
     const editor = getHeadlessEditor();
-    return markFileGroups(
+    return decorateFileGroups(
       renderWithFileGroups(editor, groups, previews, () => editor.blocksToFullHTML(blocks)),
       groups,
     );

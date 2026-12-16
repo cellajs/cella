@@ -257,14 +257,14 @@ export const redeemHeldLink = async (ctx: RequestContext, kind: HeldLinkKind): P
   return token;
 };
 
-/** Marks this browser as the asker of the magic link, in a Lax cookie (`cookie.ts`) the email's click carries. */
+/** Remembers this browser as the asker of the magic link, in a Lax cookie (`cookie.ts`) the email's click carries. */
 export const rememberMagicLinkRequest = (ctx: RequestContext, tokenId: string) =>
   setAuthCookie(ctx, 'magic-requested', tokenId, tokenPolicies.magic.ttl);
 
 /** Whether this browser asked for the magic link. */
 export const isMagicLinkRequestedHere = (ctx: RequestContext, tokenId: string) => getAuthCookie(ctx, 'magic-requested') === tokenId;
 
-/** Drops this browser's magic-link marker. */
+/** Drops what `rememberMagicLinkRequest` stored. */
 export const forgetMagicLinkRequest = (ctx: RequestContext) => deleteAuthCookie(ctx, 'magic-requested');
 
 const findCookieToken = async (ctx: RequestContext, kind: AddressedTokenKind) => {

@@ -42,7 +42,7 @@ export type NavItem = {
   /** Renders over the button. */
   badge?: ComponentType<NavBadgeProps>;
   /** Renders at the button's bottom right; `className` positions it per bar. */
-  mark?: ComponentType<{ className?: string }>;
+  statusBadge?: ComponentType<{ className?: string }>;
 } & (
   | { action: (ref: RefObject<HTMLButtonElement | null>) => void; href?: never; sheet?: never }
   | { href: string; action?: never; sheet?: never }
@@ -60,5 +60,5 @@ export interface MenuSectionOptions {
   /** False keeps the section open with a plain label for its header, even beside other sections. */
   collapsible?: false;
   /** A badge rendered as a sibling of the row's avatar; `label` adds to the row's accessible name. */
-  rowMark?: (item: UserMenuItem, isCompact: boolean) => { badge: ReactNode; label: TKey } | undefined;
+  rowBadge?: (item: UserMenuItem, isCompact: boolean) => { badge: ReactNode; label: TKey } | undefined;
 }

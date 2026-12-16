@@ -91,7 +91,7 @@ export const insertMemberships = async (ctx: DbContext, { items }: { items: Memb
     return { channelIdColumns, baseMembership, entity, extraFields, federated };
   });
 
-  // Inserted marked only when missing: a membership the user holds already keeps its own `broughtAlong` value.
+  // Inserted as brought along only when missing: a membership the user holds already keeps its own `broughtAlong` value.
   const broughtAlongRows = prepared.flatMap(({ baseMembership, channelIdColumns, entity, federated }): InsertMembershipModel[] => {
     const along = organizationMembershipBroughtAlong(entity);
     if (!along) return [];

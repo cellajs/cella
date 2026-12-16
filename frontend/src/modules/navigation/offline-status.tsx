@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useServerDown } from '~/lib/server-down-store';
 import { alertStore, useAlertStore } from '~/modules/common/alerter/alert-store';
 import { collapseMotion } from '~/modules/common/motion-presets';
-import { useOfflineMark } from '~/modules/navigation/use-offline-mark';
+import { useOfflineShown } from '~/modules/navigation/use-offline-shown';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
 import { recheckNow } from '~/query/connectivity';
@@ -14,9 +14,9 @@ import { cn } from '~/utils/cn';
 
 const explainerId = 'offline_mode';
 
-export function OfflineNavMark({ className }: { className?: string }) {
+export function OfflineBadge({ className }: { className?: string }) {
   const { t } = useTranslation();
-  const isShown = useOfflineMark();
+  const isShown = useOfflineShown();
   if (!isShown) return null;
 
   return (
@@ -29,7 +29,7 @@ export function OfflineNavMark({ className }: { className?: string }) {
 
 export function OfflineMenuAlert() {
   const { t } = useTranslation();
-  const isShown = useOfflineMark();
+  const isShown = useOfflineShown();
 
   return (
     <AnimatePresence initial={false}>
@@ -52,10 +52,10 @@ export function OfflineMenuAlert() {
   );
 }
 
-/** Explains offline mode the first time the mark shows for this user on this device, until dismissed. */
+/** Explains offline mode the first time the badge shows for this user on this device, until dismissed. */
 export function OfflineExplainer() {
   const { t } = useTranslation();
-  const isShown = useOfflineMark();
+  const isShown = useOfflineShown();
   const isSeen = useAlertStore((state) => state.alertsSeen.includes(explainerId));
   // The server's down alert takes the same spot
   const isServerDown = useServerDown();

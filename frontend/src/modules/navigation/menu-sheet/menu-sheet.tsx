@@ -13,7 +13,7 @@ import { OrganizationSwitcher } from '~/modules/navigation/menu-sheet/organizati
 import { MenuSheetSection } from '~/modules/navigation/menu-sheet/section';
 import { NavSheetFrame } from '~/modules/navigation/nav-sheet-frame';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
-import { OfflineMenuAlert } from '~/modules/navigation/offline-mark';
+import { OfflineMenuAlert } from '~/modules/navigation/offline-status';
 import { useUserStore } from '~/modules/user/user-store';
 
 const { navBar, menu: menuMode } = appConfig.navigation;

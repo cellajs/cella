@@ -136,14 +136,14 @@ const markdownInline = /\*\*[^*\n]+\*\*|__[^_\n]+__|`[^`\n]+`|\[[^\]\n]+\]\(http
 // A `#` line straight above more text is a comment as often as a heading: a heading needs a blank line after it.
 const readsAsMarkdown = (lines: string[]) => {
   let lists = 0;
-  let marks = 0;
+  let inlines = 0;
   for (const [index, line] of lines.entries()) {
     if (line.includes('|') && tableSeparator.test(line.trim())) return true;
     if (headingLine.test(line) && index + 1 < lines.length && !lines[index + 1].trim()) return true;
     if (listLine.test(line)) lists += 1;
-    marks += line.match(markdownInline)?.length ?? 0;
+    inlines += line.match(markdownInline)?.length ?? 0;
   }
-  return lists >= 2 || marks >= 2;
+  return lists >= 2 || inlines >= 2;
 };
 
 const shebangLanguages: [RegExp, string][] = [

@@ -23,7 +23,7 @@ setTestConfig({ enabledAuthMethods: ['magic'], selfRegistration: true });
 afterEach(async () => await clearDatabase());
 
 /** A user without `lastSignInAt` counts as new. */
-async function markReturning(userId: string) {
+async function makeReturning(userId: string) {
   await db.update(actorsTable).set({ lastSignInAt: new Date().toISOString() }).where(eq(actorsTable.id, userId));
 }
 
@@ -79,7 +79,7 @@ describe('Magic link authentication', async () => {
   describe('Invoke magic link', () => {
     it('should redirect a returning user to the stored path', async () => {
       const user = await createTestUser(signUpUser.email);
-      await markReturning(user.id);
+      await makeReturning(user.id);
       const { rawToken, requestedHere } = await createMagicToken(user, '/orgs/acme?tab=files');
 
       const { response: res } = await call(openLinkToken, {
@@ -91,7 +91,7 @@ describe('Magic link authentication', async () => {
       expect(res.headers.get('location')).toBe(`${appConfig.frontendUrl}/orgs/acme?tab=files`);
     });
 
-    it('clears the request marker once the link has signed in, as the step-up link does', async () => {
+    it('clears the `magic-requested` cookie once the link has signed in, as the step-up link does', async () => {
       const user = await createTestUser(signUpUser.email);
       const { rawToken, requestedHere } = await createMagicToken(user);
 

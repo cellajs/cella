@@ -162,11 +162,11 @@ Say your app makes projects the parent of attachments. An organization member th
 
 A membership is written through a path its channel's managers allow, such as an invitation. The only derived membership is the organization's, which a membership in a channel below it brings along.
 
-Such a row is marked `broughtAlong`, and ends after the commit that ends its holder's last membership below it, a channel's delete included. A membership given directly never ends this way, whatever its role.
+Such a row is `broughtAlong`, and ends after the commit that ends its holder's last membership below it, a channel's delete included. A membership given directly never ends this way, whatever its role.
 
 A channel the menu nests under another takes only members of that parent, when its row names the parent. Invite a person to the parent first. Every way in refuses anyone else: an add, an accepted invitation, a channel's creation for its creator, a self-join and an LTI launch. An invite leaves such an address out and emails it nothing. Leaving the parent, or a removal from it, ends the memberships nested under it in the same commit.
 
-A role change, an invitation of its holder to its channel and a launch from its channel's own LTI context make a marked row direct. A marked organization row that is the organization's last admin stays when it would end, and loses its mark.
+A role change, an invitation of its holder to its channel and a launch from its channel's own LTI context make a brought-along row direct. A brought-along organization row that is the organization's last admin stays when it would end, and becomes direct.
 
 You declare a channel's roles from most to least privileged, the elevated ones first. The configuration refuses to load when its cells contradict that order: a later role may hold no channel or people cell an earlier one lacks, and the least role no cell of any type that another role lacks. The order decides who may grant what:
 
@@ -240,7 +240,7 @@ Two mechanisms read the row's columns:
 
 The set is **closed** to `own` and `shared`: every rule must be evaluable from the row alone, by the engine wherever it runs and as a list's SQL. No cross-row or app-defined condition exists. A [bound row](#bound-rows) has no row condition: its host row's check replaces its own.
 
-You declare a visitor view per product type with `visitorView()`, and its table spreads `shareColumns`: the migration's verify refuses one without the other. A share opens a published row to a visitor who presents its code, until the row is deleted or the share ends. A signed-in actor never reads through a share, and no list shows a visitor a shared row. Members see the row's `shared` mark and its end; the code reaches no response, log, stream or mutation handler.
+You declare a visitor view per product type with `visitorView()`, and its table spreads `shareColumns`: the migration's verify refuses one without the other. A share opens a published row to a visitor who presents its code, until the row is deleted or the share ends. A signed-in actor never reads through a share, and no list shows a visitor a shared row. Members see the row's `shared` field and its end; the code reaches no response, log, stream or mutation handler.
 
 A member who may update the row shares it with `~share`, in a tenant whose kind shares with the public, and gets its link: a second share answers the same link and may move its end. Once its end has passed, sharing the row again makes a new link. `~unshare` ends the share, for whoever may update the row, the member who shared it and an organization admin. The type's list filters by `shared`.
 

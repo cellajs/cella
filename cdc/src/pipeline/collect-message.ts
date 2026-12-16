@@ -3,9 +3,9 @@
 import { getTableName } from 'drizzle-orm';
 import type { Pgoutput } from 'pg-logical-replication';
 import { activityContextPrefix, securityEventPrefix } from 'shared/sync/replication';
-import { syncBulkMarkersTable } from '#/modules/entities/sync-state-db';
+import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
 import { resourceLimits } from '../constants';
-import { fence, fenceMarkerPrefix } from '../lib/fence';
+import { fence, fenceMessagePrefix } from '../lib/fence';
 import { FlushBuffer } from '../lib/flush-buffer';
 import { log } from '../lib/pino';
 import { replicationState } from '../lib/replication-state';
@@ -21,7 +21,7 @@ function isDmlMessage(msg: Pgoutput.Message): msg is DmlMessage {
 }
 
 /** Published beside the captured tables. Only `admin_role` writes it: no other login can declare a transaction bulk. */
-const syncBulkMarkersTableName = getTableName(syncBulkMarkersTable);
+const syncBulkWritesTableName = getTableName(syncBulkWritesTable);
 
 /**
  * Acknowledges a position to the slot and keeps it for the status timer to repeat.
@@ -151,12 +151,12 @@ async function bufferMessage(lsn: string, msg: Pgoutput.Message): Promise<void> 
         if (activity) await flushBuffer.enqueue([{ lsn: msg.messageLsn, commitEndLsn: msg.messageLsn, activity }]);
         return;
       }
-      if (msg.prefix !== fenceMarkerPrefix) return;
-      // The marker follows a recount's snapshot: with all before the marker recorded, the stream is past the snapshot.
-      // A subscription that ended during the flush dropped its pending changes: the marker is read again.
+      if (msg.prefix !== fenceMessagePrefix) return;
+      // The message follows a recount's snapshot: with all before it recorded, the stream is past the snapshot.
+      // A subscription that ended during the flush dropped its pending changes: the message is read again.
       const subscription = subscriptionCount;
       await flushBuffer.flush();
-      if (!flushBuffer.failed && subscription === subscriptionCount) fence.markerArrived(new TextDecoder().decode(msg.content));
+      if (!flushBuffer.failed && subscription === subscriptionCount) fence.messageArrived(new TextDecoder().decode(msg.content));
       return;
     }
   }
@@ -167,8 +167,8 @@ async function bufferMessage(lsn: string, msg: Pgoutput.Message): Promise<void> 
   const index = changesInTransaction;
   changesInTransaction += 1;
 
-  // A marker insert declares its transaction bulk only as the first change; other changes of the table are dropped.
-  if (msg.relation.name === syncBulkMarkersTableName) {
+  // An insert here declares its transaction a bulk write only as the first change; other changes of the table are dropped.
+  if (msg.relation.name === syncBulkWritesTableName) {
     if (index > 0 || msg.tag !== 'insert') return;
     const label = String(msg.new.label);
     log.info('A bulk transaction is declared: its changes are discarded and the books rebuilt at its commit', { label });

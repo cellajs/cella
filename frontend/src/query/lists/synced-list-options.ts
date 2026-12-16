@@ -116,7 +116,7 @@ function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, at
 }
 
 /**
- * A marked list refetches on mount even when the global `refetchOnMount` is false.
+ * An invalidated list refetches on mount even when the global `refetchOnMount` is false.
  * Offline it shows as it is, with no failed read: it refetches on reconnect.
  */
 const refetchOnMount = (): boolean => onlineManager.isOnline();

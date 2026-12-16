@@ -12,7 +12,7 @@ export function FeaturesPage() {
 
   return (
     <MarketingLayout title="c:features">
-      {/* The database mark beside the data modelling group, reaching about 8rem under the opaque tiles. It sits below
+      {/* The database icon beside the data modelling group, reaching about 8rem under the opaque tiles. It sits below
           every layer of the page, the hero gradient's -3 included, so the tiles draw over it, and low enough that its
           trailing grains start below the hero's curve, which would cut them in a straight line. The grid keeps the sync
           page's grain size on this larger canvas. */}

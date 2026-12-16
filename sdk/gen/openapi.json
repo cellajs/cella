@@ -838,8 +838,8 @@
         }
       },
       {
-        "table": "sync_bulk_markers",
-        "what": "Markers of transactions the activity history leaves out, such as a migration",
+        "table": "sync_bulk_writes",
+        "what": "Bulk writes the activity history leaves out, such as a migration",
         "period": "activityDays",
         "days": 90,
         "anchor": "creation",

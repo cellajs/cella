@@ -21,7 +21,7 @@ function hasWarned(): boolean {
   }
 }
 
-function markWarned() {
+function rememberWarned() {
   warnedHere = true;
   try {
     sessionStorage.setItem(warnedKey, '1');
@@ -51,6 +51,6 @@ export async function warnOnStoragePressure({ limitsReached }: { limitsReached: 
     }
   }
   if (!low || hasWarned()) return;
-  markWarned();
+  rememberWarned();
   toaster.warning(i18n.t('c:storage_low.text'), { id: 'storage-low' });
 }

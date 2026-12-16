@@ -38,7 +38,7 @@ const notify = () => {
 };
 
 /** Bypasses React to keep scrolling smooth. */
-const markActiveLinks = () => {
+const setActiveLinks = () => {
   for (const element of document.querySelectorAll<HTMLElement>('[data-spy-active]')) delete element.dataset.spyActive;
   if (currentSection) {
     const sectionLinks = document.querySelectorAll<HTMLElement>(`[data-spy-link="${CSS.escape(currentSection)}"]`);
@@ -136,7 +136,7 @@ const endProgrammaticScroll = () => {
   const best = getBestSection();
   if (best && best !== currentSection) {
     currentSection = best;
-    markActiveLinks();
+    setActiveLinks();
     notify();
   }
 };
@@ -218,7 +218,7 @@ const rebuild = () => {
       const best = getBestSection();
       if (best && best !== currentSection) {
         currentSection = best;
-        markActiveLinks();
+        setActiveLinks();
 
         writeHash(best);
 
@@ -258,7 +258,7 @@ export const registerSections = (ids: readonly string[]) => {
   if (savedSection && sections.has(savedSection)) {
     currentSection = savedSection;
     savedSection = '';
-    markActiveLinks();
+    setActiveLinks();
     notify();
     return;
   }
@@ -270,7 +270,7 @@ export const registerSections = (ids: readonly string[]) => {
   if (hash && sections.has(hash) && currentSection !== hash && (inInitWindow || !currentSection)) {
     currentSection = hash;
     pinnedSection = hash;
-    markActiveLinks();
+    setActiveLinks();
     notify();
     holdArrivalTarget(hash);
     return;
@@ -278,7 +278,7 @@ export const registerSections = (ids: readonly string[]) => {
 
   if (!currentSection && ids.length) {
     currentSection = ids[0];
-    markActiveLinks();
+    setActiveLinks();
     notify();
   }
 };
@@ -297,7 +297,7 @@ export const unregisterSections = (ids: readonly string[]) => {
     });
     if (currentSection !== '') {
       currentSection = '';
-      markActiveLinks();
+      setActiveLinks();
       notify();
     }
     initTime = 0;
@@ -332,7 +332,7 @@ const performScroll = (element: HTMLElement, id: string) => {
 
   if (currentSection !== id) {
     currentSection = id;
-    markActiveLinks();
+    setActiveLinks();
     notify();
   }
 };

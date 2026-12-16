@@ -6,7 +6,7 @@ import { AccountNavIcon } from '~/modules/navigation/account-nav-icon';
 import { AccountSheet } from '~/modules/navigation/account-sheet';
 import { AppIcon, AppNavLoader } from '~/modules/navigation/app-nav-loader';
 import { MenuSheet } from '~/modules/navigation/menu-sheet/menu-sheet';
-import { OfflineNavMark } from '~/modules/navigation/offline-mark';
+import { OfflineBadge } from '~/modules/navigation/offline-status';
 import { openAppSearch } from '~/modules/navigation/open-app-search';
 import type { NavItem, NavItemId } from '~/modules/navigation/types';
 import { NotificationsSheet } from '~/modules/notification/notifications-sheet';
@@ -26,7 +26,7 @@ export const navItems = [
     sheet: () => <MenuSheet />,
     iconComponent: AppNavLoader,
     badge: appConfig.navigation.menu === 'all' ? UnseenNavBadge : undefined,
-    mark: OfflineNavMark,
+    statusBadge: OfflineBadge,
   },
   { id: 'search', type: 'base', icon: SearchIcon, action: openAppSearch },
   // Mentions and addressed activity; ambient posts stay on the menu badge above.

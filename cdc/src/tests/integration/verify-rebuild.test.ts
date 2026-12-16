@@ -125,7 +125,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
   /** Waits until the stream has passed the last rebuild. */
   const fencePassed = async () => {
     await waitFor(() => fence.mode === null, 20_000, 'the stream passed the rebuild');
-    await waitFor(async () => !(await syncState())?.fence, 20_000, 'the marker of the rebuild forgotten');
+    await waitFor(async () => !(await syncState())?.fence, 20_000, 'the fence of the rebuild forgotten');
   };
 
   const stopReading = async () => {
@@ -377,7 +377,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       const unread = await insertAttachments(2);
       await rebuildBooks('requested');
       const since = await dbNow();
-      // The process ends here: what it held in memory is gone, and the marker in `sync_state` stays.
+      // The process ends here: what it held in memory is gone, and the fence in `sync_state` stays.
       fence.close();
       expect((await syncState()).fence).not.toBeNull();
 

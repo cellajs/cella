@@ -5,15 +5,6 @@ import { isRecord } from 'shared/utils/as-record';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { queryClient } from '~/query/query-client';
 
-export function markChannelDetailsStale(): void {
-  for (const channelType of appConfig.channelEntityTypes) {
-    void queryClient.invalidateQueries({
-      predicate: (query) => query.queryKey[0] === channelType && query.queryKey[1] === 'detail',
-      refetchType: 'none',
-    });
-  }
-}
-
 export function invalidateChannelList(channelType: ChannelEntityType): void {
   if (!hasEntityQueryKeys(channelType)) return;
   // The `list` prefix covers every filtered list variant for this channel type.
@@ -27,13 +18,13 @@ const isInOrganization = (data: unknown, organizationId: string) =>
   (data.id === organizationId || ('organizationId' in data && data.organizationId === organizationId));
 
 /** Null `organizationId` means all; CDC writes a detail's membership counts after the REST answer. */
-export function invalidateChannelDetails(organizationId: string | null): void {
+export function invalidateChannelDetails(organizationId: string | null, refetchType: 'active' | 'none'): void {
   for (const channelType of appConfig.channelEntityTypes) {
     if (!hasEntityQueryKeys(channelType)) continue;
     void queryClient.invalidateQueries({
       queryKey: getEntityQueryKeys(channelType).detail.base,
       predicate: ({ state }) => !organizationId || isInOrganization(state.data, organizationId),
-      refetchType: 'active',
+      refetchType,
     });
   }
 }

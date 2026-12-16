@@ -10,7 +10,7 @@ import { Alerter } from '~/modules/common/alerter/alerter';
 import { errorNoticeFallback } from '~/modules/common/error-notice';
 import { AppNav } from '~/modules/navigation/app-nav';
 import { BackToStart, focusTargets, SkipLink } from '~/modules/navigation/focus-bridge';
-import { OfflineExplainer } from '~/modules/navigation/offline-mark';
+import { OfflineExplainer } from '~/modules/navigation/offline-status';
 import { OverlayHosts } from '~/modules/shell/overlay-hosts';
 import { SignedInHandlers } from '~/modules/shell/signed-in-handlers';
 import { SidebarWrapper } from '~/modules/ui/sidebar';

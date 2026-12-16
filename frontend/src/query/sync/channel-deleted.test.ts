@@ -44,7 +44,7 @@ vi.mock('~/modules/me/memberships-cache', async (importOriginal) => ({
 vi.mock('~/modules/memberships/member-refresh', () => ({
   invalidateMemberQueries: (organizationId: string) => invalidateMemberQueries(organizationId),
 }));
-// The deleted project is not on screen: the marks wait for the lists to be opened.
+// The deleted project is not on screen: the invalidated lists refetch when opened.
 vi.mock('~/query/sync/on-screen', () => ({ isPathOnScreen: () => false }));
 vi.mock('~/query/writes/stx', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/query/writes/stx')>()),
@@ -115,7 +115,7 @@ const signal = (overrides: Partial<StreamSignal> = {}): StreamSignal => ({
 });
 
 const idsOf = (key: QueryKey) => queryClient.getQueryData<{ results: { id: string }[] }>(key)?.results.map(({ id }) => id);
-const isMarked = (key: QueryKey) => queryClient.getQueryState(key)?.isInvalidated;
+const isInvalidated = (key: QueryKey) => queryClient.getQueryState(key)?.isInvalidated;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -130,7 +130,7 @@ afterEach(() => {
 });
 
 describe('channel.deleted', () => {
-  it('drops the cached rows a deleted project took by cascade, the project itself, and marks the lists of what lived below it', () => {
+  it('drops the cached rows a deleted project took by cascade, the project itself, and invalidates the lists of what lived below it', () => {
     seedCache();
     const removed: string[] = [];
     const missed: string[] = [];
@@ -150,8 +150,8 @@ describe('channel.deleted', () => {
     expect(removed.toSorted()).toEqual(['p1:t1', 'p1:t2', 's1:st1']);
 
     // Rows below the project that were never cached still count in the server's lists: each list refetches when opened.
-    for (const key of [homeOfP1, homeOfP2, acrossProjects]) expect(isMarked(key)).toBe(true);
-    expect(isMarked(notes)).toBe(false);
+    for (const key of [homeOfP1, homeOfP2, acrossProjects]) expect(isInvalidated(key)).toBe(true);
+    expect(isInvalidated(notes)).toBe(false);
     // What counts synced rows recounts: rows never cached left with the channel too.
     expect(missed.length).toBeGreaterThan(0);
 
@@ -171,14 +171,14 @@ describe('channel.deleted', () => {
     expect(invalidateMemberQueries.mock.calls).toEqual([['org-1']]);
   });
 
-  it('missed while away, it names no channel: the lists of every type below a channel take the mark, and no row is dropped', () => {
+  it('missed while away, it names no channel: the lists of every type below a channel are invalidated, and no row is dropped', () => {
     seedCache();
 
     handleChannelDeleted(signal({ subjectId: null }));
 
     expect(idsOf(homeOfP1)).toEqual(['t1', 't2']);
-    for (const key of [homeOfP1, homeOfP2, acrossProjects]) expect(isMarked(key)).toBe(true);
-    expect(isMarked(notes)).toBe(false);
+    for (const key of [homeOfP1, homeOfP2, acrossProjects]) expect(isInvalidated(key)).toBe(true);
+    expect(isInvalidated(notes)).toBe(false);
     expect(invalidateMemberships).not.toHaveBeenCalled();
   });
 

@@ -35,7 +35,7 @@ interface MagicLinkRequest extends Pick<SendMagicLinkOpts, 'assertedThrough'> {
   redirectPath?: string;
   /** True for a browser that signed in to the account, or the recovery route: either may learn the account exists. */
   knowsAccount: boolean;
-  /** The link's token id, drawn before the token is stored: this browser's marker names it. */
+  /** The link's token id, drawn before the token is stored: this browser's `magic-requested` cookie names it. */
   tokenId: string;
   /** The invitation to this address whose link this browser opened: the click accepts it on any device. */
   followedInvitationId: string | null;

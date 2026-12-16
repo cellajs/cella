@@ -48,10 +48,10 @@ registerEntityQueryKeys(keys);
 /** A read that answers when the test calls `answer`; `started` resolves once the query called it. */
 function heldRead() {
   let answer!: (data: ListPage<Row>) => void;
-  let markStarted!: () => void;
-  const started = new Promise<void>((resolve) => (markStarted = resolve));
+  let resolveStarted!: () => void;
+  const started = new Promise<void>((resolve) => (resolveStarted = resolve));
   const read = () => {
-    markStarted();
+    resolveStarted();
     return new Promise<ListPage<Row>>((resolve) => (answer = resolve));
   };
   return { read, started, answer: (data: ListPage<Row>) => answer(data) };
@@ -221,7 +221,7 @@ describe('a paged list read that started before an optimistic create', () => {
   });
 });
 
-// A read on the query's signal was cancelled when its last observer left: the list kept its last patch, unmarked.
+// A read on the query's signal was cancelled when its last observer left: the list kept its last patch, as fresh.
 describe('a paged list whose last observer leaves while it reads', () => {
   it('caches its read', async () => {
     const { read, started, answer } = heldRead();
@@ -236,7 +236,7 @@ describe('a paged list whose last observer leaves while it reads', () => {
   });
 });
 
-describe('a marked list', () => {
+describe('an invalidated list', () => {
   it('refetches when a reader mounts, under an app whose global refetchOnMount is false', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { refetchOnMount: false, staleTime: Number.POSITIVE_INFINITY } } });
     let reads = 0;

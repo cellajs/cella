@@ -251,7 +251,7 @@
                   "@hookform/resolvers/zod": "Resolve a form with `formResolver` from `~/utils/form-resolver`, which leaves a cleared optional field unset.",
                   "~/query/sync/sync-store": {
                     "importNames": ["setCursor"],
-                    "message": "A cursor moves in the step that writes its rows or marks their queries: call applyRange or markView from ~/query/sync/sync-cursor."
+                    "message": "A cursor moves in the step that writes its rows or invalidates their queries: call applyRange or invalidateView from ~/query/sync/sync-cursor."
                   }
                 },
                 "patterns": [

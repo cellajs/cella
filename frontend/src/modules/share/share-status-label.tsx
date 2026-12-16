@@ -2,11 +2,11 @@
 
 import { Link2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { type ShareMarkFields, shareStatus } from '~/modules/share/share-status';
+import { type ShareFields, shareStatus } from '~/modules/share/share-status';
 import { cn } from '~/utils/cn';
 import { dateShort } from '~/utils/format-date';
 
-export function ShareMark({ row }: { row: ShareMarkFields }) {
+export function ShareStatusLabel({ row }: { row: ShareFields }) {
   const { t } = useTranslation();
   const status = shareStatus(row);
   if (status === 'none') return null;

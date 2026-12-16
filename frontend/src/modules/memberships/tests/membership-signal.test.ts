@@ -21,7 +21,7 @@ const membershipChanged = (requestId: string): StreamSignal => ({
   subjectId: 'membership-1',
   requestId,
 });
-const membershipsMarked = () => queryClient.getQueryState(meKeys.memberships)?.isInvalidated;
+const membershipsInvalidated = () => queryClient.getQueryState(meKeys.memberships)?.isInvalidated;
 
 beforeEach(() => {
   queryClient.setQueryData(meKeys.memberships, { results: [], totalSize: 0 });
@@ -34,18 +34,18 @@ describe('membership.changed', () => {
   it("refetches nothing on the echo of this tab's own write whose answer the cache holds", () => {
     noteAnsweredMembership('membership-1');
     handleStreamSignal(membershipChanged('request-own'));
-    expect(membershipsMarked()).toBe(false);
+    expect(membershipsInvalidated()).toBe(false);
   });
 
-  it("marks the memberships when another request changed the same membership right after this tab's write", () => {
+  it("invalidates the memberships when another request changed the same membership right after this tab's write", () => {
     noteAnsweredMembership('membership-1');
     handleStreamSignal(membershipChanged('request-other'));
-    expect(membershipsMarked()).toBe(true);
+    expect(membershipsInvalidated()).toBe(true);
   });
 
   // A join or a leave stores no answer: its flow, an app's own included, relies on the echo.
-  it("marks the memberships on the echo of this tab's own write that stored no answer", () => {
+  it("invalidates the memberships on the echo of this tab's own write that stored no answer", () => {
     handleStreamSignal(membershipChanged('request-own'));
-    expect(membershipsMarked()).toBe(true);
+    expect(membershipsInvalidated()).toBe(true);
   });
 });

@@ -21,7 +21,7 @@ import { openAttachment } from '~/modules/common/blocknote/helpers/open-attachme
 import { fileKindView } from '~/modules/common/file-placeholder';
 import { Spinner } from '~/modules/common/spinner';
 
-const kindMarkOf = (name: string) => {
+const extensionLabelOf = (name: string) => {
   const { extension } = splitFileName(name);
   return extension.length <= 4 ? extension.toUpperCase() : undefined;
 };
@@ -75,7 +75,7 @@ function FileTile({ block, view, naturalShape = false, resizedWidth, onOpen, pla
   // A lone picture puts its caption below it; the bar shows the caption, or the name while no picture shows.
   const captionBelow = naturalShape && block.type === 'image';
   const label = (!captionBelow && caption) || (block.type === 'image' && shows(view) ? '' : splitFileName(name).base || name);
-  const mark = block.type === 'image' ? undefined : kindMarkOf(name);
+  const extensionLabel = block.type === 'image' ? undefined : extensionLabelOf(name);
   const openOnKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
@@ -110,9 +110,9 @@ function FileTile({ block, view, naturalShape = false, resizedWidth, onOpen, pla
         )}
         {label && (
           <span className="bn-file-tile-label">
-            {mark && (
-              <span className="bn-file-tile-mark" data-kind={kind}>
-                {mark}
+            {extensionLabel && (
+              <span className="bn-file-tile-extension" data-kind={kind}>
+                {extensionLabel}
                 {size > 0 && <span className="bn-file-tile-size"> · {formatBytes(size)}</span>}
               </span>
             )}

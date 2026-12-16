@@ -54,8 +54,8 @@ function dropChannel(organizationId: string, channelId: string): Set<string> {
 }
 
 /**
- * Drops what is cached at and below a deleted channel, then marks the org's lists: they count rows never cached.
- * Missed while away, it names no channel and marks no list while a start-over refetch is due.
+ * Drops what is cached at and below a deleted channel, then invalidates the org's lists: they count rows never cached.
+ * Missed while away, it names no channel and invalidates no list while a start-over refetch is due.
  */
 export function handleChannelDeleted({ organizationId, subjectId }: StreamSignal): void {
   if (!organizationId) return;

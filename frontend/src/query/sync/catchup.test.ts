@@ -46,7 +46,7 @@ vi.mock('~/query/lists/embedding-hosts', async (importOriginal) => {
   };
 });
 
-vi.mock('~/modules/entities/channel-caches', () => ({ markChannelDetailsStale: vi.fn() }));
+vi.mock('~/modules/entities/channel-caches', () => ({ invalidateChannelDetails: vi.fn() }));
 vi.mock('~/modules/me/memberships-cache', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/modules/me/memberships-cache')>()),
   fetchMemberships: vi.fn(),
@@ -231,7 +231,7 @@ describe('catchup processor (view-driven)', () => {
     });
 
     expect(cursorOf({ organizationId: 'org-1', productType: label })).toBe(9);
-    // Nothing fetched the renamed label and no read past the moved cursor names it: its copies are marked here.
+    // Nothing fetched the renamed label and no read past the moved cursor names it: its copies are invalidated here.
     expect(queryClient.getQueryState(attachmentKeys.list.org('org-1'))?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(labelKeys.detail.byId('label-1'))?.isInvalidated).toBe(true);
   });
@@ -488,7 +488,7 @@ describe('catchup processor: a new generation', () => {
     generation,
   });
 
-  it('in a hidden tab marks every synced list and fetches nothing until the tab is shown, and then the viewed organization alone', async () => {
+  it('in a hidden tab invalidates every synced list and fetches nothing until the tab is shown, and then the viewed organization alone', async () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
     registerEntityQueryKeys(
       keys,

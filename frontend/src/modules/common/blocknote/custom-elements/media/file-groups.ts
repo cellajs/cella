@@ -200,8 +200,8 @@ export const createFileGroupFooter = (document: Document, groupId: string) => {
   return footer;
 };
 
-/** Marks the groups in static HTML like the editor's decorations, with an empty footer after each group. */
-export const markFileGroups = (html: string, groups: readonly FileGroup[]): string => {
+/** Gives the groups in static HTML the classes of the editor's decorations, with an empty footer after each group. */
+export const decorateFileGroups = (html: string, groups: readonly FileGroup[]): string => {
   if (groups.length === 0) return html;
   const template = document.createElement('template');
   template.innerHTML = html;

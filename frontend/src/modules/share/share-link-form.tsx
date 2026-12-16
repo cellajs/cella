@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { CopiedIcon } from '~/modules/common/copied-icon';
 import { useCopyToClipboard } from '~/modules/common/use-copy-to-clipboard';
-import { isPassedEndRefusal, type ShareMarkFields, useShareStatus } from '~/modules/share/share-status';
+import { isPassedEndRefusal, type ShareFields, useShareStatus } from '~/modules/share/share-status';
 import { Button } from '~/modules/ui/button';
 import { FieldDescription } from '~/modules/ui/field';
 import { Input } from '~/modules/ui/input';
@@ -15,7 +15,7 @@ import { Label } from '~/modules/ui/label';
 import { dateShort } from '~/utils/format-date';
 
 interface ShareLinkFormProps {
-  row: ShareMarkFields & { id: string; updatedAt: string | null };
+  row: ShareFields & { id: string; updatedAt: string | null };
   /** `~share`; an absent `shareEndsAt` keeps the end of a running share. */
   share: (shareEndsAt?: string | null) => Promise<HeldLink>;
   unshare: () => Promise<unknown>;

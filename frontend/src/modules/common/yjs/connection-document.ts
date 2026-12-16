@@ -99,7 +99,7 @@ function applyStored(conn: YjsConnection, stored: LoadedYDoc) {
   postTabMessage({ type: 'hello', key: yDocKeyString(conn.docRef), generation: record.generation, vector: Y.encodeStateVector(parts.yDoc) });
 }
 
-export function markStored(conn: YjsConnection) {
+export function setStored(conn: YjsConnection) {
   if (conn.stored || stateOf(conn).phase === 'ended') return;
   conn.stored = true;
   startStoring(conn, stateOf(conn).unsaved);

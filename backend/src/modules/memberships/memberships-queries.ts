@@ -127,7 +127,7 @@ export const lockMembershipsOfUsers = async (ctx: DbContext, { userIds, organiza
     .orderBy(membershipsTable.id)
     .for('no key update');
 
-/** Sets the role and clears the brought-along mark, with no organization filter: the caller has read the row. */
+/** Sets the role and clears `broughtAlong`, with no organization filter: the caller has read the row. */
 export const updateMembershipRole = async (ctx: DbContext, { id, role, by }: { id: string; role: EntityRole; by: ActorId }) => {
   await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
@@ -137,7 +137,7 @@ export const updateMembershipRole = async (ctx: DbContext, { id, role, by }: { i
   );
 };
 
-/** Clears the brought-along mark of these users' memberships in the channel; none marked writes nothing. */
+/** Clears `broughtAlong` on these users' memberships in the channel; none brought along writes nothing. */
 export const clearBroughtAlong = async (ctx: DbContext, { userIds, channelId, by }: { userIds: UserId[]; channelId: string; by: ActorId }) => {
   if (!userIds.length) return;
   await writeTransaction(ctx, (txCtx) =>
@@ -279,12 +279,12 @@ export const findHoldersOfUnheldBroughtAlongMemberships = async (
 };
 
 /**
- * Deletes the user's brought-along memberships nothing brings along any more; a last admin's only loses its mark.
- * Locks the user's memberships first, like `insertMemberships`: an insert or a mark cleared since keeps the row.
+ * Deletes the user's brought-along memberships nothing brings along any more; a last admin's becomes direct.
+ * Locks the user's memberships first, like `insertMemberships`: an insert or a `broughtAlong` cleared since keeps the row.
  * @returns The memberships it deleted.
  */
 export const deleteUnheldBroughtAlongMemberships = async (ctx: DbContext, { organizationId, userId }: { organizationId: string; userId: UserId }) => {
-  const marked = and(
+  const broughtAlong = and(
     eq(membershipsTable.organizationId, organizationId),
     eq(membershipsTable.userId, userId),
     eq(membershipsTable.broughtAlong, true),
@@ -293,7 +293,7 @@ export const deleteUnheldBroughtAlongMemberships = async (ctx: DbContext, { orga
 
   return writeTransaction(ctx, async ({ var: { db } }) => {
     await lockMembershipsOfUsers({ var: { db } }, { userIds: [userId], organizationId });
-    const unheldSeat = and(marked, unheldSeatWhere({ var: { db } }));
+    const unheldSeat = and(broughtAlong, unheldSeatWhere({ var: { db } }));
     try {
       // The admin rule checks at the delete, in a savepoint: its refusal rolls back the delete alone.
       return await db.transaction(async (savepoint) => {

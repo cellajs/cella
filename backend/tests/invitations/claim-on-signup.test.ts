@@ -7,7 +7,7 @@ import { baseDb as db } from '#/db/db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { createAccount } from '#/modules/user/operations/create-account';
-import { markEmailProven } from '#/modules/user/operations/email-proof';
+import { recordEmailProof } from '#/modules/user/operations/email-proof';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { createOrganizationAdminUser, createTestOrganization, createTestSession } from '../helpers';
 import { createAppClient } from '../test-client';
@@ -61,7 +61,7 @@ describe('Pending invitations are claimed by an inbox proof', async () => {
     const user = await createAccount({ var: { db } }, { newUser: newcomer, via: 'magic' });
     await createInvitation({ organization, email: invitedEmail, createdBy: user.id, userId: user.id, token: 'invoked' });
 
-    await markEmailProven({ var: { db } }, { userId: user.id, email: invitedEmail, via: 'magic' });
+    await recordEmailProof({ var: { db } }, { userId: user.id, email: invitedEmail, via: 'magic' });
 
     expect(await tokensFor(invitedEmail)).toHaveLength(1);
   });

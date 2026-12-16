@@ -7,7 +7,7 @@ import { invalidateMemberships, refetchMembershipRoles } from '~/modules/me/memb
 import { invalidateMemberQueries, isAnsweredEcho } from '~/modules/memberships/member-refresh';
 import { getRegisteredProductEntityTypes } from '~/query/lists/entity-query-registry';
 import { streamManager } from '~/query/sync/stream-manager';
-import { markView } from '~/query/sync/sync-cursor';
+import { invalidateView } from '~/query/sync/sync-cursor';
 import { syncStore } from '~/query/sync/sync-store';
 
 defineFrontendModule({
@@ -24,7 +24,7 @@ defineFrontendModule({
 
       // A signal without a subject covers the whole organization: its member lists and the counts on its channels.
       invalidateMemberQueries(organizationId);
-      invalidateChannelDetails(organizationId);
+      invalidateChannelDetails(organizationId, 'active');
       if (!subjectId) return;
 
       // With a subject, the membership is the user's own: their channel lists, memberships and permissions refresh.
@@ -34,7 +34,7 @@ defineFrontendModule({
       void refetchMembershipRoles(organizationId).then((organizationIds) => {
         for (const changedOrganizationId of organizationIds) {
           for (const productType of getRegisteredProductEntityTypes()) {
-            markView({ organizationId: changedOrganizationId, productType }, 'active');
+            invalidateView({ organizationId: changedOrganizationId, productType }, 'active');
           }
         }
       });

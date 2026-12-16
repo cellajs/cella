@@ -70,7 +70,7 @@ export async function applyFlushDeltas(plan: FlushDeltaPlan, db: Executor): Prom
     log.trace('Organization sequence stamped', { orgKey: group.orgKey, count, baseSeq: baseSeq + 1, highSeq });
   }
 
-  // Phase 2: one UPSERT of the frontier marks and the remaining counts, then the entity stamps.
+  // Phase 2: one UPSERT of the frontiers and the remaining counts, then the entity stamps.
   for (const [channelKey, deltas] of countDeltasByChannelKey) {
     if (phase1Deltas.has(channelKey)) continue;
     mergeDelta(phase2Deltas, channelKey, deltas);

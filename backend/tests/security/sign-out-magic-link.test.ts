@@ -15,7 +15,7 @@ setTestConfig({ enabledAuthMethods: ['magic', 'passkey'] });
 
 afterEach(async () => await clearSecurityTestData());
 
-/** An unopened magic link for `user`, and the marker cookie of the browser that asked for it. */
+/** An unopened magic link for `user`, and the `magic-requested` cookie of the browser that asked for it. */
 const requestedMagicLink = async (user: { id: string; email: string }) => {
   const { raw, row } = await insertTestToken('magic', user);
   return { raw, row, requestedHere: authCookie('magic-requested', row.id) };

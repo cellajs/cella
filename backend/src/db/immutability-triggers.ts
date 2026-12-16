@@ -176,7 +176,7 @@ export const allAdminOnlyWriteTables: TableImmutabilityConfig[] = [
   'activities',
   'sync_state',
   'sync_incidents',
-  'sync_bulk_markers',
+  'sync_bulk_writes',
 ].map((tableName) => ({ tableName, functionName: 'admin_only_write_row' }));
 
 /** Every trigger function, which the migration emitter creates ahead of the first `CREATE TRIGGER`. */

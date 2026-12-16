@@ -53,7 +53,7 @@ export type ExtensionType = keyof typeof extensionMap;
 export type SecurityRequirement = Record<string, string[]>;
 
 /**
- * A middleware marked by `xMiddleware`, its handler typed on what it `requires`; `P` is what it `provides`.
+ * A middleware made by `xMiddleware`, its handler typed on what it `requires`; `P` is what it `provides`.
  * A list of them holds handlers whose envs differ, which `any` admits.
  */
 // biome-ignore lint/suspicious/noExplicitAny: a Hono `Context` of one env fits no other

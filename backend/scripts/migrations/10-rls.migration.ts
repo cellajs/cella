@@ -76,9 +76,9 @@ export function classifyRlsTables(): {
     system_roles: read,
     sync_state: read,
     sync_incidents: read,
-    // History only CDC writes and no runtime code reads, and the markers only a migration writes.
+    // History only CDC writes and no runtime code reads, and the bulk write rows only a migration writes.
     activities: [],
-    sync_bulk_markers: [],
+    sync_bulk_writes: [],
     ...appRuntimeGrants,
   };
 

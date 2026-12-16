@@ -25,14 +25,14 @@ logins of its own. The database, its data and its logins stay. No `clientCacheVe
 
 ## Run
 
-No script: manual. `pnpm check` rewrites the app's review lines during the upgrade and keeps each review. Convert none
+No script: manual. `pnpm check` rewrites the app's review markers during the upgrade and keeps each review. Convert none
 ahead of it: the merge then conflicts in more files.
 
 ## Manual steps
 
 1. In `cella/infra/description.app.yml`, replace `stores:` and `primary:` with `database:`, move `secretConsumers` and `logins` up one level, and delete a `kind` line. Until then every `pnpm cella infra` action that reads the description refuses with `stores: Unrecognized key`.
 2. In `cella/cella.config.ts`, delete `packageJsonKeys` and `fileLinkMode`.
-3. Where a conflict holds only the review line, keep the app's side: `pnpm check` gives it the new form.
+3. Where a conflict holds only the review marker, keep the app's side: `pnpm check` gives it the new form.
 4. In `cella/infra/.env.<mode>`, delete `SCW_ACCESS_KEY` and `SCW_SECRET_KEY`: the CLI no longer reads them there, and warns.
 5. Delete `rampTo` from the app's own bench phases and bench docs.
 6. Merge the upgrade, then run `pnpm cella infra apply --mode <mode>` from that commit for each environment, before the release PR merges where the environment follows releases. Until then `rotate-secrets` refuses as well.

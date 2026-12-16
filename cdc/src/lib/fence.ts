@@ -52,14 +52,14 @@ export function addCounts(target: CounterDeltas, source: CounterDeltas, sign: 1 
   }
 }
 
-/** Prefix of the logical message a recount writes right after its snapshot: the marker. */
-export const fenceMarkerPrefix = 'sync-fence';
+/** Prefix of the fence message, which a recount writes right after its snapshot; its content is the fence's id. */
+export const fenceMessagePrefix = 'sync-fence';
 
 interface OpenFence {
   mode: 'verify' | 'rebuild';
   snapshot: Snapshot;
   /** Content of the logical message written right after the snapshot. */
-  marker: string;
+  id: string;
   /** Plain counts of the transactions the count already saw, recorded since the snapshot. */
   counted: CounterDeltas;
   /** True once the stream has passed the snapshot; false when the fence ended before that. */
@@ -69,25 +69,25 @@ interface OpenFence {
 
 let current: OpenFence | null = null;
 
-/** Fence around a table count: until its marker arrives, the stream may deliver transactions the count already saw. */
+/** Fence around a table count: until its message arrives, the stream may deliver transactions the count already saw. */
 export const fence = {
   /** Opens a fence at a snapshot; a fence still open settles as not passed. */
-  open(mode: OpenFence['mode'], snapshotText: string, marker: string): void {
+  open(mode: OpenFence['mode'], snapshotText: string, id: string): void {
     current?.settle(false);
     let settle: OpenFence['settle'] = () => {};
     const passed = new Promise<boolean>((resolve) => {
       settle = resolve;
     });
-    current = { mode, snapshot: parseSnapshot(snapshotText), marker, counted: new Map(), passed, settle };
+    current = { mode, snapshot: parseSnapshot(snapshotText), id, counted: new Map(), passed, settle };
   },
 
   get mode(): OpenFence['mode'] | null {
     return current?.mode ?? null;
   },
 
-  /** The open fence's marker, which tells it from a later fence; null when none is open. */
-  get marker(): string | null {
-    return current?.marker ?? null;
+  /** The open fence's id, which tells it from a later fence; null when none is open. */
+  get id(): string | null {
+    return current?.id ?? null;
   },
 
   /** Whether the open fence's count already saw this transaction. */
@@ -100,9 +100,9 @@ export const fence = {
     if (current) addCounts(current.counted, deltas);
   },
 
-  /** Called when a marker message arrives and everything before it is recorded. */
-  markerArrived(marker: string): void {
-    if (current?.marker === marker) current.settle(true);
+  /** Called when a fence message arrives and everything before it is recorded. */
+  messageArrived(id: string): void {
+    if (current?.id === id) current.settle(true);
   },
 
   /** Resolves when the open fence ends: true if the stream passed its snapshot, false if it closed or was replaced. */

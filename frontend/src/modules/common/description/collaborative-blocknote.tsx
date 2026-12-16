@@ -62,7 +62,7 @@ const connectingNoticeMs = 1_000;
 const togglingChecklist = checklistExtension({ toggles: true });
 
 /**
- * A token unanswered this long opens the editor on the offline seed: the API's own mark for a late response.
+ * A token unanswered this long opens the editor on the offline seed: the API's own limit for a late response.
  * A seed built online can belong to another generation than the relay's, which rebuilds the editor once a token lands.
  */
 const tokenLateMs = 3_000;
@@ -219,7 +219,7 @@ function CollaborativeHost({ docRef, description, onCommit, staticView, connecti
         // The refusal's line shows alone: it and the fill status both ask to shorten the description
         fillStatus={!connection.refusal}
         onFocus={() => {
-          connection.markStored();
+          connection.setStored();
           blockNoteProps.onFocus?.();
         }}
         // Nothing typed after the session ended can reach a server; offline edits are kept until a server saves them.

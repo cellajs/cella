@@ -34,7 +34,7 @@ import {
   updateAttachmentMutationFn,
 } from '~/modules/attachment/query-mutations';
 import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
-import { isPassedEndRefusal, shareMarkKeys } from '~/modules/share/share-status';
+import { isPassedEndRefusal, shareFieldKeys } from '~/modules/share/share-status';
 import { useVisitorQueryOptions } from '~/modules/share/visitor-reads';
 import { createProductKeys } from '~/query/lists/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
@@ -126,7 +126,7 @@ export const attachmentQueryOptions = (tenantId: string, organizationId: string,
 
 export const findAttachmentInCache = (matcher: string | ((attachment: Attachment) => boolean)) => findInCache<Attachment>('attachment', matcher);
 
-/** A query that enters, leaves or takes new data; observer, fetch and mark events change no cached row. */
+/** A query that enters, leaves or takes new data; observer, fetch and invalidate events change no cached row. */
 const changesCachedRows = (event: QueryCacheNotifyEvent) =>
   event.type === 'updated' ? event.action.type === 'success' || event.action.type === 'setState' : event.type === 'added' || event.type === 'removed';
 
@@ -229,14 +229,14 @@ export const useAttachmentShareMutation = () =>
   useMutation<ShareData, ApiError, ShareAttachmentVars>({
     ...shareMutationOptions,
     mutationFn: shareAttachmentMutationFn,
-    onSuccess: ({ attachment }) => writeAnsweredRow(attachment, { mutatedKeys: shareMarkKeys }),
+    onSuccess: ({ attachment }) => writeAnsweredRow(attachment, { mutatedKeys: shareFieldKeys }),
   });
 
 export const useAttachmentUnshareMutation = () =>
   useMutation<Attachment, ApiError, ShareAttachmentVars>({
     ...shareMutationOptions,
     mutationFn: unshareAttachmentMutationFn,
-    onSuccess: (attachment) => writeAnsweredRow(attachment, { mutatedKeys: shareMarkKeys }),
+    onSuccess: (attachment) => writeAnsweredRow(attachment, { mutatedKeys: shareFieldKeys }),
   });
 
 export const useSharedAttachment = ({ tenantId, shareCode }: VisitorViewProps) =>

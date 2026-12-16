@@ -3,7 +3,7 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { appConfig, type EntityType, hierarchy } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
-import { cacheUpdate, type ListChanges, writeKeepingMark, writeListChanges } from '~/query/lists/cache-mutations';
+import { cacheUpdate, type ListChanges, writeKeepingInvalidated, writeListChanges } from '~/query/lists/cache-mutations';
 import { isFilterSegment } from '~/query/lists/create-query-keys';
 import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { isListPage, isPagedList, listRows } from '~/query/lists/list-data';
@@ -85,7 +85,7 @@ export function overwriteRows(rows: OrgRow[]): void {
   for (const row of rows) {
     const keys = getEntityQueryKeys(row.entityType);
     cacheUpdate(keys.list.org(row.organizationId), [row]);
-    writeKeepingMark<RowBase>(keys.detail.byId(row.id), (cached) => cached && row);
+    writeKeepingInvalidated<RowBase>(keys.detail.byId(row.id), (cached) => cached && row);
   }
 }
 
@@ -100,12 +100,12 @@ function enterList(listKey: QueryKey, rows: RowBase[]): void {
 
 /**
  * A row any list holds updates in place, and a new row enters its home list and `spanningList`.
- * The row replaces a cached detail whole: a stored row drops the marks of the optimistic one.
+ * The row replaces a cached detail whole: a stored row drops what only the optimistic one carries.
  */
 export function writeRows(rows: OrgRow[], spanningList?: QueryKey): void {
   for (const row of rows) {
     spliceRowsIntoLists(row.entityType, row.organizationId, [row]);
-    writeKeepingMark<RowBase>(getEntityQueryKeys(row.entityType).detail.byId(row.id), (cached) => cached && row);
+    writeKeepingInvalidated<RowBase>(getEntityQueryKeys(row.entityType).detail.byId(row.id), (cached) => cached && row);
   }
   if (spanningList) enterList(spanningList, rows);
 }

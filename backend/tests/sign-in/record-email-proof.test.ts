@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { emailsTable } from '#/modules/user/emails-db';
-import { addProvenEmail, markEmailProven } from '#/modules/user/operations/email-proof';
+import { addProvenEmail, recordEmailProof } from '#/modules/user/operations/email-proof';
 import { createTestUser } from '../helpers';
 import { clearDatabase } from '../test-utils';
 
@@ -15,14 +15,14 @@ const emailRow = async (email: string) => {
   return row;
 };
 
-describe('markEmailProven', () => {
+describe('recordEmailProof', () => {
   it('stamps every proof but keeps the first verification time', async () => {
     const user = await createTestUser('twice@example.com');
-    await markEmailProven({ var: { db } }, { userId: user.id, email: user.email, via: 'magic' });
+    await recordEmailProof({ var: { db } }, { userId: user.id, email: user.email, via: 'magic' });
     const first = await emailRow(user.email);
 
     await new Promise((resolve) => setTimeout(resolve, 5));
-    await markEmailProven({ var: { db } }, { userId: user.id, email: user.email, via: 'surfconext' });
+    await recordEmailProof({ var: { db } }, { userId: user.id, email: user.email, via: 'surfconext' });
     const second = await emailRow(user.email);
 
     expect(second.provenAt).toBe(first.provenAt);
@@ -34,7 +34,7 @@ describe('markEmailProven', () => {
     const user = await createTestUser('verified@example.com');
     const before = await emailRow(user.email);
 
-    expect(await markEmailProven({ var: { db } }, { userId: user.id, email: user.email, via: 'magic' })).toBe(true);
+    expect(await recordEmailProof({ var: { db } }, { userId: user.id, email: user.email, via: 'magic' })).toBe(true);
 
     expect((await emailRow(user.email)).provenAt).toBe(before.provenAt);
   });
@@ -43,9 +43,9 @@ describe('markEmailProven', () => {
     const user = await createTestUser('owner@example.com');
     const other = await createTestUser('other@example.com');
 
-    expect(await markEmailProven({ var: { db } }, { userId: user.id, email: 'nobody@example.com', via: 'magic' })).toBe(false);
+    expect(await recordEmailProof({ var: { db } }, { userId: user.id, email: 'nobody@example.com', via: 'magic' })).toBe(false);
     // Another account's address is never touched.
-    expect(await markEmailProven({ var: { db } }, { userId: user.id, email: other.email, via: 'magic' })).toBe(false);
+    expect(await recordEmailProof({ var: { db } }, { userId: user.id, email: other.email, via: 'magic' })).toBe(false);
     expect((await emailRow(other.email)).lastProvenVia).toBeNull();
   });
 });

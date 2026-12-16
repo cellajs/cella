@@ -27,7 +27,7 @@ In [tools/](./tools/), run with `node`:
 
 | Tool | What it gives | Expect |
 | --- | --- | --- |
-| `state-check.mjs` | Variants and group consumers with no emitter, markers with no consumer, a utility used as a selector. Carries its own positive control | About half of its lines are true |
+| `state-check.mjs` | Variants and group consumers with no emitter, declared groups with no consumer, a utility used as a selector. Carries its own positive control | About half of its lines are true |
 | `canon-check.mjs` | Tailwind's canonicalizer, split into rewrites proven equal and rewrites held for a person | Some safe rewrites are held; a wrong one must never pass |
 | `flip-scan.mjs <origin> [--session <email>] <path> ...` | How many elements each class flip on body or html restyles, with controls | `HIGH` is a lead; a theme or focus view flip may stay high by design |
 | `touch-probe.mjs <origin> [--session <email>] <path> ...` | Controls invisible and tappable at a touch viewport | Few lines, nearly all true |

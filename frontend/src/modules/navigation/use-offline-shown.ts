@@ -3,9 +3,9 @@
 import { onlineManager } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 
-// How long a visible tab must stay offline before the mark shows (ms).
+// How long a visible tab must stay offline before the app shows it (ms).
 const showDelayMs = 2000;
-// How long after the tab becomes visible no mark shows: a phone's radio can take that long to wake (ms).
+// How long after the tab becomes visible the app shows no outage: a phone's radio can take that long to wake (ms).
 const resumeGraceMs = 10_000;
 
 let isShown = false;
@@ -53,5 +53,5 @@ function subscribe(listener: () => void) {
 
 const getIsShown = () => isShown;
 
-/** Whether the offline mark shows; no frame after resume shows an outage met while hidden. */
-export const useOfflineMark = () => useSyncExternalStore(subscribe, getIsShown);
+/** Whether the app shows that it is offline; no frame after resume shows an outage met while hidden. */
+export const useOfflineShown = () => useSyncExternalStore(subscribe, getIsShown);

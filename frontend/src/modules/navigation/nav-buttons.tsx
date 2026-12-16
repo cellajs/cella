@@ -123,7 +123,7 @@ export function SidebarNavItemButton({
       badge={
         <>
           <NavItemBadge navItem={navItem} isActive={isActive} className="top-2 left-8" />
-          {navItem.mark && <navItem.mark className="bottom-2 left-8" />}
+          {navItem.statusBadge && <navItem.statusBadge className="bottom-2 left-8" />}
         </>
       }
     >
@@ -149,7 +149,7 @@ export function BottomBarNavItemButton({ navItem, isActive }: Omit<NavItemButton
       <NavItemIcon navItem={navItem} />
       <span className="sr-only">{t(`c:${navItem.id}`)}</span>
       <NavItemBadge navItem={navItem} isActive={isActive} className="top-1 right-1" />
-      {navItem.mark && <navItem.mark className="right-1 bottom-1" />}
+      {navItem.statusBadge && <navItem.statusBadge className="right-1 bottom-1" />}
     </button>
   );
 }

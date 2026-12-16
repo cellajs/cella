@@ -18,7 +18,7 @@ import {
   updateNotificationPreferences,
 } from 'sdk';
 import type { ApiError } from '~/lib/api';
-import { cancelKeepingMark } from '~/query/lists/cache-mutations';
+import { cancelKeepingInvalidated } from '~/query/lists/cache-mutations';
 import { queryClient } from '~/query/query-client';
 
 export const notificationKeys = { list: ['me', 'notifications'] as const, preferences: ['me', 'notification-preferences'] as const };
@@ -39,7 +39,7 @@ export const useMarkNotificationsReadMutation = () =>
   useMutation({
     mutationFn: (body: MarkNotificationsReadData['body']) => markNotificationsRead({ body }),
     onMutate: async (body) => {
-      await cancelKeepingMark(notificationKeys.list);
+      await cancelKeepingInvalidated(notificationKeys.list);
       const previous = queryClient.getQueryData(notificationsQueryOptions().queryKey);
       if (!previous) return;
 

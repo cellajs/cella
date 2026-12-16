@@ -40,7 +40,7 @@ export function FormItem({ className, name, ...props }: Omit<ComponentProps<'div
   );
 }
 
-export function RequiredMark() {
+export function RequiredAsterisk() {
   return <span className="text-muted-foreground ml-1">*</span>;
 }
 
@@ -60,7 +60,7 @@ export function FormLabel({ className, nativeLabel = true, help, required, child
       {...props}
     >
       {children}
-      {required && <RequiredMark />}
+      {required && <RequiredAsterisk />}
     </Field.Label>
   );
 

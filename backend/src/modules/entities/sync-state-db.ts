@@ -20,7 +20,7 @@ export interface SyncCorrection {
 /** A rebuild the stream has not passed yet; when CDC finds one at its start, it was interrupted and rebuilds again. */
 export interface SyncFence {
   /** Content of the logical message written after the snapshot; when it arrives, the stream has passed the rebuild. */
-  marker: string;
+  id: string;
 }
 
 /**
@@ -40,7 +40,7 @@ export const syncStateTable = snakeCase.table('sync_state', {
 export const syncIncidentsTable = snakeCase.table('sync_incidents', {
   id: uuid().primaryKey().defaultRandom(),
   createdAt: isoTimestamp().notNull().defaultNow(),
-  /** For a `bulk_write`, `error` holds the marker's label, or `oversized:<count>` past the size limit. */
+  /** For a `bulk_write`, `error` holds the label of its `sync_bulk_writes` row, or `oversized:<count>` past the size limit. */
   reason: varchar({ enum: ['requested', 'lost_slot', 'lost_counters', 'wrong_books', 'interrupted', 'bulk_write'] }).notNull(),
   /** For a lost slot: the position CDC read again from, null when the subscription failed, and the error. */
   positionFrom: varchar({ length: maxLength.field }),
@@ -56,10 +56,10 @@ export const syncIncidentsTable = snakeCase.table('sync_incidents', {
 });
 
 /**
- * A bulk transaction's first change: CDC records none of its changes and rebuilds the books at the commit.
+ * A bulk write's first change: CDC records none of its changes and rebuilds the books at the commit.
  * Only the database owner writes it: no other login can hide its writes from the history.
  */
-export const syncBulkMarkersTable = snakeCase.table('sync_bulk_markers', {
+export const syncBulkWritesTable = snakeCase.table('sync_bulk_writes', {
   id: uuid().primaryKey().defaultRandom(),
   /** Names the transaction in its rebuild's incident; `migrate:<name>` for a migration. */
   label: varchar({ length: maxLength.field }).notNull(),

@@ -73,8 +73,8 @@ interface RequestBodyNode {
 
 const fieldOperationBodies = new WeakSet<object>();
 
-/** Marks a product update body (`{ ops, stx }`) as field operations: its route is not documented as a merge patch. */
-export const markFieldOperations = <S extends object>(schema: S): S => {
+/** Registers a product update body (`{ ops, stx }`) as field operations: its route is not documented as a merge patch. */
+export const registerFieldOperations = <S extends object>(schema: S): S => {
   fieldOperationBodies.add(schema);
   return schema;
 };
@@ -88,7 +88,7 @@ export const recordPatchBody = (operationId: string, body: unknown) => {
 
 /**
  * Documents each patch body as a merge patch too (RFC 7396): the JSON validator accepts every `+json` media type.
- * A body of field operations (`markFieldOperations`) is left as it is.
+ * A body of field operations (`registerFieldOperations`) is left as it is.
  */
 const documentMergePatch = (doc: OpenApiDocument) => {
   const paths = (doc.paths ?? {}) as Record<string, { patch?: { operationId?: string; requestBody?: RequestBodyNode } }>;

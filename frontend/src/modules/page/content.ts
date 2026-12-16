@@ -20,7 +20,7 @@ export type DocRenderMode = (typeof docRenderModes)[number];
 const docLayouts = ['default', 'wide'] as const;
 type DocLayout = (typeof docLayouts)[number];
 
-/** Set by the docs build from the review lines of the files that hold a page's body. */
+/** Set by the docs build from the review markers of the files that hold a page's body. */
 const reviewSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('unreviewed') }),
   z.object({ status: z.enum(['partly', 'reviewed']), reviewers: z.array(z.string()).min(1), date: z.string() }),

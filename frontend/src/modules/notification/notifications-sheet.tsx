@@ -69,7 +69,7 @@ export function NotificationsSheet() {
 
 interface NotificationRowProps {
   notification: ListNotificationsResponse['results'][number];
-  /** Marks rows homed in an organization with its avatar; true for a reader in more than one organization. */
+  /** Shows the avatar of an organization on the rows homed in it; true for a reader in more than one organization. */
   showOrganization: boolean;
   onOpen: (body: { ids?: string[] }) => void;
 }
@@ -91,15 +91,15 @@ function NotificationRow({ notification, showOrganization, onOpen }: Notificatio
   const { actor, channel, organization, subjectName } = notification;
   // A subject homed in the organization names no channel
   const hasChannel = notification.channelType !== 'organization';
-  const mark = hasChannel ? channel : showOrganization && organization;
+  const home = hasChannel ? channel : showOrganization && organization;
   const content = (
     <>
       <span className="relative shrink-0 group-data-read/notification:opacity-70">
         <EntityAvatar entity={actor ?? { id: 'unknown', entityType: 'user' }} className="size-8" />
-        {mark && (
+        {home && (
           <EntityAvatar
             aria-hidden={hasChannel}
-            entity={mark}
+            entity={home}
             className="ring-accent group-data-read/notification:ring-card absolute -right-1 -bottom-1 size-4 rounded-sm ring-2"
           />
         )}

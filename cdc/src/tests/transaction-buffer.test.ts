@@ -78,7 +78,7 @@ describe('TransactionBuffer', () => {
     expect(small.isBuffering).toBe(false);
   });
 
-  it('discards a transaction its marker declares bulk, counting what it held and what follows per table', async () => {
+  it('discards a transaction declared a bulk write, counting what it held and what follows per table', async () => {
     buffer.onBegin({ tag: 'begin', xid: 10, commitLsn: '0/90', commitTime: BigInt(0) });
     await buffer.onChange('0/1', mockParseResult({ action: 'create', entityType: 'attachment' }), 0);
     buffer.discard('migrate:20261109_backfill');

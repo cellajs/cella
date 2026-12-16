@@ -80,7 +80,7 @@ const hiddenImageId = (JSON.parse(document) as { props: { url: string } }[])[13]
 const tileAttribute = /^data-(file-group|span-|row-end-|natural-shape)/;
 
 /** Each block's tile attributes by id, and each group's footer: the editor's widget or the static placeholder. */
-const groupMarks = (root: Element) => {
+const groupClasses = (root: Element) => {
   const group = root.querySelector('.bn-editor > .bn-block-group, .bn-static-editor > .bn-block-group');
   return [...(group?.children ?? [])].map((child) =>
     child.hasAttribute('data-file-group-footer')
@@ -107,7 +107,7 @@ describe('file groups', () => {
     for (const container of containers.splice(0)) container.remove();
   });
 
-  it('marks the same blocks in the editor and in the static render', async () => {
+  it('groups the same blocks in the editor and in the static render', async () => {
     const rendered = await mount(<BlockNoteFullHtml id="static" defaultValue={document} files={{ tenantId, organizationId }} />);
     // The resolved pass replaces the first: wait for its signed URLs.
     await vi.waitFor(() => expect(rendered.container.querySelector('img[src^="https://signed.example.test/"]')).not.toBeNull());
@@ -116,10 +116,10 @@ describe('file groups', () => {
     expect(rendered.container.querySelectorAll('[data-file-group-hidden-4] img[src], [data-file-group-hidden-4] video[src]')).toHaveLength(0);
     const editor = await mount(<BlockNote id="editor" defaultValue={document} onCommit={() => {}} files={{ tenantId, organizationId }} />);
 
-    const marks = groupMarks(editor.container);
-    expect(marks).toEqual(groupMarks(rendered.container));
+    const classes = groupClasses(editor.container);
+    expect(classes).toEqual(groupClasses(rendered.container));
     // biome-ignore format: one block a line reads as the document
-    expect(marks).toEqual([
+    expect(classes).toEqual([
       'intro',
       'block-1 data-file-group=block-1 data-span-2=1 data-span-3=1 data-span-4=1',
       'block-2 data-file-group=block-1 data-span-2=1 data-row-end-2= data-span-3=1 data-span-4=1',

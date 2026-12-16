@@ -11,7 +11,7 @@ const flushFrames = () => {
   for (const frame of pending) frame(0);
 };
 
-const isMarked = () => document.body.classList.contains('text-editing');
+const isTextEditing = () => document.body.classList.contains('text-editing');
 
 const start = (coarse: boolean) => {
   vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
@@ -40,31 +40,31 @@ describe('initTextEditingObserver', () => {
     document.body.classList.remove('text-editing');
   });
 
-  it('marks a focused textarea and contenteditable on a touch device', () => {
+  it('sets the class for a focused textarea and contenteditable on a touch device', () => {
     start(true);
     addElement('<textarea></textarea>').focus();
-    expect(isMarked()).toBe(true);
+    expect(isTextEditing()).toBe(true);
 
     addElement('<div contenteditable="true" tabindex="0"></div>').focus();
-    expect(isMarked()).toBe(true);
+    expect(isTextEditing()).toBe(true);
   });
 
-  it('leaves a single-line input and a read-only textarea unmarked', () => {
+  it('sets no class for a single-line input and a read-only textarea', () => {
     start(true);
     addElement('<input type="text" />').focus();
-    expect(isMarked()).toBe(false);
+    expect(isTextEditing()).toBe(false);
 
     addElement('<textarea readonly></textarea>').focus();
-    expect(isMarked()).toBe(false);
+    expect(isTextEditing()).toBe(false);
   });
 
-  it('leaves a fine pointer unmarked', () => {
+  it('sets no class for a fine pointer', () => {
     start(false);
     addElement('<textarea></textarea>').focus();
-    expect(isMarked()).toBe(false);
+    expect(isTextEditing()).toBe(false);
   });
 
-  it('unmarks a frame after focus leaves, and stays marked when focus moves to another editor', () => {
+  it('drops the class a frame after focus leaves, and keeps it when focus moves to another editor', () => {
     start(true);
     const first = addElement('<textarea></textarea>');
     const second = addElement('<textarea></textarea>');
@@ -72,11 +72,11 @@ describe('initTextEditingObserver', () => {
 
     second.focus();
     flushFrames();
-    expect(isMarked()).toBe(true);
+    expect(isTextEditing()).toBe(true);
 
     second.blur();
-    expect(isMarked()).toBe(true);
+    expect(isTextEditing()).toBe(true);
     flushFrames();
-    expect(isMarked()).toBe(false);
+    expect(isTextEditing()).toBe(false);
   });
 });

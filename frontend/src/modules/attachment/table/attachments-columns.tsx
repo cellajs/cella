@@ -17,9 +17,9 @@ import type { TableColumn } from '~/modules/common/data-table/types';
 import { HighlightText, MatchReason } from '~/modules/common/match-highlight/highlight-text';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { useCan } from '~/modules/entities/use-can';
-import { SeenMark } from '~/modules/seen/seen-mark';
-import { ShareMark } from '~/modules/share/share-mark';
+import { SeenObserver } from '~/modules/seen/seen-observer';
 import { publicSharingOn } from '~/modules/share/share-status';
+import { ShareStatusLabel } from '~/modules/share/share-status-label';
 import { ActorCell } from '~/modules/user/actor-cell';
 import { cn } from '~/utils/cn';
 
@@ -69,7 +69,7 @@ export const useColumns = (): TableColumn<Attachment>[] => {
     name: t('c:shared'),
     minBreakpoint: 'md',
     width: 140,
-    renderCell: ({ row }) => <ShareMark row={row} />,
+    renderCell: ({ row }) => <ShareStatusLabel row={row} />,
   };
 
   return [
@@ -89,7 +89,7 @@ export const useColumns = (): TableColumn<Attachment>[] => {
       minWidth: 180,
       renderCell: ({ row }) => (
         <>
-          {viewsTracked && <SeenMark row={row} />}
+          {viewsTracked && <SeenObserver row={row} />}
           <span className="min-w-0">
             <span className="block truncate font-medium">
               <HighlightText text={row.name || '-'} />

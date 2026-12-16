@@ -5,7 +5,7 @@ import type { ProductEntityType } from 'shared';
 import { applyArrayDelta, isArrayDelta } from 'shared/sync/array-delta';
 import { asRecord } from 'shared/utils/as-record';
 import type { ApiError } from '~/lib/api';
-import { cancelKeepingMark } from '~/query/lists/cache-mutations';
+import { cancelKeepingInvalidated } from '~/query/lists/cache-mutations';
 import type { EntityKeys } from '~/query/lists/create-query-keys';
 import { invalidateEmbeddingHosts, patchEmbeddingHostsOf } from '~/query/lists/embedding-hosts';
 import { findInCache } from '~/query/lists/find-in-list-cache';
@@ -95,7 +95,7 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
     meta: { suppressGlobalErrorToast: true },
     onMutate: async ({ id, ops }) => {
       // A list read under way keeps the rows of pending mutations as cached; a detail read would replace the edit.
-      await cancelKeepingMark(keys.detail.byId(id));
+      await cancelKeepingInvalidated(keys.detail.byId(id));
       return { previous: patchRow(entityType, id, ops) };
     },
     onError: (error, _variables, context) => {

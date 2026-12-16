@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { type PageHeaderContent, PageTitle, useTitleInTabRow } from '~/modules/common/page/header';
-import { ActiveTabMarker, type TabIndicator, TabIndicatorBar } from '~/modules/common/page/tab-indicator';
+import { ActiveTabAnchor, type TabIndicator, TabIndicatorBar } from '~/modules/common/page/tab-indicator';
 import { StickyBox } from '~/modules/common/sticky-box';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
@@ -57,7 +57,7 @@ export function TabNavItem({ render, isActive, indicator, ...caption }: TabNavIt
       children: (
         <>
           <TabNavLabel {...caption} />
-          {isActive && <ActiveTabMarker indicator={indicator} />}
+          {isActive && <ActiveTabAnchor indicator={indicator} />}
         </>
       ),
     },

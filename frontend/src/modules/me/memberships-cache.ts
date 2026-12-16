@@ -15,7 +15,7 @@ export function invalidateMemberships(): void {
 }
 
 /**
- * Refetches the user's memberships where shown, else marks them.
+ * Refetches the user's memberships where shown, else only invalidates them.
  * @returns The organizations with a gained, lost or changed role; only `organizationId` without a fresh read.
  */
 export async function refetchMembershipRoles(organizationId: string): Promise<Set<string>> {

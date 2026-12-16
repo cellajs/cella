@@ -2,7 +2,7 @@
 
 import { getTableName, sql } from 'drizzle-orm';
 import { publicationRowFilter } from '#/db/utils/publication-filter';
-import { syncBulkMarkersTable } from '#/modules/entities/sync-state-db';
+import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
 import { cdcPublicationName } from '../constants';
 import { tableRegistry } from '../table-registry';
 import { cdcDb, type Executor } from './db';
@@ -51,7 +51,7 @@ export async function checkReplicationSetup(db: Executor = cdcDb): Promise<strin
     ).rows.map((row) => [row.tablename, row.rowfilter]),
   );
   const published = [...publishedFilters.keys()];
-  const expected = [...captured, getTableName(syncBulkMarkersTable)];
+  const expected = [...captured, getTableName(syncBulkWritesTable)];
   const missing = expected.filter((table) => !publishedFilters.has(table));
   const extra = published.filter((table) => !expected.includes(table));
   const misfiltered = captured.filter((table) => publishedFilters.has(table) && publishedFilters.get(table) !== expectedRowFilter(table));

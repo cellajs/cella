@@ -16,7 +16,7 @@ import { log } from './pino';
 
 /** What the COMMIT of a discarded transaction reports. */
 export interface DiscardedTransaction {
-  /** The marker row's label, or `oversized` for a transaction past the limit. */
+  /** The bulk write row's label, or `oversized` for a transaction past the limit. */
   label: string;
   xid: number;
   /** Its captured changes per table, those before the discard included. */
@@ -123,7 +123,7 @@ export class TransactionBuffer {
   /** Drops what the open transaction held; every change until its COMMIT is only counted. */
   discard(label: string): void {
     const { transaction } = this;
-    if (!transaction) throw new Error(`A ${label} marker arrived outside a transaction`);
+    if (!transaction) throw new Error(`The bulk write ${label} was declared outside a transaction`);
     if (this.discarded) return;
     this.discarded = { label, xid: transaction.xid, changes: Object.fromEntries(this.tableCounts), committedAt: transaction.commitTime };
     this.keptChanges = [];

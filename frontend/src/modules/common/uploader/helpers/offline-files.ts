@@ -15,17 +15,17 @@ const attachmentIdOf = (upload: { user_meta?: Record<string, unknown> }): string
   return typeof id === 'string' && id.length > 0 ? id : undefined;
 };
 
-export const markUploadsStored = async (assembly: AssemblyResponse) => {
+export const recordUploadsStored = async (assembly: AssemblyResponse) => {
   for (const upload of assembly.uploads || []) {
     const attachmentId = attachmentIdOf(upload);
-    if (attachmentId) await attachmentStorage.markUploaded(makeBlobKey(attachmentId, 'raw'));
+    if (attachmentId) await attachmentStorage.recordUploaded(makeBlobKey(attachmentId, 'raw'));
   }
 };
 
-export const markUploadsFailed = async (assembly: AssemblyResponse, errorMessage: string) => {
+export const recordUploadsFailed = async (assembly: AssemblyResponse, errorMessage: string) => {
   for (const upload of assembly.uploads || []) {
     const attachmentId = attachmentIdOf(upload);
-    if (attachmentId) await attachmentStorage.markFailed(makeBlobKey(attachmentId, 'raw'), errorMessage);
+    if (attachmentId) await attachmentStorage.recordUploadFailure(makeBlobKey(attachmentId, 'raw'), errorMessage);
   }
 };
 

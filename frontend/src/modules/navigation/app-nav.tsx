@@ -108,8 +108,8 @@ export function AppNav() {
       for (const id of floatingIds[direction]) {
         const navItem: NavItem | undefined = navItems.find((item) => item.id === id);
         if (!navItem) continue;
-        const mark = navItem.mark && <navItem.mark className="right-0 bottom-0" />;
-        floatingItems.push({ id, icon: navItem.icon, ariaLabel: t(`c:${id}`), onClick: () => triggerNavItem(id), direction, mark });
+        const statusBadge = navItem.statusBadge && <navItem.statusBadge className="right-0 bottom-0" />;
+        floatingItems.push({ id, icon: navItem.icon, ariaLabel: t(`c:${id}`), onClick: () => triggerNavItem(id), direction, statusBadge });
       }
     }
   }
