@@ -98,7 +98,8 @@ How much proof an action asks depends on what it does:
 | Action | Holds a passkey or TOTP | No factor, recent sign-in | No factor, older sign-in |
 | --- | --- | --- | --- |
 | Mint an API key, create or re-enable a service account, consent to an OAuth client, any write on a system route | factor | set up a factor | set up a factor |
-| Set up a passkey or authenticator app, connect an institution account, end another session, delete the account | factor | passes | emailed code |
+| Connect an institution account, invite or promote someone to a role that administers | factor | emailed code | emailed code |
+| Set up a passkey or authenticator app, end another session, delete the account | factor | passes | emailed code |
 | Delete a passkey or the authenticator app, turn MFA on or off | factor | | |
 
 - **Factor**: a passkey or TOTP proven on this session within the window.

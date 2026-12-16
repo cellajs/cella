@@ -51,7 +51,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
   const createDraftOrgWorld = async () => {
     const organization = await createTestOrganization({ publishedAt: null });
     const admin = await createOrganizationAdminUser('admin@example.com', organization.id, adminRole, organization.tenantId);
-    const sessionCookie = await createTestSession(admin);
+    const sessionCookie = await createTestSession(admin, { steppedUpVia: 'email' });
     return { organization, admin, sessionCookie };
   };
 

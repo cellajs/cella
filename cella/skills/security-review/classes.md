@@ -57,10 +57,10 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Advisories:** 1 (simplewebauthn attestation chain).
 - **Files:**
   - `backend/src/modules/auth/{passkeys,totps,mfa,step-up}/`. `auth/mfa` has no routes file: `mfa-queries.ts`, `operations/{factor-rules,mfa-challenge}.ts`; the toggle route is in `me-routes.ts` with `modules/me/operations/toggle-mfa.ts`.
-  - `backend/src/middlewares/guard/step-up-guard.ts`: three guards, `stepUpGuard` (account), `stepUpFactorGuard` (factor), `stepUpEnrollGuard` (enroll).
+  - `backend/src/middlewares/guard/step-up-guard.ts`: four guards, `stepUpGuard` (account), `stepUpCodeGuard` (code), `stepUpFactorGuard` (factor), `stepUpEnrollGuard` (enroll).
   - `verifyRegistrationResponse` and `verifyAuthenticationResponse` are called only in `auth/passkeys/`; `verifyPasskeyAssertion` callers: `passkeys-handlers.ts`, `mfa-challenge.ts`, `step-up-handlers.ts`.
   - `verifyTotp` callers: `mfa-challenge.ts`, `step-up-handlers.ts`; `confirmTotpSetup` caller: `totps-handlers.ts` (setup).
-  - `requireStepUp` outside the guards: `modules/oauth-server/interactions.ts` (consent), `modules/service-accounts/operations/update-service-account.ts` (re-enable); `readStepUp` in `toggle-mfa.ts`, `send-step-up-code.ts`, `step-up-handlers.ts`.
+  - `requireStepUp` outside the guards: `modules/oauth-server/interactions.ts` (consent), `modules/service-accounts/operations/update-service-account.ts` (re-enable), `modules/memberships/operations/require-role-step-up.ts` (invite and role change); `readStepUp` in `toggle-mfa.ts`, `send-step-up-code.ts`, `step-up-handlers.ts`.
   - Stamp writers: `updateSessionSteppedUp` in `auth/sessions/sessions-queries.ts` (called from `passkeys-handlers.ts`, `totps-handlers.ts`, `step-up-handlers.ts`); `setUserSession(... steppedUpVia)` in `mfa-challenge.ts` and `toggle-mfa.ts`.
   - Sign-in without an MFA challenge: `finish-sign-in.ts` runs `startMfaChallenge` for magic and institutional sign-in; a passkey sign-in sets the session at once (documented in `AUTHENTICATION.md`).
 - **Holds:**

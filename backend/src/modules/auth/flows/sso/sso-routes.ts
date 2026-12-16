@@ -2,7 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { createXRoutes, errors, json, xRoute } from '#/core/x-routes';
-import { publicGuard, stepUpGuard, userGuard } from '#/middlewares/guard';
+import { publicGuard, stepUpCodeGuard, userGuard } from '#/middlewares/guard';
 import { singlePointsLimiter, spamLimiter, tokenLimiter } from '#/middlewares/rate-limiter/limiters';
 import { requireNoBot } from '#/middlewares/require-no-bot';
 import {
@@ -30,7 +30,7 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
     method: 'post',
     path: '/sso/connect',
     xEnabledBy: { authMethod: 'sso' },
-    xGuard: [userGuard, stepUpGuard],
+    xGuard: [userGuard, stepUpCodeGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Start connecting an institution account',
     description:

@@ -12,12 +12,20 @@ const stepUpTierGuard = (tier: StepUpTier, functionName: string, name: string, d
     await next();
   });
 
-/** For changing or ending the account: factor deletes, MFA, institution connect and account deletion. */
+/** For changing or ending the account: factor deletes, MFA and account deletion. */
 export const stepUpGuard = stepUpTierGuard(
   'account',
   'stepUpGuard',
   'Step-up',
   `The user confirms it's them on this session in the last ${stepUpMinutes} minutes: with a passkey or TOTP code if they have one, otherwise a fresh sign-in or an emailed code.`,
+);
+
+/** For connecting an institution account, a new way to sign in. */
+export const stepUpCodeGuard = stepUpTierGuard(
+  'code',
+  'stepUpCodeGuard',
+  'Step-up: factor or code',
+  `The user confirms it's them on this session in the last ${stepUpMinutes} minutes: with a passkey or TOTP code if they have one, otherwise an emailed code. Without a second factor, a fresh sign-in is not enough.`,
 );
 
 /** For actions that hand out lasting access: minting an API key, creating or re-enabling a service account. */

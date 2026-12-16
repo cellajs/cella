@@ -56,9 +56,10 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
         provenAt: steppedUp ? row.steppedUpAt : null,
       };
     }
-    const emailOnly = row.hasSystemRole && tier === 'enroll';
+    const emailOnly = row.hasSystemRole && tier !== 'account';
     const stamped = emailOnly ? row.stampedVia === 'email' : !!row.stampedVia;
-    const provenAt = stamped ? row.steppedUpAt : signedInRecently && !emailOnly ? row.createdAt : null;
+    const signInCounts = signedInRecently && !emailOnly && tier !== 'code';
+    const provenAt = stamped ? row.steppedUpAt : signInCounts ? row.createdAt : null;
     const proof = stamped ? row.stampedVia : null;
     return { steppedUp: provenAt !== null, methods: row.hasProvenEmail ? ['email'] : [], factor: null, proof, provenAt };
   }

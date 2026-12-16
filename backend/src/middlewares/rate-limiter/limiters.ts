@@ -46,14 +46,14 @@ export const shareLinkLimiter = rateLimiter('fail', 'shareLink', ['ip'], {
   description: 'Share links that name nothing, for each IP address.',
 });
 
-/** Failed proofs per IP, one series per kind of proof (`tokenType`: a link type, `sso`, `passkey`). */
+/** Failed proofs per IP, one series per kind of proof (`tokenType`: a link type, `sso`, `passkey`, `step-up`). */
 export const tokenLimiter = (tokenType: string, { signsIn = true } = {}) =>
   rateLimiter('failseries', `token_${tokenType}`, ['ip'], {
     limits: { successStatusCodes: proofSuccessStatusCodes },
     failureEvent: signsIn ? 'auth.sign_in' : undefined,
     functionName: 'tokenLimiter',
-    name: 'Failed sign-ins',
-    description: 'Failed attempts for each IP address and kind of sign-in. A success resets the count.',
+    name: 'Failed proofs',
+    description: 'Failed attempts for each IP address and kind of proof, such as a link or a passkey. A success resets the count.',
   });
 
 /**

@@ -11,10 +11,11 @@ export type StepUpMethod = (typeof stepUpMethods)[number];
 /**
  * How much an action asks of the session:
  * - `factor`, to hand out lasting access: a held second factor, or an SSO sign-in whose institution asserted MFA.
+ * - `code`, to let someone in for longer than the session lives: a held factor, else an emailed code.
  * - `account`, to change or end the account: a held factor, else a sign-in within the window or an emailed code.
  * - `enroll`, to set up a factor: like `account`, plus an emailed code for a lost factor while MFA is off.
  */
-export const stepUpTiers = ['factor', 'account', 'enroll'] as const;
+export const stepUpTiers = ['factor', 'code', 'account', 'enroll'] as const;
 export type StepUpTier = (typeof stepUpTiers)[number];
 
 /** How long a sign-in or a step-up counts as a fresh proof of presence. */

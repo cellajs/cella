@@ -26,7 +26,7 @@ import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hiera
 import { createInvitation } from '../invitations/helpers';
 import { createAppClient, dataOf, type TestResult } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, createOrgUser } from './helpers';
+import { clearSecurityTestData, createFactorOrgUser, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
@@ -80,7 +80,7 @@ describe('Member escalation over HTTP', async () => {
   /** An organization with an admin, a member, the admin's attachment and a pending invitation. */
   const fixture = async (label: string): Promise<Fixture> => {
     const org = await createTestOrganization();
-    const admin = await createOrgUser(call, org.tenantId, org.id, `${label}-admin`, adminRole);
+    const admin = await createFactorOrgUser(call, org.tenantId, org.id, `${label}-admin`, adminRole);
     const member = await createOrgUser(call, org.tenantId, org.id, `${label}-member`, memberRole);
     const plan = await seedAttachmentHome(org, admin.id);
     await joinAttachmentHome(org, plan, member.id);

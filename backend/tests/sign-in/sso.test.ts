@@ -26,6 +26,7 @@ import {
   createTestOrganization,
   createTestUser,
   emailedLink,
+  emailsTo,
   enableMFAForUser,
   expectRefusal,
   getUserByEmail,
@@ -33,6 +34,7 @@ import {
   insertTestSession,
   insertTestToken,
   linkIdentity,
+  waitForEmail,
 } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
 import { createAppClient } from '../test-client';
@@ -529,6 +531,7 @@ describe('SSO sign-in through an institution', async () => {
       ]);
       expect(await membershipsOf(user.id)).toMatchObject([{ channelId: organization.id, role: memberRole }]);
       expect(lastSessionCall()).toEqual(['surfconext', 'regular', { connectionId: connection.id }]);
+      await waitForEmail(() => expect(emailsTo(user.email).map(({ statics }) => statics.details)).toContainEqual({ provider: connection.name }));
     });
 
     it('must not provision a membership through connect when the connection does not provision just in time', async () => {

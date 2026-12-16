@@ -11,6 +11,7 @@ import { withActorRef } from '#/modules/actors/actor-refs';
 import { membershipShownTo } from '#/modules/memberships/helpers/select';
 import { findMembershipByIdInOrg, updateMembership } from '#/modules/memberships/memberships-queries';
 import { type membershipUpdateBodySchema, personalViewKeys } from '#/modules/memberships/memberships-schema';
+import { requireRoleStepUp } from '#/modules/memberships/operations/require-role-step-up';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { countedRole, requireMemberManagement } from '#/permissions/role-assignment';
 import { log } from '#/utils/logger';
@@ -33,6 +34,7 @@ export async function updateMembershipOp(ctx: UserContext & OrgContext, membersh
 
   const updatedType = membershipToUpdate.channelType;
   const channel = { channelId: membershipToUpdate.channelId, channelType: updatedType };
+  if (role !== undefined) await requireRoleStepUp(ctx, updatedType, role);
 
   const orderToUpdate =
     displayOrder === undefined && hidden !== undefined && hidden !== membershipToUpdate.hidden

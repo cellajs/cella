@@ -1620,7 +1620,7 @@ export const zRedeemLtiHandoffResponse = z.object({
 });
 
 export const zGetStepUpQuery = z.object({
-  tier: z.enum(['factor', 'account', 'enroll']).optional().default('account'),
+  tier: z.enum(['factor', 'code', 'account', 'enroll']).optional().default('account'),
 });
 
 /**

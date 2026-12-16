@@ -43,6 +43,10 @@
             "name": "Public",
             "description": "No sign-in required."
           },
+          "stepUpCodeGuard": {
+            "name": "Step-up: factor or code",
+            "description": "The user confirms it's them on this session in the last 10 minutes: with a passkey or TOTP code if they have one, otherwise an emailed code. Without a second factor, a fresh sign-in is not enough."
+          },
           "stepUpEnrollGuard": {
             "name": "Step-up: new factor",
             "description": "The user confirms it's them on this session in the last 10 minutes: with a passkey or TOTP code if they have one, otherwise a fresh sign-in or an emailed code. Someone who lost their factor can also use an emailed code while MFA is off. A system administrator proves a factor they hold, and sets up their first with an emailed code."
@@ -337,8 +341,8 @@
             }
           },
           "tokenLimiter": {
-            "name": "Failed sign-ins",
-            "description": "Failed attempts for each IP address and kind of sign-in. A success resets the count.",
+            "name": "Failed proofs",
+            "description": "Failed attempts for each IP address and kind of proof, such as a link or a passkey. A success resets the count.",
             "policy": {
               "mode": "failseries",
               "points": 10,
@@ -9102,7 +9106,7 @@
         "x-enabled-by": {
           "authMethod": "sso"
         },
-        "x-guard": ["userGuard", "stepUpGuard"],
+        "x-guard": ["userGuard", "stepUpCodeGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "responses": {
           "204": {
@@ -10020,12 +10024,12 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["factor", "account", "enroll"],
+              "enum": ["factor", "code", "account", "enroll"],
               "default": "account",
-              "description": "The kind of action asked about: `factor` hands out lasting access, `account` changes or ends the account, `enroll` sets up a second factor."
+              "description": "The kind of action asked about: `factor` hands out lasting access, `code` connects an institution account or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor."
             },
             "required": false,
-            "description": "The kind of action asked about: `factor` hands out lasting access, `account` changes or ends the account, `enroll` sets up a second factor.",
+            "description": "The kind of action asked about: `factor` hands out lasting access, `code` connects an institution account or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor.",
             "name": "tier",
             "in": "query"
           }
@@ -10078,7 +10082,7 @@
         "summary": "Step up",
         "description": "Proves the user is present on this session with a passkey assertion (to a step-up passkey challenge), a TOTP code of a factor they hold, or the code a step-up email carried. The proof counts for ten minutes.",
         "x-guard": ["userGuard"],
-        "x-rate-limiter": ["stepUpLimiter"],
+        "x-rate-limiter": ["stepUpLimiter", "tokenLimiter"],
         "requestBody": {
           "required": true,
           "content": {
@@ -15935,7 +15939,7 @@
         "operationId": "inviteMembers",
         "tags": ["memberships", "cella"],
         "summary": "Invite members",
-        "description": "Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `refusedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant emails an address at most once a day: an address it emailed within the day gets no email and no new link, and the link it holds keeps working. Past the tenant's daily invitation emails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own.",
+        "description": "Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `refusedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant emails an address at most once a day: an address it emailed within the day gets no email and no new link, and the link it holds keeps working. Past the tenant's daily invitation emails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own. A role that administers asks for a step-up.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "parameters": [
@@ -16418,7 +16422,7 @@
         "operationId": "updateMembership",
         "tags": ["memberships", "cella"],
         "summary": "Update membership",
-        "description": "Updates a membership: its role, or the muted, hidden or display order status. Send at least one field. Muted, hidden and display order are set by the member only, and the response carries them only on the caller's own membership. A hide that sends no display order moves the row to the top of the hidden rows, a show to the bottom of the active ones. A role change, and any change to another member's membership, requires update permission on the channel.",
+        "description": "Updates a membership: its role, or the muted, hidden or display order status. Send at least one field. Muted, hidden and display order are set by the member only, and the response carries them only on the caller's own membership. A hide that sends no display order moves the row to the top of the hidden rows, a show to the bottom of the active ones. A role change, and any change to another member's membership, requires update permission on the channel. A role that administers asks for a step-up.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [

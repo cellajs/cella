@@ -72,7 +72,7 @@ describe('starting an institution connect', async () => {
 
   it('pins a connect to the signed-in account, in a Lax cookie (positive control)', async () => {
     const user = await createTestUser('connecting@security-test.com');
-    const session = await insertTestSession(user);
+    const session = await insertTestSession(user, { steppedUpVia: 'email' });
 
     const { response } = await call(startSsoConnect, { headers: { ...defaultHeaders, Cookie: session.cookie } });
 

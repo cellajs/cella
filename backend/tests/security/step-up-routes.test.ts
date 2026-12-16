@@ -14,8 +14,10 @@ import {
   startSsoConnect,
   stepUp,
   toggleMfa,
+  updateMembership,
   updateServiceAccount,
 } from 'sdk';
+import type { OrganizationRole } from 'shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import type { AuthMethod } from '#/modules/auth/core/auth-methods';
@@ -39,10 +41,11 @@ import {
   sessionRow,
   totpCode,
 } from '../helpers';
+import { inviteToOrganization } from '../invitations/helpers';
 import { softwarePasskey } from '../software-passkey';
 import { createAppClient, dataOf, type TestResult } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, createOrgUser, passkeyChallenge, passkeysOf } from './helpers';
+import { clearSecurityTestData, createOrgUser, orgMembershipOf, passkeyChallenge, passkeysOf } from './helpers';
 import {
   asSession,
   insertSession,
@@ -184,9 +187,9 @@ describe('account-security routes need a step-up', async () => {
     expect(await mfaOf()).toBe(true);
   });
 
-  it('must not connect an institution account via a stale session', async () => {
+  it('must not connect an institution account via a session stolen right after its sign-in', async () => {
     const user = await createTestUser('connect@security-test.com');
-    const session = await insertStaleSession(user);
+    const session = await insertSession(user);
     const pins = () => db.select().from(tokensTable).where(eq(tokensTable.kind, 'sso-connect'));
 
     await expectStepUpRequired(await call(startSsoConnect, { headers: session.headers }));
@@ -195,6 +198,32 @@ describe('account-security routes need a step-up', async () => {
     await stepUpByEmail(session);
     expect((await call(startSsoConnect, { headers: session.headers })).response.status).toBe(204);
     expect(await pins()).toHaveLength(1);
+  });
+
+  it('must not hand out a role that administers via a stolen session, neither by an invite nor by raising a member', async () => {
+    const org = await createTestOrganization();
+    const admin = await createOrgUser(call, org.tenantId, org.id, 'stolen-admin', adminRole);
+    const member = await createOrgUser(call, org.tenantId, org.id, 'accomplice', memberRole);
+    const session = await insertSession(admin);
+    const membershipId = (await orgMembershipOf(member.id, org.id)).id;
+
+    const invite = (role: OrganizationRole) => inviteToOrganization(org, [`thief-${role}@security-test.com`], role, session.cookie);
+    const raise = () =>
+      call(updateMembership, {
+        path: { tenantId: org.tenantId, organizationId: org.id, membershipId },
+        body: { role: adminRole },
+        headers: session.headers,
+      });
+
+    await expectStepUpRequired(await invite(adminRole));
+    await expectStepUpRequired(await raise());
+    expect((await orgMembershipOf(member.id, org.id)).role).toBe(memberRole);
+
+    // Positive controls: a role that administers nothing asks for no step-up, and the emailed code opens both acts.
+    expect((await invite(memberRole)).response.status).toBe(200);
+    await stepUpByEmail(session);
+    expect((await invite(adminRole)).response.status).toBe(200);
+    expect((await raise()).response.status).toBe(200);
   });
 
   it('must not delete the account via a stale session', async () => {

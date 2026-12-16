@@ -13,7 +13,7 @@ import { usersTable } from '#/modules/user/user-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { createTestOrganization, expectRefusal } from '../helpers';
 import { createAppClient } from '../test-client';
-import { clearSecurityTestData, createOrgUser, orgMembershipOf } from './helpers';
+import { clearSecurityTestData, createFactorOrgUser, createOrgUser, orgMembershipOf } from './helpers';
 
 /** Until an organization is deleted, every way of losing its last admin fails with 409 `last_admin`. */
 describe('last organization admin', async () => {
@@ -23,7 +23,7 @@ describe('last organization admin', async () => {
 
   async function orgWithOneAdmin() {
     const org = await createTestOrganization();
-    const admin = await createOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
+    const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
     const member = await createOrgUser(call, org.tenantId, org.id, `member-${nanoid(8)}`, memberRole);
     const headers = (user: { sessionCookie: string }) => ({ ...defaultHeaders, Cookie: user.sessionCookie });
     const membershipOf = (userId: string) => orgMembershipOf(userId, org.id);
