@@ -1,7 +1,15 @@
 // review:unreviewed
 
 import '~/query/tests/query-client-env';
-import { InfiniteQueryObserver, infiniteQueryOptions, QueryClient, type QueryKey, QueryObserver, queryOptions } from '@tanstack/react-query';
+import {
+  InfiniteQueryObserver,
+  infiniteQueryOptions,
+  onlineManager,
+  QueryClient,
+  type QueryKey,
+  QueryObserver,
+  queryOptions,
+} from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cacheCreate, cacheRemove, cacheUpdate } from '~/query/lists/cache-mutations';
 import { createEntityKeys } from '~/query/lists/create-query-keys';
@@ -9,7 +17,6 @@ import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { tokenPaging } from '~/query/lists/infinite-query-options';
 import { syncedListOptions } from '~/query/lists/synced-list-options';
 import { queryClient } from '~/query/query-client';
-import { syncStore } from '~/query/sync/sync-store';
 import type { ListPage } from '~/query/types';
 
 vi.mock('~/query/query-client', () => ({ queryClient: new QueryClient() }));
@@ -36,8 +43,7 @@ const row = (id: string, name: string, seq = 1, deletedAt: string | null = null)
 const list = (...results: Row[]): ListPage<Row> => ({ results, totalSize: results.length });
 const names = (data: unknown) => (data as { results: Row[] } | undefined)?.results.map(({ id, name }) => `${id}:${name}`).sort();
 
-let rangeRows: Row[] = [];
-registerEntityQueryKeys(keys, async () => list(...rangeRows));
+registerEntityQueryKeys(keys);
 
 /** A read that answers when the test calls `answer`; `started` resolves once the query called it. */
 function heldRead() {
@@ -67,41 +73,6 @@ function pendingMutation(operation: string, variables: object) {
 
 afterEach(() => {
   queryClient.clear();
-  syncStore.getState().reset();
-  rangeRows = [];
-});
-
-// A full read overwrote the changes it overlapped: a rename showed the old name and a deleted row came back.
-describe('a canonical list read that changes overlapped', () => {
-  /** Reads the home list while a rename, a delete and a create move the cursor past `startCursor`. */
-  async function readOverlapping(startCursor: number, cached = list(row('a', 'old'), row('b', 'b'))) {
-    queryClient.setQueryData(homeKey, cached);
-    syncStore.getState().moveCursor(home.organizationId, 'attachment', startCursor);
-    const { read, started, answer } = heldRead();
-    const result = queryClient.query({ ...syncedListOptions(queryOptions({ queryKey: homeKey, queryFn: read }), home), staleTime: 0 });
-    await started;
-
-    rangeRows = [row('a', 'renamed', 2), row('b', 'b', 3, '2026-11-02T00:00:00.000Z'), row('c', 'created', 4)];
-    syncStore.getState().moveCursor(home.organizationId, 'attachment', 4);
-    answer(list(row('a', 'old'), row('b', 'b')));
-    return result;
-  }
-
-  it('merges the range announced while it ran', async () => {
-    expect(names(await readOverlapping(1))).toEqual(['a:renamed', 'c:created']);
-  });
-
-  it('keeps a read that started before the first cursor as read, marked for a refetch', async () => {
-    expect(names(await readOverlapping(0))).toEqual(['a:old', 'b:b']);
-    expect(queryClient.getQueryState(homeKey)?.isInvalidated).toBe(true);
-  });
-
-  // The catchup's baseline reads no range: the mark alone brings back what changed before it.
-  it('marks that read when the list holds a row with a pending edit', async () => {
-    pendingMutation('update', { id: 'a', ops: { name: 'mine' } });
-    expect(names(await readOverlapping(0, list(row('a', 'mine'), row('b', 'b'))))).toEqual(['a:mine', 'b:b']);
-    expect(queryClient.getQueryState(homeKey)?.isInvalidated).toBe(true);
-  });
 });
 
 // A refetch replaced optimistic rows until their mutations settled: queued edits, uploads and deletes were undone.
@@ -265,8 +236,8 @@ describe('a paged list whose last observer leaves while it reads', () => {
   });
 });
 
-describe('a marked list under an app whose global refetchOnMount is false', () => {
-  it('refetches when a reader mounts', async () => {
+describe('a marked list', () => {
+  it('refetches when a reader mounts, under an app whose global refetchOnMount is false', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { refetchOnMount: false, staleTime: Number.POSITIVE_INFINITY } } });
     let reads = 0;
     const options = syncedListOptions(
@@ -286,5 +257,24 @@ describe('a marked list under an app whose global refetchOnMount is false', () =
     await vi.waitFor(() => expect(reads).toBe(1));
     await vi.waitFor(() => expect(names(client.getQueryData(homeKey))).toEqual(['a:fresh']));
     unsubscribe();
+  });
+
+  it('shows offline without a read, and refetches on reconnect', async () => {
+    const client = new QueryClient();
+    client.mount();
+    onlineManager.setOnline(false);
+    const read = vi.fn(async () => list(row('a', 'fresh')));
+    client.setQueryData(homeKey, list(row('a', 'stale')));
+    client.getQueryCache().find({ queryKey: homeKey, exact: true })?.invalidate();
+
+    const observer = new QueryObserver(client, syncedListOptions(queryOptions({ queryKey: homeKey, queryFn: read }), home));
+    const unsubscribe = observer.subscribe(() => {});
+    expect(observer.getCurrentResult()).toMatchObject({ fetchStatus: 'idle', error: null });
+    expect(read).not.toHaveBeenCalled();
+
+    onlineManager.setOnline(true);
+    await vi.waitFor(() => expect(names(client.getQueryData(homeKey))).toEqual(['a:fresh']));
+    unsubscribe();
+    client.unmount();
   });
 });

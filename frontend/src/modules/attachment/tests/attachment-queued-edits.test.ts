@@ -28,7 +28,7 @@ vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { info: vi.fn(), e
 
 const { attachmentQueryKeys, attachmentsCanonicalOptions, useAttachmentCreateMutation, useAttachmentDeleteMutation, useAttachmentUpdateMutation } =
   await import('~/modules/attachment/query');
-const { fetchRangeAndPatch } = await import('~/query/sync/cache-ops');
+const { fetchRange, writeServerRows } = await import('~/query/sync/cache-ops');
 const { handleStreamChange } = await import('~/query/sync/stream-changes');
 const { sourceId } = await import('~/query/writes/stx');
 const { userStore } = await import('~/modules/user/user-store');
@@ -37,6 +37,12 @@ const { registerDescriptionColumns } = await import('~/modules/common/descriptio
 const ctx = { tenantId: 'ten-1', organizationId: 'org-1' };
 const home = requiredAttachmentHome(ctx.organizationId);
 const homeKey = attachmentQueryKeys.list.home(ctx.organizationId, home.homeChannelId);
+
+/** Reads the range after 0 and writes its rows, as a flush does. */
+async function readRange() {
+  const { rows } = await fetchRange({ organizationId: ctx.organizationId, productType: 'attachment', afterSeq: 0, untilSeq: 2 }, ctx.tenantId);
+  writeServerRows('attachment', rows, ctx.organizationId);
+}
 
 /** The fields the mutation callbacks read, plus those a parsed create body requires. */
 const attachment = (id: string, overrides: Partial<Attachment> = {}) =>
@@ -161,7 +167,7 @@ describe('a remote change of a row with a pending mutation', () => {
 
     // Catchup after a reconnect reads the row: the server still holds it, since the queued delete has not been sent.
     listAttachments.mockResolvedValue({ results: [attachment(att1, { name: 'Renamed elsewhere' })], totalSize: 1 });
-    await fetchRangeAndPatch('attachment', ctx.organizationId, ctx.tenantId, { afterSeq: 0, untilSeq: 2 });
+    await readRange();
     expect(homeList().map(({ id }) => id)).toEqual([att2]);
 
     batchDeleteAttachments.mockImplementation(async () => ({ results: [], refusedIds: [] }));
@@ -185,7 +191,7 @@ describe('a remote change of a row with a pending mutation', () => {
     // A rename from elsewhere arrives while the delete waits, and is kept from the cache.
     const renamed = attachment(att1, { name: 'Renamed elsewhere', deletedAt: null });
     listAttachments.mockResolvedValue({ results: [renamed], totalSize: 1 });
-    await fetchRangeAndPatch('attachment', ctx.organizationId, ctx.tenantId, { afterSeq: 0, untilSeq: 2 });
+    await readRange();
 
     batchDeleteAttachments.mockImplementation(async () => ({ results: [], refusedIds: [att1] }));
     // The list read answers the stored rows, live ones only (`liveRows`).
@@ -206,7 +212,7 @@ describe('a remote change of a row with a pending mutation', () => {
     await vi.waitFor(() => expect(queued('update')).toHaveLength(1));
 
     listAttachments.mockResolvedValue({ results: [attachment(att1, { contentType: 'application/pdf' })], totalSize: 1 });
-    await fetchRangeAndPatch('attachment', ctx.organizationId, ctx.tenantId, { afterSeq: 0, untilSeq: 2 });
+    await readRange();
     expect(homeList()).toMatchObject([{ name: 'Renamed offline', contentType: 'image/png' }]);
 
     // The server stores the edit over the remote edit and answers the stored row.
@@ -226,7 +232,7 @@ describe('a remote change of a row with a pending mutation', () => {
     await vi.waitFor(() => expect(queued('create')).toHaveLength(1));
 
     listAttachments.mockResolvedValue({ results: [attachment(att1, { name: 'From the server' })], totalSize: 1 });
-    await fetchRangeAndPatch('attachment', ctx.organizationId, ctx.tenantId, { afterSeq: 0, untilSeq: 2 });
+    await readRange();
 
     expect(homeList()).toMatchObject([{ id: att1, name: 'Typed offline' }]);
   });

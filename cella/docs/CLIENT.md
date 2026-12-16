@@ -95,6 +95,8 @@ The persister lets every user work offline. It snapshots the query cache into th
 
 A refetch that gets no response or a server error keeps the last data on disk, and the restore marks it for a refetch.
 
+The sync cursors are stored with the queries they speak for. When two tabs hold different rows of one product query, the disk has one tab's rows and the cursors may be the other's. The restore then puts a [refetch mark](./SYNC_ENGINE.md#freshness) on that query: it shows at once and is read again.
+
 One version stamp guards every restore, `appConfig.clientCacheVersion`. A PR that changes the shape of a cached answer raises it by one, and the breaking-change gate in CI fails a breaking OpenAPI diff without a higher number.
 
 A client with an older cache drops its queries and keeps its queued mutations. A tab that finds a newer cache at boot leaves it alone. A tab that learns of a newer cache while it runs stops writing queries and keeps saving its own queue. Both look for their update.
@@ -109,8 +111,8 @@ One Dexie database per signed-in user, `${appConfig.slug}:${userId}`, holds ever
 
 | Table | Contents |
 | --- | --- |
-| `kv` | Per-user Zustand stores: seen state, sync cursors, navigation, drafts, and stores an app adds |
-| `queries` and `meta` | Persisted query records, paused mutations, version stamps |
+| `kv` | Per-user Zustand stores: seen state, navigation, drafts, and stores an app adds |
+| `queries` and `meta` | Persisted query records, sync cursors, paused mutations, version stamps |
 | `blobs` | Attachment bytes: uploads pending sync and cached downloads |
 | `downloadQueue` | Background download work |
 | `yDocs`, `yDocStates`, `yDocUpdates` | Collaborative documents the user opened for editing, which stay editable offline. Eviction never drops one with unsaved edits |

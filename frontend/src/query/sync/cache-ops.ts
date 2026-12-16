@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import type { Query, QueryKey } from '@tanstack/react-query';
 import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { guardYjsOwnedFields } from '~/modules/common/description/description-columns';
@@ -16,10 +17,11 @@ import {
   seqOf,
 } from '~/query/lists/entity-query-registry';
 import { findInCache } from '~/query/lists/find-in-list-cache';
-import { isRow } from '~/query/lists/list-data';
+import { isRow, listRows } from '~/query/lists/list-data';
 import type { RowBase } from '~/query/lists/types';
 import { isTombstone, spliceRowsIntoLists } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
+import type { View } from '~/query/sync/sync-store';
 import { hasMutationOfRow } from '~/query/writes/mutation-queue';
 
 /** While true, a remote write skips the row: optimistic state survives until the mutation's answer replaces it. */
@@ -49,10 +51,6 @@ export function removeEntityDetailsBelow(entityType: ProductEntityType, channelI
   removeDetailQueriesOnceUnobserved(keys.detail.base, below);
 }
 
-export function invalidateEntityListForOrg(keys: EntityKeys, organizationId: string, refetchType: 'active' | 'none' | 'all'): void {
-  void queryClient.invalidateQueries({ queryKey: keys.list.org(organizationId), refetchType });
-}
-
 const isScalar = (value: unknown): value is string | number | boolean =>
   typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
 
@@ -67,25 +65,29 @@ const filtersExcludeRow = (filters: object[], row: Record<string, unknown>, equa
       return isScalar(rowValue) && String(rowValue) !== String(value);
     });
 
-/** Skips home lists, which are patched directly, and lists whose filters exclude every new row. */
-function invalidateFilteredLists(entityType: ProductEntityType, organizationId: string, newRows: RowBase[]): void {
+/** Whether a filtered list's server filters may take one of `newRows`; a home list is patched directly. */
+function mayTake(entityType: ProductEntityType, queryKey: QueryKey, newRows: RowBase[]): boolean {
+  const filters = queryKey.slice(2).filter(isFilterSegment);
+  if (!filters.length || !newRows.length) return false;
   const equalityKeys = getEqualityFilterKeys(entityType);
-  void queryClient.invalidateQueries({
-    queryKey: getEntityQueryKeys(entityType).list.org(organizationId),
-    predicate: (query) => {
-      const filters = query.queryKey.slice(2).filter(isFilterSegment);
-      if (!filters.length) return false;
-      if (!equalityKeys || !newRows.length) return true;
-      return !newRows.every((row) => filtersExcludeRow(filters, asRecord(row), equalityKeys));
-    },
-  });
+  return !equalityKeys || !newRows.every((row) => filtersExcludeRow(filters, asRecord(row), equalityKeys));
+}
+
+/** Whether a filtered list lacks one of `rows` that it may take. */
+function lacksWrittenRow({ queryKey, state }: Query, entityType: ProductEntityType, rows: RowBase[]): boolean {
+  const held = new Set(listRows<RowBase>(state.data).map(({ id }) => id));
+  return mayTake(
+    entityType,
+    queryKey,
+    rows.filter((row) => !isTombstone(row) && !held.has(row.id)),
+  );
 }
 
 /**
+ * Writes rows as the server answered them into every cached query of the organization that holds or takes them.
  * A detail and a row new to a list guard their Yjs-owned fields against the cached copy read before any write.
- * @returns The rows every list lacked, for the caller to invalidate filtered lists once.
  */
-function applyServerRows(entityType: ProductEntityType, rows: RowBase[], organizationId: string): RowBase[] {
+export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], organizationId: string): void {
   const keys = getEntityQueryKeys(entityType);
   const tombstones = rows.filter(isTombstone);
   const live = rows.filter((row) => {
@@ -118,59 +120,60 @@ function applyServerRows(entityType: ProductEntityType, rows: RowBase[], organiz
     }
   }
 
-  return live.filter((row) => !seen.has(row.id));
+  // Filtered lists filter on the server: a row one lacks may have come to match it, which its next read tells.
+  for (const query of queryClient.getQueryCache().findAll({ queryKey: keys.list.org(organizationId) })) {
+    if (query.state.data !== undefined && lacksWrittenRow(query, entityType, live)) query.invalidate();
+  }
+  // A new row is worth a read now: one invalidation per write lets the active lists refetch and place it.
+  const newRows = live.filter((row) => !seen.has(row.id));
+  if (!newRows.length) return;
+  void queryClient.invalidateQueries({
+    queryKey: keys.list.org(organizationId),
+    predicate: ({ queryKey }) => mayTake(entityType, queryKey, newRows),
+  });
 }
 
-/** The caller marks the lists of a range that came back short or not `ok`; only `error` may retry. */
-interface RangeFetchResult {
+/** The caller marks the view of a range that came back short or not `ok`; only `error` may retry. */
+interface RangeAnswer {
   status: 'ok' | 'overflow' | 'unsupported' | 'error';
-  items: RowBase[];
-  /** Highest seq actually returned; 0 when empty. */
-  reachedSeq: number;
+  rows: RowBase[];
+  /** Whether the answer reaches the range's end. */
+  complete: boolean;
 }
 
-const failedRange = (status: Exclude<RangeFetchResult['status'], 'ok'>): RangeFetchResult => ({ status, items: [], reachedSeq: 0 });
+const failedRange = (status: Exclude<RangeAnswer['status'], 'ok'>): RangeAnswer => ({ status, rows: [], complete: false });
 
-export async function fetchRangeAndPatch(
-  entityType: ProductEntityType,
-  organizationId: string,
+/** Reads the rows of one range; it writes nothing. */
+export async function fetchRange(
+  { organizationId, productType, afterSeq, untilSeq }: View & SeqRange,
   tenantId: string | null,
-  range: SeqRange,
-): Promise<RangeFetchResult> {
-  if (!tenantId) {
-    console.debug(`[CacheOps] No tenantId for ${entityType} range fetch, falling back to invalidation`);
+): Promise<RangeAnswer> {
+  const label = `${productType} after ${afterSeq} until ${untilSeq}`;
+  const rangeFetch = getEntityRangeFetch(productType);
+  if (!tenantId || !rangeFetch) {
+    console.debug(`[CacheOps] No ${tenantId ? 'range fetch' : 'tenantId'} for ${label}, falling back to invalidation`);
     return failedRange('unsupported');
   }
 
-  const rangeFetch = getEntityRangeFetch(entityType);
-  if (!rangeFetch) return failedRange('unsupported');
-
-  const { afterSeq, untilSeq } = range;
-  const label = `${entityType} after ${afterSeq} until ${untilSeq}`;
+  const range = { afterSeq, untilSeq };
   try {
-    const { results: items } = await rangeFetch({ organizationId, tenantId, query: { ...range, maxPageSize: rangeChunkSize } });
+    const { results: rows } = await rangeFetch({ organizationId, tenantId, query: { ...range, maxPageSize: rangeChunkSize } });
 
     // A stream flush fetches no backlog past one chunk: the caller marks the range's lists.
-    if (items.length >= rangeChunkSize) {
+    if (rows.length >= rangeChunkSize) {
       console.debug(`[CacheOps] Range fetch: ${label} overflows one chunk → invalidation`);
       return failedRange('overflow');
     }
 
-    // Patching a page that ignored the range would move the cursor past deletions this client never received.
-    const outside = rowOutsideRange(items, range);
+    // Writing a page that ignored the range would move the cursor past deletions this client never received.
+    const outside = rowOutsideRange(rows, range);
     if (outside) {
       console.warn(`[CacheOps] Range fetch: ${label} returned seq ${seqOf(outside)} → invalidation`);
       return failedRange('unsupported');
     }
 
-    const newRows = applyServerRows(entityType, items, organizationId);
-
-    // Filtered lists filter on the server: one invalidation per flush lets the active lists refetch and place new rows.
-    if (newRows.length) invalidateFilteredLists(entityType, organizationId, newRows);
-
-    if (items.length > 0) console.debug(`[CacheOps] Range fetch: ${label} patched ${items.length} entities`);
-    const reachedSeq = items.reduce((max, item) => Math.max(max, seqOf(item) ?? 0), 0);
-    return { status: 'ok', items, reachedSeq };
+    if (rows.length > 0) console.debug(`[CacheOps] Range fetch: ${label} answered ${rows.length} entities`);
+    return { status: 'ok', rows, complete: rows.some((row) => (seqOf(row) ?? 0) >= untilSeq) };
   } catch (error) {
     console.warn(`[CacheOps] Range fetch failed for ${label}, falling back to invalidation`, error);
     return failedRange('error');

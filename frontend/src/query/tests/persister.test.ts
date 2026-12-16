@@ -28,7 +28,7 @@ const { authHealthQueryOptions, heldMagicLinkQueryOptions, redeemedLinkQueryOpti
 const { yjsTokenQueryOptions } = await import('~/modules/common/yjs/query');
 const { totpKeyQueryOptions } = await import('~/modules/auth/account/query');
 const { organizationsListQueryOptions } = await import('~/modules/organization/query');
-const { syncStore } = await import('~/query/sync/sync-store');
+const { cursorOf, setCursor } = await import('~/query/sync/sync-store');
 
 /** Collected at load: the harness clears a mock's calls before each test. */
 const pageHideListeners: (() => void)[] = addWindowListener.mock.calls.filter(([type]) => type === 'pagehide').map(([, listener]) => listener);
@@ -37,6 +37,7 @@ const [productType] = appConfig.productEntityTypes;
 const productKey = (organizationId: string) => [productType, 'list', organizationId];
 const thisTabId = () => sessionStorageMap.get(`${appConfig.slug}-tab-session-id`);
 const tabRecords = async () => getLocalUserDb()!.meta.where('key').startsWith('rq:mut:').toArray();
+const storedSync = async () => (await getLocalUserDb()!.meta.get('rq'))?.sync;
 const storedQuery = async (queryKey: unknown[]) => getLocalUserDb()!.queries.get(`rq:${JSON.stringify(queryKey)}`);
 
 const storedWrite = (mutationKey: unknown[], variables: unknown): DehydratedMutation => ({
@@ -342,59 +343,83 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     await vi.waitFor(async () => expect(await storedVariables()).toEqual([{ id: 'p1', ops: { name: 'folded edit' } }]), { timeout: 500 });
   });
 
-  // The cursor reached disk before its rows: a tab killed between skipped that range at its next catchup.
-  it('stores a sync cursor only after the cache write that holds its rows', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const client = await reload();
-    client.setQueryData(productKey('org-1'), [{ id: 'p1', name: 'from the stream' }]);
-    syncStore.getState().moveCursor('org-1', productType, 7);
-    await vi.advanceTimersByTimeAsync(999);
-    expect(await getLocalUserDb()!.kv.get('sync')).toBeUndefined();
-
-    await vi.advanceTimersByTimeAsync(1);
-    vi.useRealTimers();
-    await vi.waitFor(async () => expect(await getLocalUserDb()!.kv.get('sync')).toBeDefined());
-    expect(await getLocalUserDb()!.queries.count()).toBe(1);
-  });
-
-  // A failed write still settled the wait: the cursor reached disk without its rows, and no catchup fetched them.
-  it('keeps a sync cursor off disk while the cache write that holds its rows fails', async () => {
+  // A cursor reached disk before its rows: a tab killed between skipped that range at its next catchup.
+  it('keeps the sync record off disk while the write that holds its rows fails', async () => {
     const db = getLocalUserDb()!;
     const client = await reload();
     client.setQueryData(productKey('org-1'), [{ id: 'p1', name: 'from the stream' }]);
     const failOnce = vi.spyOn(db.queries, 'bulkPut').mockRejectedValueOnce(new Error('QuotaExceededError'));
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    syncStore.getState().moveCursor('org-1', productType, 8);
+    setCursor({ organizationId: 'org-1', productType }, 8);
     await save();
-    expect(await db.kv.get('sync')).toBeUndefined();
+    expect(await storedSync()).toBeUndefined();
 
     await save();
-    await vi.waitFor(async () => expect(await db.kv.get('sync')).toBeDefined());
+    expect((await storedSync())?.orgs['org-1'].cursors).toEqual({ [productType]: 8 });
     expect(await db.queries.count()).toBe(1);
     failOnce.mockRestore();
     logged.mockRestore();
   });
 
-  it('stores a sync cursor with the snapshot taken beside it, never with an older one', async () => {
-    syncStore.getState().reset();
+  it('stores the sync record with the snapshot taken beside it, never with an older one', async () => {
     const db = getLocalUserDb()!;
     const client = await reload();
     client.setQueryData(productKey('org-1'), [{ id: 'p1' }]);
-    syncStore.getState().moveCursor('org-1', productType, 1);
+    setCursor({ organizationId: 'org-1', productType }, 1);
     const writing = save();
     // The next range's rows and cursor arrive while that write runs.
     client.setQueryData(productKey('org-2'), [{ id: 'p2' }]);
-    syncStore.getState().moveCursor('org-2', productType, 2);
+    setCursor({ organizationId: 'org-2', productType }, 2);
     await writing;
 
-    const stored = async () => {
-      const { orgs } = (JSON.parse((await db.kv.get('sync'))!.value) as { state: { orgs: Record<string, unknown> } }).state;
-      return { rows: await db.queries.count(), orgs: Object.keys(orgs) };
-    };
+    const stored = async () => ({ rows: await db.queries.count(), orgs: Object.keys((await storedSync())?.orgs ?? {}) });
     expect(await stored()).toEqual({ rows: 1, orgs: ['org-1'] });
     await save();
     expect(await stored()).toEqual({ rows: 2, orgs: ['org-1', 'org-2'] });
+  });
+
+  // A catchup that ran first took the restored lists as absent and moved past changes they lack.
+  it('marks every restored query when a catchup gave the page a record before the restore ended', async () => {
+    const client = await reload();
+    client.setQueryData(productKey('org-1'), [{ id: 'p1' }]);
+    setCursor({ organizationId: 'org-1', productType }, 7);
+    await save();
+
+    resetPersister();
+    const next = new QueryClient();
+    const restoring = restorePersistedCache(next);
+    setCursor({ organizationId: 'org-1', productType }, 500);
+    await restoring;
+
+    expect(next.getQueryState(productKey('org-1'))?.isInvalidated).toBe(true);
+    expect(cursorOf({ organizationId: 'org-1', productType })).toBe(500);
+  });
+
+  // The list of a closed tab was shown as complete to the cursor of a tab that never held it.
+  it('trusts a product query another tab stored only where the tab of the stored record held the same rows unmarked', async () => {
+    const [same, other, marked, member] = [productKey('org-1'), productKey('org-2'), productKey('org-3'), ['member', 'list']];
+    const client = await reload();
+    for (const queryKey of [same, other, marked, member]) client.setQueryData(queryKey, [{ id: 'r1', name: 'old', seq: 1 }], { updatedAt: 1000 });
+    await client.invalidateQueries({ queryKey: marked, refetchType: 'none' });
+    setCursor({ organizationId: 'org-1', productType }, 500);
+    await save();
+    const db = getLocalUserDb()!;
+    const record = await db.meta.get('rq');
+    if (!record) throw new Error('not stored');
+
+    // The other tab stores its copies, then this tab its record again. A tab's own edit keeps the `seq` from before it.
+    for (const queryKey of [same, marked]) client.setQueryData(queryKey, [{ id: 'r1', name: 'old', seq: 2 }], { updatedAt: 2000 });
+    for (const queryKey of [other, member]) client.setQueryData(queryKey, [{ id: 'r1', name: 'new', seq: 2 }], { updatedAt: 2000 });
+    await save();
+    await db.meta.put(record);
+
+    const next = await reload();
+    expect(next.getQueryState(same)?.isInvalidated).toBe(false);
+    expect(next.getQueryState(other)?.isInvalidated).toBe(true);
+    expect(next.getQueryState(marked)?.isInvalidated).toBe(true);
+    // No cursor speaks for a query of no product: marked, it would fail a read when it opens offline.
+    expect(next.getQueryState(member)?.isInvalidated).toBe(false);
   });
 });
 

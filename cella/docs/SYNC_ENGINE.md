@@ -17,7 +17,7 @@ Only `product` rows sync. A `channel` is a containers for products, the synced c
 | **Summary** | Counts and timestamps per channel. One read answers for a channel and everything below it. The organization's row also holds the frontiers. |
 | **Frontier** | Newest sequence value of a product type in an organization. It only moves forward. |
 | **Books** | The sequences, counts and frontiers CDC keeps. A rebuild recounts them from the tables. |
-| **Cursor** | Newest sequence value the client has fetched, per product type and organization |
+| **Cursor** | Sequence value up to which the client's copy is complete, per product type and organization |
 | **View** | An organization and a product type a client tracks. Catchup authorizes and answers per view. |
 | **Range fetch** | Ordinary list request for the rows stamped between `afterSeq` and `untilSeq`, deleted rows included |
 | **Tombstone** | Soft-deleted row as a range fetch returns it for the deleted-items period: its id, position and place, never its content. Absent clients learn the deletion from it |
@@ -137,7 +137,7 @@ Catchup fetches what the cached lists missed. It runs on every connection before
 - an `ok` view's frontier
 - each organization's signal versions
 
-A view behind its frontier hands the gap to the fetch prioritizer. A view without a cursor takes the frontier as its baseline and refetches what it has cached there. The views of a newly joined organization have none.
+A view behind its frontier hands the gap to the fetch prioritizer. A view without a cursor or a cached list takes the frontier as its cursor and puts a [refetch mark](#freshness) on what it has cached. The views of a newly joined organization have no cursor.
 
 ### SSE wire
 
@@ -156,9 +156,15 @@ One range fetch per product type and organization runs at a time. Changes announ
 
 ### Freshness
 
-Synced product queries never go stale on their own while the stream is healthy. A failed stream or a stopped CDC lets them go stale with time until the stream delivers again ([REST fallback](#rest-fallback)).
+**A cached product query holds every change up to its view's cursor, or it carries a refetch mark.** The cursor moves in the step that patches the queries or marks them, and the persister stores both together.
 
-A list the sync engine cannot patch whole, such as an overflowed or a filtered list, carries a **refetch mark**. It refetches when it is opened or when the [background fill](./CLIENT.md#cold-start-to-live) reads it. Only that refetch clears the mark.
+A marked query refetches when it is opened, and a marked list also when the [background fill](./CLIENT.md#cold-start-to-live) reads it. Only that refetch clears the mark. Offline, a marked list shows as it is and refetches on reconnect. Sync marks:
+
+- a list it cannot patch whole, such as a filtered one
+- every query of a view when a range came back short or too long
+- every synced query after a [rebuild of the books](#what-happens-when)
+
+Synced product queries never go stale on their own while the stream is healthy. A failed stream or a stopped CDC lets them go stale with time until the stream delivers again ([REST fallback](#rest-fallback)).
 
 ### Unseen tracking
 

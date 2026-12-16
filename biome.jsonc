@@ -239,6 +239,36 @@
       }
     },
     {
+      // One file moves a sync cursor, with the rows it covers. Repeats the options above, which an override replaces whole.
+      "includes": ["frontend/src/query/**", "!frontend/src/query/sync/sync-cursor.ts", "!**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@hookform/resolvers/zod": "Resolve a form with `formResolver` from `~/utils/form-resolver`, which leaves a cleared optional field unset.",
+                  "~/query/sync/sync-store": {
+                    "importNames": ["setCursor"],
+                    "message": "A cursor moves in the step that writes its rows or marks their queries: call applyRange or markView from ~/query/sync/sync-cursor."
+                  }
+                },
+                "patterns": [
+                  {
+                    "group": ["lucide-react"],
+                    "importNamePattern": "([A-Za-z0-9]+Icon|LucideProps|LucideProvider)",
+                    "invertImportNamePattern": true,
+                    "message": "Use the *Icon-suffixed lucide name (BellIcon, not Bell). Size icons with size-* classes, never the `size` prop: the global svg.lucide rule overrides its px attributes."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       // A module's query files read lists and writes; the sync engine calls the modules. Repeats the options above, which
       // an override replaces whole.
       "includes": ["frontend/src/modules/**/query.ts", "frontend/src/modules/**/query-*.ts", "!**/*.test.ts"],

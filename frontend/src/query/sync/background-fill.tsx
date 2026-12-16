@@ -15,9 +15,8 @@ import type { UserMenuItem } from '~/modules/navigation/types';
 import { productTypeOf } from '~/query/lists/create-query-keys';
 import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
 import { queryClient } from '~/query/query-client';
-import { isOpaqueView } from '~/query/sync/catchup';
 import { streamManager } from '~/query/sync/stream-manager';
-import { syncStore } from '~/query/sync/sync-store';
+import { isOpaqueView, msUntilRefetch } from '~/query/sync/sync-cursor';
 import { whenVisible } from '~/utils/waits';
 
 /** Options of a standard or an infinite query. */
@@ -42,8 +41,7 @@ const isInfiniteCall = (options: SyncInfiniteCall | SyncSingleCall): options is 
 /** Seeds offline caches once the stream is live, the current organization first. */
 async function runBackgroundFill(signal: AbortSignal): Promise<void> {
   // The fill waits a second for the page's own requests, and after a start over for this client's refetch slot.
-  const { refetchDueAt } = syncStore.getState();
-  await sleep(Math.max(1000, (refetchDueAt ?? 0) - Date.now()));
+  await sleep(Math.max(1000, msUntilRefetch()));
   await whenVisible();
   if (signal.aborted) return;
 
@@ -109,7 +107,7 @@ async function fillMenuItem(item: UserMenuItem): Promise<void> {
   await Promise.allSettled(
     queries.map(async (source) => {
       const productType = productTypeOf(source.queryKey);
-      const ownFreshness = productType && !isOpaqueView(organizationId, productType);
+      const ownFreshness = productType && !isOpaqueView({ organizationId, productType });
       const options: SyncInfiniteCall | SyncSingleCall = ownFreshness ? source : { ...source, staleTime: 'static' };
       return isInfiniteCall(options) ? await queryClient.infiniteQuery(options) : await queryClient.query(options);
     }),
