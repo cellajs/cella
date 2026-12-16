@@ -10,11 +10,11 @@ import { DrawerLead, DrawerRowGroup } from '~/modules/ui/drawer';
 import { DropdownMenuGroup, DropdownMenuLabel } from '~/modules/ui/dropdown-menu';
 
 interface PopConfirmProps {
-  children: ReactNode;
   title: ReactNode;
+  children: ReactNode;
 }
 
-export function PopConfirm({ children, title }: PopConfirmProps) {
+export function PopConfirm({ title, children }: PopConfirmProps) {
   const surface = useOverlayClose()?.surface;
 
   if (surface === 'menu') {
@@ -55,6 +55,6 @@ export function DeleteQuestion({ resource, name }: DeleteQuestionProps) {
 }
 
 /** Turns the open menu into a confirmation, whose Cancel steps back to the menu. */
-export function openPopConfirm(title: ReactNode, children: ReactNode) {
-  dropdowner.getState().push(<PopConfirm title={title}>{children}</PopConfirm>);
+export function openPopConfirm({ title, content }: { title: ReactNode; content: ReactNode }) {
+  dropdowner.getState().push(<PopConfirm title={title}>{content}</PopConfirm>);
 }

@@ -2,7 +2,6 @@
 
 import { MicIcon, SquareIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { toaster } from '~/modules/common/toaster/toaster';
 import type { CustomUppy } from '~/modules/common/uploader/types';
 import { BackButton } from '~/modules/common/uploader/upload-sources';
 import { useAudioRecorder } from '~/modules/common/uploader/use-audio-recorder';
@@ -14,9 +13,7 @@ const formatDuration = (seconds: number) => `${Math.floor(seconds / 60)}:${Strin
 /** Records audio from the microphone; the upload panel leaves this view once the recording is in. */
 export function AudioPanel({ uppy, onBack }: { uppy: CustomUppy; onBack: () => void }) {
   const { t } = useTranslation();
-  const { isRecording, seconds, recording, start, stop, discard } = useAudioRecorder();
-
-  const record = () => start().catch(() => toaster.error(t('c:microphone_denied.text')));
+  const { status, recording, seconds, start, stop, discard } = useAudioRecorder();
 
   // `addFiles` reports a refused file through Uppy's info messages, where `addFile` would throw
   const addRecording = (blob: Blob) => {
@@ -28,32 +25,36 @@ export function AudioPanel({ uppy, onBack }: { uppy: CustomUppy; onBack: () => v
     <div className="grid gap-4">
       <BackButton onBack={onBack} />
       <div className="bg-muted flex aspect-video flex-col items-center justify-center gap-3 rounded-md p-6">
-        {recording ? (
-          <audio controls src={recording.url} className="w-full max-w-sm" />
-        ) : (
+        {status === 'captured' && <audio controls src={recording.url} className="w-full max-w-sm" />}
+        {status === 'error' && (
+          <p role="alert" className="text-muted-foreground text-center text-sm">
+            {t('c:microphone_denied.text')}
+          </p>
+        )}
+        {status !== 'captured' && status !== 'error' && (
           <>
-            <MicIcon className={cn('size-10', isRecording ? 'text-destructive' : 'text-muted-foreground')} />
+            <MicIcon className={cn('size-10', status === 'recording' ? 'text-destructive' : 'text-muted-foreground')} />
             <p className="text-foreground text-2xl tabular-nums">{formatDuration(seconds)}</p>
           </>
         )}
       </div>
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        {recording && (
+        {status === 'captured' && (
           <>
             <Button variant="ghost" onClick={discard}>
-              {t('c:discard')}
+              {t('c:retake')}
             </Button>
             <Button onClick={() => addRecording(recording.blob)}>{t('c:use_recording')}</Button>
           </>
         )}
-        {!recording && isRecording && (
+        {status === 'recording' && (
           <Button variant="destructive" onClick={stop}>
-            <SquareIcon className="size-4" />
+            <SquareIcon />
             {t('c:stop_recording')}
           </Button>
         )}
-        {!recording && !isRecording && (
-          <Button onClick={record}>
+        {status !== 'captured' && status !== 'recording' && (
+          <Button onClick={start}>
             <span className="bg-destructive size-2.5 rounded-full" />
             {t('c:start_recording')}
           </Button>

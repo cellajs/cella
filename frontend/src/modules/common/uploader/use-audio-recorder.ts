@@ -5,19 +5,26 @@ import { useEffect, useRef, useState } from 'react';
 // Safari records only mp4
 const audioTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
 
-/** Records the microphone; `start` rejects when the browser refuses it. */
+type AudioState = { status: 'ready' | 'recording' | 'error'; recording: null } | { status: 'captured'; recording: { blob: Blob; url: string } };
+
+const releaseMicrophone = (stream: MediaStream) => {
+  for (const track of stream.getTracks()) track.stop();
+};
+
+/** Records the microphone; the status turns `error` when the browser refuses it. */
 export function useAudioRecorder() {
   const recorderRef = useRef<MediaRecorder | null>(null);
-  const [isRecording, setIsRecording] = useState(false);
+  const hasLeftRef = useRef(false);
+  const [state, setState] = useState<AudioState>({ status: 'ready', recording: null });
   const [seconds, setSeconds] = useState(0);
-  const [recording, setRecording] = useState<{ blob: Blob; url: string } | null>(null);
+  const { status, recording } = state;
 
   useEffect(() => {
-    if (!isRecording) return;
+    if (status !== 'recording') return;
     const startedAt = Date.now();
     const timer = setInterval(() => setSeconds(Math.floor((Date.now() - startedAt) / 1000)), 250);
     return () => clearInterval(timer);
-  }, [isRecording]);
+  }, [status]);
 
   useEffect(() => {
     if (recording) return () => URL.revokeObjectURL(recording.url);
@@ -25,35 +32,45 @@ export function useAudioRecorder() {
   }, [recording]);
 
   // Leaving the view mid-recording releases the microphone
-  useEffect(() => () => recorderRef.current?.stop(), []);
+  useEffect(() => {
+    hasLeftRef.current = false;
+    return () => {
+      hasLeftRef.current = true;
+      recorderRef.current?.stop();
+    };
+  }, []);
 
-  const start = async () => {
+  const record = async () => {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    // While the permission prompt is open the view can close, or a second press can ask again
+    if (hasLeftRef.current || recorderRef.current) return releaseMicrophone(stream);
+
     const mimeType = audioTypes.find((type) => MediaRecorder.isTypeSupported(type));
     const recorder = new MediaRecorder(stream, { mimeType });
     const chunks: Blob[] = [];
 
     recorder.addEventListener('dataavailable', (event) => chunks.push(event.data));
     recorder.addEventListener('stop', () => {
-      for (const track of stream.getTracks()) track.stop();
+      releaseMicrophone(stream);
       recorderRef.current = null;
-      setIsRecording(false);
       const blob = new Blob(chunks, { type: recorder.mimeType });
-      setRecording({ blob, url: URL.createObjectURL(blob) });
+      setState({ status: 'captured', recording: { blob, url: URL.createObjectURL(blob) } });
     });
 
     recorder.start();
     recorderRef.current = recorder;
     setSeconds(0);
-    setIsRecording(true);
+    setState({ status: 'recording', recording: null });
   };
+
+  const start = () => record().catch(() => setState({ status: 'error', recording: null }));
 
   const stop = () => recorderRef.current?.stop();
 
   const discard = () => {
-    setRecording(null);
     setSeconds(0);
+    setState({ status: 'ready', recording: null });
   };
 
-  return { isRecording, seconds, recording, start, stop, discard };
+  return { ...state, seconds, start, stop, discard };
 }

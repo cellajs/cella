@@ -11,6 +11,7 @@ import { countText } from '~/modules/common/search/count-text';
 import { FilterChip, MoreChipsButton, WordChip } from '~/modules/common/search/search-chip-items';
 import { SearchDialogBar, searchDialogLayout } from '~/modules/common/search/search-dialog-bar';
 import { SearchOptionsList } from '~/modules/common/search/search-options';
+import { SearchSpinner } from '~/modules/common/search/search-spinner';
 import type { SearchChip, SearchChipsFieldProps, SearchSelection } from '~/modules/common/search/types';
 import { useFittingChips } from '~/modules/common/search/use-fitting-chips';
 import { useSearchChips } from '~/modules/common/search/use-search-chips';
@@ -30,16 +31,16 @@ export function PhoneSearchChips({
   name,
   id,
   resultCount,
-  isSearching,
+  isSearching = false,
   disabled,
+  wide,
+  className,
   groups,
   chips,
   recents = [],
   onSearchEnd,
-  fold,
   syntax,
-  wide,
-  className,
+  fold,
 }: SearchChipsFieldProps) {
   const { t } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -129,7 +130,9 @@ export function PhoneSearchChips({
             onClick={() => open()}
             className="focus-effect absolute inset-0 rounded-md"
           />
-          <SearchIcon className={cn('pointer-events-none size-5 shrink-0', !hasChips && 'opacity-50')} />
+          <div className="pointer-events-none shrink-0">
+            <SearchSpinner hasSearch={hasChips} isSearching={isSearching} className="mr-0 size-5" />
+          </div>
           {hasChips ? (
             <div ref={rowRef} className="pointer-events-none relative flex min-w-0 grow items-center gap-1.5">
               {chips.map((chip, index) => (

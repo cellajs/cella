@@ -2,42 +2,47 @@
 
 import { useId } from 'react';
 import type { FieldValues } from 'react-hook-form';
-import { ResponsiveSelect } from '~/modules/common/form-fields/responsive-select';
+import { useTranslation } from 'react-i18next';
+import { ResponsiveSelect, type ResponsiveSelectProps } from '~/modules/common/form-fields/responsive-select';
 import type { BaseFormFieldProps } from '~/modules/common/form-fields/types';
 import { FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
 
-type SelectFormFieldProps<TFieldValues extends FieldValues> = BaseFormFieldProps<TFieldValues> & {
-  options: { value: string; label: string }[];
-};
+type SelectFormFieldProps<TFieldValues extends FieldValues, TValue extends string> = BaseFormFieldProps<TFieldValues> &
+  Omit<ResponsiveSelectProps<TValue>, 'value' | 'onChange' | 'disabled' | 'labelId' | 'aria-label' | 'aria-invalid'>;
 
-export function SelectFormField<TFieldValues extends FieldValues>({
+export function SelectFormField<TFieldValues extends FieldValues, TValue extends string = string>({
   control,
   name,
   label,
   required,
   description,
   disabled,
-  options,
-}: SelectFormFieldProps<TFieldValues>) {
+  placeholder,
+  ...selectProps
+}: SelectFormFieldProps<TFieldValues, TValue>) {
+  const { t } = useTranslation();
   const labelId = useId();
 
   return (
     <FormField
       control={control}
       name={name}
-      render={({ field }) => (
-        <FormItem name={name}>
-          <FormLabel id={labelId} help={description} required={required}>
-            {label}
-          </FormLabel>
+      render={({ field: { value, onChange }, fieldState: { invalid } }) => (
+        <FormItem name={name} disabled={disabled}>
+          {label && (
+            <FormLabel id={labelId} help={description} required={required}>
+              {label}
+            </FormLabel>
+          )}
           <ResponsiveSelect
-            options={options}
-            value={field.value}
-            onChange={field.onChange}
-            placeholder={label}
-            labelId={labelId}
-            disabled={disabled}
             className="w-full"
+            {...selectProps}
+            value={value}
+            onChange={onChange}
+            placeholder={placeholder ?? (label ? t('c:select_resource', { resource: label }) : t('c:select'))}
+            labelId={label && labelId}
+            aria-invalid={invalid}
+            disabled={disabled}
           />
           <FormMessage />
         </FormItem>

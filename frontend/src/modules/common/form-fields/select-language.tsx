@@ -5,12 +5,14 @@ import type { Language } from 'shared';
 import { ResponsiveSelect } from '~/modules/common/form-fields/responsive-select';
 
 interface SelectLanguageProps {
-  value: Language;
   options: Language[];
+  value: Language;
   onChange: (value: Language) => void;
+  /** See `ResponsiveSelect`. */
+  labelId?: string;
 }
 
-export function SelectLanguage({ value, options, onChange }: SelectLanguageProps) {
+export function SelectLanguage({ options, value, onChange, labelId }: SelectLanguageProps) {
   const { t } = useTranslation();
 
   const selectOptions = options.map((lang) => ({ value: lang, label: t(`c:${lang}`), lang }));
@@ -21,6 +23,7 @@ export function SelectLanguage({ value, options, onChange }: SelectLanguageProps
       value={value}
       onChange={onChange}
       placeholder={t('c:placeholder.select_language')}
+      labelId={labelId}
       disabled={options.length < 2}
       className="w-full"
     />

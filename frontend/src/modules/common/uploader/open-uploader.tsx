@@ -6,9 +6,10 @@ import { Trans } from 'react-i18next';
 import { appConfig } from 'shared';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
+import { lastTriggerRef } from '~/modules/common/overlay/trigger-focus';
 import type { UppyEvents, UppyRequest } from '~/modules/common/uploader/use-uppy-upload';
 
-export interface UploadData extends UppyRequest {
+export interface UploadOptions extends UppyRequest {
   onComplete: UppyEvents['onComplete'];
   /** Without it the dialog is named "Upload" for screen readers only. */
   title?: string;
@@ -22,8 +23,7 @@ const uploaderId = 'uploader';
 export const closeUploader = () => dialoger.getState().remove(uploaderId);
 
 /** Offline, the dialog takes images alone, and audio and screen capture wait for cloud uploads. */
-export const openUploader = async (data: UploadData) => {
-  const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+export const openUploader = async (data: UploadOptions) => {
   const isOnline = onlineManager.isOnline();
   const request: UppyRequest = {
     ...data,
@@ -35,7 +35,7 @@ export const openUploader = async (data: UploadData) => {
   const { Uploader } = await import('~/modules/common/uploader/uploader');
   dialoger.getState().create(<Uploader request={request} events={{ onComplete: data.onComplete, onFailed: closeUploader }} />, {
     id: uploaderId,
-    triggerRef: { current: trigger },
+    triggerRef: lastTriggerRef,
     title: data.title ?? i18n.t('c:upload'),
     titleHidden: !data.title,
     description: data.onDeleteImage ? (

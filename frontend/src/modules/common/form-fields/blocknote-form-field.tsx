@@ -22,8 +22,8 @@ const focusEditor = (event: MouseEvent<HTMLLabelElement>) =>
 
 export function BlockNoteContentFormField<TFieldValues extends FieldValues>({
   control,
-  label,
   name,
+  label,
   required,
   description,
   disabled,

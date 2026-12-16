@@ -7,9 +7,9 @@ import { SegmentedControl, SegmentedControlItem } from '~/modules/ui/segmented-c
 import { cn } from '~/utils/cn';
 
 interface SelectRoleRadioProps {
-  onChange: (value?: EntityRole) => void;
-  value?: EntityRole;
   options: readonly EntityRole[];
+  value?: EntityRole;
+  onChange: (value: EntityRole) => void;
   className?: string;
 }
 
@@ -17,6 +17,7 @@ function RoleSegment({ role }: { role: EntityRole }) {
   const { t } = useTranslation();
   const labelId = useId();
 
+  // A `FormItem` around the group names every radio after the field's label.
   return (
     <SegmentedControlItem value={role} aria-labelledby={labelId}>
       <span id={labelId}>{t(role)}</span>
@@ -24,14 +25,14 @@ function RoleSegment({ role }: { role: EntityRole }) {
   );
 }
 
-export function SelectRoleRadio({ onChange, value, options, className }: SelectRoleRadioProps) {
+export function SelectRoleRadio({ options, value, onChange, className }: SelectRoleRadioProps) {
   return (
     <div className={cn('inline-flex items-center gap-3', className)}>
-      <SegmentedControl
+      <SegmentedControl<EntityRole | null>
         size="sm"
         // `undefined` would leave the group uncontrolled.
         value={value ?? null}
-        onValueChange={(role) => onChange(options.find((option) => option === role))}
+        onValueChange={(role) => role && onChange(role)}
       >
         {options.map((role) => (
           <RoleSegment key={role} role={role} />

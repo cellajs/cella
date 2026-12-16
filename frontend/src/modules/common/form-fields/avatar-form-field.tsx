@@ -7,7 +7,7 @@ import { appConfig, type EntityType } from 'shared';
 import { type AvatarEntity, EntityAvatar } from '~/modules/common/entity-avatar';
 import { openImageUpload } from '~/modules/common/uploader/open-image-upload';
 import { Button } from '~/modules/ui/button';
-import { FormField, FormItem, FormLabel } from '~/modules/ui/form';
+import { FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
 
 interface AvatarFormFieldProps<TFieldValues extends FieldValues> {
   control: Control<TFieldValues>;
@@ -31,7 +31,7 @@ export function AvatarFormField<TFieldValues extends FieldValues>({ control, nam
           openImageUpload({ templateId: 'thumbnail', organizationId, title: t('c:upload_resource', { resource: label }), onUploaded: onChange });
 
         return (
-          <FormItem>
+          <FormItem name={name}>
             <FormLabel>{label}</FormLabel>
             <div className="flex gap-4">
               <EntityAvatar className="size-16" entity={{ ...entity, thumbnailUrl: url }} />
@@ -44,20 +44,21 @@ export function AvatarFormField<TFieldValues extends FieldValues>({ control, nam
                 )}
                 <div className="flex items-center gap-2">
                   {appConfig.has.uploads && (
-                    <Button variant="secondary" type="button" size="sm" onClick={openUploadDialog}>
+                    <Button variant="secondary" size="sm" onClick={openUploadDialog}>
                       <UploadIcon />
                       <span>{t('c:upload')}</span>
                     </Button>
                   )}
 
                   {url && (
-                    <Button variant="secondary" onClick={() => onChange(null)} size="sm" aria-label={t('c:remove')}>
+                    <Button variant="secondary" size="sm" onClick={() => onChange(null)} aria-label={t('c:remove')}>
                       <TrashIcon />
                     </Button>
                   )}
                 </div>
               </div>
             </div>
+            <FormMessage />
           </FormItem>
         );
       }}

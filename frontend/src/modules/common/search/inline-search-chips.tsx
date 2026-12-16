@@ -15,6 +15,7 @@ import type { SearchChip, SearchChipsFieldProps, SearchOption, SearchOptionGroup
 import { useFittingChips } from '~/modules/common/search/use-fitting-chips';
 import { useSearchChips } from '~/modules/common/search/use-search-chips';
 import { Combobox, ComboboxList } from '~/modules/ui/combobox';
+import { skipPasswordManagers } from '~/modules/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '~/modules/ui/input-group';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
@@ -51,22 +52,22 @@ export function InlineSearchChips({
   name,
   id,
   resultCount,
-  wide,
   isSearching = false,
   disabled,
+  wide,
+  className,
   groups,
   chips,
   recents = [],
   onSearchEnd,
-  fold,
   syntax,
-  className,
+  fold,
 }: SearchChipsFieldProps) {
   const { t } = useTranslation();
   const fieldRef = useRef<HTMLDivElement>(null);
 
   const search = useSearchChips({ value, onSearch, onReset, onSearchEnd, chips, groups, syntax });
-  const { words, draft, typingWord, inputRef, pickingKey, setPickingKey, pickingChip, pickingGroup, hasChips, hasSearch } = search;
+  const { words, draft, typingWord, inputRef, pickingKey, setPickingKey, pickingChip, pickingGroup, hasAlternatives, hasChips, hasSearch } = search;
 
   const [isOpen, setIsOpen] = useState(false);
   const [hasFocus, setHasFocus] = useState(false);
@@ -191,7 +192,7 @@ export function InlineSearchChips({
                   key={chip.key}
                   chip={chip}
                   isPicking={chip.key === pickingKey}
-                  onPress={search.hasAlternatives(chip) ? () => pressFilterChip(chip) : undefined}
+                  onPress={hasAlternatives(chip) ? () => pressFilterChip(chip) : undefined}
                   className={cn('shrink-0', hiddenClass(index))}
                 />
               ))}
@@ -209,7 +210,8 @@ export function InlineSearchChips({
 
               <ComboboxPrimitive.Input
                 ref={inputRef}
-                render={<InputGroupInput className="h-9.5 min-w-0 pl-0! in-data-in-use:min-w-12" />}
+                render={<InputGroupInput className="h-9.5 min-w-0 pl-0! in-data-in-use:min-w-12 [&::-webkit-search-cancel-button]:hidden" />}
+                type="search"
                 id={id}
                 name={name}
                 placeholder={hasChips ? undefined : label}
@@ -217,6 +219,10 @@ export function InlineSearchChips({
                 // Base UI reports an inline list as always expanded
                 aria-expanded={isConnected}
                 enterKeyHint="search"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                {...skipPasswordManagers}
                 onFocus={() => setIsOpen(true)}
                 // Fires for typing alone: a pick writes the input's value without a change event
                 onChange={() => setIsOpen(true)}

@@ -116,7 +116,7 @@ export function EditorUploadDialog({ media, target, editor, onClose }: EditorUpl
     <Dialog open={open} onOpenChange={setOpen} onOpenChangeComplete={(isOpen) => !isOpen && onClose()}>
       <DialogContent className="md:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="h-6 min-w-0 truncate leading-6">
+          <DialogTitle className="title-line">
             {t('c:upload_resource', { resource: t(`c:${request.blockType}`, { count: request.restrictions.maxNumberOfFiles }) })}
           </DialogTitle>
         </DialogHeader>
