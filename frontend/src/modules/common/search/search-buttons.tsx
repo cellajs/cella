@@ -1,34 +1,25 @@
 // review:unreviewed
 
-import { XIcon } from 'lucide-react';
-import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { ButtonProps } from '~/modules/ui/button';
+import { CloseButton } from '~/modules/ui/close-button';
 import { cn } from '~/utils/cn';
-import { tw } from '~/utils/tw';
 
-const searchButtonClass = tw(
-  'focus-effect hover:bg-hover hover:text-foreground flex shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors',
-);
-
-export function SearchClearButton({ className, ...props }: ComponentProps<'button'>) {
+export function SearchClearButton({ className, ...props }: ButtonProps) {
   const { t } = useTranslation();
 
   return (
-    <button
-      type="button"
+    <CloseButton
       aria-label={t('c:clear_search')}
       // Widens the tap target to 44px on touch without growing the X
       className={cn(
-        searchButtonClass,
-        'text-muted-foreground relative size-7 pointer-coarse:after:absolute pointer-coarse:after:-inset-2',
+        'text-muted-foreground relative size-7 shrink-0 rounded-full pointer-coarse:after:absolute pointer-coarse:after:-inset-2',
         className,
       )}
       // Keeps focus in the input, so typing can continue right after clearing
       onMouseDown={(event) => event.preventDefault()}
       {...props}
-    >
-      <XIcon className="size-4" />
-    </button>
+    />
   );
 }
 
@@ -51,12 +42,6 @@ export function SearchRecentRemoveButton({ onRemove, className }: { onRemove: ()
   );
 }
 
-export function SearchCloseButton({ className, ...props }: ComponentProps<'button'>) {
-  const { t } = useTranslation();
-
-  return (
-    <button type="button" aria-label={t('c:close')} className={cn(searchButtonClass, 'size-9', className)} {...props}>
-      <XIcon className="size-4" />
-    </button>
-  );
+export function SearchCloseButton({ className, ...props }: ButtonProps) {
+  return <CloseButton size="icon-sm" className={cn('shrink-0 rounded-full', className)} {...props} />;
 }

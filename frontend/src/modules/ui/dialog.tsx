@@ -131,32 +131,54 @@ export interface HeaderBarProps extends Omit<ComponentProps<'div'>, 'ref'> {
   closeButton?: boolean;
 }
 
-export function DialogHeader({ className, sticky, closeButton = true, children, ...props }: HeaderBarProps) {
+export function HeaderClose({ className }: { className?: string }) {
+  return <DialogPrimitive.Close data-slot="dialog-close" render={<CloseButton />} className={cn('-my-1 ml-auto shrink-0', className)} />;
+}
+
+/** What the headers of a dialog, a sheet and a drawer share. */
+export function HeaderBar({
+  className,
+  sticky,
+  closeButton = true,
+  closeClassName,
+  children,
+  ...props
+}: HeaderBarProps & { closeClassName?: string }) {
   const ref = useStuck(!!sticky);
 
   return (
     <div
       ref={ref}
-      data-slot="dialog-header"
       className={cn(
-        'relative flex shrink-0 items-center gap-2 text-left',
+        'relative flex shrink-0 items-center gap-2',
+        sticky && 'data-stuck:border-border sticky top-0 z-10 border-b border-transparent transition-colors',
+        className,
+      )}
+      {...props}
+    >
+      {children}
+      {closeButton && <HeaderClose className={closeClassName} />}
+    </div>
+  );
+}
+
+export function DialogHeader({ className, sticky, ...props }: HeaderBarProps) {
+  return (
+    <HeaderBar
+      data-slot="dialog-header"
+      sticky={sticky}
+      className={cn(
+        'text-left',
         sticky && [
-          'bg-background data-stuck:border-border sticky top-0 z-10 -mb-4 border-b border-transparent pb-4 transition-colors',
+          'bg-background -mb-4 pb-4',
           // Covers the padding above the stuck bar: the +1px hides the sliver a fractional pixel ratio lets through.
           'data-stuck:before:bg-background before:absolute before:inset-0 before:-top-[calc(1rem+1px)] before:-z-1 max-sm:before:-top-[calc(1rem+1px+env(safe-area-inset-top))]',
         ],
         className,
       )}
       {...props}
-    >
-      {children}
-      {closeButton && <HeaderClose />}
-    </div>
+    />
   );
-}
-
-export function HeaderClose({ className }: { className?: string }) {
-  return <DialogPrimitive.Close data-slot="dialog-close" render={<CloseButton />} className={cn('-my-1 ml-auto shrink-0', className)} />;
 }
 
 export function DialogFooter({ className, ...props }: ComponentProps<'div'>) {

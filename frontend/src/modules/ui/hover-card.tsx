@@ -21,15 +21,18 @@ export function HoverCardContent({
   sideOffset = 4,
   align = 'center',
   alignOffset = 4,
+  anchor,
+  collisionPadding,
   container,
   positionerClassName,
   ...props
-}: PreviewCardPrimitive.Popup.Props &
-  Pick<PreviewCardPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'> &
-  PositionedContentProps) {
+}: PreviewCardPrimitive.Popup.Props & PositionedContentProps) {
   return (
     <PreviewCardPrimitive.Portal data-slot="hover-card-portal" container={container}>
-      <PreviewCardPrimitive.Positioner {...{ side, sideOffset, align, alignOffset }} className={cn('isolate z-200', positionerClassName)}>
+      <PreviewCardPrimitive.Positioner
+        {...{ side, sideOffset, align, alignOffset, anchor, collisionPadding }}
+        className={cn('isolate z-200', positionerClassName)}
+      >
         <PreviewCardPrimitive.Popup
           data-slot="hover-card-content"
           className={cn('popup-motion', 'bg-popover text-popover-foreground w-64 rounded-md border p-4 text-sm shadow-md outline-hidden', className)}

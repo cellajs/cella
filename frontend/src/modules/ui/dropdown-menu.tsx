@@ -5,6 +5,11 @@ import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { type PositionedContentProps, popupSideOffset } from '~/modules/ui/popover';
 import { cn } from '~/utils/cn';
+import { tw } from '~/utils/tw';
+
+const rowClass = tw(
+  "focus:bg-accent focus:text-accent-foreground relative flex min-h-10 cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm select-none focus:outline-hidden data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+);
 
 /** For a trigger whose press also drags: a menu a feature opens goes through the dropdowner, a drawer below `sm`. */
 export function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
@@ -30,9 +35,7 @@ export function DropdownMenuContent({
   container,
   positionerClassName,
   ...props
-}: MenuPrimitive.Popup.Props &
-  Pick<MenuPrimitive.Positioner.Props, 'side' | 'align' | 'sideOffset' | 'alignOffset' | 'anchor' | 'collisionPadding'> &
-  PositionedContentProps) {
+}: MenuPrimitive.Popup.Props & PositionedContentProps) {
   return (
     <MenuPrimitive.Portal container={container}>
       <MenuPrimitive.Positioner {...{ side, sideOffset, align, alignOffset, anchor, collisionPadding }} className={cn('z-270', positionerClassName)}>
@@ -66,7 +69,8 @@ export function DropdownMenuItem({
       data-inset={inset || undefined}
       data-variant={variant}
       className={cn(
-        "focus:bg-accent focus:text-accent-foreground data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 [&_svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:*:[svg]:text-destructive! relative flex min-h-10 cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:outline-hidden data-inset:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        rowClass,
+        "data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 [&_svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:*:[svg]:text-destructive! data-inset:pl-8",
         className,
       )}
       {...props}
@@ -76,14 +80,7 @@ export function DropdownMenuItem({
 
 export function DropdownMenuCheckboxItem({ className, children, ...props }: MenuPrimitive.CheckboxItem.Props) {
   return (
-    <MenuPrimitive.CheckboxItem
-      data-slot="dropdown-menu-checkbox-item"
-      className={cn(
-        "focus:bg-accent focus:text-accent-foreground relative flex min-h-10 cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:outline-hidden [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        className,
-      )}
-      {...props}
-    >
+    <MenuPrimitive.CheckboxItem data-slot="dropdown-menu-checkbox-item" className={cn(rowClass, className)} {...props}>
       {children}
       <div className="grow" />
       <MenuPrimitive.CheckboxItemIndicator>
@@ -99,14 +96,7 @@ export function DropdownMenuRadioGroup({ ...props }: MenuPrimitive.RadioGroup.Pr
 
 export function DropdownMenuRadioItem({ className, children, ...props }: MenuPrimitive.RadioItem.Props) {
   return (
-    <MenuPrimitive.RadioItem
-      data-slot="dropdown-menu-radio-item"
-      className={cn(
-        "focus:bg-accent focus:text-accent-foreground relative flex min-h-10 cursor-default items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-sm select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:outline-hidden [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        className,
-      )}
-      {...props}
-    >
+    <MenuPrimitive.RadioItem data-slot="dropdown-menu-radio-item" className={cn(rowClass, 'justify-between', className)} {...props}>
       {children}
       <MenuPrimitive.RadioItemIndicator>
         <CircleIcon className="size-2 fill-current" />
@@ -144,7 +134,8 @@ export function DropdownMenuSubTrigger({ className, inset, children, ...props }:
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset || undefined}
       className={cn(
-        "focus:bg-accent focus:text-accent-foreground data-popup-open:bg-accent data-popup-open:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground flex min-h-10 cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm select-none data-highlighted:outline-hidden data-inset:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        rowClass,
+        "data-popup-open:bg-accent data-popup-open:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground data-inset:pl-8",
         className,
       )}
       {...props}

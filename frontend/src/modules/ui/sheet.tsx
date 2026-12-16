@@ -3,9 +3,8 @@
 import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
 import { cva } from 'class-variance-authority';
 import type { ComponentProps } from 'react';
-import { type HeaderBarProps, HeaderClose } from '~/modules/ui/dialog';
+import { HeaderBar, type HeaderBarProps } from '~/modules/ui/dialog';
 import { ScrollArea } from '~/modules/ui/scroll-area';
-import { useStuck } from '~/modules/ui/use-stuck';
 import { cn } from '~/utils/cn';
 
 export function Sheet({ ...props }: SheetPrimitive.Root.Props) {
@@ -79,24 +78,8 @@ export function SheetContent({ className, children, side = 'right', overlay = tr
   );
 }
 
-export function SheetHeader({ className, sticky, closeButton = true, children, ...props }: HeaderBarProps) {
-  const ref = useStuck(!!sticky);
-
-  return (
-    <div
-      ref={ref}
-      data-slot="sheet-header"
-      className={cn(
-        'relative flex shrink-0 items-center gap-2 p-4',
-        sticky && 'data-stuck:border-border sticky top-0 z-10 border-b border-transparent bg-(--sheet-bg) transition-colors',
-        className,
-      )}
-      {...props}
-    >
-      {children}
-      {closeButton && <HeaderClose />}
-    </div>
-  );
+export function SheetHeader({ className, sticky, ...props }: HeaderBarProps) {
+  return <HeaderBar data-slot="sheet-header" sticky={sticky} className={cn('p-4', sticky && 'bg-(--sheet-bg)', className)} {...props} />;
 }
 
 export function SheetFooter({ className, ...props }: ComponentProps<'div'>) {

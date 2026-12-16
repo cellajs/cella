@@ -2,8 +2,7 @@
 
 import { Drawer as DrawerPrimitive } from '@base-ui/react/drawer';
 import { type ComponentProps, createContext } from 'react';
-import { type HeaderBarProps, HeaderClose } from '~/modules/ui/dialog';
-import { useStuck } from '~/modules/ui/use-stuck';
+import { HeaderBar, type HeaderBarProps } from '~/modules/ui/dialog';
 import { cn } from '~/utils/cn';
 
 export function Drawer({ ...props }: DrawerPrimitive.Root.Props) {
@@ -100,25 +99,20 @@ export function DrawerContent({
   );
 }
 
-export function DrawerHeader({ className, sticky, closeButton = true, children, ...props }: HeaderBarProps) {
-  const ref = useStuck(!!sticky);
-
+export function DrawerHeader({ className, sticky, ...props }: HeaderBarProps) {
   return (
-    <div
-      ref={ref}
+    <HeaderBar
       data-slot="drawer-header"
+      sticky={sticky}
+      closeClassName="group-data-[swipe-direction=down]/drawer-content:hidden"
       className={cn(
-        'relative flex shrink-0 items-center gap-2 p-3 group-data-[swipe-direction=down]/drawer-content:justify-center group-data-[swipe-direction=up]/drawer-content:justify-center',
+        'p-3 group-data-[swipe-direction=down]/drawer-content:justify-center group-data-[swipe-direction=up]/drawer-content:justify-center',
         // `top-5` is the handle's height.
-        sticky &&
-          'data-stuck:border-border sticky top-0 z-20 border-b border-transparent bg-(--sheet-bg) transition-colors group-data-[swipe-direction=down]/drawer-content:top-5',
+        sticky && 'z-20 bg-(--sheet-bg) group-data-[swipe-direction=down]/drawer-content:top-5',
         className,
       )}
       {...props}
-    >
-      {children}
-      {closeButton && <HeaderClose className="group-data-[swipe-direction=down]/drawer-content:hidden" />}
-    </div>
+    />
   );
 }
 
