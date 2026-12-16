@@ -8,7 +8,7 @@ export function ListSkeleton({ className }: { className?: string }) {
     <div className={cn('flex flex-col gap-4', className)}>
       {Array.from({ length: 3 }).map((_, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: static keys are fine here as this is a skeleton
-        <Skeleton key={index} className="w-full rounded-lg" style={{ height: 160 }} />
+        <Skeleton key={index} className="h-40 w-full rounded-lg" />
       ))}
     </div>
   );

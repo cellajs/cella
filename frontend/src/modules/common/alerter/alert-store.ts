@@ -14,31 +14,31 @@ interface AlertStoreState {
   reset: () => void;
 }
 
-const initStore: Pick<AlertStoreState, 'alertsSeen'> = { alertsSeen: [] };
+const initStore = { alertsSeen: [] } satisfies Partial<AlertStoreState>;
 
 export const useAlertStore = create<AlertStoreState>()(
   devtools(
-    immer(
-      persist(
-        (set) => ({
-          ...initStore,
-          setAlertSeen: (alertId) =>
-            set((state) => {
-              state.alertsSeen.push(alertId);
-            }),
-          reset: () => set((state) => ({ ...state, ...initStore }), true),
-        }),
-        {
-          version: 2,
-          migrate: (persisted) => ({
-            alertsSeen: isRecord(persisted) && Array.isArray(persisted.alertsSeen) ? persisted.alertsSeen.filter((id) => typeof id === 'string') : [],
-          }),
-          name: 'alerts',
-          skipHydration: true,
-          partialize: (state) => ({ alertsSeen: state.alertsSeen }),
-          storage: createJSONStorage(() => idbKvStorage('alerts')),
+    persist(
+      immer((set, get) => ({
+        ...initStore,
+        setAlertSeen: (alertId) => {
+          if (get().alertsSeen.includes(alertId)) return;
+          set((state) => {
+            state.alertsSeen.push(alertId);
+          });
         },
-      ),
+        reset: () => set(initStore),
+      })),
+      {
+        version: 2,
+        migrate: (persisted) => ({
+          alertsSeen: isRecord(persisted) && Array.isArray(persisted.alertsSeen) ? persisted.alertsSeen.filter((id) => typeof id === 'string') : [],
+        }),
+        name: 'alerts',
+        skipHydration: true,
+        partialize: (state) => ({ alertsSeen: state.alertsSeen }),
+        storage: createJSONStorage(() => idbKvStorage('alerts')),
+      },
     ),
     { enabled: isDebugMode, name: 'alert store' },
   ),

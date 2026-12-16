@@ -73,9 +73,8 @@ export function AppNav() {
 
   const navSheetOpen = useNavigationStore((state) => state.navSheetOpen);
   const keepOpenPreference = useNavigationStore((state) => state.keepOpenPreference);
-  const setKeepNavOpen = useNavigationStore((state) => state.setKeepNavOpen);
   const keepNavOpen = useNavigationStore((state) => state.keepNavOpen);
-  const navSheetExists = useSheeter((state) => state.sheets.some((sheet) => sheet.id === navSheetId && sheet.open));
+  const navSheetExists = useSheeter((state) => !!state.get(navSheetId));
 
   useBodyClass({ 'keep-nav-open': keepNavOpen });
   useBodyClass({ 'nav-sheet-open': navSheetExists });
@@ -87,9 +86,9 @@ export function AppNav() {
     // A screen too narrow to pin closes the pinned sheet, which would otherwise cover the page
     if (!(isMenuAlwaysOpen || isDesktop) && navigationStore.getState().keepNavOpen) closeNavSheet();
     const shouldPin = (isMenuAlwaysOpen || (isDesktop && keepOpenPreference)) && !!navSheetOpen;
-    if (navigationStore.getState().keepNavOpen !== shouldPin) setKeepNavOpen(shouldPin);
+    navigationStore.getState().setKeepNavOpen(shouldPin);
     if (!!sheeter.getState().get(navSheetId)?.pinned !== shouldPin) sheeter.getState().update(navSheetId, { pinned: shouldPin });
-  }, [isMenuAlwaysOpen, isDesktop, keepOpenPreference, navSheetOpen, setKeepNavOpen]);
+  }, [isMenuAlwaysOpen, isDesktop, keepOpenPreference, navSheetOpen]);
 
   // Reopens the menu after another nav sheet on top of it closes
   useEffect(() => {

@@ -3,32 +3,52 @@
 import { useRef } from 'react';
 import { useEventListener } from '~/hooks/use-event-listener';
 import { dropdowner, type InternalDropdown } from '~/modules/common/dropdowner/dropdowner-store';
-import { DropdownerContent } from '~/modules/common/dropdowner/surface';
 import { useSwapFocus } from '~/modules/common/dropdowner/swap-focus';
+import { OverlayCloseContext } from '~/modules/common/overlay/overlay-close';
+import type { OverlayCloseDetails } from '~/modules/common/overlay/store-helpers';
+import { drawerFinalFocusFor, touchInitialFocus } from '~/modules/common/overlay/trigger-focus';
 import { Drawer, DrawerContent, DrawerLead, DrawerRowGroup, DrawerTitle, DrawerVirtualKeyboardProvider } from '~/modules/ui/drawer';
+import { isHoverContentOpen } from '~/utils/is-hover-content-open';
 
 export function DropdownerDrawer({ dropdown }: { dropdown: InternalDropdown }) {
-  const { id, content, triggerLabel, kind, lead, history } = dropdown;
+  const { key, id, open, kind, lead, content, history, triggerRef, triggerLabel } = dropdown;
+
+  const popupRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
-  useSwapFocus({ dropdownKey: dropdown.key, content, contentRef });
+  useSwapFocus({ dropdownKey: key, content, contentRef });
 
-  const closeDropdown = () => dropdowner.getState().remove();
+  const close = () => dropdowner.getState().remove(id);
+  const back = () => dropdowner.getState().back();
+  const canGoBack = history.length > 0;
 
-  useEventListener('popstate', closeDropdown);
+  const handleOpenChange = (_nextOpen: boolean, eventDetails: OverlayCloseDetails) => {
+    if (eventDetails.reason === 'escape-key' && isHoverContentOpen()) return;
+    close();
+  };
+
+  // Covers a back that changes search params alone: the sheet around the trigger can close with its param
+  useEventListener('popstate', close);
 
   return (
-    <Drawer key={id} open onOpenChange={closeDropdown}>
+    <Drawer open={open} onOpenChange={handleOpenChange} onOpenChangeComplete={(isOpen) => !isOpen && dropdowner.getState().drop(id)}>
       <DrawerVirtualKeyboardProvider>
-        {/* Full height while typing: a filtering list would move the search field. */}
-        <DrawerContent id={String(id)} data-overlay="dropdown" className="max-h-[70dvh] in-[.keyboard-open]:h-[calc(100%-1.25rem)]">
+        <DrawerContent
+          ref={popupRef}
+          id={id}
+          data-overlay="dropdown"
+          // Full height while typing: a filtering list would move the search field.
+          className="max-h-[70dvh] in-[.keyboard-open]:h-[calc(100%-1.25rem)]"
+          initialFocus={() => touchInitialFocus(popupRef)}
+          finalFocus={() => drawerFinalFocusFor(triggerRef, id)}
+        >
           {triggerLabel && <DrawerTitle className="sr-only">{triggerLabel}</DrawerTitle>}
-          <DropdownerContent dropdown={dropdown} surface="drawer">
+          <OverlayCloseContext value={{ close, back, surface: 'drawer', canGoBack }}>
             <div ref={contentRef} className="flex flex-col gap-2 p-4 pb-[calc(1rem+var(--bottom-inset))]">
-              {lead && !history.length && <DrawerLead className="line-clamp-2">{lead}</DrawerLead>}
+              {lead && !canGoBack && <DrawerLead className="line-clamp-2">{lead}</DrawerLead>}
               {kind === 'menu' ? <DrawerRowGroup>{content}</DrawerRowGroup> : content}
             </div>
-          </DropdownerContent>
+          </OverlayCloseContext>
         </DrawerContent>
       </DrawerVirtualKeyboardProvider>
     </Drawer>

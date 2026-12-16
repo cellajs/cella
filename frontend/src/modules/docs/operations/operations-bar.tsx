@@ -58,7 +58,7 @@ export function OperationsBar({ operations, total, search, setSearch, columnStat
       {...{ total, sticky }}
       viewMenu={columnState}
       searchVars={search}
-      label="c:operation"
+      resource="c:operation"
       searchName="operationsSearch"
       allowOfflineSearch
       searchFilters={{

@@ -37,7 +37,7 @@ export function LocalTabNav({ tabs, activeId, onTabChange, header, className }: 
             <TabNavItem
               key={id}
               {...caption}
-              active={isActive}
+              isActive={isActive}
               indicator={indicator}
               render={
                 // data-tab, not id="tab-…": PageTabNav uses those ids and may render on the page behind this sheet

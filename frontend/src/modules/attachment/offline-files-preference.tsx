@@ -27,7 +27,7 @@ export function OfflineFilesPreference() {
     dialoger.getState().create(<OfflineFilesSetting />, {
       id: 'offline-files',
       triggerRef,
-      className: 'md:max-w-2xl',
+      className: 'sm:max-w-2xl',
       title: label,
       description: t('c:offline_files.text'),
     });

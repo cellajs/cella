@@ -14,13 +14,15 @@ const trigger = (): RefObject<HTMLButtonElement | null> => {
 
 const dropdown = (id: string): DropdownData => ({ id, triggerRef: trigger() });
 
+const openDropdown = () => dropdowner.getState().dropdowns.find((d) => d.open);
+
 const isDone = (ref: TriggerRef) => ref.current?.hasAttribute('data-dropdowner-done');
 
 describe('dropdowner store', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(10_000);
-    dropdowner.setState({ dropdown: null, lastRemovedTrigger: null, lastRemovedAt: 0, done: null });
+    dropdowner.setState({ dropdowns: [], lastRemovedTrigger: null, lastRemovedAt: 0, done: null });
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -30,37 +32,37 @@ describe('dropdowner store', () => {
   it('swallows the click that follows a dismissal on the same trigger, but never a programmatic open', () => {
     const data = dropdown('t1');
     dropdowner.getState().create(null, data);
-    dropdowner.getState().remove();
+    dropdowner.getState().remove('t1');
     dropdowner.getState().create(null, { ...data, programmatic: true });
-    expect(dropdowner.getState().dropdown?.id).toBe('t1');
+    expect(openDropdown()?.id).toBe('t1');
 
-    dropdowner.getState().remove();
+    dropdowner.getState().remove('t1');
     dropdowner.getState().create(null, data);
-    expect(dropdowner.getState().dropdown).toBeNull();
+    expect(openDropdown()).toBeUndefined();
   });
 
   it('merges updates into the open dropdown and ignores them when closed', () => {
-    dropdowner.getState().update({ align: 'end' });
-    expect(dropdowner.getState().dropdown).toBeNull();
+    dropdowner.getState().update('t1', { align: 'end' });
+    expect(openDropdown()).toBeUndefined();
 
     dropdowner.getState().create(null, dropdown('t1'));
-    dropdowner.getState().update({ align: 'end', content: 'next' });
+    dropdowner.getState().update('t1', { align: 'end', content: 'next' });
 
-    expect(dropdowner.getState().dropdown).toMatchObject({ align: 'end', content: 'next', id: 't1' });
+    expect(openDropdown()).toMatchObject({ align: 'end', content: 'next', id: 't1' });
   });
 
   it('push steps into new content and back returns to it, then closes', () => {
     dropdowner.getState().create('menu', dropdown('t1'));
-    const { key } = dropdowner.getState().dropdown ?? {};
+    const key = openDropdown()?.key;
 
     dropdowner.getState().push('confirm');
-    expect(dropdowner.getState().dropdown).toMatchObject({ content: 'confirm', history: ['menu'], key });
+    expect(openDropdown()).toMatchObject({ content: 'confirm', history: ['menu'], key });
 
     dropdowner.getState().back();
-    expect(dropdowner.getState().dropdown).toMatchObject({ content: 'menu', history: [], key });
+    expect(openDropdown()).toMatchObject({ content: 'menu', history: [], key });
 
     dropdowner.getState().back();
-    expect(dropdowner.getState().dropdown).toBeNull();
+    expect(openDropdown()).toBeUndefined();
   });
 
   it('complete closes the dropdown and marks its trigger done until the mark times out', () => {
@@ -69,7 +71,7 @@ describe('dropdowner store', () => {
 
     dropdowner.getState().complete('Copied');
 
-    expect(dropdowner.getState().dropdown).toBeNull();
+    expect(openDropdown()).toBeUndefined();
     expect(isDone(data.triggerRef)).toBe(true);
     expect(dropdowner.getState().done).toMatchObject({ trigger: data.triggerRef.current, label: 'Copied', open: true });
 

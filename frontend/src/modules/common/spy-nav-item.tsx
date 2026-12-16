@@ -44,7 +44,16 @@ export function SpyNavItem({ id, isActive, layoutId, className, children }: SpyN
         variant="nav"
         size="sm"
         className={cn('group-data-spy-active/spy:text-foreground h-auto min-h-8 w-full gap-2 py-1.5 text-left whitespace-normal', className)}
-        render={<Link to="." hash={id} replace onClick={(event) => scrollToSectionOnClick(event, id)} />}
+        render={
+          <Link
+            to="."
+            hash={id}
+            // On the path alone, the router marks every row as the current page
+            activeOptions={{ includeHash: true }}
+            replace
+            onClick={(event) => scrollToSectionOnClick(event, id)}
+          />
+        }
       >
         <span className="line-clamp-2 text-sm">{children}</span>
       </Button>

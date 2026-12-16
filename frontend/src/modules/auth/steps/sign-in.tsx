@@ -7,9 +7,8 @@ import { FormProvider, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { signInWithPasskey } from 'sdk';
 import { appConfig, isAuthMethodEnabled } from 'shared';
-import { useShallow } from 'zustand/react/shallow';
 import { AuthEmailButton, AuthHeader, InvitationAvatar } from '~/modules/auth/auth-header';
-import { useAuthStore } from '~/modules/auth/auth-store';
+import { authStore, useAuthStore } from '~/modules/auth/auth-store';
 import { LegalNotice } from '~/modules/auth/legal-notice';
 import { type ConditionalMediationResult, isConditionalMediationAvailable, startConditionalMediation } from '~/modules/auth/passkey-credentials';
 import { useNavigateAfterAuth } from '~/modules/auth/post-auth-redirect';
@@ -20,7 +19,7 @@ import { useRestrictedMode } from '~/modules/auth/use-restricted-mode';
 import { defaultOnInvalid } from '~/modules/common/form/form-on-invalid';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { toaster } from '~/modules/common/toaster/toaster';
-import { useUserStore } from '~/modules/user/user-store';
+import { userStore, useUserStore } from '~/modules/user/user-store';
 import { formResolver } from '~/utils/form-resolver';
 
 const passkeyEnabled = isAuthMethodEnabled('passkey');
@@ -29,18 +28,11 @@ const magicLinkEnabled = isAuthMethodEnabled('magic');
 export function SignInStep() {
   const { t } = useTranslation();
   const invitation = useOtherAccountInvitation();
-  const { email, resetAuthStore, setStep, inviteOtherAccount } = useAuthStore(
-    useShallow((state) => ({
-      email: state.email,
-      resetAuthStore: state.reset,
-      setStep: state.setStep,
-      inviteOtherAccount: state.inviteOtherAccount,
-    })),
-  );
+  const email = useAuthStore((state) => state.email);
+  const inviteOtherAccount = useAuthStore((state) => state.inviteOtherAccount);
   const restrictedMode = useRestrictedMode();
 
   const lastUser = useUserStore((state) => state.lastUser);
-  const clearUserStore = useUserStore((state) => state.reset);
   const { tokenId } = useSearch({ from: '/_public/auth/authenticate' });
   const navigateAfterAuth = useNavigateAfterAuth();
 
@@ -89,9 +81,9 @@ export function SignInStep() {
 
   const resetAuth = () => {
     // Answering an invitation with another account: back to choosing the address, the invitation stays in hand.
-    if (inviteOtherAccount) return setStep('checkEmail', '');
-    clearUserStore();
-    resetAuthStore();
+    if (inviteOtherAccount) return authStore.getState().setStep('checkEmail', '');
+    userStore.getState().reset();
+    authStore.getState().reset();
   };
 
   const getTitle = () => {
@@ -107,7 +99,8 @@ export function SignInStep() {
         image={invitation && <InvitationAvatar invitation={invitation} />}
         title={getTitle()}
         description={
-          restrictedMode && !appConfig.has.selfRegistration && <SignUpDisabled onRequest={() => setStep('waitlist', form.getValues('email'))} />
+          restrictedMode &&
+          !appConfig.has.selfRegistration && <SignUpDisabled onRequest={() => authStore.getState().setStep('waitlist', form.getValues('email'))} />
         }
       >
         {!restrictedMode && <AuthEmailButton email={email} onClick={resetAuth} disabled={!!tokenId && !inviteOtherAccount} />}

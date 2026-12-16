@@ -2,7 +2,7 @@
 
 import { useRef } from 'react';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
-import { isDropdownOpen } from '~/modules/common/dropdowner/dropdowner-store';
+import { isDropdownPress } from '~/modules/common/dropdowner/dropdowner-store';
 import { OverlayCloseContext } from '~/modules/common/overlay/overlay-close';
 import type { OverlayCloseDetails } from '~/modules/common/overlay/store-helpers';
 import { finalFocusFor, touchInitialFocus } from '~/modules/common/overlay/trigger-focus';
@@ -14,11 +14,14 @@ import { isHoverContentOpen } from '~/utils/is-hover-content-open';
 import { wrapTab } from '~/utils/wrap-tab';
 
 export function SheeterSheet({ sheet }: { sheet: InternalSheet }) {
-  const { id, modal, title, description, pinned, closeSheetOnEsc } = sheet;
+  const { id, open, title, titleHidden, titleAside, description, className, content, contentKey, triggerRef, side, pinned, closeSheetOnEsc } = sheet;
 
   const popupRef = useRef<HTMLDivElement>(null);
 
-  const closeSheet = () => {
+  // A modal popup hides the page beside it from assistive technology.
+  const modal = pinned ? false : sheet.modal;
+
+  const close = () => {
     sheeter.getState().remove(id);
     dialoger.getState().removeAll();
   };
@@ -33,46 +36,45 @@ export function SheeterSheet({ sheet }: { sheet: InternalSheet }) {
     }
 
     if (eventDetails.reason === 'outside-press') {
-      if (isDropdownOpen() || dialoger.getState().dialogs.some((dialog) => dialog.open)) return;
+      if (isDropdownPress() || dialoger.getState().dialogs.some((dialog) => dialog.open)) return;
 
       // A button that toggles this sheet closes it with its own click: closing here makes that click reopen it
       const target = eventDetails.event?.target;
       if (target instanceof Element && target.closest(`[data-toggles-sheet="${id}"]`)) return;
     }
 
-    closeSheet();
+    close();
   };
 
   return (
     <Sheet
-      open={sheet.open}
+      open={open}
       onOpenChange={handleOpenChange}
       onOpenChangeComplete={(isOpen) => !isOpen && sheeter.getState().drop(id)}
-      // A modal popup hides the page beside it from assistive technology.
-      modal={pinned ? false : modal}
+      modal={modal}
       // Also keeps a non-modal popup open when focus leaves it
       disablePointerDismissal={pinned || sheet.disablePointerDismissal}
     >
       <SheetContent
         ref={popupRef}
-        id={String(id)}
-        side={sheet.side}
+        id={id}
+        side={side}
         overlay={modal === true}
-        className={cn('items-start', sheet.className)}
+        className={cn('items-start', className)}
         initialFocus={() => touchInitialFocus(popupRef)}
-        finalFocus={() => finalFocusFor(sheet.triggerRef, String(id))}
+        finalFocus={() => finalFocusFor(triggerRef, id)}
         // `wrapTab` keeps Tab in: Base UI's focus trap would hide the page beside the sheet.
         onKeyDown={pinned ? wrapTab : undefined}
       >
         {title && (
-          <SheetHeader sticky className={sheet.titleHidden ? 'hidden' : undefined}>
-            <SheetTitle className="h-6 min-w-0 overflow-x-clip leading-6 text-ellipsis whitespace-nowrap">{title}</SheetTitle>
-            {sheet.titleAside}
+          <SheetHeader sticky className={cn(titleHidden && 'hidden')}>
+            <SheetTitle className="title-line">{title}</SheetTitle>
+            {titleAside}
           </SheetHeader>
         )}
         {description && <SheetDescription>{description}</SheetDescription>}
-        <OverlayCloseContext value={{ close: closeSheet, back: closeSheet, surface: 'popup' }}>
-          <ContentKeyTransition contentKey={sheet.contentKey}>{sheet.content}</ContentKeyTransition>
+        <OverlayCloseContext value={{ close, back: close, surface: 'popup' }}>
+          <ContentKeyTransition contentKey={contentKey}>{content}</ContentKeyTransition>
         </OverlayCloseContext>
       </SheetContent>
     </Sheet>

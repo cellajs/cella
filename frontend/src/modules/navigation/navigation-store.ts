@@ -48,25 +48,9 @@ interface NavigationStoreState {
   reset: () => void;
 }
 
-interface InitStore
-  extends Pick<
-    NavigationStoreState,
-    | 'recentSearches'
-    | 'recentSelections'
-    | 'searchCollapsedTypes'
-    | 'keepNavOpen'
-    | 'activeSections'
-    | 'navSheetOpen'
-    | 'navSheetOrganizationId'
-    | 'lastOrganizationId'
-    | 'keepOpenPreference'
-    | 'floatingNavActive'
-    | 'navSheetPanel'
-  > {}
-
 const maxRecentSelections = 6;
 
-const initStore: InitStore = {
+const initStore = {
   recentSearches: [],
   recentSelections: [],
   searchCollapsedTypes: {},
@@ -78,90 +62,94 @@ const initStore: InitStore = {
   floatingNavActive: false,
   activeSections: null,
   navSheetPanel: null,
-};
+} satisfies Partial<NavigationStoreState>;
 
 export const useNavigationStore = create<NavigationStoreState>()(
   devtools(
-    immer(
-      persist(
-        (set, get) => ({
-          ...initStore,
-          saveRecentSearch: (value) => {
-            const recentSearches = addRecentSearch(get().recentSearches, value);
-            // An unchanged list would still write the persisted store
-            if (recentSearches === get().recentSearches) return;
-            set((state) => {
-              state.recentSearches = recentSearches;
-            });
-          },
-          removeRecentSearch: (value) => {
-            const recentSearches = withoutRecentEntry(get().recentSearches, value);
-            if (recentSearches === get().recentSearches) return;
-            set((state) => {
-              state.recentSearches = recentSearches;
-            });
-          },
-          saveRecentSelection: (entry, isAvailable) => {
-            const rest = get().recentSelections.filter((other) => other.id !== entry.id && isAvailable(other));
-            set((state) => {
-              state.recentSelections = [entry, ...rest].slice(0, maxRecentSelections);
-            });
-          },
-          removeRecentSelection: (id) => {
-            const recentSelections = get().recentSelections;
-            if (!recentSelections.some((entry) => entry.id === id)) return;
-            set((state) => {
-              state.recentSelections = recentSelections.filter((entry) => entry.id !== id);
-            });
-          },
-          toggleSearchCollapsed: (entityType) => {
-            set((state) => {
-              state.searchCollapsedTypes[entityType] = !state.searchCollapsedTypes[entityType];
-            });
-          },
-          setNavSheetOpen: (navSheetOpen, organizationId = null) => {
-            set((state) => {
-              state.navSheetOpen = navSheetOpen;
-              if (!navSheetOpen) {
-                state.navSheetPanel = null;
-                return;
-              }
-              state.navSheetOrganizationId = organizationId;
-              if (organizationId) state.lastOrganizationId = organizationId;
-            });
-          },
-          setKeepNavOpen: (keepNavOpen) => set({ keepNavOpen }),
-          setKeepOpenPreference: (keepOpenPreference) => set({ keepOpenPreference }),
-          setFloatingNavActive: (floatingNavActive) => set({ floatingNavActive }),
-          setSectionOpen: (sectionKey, open) => {
-            set((state) => {
-              state.activeSections = { ...state.activeSections, [sectionKey]: open };
-            });
-          },
-          toggleNavSheetPanel: (panel) => {
-            set((state) => {
-              state.navSheetPanel = state.navSheetPanel === panel ? null : panel;
-            });
-          },
-          reset: () => set(initStore),
-        }),
-        {
-          // Version 1 kept recent selections per entity type: those start over
-          version: 2,
-          migrate: (persisted) => ({ ...(isRecord(persisted) ? persisted : {}), recentSelections: [] }),
-          name: 'navigation',
-          skipHydration: true,
-          partialize: (state) => ({
-            keepOpenPreference: state.keepOpenPreference,
-            activeSections: state.activeSections,
-            recentSearches: state.recentSearches,
-            recentSelections: state.recentSelections,
-            searchCollapsedTypes: state.searchCollapsedTypes,
-            lastOrganizationId: state.lastOrganizationId,
-          }),
-          storage: createJSONStorage(() => idbKvStorage('navigation')),
+    persist(
+      immer((set, get) => ({
+        ...initStore,
+        saveRecentSearch: (value) => {
+          const recentSearches = addRecentSearch(get().recentSearches, value);
+          // An unchanged list would still write the persisted store
+          if (recentSearches === get().recentSearches) return;
+          set((state) => {
+            state.recentSearches = recentSearches;
+          });
         },
-      ),
+        removeRecentSearch: (value) => {
+          const recentSearches = withoutRecentEntry(get().recentSearches, value);
+          if (recentSearches === get().recentSearches) return;
+          set((state) => {
+            state.recentSearches = recentSearches;
+          });
+        },
+        saveRecentSelection: (entry, isAvailable) => {
+          const rest = get().recentSelections.filter((other) => other.id !== entry.id && isAvailable(other));
+          set((state) => {
+            state.recentSelections = [entry, ...rest].slice(0, maxRecentSelections);
+          });
+        },
+        removeRecentSelection: (id) => {
+          const recentSelections = get().recentSelections;
+          if (!recentSelections.some((entry) => entry.id === id)) return;
+          set((state) => {
+            state.recentSelections = recentSelections.filter((entry) => entry.id !== id);
+          });
+        },
+        toggleSearchCollapsed: (entityType) => {
+          set((state) => {
+            state.searchCollapsedTypes[entityType] = !state.searchCollapsedTypes[entityType];
+          });
+        },
+        setNavSheetOpen: (navSheetOpen, organizationId = null) => {
+          set((state) => {
+            state.navSheetOpen = navSheetOpen;
+            if (!navSheetOpen) {
+              state.navSheetPanel = null;
+              return;
+            }
+            state.navSheetOrganizationId = organizationId;
+            if (organizationId) state.lastOrganizationId = organizationId;
+          });
+        },
+        setKeepNavOpen: (keepNavOpen) => {
+          if (keepNavOpen !== get().keepNavOpen) set({ keepNavOpen });
+        },
+        setKeepOpenPreference: (keepOpenPreference) => {
+          if (keepOpenPreference !== get().keepOpenPreference) set({ keepOpenPreference });
+        },
+        setFloatingNavActive: (floatingNavActive) => {
+          if (floatingNavActive !== get().floatingNavActive) set({ floatingNavActive });
+        },
+        setSectionOpen: (sectionKey, open) => {
+          set((state) => {
+            state.activeSections = { ...state.activeSections, [sectionKey]: open };
+          });
+        },
+        toggleNavSheetPanel: (panel) => {
+          set((state) => {
+            state.navSheetPanel = state.navSheetPanel === panel ? null : panel;
+          });
+        },
+        reset: () => set(initStore),
+      })),
+      {
+        // Version 1 kept recent selections per entity type: those start over
+        version: 2,
+        migrate: (persisted) => ({ ...(isRecord(persisted) ? persisted : {}), recentSelections: [] }),
+        name: 'navigation',
+        skipHydration: true,
+        partialize: (state) => ({
+          keepOpenPreference: state.keepOpenPreference,
+          activeSections: state.activeSections,
+          recentSearches: state.recentSearches,
+          recentSelections: state.recentSelections,
+          searchCollapsedTypes: state.searchCollapsedTypes,
+          lastOrganizationId: state.lastOrganizationId,
+        }),
+        storage: createJSONStorage(() => idbKvStorage('navigation')),
+      },
     ),
     { enabled: isDebugMode, name: 'navigation store' },
   ),

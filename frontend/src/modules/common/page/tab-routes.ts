@@ -132,7 +132,7 @@ export function resolveNavTabs(parentRouteId: string, { dataTabs = [], ...option
 
   const candidates = [...getNavTabCandidates(parentRouteId), ...getDataTabCandidates(parentRouteId, dataTabs)];
   return resolvePlacementList(slot, candidates, options).map(({ id, path, params, ...tab }) =>
-    'text' in tab ? { id, text: tab.text, path, params } : { id, label: tab.label, path, params },
+    'text' in tab ? { id, text: tab.text, path, params } : { id, label: tab.label, resource: tab.resource, path, params },
   );
 }
 

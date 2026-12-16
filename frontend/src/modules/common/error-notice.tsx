@@ -2,7 +2,7 @@
 
 import { onlineManager } from '@tanstack/react-query';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
-import { BuildingIcon, ChevronUpIcon, HouseIcon, MessageCircleQuestionMarkIcon, RefreshCwIcon } from 'lucide-react';
+import { BuildingIcon, ChevronDownIcon, HouseIcon, MessageCircleQuestionMarkIcon, RefreshCwIcon } from 'lucide-react';
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { FallbackProps } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
@@ -10,9 +10,10 @@ import { ApiError, isNetworkError, NetworkError } from '~/lib/api';
 import { reloadApp } from '~/lib/app-update';
 import type { BoundaryType } from '~/lib/boundary';
 import { isEmbedded } from '~/lib/embedded-context';
-import { getErrorInfo } from '~/lib/get-error-info';
+import { errorDetailRows, errorReportText, getErrorInfo } from '~/lib/get-error-info';
 import { AppFooter } from '~/modules/common/app-footer';
 import { askForHelp } from '~/modules/common/chat-support/ask-for-help';
+import { CodeCopyButton } from '~/modules/common/code-copy-button';
 import { Dialoger } from '~/modules/common/dialoger/dialoger';
 import { Dropdowner } from '~/modules/common/dropdowner/dropdowner';
 import { Button } from '~/modules/ui/button';
@@ -33,19 +34,6 @@ interface ErrorNoticeProps {
 const isChunkLoadFailure = (error: unknown): error is TypeError =>
   error instanceof TypeError && /dynamically imported module|Importing a module script failed/.test(error.message);
 
-const errorDetailRows = (error: ApiError) =>
-  [
-    ['c:request_id', error.instance],
-    ['c:timestamp', new Date(error.timestamp ?? Date.now()).toUTCString()],
-    ['c:message', error.message],
-    ['c:type', error.type],
-    ['c:resource_type', error.entityType],
-    ['c:http_status', error.status],
-    ['c:severity', error.severity],
-    ['c:server_version', error.version?.slice(0, 10)],
-    ['c:app_version', __APP_VERSION__.slice(0, 10)],
-  ] as const;
-
 function ErrorDetails({ error }: { error: ApiError }) {
   const { t } = useTranslation();
   const [showDetails, setShowDetails] = useState(false);
@@ -55,16 +43,19 @@ function ErrorDetails({ error }: { error: ApiError }) {
       <Collapsible open={showDetails} onOpenChange={setShowDetails}>
         <CollapsibleTrigger render={<Button variant="link" size="sm" className="text-destructive flex w-full whitespace-pre-wrap" />}>
           <span>{showDetails ? t('c:hide_details') : t('c:show_details')}</span>
-          <ChevronUpIcon className={cn('transition-transform', !showDetails && 'rotate-180')} />
+          <ChevronDownIcon className={cn('transition-transform duration-200', showDetails && 'rotate-180')} />
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <div className="mx-auto grid w-fit grid-cols-[auto_1fr] place-items-start gap-1 pb-4 text-sm">
-            {errorDetailRows(error).map(([label, value]) => (
-              <Fragment key={label}>
-                <div className="justify-self-end pr-4 font-medium">{t(label)}</div>
-                <div className="wrap-anywhere">{value || '-'}</div>
-              </Fragment>
-            ))}
+          <div className="mx-auto flex w-fit items-start gap-2 pb-4">
+            <div className="grid grid-cols-[auto_1fr] place-items-start gap-1 text-sm">
+              {errorDetailRows(error).map(([label, value]) => (
+                <Fragment key={label}>
+                  <div className="justify-self-end pr-4 font-medium">{t(label)}</div>
+                  <div className="wrap-anywhere">{value || '-'}</div>
+                </Fragment>
+              ))}
+            </div>
+            <CodeCopyButton value={() => errorReportText(error)} variant="ghost" className="shrink-0" />
           </div>
         </CollapsibleContent>
       </Collapsible>

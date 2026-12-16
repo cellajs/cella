@@ -28,7 +28,7 @@ function MfaConfirmation({ mfaRequired }: MfaConfirmationProps) {
       variant={mfaRequired ? 'default' : 'destructive'}
       icon={mfaRequired ? ShieldCheckIcon : ShieldMinusIcon}
       label={t(mfaRequired ? 'c:enable_resource' : 'c:disable_resource', { resource: t('c:mfa_short') })}
-      pending={isPending}
+      loading={isPending}
       onConfirm={() => toggleMfa({ mfaRequired }, { onSuccess: overlay?.close })}
     />
   );
@@ -48,7 +48,7 @@ export function MfaSwitch() {
     dialoger.getState().create(<MfaConfirmation mfaRequired={mfaRequired} />, {
       id: 'mfa-confirmation',
       triggerRef,
-      className: 'max-w-xl',
+      className: 'sm:max-w-xl',
       title: t(`c:${action}_resource`, { resource: t('c:mfa_short') }),
       description: t(`c:confirm.${action}_mfa`),
     });

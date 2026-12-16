@@ -37,19 +37,23 @@ export const offlineFilesRules = (tier: OfflineFilesTier): OfflineFilesRules => 
 export const defaultOfflineFilesTier = (): OfflineFilesTier =>
   typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? 'previews' : 'recent';
 
-interface OfflineFilesState {
+interface OfflineFilesStoreState {
   /** Null until the user picks a tier on this device; `defaultOfflineFilesTier` applies meanwhile. */
   tier: OfflineFilesTier | null;
   setTier: (tier: OfflineFilesTier) => void;
   reset: () => void;
 }
 
-export const useOfflineFilesStore = create<OfflineFilesState>()(
+const initStore = { tier: null } satisfies Partial<OfflineFilesStoreState>;
+
+export const useOfflineFilesStore = create<OfflineFilesStoreState>()(
   persist(
-    (set) => ({
-      tier: null,
-      setTier: (tier) => set({ tier }),
-      reset: () => set({ tier: null }),
+    (set, get) => ({
+      ...initStore,
+      setTier: (tier) => {
+        if (tier !== get().tier) set({ tier });
+      },
+      reset: () => set(initStore),
     }),
     {
       version: 1,

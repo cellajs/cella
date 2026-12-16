@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
-import { contactFormHandler } from '~/modules/common/contact-form/contact-form-handler';
+import { openContactDialog } from '~/modules/common/contact-form/open-contact-dialog';
 import { AboutStatement } from '~/modules/marketing/about/section';
 import { TryDemoButton } from '~/modules/marketing/about/try-demo-button';
 import { Button } from '~/modules/ui/button';
@@ -30,7 +30,7 @@ export function CallToAction() {
         >
           {t('c:view_docs')}
         </Button>
-        <Button ref={buttonRef} variant="secondary" size="xl" onClick={() => contactFormHandler(buttonRef)} className="rounded-full px-10">
+        <Button ref={buttonRef} variant="secondary" size="xl" onClick={() => openContactDialog(buttonRef)} className="rounded-full px-10">
           {t('c:talk_to_us')}
         </Button>
       </div>

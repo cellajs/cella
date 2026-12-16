@@ -43,7 +43,7 @@ function openChannelInvitationsSheet(channel: EnrichedChannel, triggerRef: Trigg
       </Suspense>
     </div>,
     {
-      id: 'pending-invites',
+      id: `pending-invites-${channel.id}`,
       triggerRef,
       side: 'right',
       title: i18n.t('c:pending_invitations'),

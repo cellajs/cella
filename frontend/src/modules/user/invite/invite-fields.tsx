@@ -4,7 +4,7 @@ import { PlusIcon } from 'lucide-react';
 import { type ClipboardEvent, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { lowercaseLabel } from 'shared/i18n-text';
-import { tileTones } from '~/modules/common/expandable-tile';
+import { variantTextClasses } from '~/modules/common/expandable-tile';
 import { StatusDot } from '~/modules/common/status-dot';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { FormControl, FormItem, FormLabel } from '~/modules/ui/form';
@@ -54,7 +54,7 @@ function InviteFieldLine({ list, check }: { list: InviteList; check: InviteCheck
         <>
           <StatusDot variant="destructive" pulse={false} />
           <span className="min-w-0">
-            <span className={cn('font-medium', tileTones.destructive)}>{t('c:invite_state_not_address')}</span>
+            <span className={cn('font-medium', variantTextClasses.destructive)}>{t('c:invite_state_not_address')}</span>
             {` · ${lowercaseLabel(t('c:invite_state_check_spelling'))}`}
           </span>
         </>

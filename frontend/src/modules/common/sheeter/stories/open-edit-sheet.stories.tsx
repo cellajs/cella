@@ -90,7 +90,7 @@ async function openAndClose(canvasElement: HTMLElement, { id, title, container }
 export const User: Story = {
   args: { open: (triggerRef) => openUpdateUserSheet(user, triggerRef) },
   play: async ({ canvasElement }) => {
-    const sheet = await openAndClose(canvasElement, { id: 'update-user', title: 'Edit user', container: 'container w-full' });
+    const sheet = await openAndClose(canvasElement, { id: `update-user-${user.id}`, title: 'Edit user', container: 'container w-full' });
     await expect(sheet.querySelectorAll('[data-slot="card"]')).toHaveLength(1);
   },
 };
@@ -127,7 +127,7 @@ export const TenantSheet: Story = {
     };
   },
   play: async ({ canvasElement }) => {
-    const sheet = await openAndClose(canvasElement, { id: 'update-tenant', title: 'Edit tenant', container: 'container w-full' });
+    const sheet = await openAndClose(canvasElement, { id: `update-tenant-${tenant.id}`, title: 'Edit tenant', container: 'container w-full' });
     const cards = [...sheet.querySelectorAll('[data-slot="card"]')];
     await expect(cards).toHaveLength(2);
     await expect(cards[0]).toHaveClass('mb-4');

@@ -5,7 +5,7 @@ import { CheckIcon, SparklesIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
-import { contactFormHandler } from '~/modules/common/contact-form/contact-form-handler';
+import { openContactDialog } from '~/modules/common/contact-form/open-contact-dialog';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { pricingPlans } from '~/modules/marketing/marketing-config';
 import { WaitlistForm } from '~/modules/requests/waitlist-form';
@@ -56,7 +56,7 @@ function PricingPlanCard({ plan: { id, className, featureCount, popular, discoun
   const price = `about:pricing.plan_${id}.title` as const;
 
   const actionHandlers: Record<PricingPlan['action'], () => void> = {
-    contact_us: () => contactFormHandler(buttonRef),
+    contact_us: () => openContactDialog(buttonRef),
     sign_in: () => navigate({ to: '/auth/authenticate', replace: true }),
     waitlist_request: () =>
       dialoger.getState().create(<WaitlistForm />, {

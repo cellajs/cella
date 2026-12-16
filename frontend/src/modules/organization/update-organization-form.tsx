@@ -13,7 +13,7 @@ import { AvatarFormField } from '~/modules/common/form-fields/avatar-form-field'
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { InputFormField } from '~/modules/common/form-fields/input-form-field';
-import { TimezoneFormField } from '~/modules/common/form-fields/select-combobox/timezone';
+import { TimezoneFormField } from '~/modules/common/form-fields/select-combobox/timezone-form-field';
 import { SelectLanguage } from '~/modules/common/form-fields/select-language';
 import { SlugFormField } from '~/modules/common/form-fields/slug-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
@@ -153,6 +153,7 @@ export function UpdateOrganizationForm({ organization, callback }: UpdateOrganiz
 
 function DefaultLanguageField({ form }: { form: ReturnType<typeof useFormWithDraft<FormValues>> }) {
   const { t } = useTranslation();
+  const labelId = useId();
   const languages = useWatch({ control: form.control, name: 'languageCodes' }) || [];
 
   return (
@@ -164,10 +165,10 @@ function DefaultLanguageField({ form }: { form: ReturnType<typeof useFormWithDra
 
         return (
           <FormItem name="defaultLanguageCode">
-            <FormLabel help={t('c:default_language_code.text')} required>
+            <FormLabel id={labelId} help={t('c:default_language_code.text')} required>
               {t('c:default_language_code')}
             </FormLabel>
-            <SelectLanguage options={languages} value={field.value ?? appConfig.defaultLanguageCode} onChange={field.onChange} />
+            <SelectLanguage options={languages} value={field.value ?? appConfig.defaultLanguageCode} onChange={field.onChange} labelId={labelId} />
             <FormMessage />
           </FormItem>
         );

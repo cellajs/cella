@@ -29,7 +29,7 @@ import { useUserStore } from '~/modules/user/user-store';
 import type { QueryOrgContext } from '~/query/types';
 import { dateShort } from '~/utils/format-date';
 
-const statusTones = { building: 'info', ready: 'success', failed: 'destructive' } as const satisfies Record<Bundle['status'], StatusDotVariant>;
+const statusVariants = { building: 'info', ready: 'success', failed: 'destructive' } as const satisfies Record<Bundle['status'], StatusDotVariant>;
 
 const newestFirst = (a: Bundle, b: Bundle) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0);
 
@@ -50,7 +50,7 @@ export function BundlesCard({ organization }: { organization: Pick<EnrichedOrgan
     openExportDialog(channelExportDefinition({ ...context, entityType: 'organization', id: organization.id, name: organization.name }), triggerRef);
 
   return (
-    <ToolCard label="c:bundle_other" description={t('c:export.card.text', { days: appConfig.retention.bundleDaysAfterReady })}>
+    <ToolCard title="c:bundle_other" description={t('c:export.card.text', { days: appConfig.retention.bundleDaysAfterReady })}>
       <div className="flex flex-col gap-4">
         <div>
           <Button ref={triggerRef} variant="secondary" className="max-sm:w-full" onClick={openDialog}>
@@ -129,7 +129,7 @@ function BundleTile({ bundle, context }: { bundle: Bundle; context: QueryOrgCont
       value={bundle.id}
       icon={<PackageIcon />}
       title={bundle.name}
-      status={{ tone: statusTones[bundle.status], label: t(`c:export.status.${bundle.status}`) }}
+      status={{ variant: statusVariants[bundle.status], label: t(`c:export.status.${bundle.status}`) }}
       meta={<TileMeta bundle={bundle} />}
       details={
         <>
@@ -149,8 +149,8 @@ function BundleTile({ bundle, context }: { bundle: Bundle; context: QueryOrgCont
       }
       actions={
         confirming ? (
-          <TileConfirm question={<NamedText i18nKey="c:confirm.delete_resource" name={bundle.name} values={{ resource: t('c:bundle') }} />}>
-            <DeleteForm resource="c:bundle" pending={isPending} onDelete={() => deleteBundles([bundle])} onCancel={() => setConfirming(false)} />
+          <TileConfirm title={<NamedText i18nKey="c:confirm.delete_resource" name={bundle.name} values={{ resource: t('c:bundle') }} />}>
+            <DeleteForm resource="c:bundle" loading={isPending} onConfirm={() => deleteBundles([bundle])} onCancel={() => setConfirming(false)} />
           </TileConfirm>
         ) : (
           <>

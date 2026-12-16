@@ -53,12 +53,12 @@ interface SyncStoreState {
   reset: () => void;
 }
 
-const initStore: Pick<SyncStoreState, 'generation' | 'caughtUpAt' | 'refetchDueAt' | 'orgs'> = {
+const initStore = {
   generation: null,
   caughtUpAt: null,
   refetchDueAt: null,
   orgs: {},
-};
+} satisfies Partial<SyncStoreState>;
 
 const numbersByName = z.record(z.string(), z.number());
 /** Version 1's stored shape, less its per-channel cursors: its organization cursors moved by this version's rules. */
@@ -170,7 +170,7 @@ export const syncStore = createStore<SyncStoreState>()(
           return views;
         },
 
-        reset: () => set(() => initStore),
+        reset: () => set(initStore),
       })),
       {
         name: 'sync',

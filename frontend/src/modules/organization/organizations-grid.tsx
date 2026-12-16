@@ -33,7 +33,7 @@ export function OrganizationsGrid({ memberUserId }: { memberUserId: string }) {
       <EntityGridBar
         queryKey={queryOptions.queryKey}
         searchVars={baseSearch}
-        label="c:organization"
+        resource="c:organization"
         setSearch={setSearch}
         sortOptions={sortOptions}
       />
@@ -41,7 +41,7 @@ export function OrganizationsGrid({ memberUserId }: { memberUserId: string }) {
       <SearchScope q={search.q}>
         <BaseEntityGrid
           {...{ list, isFiltered }}
-          label="c:organization"
+          resource="c:organization"
           renderTile={(entity) => <ChannelTile entity={entity} membership={ofAnotherUser ? null : <ChannelTileMembership />} />}
           onResetFilters={() => setSearch({ q: '' })}
           queryKey={queryOptions.queryKey}

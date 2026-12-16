@@ -8,7 +8,7 @@ import { scrollToSectionById } from '~/hooks/scroll-spy';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { useCurrentSection } from '~/hooks/use-scroll-spy';
 import type { TKey } from '~/lib/i18n-locales';
-import { ExpandRow } from '~/modules/common/row-expand-toggle';
+import { ExpandRow } from '~/modules/common/expand-row';
 import { SpyNavItem } from '~/modules/common/spy-nav-item';
 import type { LegalSubject } from '~/modules/legal/legal-config';
 import { type LegalSectionConfig, legalOverviewId } from '~/modules/legal/legal-types';
@@ -50,7 +50,7 @@ export function LegalAside({ subjects, currentSubject, className }: LegalAsidePr
   const currentSection = spySection || legalOverviewId;
 
   return (
-    <div className={cn('no-focus-ring:gap-0 mb-6 flex w-full flex-col gap-2', className)}>
+    <nav aria-label={t('c:legal')} className={cn('no-focus-ring:gap-0 mb-6 flex w-full flex-col gap-2', className)}>
       {subjects.map(({ id, label, sections }) => {
         const isActive = id === currentSubject;
         const isExpanded = expanded === id;
@@ -109,6 +109,6 @@ export function LegalAside({ subjects, currentSubject, className }: LegalAsidePr
           </Collapsible>
         );
       })}
-    </div>
+    </nav>
   );
 }

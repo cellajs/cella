@@ -12,7 +12,7 @@ import {
   useFormState,
 } from 'react-hook-form';
 import { useBeforeUnload } from '~/hooks/use-before-unload';
-import { draftStore, useDraftStore } from '~/modules/common/form/draft-store';
+import { draftStore } from '~/modules/common/form/draft-store';
 import { defaultOnInvalid } from '~/modules/common/form/form-on-invalid';
 import { flushKvWrites } from '~/query/idb-kv-storage';
 import { onPageHide } from '~/utils/on-page-hide';
@@ -26,21 +26,17 @@ type HandleChanges<TFieldValues extends FieldValues> = (
 const changedKeys = (values: FieldValues, defaults: FieldValues = {}) =>
   Object.keys(values).filter((key) => JSON.stringify(values[key]) !== JSON.stringify(defaults[key]));
 
+interface UseFormWithDraftOptions<TFieldValues extends FieldValues> {
+  formOptions?: UseFormProps<TFieldValues>;
+  /** Runs after a draft written from outside loads, to remount an editor that reads its value only at creation. */
+  onDraftLoad?: () => void;
+}
+
 /** A create form submits through `handleSubmit`, an update form through `handleChanges`; a dirty form holds the unload. */
 export function useFormWithDraft<TFieldValues extends FieldValues = FieldValues>(
   formId: string,
-  options?: {
-    formOptions?: UseFormProps<TFieldValues>;
-    /** Runs after a draft written from outside loads, to remount an editor that reads its value only at creation. */
-    onDraftLoad?: () => void;
-  },
+  { formOptions, onDraftLoad }: UseFormWithDraftOptions<TFieldValues> = {},
 ): UseFormReturn<TFieldValues> & { isDirty: boolean; loading: boolean; handleChanges: HandleChanges<TFieldValues> } {
-  const { formOptions, onDraftLoad } = options || {};
-
-  const getDraftForm = useDraftStore((state) => state.getForm);
-  const setDraftForm = useDraftStore((state) => state.setForm);
-  const resetDraftForm = useDraftStore((state) => state.resetForm);
-
   const form = useForm<TFieldValues>(formOptions);
 
   const [loading, setLoading] = useState(true);
@@ -55,9 +51,9 @@ export function useFormWithDraft<TFieldValues extends FieldValues = FieldValues>
     if (isDirty) {
       const values = form.getValues();
       const keys = changedKeys(values, form.formState.defaultValues).filter((key) => values[key] !== undefined);
-      if (keys.length > 0) setDraftForm(formId, structuredClone(Object.fromEntries(keys.map((key) => [key, values[key]]))));
+      if (keys.length > 0) draftStore.getState().setForm(formId, structuredClone(Object.fromEntries(keys.map((key) => [key, values[key]]))));
     } else {
-      resetDraftForm(formId);
+      draftStore.getState().resetForm(formId);
     }
     // Skips the storage debounce: a reload would lose the write it still holds.
     flushKvWrites();
@@ -104,7 +100,7 @@ export function useFormWithDraft<TFieldValues extends FieldValues = FieldValues>
   };
 
   const restoreDraft = useEffectEvent(() => {
-    const draftData = getDraftForm(formId);
+    const draftData = draftStore.getState().getForm(formId);
     if (draftData) loadDraft(draftData);
     setLoading(false);
   });
@@ -145,7 +141,7 @@ export function useFormWithDraft<TFieldValues extends FieldValues = FieldValues>
       isResettingRef.current = true;
       clearTimeout(draftTimeoutRef.current);
       draftTimeoutRef.current = undefined;
-      resetDraftForm(formId);
+      draftStore.getState().resetForm(formId);
       flushKvWrites();
       form.reset(values, keepStateOptions);
       isResettingRef.current = false;

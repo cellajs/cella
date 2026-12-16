@@ -1,21 +1,19 @@
 // review:unreviewed
 
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import type { TKey } from '~/lib/i18n-locales';
+import { type TableBarAction, TableBarActionButton } from '~/modules/common/data-table/table-bar-action-button';
 import { TableBarSearch, type TableBarSearchProps } from '~/modules/common/data-table/table-bar-search';
 import { TableCount } from '~/modules/common/data-table/table-count';
 import { TableFilterBar } from '~/modules/common/data-table/table-filter-bar';
 import { ViewMenu, type ViewMenuProps } from '~/modules/common/data-table/view-menu';
-import { FocusView } from '~/modules/common/focus-view';
-import type { IconComponent } from '~/modules/common/icons/types';
-import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
+import { FocusViewToggle } from '~/modules/common/focus-view';
 import { countText } from '~/modules/common/search/count-text';
 import type { SearchChipsFieldProps, SearchFilters } from '~/modules/common/search/types';
 import { SelectionActionBar } from '~/modules/common/selection-action-bar';
 import { FloatingAction } from '~/modules/navigation/floating-nav/floating-action';
-import { Button } from '~/modules/ui/button';
 
 interface TableBarFiltersOptions<T extends { q?: string }> {
   searchVars: T;
@@ -48,35 +46,14 @@ export function tableBarFilters<T extends { q?: string }>(options: TableBarFilte
   return { isFiltered, onSearch, onResetFilters };
 }
 
-export interface TableBarAction {
-  icon: IconComponent;
-  /** Translated text; a phone row keeps it for screen readers only. */
-  label: string;
-  ariaLabel?: string;
-  /** Receives the button's ref, for a dialog to return focus to. */
-  onClick: (triggerRef: TriggerRef) => void;
-}
-
-export function TableBarActionButton({ action }: { action: TableBarAction }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const { icon: Icon, label, ariaLabel, onClick } = action;
-
-  return (
-    <Button ref={ref} aria-label={ariaLabel} onClick={() => onClick(ref)}>
-      <Icon />
-      <span className="max-sm:sr-only">{label}</span>
-    </Button>
-  );
-}
-
 export interface TableBarShellProps<TRow extends object> extends Omit<ReturnType<typeof tableBarFilters>, 'onSearch'> {
   onSearch: SearchChipsFieldProps['onSearch'];
   searchVars: { q?: string };
   /** Null while loading keeps the last count shown; undefined shows no count. */
   total: number | null | undefined;
-  /** Count label, pluralized by the total. */
-  label: TKey;
-  /** Identifies what the list counts: a new `countKey` or `label` drops the kept count. */
+  /** The counted noun, pluralized by the total. */
+  resource: TKey;
+  /** Identifies what the list counts: a new `countKey` or `resource` drops the kept count. */
   countKey?: string;
   searchName: string;
   allowOfflineSearch?: boolean;
@@ -109,7 +86,7 @@ export function TableBarShell<TRow extends object>({
   onResetFilters,
   searchVars,
   total,
-  label,
+  resource,
   countKey,
   searchName,
   allowOfflineSearch,
@@ -129,14 +106,14 @@ export function TableBarShell<TRow extends object>({
   const isMobile = useBreakpointBelow('sm');
   const isActionFloating = !!action && floatAction && isMobile;
 
-  const { wide, label: searchLabel, isSearching, onOpen } = searchField;
+  const { wide, label, isSearching, onOpen } = searchField;
 
-  // Keeps the last known count while `total` is null; a new `label` or `countKey` drops it.
-  const counted = `${label}:${countKey ?? ''}`;
+  // Keeps the last known count while `total` is null; a new `resource` or `countKey` drops it.
+  const counted = `${resource}:${countKey ?? ''}`;
   const [kept, setKept] = useState({ total, counted });
   if (counted !== kept.counted || (total !== null && total !== kept.total)) setKept({ total, counted });
   const shownTotal = kept.total ?? null;
-  const resultCount = shownTotal === null ? undefined : { count: shownTotal, resource: label };
+  const resultCount = shownTotal === null ? undefined : { count: shownTotal, resource };
   // Empty for no results: the list's empty state says so and offers the clear
   const foundCount = isFiltered && resultCount?.count ? countText(t, resultCount, { found: true }) : '';
 
@@ -159,7 +136,7 @@ export function TableBarShell<TRow extends object>({
               wide={wide}
               isSearching={isSearching}
               name={searchName}
-              label={searchLabel ?? t('c:placeholder.search_list')}
+              label={label ?? t('c:placeholder.search_list')}
               value={searchVars.q ?? ''}
               resultCount={resultCount}
               onSearch={onSearch}
@@ -167,10 +144,10 @@ export function TableBarShell<TRow extends object>({
             />
           </div>
         }
-        actions={action && !isActionFloating && <TableBarActionButton action={action} />}
+        actions={action && !isActionFloating && <TableBarActionButton {...action} />}
         count={
           !wide && (
-            <TableCount count={shownTotal} found={isFiltered} label={label}>
+            <TableCount count={shownTotal} found={isFiltered} resource={resource}>
               {countExtra}
             </TableCount>
           )
@@ -179,7 +156,7 @@ export function TableBarShell<TRow extends object>({
           <>
             <ViewMenu {...viewMenu} export={viewMenu?.export && { count: resultCount, ...viewMenu.export }} />
             {controls}
-            {focusView && <FocusView />}
+            {focusView && <FocusViewToggle />}
           </>
         }
       />

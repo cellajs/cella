@@ -10,9 +10,9 @@ import { scrollToSectionById } from '~/hooks/scroll-spy';
 import { useDebounce } from '~/hooks/use-debounce';
 import { isTouchInteraction } from '~/lib/input-modality';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
-import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { MatchTerms } from '~/modules/common/match-highlight/match-terms';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { ComboboxSearchInput } from '~/modules/common/search/combobox-search-input';
 import { SearchDialogBar } from '~/modules/common/search/search-dialog-bar';
 import { type HistoryEntry, SearchHistoryGroup } from '~/modules/common/search/search-history-group';
@@ -21,7 +21,7 @@ import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { MethodLabel } from '~/modules/docs/operations/method-label';
 import { StruckText } from '~/modules/docs/operations/switched-off-badge';
 import { getDocsSearchClient } from '~/modules/docs/search/client';
-import { useDocsSearchStore } from '~/modules/docs/search/docs-search-store';
+import { docsSearchStore, useDocsSearchStore } from '~/modules/docs/search/docs-search-store';
 import type { DocsSearchResult, DocsSearchScope } from '~/modules/docs/search/types';
 import { docsSidebarSheetId } from '~/modules/docs/sidebar/docs-sidebar-sheet';
 import { docsConfig } from '~/modules/page/content';
@@ -37,6 +37,7 @@ export const docsSearchDialogId = 'docs-search';
 /** Searches docs pages and the API reference on the client: works offline. */
 export function DocsSearch() {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -45,8 +46,6 @@ export function DocsSearch() {
   const debouncedValue = useDebounce(searchValue, 100, { immediateValue: '' });
   const [scope, setScope] = useState<DocsSearchScope>('all');
   const recentSearches = useDocsSearchStore((state) => state.recentSearches);
-  const saveRecentSearch = useDocsSearchStore((state) => state.saveRecentSearch);
-  const removeRecentSearch = useDocsSearchStore((state) => state.removeRecentSearch);
 
   // null for a blank query; previous results stay visible while a new search runs
   const [results, setResults] = useState<DocsSearchResult[] | null>(null);
@@ -83,7 +82,7 @@ export function DocsSearch() {
   }, [debouncedValue, scope, queryClient]);
 
   const close = () => {
-    dialoger.getState().remove(docsSearchDialogId);
+    overlay?.close();
     // On mobile, search opens from the sidebar sheet: close the sheet too.
     sheeter.getState().remove(docsSidebarSheetId);
   };
@@ -94,7 +93,7 @@ export function DocsSearch() {
       setSearchValue(selection.value);
       return;
     }
-    saveRecentSearch(searchValue);
+    docsSearchStore.getState().saveRecentSearch(searchValue);
     void navigate({ to: selection.to, params: selection.params, search: selection.search, hash: selection.hash, resetScroll: false });
     // Queued scroll: resolves once the target section is mounted and laid out.
     if (selection.hash) scrollToSectionById(selection.hash);
@@ -148,7 +147,7 @@ export function DocsSearch() {
             <ContentPlaceholder icon={SearchIcon} title="c:no_resource_found" titleOptions={{ resource: t('c:results') }} className="sm:h-[41vh]" />
           )}
           <ComboboxList className="h-full max-h-none overflow-visible" hidden={results === null ? !recentSearches.length : !results.length}>
-            {results === null && <SearchHistoryGroup searches={recentSearches} onRemove={removeRecentSearch} />}
+            {results === null && <SearchHistoryGroup searches={recentSearches} onRemove={docsSearchStore.getState().removeRecentSearch} />}
             {results !== null && (
               <MatchTerms terms={parseTerms(debouncedValue)}>
                 <div className="p-1">

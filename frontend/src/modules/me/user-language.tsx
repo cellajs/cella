@@ -25,8 +25,6 @@ export function UserLanguage() {
     if (!onlineManager.isOnline()) return toastOffline();
     setChatLanguage(language);
     i18n.changeLanguage(language);
-    dropdowner.getState().remove();
-
     if (user) updateSelf({ body: { languageCode: language } });
   };
 

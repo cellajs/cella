@@ -3,25 +3,25 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { RenderExpandToggle } from '~/modules/common/data-table/tree/render-expand-toggle';
+import { ExpandToggle } from '~/modules/common/data-table/tree/expand-toggle';
 
 /** Tree-table toggle: solid connectors on inner levels, thin lines and hollow bullets on the deepest allowed level. */
 const meta = {
-  title: 'common/RenderExpandToggle',
-  component: RenderExpandToggle,
+  title: 'common/ExpandToggle',
+  component: ExpandToggle,
   tags: ['autodocs'],
   parameters: { layout: 'centered' },
   argTypes: {
     depth: { control: { type: 'number', min: 0, max: 4 } },
     rowHeight: { control: { type: 'number', min: 30, max: 120 } },
     maxDepth: { control: { type: 'number', min: 1, max: 6 } },
-    expanded: { control: 'boolean' },
+    isExpanded: { control: 'boolean' },
     hasChildren: { control: 'boolean' },
     isLastChild: { control: 'boolean' },
     parentIsLastChild: { control: 'boolean' },
   },
   args: {
-    expanded: false,
+    isExpanded: false,
     hasChildren: true,
     rowHeight: 60,
     depth: 0,
@@ -37,7 +37,7 @@ const meta = {
       </div>
     ),
   ],
-} satisfies Meta<typeof RenderExpandToggle>;
+} satisfies Meta<typeof ExpandToggle>;
 
 export default meta;
 
@@ -50,7 +50,7 @@ export const Root: Story = {};
 export const RootLeaf: Story = { args: { hasChildren: false } };
 
 /** Inner row with children: solid 2px connectors. */
-export const InnerExpanded: Story = { args: { depth: 1, expanded: true, hasChildren: true } };
+export const InnerExpanded: Story = { args: { depth: 1, isExpanded: true, hasChildren: true } };
 
 /** Inner leaf row: a filled bullet on the centered track. */
 export const InnerLeaf: Story = { args: { depth: 1, hasChildren: false } };
@@ -72,7 +72,7 @@ export const ShouldFireOnToggle: Story = {
     const [calls, setCalls] = useState(0);
     return (
       <div data-testid="toggle-host" data-calls={calls}>
-        <RenderExpandToggle {...args} onToggle={() => setCalls((c) => c + 1)} />
+        <ExpandToggle {...args} onToggle={() => setCalls((c) => c + 1)} />
       </div>
     );
   },

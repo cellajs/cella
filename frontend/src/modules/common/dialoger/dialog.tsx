@@ -3,7 +3,7 @@
 import { useRef } from 'react';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { dialoger, type InternalDialog } from '~/modules/common/dialoger/dialoger-store';
-import { isDropdownOpen } from '~/modules/common/dropdowner/dropdowner-store';
+import { isDropdownPress } from '~/modules/common/dropdowner/dropdowner-store';
 import { OverlayCloseContext } from '~/modules/common/overlay/overlay-close';
 import { sheetLayerOf } from '~/modules/common/overlay/sheet-layer';
 import type { OverlayCloseDetails } from '~/modules/common/overlay/store-helpers';
@@ -15,7 +15,9 @@ import { cn } from '~/utils/cn';
 import { isHoverContentOpen } from '~/utils/is-hover-content-open';
 
 export function DialogerDialog({ dialog }: { dialog: InternalDialog }) {
-  const { id, open, description, title, layout, className, layer } = dialog;
+  const { id, open, title, titleHidden, description, className, content, triggerRef, keepOpen, layout, layer } = dialog;
+
+  const popupRef = useRef<HTMLDivElement>(null);
 
   const isMobile = useBreakpointBelow('sm');
   const container = isMobile ? undefined : dialog.container;
@@ -34,14 +36,16 @@ export function DialogerDialog({ dialog }: { dialog: InternalDialog }) {
 
   const handleOpenChange = (_nextOpen: boolean, eventDetails: OverlayCloseDetails) => {
     if (eventDetails.reason === 'escape-key' && isHoverContentOpen()) return;
-    if (eventDetails.reason === 'outside-press' && (isDropdownOpen() || inline)) return;
-    if (dialog.keepOpen?.()) return;
+    if (eventDetails.reason === 'outside-press' && (isDropdownPress() || inline)) return;
+    if (keepOpen?.()) return eventDetails.cancel();
     close();
   };
 
-  const popupRef = useRef<HTMLDivElement>(null);
+  const handleSpotlightDismiss = () => {
+    if (!isDropdownPress() && !keepOpen?.()) close();
+  };
 
-  useSpotlight(`dialog-${id}`, open && !!container?.overlay, close, sheetLayerOf(containerElement));
+  useSpotlight(`dialog-${id}`, open && !!container?.overlay, handleSpotlightDismiss, sheetLayerOf(containerElement));
 
   return (
     <Dialog
@@ -52,7 +56,7 @@ export function DialogerDialog({ dialog }: { dialog: InternalDialog }) {
     >
       <DialogContent
         ref={popupRef}
-        id={String(id)}
+        id={id}
         placement={placement}
         viewportClassName={isSearch ? searchDialogLayout.viewportClassName : undefined}
         className={cn(
@@ -61,19 +65,19 @@ export function DialogerDialog({ dialog }: { dialog: InternalDialog }) {
           containerElement && (container?.overlay ? 'spotlight-lift' : 'z-40'),
         )}
         initialFocus={() => touchInitialFocus(popupRef)}
-        finalFocus={() => finalFocusFor(dialog.triggerRef, String(id))}
+        finalFocus={() => finalFocusFor(triggerRef, id)}
       >
         {title && (
           <DialogHeader
             sticky
             closeButton={!isDock}
-            className={cn(isDock && 'justify-center', (dialog.titleHidden || isSearch) && 'hidden', inline && 'sm:top-4')}
+            className={cn(isDock && 'justify-center', (titleHidden || isSearch) && 'hidden', inline && 'sm:top-4')}
           >
-            <DialogTitle className="h-6 min-w-0 truncate leading-6">{title}</DialogTitle>
+            <DialogTitle className="title-line">{title}</DialogTitle>
           </DialogHeader>
         )}
         {description && <DialogDescription className={cn(isDock && 'text-center')}>{description}</DialogDescription>}
-        <OverlayCloseContext value={{ close, back: close, surface: 'popup' }}>{dialog.content}</OverlayCloseContext>
+        <OverlayCloseContext value={{ close, back: close, surface: 'popup' }}>{content}</OverlayCloseContext>
       </DialogContent>
     </Dialog>
   );

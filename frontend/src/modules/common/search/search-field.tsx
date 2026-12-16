@@ -4,6 +4,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useEffectEvent, useRef, 
 import { useDebounce } from '~/hooks/use-debounce';
 import { SearchClearButton } from '~/modules/common/search/search-buttons';
 import { SearchSpinner } from '~/modules/common/search/search-spinner';
+import { skipPasswordManagers } from '~/modules/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '~/modules/ui/input-group';
 import { cn } from '~/utils/cn';
 
@@ -28,7 +29,7 @@ interface SearchFieldProps {
 export const typingPause = 250;
 
 /** In-page search with words only; Escape clears the text, and a second Escape leaves the field. */
-export function SearchField({ value, label, isSearching = false, ...props }: SearchFieldProps) {
+export function SearchField({ value, onSearch, label, name, id, disabled, isSearching = false, children, onKeyDown, className }: SearchFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [inputValue, setInputValue] = useState(value);
@@ -37,7 +38,7 @@ export function SearchField({ value, label, isSearching = false, ...props }: Sea
 
   const send = (next: string) => {
     sentRef.current = next;
-    props.onSearch(next);
+    onSearch(next);
   };
 
   const sendTyped = useEffectEvent((typed: string) => {
@@ -60,24 +61,31 @@ export function SearchField({ value, label, isSearching = false, ...props }: Sea
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    props.onKeyDown?.(event);
+    onKeyDown?.(event);
     if (event.defaultPrevented || event.key !== 'Escape') return;
-    if (inputValue) clear();
-    else event.currentTarget.blur();
+    if (!inputValue) return event.currentTarget.blur();
+    // A bubbling Escape would close a sheet around the field
+    event.stopPropagation();
+    clear();
   };
 
   return (
-    <InputGroup className={props.className}>
+    <InputGroup className={className}>
       <InputGroupInput
         ref={inputRef}
-        id={props.id}
-        name={props.name}
-        className="pl-0!"
-        disabled={props.disabled}
+        type="search"
+        id={id}
+        name={name}
+        className="pl-0! [&::-webkit-search-cancel-button]:hidden"
+        disabled={disabled}
         placeholder={label}
         aria-label={label}
         value={inputValue}
         enterKeyHint="search"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        {...skipPasswordManagers}
         onChange={(event) => setInputValue(event.target.value)}
         onKeyDown={handleKeyDown}
       />
@@ -87,12 +95,13 @@ export function SearchField({ value, label, isSearching = false, ...props }: Sea
       </InputGroupAddon>
 
       <InputGroupAddon className="gap-0.5 pr-1.5 has-[>button]:mr-0" align="inline-end">
-        {inputValue && props.children}
+        {inputValue && children}
         <SearchClearButton
           className={cn(!inputValue && 'invisible')}
-          onClick={() => {
+          onClick={(event) => {
             clear();
-            inputRef.current?.focus();
+            // Only a keyboard press has its focus on the X, which hides now
+            if (document.activeElement === event.currentTarget) inputRef.current?.focus();
           }}
         />
       </InputGroupAddon>

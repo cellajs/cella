@@ -255,7 +255,7 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
 
   return (
     <ToolCard
-      label={typeBelow ? 'c:resource_tabs' : 'c:tabs'}
+      title={typeBelow ? 'c:resource_tabs' : 'c:tabs'}
       resource={typeBelow && `c:${typeBelow}`}
       description={typeBelow ? t('c:resource_tabs.text', { resource: t(`c:${typeBelow}`) }) : t('c:tabs.text')}
     >

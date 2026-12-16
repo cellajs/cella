@@ -6,11 +6,12 @@ import type { ChannelBase } from 'sdk';
 import type { ChannelEntityType } from 'shared';
 import { getChannelListQuery } from '~/lib/entity-modules';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
-import { ComboboxFormField, type ComboboxSelectProps } from '~/modules/common/form-fields/select-combobox/combobox-select';
+import { ComboboxFormField } from '~/modules/common/form-fields/select-combobox/combobox-form-field';
+import type { ComboboxSelectProps } from '~/modules/common/form-fields/select-combobox/combobox-select';
 import type { BaseFormFieldProps } from '~/modules/common/form-fields/types';
 import { listRows } from '~/query/lists/list-data';
 
-type SelectParentFormFieldProps<TFieldValues extends FieldValues> = BaseFormFieldProps<TFieldValues> & {
+type ParentFormFieldProps<TFieldValues extends FieldValues> = BaseFormFieldProps<TFieldValues> & {
   parentType: ChannelEntityType;
   organizationId?: string;
   options?: ComboboxSelectProps['options'];
@@ -28,13 +29,13 @@ export function useParentChannels(parentType: ChannelEntityType, organizationId?
   return { items, isLoaded: query.isSuccess };
 }
 
-export function SelectParentFormField<TFieldValues extends FieldValues>({
+export function ParentFormField<TFieldValues extends FieldValues>({
   parentType,
   organizationId,
   options: passedOptions,
   onSelect,
   ...field
-}: SelectParentFormFieldProps<TFieldValues>) {
+}: ParentFormFieldProps<TFieldValues>) {
   const { items } = useParentChannels(parentType, organizationId, !field.disabled);
 
   const options: ComboboxSelectProps['options'] =

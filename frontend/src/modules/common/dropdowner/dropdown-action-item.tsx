@@ -3,9 +3,8 @@
 import { LoaderCircleIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { openPopConfirm } from '~/modules/common/confirm/popconfirm';
-import { dropdowner, removeIfCurrent } from '~/modules/common/dropdowner/dropdowner-store';
 import type { IconComponent } from '~/modules/common/icons/types';
-import { useInDrawer } from '~/modules/common/overlay/overlay-close';
+import { useInDrawer, useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { Button } from '~/modules/ui/button';
 import { DrawerRowSeparator } from '~/modules/ui/drawer';
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '~/modules/ui/dropdown-menu';
@@ -39,17 +38,18 @@ export function DropdownActionItem({
   disabled,
   initialFocus,
 }: DropdownActionItemProps) {
-  const inDrawer = useInDrawer();
+  const overlay = useOverlayClose();
 
-  const handleSelect = confirm ? () => openPopConfirm(confirm.title, confirm.content) : onSelect;
+  const handleSelect = confirm ? () => openPopConfirm(confirm) : onSelect;
   const closes = closeOnSelect && !confirm;
   const icon = loading ? <LoaderCircleIcon className="animate-spin" /> : Icon && <Icon />;
 
-  if (inDrawer) {
+  if (overlay?.surface === 'drawer') {
     const select = () => {
-      const key = dropdowner.getState().dropdown?.key;
+      // A busy row is not natively `disabled`: it would lose the focus.
+      if (loading) return;
       handleSelect?.();
-      if (closes && key !== undefined) removeIfCurrent(key);
+      if (closes) overlay.close();
     };
 
     return (
@@ -59,7 +59,8 @@ export function DropdownActionItem({
         data-autofocus={initialFocus || undefined}
         aria-pressed={selected}
         aria-busy={loading || undefined}
-        disabled={loading || disabled}
+        aria-disabled={loading || undefined}
+        disabled={disabled}
         onClick={select}
         className={cn('data-[variant=destructive]:text-destructive', className)}
       >
@@ -75,6 +76,7 @@ export function DropdownActionItem({
       {...(selected !== undefined && { role: 'menuitemradio', 'aria-checked': selected })}
       variant={variant}
       closeOnClick={closes}
+      aria-busy={loading || undefined}
       disabled={loading || disabled}
       data-autofocus={initialFocus || undefined}
       onClick={handleSelect}

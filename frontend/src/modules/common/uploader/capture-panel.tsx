@@ -91,7 +91,11 @@ function CaptureView({ controls, onBack }: { controls: CaptureControls; onBack: 
       <div className="bg-muted relative flex aspect-video items-center justify-center overflow-hidden rounded-md">
         {/* The props carry the element id the controller finds the video by */}
         <video {...controls.getVideoProps()} className="size-full object-contain data-[uppy-mirrored=true]:-scale-x-100" />
-        {status === 'error' && <p className="text-muted-foreground absolute inset-x-6 text-center text-sm">{t('c:capture_failed.text')}</p>}
+        {status === 'error' && (
+          <p role="alert" className="text-muted-foreground absolute inset-x-6 text-center text-sm">
+            {t('c:capture_failed.text')}
+          </p>
+        )}
       </div>
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         {status === 'captured' && (
@@ -104,7 +108,7 @@ function CaptureView({ controls, onBack }: { controls: CaptureControls; onBack: 
         )}
         {status === 'recording' && (
           <Button variant="destructive" {...controls.getStopRecordingButtonProps()}>
-            <SquareIcon className="size-4" />
+            <SquareIcon />
             {t('c:stop_recording')}
           </Button>
         )}

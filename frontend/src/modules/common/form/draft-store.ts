@@ -17,30 +17,28 @@ interface DraftStoreState {
   reset: () => void;
 }
 
-const initStore: Pick<DraftStoreState, 'forms'> = { forms: {} };
+const initStore = { forms: {} } satisfies Partial<DraftStoreState>;
 
 export const useDraftStore = create<DraftStoreState>()(
-  immer(
-    persist(
-      (set, get) => ({
-        ...initStore,
-        setForm: (key, values) =>
-          set((state) => {
-            state.forms[key] = values;
-          }),
-        restoreForm: (key, values) =>
-          set((state) => {
-            state.forms[key] ??= values;
-          }),
-        resetForm: (key: string) =>
-          set((state) => {
-            delete state.forms[key];
-          }),
-        getForm: (key) => get().forms[key],
-        reset: () => set(initStore),
-      }),
-      { version: 1, name: 'drafts', skipHydration: true, storage: createJSONStorage(() => idbKvStorage('drafts')) },
-    ),
+  persist(
+    immer((set, get) => ({
+      ...initStore,
+      setForm: (key, values) =>
+        set((state) => {
+          state.forms[key] = values;
+        }),
+      restoreForm: (key, values) =>
+        set((state) => {
+          state.forms[key] ??= values;
+        }),
+      resetForm: (key) =>
+        set((state) => {
+          delete state.forms[key];
+        }),
+      getForm: (key) => get().forms[key],
+      reset: () => set(initStore),
+    })),
+    { version: 1, name: 'drafts', skipHydration: true, storage: createJSONStorage(() => idbKvStorage('drafts')) },
   ),
 );
 

@@ -20,7 +20,7 @@ function ContactDialog() {
     <div className="grid lg:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-4 lg:p-6">
         <DialogHeader sticky closeButton={!showMap}>
-          <DialogTitle className="h-6 min-w-0 truncate leading-6">
+          <DialogTitle className="title-line">
             <UnsavedBadge title={t('c:contact_us')} formId={contactFormDialogId} />
           </DialogTitle>
         </DialogHeader>
@@ -39,11 +39,11 @@ function ContactDialog() {
   );
 }
 
-export const contactFormHandler = (ref: TriggerRef) => {
+export function openContactDialog(triggerRef: TriggerRef) {
   dialoger.getState().create(<ContactDialog />, {
     id: contactFormDialogId,
-    triggerRef: ref,
+    triggerRef,
     layout: 'page',
     className: 'sm:max-w-5xl lg:p-0',
   });
-};
+}

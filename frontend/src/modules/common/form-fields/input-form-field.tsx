@@ -19,11 +19,11 @@ export function InputFormField<TFieldValues extends FieldValues>({
   control,
   name,
   label,
+  required,
   description,
+  disabled,
   type = 'text',
   placeholder,
-  required,
-  disabled,
   autoFocus,
   inputClassName,
   autoComplete = 'off',
@@ -35,14 +35,16 @@ export function InputFormField<TFieldValues extends FieldValues>({
       control={control}
       name={name}
       render={({ field: { value: formFieldValue, ...rest } }) => (
-        <FormItem name={name}>
-          <FormLabel help={description} required={required}>
-            {label}
-          </FormLabel>
+        <FormItem name={name} disabled={disabled}>
+          {label && (
+            <FormLabel help={description} required={required}>
+              {label}
+            </FormLabel>
+          )}
           <FormControl>
             <InputComponent
               className={cn(type === 'textarea' && 'resize-none', inputClassName)}
-              {...{ placeholder, autoComplete, autoFocus, disabled }}
+              {...{ placeholder, autoComplete, autoFocus }}
               value={formFieldValue || ''}
               {...(type !== 'textarea' && { type })}
               {...rest}

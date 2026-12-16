@@ -50,7 +50,7 @@ const finalStreamErrorCodes: ReadonlySet<StreamError['code']> = new Set(['unauth
 
 type StreamStatus = 'disconnected' | 'connecting' | 'catching-up' | 'live' | 'error';
 
-interface StreamStore {
+interface StreamStoreState {
   status: StreamStatus;
   setStatus: (status: StreamStatus) => void;
 }
@@ -100,7 +100,7 @@ class StreamManager {
    */
   private buffer: StreamChange[] | 'overflowed' | null = null;
 
-  readonly store = createStore<StreamStore>()(
+  readonly store = createStore<StreamStoreState>()(
     devtools((set) => ({ status: 'disconnected', setStatus: (status) => set({ status }) }), { name: streamName, enabled: isDebugMode }),
   );
 

@@ -11,6 +11,8 @@ import { legalTextComponents } from '~/modules/legal/legal-text-components';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
+const legalDialogId = 'legal';
+
 /** A cross-link swaps terms and privacy in place, without navigating to /legal. */
 function LegalDialog({ initialSubject }: { initialSubject: LegalSubject }) {
   const { t } = useTranslation();
@@ -18,8 +20,8 @@ function LegalDialog({ initialSubject }: { initialSubject: LegalSubject }) {
   const SubjectText = legalTextComponents[subject];
 
   useEffect(() => {
-    dialoger.getState().update('legal', { title: t(legalConfig[subject].label) });
-    dialoger.getState().scrollToTop('legal');
+    dialoger.getState().update(legalDialogId, { title: t(legalConfig[subject].label) });
+    dialoger.getState().scrollToTop(legalDialogId);
   }, [subject, t]);
 
   return (
@@ -40,10 +42,10 @@ function LegalNoticeLink({ subject, children }: { subject: LegalSubject; childre
 
   const openDialog = () =>
     dialoger.getState().create(<LegalDialog initialSubject={subject} />, {
-      id: 'legal',
+      id: legalDialogId,
       triggerRef,
       title: t(legalConfig[subject].label),
-      className: tw('p-6 md:max-w-4xl'),
+      className: tw('p-6 sm:max-w-4xl'),
       layout: 'page',
     });
 

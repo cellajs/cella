@@ -28,8 +28,6 @@ interface ThemeItem {
 export function UserTheme({ className }: { className?: string }) {
   const { t } = useTranslation();
   const mode = useUIStore((state) => state.mode);
-  const setMode = useUIStore((state) => state.setMode);
-  const setTheme = useUIStore((state) => state.setTheme);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   const modes = [
@@ -43,17 +41,14 @@ export function UserTheme({ className }: { className?: string }) {
   const ModeIcon = mode === 'light' ? SunIcon : MoonIcon;
 
   const openDropdown = () => {
-    const { mode: currentMode, theme: currentTheme } = uiStore.getState();
+    const { mode: currentMode, theme: currentTheme, setMode, setTheme } = uiStore.getState();
 
     const items: ThemeItem[] = [
       ...modes.map((option) => ({
         ...option,
         key: option.id,
         selected: currentMode === option.id,
-        onSelect: () => {
-          setMode(option.id);
-          dropdowner.getState().remove();
-        },
+        onSelect: () => setMode(option.id),
       })),
       {
         key: 'none',
@@ -61,10 +56,7 @@ export function UserTheme({ className }: { className?: string }) {
         icon: BanIcon,
         iconClassName: 'opacity-50',
         selected: currentTheme === 'none',
-        onSelect: () => {
-          setTheme('none');
-          dropdowner.getState().remove();
-        },
+        onSelect: () => setTheme('none'),
         separator: true,
       },
       ...themes.map(([name, color]) => ({
@@ -73,10 +65,7 @@ export function UserTheme({ className }: { className?: string }) {
         icon: CircleIcon,
         iconStyle: { color },
         selected: currentTheme === name,
-        onSelect: () => {
-          setTheme(name);
-          dropdowner.getState().remove();
-        },
+        onSelect: () => setTheme(name),
       })),
     ];
 
@@ -112,7 +101,7 @@ export function UserTheme({ className }: { className?: string }) {
         size="icon"
         className={cn('data-dropdowner-active:bg-muted', className)}
         aria-label={label}
-        onClick={themes.length ? openDropdown : () => setMode(mode === 'light' ? 'dark' : 'light')}
+        onClick={themes.length ? openDropdown : () => uiStore.getState().setMode(mode === 'light' ? 'dark' : 'light')}
       >
         <ModeIcon className="size-5" />
       </Button>

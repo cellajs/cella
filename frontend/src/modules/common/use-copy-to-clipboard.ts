@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { announce } from '~/modules/common/announce';
 
 /** `copyToClipboard` announces a copy from the live region around `element`, the control that copied. */
-export const useCopyToClipboard = (timeoutMs = 3000) => {
+export function useCopyToClipboard(timeoutMs = 3000) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -31,4 +31,4 @@ export const useCopyToClipboard = (timeoutMs = 3000) => {
   );
 
   return { copied, copyToClipboard };
-};
+}

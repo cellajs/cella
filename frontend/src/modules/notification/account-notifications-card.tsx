@@ -28,7 +28,7 @@ export function AccountNotificationsCard() {
   const push = usePushSubscription();
 
   return (
-    <ToolCard label="c:notifications" description={t('c:notifications.text')}>
+    <ToolCard title="c:notifications" description={t('c:notifications.text')}>
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-4">
           <Switch id="mentionEmails" checked={data.mentionEmails} onCheckedChange={(mentionEmails) => updatePreferences({ mentionEmails })} />

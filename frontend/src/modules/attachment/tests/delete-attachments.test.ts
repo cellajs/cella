@@ -6,9 +6,9 @@ import type { Attachment } from 'sdk';
 import { describe, expect, it, vi } from 'vitest';
 
 interface DeleteFormProps {
-  onDelete: () => void;
+  onConfirm: () => void;
   allowOffline?: boolean;
-  pending: boolean;
+  loading?: boolean;
 }
 const { shown, mutation } = vi.hoisted(() => ({
   shown: {} as { form?: DeleteFormProps },
@@ -17,7 +17,7 @@ const { shown, mutation } = vi.hoisted(() => ({
 }));
 
 vi.mock('~/modules/attachment/query', () => ({ useAttachmentDeleteMutation: () => mutation }));
-// The mock renders no buttons: the test presses delete through the form's `onDelete`.
+// The mock renders no buttons: the test presses delete through the form's `onConfirm`.
 vi.mock('~/modules/common/confirm/delete-form', () => ({
   DeleteForm: (props: DeleteFormProps) => {
     shown.form = props;
@@ -43,7 +43,7 @@ describe('DeleteAttachments', () => {
     );
 
     expect(shown.form?.allowOffline).toBe(true);
-    shown.form?.onDelete();
+    shown.form?.onConfirm();
     await Promise.resolve();
 
     expect(close).toHaveBeenCalledTimes(1);

@@ -50,15 +50,17 @@ interface UserStoreState {
   session: Me['session'] | null;
   setMe: (me: Me) => void;
   updateUser: (user: User) => void;
+  /** Signs the user out of this browser and keeps `lastUser`; `reset` forgets both. */
+  forgetUser: () => void;
   reset: () => void;
 }
 
-const initStore: Pick<UserStoreState, 'user' | 'isSystemAdmin' | 'lastUser' | 'session'> = {
+const initStore = {
   user: null,
   isSystemAdmin: false,
   lastUser: null,
   session: null,
-};
+} satisfies Partial<UserStoreState>;
 
 export const useUserStore = create<UserStoreState>()(
   devtools(
@@ -84,6 +86,7 @@ export const useUserStore = create<UserStoreState>()(
           mirrorLanguage(user.languageCode);
           mirrorContrast(user.contrast);
         },
+        forgetUser: () => set({ user: null, isSystemAdmin: false, session: null }),
         reset: () => set(initStore),
       })),
       {

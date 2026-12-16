@@ -42,23 +42,22 @@ type ConfirmOptions = {
 } & (ContentConfirm | DeleteAct | LabelledAct);
 
 function actForm(act: DeleteAct | LabelledAct, close: () => void) {
-  const { onConfirm, cancelLabel, allowOffline } = act;
+  const cancelLabel = act.cancelLabel && i18n.t(act.cancelLabel);
   const confirm = () => {
     close();
-    onConfirm();
+    act.onConfirm();
   };
   if ('resource' in act) {
-    return <DeleteForm resource={act.resource} cancelLabel={cancelLabel} allowOffline={allowOffline} pending={false} onDelete={confirm} />;
+    return <DeleteForm resource={act.resource} cancelLabel={cancelLabel} onConfirm={confirm} allowOffline={act.allowOffline} />;
   }
   return (
     <ConfirmForm
       label={i18n.t(act.label)}
+      cancelLabel={cancelLabel}
+      onConfirm={confirm}
+      allowOffline={act.allowOffline}
       variant={act.variant}
       icon={act.icon}
-      cancelLabel={cancelLabel}
-      allowOffline={allowOffline}
-      pending={false}
-      onConfirm={confirm}
     />
   );
 }
@@ -66,7 +65,7 @@ function actForm(act: DeleteAct | LabelledAct, close: () => void) {
 /** Opens a confirmation on `trigger`, a button that has no menu of its own. */
 export function openConfirm(trigger: HTMLElement, options: ConfirmOptions) {
   const { create, remove } = dropdowner.getState();
-  const content = 'content' in options ? options.content : actForm(options, remove);
+  const content = 'content' in options ? options.content : actForm(options, () => remove(options.id));
 
   create(<PopConfirm title={options.title}>{content}</PopConfirm>, {
     id: options.id,
@@ -80,22 +79,22 @@ export function openConfirm(trigger: HTMLElement, options: ConfirmOptions) {
 interface DeleteDialogOptions {
   id: string;
   triggerRef: TriggerRef;
+  title?: ReactNode;
+  description?: ReactNode;
   resource: TKey;
   count: number;
   content: ReactNode;
-  title?: ReactNode;
-  description?: ReactNode;
 }
 
 /** From a selection bar, the dialog docks in the bar's place. */
-export function openDeleteDialog({ id, triggerRef, resource, count, content, title, description }: DeleteDialogOptions) {
+export function openDeleteDialog({ id, triggerRef, title, description, resource, count, content }: DeleteDialogOptions) {
   const resourceName = i18n.t(resource, { count });
   const isDocked = !!triggerRef.current?.closest('[data-selection-bar]');
   dialoger.getState().create(content, {
     id,
     triggerRef,
     layout: isDocked ? 'dock' : undefined,
-    className: isDocked ? 'max-w-md' : 'max-w-xl',
+    className: isDocked ? 'sm:max-w-md' : 'sm:max-w-xl',
     title: title ?? i18n.t('c:delete_resource', { resource: resourceName }),
     description: description ?? <NamedText i18nKey="c:confirm.delete_resource_counted" values={{ count, resource: resourceName }} />,
   });

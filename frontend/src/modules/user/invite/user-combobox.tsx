@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { ChannelBase } from 'sdk';
 import { useDebounce } from '~/hooks/use-debounce';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
-import { tileTones } from '~/modules/common/expandable-tile';
+import { variantTextClasses } from '~/modules/common/expandable-tile';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { typingPause } from '~/modules/common/search/search-field';
@@ -185,8 +185,8 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
                 <div className={cn('flex min-w-0 items-center gap-2', hasState && 'shrink-0')}>
                   {view && hasState ? (
                     <span className="flex shrink-0 items-center gap-1.5 text-sm">
-                      {!isMember && <StatusDot variant={view.tone} pulse={false} />}
-                      <span className={cn('font-medium', tileTones[view.tone])}>{view.word}</span>
+                      {!isMember && <StatusDot variant={view.variant} pulse={false} />}
+                      <span className={cn('font-medium', variantTextClasses[view.variant])}>{view.word}</span>
                     </span>
                   ) : (
                     <MiddleCut text={email} className="max-sm:hidden" />

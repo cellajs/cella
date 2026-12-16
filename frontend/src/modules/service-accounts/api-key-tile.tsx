@@ -26,12 +26,12 @@ export const isEndedKey = (apiKey: ApiKey) =>
 /** When the key stopped or will stop authenticating; null when it has neither a revocation nor an expiry. */
 export const keyEndedAt = (apiKey: ApiKey) => apiKey.revokedAt ?? apiKey.expiresAt;
 
-const statusTones = { new: 'success', active: 'info', disabled: 'muted', expired: 'warning', revoked: 'destructive' } as const satisfies Record<
+const statusVariants = { new: 'success', active: 'info', disabled: 'muted', expired: 'warning', revoked: 'destructive' } as const satisfies Record<
   string,
   StatusDotVariant
 >;
 
-const keyStatus = (apiKey: ApiKey, account: ServiceAccount, isNew: boolean): keyof typeof statusTones => {
+const keyStatus = (apiKey: ApiKey, account: ServiceAccount, isNew: boolean): keyof typeof statusVariants => {
   if (apiKey.revokedAt) return 'revoked';
   if (isEndedKey(apiKey)) return 'expired';
   if (isNew) return 'new';
@@ -75,7 +75,7 @@ export function ApiKeyTile({ apiKey, account, path, secret, showActivity }: ApiK
       value={apiKey.id}
       icon={<KeyRoundIcon />}
       title={apiKey.name}
-      status={{ tone: statusTones[status], label: t(`c:${status}`) }}
+      status={{ variant: statusVariants[status], label: t(`c:${status}`) }}
       meta={meta}
       lead={
         secret && (
@@ -113,12 +113,12 @@ export function ApiKeyTile({ apiKey, account, path, secret, showActivity }: ApiK
       actions={
         isLive &&
         (confirming ? (
-          <TileConfirm question={<NamedText i18nKey="c:confirm.revoke_api_key" name={apiKey.name} />}>
+          <TileConfirm title={<NamedText i18nKey="c:confirm.revoke_api_key" name={apiKey.name} />}>
             <DeleteForm
               label="c:revoke"
               icon={UnplugIcon}
-              pending={isPending}
-              onDelete={() => revoke({ path: { ...path, serviceAccountId: account.id, apiKeyId: apiKey.id } })}
+              loading={isPending}
+              onConfirm={() => revoke({ path: { ...path, serviceAccountId: account.id, apiKeyId: apiKey.id } })}
               onCancel={() => setConfirming(false)}
             />
           </TileConfirm>
@@ -142,7 +142,7 @@ export function KeylessAccountTile({ account }: { account: ServiceAccount }) {
       value={account.id}
       icon={<KeyRoundIcon />}
       title={account.name}
-      status={account.status === 'active' ? undefined : { tone: 'muted', label: t('c:disabled') }}
+      status={account.status === 'active' ? undefined : { variant: 'muted', label: t('c:disabled') }}
       meta={t('c:no_resource_yet', { resource: t('c:api_key_other') })}
       details={
         <>

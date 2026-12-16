@@ -20,7 +20,7 @@ import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import type { ListPage } from '~/query/types';
 
 export interface ViewMenuSort {
-  options: readonly { name: TKey; value: string; icon: IconComponent }[];
+  options: readonly { label: TKey; value: string; icon: IconComponent }[];
   value: string;
   onChange: (value: string) => void;
 }
@@ -79,7 +79,7 @@ export function ViewMenu<TRow extends object>({
   const { t } = useTranslation();
   const exporter = useViewMenuExport(exportOptions, columns);
   const breakpoint = useCurrentBreakpoint();
-  const isPhone = useBreakpointBelow('sm');
+  const isMobile = useBreakpointBelow('sm');
   const triggerRef = useRef<HTMLButtonElement>(null);
   const id = `view-menu-${useId()}`;
 
@@ -103,7 +103,7 @@ export function ViewMenu<TRow extends object>({
             selected={option.value === sort.value}
             onSelect={() => sort.onChange(option.value)}
           >
-            {t(option.name)}
+            {t(option.label)}
           </DropdownSelectItem>
         ))}
       </DropdownActionGroup>,
@@ -155,7 +155,7 @@ export function ViewMenu<TRow extends object>({
 
   // The dropdowner holds what it was opened with: refresh it while open, so a toggled column shows its new state
   useEffect(() => {
-    if (dropdowner.getState().get()?.id === id) dropdowner.getState().update({ content });
+    if (dropdowner.getState().get(id)) dropdowner.getState().update(id, { content });
   });
 
   if (!sections.length) return null;
@@ -167,7 +167,7 @@ export function ViewMenu<TRow extends object>({
       <Button
         ref={triggerRef}
         data-view-menu
-        variant={highlight ? 'brand' : isPhone ? 'ghost' : 'outline'}
+        variant={highlight ? 'brand' : isMobile ? 'ghost' : 'outline'}
         className="data-dropdowner-active:bg-accent relative flex"
         onClick={open}
       >

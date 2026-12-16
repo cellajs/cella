@@ -13,7 +13,7 @@ export interface OverlayClose {
 
 export const OverlayCloseContext = createContext<OverlayClose | null>(null);
 
-/** Null outside a dropdown, dialog or sheet. */
+/** How content closes the overlay it is in, with no id or `close` prop; `remove(id)` is for code outside it. Null outside an overlay. */
 export const useOverlayClose = () => use(OverlayCloseContext);
 
 /** True in a phone's drawer, where actions are action-sheet rows (`Button variant="row"`). */

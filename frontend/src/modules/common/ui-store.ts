@@ -36,45 +36,45 @@ interface UIStoreState {
 
 const browserMode = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 
-const initStore: Pick<UIStoreState, 'mode' | 'theme' | 'contrast' | 'publicAlertsSeen' | 'hintsSeen' | 'focusView'> = {
+const initStore = {
   mode: browserMode,
   theme: 'none',
   contrast: 'system',
   publicAlertsSeen: [],
   hintsSeen: [],
   focusView: false,
-};
+} satisfies Partial<UIStoreState>;
 
 /** UI store for state that identifies no user. */
 export const useUIStore = create<UIStoreState>()(
   devtools(
     persist(
-      immer((set) => ({
+      immer((set, get) => ({
         ...initStore,
-        setMode: (mode) =>
+        setMode: (mode) => {
+          if (mode !== get().mode) set({ mode });
+        },
+        setTheme: (theme) => {
+          if (theme !== get().theme) set({ theme });
+        },
+        setContrast: (contrast) => {
+          if (contrast !== get().contrast) set({ contrast });
+        },
+        setPublicAlertSeen: (alertId) => {
+          if (get().publicAlertsSeen.includes(alertId)) return;
           set((state) => {
-            state.mode = mode;
-          }),
-        setTheme: (theme) =>
+            state.publicAlertsSeen.push(alertId);
+          });
+        },
+        setHintSeen: (hintId) => {
+          if (get().hintsSeen.includes(hintId)) return;
           set((state) => {
-            state.theme = theme;
-          }),
-        setContrast: (contrast) =>
-          set((state) => {
-            state.contrast = contrast;
-          }),
-        setPublicAlertSeen: (alertId) =>
-          set((state) => {
-            if (!state.publicAlertsSeen.includes(alertId)) state.publicAlertsSeen.push(alertId);
-          }),
-        setHintSeen: (hintId) =>
-          set((state) => {
-            if (!state.hintsSeen.includes(hintId)) state.hintsSeen.push(hintId);
-          }),
-        setFocusView: (focusView) =>
-          set((state) => {
-            state.focusView = focusView;
-          }),
+            state.hintsSeen.push(hintId);
+          });
+        },
+        setFocusView: (focusView) => {
+          if (focusView !== get().focusView) set({ focusView });
+        },
       })),
       {
         version: 1,

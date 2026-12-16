@@ -26,3 +26,6 @@ export function finalFocusFor(triggerRef: TriggerRef, popupId: string) {
   if (active && active !== document.body && !document.getElementById(popupId)?.contains(active)) return false;
   return triggerRef.current ?? true;
 }
+
+/** For a phone's drawer. Touch keeps Base UI's default: focusing a trigger out of view would scroll the page under the finger. */
+export const drawerFinalFocusFor = (triggerRef: TriggerRef, popupId: string) => isTouchInteraction() || finalFocusFor(triggerRef, popupId);

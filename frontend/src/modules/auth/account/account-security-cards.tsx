@@ -30,7 +30,7 @@ export function AccountSessionsCard() {
   const { t } = useTranslation();
 
   return (
-    <ToolCard label="c:sessions" description={t('c:sessions.text', { days: appConfig.retention.signInRecordDays })}>
+    <ToolCard title="c:sessions" description={t('c:sessions.text', { days: appConfig.retention.signInRecordDays })}>
       <SessionsList />
     </ToolCard>
   );
@@ -117,7 +117,7 @@ export function AccountAuthenticationCard() {
   const connectTo = (connectionId: string) => (onlineManager.isOnline() ? startConnect(connectionId) : toastOffline());
 
   return (
-    <ToolCard label="c:authentication" description={t('c:authentication.text')}>
+    <ToolCard title="c:authentication" description={t('c:authentication.text')}>
       <Accordion className="text-sm *:last:mb-0">
         {isAuthMethodEnabled('passkey') && isAuthMethodEnabled('totp') && (
           <>

@@ -3,7 +3,7 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { memo, type ReactNode } from 'react';
 import { scrollToSectionById } from '~/hooks/scroll-spy';
-import { ExpandRow } from '~/modules/common/row-expand-toggle';
+import { ExpandRow } from '~/modules/common/expand-row';
 import { type DocsReference, docsReferences } from '~/modules/docs/helpers/reference-links';
 import { ActiveIndicator } from '~/modules/docs/sidebar/active-indicator';
 import { SidebarRail } from '~/modules/docs/sidebar/docs-sidebar-section';

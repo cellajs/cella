@@ -15,6 +15,7 @@ import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { ExpandableTile, ExpandableTileDetail } from '~/modules/common/expandable-tile';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { NamedText } from '~/modules/common/named-text';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { scopeLabel } from '~/modules/common/scope-badges';
 import type { StatusDotVariant } from '~/modules/common/status-dot';
 import { toaster } from '~/modules/common/toaster/toaster';
@@ -42,13 +43,12 @@ const tabChannelTypes = zUpdateLtiInstallationBody.shape.channelTypes.unwrap().e
 
 const fieldLabels = { name: 'c:name', email: 'c:email', picture: 'c:profile_picture' } as const satisfies Record<PersonalField, string>;
 
-const statusTones = { pending: 'warning', active: 'info', disabled: 'muted' } as const satisfies Record<LtiInstallation['status'], StatusDotVariant>;
+const statusVariants = { pending: 'warning', active: 'info', disabled: 'muted' } as const satisfies Record<
+  LtiInstallation['status'],
+  StatusDotVariant
+>;
 
 const statusLabels = { pending: 'c:waiting_for_approval', active: 'c:active', disabled: 'c:disabled' } as const;
-
-const approveDialogId = (installation: LtiInstallation) => `approve-lti-tool-${installation.id}`;
-
-const deleteDialogId = (installation: LtiInstallation) => `delete-lti-tool-${installation.id}`;
 
 type LtiInstallationTab = ListLtiInstallationTabsResponse['results'][number];
 
@@ -91,14 +91,11 @@ const ltiScopeLabel = (t: TFunction, scope: RequestedScope) => (scope === 'user:
 /** Shows what an approval trusts; the tile sets personal fields, access scopes and channel types after approval. */
 function ApproveLtiToolDialog({ installation, context }: { installation: LtiInstallation; context: QueryOrgContext }) {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
   const pages = ltiToolPages(t, installation);
   const { mutate: approve, isPending } = useApproveLtiInstallationMutation();
 
-  const onApprove = () =>
-    approve(
-      { path: { ...context, ltiInstallationId: installation.id } },
-      { onSuccess: () => dialoger.getState().remove(approveDialogId(installation)) },
-    );
+  const onApprove = () => approve({ path: { ...context, ltiInstallationId: installation.id } }, { onSuccess: () => overlay?.close() });
 
   return (
     <div className="flex flex-col gap-6">
@@ -359,9 +356,9 @@ function DeletedTabs({ tabs }: { tabs: LtiInstallationTab[] }) {
 /** Deleting an LTI tool takes along its tabs and what it was shared or granted. */
 function DeleteLtiToolForm({ installation, context }: { installation: LtiInstallation; context: QueryOrgContext }) {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
   const { data } = useQuery(ltiInstallationTabsQueryOptions(context, installation.id));
   const { mutate: remove, isPending } = useDeleteLtiInstallationMutation();
-  const close = () => dialoger.getState().remove(deleteDialogId(installation));
 
   return (
     <div className="flex flex-col gap-4 text-sm">
@@ -369,14 +366,13 @@ function DeleteLtiToolForm({ installation, context }: { installation: LtiInstall
       {(installation.releasedFields.length > 0 || installation.grantedScopes.length > 0) && <p>{t('c:lti_tool_delete.access')}</p>}
       <DeleteForm
         resource="c:lti_tool"
-        pending={isPending}
-        onCancel={close}
-        onDelete={() =>
+        loading={isPending}
+        onConfirm={() =>
           remove(
             { path: { ...context, ltiInstallationId: installation.id } },
             {
               onSuccess: () => {
-                close();
+                overlay?.close();
                 toaster.success(t('c:success.delete_resource', { resource: t('c:lti_tool') }));
               },
             },
@@ -399,9 +395,9 @@ export function LtiInstallationTile({ installation, organization }: { installati
 
   const openApproveDialog = () =>
     dialoger.getState().create(<ApproveLtiToolDialog installation={installation} context={context} />, {
-      id: approveDialogId(installation),
+      id: `approve-lti-tool-${installation.id}`,
       triggerRef: approveRef,
-      className: 'md:max-w-xl',
+      className: 'sm:max-w-xl',
       title: <NamedText i18nKey="c:confirm.approve_lti_tool" name={installation.name} />,
     });
 
@@ -434,9 +430,9 @@ export function LtiInstallationTile({ installation, organization }: { installati
 
   const openDeleteDialog = () =>
     dialoger.getState().create(<DeleteLtiToolForm installation={installation} context={context} />, {
-      id: deleteDialogId(installation),
+      id: `delete-lti-tool-${installation.id}`,
       triggerRef: deleteRef,
-      className: 'md:max-w-xl',
+      className: 'sm:max-w-xl',
       title: t('c:delete_resource', { resource: t('c:lti_tool') }),
       description: <NamedText i18nKey="c:confirm.delete_lti_tool" name={installation.name} />,
     });
@@ -447,7 +443,7 @@ export function LtiInstallationTile({ installation, organization }: { installati
       icon={<BlocksIcon />}
       title={installation.name}
       badges={<LtiToolOrigin createdAt={installation.createdAt} />}
-      status={{ tone: statusTones[installation.status], label: t(statusLabels[installation.status]) }}
+      status={{ variant: statusVariants[installation.status], label: t(statusLabels[installation.status]) }}
       meta={installation.launchOrigins.map((origin) => new URL(origin).host).join(', ')}
       lead={
         !isPending && (

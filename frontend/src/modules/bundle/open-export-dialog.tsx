@@ -12,7 +12,7 @@ export async function openExportDialog(definition: ExportDefinition, triggerRef:
   dialoger.getState().create(<ExportDialog definition={definition} />, {
     id: exportDialogId,
     triggerRef,
-    className: 'md:max-w-lg',
+    className: 'sm:max-w-lg',
     title: i18n.t('c:export.dialog_title', { name: definition.scope.name }),
   });
 }

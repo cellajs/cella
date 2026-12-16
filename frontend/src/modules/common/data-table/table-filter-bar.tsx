@@ -40,9 +40,9 @@ export function TableFilterBar({
   sticky,
 }: TableFilterBarProps) {
   const { t } = useTranslation();
-  const isPhone = useBreakpointBelow('sm');
+  const isMobile = useBreakpointBelow('sm');
   const isCompact = useBreakpointBelow('lg');
-  const isPinnedRow = isPhone && !!isFiltered;
+  const isPinnedRow = isMobile && !!isFiltered;
   const hasFoundLine = isPinnedRow || (isCompact && !!isFiltered && !wideSearch);
 
   // Below `lg` the actions and count hide while the search is in use; the found line holds a filtered count.
@@ -86,7 +86,7 @@ export function TableFilterBar({
 
   // No `StickyBox` on a phone, where the row pins itself once filtered: adding a wrapper would remount the search.
   // `z-30`: above a pinned grid header (z-20) for the field's options, below the page tabs (z-80).
-  if (sticky && !isPhone) {
+  if (sticky && !isMobile) {
     return (
       <StickyBox hideWhenOutOfView className="bg-background z-30">
         {row}
