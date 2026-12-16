@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { takeOverAndReload } from '~/lib/app-update';
-import { blockIdleTakeover, watchForIdleTakeover } from '~/lib/idle-takeover';
 
-vi.mock('~/lib/app-update', () => ({ takeOverAndReload: vi.fn(async () => true) }));
+const takeOverAndReload = vi.fn(async () => true);
+const mayTakeOver = vi.fn(async () => true);
+vi.mock('~/lib/app-update', () => ({ takeOverAndReload, mayTakeOver }));
 
 const minute = 60 * 1000;
 
@@ -30,19 +30,21 @@ describe('watchForIdleTakeover', () => {
   const reload = vi.fn();
   let locks: ReturnType<typeof fakeLocks>;
   let serviceWorker: EventTarget;
-  let stop: () => void;
+  let blockIdleTakeover: () => () => void;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.useFakeTimers();
     locks = fakeLocks();
     serviceWorker = new EventTarget();
     vi.stubGlobal('navigator', { locks, serviceWorker });
     vi.stubGlobal('window', Object.assign(new EventTarget(), { location: { reload } }));
-    stop = watchForIdleTakeover();
+    vi.resetModules();
+    const idleTakeover = await import('~/lib/idle-takeover');
+    blockIdleTakeover = idleTakeover.blockIdleTakeover;
+    idleTakeover.watchForIdleTakeover();
   });
 
   afterEach(() => {
-    stop();
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.clearAllMocks();
@@ -89,8 +91,14 @@ describe('watchForIdleTakeover', () => {
     serviceWorker.dispatchEvent(new Event('controllerchange'));
     expect(reload).not.toHaveBeenCalled();
 
+    // No worker waits any more; offline, the reload would drop stored queries that nothing fills again.
+    takeOverAndReload.mockResolvedValue(false);
+    mayTakeOver.mockResolvedValueOnce(false);
     unblock();
-    serviceWorker.dispatchEvent(new Event('controllerchange'));
+    await vi.advanceTimersByTimeAsync(minute);
+    expect(reload).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(minute);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 });

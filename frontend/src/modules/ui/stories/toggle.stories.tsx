@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 1fff3233)
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BoldIcon, ItalicIcon } from 'lucide-react';

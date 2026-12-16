@@ -5,7 +5,7 @@ import type { Me, User } from 'sdk';
 import { appConfig } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import { create } from 'zustand';
-import { createJSONStorage, devtools, persist, type StateStorage } from 'zustand/middleware';
+import { createJSONStorage, devtools, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { isDebugMode } from '~/env';
 import { isEmbedded, sharedNamePrefix } from '~/lib/embedded-context';
@@ -15,9 +15,6 @@ import type { MeUser } from '~/modules/me/types';
 
 /** Every tab of the browser shares this `localStorage` key. */
 export const userStorageKey = `${sharedNamePrefix}-user`;
-
-/** An embedded document keeps the store in memory only: every frame of the app on the page shares `localStorage`. */
-const memoryOnly: StateStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 
 /** Without `value`, reads `localStorage` now: another tab may have written it after this tab's state last changed. */
 export function storedUserIds(value?: string | null): { userId: string | null; lastUserId: string | null } {
@@ -95,7 +92,8 @@ export const useUserStore = create<UserStoreState>()(
         migrate: () => ({}),
         name: userStorageKey,
         partialize: ({ user, isSystemAdmin, lastUser, session }) => ({ user, isSystemAdmin, lastUser, session }),
-        storage: createJSONStorage(() => (memoryBoot ? memoryStorage() : isEmbedded ? memoryOnly : localStorage)),
+        // Every frame of the app on an embedding page shares `localStorage`
+        storage: createJSONStorage(() => (memoryBoot || isEmbedded ? memoryStorage() : localStorage)),
       },
     ),
     { enabled: isDebugMode, name: 'user store' },

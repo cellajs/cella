@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { Mutation, QueryClient } from '@tanstack/react-query';
-import { ApiError, gatewayStatuses, isNetworkError, isRateLimited, isUpdateRequired } from '~/lib/api';
+import { ApiError, isGatewayError, isNetworkError, isRateLimited, isUpdateRequired } from '~/lib/api';
 import { reportNetworkFailure } from '~/query/connectivity';
 import { hasStx, isReplayed } from '~/query/writes/mutation-variables';
 
@@ -22,8 +22,7 @@ export function replayRetry(variablesOf: () => unknown) {
     // A sync write the API of another release cannot read waits for this page's update: settling would roll the edit back.
     if (isUpdateRequired(error) && hasStx(variables)) return true;
     if (isRateLimited(error) && isReplayed(variables)) return true;
-    const gatewayAnswer = error instanceof ApiError && gatewayStatuses.has(error.status);
-    if (!gatewayAnswer || !isReplayed(variables)) return mutationRetry(failureCount, error);
+    if (!isGatewayError(error) || !isReplayed(variables)) return mutationRetry(failureCount, error);
     void reportNetworkFailure();
     return true;
   };

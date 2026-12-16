@@ -3,15 +3,14 @@
 
 `lib/` holds the app's runtime that no module owns. Its files by group:
 
-- Boot side effects: `zod-config`, `history-bind`, `embedded-context`, `monitoring`, `otel` and `i18n`, in the order `main.tsx` imports them, then `init-favicon-badge`, `viewport-observer`, `text-editing-observer` and `input-modality`. A file is imported for its side effect when its work must run before other modules evaluate, and is an `init*()` call in the `main.tsx` body when it needs only the document.
+- Boot side effects: `zod-config`, `history-bind`, `embedded-context`, `monitoring` and `i18n`, in the order `main.tsx` imports them, then `init-favicon-badge`, `viewport-observer`, `text-editing-observer` and `input-modality`. A file is imported for its side effect when its work must run before other modules evaluate, and is an `init*()` call in the `main.tsx` body when it needs only the document.
 - The API transport: `api-client`, `api` (its errors), `own-writes`, `rate-limits` and `server-down-store`.
-- Telemetry: `monitoring`, `otel`, `tracing` and `boundary`.
+- Telemetry: `monitoring` and `boundary`.
 - The module registry: `module`, `entity-modules`, `placements` and `channel-route`.
 - i18n: `i18n`, `i18n-locales`, `form-error-message` and `get-error-info`.
 - `memory-boot`: a boot that keeps nothing on the device.
 - The release update: `sw`, `sw-messages`, `app-update` and `idle-takeover`.
 - Page state: `nav-transition`.
-- `retention-schedule`: the retention periods the build reads from config.
 
 ## Observability
 
@@ -21,7 +20,7 @@ The mode's config names the DSN (`monitoring.dsn`), and on this machine a portle
 
 A boot that keeps nothing on the device sends nothing either.
 
-The SDK sends the trace headers of every request to the API and to the authorization server, and `apiFetch` adds the session's id to each one's `baggage`. `otel.ts` keeps a local tracer in every mode for the span helpers and the sync devtools; it sends the trace headers itself only when no DSN is set.
+The SDK sends the trace headers of every request to the API and to the authorization server, and `apiFetch` adds the session's id to each one's `baggage`. Without a DSN no request carries a trace.
 
 ## History wrappers
 

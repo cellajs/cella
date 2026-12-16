@@ -442,27 +442,6 @@ importers:
       '@mdx-js/react':
         specifier: ^3.1.1
         version: 3.1.1(@types/react@19.3.4)(react@19.3.1)
-      '@opentelemetry/api':
-        specifier: ^1.10.0
-        version: 1.10.0
-      '@opentelemetry/core':
-        specifier: ^3.1.2
-        version: 3.1.2(@opentelemetry/api@1.10.0)
-      '@opentelemetry/instrumentation':
-        specifier: ~0.302.0
-        version: 0.302.0(@opentelemetry/api@1.10.0)
-      '@opentelemetry/instrumentation-fetch':
-        specifier: ~0.302.0
-        version: 0.302.0(@opentelemetry/api@1.10.0)
-      '@opentelemetry/resources':
-        specifier: ^3.1.2
-        version: 3.1.2(@opentelemetry/api@1.10.0)
-      '@opentelemetry/sdk-trace':
-        specifier: ^3.1.2
-        version: 3.1.2(@opentelemetry/api@1.10.0)
-      '@opentelemetry/semantic-conventions':
-        specifier: ^1.45.0
-        version: 1.45.0
       '@orama/orama':
         specifier: ^3.1.18
         version: 3.1.18
@@ -1898,12 +1877,6 @@ packages:
     peerDependencies:
       '@opentelemetry/api': ^1.0.0
 
-  '@opentelemetry/instrumentation-fetch@0.302.0':
-    resolution: {integrity: sha512-ethLw6J/loEQbfpWfLfCvkr/5wep66Gb9R2JVz1hFfBw1cBr9fXSZsNlC/ZiCtb9Eq6p+tpaLvIix1ek1WcIpg==}
-    engines: {node: '>=22.15.0'}
-    peerDependencies:
-      '@opentelemetry/api': ^1.10.0
-
   '@opentelemetry/instrumentation-grpc@0.220.0':
     resolution: {integrity: sha512-U1EF8KKu52XwH2ybUkjVDmaVQZGf3mXirRSw1KJQrOV5aymgJgkPJV7+kRPqawZe0rpVc/BK+pPSyMWuQoyJJQ==}
     engines: {node: ^18.19.0 || >=20.6.0}
@@ -2059,12 +2032,6 @@ packages:
     engines: {node: '>=22.15.0'}
     peerDependencies:
       '@opentelemetry/api': ^1.10.0
-
-  '@opentelemetry/web-common@0.302.0':
-    resolution: {integrity: sha512-CmPtlOdb5CY5mGnPbaJ1eBtG8jCMzX4P7lC6WnKHIoHGFqEsKX6t6s3cPC+93M4H4uDbeOV3O6VHGHWGlCEpWA==}
-    engines: {node: '>=22.15.0'}
-    peerDependencies:
-      '@opentelemetry/api': '>=1.10.0 <1.11.0'
 
   '@orama/orama@3.1.18':
     resolution: {integrity: sha512-a61ljmRVVyG5MC/698C8/FfFDw5a8LOIvyOLW5fztgUXqUpc1jOfQzOitSCbge657OgXXThmY3Tk8fpiDb4UcA==}
@@ -8550,16 +8517,6 @@ snapshots:
       '@opentelemetry/sdk-trace': 2.12.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/semantic-conventions': 1.45.0
 
-  '@opentelemetry/instrumentation-fetch@0.302.0(@opentelemetry/api@1.10.0)':
-    dependencies:
-      '@opentelemetry/api': 1.10.0
-      '@opentelemetry/core': 3.1.2(@opentelemetry/api@1.10.0)
-      '@opentelemetry/instrumentation': 0.302.0(@opentelemetry/api@1.10.0)
-      '@opentelemetry/semantic-conventions': 1.45.0
-      '@opentelemetry/web-common': 0.302.0(@opentelemetry/api@1.10.0)
-    transitivePeerDependencies:
-      - supports-color
-
   '@opentelemetry/instrumentation-grpc@0.220.0(@opentelemetry/api@1.9.1)':
     dependencies:
       '@opentelemetry/api': 1.9.1
@@ -8750,13 +8707,6 @@ snapshots:
     dependencies:
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/core': 3.1.2(@opentelemetry/api@1.10.0)
-
-  '@opentelemetry/web-common@0.302.0(@opentelemetry/api@1.10.0)':
-    dependencies:
-      '@opentelemetry/api': 1.10.0
-      '@opentelemetry/core': 3.1.2(@opentelemetry/api@1.10.0)
-      '@opentelemetry/sdk-logs': 3.1.2(@opentelemetry/api@1.10.0)
-      '@opentelemetry/sdk-trace': 3.1.2(@opentelemetry/api@1.10.0)
 
   '@orama/orama@3.1.18': {}
 

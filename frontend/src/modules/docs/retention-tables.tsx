@@ -3,15 +3,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RetentionEntity } from 'shared/retention-schedule';
-import {
-  entityRemovedHours,
-  hoursUntilRemoved,
-  lastCopyHours,
-  retentionAnchorLabels,
-  retentionRecords,
-  retentionSchedule,
-  unreferencedRemovedHours,
-} from '~/lib/retention-schedule';
+import { hoursUntilRemoved, lastCopyHours, retentionAnchorLabels, retentionRecords, retentionSchedule } from '~/modules/docs/retention-schedule';
 
 function ScheduleTable({ head, children }: { head: string[]; children: ReactNode }) {
   return (
@@ -64,8 +56,9 @@ export function RetentionEntities() {
     >
       {retentionSchedule.entities.flatMap((entity) => {
         const { entityType, kind, hold, unreferenced } = entity;
-        const removedHours = entityRemovedHours(entity);
-        const unreferencedHours = unreferencedRemovedHours(entity);
+        const removedHours = hold ? hoursUntilRemoved(hold) : 0;
+        // An unreferenced row becomes a tombstone first, which the hold then keeps.
+        const unreferencedHours = unreferenced ? hoursUntilRemoved(unreferenced) + removedHours : 0;
         return [
           <tr key={entityType}>
             <td>

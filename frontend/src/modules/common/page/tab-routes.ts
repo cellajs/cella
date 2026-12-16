@@ -7,7 +7,7 @@ import { isRecord } from 'shared/utils/as-record';
 import {
   type DataTab,
   dataTabOrder,
-  getSlotDescriptors,
+  getTools,
   isPlacementHidden,
   type PlacementDescriptor,
   type PlacementListOptions,
@@ -101,9 +101,8 @@ export function getNavTabCandidates(parentRouteId: string): NavCandidate[] {
   const hostChild = getToolHost(parentRouteId);
   const registryCandidates: NavCandidate[] =
     slot && hostChild
-      ? getSlotDescriptors(slot).map((tool) => ({
+      ? getTools(slot).map((tool) => ({
           ...tool,
-          order: tool.order ?? 0,
           path: tabPath(hostChild),
           params: toolTabParams(tool.id),
         }))

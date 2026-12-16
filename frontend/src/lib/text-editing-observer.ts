@@ -15,7 +15,7 @@ export const initTextEditingObserver = () => {
 
   const update = () => {
     rafId = 0;
-    const touchDevice = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    const touchDevice = window.matchMedia('(pointer: coarse)').matches;
     document.body.classList.toggle('text-editing', touchDevice && isTextEditor(document.activeElement));
   };
 

@@ -1,6 +1,6 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 9464a5aa)
 
-import { getTools } from '~/lib/placements';
+import { getTools, resolvePlacementList } from '~/lib/placements';
 import { meInvitationsQueryOptions } from '~/modules/me/query';
 import { queryClient } from '~/query/query-client';
 
@@ -8,6 +8,6 @@ import { queryClient } from '~/query/query-client';
 export async function homeLoader(): Promise<void> {
   await Promise.all([
     queryClient.query({ ...meInvitationsQueryOptions(), staleTime: 'static' }).catch(() => {}),
-    ...getTools('home.sections').map((tool) => tool.preload?.().catch(() => {})),
+    ...resolvePlacementList('home.sections', getTools('home.sections')).map((tool) => tool.preload?.().catch(() => {})),
   ]);
 }

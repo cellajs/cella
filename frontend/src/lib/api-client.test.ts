@@ -9,7 +9,7 @@ vi.mock('~/lib/server-down-store', () => ({ serverDownStore: { getState: () => (
 
 const { ApiError } = await import('~/lib/api');
 const { createClientConfig } = await import('~/lib/api-client');
-const { onReadsRateLimited, recordRateLimits } = await import('~/lib/rate-limits');
+const { onReadsRateLimited, recordRateLimit } = await import('~/lib/rate-limits');
 const { getConsentDetails } = await import('~/modules/auth/oauth-interaction');
 
 const { fetch: clientFetch } = createClientConfig({});
@@ -85,7 +85,7 @@ describe('API client error responses', () => {
 describe('API client read rate limit', () => {
   afterEach(() => {
     onReadsRateLimited(() => {});
-    recordRateLimits(answer(999));
+    recordRateLimit(answer(999));
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
@@ -135,7 +135,7 @@ describe('API client read rate limit', () => {
     await vi.advanceTimersByTimeAsync(14_999);
     expect(send).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(1001);
     expect((await Promise.all(reads)).map((response) => response?.status)).toEqual([200, 200, 200]);
     expect(send).toHaveBeenCalledTimes(4);
   });

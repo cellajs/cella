@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 996a82f7)
 
 import { defineFrontendModule } from '~/lib/module';
 

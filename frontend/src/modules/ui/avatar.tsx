@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, a734775f)
 
 import { Avatar as AvatarPrimitive } from '@base-ui/react/avatar';
 import { Children, type ComponentProps } from 'react';

@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, a230c76a)
 
 import { Switch as SwitchPrimitive } from '@base-ui/react/switch';
 import { cn } from '~/utils/cn';

@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, e8f4e68c)
 
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip';
 import type { PositionedContentProps } from '~/modules/ui/popover';

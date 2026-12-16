@@ -4,7 +4,6 @@ import '~/lib/zod-config'; // Must run before shared and sdk build schemas: zod 
 import '~/lib/history-bind'; // Must run before monitoring and the router: they all patch history
 import '~/lib/embedded-context'; // Must run before the router: it takes a launch's handoff code out of the address
 import '~/lib/monitoring'; // Reports an error while the app boots: the user store it reads loads first, with memory-boot
-import '~/lib/otel';
 import '~/lib/i18n';
 
 import { LucideProvider } from 'lucide-react';
@@ -18,8 +17,7 @@ import { client } from 'sdk/client.gen';
 import { appConfig } from 'shared';
 import { pageOrganizationHeader } from 'shared/page-organization';
 import { createClientConfig } from '~/lib/api-client';
-import { reloadOntoWaitingWorker } from '~/lib/app-update';
-import { isEmbedded } from '~/lib/embedded-context';
+import { registersWorker, reloadOntoWaitingWorker } from '~/lib/app-update';
 import { initFaviconBadge } from '~/lib/init-favicon-badge';
 import { initInputModality } from '~/lib/input-modality';
 import { memoryBoot } from '~/lib/memory-boot';
@@ -80,9 +78,8 @@ if (!(await reloadOntoWaitingWorker())) {
         <LucideProvider size="1rem" strokeWidth={appConfig.theme.strokeWidth}>
           <QueryProvider>
             <AppRouter />
-            {/* Outside the router: both outlive the root route's component when the root error page replaces it.
-             An embedded page loses its token on a reload: an update applies at its next open. */}
-            {!memoryBoot && !isEmbedded && <ReloadPrompt />}
+            {/* Outside the router: both outlive the root route's component when the root error page replaces it. */}
+            {registersWorker() && <ReloadPrompt />}
             <ToasterProvider />
           </QueryProvider>
         </LucideProvider>

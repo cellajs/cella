@@ -5,7 +5,7 @@ import { CircleCheckIcon, CloudOffIcon } from 'lucide-react';
 import { Suspense, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
-import { reportUnanswered, settleOrReport } from '~/lib/tracing';
+import { reportUnanswered, settleOrReport } from '~/lib/monitoring';
 import { AuthHeader } from '~/modules/auth/auth-header';
 import { endSession } from '~/modules/auth/end-session';
 import type { UnsavedEdit } from '~/modules/auth/unsaved-edits-dialog';

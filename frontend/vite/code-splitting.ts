@@ -70,7 +70,6 @@ export const codeSplitting = {
     { name: 'motion', test: /node_modules[\\/](motion|framer-motion|motion-dom|motion-utils)[\\/]/ },
     { name: 'forms', test: /node_modules[\\/](react-hook-form|@hookform)[\\/]/ },
     // Tracing initialises during boot, so it is on the boot path by design.
-    { name: 'otel', test: /node_modules[\\/]@opentelemetry[\\/]/ },
     // The monitoring SDK starts first at boot.
     { name: 'monitoring', test: /node_modules[\\/]@sentry[\\/]/ },
     // Tiny libraries already on the boot path: one chunk costs no laziness and saves a request per library.

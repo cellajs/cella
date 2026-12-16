@@ -6,13 +6,11 @@ import type { ChannelRoute, ProductLocation } from '~/lib/channel-route';
 import type { BundleSection } from '~/modules/bundle/types';
 import type { IconComponent } from '~/modules/common/icons/types';
 import type { MenuSectionOptions } from '~/modules/navigation/types';
-import type { ChannelListParams, ChannelListQuery, ChannelListQueryOptions, QueryOrgContext } from '~/query/types';
+import type { ChannelListParams, ChannelListQuery, QueryOrgContext } from '~/query/types';
 
 interface QueryOptionsWithKey {
   queryKey: readonly unknown[];
 }
-
-type ChannelListQueryMap = Partial<Record<ChannelEntityType, ChannelListQuery>>;
 
 /** Declared by the channel's module: an app adding a channel edits no central map. */
 export interface ChannelModuleConfig {
@@ -72,7 +70,6 @@ const products = new Map<ProductEntityType, ProductModuleConfig>();
 /** Resolved once at registration: the menu sheet holds the section as a prop, so its identity stays put. */
 const menuSections = new Map<ChannelEntityType, MenuSectionOptions>();
 const hiddenMemberCounts = new Set<string>();
-let listQueries: ChannelListQueryMap | null = null;
 
 interface EntityModule {
   name: string;
@@ -86,7 +83,6 @@ export function registerEntityModule({ name, channel, product }: EntityModule): 
       throw new Error(`Module '${name}' declares channel '${channel.entityType}', which is no channel in the hierarchy`);
     channels.set(channel.entityType, channel);
     if (channel.menuSection) menuSections.set(channel.entityType, { ...channel.menuSection, entityType: channel.entityType });
-    listQueries = null;
   }
   if (product) {
     if (!isProduct(product.entityType))
@@ -103,20 +99,8 @@ export const getProductModule = (entityType: ProductEntityType) => products.get(
 
 export const getMenuSection = (entityType: ChannelEntityType): MenuSectionOptions | undefined => menuSections.get(entityType);
 
-export const getChannelListQuery = (entityType: ChannelEntityType): ChannelListQuery | undefined => getChannelListQueries()[entityType];
-
-/** In `appConfig.channelEntityTypes` order, fixed before first render: a caller may run one hook per entry. */
-export function getChannelListQueries(): ChannelListQueryMap {
-  if (listQueries) return listQueries;
-  const map: ChannelListQueryMap = {};
-  for (const entityType of appConfig.channelEntityTypes) {
-    const listQuery = channels.get(entityType)?.listQuery;
-    // Cast: a module's key and row types are not assignable to the shared shape.
-    if (listQuery) map[entityType] = (params) => listQuery(params) as ChannelListQueryOptions;
-  }
-  listQueries = map;
-  return map;
-}
+// Cast: a module's key and row types are not assignable to the shared shape.
+export const getChannelListQuery = (entityType: ChannelEntityType) => channels.get(entityType)?.listQuery as ChannelListQuery | undefined;
 
 const ownedHost = (entityType: ProductEntityType) =>
   appConfig.productEmbeddings.find(({ embeddedProductType, lifecycle }) => embeddedProductType === entityType && lifecycle === 'owned')

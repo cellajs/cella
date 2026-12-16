@@ -24,9 +24,10 @@ import { ApiError } from '~/lib/api';
 import { boundaryOf } from '~/lib/boundary';
 import { memoryBoot } from '~/lib/memory-boot';
 import { userStore } from '~/modules/user/user-store';
+import { settleWithin } from '~/utils/waits';
 
 /** A local page reports only where `VITE_MONITORING` asks for it: not every machine runs the receiver its config names. */
-export const monitoringEnabled = !!monitoringDsn && (appConfig.isDeployed || env.VITE_MONITORING) && !memoryBoot;
+const monitoringEnabled = !!monitoringDsn && (appConfig.isDeployed || env.VITE_MONITORING) && !memoryBoot;
 
 /** A session keeps the user it started with. */
 const identify = (userId: string | null) => setUser(userId ? { id: userId } : null);
@@ -40,13 +41,13 @@ export const setSessionBaggage = (headers: Headers) => {
 };
 
 /** The API and the authorization server, whose requests carry the page's trace: the consent page's requests go to the second. */
-export const traceTargets = () => [appConfig.apiUrl, appConfig.oauthUrl].map((url) => new RegExp(`^${escapeRegExp(url)}(/|$)`));
+const traceTargets = () => [appConfig.apiUrl, appConfig.oauthUrl].map((url) => new RegExp(`^${escapeRegExp(url)}(/|$)`));
 
-/** A plain object or an array, as the SDK builds an event and a breadcrumb. */
+/** A plain object or an array, as the SDK builds an event. */
 const isPlainContainer = (value: unknown): value is object =>
   Array.isArray(value) || (typeof value === 'object' && value !== null && [Object.prototype, null].includes(Object.getPrototypeOf(value)));
 
-/** Redacts every string in place: a URL can sit in any field, and its fragment can carry a handoff or share code. */
+/** Redacts every string in place, breadcrumbs included: a URL can sit in any field, and its fragment can carry a handoff or share code. */
 const scrubStrings = <T extends object>(target: T, seen = new WeakSet<object>()): T => {
   if (seen.has(target)) return target;
   seen.add(target);
@@ -60,8 +61,7 @@ const scrubStrings = <T extends object>(target: T, seen = new WeakSet<object>())
 /** Attributes the SDK quotes for a clicked or typed-in element; a label can show a member's name or an address. */
 const labelAttributes = /\[(?:aria-label|title|alt)="[\s\S]*?"\](?=\[| > |$)/g;
 
-const scrubBreadcrumb = (breadcrumb: Breadcrumb): Breadcrumb => {
-  scrubStrings(breadcrumb);
+const withoutLabels = (breadcrumb: Breadcrumb): Breadcrumb => {
   if (breadcrumb.category?.startsWith('ui.') && breadcrumb.message) breadcrumb.message = breadcrumb.message.replace(labelAttributes, '');
   return breadcrumb;
 };
@@ -145,7 +145,7 @@ if (monitoringEnabled) {
     beforeSend: (event, hint) => (hint.originalException instanceof ApiError ? null : scrubStrings(event)),
     // Of the app's console output, only warnings and errors leave the page: they precede a failure.
     beforeBreadcrumb: (breadcrumb) =>
-      breadcrumb.category === 'console' && breadcrumb.level !== 'warning' && breadcrumb.level !== 'error' ? null : scrubBreadcrumb(breadcrumb),
+      breadcrumb.category === 'console' && breadcrumb.level !== 'warning' && breadcrumb.level !== 'error' ? null : withoutLabels(breadcrumb),
   });
 
   // Names the page load's session on every log record.
@@ -199,6 +199,25 @@ export const reportReactError = (scope: keyof typeof reactHooks, error: unknown,
 };
 
 /** For a failure the app caught and continued from; it counts as handled and the page's session stays stable. */
-export const captureHandledError = (name: string, error: unknown, attributes: CleanSpanAttributes) => {
+export const captureHandledError = (name: string, error: unknown, attributes: CleanSpanAttributes = {}) => {
   if (monitoringEnabled) captureException(error, { tags: { failure: name }, contexts: { failure: attributes } });
+};
+
+export const reportUnanswered = (step: string, ms: number): void => {
+  console.warn(`[${step}] No answer within ${ms} ms`);
+  captureHandledError('unanswered', new Error(`${step} did not answer within ${ms} ms`), { step });
+};
+
+/** Never rejects: resolves true only when the step succeeds within `ms`. */
+export const settleOrReport = async (step: string, ms: number, promise: Promise<unknown>): Promise<boolean> => {
+  const succeeded = promise.then(
+    () => true,
+    (error) => {
+      console.error(`[${step}]`, error);
+      return false;
+    },
+  );
+  if (await settleWithin(ms, succeeded)) return succeeded;
+  reportUnanswered(step, ms);
+  return false;
 };

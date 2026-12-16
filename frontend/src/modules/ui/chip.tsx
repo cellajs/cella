@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 2caa046a)
 
 import { XIcon } from 'lucide-react';
 import type { ComponentProps, MouseEvent, ReactNode } from 'react';

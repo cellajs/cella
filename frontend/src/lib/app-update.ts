@@ -7,7 +7,7 @@ import { memoryBoot } from '~/lib/memory-boot';
 import { swMessage } from '~/lib/sw-messages';
 import { isReachable } from '~/query/connectivity';
 
-/** Whether this page registers the service worker: the dev server serves none, and an embedded page or a memory boot shows no prompt. */
+/** Whether this page registers the service worker: the dev server serves none, and an embedded page loses its token on a reload. */
 export const registersWorker = (): boolean => appConfig.has.pwa && !import.meta.env.DEV && !isEmbedded && !memoryBoot;
 
 /** Whether this page hears of a newer release and can move to it: a service worker controls it, whose successor raises the reload prompt. */
@@ -15,7 +15,7 @@ export const takesUpdates = (): boolean => registersWorker() && 'serviceWorker' 
 
 // Milliseconds the waiting worker gets to take control before the takeover gives up.
 const activateTimeout = 5000;
-// A failing page refuses many responses at once, and the frontend can roll out after its API.
+// Every answer of an API on another release asks for a check.
 const updateCheckThrottle = 30 * 1000;
 let lastUpdateCheck = 0;
 
@@ -24,7 +24,7 @@ const getRegistration = async () => ('serviceWorker' in navigator ? navigator.se
 const takeoverProbeMs = 2000;
 
 /** A release that raised `clientCacheVersion` drops the stored queries, and offline nothing fills them again. */
-const mayTakeOver = async () => navigator.onLine && (await isReachable(takeoverProbeMs));
+export const mayTakeOver = async () => navigator.onLine && (await isReachable(takeoverProbeMs));
 
 /** Lets a waiting service worker take over first: a plain reload stays on the old worker's release. */
 export async function reloadApp() {

@@ -1,8 +1,6 @@
 // review:unreviewed
 
 import type { StreamChange } from 'sdk';
-import { frontendSpanNames } from 'shared/telemetry/tracing';
-import { withSpanSync } from '~/lib/tracing';
 import { userStore } from '~/modules/user/user-store';
 import { invalidateEmbeddingHosts, patchEmbeddingHosts } from '~/query/lists/embedding-hosts';
 import { getEntityQueryKeys, type SeqRange } from '~/query/lists/entity-query-registry';
@@ -14,15 +12,8 @@ import { sourceId } from '~/query/writes/stx';
 
 /** A change carries no entity data: it ends in an invalidation or a seq-range fetch. */
 export function handleStreamChange(change: StreamChange): void {
-  const { productType, action, overflow } = change;
-  const subjectIds = overflow ? (overflow.subjectIds ?? []) : change.rows.map(({ subjectId }) => subjectId);
-
-  const spanAttributes = { 'sync.entity_type': productType, 'sync.action': action, 'sync.row_count': subjectIds.length };
-
-  withSpanSync(frontendSpanNames.messageProcess, spanAttributes, () => {
-    if (overflow) handleOverflow(change, overflow);
-    else handleProductChange(change);
-  });
+  if (change.overflow) handleOverflow(change, change.overflow);
+  else handleProductChange(change);
 }
 
 /** A removal without subject ids drops the type's details below the channel: readable ones refetch when opened. */

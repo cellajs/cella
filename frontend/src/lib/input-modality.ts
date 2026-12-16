@@ -4,7 +4,7 @@
 
 let touch: boolean | null = null;
 
-export const isTouchInteraction = () => touch ?? window.matchMedia?.('(pointer: coarse)').matches ?? false;
+export const isTouchInteraction = () => touch ?? window.matchMedia('(pointer: coarse)').matches;
 
 /** Call once at boot, before the first input. */
 export const initInputModality = () => {

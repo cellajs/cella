@@ -5,7 +5,7 @@ This document explains where the services send [OpenTelemetry](https://opentelem
 
 ### TL;DR
 
-Every Node service shares one OpenTelemetry setup and sends traces, metrics and logs to any OTLP endpoint. The browser reports errors, sessions and page views to a DSN. One trace follows a request from a browser click through the API. A second follows a database change from CDC into the API.
+Every Node service shares one OpenTelemetry setup and sends traces, metrics and logs to any OTLP endpoint. The browser reports errors, sessions and page views to a DSN. One trace follows a request through the API, from the browser click where the app names a DSN. A second follows a database change from CDC into the API.
 
 ## Architecture
 
@@ -21,8 +21,8 @@ Every Node service shares one OpenTelemetry setup and sends traces, metrics and 
                                  ▼
                OTLP sink: any OTLP endpoint
 
-    frontend: errors, sessions and page views to a DSN, a local tracer for the devtools
-          └── traceparent and session.id on API calls ──▶ backend
+    frontend: errors, sessions and page views to a DSN
+          └── with a DSN, traceparent and session.id on API calls ──▶ backend
 ```
 
 Every span, metric and log record says where it came from:
@@ -144,7 +144,6 @@ Three rules keep names alike across services:
 | `sync.*` | Backend | A change arriving from CDC and its fan-out to streams |
 | `cdc.*` | CDC | Each WAL message and recorded activity, replication status, the socket to the API |
 | `yjs.*` | Yjs | Open connections, documents and clients |
-| `sync.message.process`, `client.*` | Frontend, devtools only | A sync message handled, a failure the app caught and continued from, which the browser also reports as a handled error |
 
 A log record carries the trace and span it was written in. Four rules map a log line onto it:
 
@@ -173,11 +172,12 @@ When you add a token route, add its template to `secretPathTemplates` in redact-
 
 ## Trace correlation
 
-An edit leaves three traces on its way from one tab to another, and its activity joins the first two:
+An edit leaves two traces on its way from one tab to another, and its activity joins them:
 
-- **Request:** the frontend sends `traceparent` on API calls, and the request's server span continues it.
+- **Request:** the request's server span starts it. Where the app names a DSN, the browser sends `traceparent` on API calls and the server span continues that trace.
 - **Change:** CDC starts one per change and sends its context as `_trace` with the message. The backend's `sync.activitybus.receive` span continues it. The change's activity keeps the trace id of the request that wrote it.
-- **Stream frame:** the client's `sync.message.process` span starts its own, since a stream frame carries no trace context.
+
+A stream frame carries no trace context: what another tab does with the change is in neither trace.
 
 A request span records the page's session as `session.id`, from the request's `baggage`, and who acted and where, as the guards resolve them:
 

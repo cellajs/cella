@@ -2,14 +2,14 @@
 
 import { retentionSchedule } from 'virtual:retention-schedule';
 import { appConfig } from 'shared';
-import type { RetentionAnchor, RetentionEntity, RetentionKey, RetentionRule } from 'shared/retention-schedule';
+import type { RetentionAnchor, RetentionEntity, RetentionRule } from 'shared/retention-schedule';
 import type { TKey } from '~/lib/i18n-locales';
 
 export { retentionSchedule };
 
-const { jobs, copies, entities } = retentionSchedule;
+const { jobs, copies } = retentionSchedule;
 
-/** Label-form nouns for what a period counts from, read after "days after". */
+/** Label-form nouns for what a period counts from. */
 export const retentionAnchorLabels: Record<RetentionAnchor, TKey> = {
   creation: 'c:retention_anchor.creation',
   delete: 'c:retention_anchor.delete',
@@ -28,29 +28,13 @@ export const retentionAnchorLabels: Record<RetentionAnchor, TKey> = {
 };
 
 /** Days the longest-kept copy outlives what it copies: database backups and earlier file versions alike. */
-export const copyDays = Math.max(0, ...copies.map(({ days }) => days));
+const copyDays = Math.max(0, ...copies.map(({ days }) => days));
 
 /** Hours from a rule's anchor until its row is gone. */
 export const hoursUntilRemoved = ({ days, job }: RetentionRule) => days * 24 + jobs[job].everyHours;
-
-/** Hours from a delete until the entity's row is gone. */
-export const entityRemovedHours = ({ hold }: RetentionEntity) => (hold ? hoursUntilRemoved(hold) : 0);
-
-/** Hours from an unreferenced row's creation until it is gone: its tombstone comes first, then the hold. */
-export const unreferencedRemovedHours = ({ unreferenced, hold }: RetentionEntity) =>
-  unreferenced && hold ? hoursUntilRemoved(unreferenced) + hoursUntilRemoved(hold) : 0;
 
 /** Hours until the last copy is gone: removal, the stored files' cleanup run, then the longest copy. */
 export const lastCopyHours = (removedHours: number, storage?: RetentionEntity['storage']) =>
   removedHours + (storage ? jobs[storage.job].everyHours : 0) + copyDays * 24;
 
-/** Entities by kind, in hierarchy order. */
-export const entitiesOfKind = (kind: RetentionEntity['kind']) => entities.filter((entity) => entity.kind === kind);
-
 export const retentionRecords = retentionSchedule.records.filter((record) => record.period !== 'demoTenantDays' || appConfig.has.demos);
-
-/** Undefined when no code applies the period. */
-export const recordOfPeriod = (period: RetentionKey) => retentionRecords.find((record) => record.period === period);
-
-/** Hours a row can outlive its period: the longest wait between two runs of a job. */
-export const cleanupWaitHours = Math.max(0, ...Object.values(jobs).map(({ everyHours }) => everyHours));

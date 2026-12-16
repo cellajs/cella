@@ -1,6 +1,6 @@
 // review:reviewed by:flipvanhaaren (2026-12-16, 3cb3adfc)
 
-import type { AccessibilityReview, RetentionRecordLabels, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';
+import type { AccessibilityReview, RetentionRow, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';
 
 /** Processors of the app's own, listed after the template's. */
 export const appSubprocessors: Subprocessor[] = [
@@ -20,8 +20,8 @@ export const appSubprocessors: Subprocessor[] = [
 /** Personal data the app's own modules process as controller, listed after the template's. */
 export const appDataTypes: SharedDataType[] = [];
 
-/** Words for the records of the app's own retention rules: a `c:` key in `common.app.json`, or `null` for one that names no person. */
-export const appRetentionRecordLabels: RetentionRecordLabels = {};
+/** Retention rows for personal data the app's own `appSweepRules` remove, listed after the template's. Their words are keys of `common.app.json`. */
+export const appRetentionRows: RetentionRow[] = [];
 
 /** Accessibility review results the statement shows; nothing is claimed before a review. `pnpm cella a11y report --publish` prints them from the ledger, and the descriptions are shortened here for the statement's reader. */
 export const accessibilityReview: AccessibilityReview = {

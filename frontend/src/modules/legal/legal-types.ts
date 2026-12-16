@@ -40,18 +40,21 @@ export interface SharedDataType {
   dataCategories: string[];
 }
 
-/** By `what`: `null` hides a record that names no one or lives minutes; a missing key shows `what` in English. */
-export type RetentionRecordLabels = Partial<Record<string, TKey | null>>;
+interface RetentionNote {
+  text: TKey;
+  /** The `count` of `text`. */
+  count?: number;
+}
 
-/** A retention schedule row that states several records together, each named by its `what`. */
-export interface RetentionRowWording {
-  label: TKey;
-  /** The period in words, with its days as `count`; absent, the first record's own rule shows. */
-  rule?: TKey;
-  /** Records that share the row's period. */
-  records: string[];
-  /** Keyed by `what`: a sentence under the row for a record with its own period, its days or cap as `count`. */
-  notes?: Record<string, TKey>;
+/** A row of the retention schedule. Its numbers are read from `appConfig`, never typed. */
+export interface RetentionRow {
+  slug: string;
+  data: TKey;
+  /** When the data goes, in words. */
+  removed: TKey;
+  /** The `count` of `removed`. */
+  count?: number;
+  notes?: RetentionNote[];
 }
 
 export interface AccessibilityLimitation {

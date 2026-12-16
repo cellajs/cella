@@ -8,7 +8,7 @@ import { getUploadToken, linkAttachmentKeys } from 'sdk';
 import { appConfig } from 'shared';
 import { transloaditService } from 'shared/transloadit-config';
 import { ApiError, isUpdateRequired } from '~/lib/api';
-import { reportHandledError } from '~/lib/tracing';
+import { captureHandledError } from '~/lib/monitoring';
 import { uploadedFileKeys } from '~/modules/attachment/helpers/parse-uploaded';
 import { type AttachmentBlob, attachmentsDb } from '~/modules/attachment/offline/attachments-db';
 import { groupBy } from '~/modules/attachment/offline/group-by';
@@ -65,7 +65,7 @@ class AttachmentUploadService {
       }
     } catch (error) {
       console.error('[UploadService] Upload run failed:', error);
-      reportHandledError('attachment.upload_failed', error);
+      captureHandledError('attachment.upload_failed', error);
     } finally {
       this.processing = false;
     }

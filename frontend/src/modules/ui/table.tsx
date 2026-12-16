@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 7b2469fc)
 
 import type { ComponentProps } from 'react';
 import { cn } from '~/utils/cn';

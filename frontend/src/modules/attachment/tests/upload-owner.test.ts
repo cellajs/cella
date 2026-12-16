@@ -72,7 +72,7 @@ vi.mock('~/modules/attachment/query', () => ({ findAttachmentInCache: () => ({ t
 vi.mock('~/query/lists/write-rows', () => ({ writeRows: vi.fn() }));
 vi.mock('~/query/query-client', () => ({ queryClient: {} }));
 vi.mock('~/query/lists/org-tenant-ids', () => ({ getTenantIdForOrg: () => 'tenant-1' }));
-vi.mock('~/lib/tracing', () => ({ reportHandledError: vi.fn() }));
+vi.mock('~/lib/monitoring', () => ({ captureHandledError: vi.fn() }));
 
 import { appConfig } from 'shared';
 import { uploadAttachmentFiles } from '~/modules/attachment/helpers/upload-file';

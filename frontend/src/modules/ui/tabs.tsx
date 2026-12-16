@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, c302f8c0)
 
 import { Tabs as TabsPrimitive } from '@base-ui/react/tabs';
 import { cn } from '~/utils/cn';

@@ -8,7 +8,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { isUpdateRequired } from '~/lib/api';
-import { checkForUpdate, readWaitingRelease, registersWorker, reloadApp, takeOverSearchParam, type WaitingRelease } from '~/lib/app-update';
+import { checkForUpdate, readWaitingRelease, reloadApp, takeOverSearchParam, type WaitingRelease } from '~/lib/app-update';
 import { blockIdleTakeover, watchForIdleTakeover } from '~/lib/idle-takeover';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { queryClient } from '~/query/query-client';
@@ -43,55 +43,36 @@ export function ReloadPrompt() {
   const { t } = useTranslation();
   // Set once a new version waits, with its release when the waiting worker names one newer than this page's.
   const [update, setUpdate] = useState<{ release: WaitingRelease | undefined }>();
-  const waiting = !!update;
   const isOnline = useOnlineManager();
   const isWriting = useIsMutating({ predicate: (mutation) => !replaysAfterReload(mutation) }) > 0;
   const isHeld = useIsMutating({ predicate: ({ state }) => isUpdateRequired(state.failureReason) }) > 0;
 
   useEffect(() => {
-    // The dev server serves no worker; main.tsx unregisters leftovers.
-    if (!registersWorker()) return;
-    const cleanups: (() => void)[] = [];
-    let cancelled = false;
-
+    // No cleanup: the prompt stays mounted as long as the page, and the dev server, where strict mode runs an effect twice, mounts none.
     void (async () => {
       const serwist = await getSerwist();
-      if (!serwist || cancelled) return;
-      const onWaiting = () =>
-        void readWaitingRelease().then((release) => {
-          if (!cancelled) setUpdate({ release });
-        });
-      serwist.addEventListener('waiting', onWaiting);
-      cleanups.push(() => serwist.removeEventListener('waiting', onWaiting));
+      if (!serwist) return;
+      serwist.addEventListener('waiting', () => {
+        watchForIdleTakeover();
+        void readWaitingRelease().then((release) => setUpdate({ release }));
+      });
       const registration = await serwist.register().catch((error: unknown) => console.info('SW registration error', error));
-      if (!registration || cancelled) return;
+      if (!registration) return;
       console.debug('[ServiceWorker] Registered');
-
-      const interval = setInterval(() => void checkForUpdate(), swUpdateInterval);
 
       const check = () => {
         if (document.visibilityState === 'visible') void checkForUpdate();
       };
+      setInterval(() => void checkForUpdate(), swUpdateInterval);
       document.addEventListener('visibilitychange', check);
-      const unsubscribeOnline = onlineManager.subscribe((online) => {
+      onlineManager.subscribe((online) => {
         if (online) check();
       });
-      cleanups.push(() => {
-        clearInterval(interval);
-        document.removeEventListener('visibilitychange', check);
-        unsubscribeOnline();
-      });
     })();
-
-    return () => {
-      cancelled = true;
-      for (const cleanup of cleanups) cleanup();
-    };
   }, []);
 
-  useEffect(() => (waiting ? watchForIdleTakeover() : undefined), [waiting]);
   // A write on its way counts as unsaved work.
-  useEffect(() => (waiting && isWriting ? blockIdleTakeover() : undefined), [waiting, isWriting]);
+  useEffect(() => (isWriting ? blockIdleTakeover() : undefined), [isWriting]);
 
   useEffect(() => {
     if (!update) return;
@@ -138,7 +119,8 @@ export function ReloadPrompt() {
     // The button spins through the new worker's activate phase
     const reload = () => {
       showPrompt(true);
-      void reloadApp();
+      // The page lives on when the person answers the browser's question about unsaved work with Stay.
+      void reloadApp().then(() => showPrompt(false));
     };
 
     // Reruns re-add under the same id, which updates the open toast in place

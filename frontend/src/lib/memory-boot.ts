@@ -17,16 +17,9 @@ export interface MemoryBoot {
 /** Read once, before any store loads: `memory-boot.app.ts` imports no module that reads `memoryBoot`. */
 export const memoryBoot = appMemoryBoot();
 
-/** Keeps a persisted store in memory; reads fall back to `readFrom`, which is never written. */
-export function memoryStorage(readFrom?: Storage): StateStorage {
-  const written = new Map<string, string>();
-  return {
-    getItem: (name) => written.get(name) ?? readFrom?.getItem(name) ?? null,
-    setItem: (name, value) => {
-      written.set(name, value);
-    },
-    removeItem: (name) => {
-      written.delete(name);
-    },
-  };
-}
+/** Stores nothing: a persisted store over it lives in memory alone, and starts from `readFrom`, which is never written. */
+export const memoryStorage = (readFrom?: Storage): StateStorage => ({
+  getItem: (name) => readFrom?.getItem(name) ?? null,
+  setItem: () => {},
+  removeItem: () => {},
+});

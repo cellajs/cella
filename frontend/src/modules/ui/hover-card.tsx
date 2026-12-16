@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 7505bd46)
 
 import { PreviewCard as PreviewCardPrimitive } from '@base-ui/react/preview-card';
 import type { PositionedContentProps } from '~/modules/ui/popover';

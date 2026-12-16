@@ -5,8 +5,6 @@ export const cdcSpanNames = { sendMessage: 'cdc.message.send', createActivity: '
 
 export const apiSpanNames = { activityBusReceive: 'sync.activitybus.receive' } as const;
 
-export const frontendSpanNames = { messageProcess: 'sync.message.process' } as const;
-
 export const dbSpanNames = { transaction: 'db.transaction' } as const;
 
 /**

@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 70c519e1)
 
 import { cva, type VariantProps } from 'class-variance-authority';
 import type { ComponentProps } from 'react';

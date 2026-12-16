@@ -147,7 +147,7 @@ Ids and telemetry use formats that other tools already read.
 | --- | --- | --- |
 | [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562) | UUID v7 entity and change ids, minted where the edit is made, the device included | In full |
 | [OpenTelemetry](https://opentelemetry.io/) | Traces, metrics and logs over OTLP | In full |
-| [W3C Trace Context](https://www.w3.org/TR/trace-context/) | `traceparent` from the browser to the backend | In full |
+| [W3C Trace Context](https://www.w3.org/TR/trace-context/) | `traceparent` from the browser to the backend, where the app names a DSN | In full |
 
 ## Accessibility and agents
 

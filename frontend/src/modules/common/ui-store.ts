@@ -34,7 +34,7 @@ interface UIStoreState {
   setFocusView: (focusView: boolean) => void;
 }
 
-const browserMode = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+const browserMode = globalThis.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 
 const initStore = {
   mode: browserMode,
