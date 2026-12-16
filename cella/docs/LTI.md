@@ -298,7 +298,7 @@ Every frame on a platform's site keeps its own session, in one tab or several, f
 
 A frame of the app that the platform's page adds without a launch has no session: it shows the page that asks the person to reload the platform's page, and no data.
 
-A change counts only from the app's own pages, never from another frame on the platform's page. The embedded app keeps its user in memory and its own realtime connection.
+A change counts only from the app's own pages, never from another frame on the platform's page. The embedded app keeps its user in memory, its drafts and queued writes in the tab's session storage, and its own realtime connection.
 
 The template ships the organization's embedded page. If you map a context to a channel of its own, you add an embedded route for that channel and name it in the pinned [routes-config.app.tsx](../../frontend/src/routes-config.app.tsx).
 

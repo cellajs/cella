@@ -162,7 +162,7 @@ Say your app makes projects the parent of attachments. An organization member th
 
 A membership is written through a path its channel's managers allow, such as an invitation. The only derived membership is the organization's, which a membership in a channel below it brings along.
 
-Such a row is `broughtAlong`, and ends after the commit that ends its holder's last membership below it, a channel's delete included. A membership given directly never ends this way, whatever its role.
+Such a row is `broughtAlong`, and ends in the commit that ends its holder's last membership below it, a channel's delete included. A membership given directly never ends this way, whatever its role.
 
 A channel the menu nests under another takes only members of that parent, when its row names the parent. Invite a person to the parent first. Every way in refuses anyone else: an add, an accepted invitation, a channel's creation for its creator, a self-join and an LTI launch. An invite leaves such an address out and emails it nothing. Leaving the parent, or a removal from it, ends the memberships nested under it in the same commit.
 

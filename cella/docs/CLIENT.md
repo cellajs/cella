@@ -5,7 +5,7 @@ This document explains how each tab holds server data in a [TanStack Query](http
 
 ### TL;DR
 
-Every tab runs one query client. API requests fill it, live updates patch it, subscribers react to it, and a persister writes selected parts to a per-user database. Even file downloads start from what appears in it. **The query client is where all server data comes together**.
+Every tab runs one query client. API requests fill it, live updates patch it, listeners react to it, and a persister writes selected parts to a per-user database. Even file downloads start from what appears in it. **The query client is where all server data comes together**.
 
 ## Bigger picture
 
@@ -16,7 +16,7 @@ The browser holds five kinds of state. When you add state, it goes where its kin
 | Shareable navigation and view state | TanStack Router | URL and browser history |
 | **Server entities and resources** | TanStack Query | Selected queries in `localUserDb` |
 | Signed-in client state | Zustand | `localUserDb` key/value records |
-| Bootstrap user and UI preferences | Zustand | `localStorage`, available before `localUserDb` opens |
+| User hint and UI preferences | Zustand | `localStorage`, available before `localUserDb` opens |
 | App shell and static assets | Browser | Service-worker Cache Storage |
 
 ```text
@@ -32,11 +32,11 @@ The browser holds five kinds of state. When you add state, it goes where its kin
  │  ├─ filtered lists           └─ replay defaults     │
  │  └─ me + unseen counts                              │
  └──────┬──────────────────┬──────────────────┬────────┘
-        │ subscribers      │ persister        │ feeds
+        │ listeners        │ persister        │ feeds
         ▼                  ▼                  ▼
    enrichment         localUserDb        download queue
-   unseen deltas      (queries, meta,    + blob storage
-   blob cleanup       kv)                (blobs table)
+   unseen deltas      (queries, meta)    + blob storage
+   blob cleanup                          (blobs table)
 ```
 
 ## Inside the cache
@@ -50,9 +50,9 @@ Every screen reads its server data from the query cache, which holds four kinds:
 
 A cached row carries no membership or permission. To decide what the interface shows, ask the permission engine through `useCan`, which reads `meKeys.memberships` ([Permissions](./PERMISSIONS.md#in-the-interface)).
 
-You register an entity's query keys and range fetch once, in its module's `query.ts`. Generic cache and sync code never import entity modules.
+You register an entity's query keys and range fetch once, in its module's `query.ts`. Generic cache and sync code imports no entity's query file.
 
-Synced queries stay fresh while the stream is healthy. What the sync engine delivers is a plain cache write: an upsert. A list it cannot patch it [invalidates](./SYNC_ENGINE.md#freshness).
+Canonical lists stay fresh while the stream is healthy. What the sync engine delivers is a plain cache write: an upsert. A list it cannot patch it [invalidates](./SYNC_ENGINE.md#freshness).
 
 A synced list read belongs to the cache, not to the screen that started it. A screen that leaves never aborts it.
 
@@ -65,12 +65,12 @@ A read outside a hook uses only `queryClient.query()` and `queryClient.infiniteQ
 
 Route guards and the seeds of channel and session queries read cache-first.
 
-## Subscribers
+## Listeners
 
 A feature that follows server data keeps no store of its own. It reacts to what reaches the cache:
 
 - **Enrichment** adds `organizationSlug` for URLs to every cached channel row below the organization.
-- **Unseen counts**: sync-delivered rows bump badge counts.
+- **Unseen counts**: sync events bump badge counts.
 - **Blob cleanup** clears a locally stored upload once the cache holds its uploaded row.
 
 Signal handlers work the other way: they invalidate the queries a signal names, such as memberships or the inbox.
@@ -97,9 +97,9 @@ A refetch that gets no response or a server error keeps the last data on disk, a
 
 The sync cursors are stored with the queries they speak for. When two tabs hold different rows of one product query, the disk has one tab's rows and the cursors may be the other's. The restore then [invalidates](./SYNC_ENGINE.md#freshness) that query: it shows at once and is read again.
 
-One version stamp guards every restore, `appConfig.clientCacheVersion`. A PR that changes the shape of a cached answer raises it by one, and the breaking-change gate in CI fails a breaking OpenAPI diff without a higher number.
+One version number guards every restore, `appConfig.clientCacheVersion`. A PR that changes the shape of a cached answer raises it by one, and the breaking-change gate in CI fails a breaking OpenAPI diff without a higher number.
 
-A client with an older cache drops its queries and keeps its queued mutations. A tab that finds a newer cache at boot leaves it alone. A tab that learns of a newer cache while it runs stops writing queries and keeps saving its own queue. Both look for their update.
+A client with an older cache drops its queries and keeps its queued mutations. A tab that finds a newer cache, at boot or while it runs, stops writing queries, keeps saving its own queue and looks for its update.
 
 Paused mutations are persisted too. A running write is persisted only when it carries an `stx`. One cut off by a closed tab or a reload is then sent again as a replay.
 
@@ -115,8 +115,8 @@ One Dexie database per signed-in user, `${appConfig.slug}:${userId}`, holds ever
 | `queries` and `meta` | Persisted query records, sync cursors, paused mutations, version stamps |
 | `blobs` | Attachment bytes: uploads pending sync and cached downloads |
 | `downloadQueue` | Background download work |
-| `yDocs`, `yDocStates`, `yDocUpdates` | Collaborative documents the user opened for editing, which stay editable offline. Eviction never drops one with unsaved edits |
-| `unsaveableYDocs` | Edits that can no longer be saved, kept until the user copies or discards them |
+| `yDocs`, `yDocStates`, `yDocUpdates` | Collaborative documents the user opened for editing, which stay editable offline. Eviction never drops one with unconfirmed edits |
+| `unsaveableYDocs` | Edits that can no longer be saved, kept until the user discards them |
 
 The database follows authentication, not routes:
 
@@ -124,20 +124,21 @@ The database follows authentication, not routes:
 - **Sign-out** ends the session on the server, then deletes it, after asking when it holds edits no server has.
 - **A lost session** only closes it, so offline work survives signing back in.
 - **A load** deletes the database of every user but the signed-in one and the last one.
+- **A platform's frame** ([LTI](./LTI.md)) binds none. Its drafts and queued writes live in the tab's session storage.
 
 Signing out in one tab signs out every tab of that user. A tab whose signed-in user changes in another tab reloads before it resumes queued writes. Those writes stay on disk for their user's next session, until another user signs in on this browser.
 
-Every persisted store says where it lives, or a session end misses it and the store outlives its user. A `localStorage` store's name starts with `${appConfig.slug}-`. A per-user store is listed in `localUserStores`, or in `extraLocalUserStores` for your app's own.
+Every persisted store says where it lives. A `localStorage` store's name starts with `${appConfig.slug}-`, and signing out keeps it. A per-user store is listed in `localUserStores`, or in `extraLocalUserStores` for your app's own.
 
 ## Ending a session
 
 A session ends on a device in the five ways of the table below. Each goes through one function, `endSession(reason)` in `frontend/src/modules/auth/end-session.ts`, and five rules hold for all of them:
 
-1. A stored user is live until a lost session's 401 says otherwise, on any page.
+1. A stored user is live until a lost session's 401 or its expiry, on any page.
 2. The server ends the session before the browser forgets anything.
 3. The query cache and the queued writes leave memory before anything waits. Collaborative edits are stored before the database closes.
-4. Ending a session loads a page. Only signing in happens in place.
-5. The only databases on this device are the stored user's and the last user's.
+4. Ending a session after boot loads a page. Only signing in happens in place.
+5. A load leaves only the databases of the stored user and the last user.
 
 The **user hint** tells a tab who is signed in before any request answers: the stored `user` and `lastUser` in `localStorage`.
 
@@ -153,13 +154,13 @@ The **user hint** tells a tab who is signed in before any request answers: the s
 
 A tab boots from cached data first, then goes live, in eight steps:
 
-1. Bootstrap stores hydrate from `localStorage`, identifying a returning user before any request.
+1. The user hint and UI preferences load from `localStorage`, before any request.
 2. The app route waits until the per-user database is bound, its stores hydrated and the cache restored from it. A database that does not answer in time is closed: the tab runs online without it until its next load.
 3. Paused mutations resume once the cache is restored, and whenever the app comes back online or regains focus.
 4. The app reads the memberships, so the first catchup covers every organization of the user.
-5. One tab is elected the leader tab. It runs catchup and holds the stream.
+5. One tab is elected the leader tab and holds the stream. Each tab runs a catchup.
 6. Route loaders fill the current view.
-7. A **background fill** loads every uncached list and every invalidated synced list, current organization first.
+7. A **background fill** loads the lists your app names, current organization first.
 8. From then on the stream keeps the synced lists fresh, and a catchup on each reconnect fetches what it missed.
 
 ## A boot that keeps nothing
@@ -178,6 +179,6 @@ Tabs that are not in use reload onto the release. A tab in use keeps its prompt,
 
 Unsaved changes count once a form passes them to `useBeforeUnload`. That hook also asks before the page closes. Unsaved work your app keeps anywhere else needs the same call.
 
-The API names its release in `X-App-Version` on every answer, and a page that a service worker controls names its own on every request. A page that hears another release looks for its update. A request from such a page that the API cannot read answers `update_required`. A sync write refused that way stays queued and stored, and is sent again after the reload.
+The API names its release in `X-App-Version` on every answer, and a page that a service worker controls names its own on every request. A page that hears another release looks for its update. A request from such a page that the API cannot read answers `update_required`. A sync write refused that way stays stored and is sent again until the releases match.
 
 While a write waits this way the prompt says a reload sends it, and the write does not keep its tab in use.
