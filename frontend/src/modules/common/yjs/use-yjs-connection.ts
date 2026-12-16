@@ -4,7 +4,7 @@ import { useIsMutating } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useState } from 'react';
 import type { YjsDocRef } from 'shared';
 import { acquireConnection } from '~/modules/common/yjs/connection';
-import { markStored } from '~/modules/common/yjs/connection-document';
+import { setStored } from '~/modules/common/yjs/connection-document';
 import {
   connections,
   createOf,
@@ -51,7 +51,7 @@ export function useYjsConnection({
     fragment: conn.parts.fragment,
     ...state,
     /** Called on focus: a warm editor that was never focused stores nothing. */
-    markStored: () => markStored(conn),
+    setStored: () => setStored(conn),
     holdDocument: (blockIds: string[]) => holdConnection(conn, blockIds),
   };
 }

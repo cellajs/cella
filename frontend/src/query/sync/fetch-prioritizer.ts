@@ -10,7 +10,7 @@ import { hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { queryClient } from '~/query/query-client';
 import * as cacheOps from '~/query/sync/cache-ops';
 import { getSyncTier, isPathOnScreen, type SyncTier } from '~/query/sync/on-screen';
-import { applyRange, markView, rangeOf, type ViewRange } from '~/query/sync/sync-cursor';
+import { applyRange, invalidateView, rangeOf, type ViewRange } from '~/query/sync/sync-cursor';
 import { publishRowsMissed, publishSyncedRows } from '~/query/sync/sync-events';
 import { cursorOf, syncStore, type View } from '~/query/sync/sync-store';
 import { sourceId } from '~/query/writes/stx';
@@ -189,7 +189,7 @@ async function flushDue(): Promise<void> {
 /** Reads one pending range of the whole organization and settles it; writing routes each row to its home list. */
 async function flushGroup(pending: OwedRange): Promise<'ok' | 'fallback' | 'requeued'> {
   const { productType, organizationId, tenantId, untilSeq, propagations, generation } = pending;
-  // The books were rebuilt while the range waited: its queries are marked, and `applyRange` would refuse the answer.
+  // The books were rebuilt while the range waited: its queries are invalidated, and `applyRange` would refuse the answer.
   if (generation !== syncStore.getState().generation) return 'fallback';
 
   const propagate = () => {
@@ -224,9 +224,9 @@ async function flushGroup(pending: OwedRange): Promise<'ok' | 'fallback' | 'requ
 const refetchOf = ({ organizationId, paths }: { organizationId: string; paths: Iterable<string> }) =>
   [...paths].some((path) => isPathOnScreen(organizationId, path)) ? 'active' : 'none';
 
-/** For rows the client cannot fetch one by one: the refetch mark recovers their lists, at once when on screen. */
+/** For rows the client cannot fetch one by one: a refetch recovers their lists, at once when on screen. */
 export function invalidateUndelivered(productType: ProductEntityType, organizationId: string, paths: Iterable<string>, hasCreates: boolean): void {
-  markView({ productType, organizationId }, refetchOf({ organizationId, paths }));
+  invalidateView({ productType, organizationId }, refetchOf({ organizationId, paths }));
   if (hasCreates) publishRowsMissed({ productTypes: [productType] });
 }
 

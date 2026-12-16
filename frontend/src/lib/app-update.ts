@@ -48,7 +48,7 @@ export async function takeOverAndReload() {
   return tookOver;
 }
 
-/** The next boot finds no marker and renders. */
+/** Without the parameter the next boot renders. */
 function reloadWithoutTakeOverParam() {
   const url = new URL(window.location.href);
   if (url.searchParams.has(takeOverSearchParam)) {

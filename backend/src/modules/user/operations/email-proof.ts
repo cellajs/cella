@@ -9,7 +9,7 @@ import { type EmailProofOpts, updateEmailProof, upsertProvenEmail } from '#/modu
  * Records an inbox proof on the user's address and claims the invitations waiting for it.
  * @returns false when the account does not hold the address: drift to report, never to ignore.
  */
-export const markEmailProven = async (ctx: DbContext, { userId, email, via }: EmailProofOpts): Promise<boolean> => {
+export const recordEmailProof = async (ctx: DbContext, { userId, email, via }: EmailProofOpts): Promise<boolean> => {
   const stamped = await updateEmailProof(ctx, { userId, email, via });
   if (!stamped) return false;
 

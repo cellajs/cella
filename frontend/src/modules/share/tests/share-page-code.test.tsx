@@ -135,7 +135,7 @@ describe('share page', () => {
     const { openShareAttachmentDialog } = await import('~/modules/attachment/share-attachment');
     const { dialoger } = await import('~/modules/common/dialoger/dialoger-store');
 
-    // A partial row: the share control reads its ids, its mark and its version.
+    // A partial row: the share control reads its ids, its share fields and its version.
     const row = {
       ...file,
       entityType: 'attachment',

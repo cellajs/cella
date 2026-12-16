@@ -267,9 +267,9 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
   const preconditions = target ? [preconditionsMiddleware(target)] : [];
   // Everything that can refuse the request ahead of validation, in the order it runs.
   const chain = [...configSwitch, authGuard, ...derived, ...listed, ...preconditions, ...existing];
-  const isMarked = (mw: MiddlewareHandler): mw is XMiddlewareHandler => '__extensionType' in mw;
-  // The document lists each marked member with its errors and, after a guard, the limiters it runs itself.
-  const xMiddlewares = chain.filter(isMarked).flatMap((mw) => [mw, ...(mw.__limiters ?? [])]);
+  const isXMiddleware = (mw: MiddlewareHandler): mw is XMiddlewareHandler => '__extensionType' in mw;
+  // The document lists each `xMiddleware` with its errors and, after a guard, the limiters it runs itself.
+  const xMiddlewares = chain.filter(isXMiddleware).flatMap((mw) => [mw, ...(mw.__limiters ?? [])]);
   validateGuardOrder(route, xMiddlewares);
 
   // The operation name and the error page are set ahead of the config switch: every refusal finds both.

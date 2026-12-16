@@ -12,11 +12,11 @@ import { InfoGrid } from '~/modules/marketing/info-grid';
 import { MarketingLayout } from '~/modules/marketing/layout';
 import { syncCategoryIcons, syncPageItems } from '~/modules/marketing/marketing-config';
 
-function PointRow({ marker, children }: { marker: ReactNode; children: ReactNode }) {
+function PointRow({ lead, children }: { lead: ReactNode; children: ReactNode }) {
   return (
     <li className="flex gap-5 border-t py-4">
       {/* "Or" and the icon center on the first line of a wrapped row: the box is one text line tall */}
-      <span className="text-muted-foreground flex h-6 w-5 shrink-0 items-center font-mono text-sm lowercase sm:h-7">{marker}</span>
+      <span className="text-muted-foreground flex h-6 w-5 shrink-0 items-center font-mono text-sm lowercase sm:h-7">{lead}</span>
       <span className="font-medium sm:text-lg">{children}</span>
     </li>
   );
@@ -45,7 +45,7 @@ export function SyncEnginePage() {
         {/* Any one point is enough, so the rows after the first start with "or" */}
         <ul className="mx-auto max-w-3xl border-b">
           {([1, 2, 3] as const).map((point) => (
-            <PointRow key={point} marker={point > 1 && t('c:or')}>
+            <PointRow key={point} lead={point > 1 && t('c:or')}>
               <Trans t={t} i18nKey={`about:cella_approach_point_${point}`} />
             </PointRow>
           ))}
@@ -64,7 +64,7 @@ export function SyncEnginePage() {
       <AboutSection title="about:how.title" alternate>
         <ul className="mx-auto mb-10 max-w-3xl border-b">
           {(['about:how.concept_1', 'about:how.concept_2'] as const).map((key) => (
-            <PointRow key={key} marker={<CheckIcon className="size-4" />}>
+            <PointRow key={key} lead={<CheckIcon className="size-4" />}>
               {t(key)}
             </PointRow>
           ))}

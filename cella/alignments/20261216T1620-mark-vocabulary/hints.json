@@ -1,0 +1,3 @@
+[
+  { "type": "rename", "kind": "table", "from": ["public", "sync_bulk_markers"], "to": ["public", "sync_bulk_writes"] }
+]

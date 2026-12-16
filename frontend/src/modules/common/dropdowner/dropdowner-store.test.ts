@@ -65,7 +65,7 @@ describe('dropdowner store', () => {
     expect(openDropdown()).toBeUndefined();
   });
 
-  it('complete closes the dropdown and marks its trigger done until the mark times out', () => {
+  it('complete closes the dropdown and shows its trigger done until that times out', () => {
     const data = dropdown('t1');
     dropdowner.getState().create(null, data);
 

@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 
 interface ServerDownStoreState {
-  /** Whether the last answer said the server is down; the offline mark follows the connection in `useOfflineMark`. */
+  /** Whether the last answer said the server is down; the offline badge follows the connection in `useOfflineShown`. */
   down: boolean;
   setDown: (down: boolean) => void;
 }

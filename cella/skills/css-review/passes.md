@@ -3,7 +3,7 @@
 
 Each pass is one agent over the scope, in this order. It starts from the tool output, reads only flagged files and the components around them, and proves every lead before reporting it. Report, for each finding: `file:line`, the fix, the proof, confidence, whether it breaks an app. Keep rejected leads with their reason, since they become this file's lists of what looks wrong and is fine.
 
-[AGENTS.md](../../AGENTS.md) holds the conventions; the [consistency sweep's Tailwind rules](../consistency-sweep/brief.md#conventions) say how `cn` is written. A primitive in `modules/ui/` carries ports and reasons: read its comments and allow that an app may use a marker before calling one dead. The vendored `common/data-grid/` keeps its own API.
+[AGENTS.md](../../AGENTS.md) holds the conventions; the [consistency sweep's Tailwind rules](../consistency-sweep/brief.md#conventions) say how `cn` is written. A primitive in `modules/ui/` carries ports and reasons: read its comments and allow that an app may use a declared group before calling one dead. The vendored `common/data-grid/` keeps its own API.
 
 ## 1. State and `cn`
 

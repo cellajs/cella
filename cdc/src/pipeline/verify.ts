@@ -12,7 +12,7 @@ import { answerBooksRequest, findBooksRequest, requestBooks } from '#/modules/en
 import { type SyncCorrection, type SyncFence, syncIncidentsTable, syncStateId, syncStateTable } from '#/modules/entities/sync-state-db';
 import { resourceLimits } from '../constants';
 import { cdcDb, type Executor } from '../lib/db';
-import { fence, fenceMarkerPrefix } from '../lib/fence';
+import { fence, fenceMessagePrefix } from '../lib/fence';
 import { log } from '../lib/pino';
 import { replicationState } from '../lib/replication-state';
 import { replicationStatus } from '../lib/replication-status';
@@ -60,13 +60,13 @@ async function readStoredCounters(db: Executor): Promise<CounterDeltas> {
 }
 
 /**
- * The first query fixes the recount's snapshot, and the marker that tells the stream it passed follows right after it.
- * The marker is written outside the transaction: it is in the WAL at once, whatever becomes of the count.
+ * The first query fixes the recount's snapshot, and the message that tells the stream it passed follows right after it.
+ * The message is written outside the transaction: it is in the WAL at once, whatever becomes of the count.
  * @returns The snapshot, as `pg_current_snapshot()` gives it.
  */
-async function openRecount(tx: Tx, marker: string, timeoutMs: number): Promise<string> {
+async function openRecount(tx: Tx, fenceId: string, timeoutMs: number): Promise<string> {
   const { snapshot } = (await tx.execute<{ snapshot: string }>(sql`SELECT pg_current_snapshot()::text AS snapshot`)).rows[0];
-  await cdcDb.execute(sql`SELECT pg_logical_emit_message(false, ${fenceMarkerPrefix}, ${marker})`);
+  await cdcDb.execute(sql`SELECT pg_logical_emit_message(false, ${fenceMessagePrefix}, ${fenceId})`);
   await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${timeoutMs}`));
   return snapshot;
 }
@@ -117,16 +117,16 @@ let syncStateRead = false;
 let verifyGaveUpAt = 0;
 
 /** A fence another rebuild took over is left for that rebuild to close. */
-function closeFenceWhenPassed(marker: string): void {
+function closeFenceWhenPassed(fenceId: string): void {
   void fence
     .whenPassed()
     .then(async (passed) => {
-      if (!passed || fence.marker !== marker) return;
+      if (!passed || fence.id !== fenceId) return;
       fence.close();
       await cdcDb
         .update(syncStateTable)
         .set({ fence: null })
-        .where(and(eq(syncStateTable.id, syncStateId), sql`${syncStateTable.fence}->>'marker' = ${marker}`));
+        .where(and(eq(syncStateTable.id, syncStateId), sql`${syncStateTable.fence}->>'id' = ${fenceId}`));
       log.info('The stream has passed the rebuild: every change counts again');
     })
     .catch((error) => log.warn('Could not clear the rebuild fence', { err: error }));
@@ -139,15 +139,15 @@ function closeFenceWhenPassed(marker: string): void {
 export async function rebuildBooks(reason: IncidentReason, details: IncidentDetails = {}): Promise<void> {
   operations += 1;
   try {
-    const marker = randomUUID();
+    const fenceId = randomUUID();
     const generation = await runBetweenFlushes(async () => {
       let snapshot = '';
       const committed = await cdcDb.transaction(
         async (tx) => {
-          snapshot = await openRecount(tx, marker, countTimeoutMs);
+          snapshot = await openRecount(tx, fenceId, countTimeoutMs);
           await recountChannelCounters({ var: { db: tx } });
           const next = await writeIncident(tx, reason, details);
-          const kept: SyncFence = { marker };
+          const kept: SyncFence = { id: fenceId };
           await tx.update(syncStateTable).set({ fence: kept }).where(eq(syncStateTable.id, syncStateId));
           // Any rebuild answers a rebuild request; a verify request stays unless a later rebuild request replaced it.
           await answerBooksRequest(tx, 'rebuild');
@@ -156,8 +156,8 @@ export async function rebuildBooks(reason: IncidentReason, details: IncidentDeta
         { isolationLevel: 'repeatable read' },
       );
       // Still between two flushes: the next flush already leaves out what the recount saw.
-      fence.open('rebuild', snapshot, marker);
-      closeFenceWhenPassed(marker);
+      fence.open('rebuild', snapshot, fenceId);
+      closeFenceWhenPassed(fenceId);
       return committed;
     });
 
@@ -177,7 +177,7 @@ export async function rebuildBooks(reason: IncidentReason, details: IncidentDeta
 export async function verifyBooks(): Promise<SyncCorrection[] | null> {
   if (operations > 0 || fence.mode || replicationStatus() !== 'active') return null;
   operations += 1;
-  const marker = randomUUID();
+  const fenceId = randomUUID();
   let stored: CounterDeltas = new Map();
   let counted: CounterDeltas = new Map();
   let counting: Promise<void> = Promise.resolve();
@@ -189,8 +189,8 @@ export async function verifyBooks(): Promise<SyncCorrection[] | null> {
         new Promise<void>((taken, failed) => {
           counting = cdcDb.transaction(
             async (tx) => {
-              const snapshot = await openRecount(tx, marker, verifyTimeoutMs);
-              fence.open('verify', snapshot, marker);
+              const snapshot = await openRecount(tx, fenceId, verifyTimeoutMs);
+              fence.open('verify', snapshot, fenceId);
               taken();
               stored = await readStoredCounters(tx);
               counted = await computeChannelCounters({ var: { db: tx } });
@@ -208,7 +208,7 @@ export async function verifyBooks(): Promise<SyncCorrection[] | null> {
         timer.unref?.();
       }),
     ]);
-    if (!passed || fence.marker !== marker) {
+    if (!passed || fence.id !== fenceId) {
       log.warn('Verify abandoned: the stream did not pass its recount in time, or a rebuild took its place');
       verifyGaveUpAt = Date.now();
       return null;
@@ -225,7 +225,7 @@ export async function verifyBooks(): Promise<SyncCorrection[] | null> {
     return null;
   } finally {
     clearTimeout(timer);
-    if (fence.marker === marker) fence.close();
+    if (fence.id === fenceId) fence.close();
     operations -= 1;
   }
 }

@@ -103,7 +103,7 @@ When an update moves rows where a subscriber can no longer read them, that subsc
 | Status | Meaning | Client behavior |
 | --- | --- | --- |
 | `ok` | The user reads every row of the type in the organization | Use the frontier and range fetches |
-| `opaque` | The user reads some rows: its grants reach part of the organization or carry a row condition | Reveal no numbers. Refetch the cached lists on screen and mark the others to refetch when opened. |
+| `opaque` | The user reads some rows: its grants reach part of the organization or carry a row condition | Reveal no numbers. Refetch the cached lists on screen and invalidate the others, which refetch when opened. |
 | `forbidden` | User reads nothing of the type in the organization | Drop the view |
 
 ### Shared answers
@@ -123,7 +123,7 @@ With shared answers, every fetch passes the guards as any request does. The firs
 A change frame names each changed row with its sequence value and the write that changed it. The client answers by the row's action:
 
 - **Create or update:** fetch the row and patch it into the caches.
-- **Delete:** fetch its tombstone, or mark its lists when no row is left.
+- **Delete:** fetch its tombstone, or invalidate its lists when no row is left.
 - **Move-out:** drop the row at once.
 - **Own echo:** fetch nothing, since the write's answer brought the stored row.
 
@@ -137,7 +137,7 @@ Catchup fetches what the cached lists missed. It runs on every connection before
 - an `ok` view's frontier
 - each organization's signal versions
 
-A view behind its frontier hands the gap to the fetch prioritizer. A view without a cursor or a cached list takes the frontier as its cursor and puts a [refetch mark](#freshness) on what it has cached. The views of a newly joined organization have no cursor.
+A view behind its frontier hands the gap to the fetch prioritizer. A view without a cursor or a cached list takes the frontier as its cursor and [invalidates](#freshness) what it has cached. The views of a newly joined organization have no cursor.
 
 ### SSE wire
 
@@ -156,9 +156,9 @@ One range fetch per product type and organization runs at a time. Changes announ
 
 ### Freshness
 
-**A cached product query holds every change up to its view's cursor, or it carries a refetch mark.** The cursor moves in the step that patches the queries or marks them, and the persister stores both together.
+**A cached product query holds every change up to its view's cursor, or it is invalidated.** The cursor moves in the step that patches the queries or invalidates them, and the persister stores both together.
 
-A marked query refetches when it is opened, and a marked list also when the [background fill](./CLIENT.md#cold-start-to-live) reads it. Only that refetch clears the mark. Offline, a marked list shows as it is and refetches on reconnect. Sync marks:
+An invalidated query refetches when it is opened, and an invalidated list also when the [background fill](./CLIENT.md#cold-start-to-live) reads it. Only that refetch makes it fresh. Offline, an invalidated list shows as it is and refetches on reconnect. Sync invalidates:
 
 - a list it cannot patch whole, such as a filtered one
 - every query of a view when a range came back short or too long
@@ -266,7 +266,7 @@ The client's own catchup repairs missed frames ([Failure modes](./sync-engine/FA
 | A device was away longer than the activity window | It refetches what it holds of each organization once | Catchup starts over | Nothing |
 | A user's read rate limit is spent: a busy board, a large import or replay, several tabs | Reads wait and live updates pause until the limit has reads left. A warning names the wait, and a page the user opens meanwhile shows what is cached | The waiting reads and the queued range fetches run once the wait ends | Nothing |
 
-After a rebuild, the API ends every open stream. Each client refetches its synced cache once, at its own moment within a few seconds. What is on screen refetches then, the rest through its [refetch mark](#freshness).
+After a rebuild, the API ends every open stream. Each client refetches its synced cache once, at its own moment within a few seconds. What is on screen refetches then. The rest is [invalidated](#freshness).
 
 ### Multiple tabs
 

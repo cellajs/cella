@@ -45,14 +45,14 @@ Every screen reads its server data from the query cache, which holds four kinds:
 
 - **Channel entity lists and details**: plain queries, refetched on membership and channel signals.
 - **Canonical product lists**: one complete list per home channel, the channel its rows sit directly in, patched live, narrowed with `select()`.
-- **Filtered product lists**: server-side search and sort results. A new row marks them for a refetch.
+- **Filtered product lists**: server-side search and sort results. A new row invalidates them.
 - **Session queries**: `me`, memberships, invites, unseen counts.
 
 A cached row carries no membership or permission. To decide what the interface shows, ask the permission engine through `useCan`, which reads `meKeys.memberships` ([Permissions](./PERMISSIONS.md#in-the-interface)).
 
 You register an entity's query keys and range fetch once, in its module's `query.ts`. Generic cache and sync code never import entity modules.
 
-Synced queries stay fresh while the stream is healthy. What the sync engine delivers is a plain cache write: an upsert, or a [refetch mark](./SYNC_ENGINE.md#freshness) on a list it cannot patch.
+Synced queries stay fresh while the stream is healthy. What the sync engine delivers is a plain cache write: an upsert. A list it cannot patch it [invalidates](./SYNC_ENGINE.md#freshness).
 
 A synced list read belongs to the cache, not to the screen that started it. A screen that leaves never aborts it.
 
@@ -93,9 +93,9 @@ An attachment row is an ordinary product in the query cache. Its bytes live in t
 
 The persister lets every user work offline. It snapshots the query cache into the per-user database and restores it when the database binds. All tabs share that stored cache, and it survives tab and browser restarts.
 
-A refetch that gets no response or a server error keeps the last data on disk, and the restore marks it for a refetch.
+A refetch that gets no response or a server error keeps the last data on disk, and the restore invalidates it.
 
-The sync cursors are stored with the queries they speak for. When two tabs hold different rows of one product query, the disk has one tab's rows and the cursors may be the other's. The restore then puts a [refetch mark](./SYNC_ENGINE.md#freshness) on that query: it shows at once and is read again.
+The sync cursors are stored with the queries they speak for. When two tabs hold different rows of one product query, the disk has one tab's rows and the cursors may be the other's. The restore then [invalidates](./SYNC_ENGINE.md#freshness) that query: it shows at once and is read again.
 
 One version stamp guards every restore, `appConfig.clientCacheVersion`. A PR that changes the shape of a cached answer raises it by one, and the breaking-change gate in CI fails a breaking OpenAPI diff without a higher number.
 
@@ -159,7 +159,7 @@ A tab boots from cached data first, then goes live, in eight steps:
 4. The app reads the memberships, so the first catchup covers every organization of the user.
 5. One tab is elected the leader tab. It runs catchup and holds the stream.
 6. Route loaders fill the current view.
-7. A **background fill** loads every uncached list and every synced list with a refetch mark, current organization first.
+7. A **background fill** loads every uncached list and every invalidated synced list, current organization first.
 8. From then on the stream keeps the synced lists fresh, and a catchup on each reconnect fetches what it missed.
 
 ## A boot that keeps nothing

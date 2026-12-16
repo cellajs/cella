@@ -40,9 +40,9 @@ export function MenuSheetItem({ item, isSubitem, unseenCount: givenCount }: Menu
   const hasSubmenu = isSubmenuShown(item);
   const ownCount = useMenuItemUnseenCount(item, hasSubmenu);
   const unseenCount = givenCount ?? ownCount;
-  const mark = section?.rowMark?.(item, isCompact);
+  const rowBadge = section?.rowBadge?.(item, isCompact);
   const isMuted = item.membership.muted && canMute(item);
-  const marks = [mark && t(mark.label), isMuted && t('c:muted')].filter(Boolean);
+  const states = [rowBadge && t(rowBadge.label), isMuted && t('c:muted')].filter(Boolean);
   const name = unseenCount > 0 ? t('c:menu_item_unseen', { name: item.name, count: unseenCount }) : item.name;
 
   return (
@@ -57,7 +57,7 @@ export function MenuSheetItem({ item, isSubitem, unseenCount: givenCount }: Menu
         if (!navigationStore.getState().keepNavOpen) closeNavSheet();
       }}
       data-compact={isCompact}
-      aria-label={marks.length ? `${name} (${marks.join(', ')})` : name}
+      aria-label={states.length ? `${name} (${states.join(', ')})` : name}
       draggable={false}
       {...getChannelRoute(item)}
       {...pageTopHashNav}
@@ -78,7 +78,7 @@ export function MenuSheetItem({ item, isSubitem, unseenCount: givenCount }: Menu
           entity={item}
           icon={Icon}
         />
-        {mark?.badge}
+        {rowBadge?.badge}
       </span>
       <span className="text-md group-data-[compact=true]/menu-sheet-item:text-foreground-soft group-[[data-compact=true][data-link-active]]/menu-sheet-item:text-foreground grow truncate pr-2 leading-5 font-medium group-data-[compact=true]/menu-sheet-item:text-sm group-data-[compact=true]/menu-sheet-item:font-normal group-[[data-compact=true][data-link-active]]/menu-sheet-item:font-medium">
         {item.name}

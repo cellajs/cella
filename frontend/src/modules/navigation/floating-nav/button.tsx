@@ -22,7 +22,7 @@ export interface FloatingNavItem {
   label?: string;
   labelVisible?: boolean;
   /** Drawn over the button's edge. */
-  mark?: ReactNode;
+  statusBadge?: ReactNode;
 }
 
 interface FloatingNavButtonProps extends Omit<FloatingNavItem, 'visible'> {
@@ -47,7 +47,7 @@ export function FloatingNavButton({
   labelVisible,
   variant = 'secondary',
   ref,
-  mark,
+  statusBadge,
 }: FloatingNavButtonProps) {
   // Taps run on touchend: the browser drops the click of a tap that interrupts a momentum scroll.
   // preventDefault stops the synthesized click, which would hit an overlay `onClick` just mounted and dismiss it.
@@ -119,7 +119,7 @@ export function FloatingNavButton({
           </span>
         </span>
       )}
-      {mark}
+      {statusBadge}
     </Button>
   );
 }

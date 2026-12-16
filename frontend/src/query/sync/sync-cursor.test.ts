@@ -11,7 +11,7 @@ const { createEntityKeys } = await import('~/query/lists/create-query-keys');
 const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-registry');
 const { syncedListOptions } = await import('~/query/lists/synced-list-options');
 const { queryClient } = await import('~/query/query-client');
-const { applyRange, markView, rangeOf, startOver } = await import('~/query/sync/sync-cursor');
+const { applyRange, invalidateView, rangeOf, startOver } = await import('~/query/sync/sync-cursor');
 const { keepOrgs, cursorOf, resetSyncRecord, setCursor, syncStore } = await import('~/query/sync/sync-store');
 
 const view = { organizationId: 'org-1', productType: 'attachment' as const };
@@ -21,7 +21,7 @@ const homeKey = keys.list.home('org-1');
 const row = (id: string, name: string, seq: number, deletedAt: string | null = null) => ({ id, name, seq, deletedAt, organizationId: 'org-1' });
 type Row = ReturnType<typeof row>;
 const list = (...results: Row[]) => ({ results, totalSize: results.length });
-const isMarked = (key: readonly unknown[] = homeKey) => queryClient.getQueryState(key)?.isInvalidated;
+const isInvalidated = (key: readonly unknown[] = homeKey) => queryClient.getQueryState(key)?.isInvalidated;
 const names = () =>
   queryClient
     .getQueryData<{ results: Row[] }>(homeKey)
@@ -59,20 +59,20 @@ afterEach(() => {
   resetSyncRecord();
 });
 
-// Each case hid a change for good: the list stayed unmarked, and no later catchup names what the cursor passed.
-describe('a change is in every cached query, or the query is marked', () => {
+// Each case hid a change for good: the list stayed fresh, and no later catchup names what the cursor passed.
+describe('a change is in every cached query, or the query is invalidated', () => {
   it('writes the rows of a range again into a list that was being read', async () => {
     const changes = [row('a', 'renamed', 2), row('b', 'b', 3, '2026-11-02T00:00:00.000Z'), row('c', 'created', 4)];
     await readDuring(() => void applyRange(rangeTo(4), { rows: changes, complete: true }, 'active'));
 
     expect(names()).toEqual(['a:renamed', 'c:created']);
-    expect(isMarked()).toBe(false);
+    expect(isInvalidated()).toBe(false);
     expect(cursorOf(view)).toBe(4);
   });
 
-  it('marks a list that was being read while the cursor passed changes nobody read', async () => {
-    await readDuring(() => markView(view, 'none', 9));
-    expect(isMarked()).toBe(true);
+  it('invalidates a list that was being read while the cursor passed changes nobody read', async () => {
+    await readDuring(() => invalidateView(view, 'none', 9));
+    expect(isInvalidated()).toBe(true);
   });
 
   it('drops a range of the old books that answers after they were rebuilt', () => {
@@ -103,15 +103,15 @@ describe('a change is in every cached query, or the query is marked', () => {
     expect(cursorOf(view)).toBeUndefined();
   });
 
-  it('marks a cached detail with the lists when a range came back short', () => {
+  it('invalidates a cached detail with the lists when a range came back short', () => {
     queryClient.setQueryData(keys.detail.byId('a'), row('a', 'old', 1));
     applyRange(rangeTo(4), { rows: [], complete: false }, 'active');
 
-    expect(isMarked(keys.detail.byId('a'))).toBe(true);
+    expect(isInvalidated(keys.detail.byId('a'))).toBe(true);
     expect(cursorOf(view)).toBe(4);
   });
 
-  it('keeps the mark of a detail that closed while it was read: the cancel restores the state from before the read', async () => {
+  it('keeps a detail invalidated that closed while it was read: the cancel restores the state from before the read', async () => {
     const detailKey = keys.detail.byId('a');
     queryClient.setQueryData(detailKey, row('a', 'old', 1));
     const close = new QueryObserver(queryClient, {
@@ -125,14 +125,14 @@ describe('a change is in every cached query, or the query is marked', () => {
     close();
 
     expect(queryClient.getQueryState(detailKey)?.fetchStatus).toBe('idle');
-    expect(isMarked(detailKey)).toBe(true);
+    expect(isInvalidated(detailKey)).toBe(true);
     expect(cursorOf(view)).toBe(4);
   });
 
-  it('reads an open list again whose read began before the mark', async () => {
+  it('reads an open list again whose read began before it was invalidated', async () => {
     const reads: Row[][] = [[row('a', 'old', 1)], [row('a', 'renamed', 2)]];
     const read = vi.fn(async () => {
-      if (reads.length === 2) markView(view, 'none', 2);
+      if (reads.length === 2) invalidateView(view, 'none', 2);
       return list(...(reads.shift() ?? []));
     });
     const stop = new QueryObserver(queryClient, { queryKey: homeKey, queryFn: read }).subscribe(() => {});

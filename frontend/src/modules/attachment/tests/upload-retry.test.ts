@@ -43,15 +43,15 @@ describe('a failed upload', () => {
       storedAt: new Date(),
     });
 
-    await attachmentStorage.markFailed(id, 'first');
+    await attachmentStorage.recordUploadFailure(id, 'first');
     const afterFirst = await row();
     expect(afterFirst.nextRetryAt).toBeInstanceOf(Date);
     const slot = new Date(afterFirst.nextRetryAt ?? 0).getTime();
     expect(isUploadCandidate(afterFirst, uploadRetryAttempts, slot - 1)).toBe(false);
     expect(isUploadCandidate(afterFirst, uploadRetryAttempts, slot)).toBe(true);
 
-    await attachmentStorage.markFailed(id, 'second');
-    await attachmentStorage.markFailed(id, 'third');
+    await attachmentStorage.recordUploadFailure(id, 'second');
+    await attachmentStorage.recordUploadFailure(id, 'third');
     const spent = await row();
     expect(spent.uploadAttempts).toBe(uploadRetryAttempts);
     expect(isUploadCandidate(spent, uploadRetryAttempts, Number.MAX_SAFE_INTEGER)).toBe(false);

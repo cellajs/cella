@@ -240,8 +240,8 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     ).toEqual([{ id: 'p1', ops: { name: 'offline edit' } }]);
   });
 
-  // The mark never reached disk: a list marked for a refetch, product or other, came back from a reload as fresh.
-  it('restores a query marked for a refetch as marked', async () => {
+  // The invalidation never reached disk: an invalidated list, product or other, came back from a reload as fresh.
+  it('restores an invalidated query as invalidated', async () => {
     const client = await reload();
     const keys = [productKey('org-1'), ['organization', 'list']];
     for (const key of keys) client.setQueryData(key, [{ id: 'a' }]);
@@ -254,7 +254,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
   });
 
   // A failed refetch dropped the stored copy, and the next offline cold boot showed the root error page.
-  it('keeps the last data of a query whose refetch got no response, restored marked, and drops it on a 404', async () => {
+  it('keeps the last data of a query whose refetch got no response, restored invalidated, and drops it on a 404', async () => {
     const client = await reload();
     const offlineKey = ['me', 'memberships'];
     const goneKey = ['organization', 'detail', 'o1'];
@@ -380,7 +380,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
   });
 
   // A catchup that ran first took the restored lists as absent and moved past changes they lack.
-  it('marks every restored query when a catchup gave the page a record before the restore ended', async () => {
+  it('invalidates every restored query when a catchup gave the page a record before the restore ended', async () => {
     const client = await reload();
     client.setQueryData(productKey('org-1'), [{ id: 'p1' }]);
     setCursor({ organizationId: 'org-1', productType }, 7);
@@ -397,11 +397,12 @@ describe('the cache as the persister saves it and the bind restores it', () => {
   });
 
   // The list of a closed tab was shown as complete to the cursor of a tab that never held it.
-  it('trusts a product query another tab stored only where the tab of the stored record held the same rows unmarked', async () => {
-    const [same, other, marked, member] = [productKey('org-1'), productKey('org-2'), productKey('org-3'), ['member', 'list']];
+  it('trusts a product query another tab stored only where the tab of the stored record held the same rows as fresh', async () => {
+    const [same, other, invalidated, member] = [productKey('org-1'), productKey('org-2'), productKey('org-3'), ['member', 'list']];
     const client = await reload();
-    for (const queryKey of [same, other, marked, member]) client.setQueryData(queryKey, [{ id: 'r1', name: 'old', seq: 1 }], { updatedAt: 1000 });
-    await client.invalidateQueries({ queryKey: marked, refetchType: 'none' });
+    for (const queryKey of [same, other, invalidated, member])
+      client.setQueryData(queryKey, [{ id: 'r1', name: 'old', seq: 1 }], { updatedAt: 1000 });
+    await client.invalidateQueries({ queryKey: invalidated, refetchType: 'none' });
     setCursor({ organizationId: 'org-1', productType }, 500);
     await save();
     const db = getLocalUserDb()!;
@@ -409,7 +410,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     if (!record) throw new Error('not stored');
 
     // The other tab stores its copies, then this tab its record again. A tab's own edit keeps the `seq` from before it.
-    for (const queryKey of [same, marked]) client.setQueryData(queryKey, [{ id: 'r1', name: 'old', seq: 2 }], { updatedAt: 2000 });
+    for (const queryKey of [same, invalidated]) client.setQueryData(queryKey, [{ id: 'r1', name: 'old', seq: 2 }], { updatedAt: 2000 });
     for (const queryKey of [other, member]) client.setQueryData(queryKey, [{ id: 'r1', name: 'new', seq: 2 }], { updatedAt: 2000 });
     await save();
     await db.meta.put(record);
@@ -417,8 +418,8 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     const next = await reload();
     expect(next.getQueryState(same)?.isInvalidated).toBe(false);
     expect(next.getQueryState(other)?.isInvalidated).toBe(true);
-    expect(next.getQueryState(marked)?.isInvalidated).toBe(true);
-    // No cursor speaks for a query of no product: marked, it would fail a read when it opens offline.
+    expect(next.getQueryState(invalidated)?.isInvalidated).toBe(true);
+    // No cursor speaks for a query of no product: invalidated, it would fail a read when it opens offline.
     expect(next.getQueryState(member)?.isInvalidated).toBe(false);
   });
 });

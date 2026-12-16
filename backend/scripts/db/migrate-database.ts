@@ -5,7 +5,7 @@ import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { migrate } from 'drizzle-orm/pg-core';
 import { type DB, getAdminDb, migrateConfig } from '#/db/db';
 import { serverVersionRefusal } from '#/db/server-version';
-import { syncBulkMarkersTable } from '#/modules/entities/sync-state-db';
+import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
 import { squashedFolder } from '../migrations/baseline';
 import { createDbRoles } from './create-db-roles';
 
@@ -39,18 +39,18 @@ async function recordBaseline(db: DB, baseline: Migration | undefined): Promise<
 }
 
 /**
- * Applies the migrations, each opened with a bulk marker row once that table exists: CDC skips a marker-led transaction's writes.
+ * Applies the migrations, each opened with a bulk write row once that table exists: CDC skips the writes of a transaction that opens with one.
  * @param db - The admin connection: the migrations grant to the roles it owns.
  * @param migrationsFolder - Absolute, or relative to the working directory.
  */
 export async function runMigrations(db: DB, migrationsFolder = migrateConfig.migrationsFolder): Promise<void> {
   const local = readMigrationFiles({ ...migrateConfig, migrationsFolder });
   await recordBaseline(db, local[0]);
-  const markers = `public.${getTableName(syncBulkMarkersTable)}`;
+  const bulkWrites = `public.${getTableName(syncBulkWritesTable)}`;
   const migrations = local.map((migration) => ({
     ...migration,
     sql: [
-      `DO $$ BEGIN IF to_regclass('${markers}') IS NOT NULL THEN INSERT INTO ${markers} (label) VALUES ('migrate:${migration.name}'); END IF; END $$`,
+      `DO $$ BEGIN IF to_regclass('${bulkWrites}') IS NOT NULL THEN INSERT INTO ${bulkWrites} (label) VALUES ('migrate:${migration.name}'); END IF; END $$`,
       ...migration.sql,
     ],
   }));

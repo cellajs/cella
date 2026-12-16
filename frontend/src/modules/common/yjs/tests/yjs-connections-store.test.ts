@@ -326,7 +326,7 @@ describe('yjs connection with the store: opened for editing', () => {
   it('stores a document once opened for editing, by a focus or a local edit after its first sync, and never a warm editor', async () => {
     // A focus before the first sync defers storing until the sync: storing earlier keeps an empty document.
     const focused = await mountConnection();
-    await act(async () => focused.state()?.markStored());
+    await act(async () => focused.state()?.setStored());
     await settled();
     expect(await db.yDocs.get(keyPath(focused.entityId))).toBeUndefined();
     await handshake(focused.provider);

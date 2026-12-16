@@ -5,7 +5,7 @@ import { parseMediaRef } from 'shared/documents/media-ref';
 import { attachmentIdOf } from 'shared/documents/text-from-block';
 import { systemUploadPrefix } from 'shared/upload-visibility';
 import { type CloudFileVariant, getCloudUrl, getPublicFileUrl, getVariantKey } from '~/modules/attachment/file-url';
-import { isPendingUpload, markPendingUpload, PendingUploadError } from '~/modules/attachment/helpers/pending-uploads';
+import { addPendingUpload, isPendingUpload, PendingUploadError } from '~/modules/attachment/helpers/pending-uploads';
 import type { BlobVariant } from '~/modules/attachment/offline/attachments-db';
 import { downloadService } from '~/modules/attachment/offline/download-service';
 import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
@@ -44,7 +44,7 @@ export async function resolveAttachmentUrl(
   if (!meta) return null;
 
   if (isPendingUpload(meta)) {
-    markPendingUpload(attachmentId, meta.createdBy ?? findAttachmentInCache(attachmentId)?.createdBy ?? null);
+    addPendingUpload(attachmentId, meta.createdBy ?? findAttachmentInCache(attachmentId)?.createdBy ?? null);
     throw new PendingUploadError(attachmentId);
   }
 
@@ -126,7 +126,7 @@ export async function resolveBlockNoteFileRef(ref: string, ctx: RefContext = {})
   if (localUrl) return localUrl;
 
   if (cached && isPendingUpload(cached)) {
-    markPendingUpload(media.id, cached.createdBy);
+    addPendingUpload(media.id, cached.createdBy);
     return '';
   }
 
@@ -144,7 +144,7 @@ export async function resolveBlockNoteFileRef(ref: string, ctx: RefContext = {})
     if (!userStore.getState().user) return '';
     // The permission-checked read tells a row not uploaded yet apart from a row gone or denied.
     const row = await fetchAttachment(tenantId, organizationId, media.id);
-    if (row && isPendingUpload(row)) markPendingUpload(media.id, row.createdBy);
+    if (row && isPendingUpload(row)) addPendingUpload(media.id, row.createdBy);
     return '';
   });
 }

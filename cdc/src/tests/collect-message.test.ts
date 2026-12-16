@@ -199,8 +199,8 @@ describe("collectMessage: a change's place in its transaction", () => {
   });
 });
 
-describe('collectMessage: the marker of a recount', () => {
-  const marker = (content: string) =>
+describe('collectMessage: the message of a recount', () => {
+  const fenceMessage = (content: string) =>
     collectMessage('0/C0', { tag: 'message', prefix: 'sync-fence', content: new TextEncoder().encode(content) } as never);
 
   afterEach(() => {
@@ -209,7 +209,7 @@ describe('collectMessage: the marker of a recount', () => {
 
   it('flushes what came before it, then tells the fence the stream has passed', async () => {
     serviceWith();
-    fence.open('verify', '100:100:', 'marker-1');
+    fence.open('verify', '100:100:', 'fence-1');
     let passed = false;
     void fence.whenPassed().then((streamPassed) => {
       passed = streamPassed;
@@ -222,7 +222,7 @@ describe('collectMessage: the marker of a recount', () => {
     await begin('0/B0');
     await collectMessage('0/A0', mockDmlMessage('update', 'usr-1'));
     await commit('0/B8');
-    await marker('marker-1');
+    await fenceMessage('fence-1');
     await Promise.resolve();
 
     expect(recordAndHandOver).toHaveBeenCalledTimes(2);
@@ -231,7 +231,7 @@ describe('collectMessage: the marker of a recount', () => {
 
   it('must not tell the fence when the subscription ended while it flushed: what was pending is read again', async () => {
     serviceWith();
-    fence.open('verify', '100:100:', 'marker-1');
+    fence.open('verify', '100:100:', 'fence-1');
     let passed = false;
     void fence.whenPassed().then((streamPassed) => {
       passed = streamPassed;
@@ -247,7 +247,7 @@ describe('collectMessage: the marker of a recount', () => {
     await begin('0/B0');
     await collectMessage('0/A0', mockDmlMessage('update', 'usr-1'));
     await commit('0/B8');
-    const handled = marker('marker-1');
+    const handled = fenceMessage('fence-1');
     // The loop starts the next subscription: the flush in flight is waited for.
     const reset = resetBuffers();
     release();
@@ -331,7 +331,7 @@ describe('collectMessage: a message it cannot handle', () => {
 
 describe('collectMessage: a bulk transaction', () => {
   // As the migrate companion writes it, as `admin_role`, the only role that may write the table.
-  const markerRow = (label: string) => collectMessage('0/C0', dmlMessage('insert', 'sync_bulk_markers', { id: 'marker-1', label }));
+  const bulkWriteRow = (label: string) => collectMessage('0/C0', dmlMessage('insert', 'sync_bulk_writes', { id: 'bulk-1', label }));
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -353,11 +353,11 @@ describe('collectMessage: a bulk transaction', () => {
     await commit('0/B8');
 
     await begin('0/D0');
-    await markerRow('migrate:20261109_backfill');
+    await bulkWriteRow('migrate:20261109_backfill');
     mocked.mockClear();
     for (const id of ['usr-2', 'usr-3', 'usr-4']) await collectMessage('0/D1', mockDmlMessage('update', id));
-    // The marker of the next migration in the same transaction is no captured change.
-    await markerRow('migrate:20261110_backfill');
+    // The row of the next migration in the same transaction is no captured change.
+    await bulkWriteRow('migrate:20261110_backfill');
     await commit('0/D8');
 
     expect(mocked).not.toHaveBeenCalled();
@@ -379,19 +379,19 @@ describe('collectMessage: a bulk transaction', () => {
     const { acknowledge } = serviceWith();
 
     await begin('0/D0');
-    await markerRow('migrate:20261109_schema_only');
+    await bulkWriteRow('migrate:20261109_schema_only');
     await commit('0/D8');
 
     expect(rebuildBooks).not.toHaveBeenCalled();
     expect(acknowledge.mock.calls).toEqual([['0/D8']]);
   });
 
-  it('records a transaction whose marker row is not its first change', async () => {
+  it('records a transaction whose bulk write row is not its first change', async () => {
     serviceWith();
 
     await begin('0/D0');
     await collectMessage('0/D1', mockDmlMessage('update', 'usr-2'));
-    await markerRow('migrate:late');
+    await bulkWriteRow('migrate:late');
     await commit('0/D8');
     await vi.runAllTimersAsync();
 
@@ -400,7 +400,7 @@ describe('collectMessage: a bulk transaction', () => {
   });
 
   // Any login can emit a logical message: one that declared a transaction bulk hid the writes that followed it.
-  it('records the changes of a transaction that emits the bulk message of the previous release and writes no marker row', async () => {
+  it('records the changes of a transaction that emits the bulk message of the previous release and writes no bulk write row', async () => {
     serviceWith();
 
     await begin('0/D0');

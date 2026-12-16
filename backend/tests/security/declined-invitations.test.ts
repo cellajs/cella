@@ -9,7 +9,7 @@ import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
-import { markEmailProven } from '#/modules/user/operations/email-proof';
+import { recordEmailProof } from '#/modules/user/operations/email-proof';
 import { getIsoDate } from '#/utils/iso-date';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { createTestOrganization, createTestSession, createTestUser, emailsTo, expectRefusal } from '../helpers';
@@ -42,7 +42,7 @@ describe('Rejected invitations', async () => {
   const declinedAtOf = async (id: string) =>
     (await db.select({ declinedAt: invitationsTable.declinedAt }).from(invitationsTable).where(eq(invitationsTable.id, id)))[0]?.declinedAt;
 
-  const markDeclined = (id: string) =>
+  const storeDecline = (id: string) =>
     db.update(invitationsTable).set({ status: 'declined', declinedAt: getIsoDate() }).where(eq(invitationsTable.id, id));
 
   it('must not accept a declined invitation via acceptInvitation', async () => {
@@ -70,7 +70,7 @@ describe('Rejected invitations', async () => {
       createdBy: invitee.id,
       token: 'invoked',
     });
-    await markDeclined(inactiveMembership.id);
+    await storeDecline(inactiveMembership.id);
 
     const { response, error } = await call(acceptInvitationToken, {
       headers: { ...defaultHeaders, Cookie: [sessionCookie, invitationCookie].join('; ') },
@@ -99,10 +99,10 @@ describe('Rejected invitations', async () => {
   it('must not bind a declined invitation via an inbox proof', async () => {
     const owner = await createTestUser('proven-owner@security-test.com');
     const declined = await createInvitation({ organization: await createTestOrganization(), email: owner.email, createdBy: owner.id });
-    await markDeclined(declined.inactiveMembership.id);
+    await storeDecline(declined.inactiveMembership.id);
     const pending = await createInvitation({ organization: await createTestOrganization(), email: owner.email, createdBy: owner.id });
 
-    expect(await markEmailProven({ var: { db } }, { userId: owner.id, email: owner.email, via: 'magic' })).toBe(true);
+    expect(await recordEmailProof({ var: { db } }, { userId: owner.id, email: owner.email, via: 'magic' })).toBe(true);
 
     const boundUserOf = async (id: string) =>
       (await db.select({ userId: invitationsTable.userId }).from(invitationsTable).where(eq(invitationsTable.id, id)))[0]?.userId;
@@ -116,7 +116,7 @@ describe('Rejected invitations', async () => {
     const admin = await createOrgUser(call, organization.tenantId, organization.id, 'hold-admin', adminRole);
     const email = 'declined-recently@security-test.com';
     const declined = await createInvitation({ organization, email, createdBy: admin.id });
-    await markDeclined(declined.inactiveMembership.id);
+    await storeDecline(declined.inactiveMembership.id);
     const path = { tenantId: organization.tenantId, organizationId: organization.id };
     const headers = { ...defaultHeaders, Cookie: admin.sessionCookie };
 
@@ -142,7 +142,7 @@ describe('Rejected invitations', async () => {
       .where(eq(tenantsTable.id, organization.tenantId));
     const admin = await createOrgUser(call, organization.tenantId, organization.id, 'declined-admin', adminRole);
     const declined = await createInvitation({ organization, email: 'declined-address@security-test.com', createdBy: admin.id });
-    await markDeclined(declined.inactiveMembership.id);
+    await storeDecline(declined.inactiveMembership.id);
     await createInvitation({ organization, email: 'pending-address@security-test.com', createdBy: admin.id });
 
     const query = new URLSearchParams({ channelId: organization.id, channelType: 'organization' });

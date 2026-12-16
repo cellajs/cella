@@ -76,7 +76,7 @@ describe('endBroughtAlongMemberships', () => {
     return rows.map(({ id }) => id).sort();
   };
 
-  const isMarked = async (id: string) =>
+  const isBroughtAlong = async (id: string) =>
     (await db.select({ broughtAlong: membershipsTable.broughtAlong }).from(membershipsTable).where(eq(membershipsTable.id, id)))[0]?.broughtAlong;
 
   it('makes a brought-along organization membership direct when a manager invites its holder, who then keeps it', async () => {
@@ -86,7 +86,7 @@ describe('endBroughtAlongMemberships', () => {
 
     const { data } = await inviteToOrganization(org, [email], memberRole, await createTestSession(inviter));
     expect(data).toMatchObject({ outcomes: [{ email, outcome: 'member', role: memberRole }] });
-    expect(await isMarked(seatId)).toBe(false);
+    expect(await isBroughtAlong(seatId)).toBe(false);
 
     await remove([project]);
     expect(await end([userId])).toEqual([]);
@@ -122,7 +122,7 @@ describe('endBroughtAlongMemberships', () => {
         admission: { via: 'launch', signedInAt: getIsoDate() },
       },
     );
-    expect(await isMarked(seatId)).toBe(false);
+    expect(await isBroughtAlong(seatId)).toBe(false);
     const records = await db.select().from(ltiContextMembershipsTable).where(eq(ltiContextMembershipsTable.membershipId, seatId));
     expect(records.map((record) => record.contextId)).toEqual([context.id]);
 
@@ -131,7 +131,7 @@ describe('endBroughtAlongMemberships', () => {
     expect(await heldIds(userId)).toEqual([seatId]);
   });
 
-  it("keeps a brought-along organization membership that is the organization's last admin, unmarked, and ends another person's", async () => {
+  it("keeps a brought-along organization membership that is the organization's last admin, made direct, and ends another person's", async () => {
     const organization = await createTestOrganization();
     const admin = await person(true, { organization, role: adminRole });
     const member = await person(true, { organization });
@@ -142,8 +142,8 @@ describe('endBroughtAlongMemberships', () => {
     ]);
 
     expect(await end([admin.userId, member.userId], organization)).toEqual([member.seatId]);
-    expect(await isMarked(admin.seatId)).toBe(false);
-    expect(await isMarked(member.seatId)).toBeUndefined();
+    expect(await isBroughtAlong(admin.seatId)).toBe(false);
+    expect(await isBroughtAlong(member.seatId)).toBeUndefined();
   });
 
   it("keeps a direct organization membership after its holder's last project goes, and ends a brought-along one, once", async () => {
@@ -169,9 +169,9 @@ describe('endBroughtAlongMemberships', () => {
     const direct = await person(false, { organization });
 
     expect(await end(undefined, organization)).toEqual([alone.seatId]);
-    expect(await isMarked(elsewhere.seatId)).toBe(true);
-    expect(await isMarked(held.seatId)).toBe(true);
-    expect(await isMarked(direct.seatId)).toBe(false);
+    expect(await isBroughtAlong(elsewhere.seatId)).toBe(true);
+    expect(await isBroughtAlong(held.seatId)).toBe(true);
+    expect(await isBroughtAlong(direct.seatId)).toBe(false);
   });
 
   it('ends the row once both of two removals that commit together are in, whichever check runs last', async () => {

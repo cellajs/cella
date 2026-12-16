@@ -2,38 +2,38 @@
 
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
-import { cancelKeepingMark, removeDetailQueriesOnceUnobserved, writeListChanges } from '~/query/lists/cache-mutations';
+import { cancelKeepingInvalidated, removeDetailQueriesOnceUnobserved, writeListChanges } from '~/query/lists/cache-mutations';
 import { queryClient } from '~/query/query-client';
 
 vi.mock('~/query/query-client', () => ({ queryClient: new QueryClient() }));
 
-// A patch, or the cancel of a refetch it overlapped, cleared the mark: overflow and generation refetches were lost.
-describe('a list marked for a refetch stays marked', () => {
+// A patch, or the cancel of a refetch it overlapped, made the list fresh: overflow and generation refetches were lost.
+describe('an invalidated list stays invalidated', () => {
   const key = ['task', 'list', 'org-1', 'org-1'];
-  const markedList = async () => {
+  const invalidatedList = async () => {
     queryClient.setQueryData(key, { results: [{ id: 'a', name: 'a' }], totalSize: 1 }, { updatedAt: 1000 });
     await queryClient.invalidateQueries({ queryKey: key, refetchType: 'none' });
   };
 
   it('through a patch of a row the list does not hold, which writes nothing', async () => {
-    await markedList();
+    await invalidatedList();
     writeListChanges(key, { remove: [], update: [{ id: 'b' }], create: [] });
     expect(queryClient.getQueryState(key)).toMatchObject({ isInvalidated: true, dataUpdatedAt: 1000 });
   });
 
   it('through a patch of a row it holds', async () => {
-    await markedList();
+    await invalidatedList();
     const renamed = { id: 'a', name: 'renamed' };
     writeListChanges(key, { remove: [], update: [renamed], create: [] });
     expect(queryClient.getQueryState(key)).toMatchObject({ isInvalidated: true, data: { results: [renamed] } });
   });
 
   it('through a patch while it refetches, and an edit that cancels the refetch', async () => {
-    await markedList();
+    await invalidatedList();
     const refetch = queryClient.query({ queryKey: key, queryFn: () => new Promise(() => {}) });
     const renamed = { id: 'a', name: 'renamed' };
     writeListChanges(key, { remove: [], update: [renamed], create: [] });
-    await cancelKeepingMark(['task', 'list', 'org-1']);
+    await cancelKeepingInvalidated(['task', 'list', 'org-1']);
     await refetch;
     expect(queryClient.getQueryState(key)).toMatchObject({ isInvalidated: true, fetchStatus: 'idle' });
   });
@@ -48,7 +48,7 @@ describe('an optimistic write during a first read', () => {
     const read = queryClient.query({ queryKey: key, queryFn: () => new Promise((resolve) => (answer = resolve)) });
     await vi.waitFor(() => expect(answer).toBeDefined());
 
-    await cancelKeepingMark(['task', 'list', 'org-2']);
+    await cancelKeepingInvalidated(['task', 'list', 'org-2']);
     answer?.({ results: [{ id: 'a' }], totalSize: 1 });
     await read.catch(() => {});
     expect(queryClient.getQueryState(key)).toMatchObject({ status: 'success', data: { results: [{ id: 'a' }] } });

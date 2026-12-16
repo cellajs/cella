@@ -7,7 +7,7 @@ import { sharedNamePrefix } from '~/lib/embedded-context';
 import { reportHandledError } from '~/lib/tracing';
 import { productTypeOf } from '~/query/lists/create-query-keys';
 import { getLocalUserDb, type LocalUserDatabase, type PersistedMetaRecord, type PersistedQueryRecord } from '~/query/local-user-db';
-import { isReleaseStale, markReleaseStale } from '~/query/stale-release';
+import { isReleaseStale, setReleaseStale } from '~/query/stale-release';
 import { resetSyncRecord, restoreSyncRecord, type SyncRecord, syncStore } from '~/query/sync/sync-store';
 import type { DehydratedMutation, DehydratedQuery } from '~/query/types';
 import { hasStx, upgradePersistedMutation, withVariablesVersion } from '~/query/writes/mutation-variables';
@@ -179,7 +179,7 @@ async function flush(): Promise<void> {
   try {
     // A newer release may have written the store since this one booted; the broadcast can lose the race to the first write.
     const existing = await db.meta.get(cacheKey);
-    if (existing && isStoreAhead(existing)) markReleaseStale();
+    if (existing && isStoreAhead(existing)) setReleaseStale();
     // A stale release saves its own queue alone: the queries, the kv records and the meta record are the newer release's.
     const queueOnly = isReleaseStale();
 
@@ -194,7 +194,7 @@ async function flush(): Promise<void> {
           contentHash = productTypeOf(query.queryKey) ? await contentHashOf(state.data) : undefined;
           upserts.push({ ...query, id: `${cacheKey}:${query.queryHash}`, meta: storedMeta(query.meta), state, contentHash });
         }
-        // A marked query is left out: another tab may have stored the same rows unmarked.
+        // An invalidated query is left out: another tab may have stored the same rows as fresh.
         if (contentHash && !state.isInvalidated) contentHashes[query.queryHash] = contentHash;
       }),
     );
@@ -309,7 +309,7 @@ async function readStore(db: LocalUserDatabase): Promise<StoredCache | null> {
 
     // A newer tab or a rollback deploy wrote the store: this release stops persisting and reads none of it.
     if (isStoreAhead(meta)) {
-      markReleaseStale();
+      setReleaseStale();
       return null;
     }
 
@@ -355,7 +355,7 @@ export async function restorePersistedCache(queryClient: QueryClient): Promise<v
   // A reset while this read ran cleared the memory it would fill: the restore that follows the reset reads again.
   if (!stored || epoch !== startedIn) return;
 
-  // The record speaks for the product queries its tab knew, as that tab knew them: any other comes back marked.
+  // The record speaks for the product queries its tab knew, as that tab knew them: any other comes back invalidated.
   // A query of no product goes stale by age.
   const known = restoreSyncRecord(stored.sync) ? stored.contentHashes : undefined;
   const queries = stored.queries.map(({ id: _id, contentHash, ...query }): DehydratedQuery => {

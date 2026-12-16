@@ -183,7 +183,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     `context.client`. Variables are typed `CreateVariables`, `UpdateVariables` and `DeleteVariables`
     (`~/query/writes/mutation-variables`), with the stx built when the edit is made and passed in the
     variables. Rows reach the cache through `writeRows` (`~/query/lists/write-rows`), never
-    `setQueryData`: a query then keeps its refetch mark. No `onMutate` cancels a list read.
+    `setQueryData`: an invalidated query then stays invalidated. No `onMutate` cancels a list read.
   - Each hook returns `withVariablesFrom(mutation, toVariables)` (`~/query/writes/prepared-mutation`):
     its `mutate` takes what the caller knows, and `toVariables` adds the organization and the stx, which
     the create builds with `createStxForCreate()`.
@@ -358,7 +358,7 @@ Rows that already exist need a data migration that gives them the new id column.
   frontend, copy the attachment's `useSharedAttachment` and `useSharedAttachmentUrls` into `query.ts` and its
   `attachment-visitor-view.tsx` as the type's view, which the module's `product` declares lazily as `visitorView`.
   Offer the share in the row menu with `ShareLinkForm` over the type's `~share` and `~unshare` mutations
-  (`share-attachment.tsx`), and show `ShareMark` in a column.
+  (`share-attachment.tsx`), and show `ShareStatusLabel` in a column.
 - **Notifications**: `notifications: {}` in the backend module's `product` (or the readers of
   `ModuleNotifications` in `notification-sources.ts`), and `deepLinkParam` in the frontend
   `product` declaration: the search param that opens one row on the page that lists it.

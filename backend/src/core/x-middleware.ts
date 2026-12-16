@@ -40,14 +40,14 @@ type XMiddlewareOpts<P extends readonly Guarded[], Q extends readonly Guarded[]>
 /** Per extension type, keyed by middleware function name. */
 const extensionValueMetadata = new Map<ExtensionType, Map<string, ExtensionValueMetadata>>();
 
-/** What every marked middleware documented, for the spec's `x-extensions`. */
+/** What every `xMiddleware` documented, for the spec's `x-extensions`. */
 export const getExtensionValueMetadata = () => extensionValueMetadata;
 
 /** What every run of a middleware finds set: a `requires` list known only at runtime promises nothing. */
 type Promised<Q extends readonly Guarded[]> = number extends Q['length'] ? never : Q[number];
 
 /**
- * Marks `middleware` for OpenAPI introspection: sets its `.name` and the `__`-prefixed metadata.
+ * Prepares `middleware` for OpenAPI introspection: sets its `.name` and the `__`-prefixed metadata.
  * Its handler sees what `requires` names; the handlers of the routes listing it also see what `provides` names.
  */
 export const xMiddleware = <const P extends readonly Guarded[] = [], const Q extends readonly Guarded[] = []>(

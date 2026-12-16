@@ -30,12 +30,12 @@ function retainObserver() {
           continue;
         }
 
-        if (isDebugMode) console.debug('[SeenMark] intersected:', meta.productType, meta.productId.slice(0, 8));
+        if (isDebugMode) console.debug('[SeenObserver] intersected:', meta.productType, meta.productId.slice(0, 8));
 
         try {
           markProductSeen(meta);
         } catch (error) {
-          console.error('[SeenMark] markProductSeen threw:', error);
+          console.error('[SeenObserver] markProductSeen threw:', error);
         }
         markedIds.add(meta.productId);
         sharedObserver?.unobserve(entry.target);
@@ -54,13 +54,13 @@ function releaseObserver() {
   observerRefCount = 0;
 }
 
-interface SeenMarkProps {
+interface SeenObserverProps {
   /** A product row with its ancestor id columns, which pick the channel its view counts under. */
   row: Record<string, unknown> & { id: string; entityType: ProductEntityType; tenantId: string; organizationId: string };
 }
 
-/** Invisible marker that records the entity as seen once it enters the viewport. */
-export function SeenMark({ row }: SeenMarkProps) {
+/** Draws nothing: it marks the row seen once its place enters the viewport. */
+export function SeenObserver({ row }: SeenObserverProps) {
   const { id: productId, entityType: productType, tenantId, organizationId } = row;
   if (markedIds.has(productId)) return null;
 

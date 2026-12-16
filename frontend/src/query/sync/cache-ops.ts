@@ -4,7 +4,7 @@ import type { Query, QueryKey } from '@tanstack/react-query';
 import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { guardYjsOwnedFields } from '~/modules/common/description/description-columns';
-import { cacheRemove, removeDetailQueriesOnceUnobserved, writeKeepingMark } from '~/query/lists/cache-mutations';
+import { cacheRemove, removeDetailQueriesOnceUnobserved, writeKeepingInvalidated } from '~/query/lists/cache-mutations';
 import { type EntityKeys, isFilterSegment } from '~/query/lists/create-query-keys';
 import {
   getEntityQueryKeys,
@@ -36,8 +36,8 @@ export function removeRow(entityType: ProductEntityType, entityId: string, organ
   cacheRemove(organizationId ? keys.list.org(organizationId) : keys.list.base, [{ id: entityId }]);
 }
 
-/** Marks a cached detail for a refetch at its next read, without refetching it now. */
-export function markDetailStale(entityId: string, keys: EntityKeys): void {
+/** Invalidates a cached detail without refetching it now: its next read does. */
+export function invalidateDetail(entityId: string, keys: EntityKeys): void {
   void queryClient.invalidateQueries({ queryKey: keys.detail.byId(entityId), refetchType: 'none' });
 }
 
@@ -101,7 +101,7 @@ export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], 
   for (const { id } of tombstones) queryClient.removeQueries({ queryKey: keys.detail.byId(id) });
   for (const row of live) {
     const guarded = guardYjsOwnedFields(entityType, row, references.get(row.id));
-    writeKeepingMark<RowBase>(keys.detail.byId(row.id), (old) => old && { ...old, ...guarded });
+    writeKeepingInvalidated<RowBase>(keys.detail.byId(row.id), (old) => old && { ...old, ...guarded });
   }
 
   const { seen, spliced, sawFilteredList } = spliceRowsIntoLists(entityType, organizationId, [...tombstones, ...live], (entity, cachedItem) =>
@@ -133,7 +133,7 @@ export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], 
   });
 }
 
-/** The caller marks the view of a range that came back short or not `ok`; only `error` may retry. */
+/** The caller invalidates the view of a range that came back short or not `ok`; only `error` may retry. */
 interface RangeAnswer {
   status: 'ok' | 'overflow' | 'unsupported' | 'error';
   rows: RowBase[];
@@ -159,7 +159,7 @@ export async function fetchRange(
   try {
     const { results: rows } = await rangeFetch({ organizationId, tenantId, query: { ...range, maxPageSize: rangeChunkSize } });
 
-    // A stream flush fetches no backlog past one chunk: the caller marks the range's lists.
+    // A stream flush fetches no backlog past one chunk: the caller invalidates the range's lists.
     if (rows.length >= rangeChunkSize) {
       console.debug(`[CacheOps] Range fetch: ${label} overflows one chunk → invalidation`);
       return failedRange('overflow');

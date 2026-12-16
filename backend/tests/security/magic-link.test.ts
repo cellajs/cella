@@ -83,7 +83,7 @@ describe('magic link replay', async () => {
   it('tells a second click from the email client that the link was opened, not that it expired', async () => {
     const user = await createTestUser(`double-click-${nanoid(6)}@security-test.com`.toLowerCase());
     const { raw, row } = await magicLink(user);
-    // A click in an email client is a navigation from another site: only the Lax request marker comes along.
+    // A click in an email client is a navigation from another site: only the Lax `magic-requested` cookie comes along.
     const click = () =>
       call(openLinkToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: authCookie('magic-requested', row.id) } });
 
@@ -167,7 +167,7 @@ describe('magic link opened in another browser', async () => {
     expect(cookieChange(response, 'magic-held')).toBe('set');
     expect(await openedAt(row.id)).toBeNull();
 
-    // A `magic-requested` marker for a different link does not count as asking for this link.
+    // A `magic-requested` cookie for a different link does not count as asking for this link.
     const own = await magicLink(await newUser());
     const planted = await call(openLinkToken, {
       path: { kind: 'magic', token: raw },
@@ -246,7 +246,7 @@ describe('magic link opened in another browser', async () => {
     expect(await openedAt(row.id)).not.toBeNull();
   });
 
-  it('marks the requesting browser alike whether or not the address has an account', async () => {
+  it('remembers the requesting browser alike whether or not the address has an account', async () => {
     setTestConfig({ selfRegistration: false });
     const known = await newUser();
 

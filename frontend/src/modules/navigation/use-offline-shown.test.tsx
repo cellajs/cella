@@ -5,13 +5,13 @@ import { onlineManager } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useOfflineMark } from '~/modules/navigation/use-offline-mark';
+import { useOfflineShown } from '~/modules/navigation/use-offline-shown';
 
 /** Every value the hook rendered with: a single stale frame shows up. */
 const frames: boolean[] = [];
 
 function Probe() {
-  frames.push(useOfflineMark());
+  frames.push(useOfflineShown());
   return null;
 }
 
@@ -23,8 +23,8 @@ const setVisible = (visible: boolean) =>
 
 let root: Root;
 
-// The blink after resume: no frame shows the mark within the resume grace or from a decision made while hidden.
-describe('useOfflineMark', () => {
+// The blink after resume: no frame shows the app offline within the resume grace or from a decision made while hidden.
+describe('useOfflineShown', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     onlineManager.setOnline(true);
@@ -45,7 +45,7 @@ describe('useOfflineMark', () => {
     await act(() => vi.advanceTimersByTimeAsync(1));
     expect(frames.at(-1)).toBe(true);
 
-    // Still offline across a hide and a resume: no frame shows the mark until the grace has run.
+    // Still offline across a hide and a resume: no frame shows the app offline until the grace has run.
     setVisible(false);
     expect(frames.at(-1)).toBe(false);
     const resumedAt = frames.length;

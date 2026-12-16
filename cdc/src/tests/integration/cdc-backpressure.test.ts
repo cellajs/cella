@@ -8,7 +8,7 @@ import { activitiesTable } from '#/modules/activities/activities-db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockAttachment } from '#/modules/attachment/attachment-mocks';
 import { recountChannelCounters } from '#/modules/entities/counters-queries';
-import { syncBulkMarkersTable, syncIncidentsTable } from '#/modules/entities/sync-state-db';
+import { syncBulkWritesTable, syncIncidentsTable } from '#/modules/entities/sync-state-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
 import { cdcPublicationName } from '../../constants';
@@ -210,9 +210,9 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     const generation = replicationState.generation;
     const rows = [attachmentRow(), attachmentRow(), attachmentRow()];
 
-    // Like the migrate companion, as the tables' owner: the marker row first, then the rows, in one transaction.
+    // Like the migrate companion, as the tables' owner: the bulk write row first, then the rows, in one transaction.
     const { target } = await cdcDb.transaction(async (tx) => {
-      await tx.insert(syncBulkMarkersTable).values({ label: 'migrate:backpressure-test' });
+      await tx.insert(syncBulkWritesTable).values({ label: 'migrate:backpressure-test' });
       await tx.insert(attachmentsTable).values(rows);
       return (await tx.execute<{ target: string }>(sql`SELECT pg_current_wal_insert_lsn()::text AS target`)).rows[0];
     });

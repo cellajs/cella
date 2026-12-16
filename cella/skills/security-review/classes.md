@@ -298,7 +298,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Sheets:** MCP_Security.
 - **Files:**
   - `backend/src/modules/mcp/`: `mcp-tools.ts` (redispatches through `app.fetch`; input schema, tool outcome), `mcp-server.ts` (JSON-RPC methods, scope mask), `mcp-handlers.ts`, `mcp-routes.ts` (guards `[tokenGuard, tenantGuard, orgGuard]`, `mcpRequestLimiter`), `mcp-module.ts`.
-  - The tool registry is the OpenAPI registry read by `buildMcpTools` in `mcp-tools.ts`; the tool marker is `xMcpTool` in `backend/src/core/openapi-extensions.ts`, checked at route build in `backend/src/core/x-routes.ts`.
+  - The tool registry is the OpenAPI registry read by `buildMcpTools` in `mcp-tools.ts`; the tool declaration is `xMcpTool` in `backend/src/core/openapi-extensions.ts`, checked at route build in `backend/src/core/x-routes.ts`.
   - The `mcp` service: `backend/src/modules/mcp/mcp-service.ts` (own `createBaseApp`, mounts only `mcpHandlers`); `SERVICE=mcp` starts it; in-process under singleVM in `backend/src/main.api.ts`.
   - `backend/src/middlewares/guard/token-guard.ts`, `machine-guard.ts` (`setActorFromToken`), `backend/src/modules/oauth-server/{verify-access-token,resources,provider}.ts`.
   - Tools registered today: four `xMcpTool` routes, all attachments, in `backend/src/modules/attachment/attachment-routes.ts`.
@@ -709,7 +709,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/scripts/db/verify-database.ts`: `loginFindings` (attributes, memberships, owned objects, CREATE, TRUNCATE, TRIGGER, REFERENCES, definer EXECUTE), the grant maps in both directions, the pinned `search_path` of owner sessions. `backend/scripts/db/migrate-database.ts` runs the grants and this verify at the end of every release, after the job store install, and `backend/tests/global-setup.ts` does the same on every test database; no migration folder runs its closing block.
   - Job store: `backend/scripts/db/install-jobs-schema.ts` (the runtime role's privileges there; refuses a `bam` command or a queue `table_name` the runtime could have written).
   - Connections: `backend/src/db/db.ts` (`baseDb`; `getAdminDb` throws inside a request, and the owner override of `biome.jsonc` lists the files that may import it), `cdc/src/lib/db.ts` (CDC as `admin_role`, for REPLICATION), `yjs/src/data/db.ts` (the relay as `yjs_role`, through `DATABASE_YJS_URL`, with `search_path` pinned on each connection).
-  - `backend/src/db/immutability-triggers.ts`: owner-only write and truncate triggers on `system_roles`, `activities`, `sync_state`, `sync_incidents` and `sync_bulk_markers`.
+  - `backend/src/db/immutability-triggers.ts`: owner-only write and truncate triggers on `system_roles`, `activities`, `sync_state`, `sync_incidents` and `sync_bulk_writes`.
   - `backend/src/db/server-version.ts` (`minimumServerVersionNum`), checked by `migrate-database.ts` and `backend/tests/global-setup.ts`; `backend/db/Dockerfile` pins the image.
 - **Holds:**
   - `verifyDatabase`, at every release and test setup: a login with an attribute, a membership, an owned object, CREATE, TRUNCATE, TRIGGER, REFERENCES or a definer beyond its list, or a grant beyond or below its map, fails the release by name.

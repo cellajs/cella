@@ -86,7 +86,7 @@ const stamped = (mutation: DehydratedMutation, variablesVersion: number): Dehydr
 export const withVariablesVersion = (mutation: DehydratedMutation): DehydratedMutation =>
   mutation.meta?.variablesVersion === undefined ? stamped(mutation, variablesVersionOf(mutation.mutationKey)) : mutation;
 
-/** An stx marks a sync write: the server arbitrates the write when it is sent again. */
+/** Only a sync write carries an stx: the server arbitrates the write when it is sent again. */
 export const hasStx = (variables: unknown): boolean => isRecord(variables) && isRecord(variables.stx);
 
 /** Reads the `replayed` stx flag, which the query client sets when the mutation pauses. */

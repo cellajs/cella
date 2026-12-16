@@ -44,7 +44,7 @@ function removeRows(change: StreamChange, subjectIds: string[]): void {
   const keys = getEntityQueryKeys(productType);
   for (const subjectId of subjectIds) {
     if (action === 'moveOut') dropRow({ productType, organizationId }, subjectId);
-    else cacheOps.markDetailStale(subjectId, keys);
+    else cacheOps.invalidateDetail(subjectId, keys);
   }
   publishRowsRemoved({ productType, organizationId, channelId, ids: subjectIds, softDeleted: false });
   if (action === 'delete') invalidateUndelivered(productType, organizationId, [change.path], false);

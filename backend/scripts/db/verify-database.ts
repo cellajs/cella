@@ -15,7 +15,7 @@ import { tenantPolicyName } from '#/db/rls-helpers';
 import { publicationRowFilter } from '#/db/utils/publication-filter';
 import { shareColumns } from '#/db/utils/share-columns';
 import { jobsSchema } from '#/lib/pg-boss';
-import { syncBulkMarkersTable } from '#/modules/entities/sync-state-db';
+import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
 import { entityTables, type RuntimePrivilege, resourceTables } from '#/tables';
 import { cdcPublicationName } from '../../../cdc/src/constants';
 import { boundHostTriggers } from '../migrations/10-bound-hosts.migration';
@@ -414,7 +414,7 @@ async function objectFindings(db: DbOrTx): Promise<string[]> {
   ];
 }
 
-/** The CDC publication holds the captured tables and the bulk marker table, with a row filter on each draft-lifecycle table. */
+/** The CDC publication holds the captured tables and the bulk write table, with a row filter on each draft-lifecycle table. */
 async function publicationFindings(db: DbOrTx): Promise<string[]> {
   // No row: no publication. One row without a table: a publication of none.
   const published = await db.execute<{ tablename: string | null; filtered: boolean }>(
@@ -424,7 +424,7 @@ async function publicationFindings(db: DbOrTx): Promise<string[]> {
   );
   if (!published.length) return [`publication:${cdcPublicationName}`];
 
-  const expectedTables = [...cdcCapturedTables, getTableName(syncBulkMarkersTable)];
+  const expectedTables = [...cdcCapturedTables, getTableName(syncBulkWritesTable)];
   const expectedFiltered = Object.entries(entityTables)
     .filter(([entityType, table]) => publicationRowFilter(entityType, table))
     .map(([, table]) => getTableName(table));

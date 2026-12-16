@@ -44,13 +44,13 @@ const emittedByApp = (attribute) => {
   return emitterTexts.some((text) => pattern.test(text));
 };
 
-const markers = new Set();
-const markerFiles = new Map();
+const groupNames = new Set();
+const groupFiles = new Map();
 emitterTexts.forEach((text, index) => {
   for (const match of text.matchAll(/(?<![\w:-])(group|peer)\/([\w-]+)/g)) {
-    const marker = `${match[1]}/${match[2]}`;
-    markers.add(marker);
-    markerFiles.set(marker, [...(markerFiles.get(marker) ?? []), emitterFiles[index]]);
+    const groupName = `${match[1]}/${match[2]}`;
+    groupNames.add(groupName);
+    groupFiles.set(groupName, [...(groupFiles.get(groupName) ?? []), emitterFiles[index]]);
   }
 });
 
@@ -67,7 +67,7 @@ function findLeads(rows) {
   const leads = [];
   const add = (rule, row, token, note = '') => leads.push({ rule, at: `${row.file}:${row.line}`, token, note });
   const fileText = new Map();
-  const hasMarker = (file, name) => {
+  const declaresGroup = (file, name) => {
     if (!fileText.has(file)) fileText.set(file, read(file));
     return new RegExp(`["'\`\\s]${name}["'\`\\s]`).test(fileText.get(file));
   };
@@ -85,9 +85,10 @@ function findLeads(rows) {
             add('value form, only a library names it', row, token, `does ${library.join(', ')} write ${name} with this value on this element?`);
         }
         const group = /^(?:not-|in-)*(group|peer)-.*\/([\w-]+)$/.exec(variant);
-        if (group && !markers.has(`${group[1]}/${group[2]}`)) add('group or peer with no marker', row, token, `${group[1]}/${group[2]}`);
+        if (group && !groupNames.has(`${group[1]}/${group[2]}`)) add('group or peer nothing declares', row, token, `${group[1]}/${group[2]}`);
         const unnamed = /^(?:not-|in-)*(group|peer)-/.exec(variant);
-        if (unnamed && !variant.includes('/') && !hasMarker(row.file, unnamed[1])) add('unnamed consumer, no marker in this file', row, token);
+        if (unnamed && !variant.includes('/') && !declaresGroup(row.file, unnamed[1]))
+          add('unnamed consumer, nothing declares it in this file', row, token);
         if (/^(?:not-)?peer-(disabled|checked|invalid|required|focus)$/.test(variant))
           add('peer reads a native pseudo-class', row, token, 'a Base UI root is often a span, which never matches it');
         for (const match of variant.includes('[') ? variant.matchAll(/\.(-?[a-zA-Z][\w-]*)/g) : []) {
@@ -106,7 +107,7 @@ const control = {
   tokens: ['data-zz-control:flex', 'data-[zz-control=true]:flex', 'group-hover/zz-control:flex', 'group-[.flex]/search:flex'],
 };
 const controlRules = new Set(findLeads([control]).map(({ rule }) => rule));
-for (const rule of ['no emitter', 'group or peer with no marker', 'utility used as a selector']) {
+for (const rule of ['no emitter', 'group or peer nothing declares', 'utility used as a selector']) {
   if (!controlRules.has(rule)) {
     console.error(`control failed: "${rule}" did not fire, so a zero below means nothing`);
     process.exit(1);
@@ -126,15 +127,17 @@ for (const token of allTokens) {
 }
 const byRule = new Map();
 for (const lead of findLeads(rows)) byRule.set(lead.rule, [...(byRule.get(lead.rule) ?? []), lead]);
-const inScope = (marker) => markerFiles.get(marker).some((file) => scope.get(file) !== 'identical');
-const unusedMarkers = [...markers].filter((marker) => inScope(marker) && !consumed.has(marker) && !cssText.includes(marker.replace('/', '\\/')));
+const inScope = (groupName) => groupFiles.get(groupName).some((file) => scope.get(file) !== 'identical');
+const unusedGroups = [...groupNames].filter(
+  (groupName) => inScope(groupName) && !consumed.has(groupName) && !cssText.includes(groupName.replace('/', '\\/')),
+);
 for (const [rule, leads] of byRule) {
   console.info(`\n${rule}: ${leads.length}`);
   // One line per note: a family such as `data-[swipe-direction=*]` asks one question.
   const byNote = Map.groupBy(leads, ({ note, token, at }) => note || `${at} ${token}`);
   for (const [key, group] of byNote) console.info(group[0].note ? `  ${group.length}x ${group[0].at} ${group[0].token}  (${key})` : `  ${key}`);
 }
-console.info(`\nmarker with no consumer: ${unusedMarkers.length}\n  ${unusedMarkers.join('\n  ')}`);
+console.info(`\ndeclared group with no consumer: ${unusedGroups.length}\n  ${unusedGroups.join('\n  ')}`);
 console.info(
   `\nscanned: ${rows.length} class strings; emitters from ${emitterTexts.length} files, ${libraries.size} library attributes. Every line is a lead: an app may emit a template hook.`,
 );

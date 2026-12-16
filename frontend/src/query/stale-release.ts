@@ -4,8 +4,8 @@ import { checkForUpdate } from '~/lib/app-update';
 
 let staleRelease = false;
 
-/** Marks this release as stale after a newer release announces itself in another tab or wrote the store, and looks for the update: a worker it finds raises the reload prompt. */
-export function markReleaseStale(): void {
+/** Records that this release is stale after a newer release announces itself in another tab or wrote the store, and looks for the update: a worker it finds raises the reload prompt. */
+export function setReleaseStale(): void {
   if (staleRelease) return;
   staleRelease = true;
   void checkForUpdate();

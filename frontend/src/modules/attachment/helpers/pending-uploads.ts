@@ -28,7 +28,7 @@ export const isPendingUpload = (attachment: Pick<Attachment, 'keys'>) => !hasClo
 const pendingUploads = new Map<string, PendingUpload>();
 const listeners = new Set<() => void>();
 
-export const markPendingUpload = (attachmentId: string, uploader: Attachment['createdBy']): void => {
+export const addPendingUpload = (attachmentId: string, uploader: Attachment['createdBy']): void => {
   pendingUploads.set(attachmentId, { uploader });
 };
 

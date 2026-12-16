@@ -60,8 +60,8 @@ describe('fence', () => {
     expect(fence.mode).toBeNull();
   });
 
-  it('adds up what the count already saw, and is passed when its own marker arrives', async () => {
-    fence.open('verify', '100:110:', 'marker-1');
+  it('adds up what the count already saw, and is passed when its own message arrives', async () => {
+    fence.open('verify', '100:110:', 'fence-1');
     let passed = false;
     void fence.whenPassed().then((streamPassed) => {
       passed = streamPassed;
@@ -72,40 +72,40 @@ describe('fence', () => {
     fence.addCounted(counters({ org: { 'e:c:attachment': 2 } }));
     fence.addCounted(counters({ org: { 'e:c:attachment': -1, 'm:c:total': 1 } }));
 
-    fence.markerArrived('a-marker-of-another-count');
+    fence.messageArrived('the-id-of-another-count');
     await Promise.resolve();
     expect(passed).toBe(false);
 
-    fence.markerArrived('marker-1');
+    fence.messageArrived('fence-1');
     await Promise.resolve();
     expect(passed).toBe(true);
     expect(fence.close()).toEqual(counters({ org: { 'e:c:attachment': 1, 'm:c:total': 1 } }));
   });
 
   it('must not keep a verify waiting whose fence a rebuild took over: it learns that the stream did not pass it', async () => {
-    fence.open('verify', '100:110:', 'marker-of-the-verify');
+    fence.open('verify', '100:110:', 'id-of-the-verify');
     const verifyPassed = fence.whenPassed();
 
-    fence.open('rebuild', '120:130:', 'marker-of-the-rebuild');
+    fence.open('rebuild', '120:130:', 'id-of-the-rebuild');
 
     expect(await verifyPassed).toBe(false);
-    expect(fence.marker).toBe('marker-of-the-rebuild');
-    // The verify's marker still arrives in the stream: it is not the open fence's, and passes nothing.
-    fence.markerArrived('marker-of-the-verify');
+    expect(fence.id).toBe('id-of-the-rebuild');
+    // The verify's message still arrives in the stream: it is not the open fence's, and passes nothing.
+    fence.messageArrived('id-of-the-verify');
     const rebuildPassed = fence.whenPassed();
-    fence.markerArrived('marker-of-the-rebuild');
+    fence.messageArrived('id-of-the-rebuild');
     expect(await rebuildPassed).toBe(true);
     fence.close();
   });
 
   it('tells whoever waits that a fence was closed before the stream passed it', async () => {
-    fence.open('verify', '100:110:', 'marker-1');
+    fence.open('verify', '100:110:', 'fence-1');
     const passed = fence.whenPassed();
 
     fence.close();
 
     expect(await passed).toBe(false);
-    expect(fence.marker).toBeNull();
+    expect(fence.id).toBeNull();
     expect(await fence.whenPassed()).toBe(false);
   });
 });

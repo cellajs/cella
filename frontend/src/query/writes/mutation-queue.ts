@@ -48,7 +48,7 @@ export function removeQueuedUpdates(updateKey: QueryKey, ids: string[]): void {
   }
 }
 
-/** Marks queries under `queryKey`; refetches active ones after the settling mutation unless a sibling is pending. */
+/** Invalidates queries under `queryKey`; refetches active ones after the settling mutation unless a sibling is pending. */
 export function invalidateIfLastMutation(mutationKey: QueryKey, queryKey: QueryKey): void {
   const mutationCache = queryClient.getMutationCache();
   // In `onSettled` the settling mutation still counts as pending: a second pending mutation is a sibling.

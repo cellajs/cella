@@ -5,7 +5,7 @@ import { redirect } from '@tanstack/react-router';
 import i18n from 'i18next';
 import { isUuid } from 'shared/utils/entity-id';
 import { toaster } from '~/modules/common/toaster/toaster';
-import { writeKeepingMark } from '~/query/lists/cache-mutations';
+import { writeKeepingInvalidated } from '~/query/lists/cache-mutations';
 import { rewriteUrlToSlug } from '~/query/lists/rewrite-url-to-slug';
 import { queryClient } from '~/query/query-client';
 import type { RouteCause } from '~/routes/-router-instance';
@@ -44,7 +44,7 @@ export async function resolveChannelBySlug<
 
     // Seeds the detail for an instant read, stamped never fetched: a list row lacks the detail's counts.
     const seeded = !queryClient.getQueryData(options.queryKey);
-    if (seeded) writeKeepingMark<T>(options.queryKey, () => cached, { updatedAt: 0 });
+    if (seeded) writeKeepingInvalidated<T>(options.queryKey, () => cached, { updatedAt: 0 });
 
     // Offline too, a static read answers the detail the seed wrote without running its query
     const read = await queryClient.query({ ...options, staleTime: 'static' });
@@ -59,7 +59,7 @@ export async function resolveChannelBySlug<
   } else if (isOnline) {
     // Runs through the query cache for its error handling, and leaves no slug-keyed entry behind.
     const fetched = await queryClient.query({ queryKey: ['slug-fetch', crypto.randomUUID()], queryFn: fetchBySlug, gcTime: 0 });
-    writeKeepingMark<T>(detailQueryOptions(fetched.id).queryKey, () => fetched);
+    writeKeepingInvalidated<T>(detailQueryOptions(fetched.id).queryKey, () => fetched);
     entity = fetched;
   }
 

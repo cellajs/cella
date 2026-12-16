@@ -161,11 +161,11 @@ function parseFrontmatter(source: string): unknown {
   return match ? parse(match[1]) : {};
 }
 
-/** A review line in Markdown or MDX comments once the commit hook stamped it; an unstamped line records no review yet. */
+/** A review marker in Markdown or MDX comments once the commit hook stamped it; an unstamped one records no review yet. */
 const STAMPED_REVIEW_LINE =
   /^(?:<!--|\{\/\*) review:(?<status>partly|reviewed) by:(?<reviewers>[\w-]+(?:,[\w-]+)*) \((?<date>\d{4}-\d{2}-\d{2}), [0-9a-f]{8}\) (?:-->|\*\/\})$/;
 
-/** The stamped review of one file, whose review line is its first line or the line under its front matter. */
+/** The stamped review of one file, whose review marker is its first line or the line under its front matter. */
 function stampedReview(source: string) {
   const lines = source.split('\n');
   const index = lines[0] === '---' ? lines.indexOf('---', 1) + 1 : 0;

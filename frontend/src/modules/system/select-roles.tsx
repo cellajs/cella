@@ -5,7 +5,7 @@ import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type EntityRole, roles } from 'shared';
 import { Checkbox } from '~/modules/ui/checkbox';
-import { RequiredMark } from '~/modules/ui/form';
+import { RequiredAsterisk } from '~/modules/ui/form';
 import { cn } from '~/utils/cn';
 
 export interface RoleGroupProps {
@@ -52,7 +52,7 @@ export function SelectRoles({ onChange, value = emptyRoles, label, required, cla
       {label && (
         <Fieldset.Legend className="text-sm font-medium">
           {label}
-          {required && <RequiredMark />}
+          {required && <RequiredAsterisk />}
         </Fieldset.Legend>
       )}
       <div className={cn('inline-flex items-center gap-2', className)}>

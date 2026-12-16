@@ -3,7 +3,7 @@
 import type { Query } from '@tanstack/react-query';
 import { type ChannelEntityType, isChannel } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
-import { writeKeepingMark } from '~/query/lists/cache-mutations';
+import { writeKeepingInvalidated } from '~/query/lists/cache-mutations';
 import { getRegisteredEntityTypes } from '~/query/lists/entity-query-registry';
 import { isPagedList } from '~/query/lists/list-data';
 import { queryClient } from '~/query/query-client';
@@ -61,7 +61,7 @@ function readOrganizationSlugs(): OrganizationSlugs {
 function setCacheData(queryKey: Query['queryKey'], data: unknown) {
   isEnriching = true;
   try {
-    writeKeepingMark(queryKey, () => data);
+    writeKeepingInvalidated(queryKey, () => data);
   } finally {
     isEnriching = false;
   }

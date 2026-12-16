@@ -3,7 +3,7 @@
 import type { StreamChange } from 'sdk';
 import { appConfig, type ProductEntityType } from 'shared';
 import { asRecord, isRecord } from 'shared/utils/as-record';
-import { writeKeepingMark } from '~/query/lists/cache-mutations';
+import { writeKeepingInvalidated } from '~/query/lists/cache-mutations';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { forEachListQuery, isRow, mapListRows } from '~/query/lists/list-data';
@@ -42,13 +42,13 @@ function patchHostCaches(
 
   forEachListQuery(keys.list.base, (queryKey, data) => {
     const patched = mapListRows(data, (items) => patchItems(items, hostColumn, updateSet, removeSet, freshEmbedded));
-    writeKeepingMark(queryKey, () => patched);
+    writeKeepingInvalidated(queryKey, () => patched);
   });
 
   for (const [queryKey, host] of queryClient.getQueriesData({ queryKey: keys.detail.base })) {
     if (!isRow(host)) continue;
     const patched = patchSingleHost(host, hostColumn, updateSet, removeSet, freshEmbedded);
-    writeKeepingMark(queryKey, () => patched);
+    writeKeepingInvalidated(queryKey, () => patched);
   }
 }
 
@@ -129,7 +129,7 @@ function patchSingleHost(
         return fresh;
       });
 
-    // With nothing changed, the host itself returns: a rewrite would mark its query fresh with unchanged data.
+    // With nothing changed, the host itself returns: a rewrite would make its query fresh with unchanged data.
     if (!replaced && patched.length === embedded.length) return host;
     return { ...host, [hostColumn]: patched };
   }

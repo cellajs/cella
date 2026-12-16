@@ -2,7 +2,7 @@
 
 import { getTableName } from 'drizzle-orm';
 import { publicationRowFilter } from '#/db/utils/publication-filter';
-import { syncBulkMarkersTable } from '#/modules/entities/sync-state-db';
+import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
 import { entityTables, resourceTables } from '#/tables';
 import { cdcPublicationName } from '../../../cdc/src/constants';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
@@ -32,10 +32,10 @@ async function run(): Promise<SideEffectBlock> {
   const capturedTableNames = tableSpecs.map((s) => s.tableName);
   const filteredTables = tableSpecs.filter((s) => s.rowFilter);
 
-  // The bulk marker table keeps its key as replica identity: CDC reads only its inserts.
+  // The bulk write table keeps its key as replica identity: CDC reads only its inserts.
   const tableList = [
     ...tableSpecs.map((s) => (s.rowFilter ? `${s.tableName} WHERE (${s.rowFilter})` : s.tableName)),
-    getTableName(syncBulkMarkersTable),
+    getTableName(syncBulkWritesTable),
   ].join(', ');
 
   const migrationSql = `-- The publication CDC reads, and the full old row of every captured table.

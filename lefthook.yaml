@@ -15,9 +15,9 @@ pre-commit:
       glob: '*.{js,ts,cjs,mjs,d.cts,d.mts,jsx,tsx,json,jsonc}'
       run: pnpm biome check --write --error-on-warnings --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
       stage_fixed: true
-    # No glob: the CLI decides which files take a review line.
-    review-marks:
-      run: node shared/scripts/write-review-marks.ts {staged_files}
+    # No glob: the CLI decides which files take a review marker.
+    review-markers:
+      run: node shared/scripts/write-review-markers.ts {staged_files}
       stage_fixed: true
     # Class order runs in the gates only, for the reason above the tailwind block in biome.jsonc.
     classes:

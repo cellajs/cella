@@ -6,11 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RemovedRows } from '~/query/sync/sync-events';
 
 // Mock the boundaries: the cache operations, the fetch queue, the tab's source id and the signed-in user.
-const markDetailStale = vi.fn();
+const invalidateDetail = vi.fn();
 const removeRow = vi.fn();
 const removeEntityDetailsBelow = vi.fn();
 vi.mock('~/query/sync/cache-ops', () => ({
-  markDetailStale: (...a: unknown[]) => markDetailStale(...a),
+  invalidateDetail: (...a: unknown[]) => invalidateDetail(...a),
   removeRow: (...a: unknown[]) => removeRow(...a),
   removeEntityDetailsBelow: (...a: unknown[]) => removeEntityDetailsBelow(...a),
 }));
@@ -86,7 +86,7 @@ describe('a hard delete of several rows', () => {
     handleStreamChange(change({ action: 'delete', rows: [row(0, { subjectId: 'att-a', seq: null }), row(0, { subjectId: 'att-b', seq: null })] }));
     stop();
 
-    expect(markDetailStale.mock.calls.map(([subjectId]) => subjectId)).toEqual(['att-a', 'att-b']);
+    expect(invalidateDetail.mock.calls.map(([subjectId]) => subjectId)).toEqual(['att-a', 'att-b']);
     // The download service purges the stored files and the seen module decrements the unseen counts on this event.
     expect(removed).toEqual([{ productType: 'attachment', organizationId: 'org-1', channelId: null, ids: ['att-a', 'att-b'], softDeleted: false }]);
   });
@@ -99,7 +99,7 @@ describe('a soft delete: a delete carrying its tombstone', () => {
 
     handleStreamChange(change({ action: 'delete', rows: [row(8, { actorId: 'user-b' })] }));
     expect(enqueueRange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ afterSeq: 7, untilSeq: 8 }));
-    expect(markDetailStale).not.toHaveBeenCalled();
+    expect(invalidateDetail).not.toHaveBeenCalled();
 
     handleStreamChange(change({ action: 'delete', rows: [row(9)] }));
     stop();
@@ -112,7 +112,7 @@ describe('a soft delete: a delete carrying its tombstone', () => {
     handleStreamChange(change({ action: 'delete', rows: [row(8, { actorId: 'user-b' }), row(0, { subjectId: 'att-gone', seq: null })] }));
 
     expect(enqueueRange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ afterSeq: 7, untilSeq: 8 }));
-    expect(markDetailStale.mock.calls.map(([subjectId]) => subjectId)).toEqual(['att-gone']);
+    expect(invalidateDetail.mock.calls.map(([subjectId]) => subjectId)).toEqual(['att-gone']);
   });
 });
 
@@ -123,7 +123,7 @@ describe('a frame past the row cap', () => {
     handleStreamChange(change({ rows: [], overflow: { afterSeq: 40, untilSeq: 90, subjectIds: ids(25) } }));
 
     expect(enqueueRange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ afterSeq: 40, untilSeq: 90 }));
-    expect(markDetailStale).not.toHaveBeenCalled();
+    expect(invalidateDetail).not.toHaveBeenCalled();
   });
 
   it('clears each of 25 deleted rows it names by id; past the id bound it refetches the lists and drops the details below the channel', () => {
@@ -133,7 +133,7 @@ describe('a frame past the row cap', () => {
     handleStreamChange(change({ action: 'delete', rows: [], overflow: { afterSeq: null, untilSeq: null, subjectIds: ids(25) } }));
 
     expect(removed).toEqual([{ productType: 'attachment', organizationId: 'org-1', channelId: null, ids: ids(25), softDeleted: false }]);
-    expect(markDetailStale.mock.calls.map(([subjectId]) => subjectId)).toEqual(ids(25));
+    expect(invalidateDetail.mock.calls.map(([subjectId]) => subjectId)).toEqual(ids(25));
     expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', ['org-1'], false);
 
     vi.clearAllMocks();
@@ -141,7 +141,7 @@ describe('a frame past the row cap', () => {
     stop();
 
     expect(removed).toHaveLength(1);
-    expect(markDetailStale).not.toHaveBeenCalled();
+    expect(invalidateDetail).not.toHaveBeenCalled();
     expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', ['org-1'], true);
     // The frame names no channel: the call falls back to the organization.
     expect(removeEntityDetailsBelow).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1');

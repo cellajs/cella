@@ -58,7 +58,7 @@ interface DropdownerStoreState {
 
 const findOpen = (dropdowns: InternalDropdown[]) => dropdowns.find((dropdown) => dropdown.open);
 
-/** Takes the open mark off the open dropdown's trigger and remembers that trigger for the guard in `create`. */
+/** Takes `data-dropdowner-active` off the open dropdown's trigger and remembers that trigger for the guard in `create`. */
 function releaseTrigger(dropdowns: InternalDropdown[]) {
   const trigger = findOpen(dropdowns)?.trigger ?? null;
   trigger?.removeAttribute('data-dropdowner-active');
@@ -76,7 +76,7 @@ function endDone() {
   useDropdowner.setState({ done: { ...done, open: false } });
 }
 
-function markDone(trigger: HTMLElement, label: string) {
+function showDone(trigger: HTMLElement, label: string) {
   endDone();
   trigger.setAttribute('data-dropdowner-done', '');
   useDropdowner.setState({ done: { trigger, label, open: true, key: Date.now() } });
@@ -152,7 +152,7 @@ export const useDropdowner = create<DropdownerStoreState>((set, get) => ({
   complete: (label) => {
     const trigger = findOpen(get().dropdowns)?.trigger;
     get().removeAll();
-    if (trigger) markDone(trigger, label);
+    if (trigger) showDone(trigger, label);
   },
 
   drop: (id) => set((state) => ({ dropdowns: dropClosed(state.dropdowns, id) })),

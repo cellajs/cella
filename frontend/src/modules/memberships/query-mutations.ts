@@ -25,7 +25,7 @@ import type {
 } from '~/modules/memberships/types';
 import { reportInviteSend } from '~/modules/user/invite/invite-result';
 import { getCurrentUser } from '~/modules/user/user-store';
-import { cancelKeepingMark } from '~/query/lists/cache-mutations';
+import { cancelKeepingInvalidated } from '~/query/lists/cache-mutations';
 import { forEachListQuery, isPagedList, listRows, mapListRows } from '~/query/lists/list-data';
 import { queryClient } from '~/query/query-client';
 import type { ListPage } from '~/query/types';
@@ -156,7 +156,7 @@ export const useMemberUpdateMutation = () =>
       updateMyMembershipCache(membershipInfo);
 
       const similarKey = memberQueryKeys.list.similarMembers({ channelId, channelType, tenantId, organizationId });
-      await cancelKeepingMark(similarKey);
+      await cancelKeepingInvalidated(similarKey);
       context.previousLists = patchMemberLists(similarKey, (members) => updateMembers(members, membershipInfo));
 
       return context;
@@ -208,7 +208,7 @@ export const useMembershipsDeleteMutation = () =>
       const ids = members.map(({ id }) => id);
 
       const similarKey = memberQueryKeys.list.similarMembers({ channelId, channelType, tenantId, organizationId });
-      await cancelKeepingMark(similarKey);
+      await cancelKeepingInvalidated(similarKey);
 
       return patchMemberLists(similarKey, (members) => members.filter(({ id }) => !ids.includes(id)));
     },

@@ -41,9 +41,9 @@ const onScreen = { min: 0, max: 0 };
 const base = { productType: 'attachment' as const, organizationId: 'org-1', tenantId: 'tenant-1', path: 'org-1', hasCreates: false };
 const cursor = () => cursorOf({ organizationId: 'org-1', productType: 'attachment' });
 const listKey = ['attachment', 'list', 'org-1'];
-/** Caches a list read just now, which carries no mark. */
+/** Caches a list read just now, which is fresh. */
 const cacheList = () => queryClient.setQueryData(listKey, { results: [], totalSize: 0 });
-const isListMarked = () => queryClient.getQueryState(listKey)?.isInvalidated;
+const isListInvalidated = () => queryClient.getQueryState(listKey)?.isInvalidated;
 
 describe('fetch-prioritizer', () => {
   beforeEach(() => {
@@ -62,7 +62,7 @@ describe('fetch-prioritizer', () => {
     vi.useRealTimers();
   });
 
-  it('reads a range from the cursor catchup keeps and settles one that came back short as one it could not fetch: rows patched, lists marked, cursor moved on', async () => {
+  it('reads a range from the cursor catchup keeps and settles one that came back short as one it could not fetch: rows patched, lists invalidated, cursor moved on', async () => {
     const syncedRows = vi.fn();
     const off = onSyncedRows(syncedRows);
     // Catchup left the organization's cursor at 3.
@@ -78,7 +78,7 @@ describe('fetch-prioritizer', () => {
 
     expect(rangesRead()[0]).toEqual({ afterSeq: 3, untilSeq: 7 });
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(7);
-    expect(isListMarked()).toBe(true);
+    expect(isListInvalidated()).toBe(true);
     expect(syncedRows).toHaveBeenCalledExactlyOnceWith({ productType: 'attachment', organizationId: 'org-1', rows });
 
     // The row's next change names its new position, and its range starts where the cursor moved to.
@@ -89,7 +89,7 @@ describe('fetch-prioritizer', () => {
 
     expect(rangesRead()[1]).toEqual({ afterSeq: 7, untilSeq: 9 });
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(9);
-    expect(isListMarked()).toBe(false);
+    expect(isListInvalidated()).toBe(false);
   });
 
   // A live read of a row homed in a channel moved only its channel's cursor: reconnects read the changes again.
@@ -104,7 +104,7 @@ describe('fetch-prioritizer', () => {
   });
 
   it.each(['overflow', 'error'] as const)(
-    'ends a range whose fetch reports %s in marked lists, one recount request and a cursor moved on, and publishes no rows',
+    'ends a range whose fetch reports %s in invalidated lists, one recount request and a cursor moved on, and publishes no rows',
     async (status) => {
       const syncedRows = vi.fn();
       const undelivered = vi.fn();
@@ -120,7 +120,7 @@ describe('fetch-prioritizer', () => {
       offSynced();
       offUndelivered();
 
-      expect(isListMarked()).toBe(true);
+      expect(isListInvalidated()).toBe(true);
       expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(9);
       expect(syncedRows).not.toHaveBeenCalled();
       // The range held a create: the seen module recounts on this event.

@@ -10,11 +10,11 @@ import type { TKey } from '~/lib/i18n-locales';
 import { toaster } from '~/modules/common/toaster/toaster';
 import {
   loadConnection,
-  markStored,
   rebase,
   restoreDescription,
   seedOffline,
   seedOrigin,
+  setStored,
   startStoring,
 } from '~/modules/common/yjs/connection-document';
 import {
@@ -153,7 +153,7 @@ function openParts(docRef: YjsDocRef, connOf: () => YjsConnection): DocParts {
     }
     const conn = connOf();
     // A local edit opens the document for editing, also in an editor never focused (a checklist toggle).
-    markStored(conn);
+    setStored(conn);
     parts.writer?.append(update, true);
     // Off the socket, the HTTP link posts the edit or batches it into its next handshake.
     if (transportOf(conn) !== 'ws') parts.link.queue(update);

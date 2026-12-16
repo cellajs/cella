@@ -22,7 +22,7 @@ import type { UploadStatus } from '~/modules/attachment/offline/attachments-db';
 import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
 import { freshAssemblyOptions } from '~/modules/common/uploader/helpers/fresh-assembly-options';
 import { getImageEditorOptions, isImageTemplate } from '~/modules/common/uploader/helpers/image-editor-options';
-import { markUploadsFailed, markUploadsStored, prepareFilesForOffline, storeUploadBlobs } from '~/modules/common/uploader/helpers/offline-files';
+import { prepareFilesForOffline, recordUploadsFailed, recordUploadsStored, storeUploadBlobs } from '~/modules/common/uploader/helpers/offline-files';
 import type { CustomUppy, CustomUppyFile, Plugins, UploadRestrictions, UploadTokenQuery } from '~/modules/common/uploader/types';
 
 const cleanFileName = (name: string): string => {
@@ -110,11 +110,11 @@ export const createUppy = async (restrictions: UploadRestrictions, tokenQuery: U
       if (assembly.assembly_id?.startsWith('offline_')) return;
       if (assembly.ok !== 'ASSEMBLY_COMPLETED') return;
 
-      await markUploadsStored(assembly);
+      await recordUploadsStored(assembly);
     });
 
     uppy.on('transloadit:assembly-error', async (assembly, error) => {
-      await markUploadsFailed(assembly, error?.message || 'Upload failed');
+      await recordUploadsFailed(assembly, error?.message || 'Upload failed');
     });
   }
 

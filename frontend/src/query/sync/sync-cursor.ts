@@ -13,7 +13,7 @@ import { cursorOf, keepOrgs, setCursor, syncStore, type View } from '~/query/syn
 import { rowIdsOfMutations, succeededSince } from '~/query/writes/mutation-queue';
 import { whenVisible } from '~/utils/waits';
 
-// A cached product query holds every change up to its view's cursor, or it carries a refetch mark (`isInvalidated`).
+// A cached product query holds every change up to its view's cursor, or it is invalidated.
 // Only this file moves a cursor, so only this file can break that.
 
 // #region State
@@ -25,14 +25,14 @@ interface ReadUnderWay {
   organizationId: string;
   /** By id, the newest copy sync wrote. */
   rows: Map<string, RowBase>;
-  /** Whether the query was marked. */
+  /** Whether the query was invalidated. */
   missed: boolean;
 }
 
 /** By query hash. */
 const readsUnderWay = new Map<string, ReadUnderWay>();
 
-/** Views the last catchup answered `opaque`: it names no frontier, and marks their queries at every connection. */
+/** Views the last catchup answered `opaque`: it names no frontier, and invalidates their queries at every connection. */
 const opaqueViews = new Set<string>();
 
 /** When what is on screen refetches after a start over, in epoch ms; null when none is due. */
@@ -93,13 +93,13 @@ export function applyRange(range: ViewRange, { rows, complete }: RangeRows, refe
   // A view without a start stays without: only a catchup knows what came before this range.
   const next = cursor !== undefined || isOpaqueView(range) ? range.untilSeq : undefined;
   const startsPast = cursor !== undefined && cursor < range.afterSeq;
-  if (!complete || startsPast) markView(range, refetch, next);
+  if (!complete || startsPast) invalidateView(range, refetch, next);
   else if (next !== undefined) setCursor(range, next);
   return unread;
 }
 
-/** Marks every cached query of the view to be read again, and with `cursor` moves past changes nobody read. */
-export function markView(view: View, refetch: 'active' | 'none', cursor?: number): void {
+/** Invalidates every cached query of the view, and with `cursor` moves past changes nobody read. */
+export function invalidateView(view: View, refetch: 'active' | 'none', cursor?: number): void {
   if (cursor !== undefined) setCursor(view, cursor);
   for (const read of readsOf(view)) read.missed = true;
 
@@ -120,7 +120,7 @@ export function dropRow(view: View, id: string): void {
   for (const read of readsOf(view)) read.missed = true;
 }
 
-/** Empties each organization's record and marks every cached product query; the ones on screen refetch after `delayMs`. */
+/** Empties each organization's record and invalidates every cached product query; the ones on screen refetch after `delayMs`. */
 export function startOver(delayMs: number): void {
   clearTimeout(refetchTimer);
   refetchDueAt = Date.now() + delayMs;
@@ -136,15 +136,15 @@ export function startOver(delayMs: number): void {
   }
 }
 
-/** Beyond the route organization's, lists stay marked until the background fill or their opening reads them. */
+/** Beyond the route organization's, lists stay invalidated until the background fill or their opening reads them. */
 async function refetchOnScreen(): Promise<void> {
   refetchDueAt = null;
   await whenVisible();
   const organizationId = getRouteOrganizationId();
   for (const { list, detail } of getRegisteredProductEntityTypes().map(getEntityQueryKeys)) {
-    const marked = { type: 'active', predicate: ({ state }: Query) => state.isInvalidated } as const;
-    if (organizationId) void queryClient.refetchQueries({ ...marked, queryKey: list.org(organizationId) });
-    void queryClient.refetchQueries({ ...marked, queryKey: detail.base });
+    const invalidated = { type: 'active', predicate: ({ state }: Query) => state.isInvalidated } as const;
+    if (organizationId) void queryClient.refetchQueries({ ...invalidated, queryKey: list.org(organizationId) });
+    void queryClient.refetchQueries({ ...invalidated, queryKey: detail.base });
   }
 }
 
@@ -189,7 +189,7 @@ queryClient.getQueryCache().subscribe((event) => {
     readsUnderWay.delete(query.queryHash);
     if (!read) return;
     if (event.action.type === 'success') repeatOnceRead(query, productType, read);
-    // A cancel puts back the state from before the read, without a mark set since.
+    // A cancel puts back the state from before the read, without an invalidation since.
     else if (query.state.data !== undefined) query.invalidate();
   }
 });

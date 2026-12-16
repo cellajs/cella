@@ -2,7 +2,7 @@
 
 import type { ProductEntityType } from 'shared';
 import { deriveDescriptionFields } from '~/modules/common/description/description-columns';
-import { cacheUpdate, writeKeepingMark } from '~/query/lists/cache-mutations';
+import { cacheUpdate, writeKeepingInvalidated } from '~/query/lists/cache-mutations';
 import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import type { RowBase } from '~/query/lists/types';
@@ -20,7 +20,7 @@ type DescriptionMutation = (ops: { description: string }) => unknown;
 export function patchCollaborativeDescription(entityType: ProductEntityType, entity: DescribedEntity, description: string): void {
   const keys = getEntityQueryKeys(entityType);
   const patch = { description, ...deriveDescriptionFields(entityType, description), updatedAt: new Date().toISOString() };
-  writeKeepingMark<RowBase>(keys.detail.byId(entity.id), (old) => old && { ...old, ...patch });
+  writeKeepingInvalidated<RowBase>(keys.detail.byId(entity.id), (old) => old && { ...old, ...patch });
   const cached = findInCache<RowBase>(entityType, entity.id);
   if (cached) cacheUpdate(keys.list.org(entity.organizationId), [{ ...cached, ...patch }]);
 }

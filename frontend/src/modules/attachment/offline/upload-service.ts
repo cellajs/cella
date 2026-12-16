@@ -102,7 +102,7 @@ class AttachmentUploadService {
         await this.uploadBlob(blob);
       } catch (error) {
         console.error(`[UploadService] Failed to upload blob ${blob.id}:`, error);
-        await attachmentStorage.markFailed(blob.id, error instanceof Error ? error.message : 'Upload failed');
+        await attachmentStorage.recordUploadFailure(blob.id, error instanceof Error ? error.message : 'Upload failed');
       }
     }
   }
@@ -130,7 +130,7 @@ class AttachmentUploadService {
       const result = await uppy.upload();
 
       if (!result) {
-        await attachmentStorage.markFailed(blob.id, 'Upload returned no result');
+        await attachmentStorage.recordUploadFailure(blob.id, 'Upload returned no result');
         return;
       }
 
@@ -139,21 +139,21 @@ class AttachmentUploadService {
         const [original] = results?.[':original'] ?? [];
         // Only the attachment template has a row to link; other templates' files are referenced by their own forms.
         if (templateId !== 'attachment' || !results || !original) {
-          await attachmentStorage.markUploaded(blob.id);
+          await attachmentStorage.recordUploaded(blob.id);
           return;
         }
 
         const { keys, convertedContentType } = uploadedFileKeys(results, original);
-        await attachmentStorage.markUploadedWithKeys(blob.id, keys, convertedContentType);
+        await attachmentStorage.recordUploadedWithKeys(blob.id, keys, convertedContentType);
         await this.linkBlobKeys({ ...blob, cloudKeys: keys, cloudConvertedContentType: convertedContentType, linkAttempts: 0 });
       } else if (result.failed && result.failed.length > 0) {
         const file = result.failed[0];
         const errorMessage = typeof file.error === 'string' ? file.error : 'Upload failed';
-        await attachmentStorage.markFailed(blob.id, errorMessage);
+        await attachmentStorage.recordUploadFailure(blob.id, errorMessage);
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      await attachmentStorage.markFailed(blob.id, errorMessage);
+      await attachmentStorage.recordUploadFailure(blob.id, errorMessage);
       console.error(`[UploadService] Blob ${blob.id} error:`, error);
     } finally {
       uppy.destroy();
@@ -170,12 +170,12 @@ class AttachmentUploadService {
         path: { tenantId, organizationId: blob.organizationId, attachmentId: blob.attachmentId },
         body: { keys: blob.cloudKeys, convertedContentType: blob.cloudConvertedContentType ?? null },
       });
-      await attachmentStorage.markKeysLinked(blob.id);
+      await attachmentStorage.recordKeysLinked(blob.id);
       writeRows([attachment]);
     } catch (error) {
       const status = error instanceof ApiError ? error.status : null;
       // The row already holds a stored file, which other devices can fetch.
-      if (status === 409) return attachmentStorage.markKeysLinked(blob.id);
+      if (status === 409) return attachmentStorage.recordKeysLinked(blob.id);
 
       // The API of another release cannot read this link: the page's next release sends it, and the wait spends no attempt.
       if (isUpdateRequired(error)) return;

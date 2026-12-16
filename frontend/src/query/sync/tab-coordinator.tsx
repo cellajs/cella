@@ -5,7 +5,7 @@ import type { CatchUpMyStreamResponse, StreamChange, StreamSignal } from 'sdk';
 import { appConfig } from 'shared';
 import { isEmbedded, sharedNamePrefix } from '~/lib/embedded-context';
 import type { SyncHealth } from '~/query/lists/sync-stale-state';
-import { markReleaseStale } from '~/query/stale-release';
+import { setReleaseStale } from '~/query/stale-release';
 import { tabCoordinatorStore } from '~/query/sync/tab-coordinator-store';
 
 const channelName = `${sharedNamePrefix}-tab-sync`;
@@ -145,7 +145,7 @@ function handleBroadcastMessage(event: MessageEvent<BroadcastMessage>): void {
     const { cacheVersion } = message;
     if (cacheVersion > appConfig.clientCacheVersion) {
       // A newer release runs in another tab: save the queue alone and look for its update (stale-release).
-      markReleaseStale();
+      setReleaseStale();
     } else if (cacheVersion < appConfig.clientCacheVersion) {
       // An older tab announced itself after this tab booted: announce again so the older tab learns.
       broadcastChannel?.postMessage(announcement);

@@ -7,7 +7,7 @@ import { AppError } from '#/core/error';
 import { transactionOpenedWith } from '#/db/create-connection';
 import { baseDb, type DbOrTx, type Tx } from '#/db/db';
 import { type TenantSessionVars, tenantTransactionOpening } from '#/db/tenant-transaction-opening';
-import { markContextOpened } from '#/db/write-transaction';
+import { noteContextOpened } from '#/db/write-transaction';
 import { writeContextMessage } from '#/lib/write-context';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusal } from '#/modules/tenants/tenant-serving';
@@ -30,7 +30,7 @@ const tenantTransaction = async <T>(vars: TenantSessionVars, readOnly: boolean, 
   const context = readOnly ? null : await writeContextMessage();
   const result = await transactionOpenedWith(baseDb, tenantTransactionOpening(vars, readOnly, context), (tx) => {
     openTransactions.set(tx, { ...vars, readOnly });
-    markContextOpened(tx);
+    noteContextOpened(tx);
     return fn(tx);
   });
   if (!readOnly) committedWrites.set(vars.tenantId, tenantWriteCount(vars.tenantId) + 1);
@@ -85,7 +85,7 @@ const requestTransaction = async <V extends ActorContext['var'], T>(
   // A switched `app.include_deleted` needs the savepoint in a read too: its rollback restores the setting.
   return ctx.var.db.transaction(async (tx) => {
     openTransactions.set(tx, { ...open, includeDeleted });
-    markContextOpened(tx);
+    noteContextOpened(tx);
     if (open.includeDeleted !== includeDeleted) await setIncludeDeleted(tx, includeDeleted);
     const result = await fn({ var: { ...ctx.var, ...guardIds, db: tx } });
     // A rolled-back savepoint reverts the setting itself; a released one keeps it.

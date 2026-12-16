@@ -55,7 +55,7 @@ const swapWindowMs = panelGlideDuration + 100;
 const openingTimers = new WeakMap<HTMLElement, number>();
 
 // `data-opening` outlasts the render that swaps in the expanded content: `hint-fade-out` content mounts with it set
-function markOpening(element: HTMLElement) {
+function setOpening(element: HTMLElement) {
   clearTimeout(openingTimers.get(element));
   element.setAttribute('data-opening', '');
   openingTimers.set(
@@ -115,7 +115,7 @@ export function createPanelGroup(getProps: () => PanelGroupProps) {
       return;
     }
     getProps().onCollapseChange?.(panel.id, collapsed);
-    if (!collapsed) markOpening(panel.element);
+    if (!collapsed) setOpening(panel.element);
   };
 
   // T6: a toggle moves every width in one eased step, from what is on screen to the widths `change` sets

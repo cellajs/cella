@@ -288,17 +288,17 @@ class AttachmentStorageService {
     return claimed > 0;
   }
 
-  async markUploaded(blobKey: string): Promise<void> {
+  async recordUploaded(blobKey: string): Promise<void> {
     await this.updateUploadStatus(blobKey, 'uploaded');
   }
 
-  async markFailed(blobKey: string, error: string): Promise<void> {
+  async recordUploadFailure(blobKey: string, error: string): Promise<void> {
     await this.updateUploadStatus(blobKey, 'failed', error);
   }
 
-  async markUploadedWithKeys(blobKey: string, cloudKeys: Attachment['keys'], cloudConvertedContentType: string | null): Promise<void> {
+  async recordUploadedWithKeys(blobKey: string, cloudKeys: Attachment['keys'], cloudConvertedContentType: string | null): Promise<void> {
     await attachmentsDb.blobs.update(blobKey, { cloudKeys, cloudConvertedContentType, keysLinkedAt: null, linkAttempts: 0 });
-    await this.markUploaded(blobKey);
+    await this.recordUploaded(blobKey);
   }
 
   async getUnlinkedUploads(maxAttempts: number): Promise<AttachmentBlob[]> {
@@ -309,7 +309,7 @@ class AttachmentStorageService {
       .toArray();
   }
 
-  async markKeysLinked(blobKey: string): Promise<void> {
+  async recordKeysLinked(blobKey: string): Promise<void> {
     await attachmentsDb.blobs.update(blobKey, { keysLinkedAt: new Date(), lastError: null });
   }
 

@@ -2,7 +2,7 @@
 
 import type { CatchUpMyStreamResponse } from 'sdk';
 import { appConfig, syncAwayMarginDays } from 'shared';
-import { markChannelDetailsStale } from '~/modules/entities/channel-caches';
+import { invalidateChannelDetails } from '~/modules/entities/channel-caches';
 import { fetchMemberships } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { invalidateEmbeddingHosts, patchEmbeddingHosts } from '~/query/lists/embedding-hosts';
@@ -12,7 +12,7 @@ import { queryClient } from '~/query/query-client';
 import { attachPendingPropagation, enqueueRange, flushViewNow } from '~/query/sync/fetch-prioritizer';
 import { getSyncTier } from '~/query/sync/on-screen';
 import { handleStreamSignal } from '~/query/sync/stream-signals';
-import { forgetOpaqueViews, markView, noteOpaqueView, startOver } from '~/query/sync/sync-cursor';
+import { forgetOpaqueViews, invalidateView, noteOpaqueView, startOver } from '~/query/sync/sync-cursor';
 import { publishRowsMissed } from '~/query/sync/sync-events';
 import { cursorOf, keepOrgs, setSignalVersion, signalVersionOf, syncStore, type View } from '~/query/sync/sync-store';
 import { dayMs } from '~/utils/format-date';
@@ -59,8 +59,8 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
     if (status === 'opaque') {
       noteOpaqueView(view);
       const hint = organizations[organizationId]?.propagation?.find(({ embeddedProductType }) => embeddedProductType === productType);
-      // Readable but not provably complete: an active list refetches, the others stay marked until opened.
-      markView(view, 'active', hint && Math.max(cursorOf(view) ?? 0, hint.untilSeq));
+      // Readable but not provably complete: an active list refetches, the others stay invalidated until opened.
+      invalidateView(view, 'active', hint && Math.max(cursorOf(view) ?? 0, hint.untilSeq));
       if (hint?.update.length) invalidateEmbeddingHosts(productType, organizationId);
       console.debug(`[Catchup] View ${viewKey}: opaque → staleness fallback`);
       continue;
@@ -71,8 +71,10 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
 
     // Without a start nothing says what the cached rows miss, and without a cached list no read of the gap is worth it.
     if (cursor === undefined || !hasAnyCachedList(view)) {
-      markView(view, 'active', frontier);
-      console.debug(`[Catchup] View ${viewKey}: ${cursor === undefined ? 'no start' : 'no cached list'} → frontier taken, cached queries marked`);
+      invalidateView(view, 'active', frontier);
+      console.debug(
+        `[Catchup] View ${viewKey}: ${cursor === undefined ? 'no start' : 'no cached list'} → frontier taken, cached queries invalidated`,
+      );
       continue;
     }
 
@@ -125,7 +127,7 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
   }
 
   const membershipChannelsBefore = membershipChannelKeys();
-  markChannelDetailsStale();
+  invalidateChannelDetails(null, 'none');
   await fetchMemberships();
 
   // A lost membership removes the org's product lists: surviving rows refetch under the current permissions.
@@ -142,7 +144,7 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
   for (const organizationId of orgsWithGainedChannel) {
     if (orgsWithLostChannel.has(organizationId)) continue;
     for (const entityType of getRegisteredProductEntityTypes()) {
-      markView({ organizationId, productType: entityType }, 'active');
+      invalidateView({ organizationId, productType: entityType }, 'active');
     }
   }
 

@@ -584,8 +584,8 @@ button.bn-file-tile-play {
   line-clamp: 2;
   overflow-wrap: anywhere;
 }
-/* The file-kind mark sits just above the name bar, at any bar height. */
-.bn-file-tile-mark {
+/* The file extension sits just above the name bar, at any bar height. */
+.bn-file-tile-extension {
   position: absolute;
   bottom: calc(100% + 0.375rem);
   left: 0.375rem;
@@ -599,19 +599,19 @@ button.bn-file-tile-play {
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
-.bn-file-tile-mark[data-kind="pdf"] {
+.bn-file-tile-extension[data-kind="pdf"] {
   background-color: #b91c1c;
 }
-.bn-file-tile-mark[data-kind="spreadsheet"] {
+.bn-file-tile-extension[data-kind="spreadsheet"] {
   background-color: #15803d;
 }
-.bn-file-tile-mark[data-kind="document"] {
+.bn-file-tile-extension[data-kind="document"] {
   background-color: #1d4ed8;
 }
-.bn-file-tile-mark[data-kind="presentation"] {
+.bn-file-tile-extension[data-kind="presentation"] {
   background-color: #c2410c;
 }
-.bn-file-tile[data-scrim] .bn-file-tile-mark {
+.bn-file-tile[data-scrim] .bn-file-tile-extension {
   background-color: rgb(9 9 11 / 0.62);
 }
 .bn-file-tile-size {

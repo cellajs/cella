@@ -11,12 +11,12 @@ import type { ListData } from '~/query/types';
 type QueryDataAction = 'create' | 'update' | 'remove';
 
 /**
- * Keeps the refetch mark `setQueryData` clears: a cache write is no read of the server.
+ * `setQueryData` that leaves an invalidated query invalidated: a cache write is no read of the server.
  * @param update - Returning the same data or undefined writes nothing and keeps the timestamp.
  */
-export function writeKeepingMark<T>(queryKey: QueryKey, update: (data: T | undefined) => T | undefined, options?: SetDataOptions): void {
+export function writeKeepingInvalidated<T>(queryKey: QueryKey, update: (data: T | undefined) => T | undefined, options?: SetDataOptions): void {
   const query = queryClient.getQueryCache().get(queryClient.defaultQueryOptions({ queryKey }).queryHash);
-  const marked = query?.state.isInvalidated ?? false;
+  const wasInvalidated = query?.state.isInvalidated ?? false;
   const written = queryClient.setQueryData<T>(
     queryKey,
     (data) => {
@@ -25,14 +25,14 @@ export function writeKeepingMark<T>(queryKey: QueryKey, update: (data: T | undef
     },
     options,
   );
-  if (written !== undefined && marked) query?.invalidate();
+  if (written !== undefined && wasInvalidated) query?.invalidate();
 }
 
 /**
- * A cancel restores the last write unmarked: each query that was marked or reading is marked again.
+ * A cancel restores the last write as fresh: each query that was invalidated or reading is invalidated again.
  * Spares a first read: nothing would start it again, and a list without data takes no optimistic row.
  */
-export async function cancelKeepingMark(queryKey: QueryKey): Promise<void> {
+export async function cancelKeepingInvalidated(queryKey: QueryKey): Promise<void> {
   const filters: QueryFilters = { queryKey, predicate: ({ state }) => state.data !== undefined };
   const owed = queryClient
     .getQueryCache()
@@ -89,7 +89,7 @@ function changeListItems(data: ListData<RowBase>, items: RowBase[], action: Quer
 
 /** A paged list takes new rows in the createdAt order its key names; a flat list prepends them. */
 function changeListData(queryKey: QueryKey, items: RowBase[], action: QueryDataAction): void {
-  writeKeepingMark<ListData<RowBase>>(
+  writeKeepingInvalidated<ListData<RowBase>>(
     queryKey,
     (data) => data && changeListItems(data, items, action, isPagedList(data) ? getQueryKeySortOrder(queryKey) : undefined),
   );
@@ -103,7 +103,7 @@ export interface ListChanges {
 
 /** Rows need distinct ids; each goes where `changeListData` would put it alone, and the last prepended row leads. */
 export function writeListChanges(queryKey: QueryKey, { remove, update, create }: ListChanges): void {
-  writeKeepingMark<ListData<RowBase>>(queryKey, (data) => {
+  writeKeepingInvalidated<ListData<RowBase>>(queryKey, (data) => {
     if (!data) return data;
     const insertOrder = isPagedList(data) ? getQueryKeySortOrder(queryKey) : undefined;
     const kept = changeListItems(changeListItems(data, remove, 'remove'), update, 'update');

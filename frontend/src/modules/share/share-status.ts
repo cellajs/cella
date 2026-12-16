@@ -4,20 +4,20 @@ import { useEffect, useState } from 'react';
 import { appConfig, tenantKindValues } from 'shared';
 import { ApiError } from '~/lib/api';
 
-/** The served mark of a row whose type has a visitor view. */
-export interface ShareMarkFields {
+/** What a row whose type has a visitor view says about its share. */
+export interface ShareFields {
   shared: boolean;
   shareEndsAt: string | null;
 }
 
 /** The fields `~share` and `~unshare` write, which their answer brings into a cached row. */
-export const shareMarkKeys = ['shared', 'shareEndsAt'] satisfies (keyof ShareMarkFields)[];
+export const shareFieldKeys = ['shared', 'shareEndsAt'] satisfies (keyof ShareFields)[];
 
 /** True when `~share` refuses an end that has passed: the share with that end is over. */
 export const isPassedEndRefusal = (error: unknown) => error instanceof ApiError && error.status === 400 && error.field === 'shareEndsAt';
 
 /** `ended` once the end has passed: the row keeps its code, and its link opens nothing. */
-export const shareStatus = ({ shared, shareEndsAt }: ShareMarkFields): 'none' | 'active' | 'ended' => {
+export const shareStatus = ({ shared, shareEndsAt }: ShareFields): 'none' | 'active' | 'ended' => {
   if (!shared) return 'none';
   return shareEndsAt && Date.parse(shareEndsAt) <= Date.now() ? 'ended' : 'active';
 };
@@ -26,7 +26,7 @@ export const shareStatus = ({ shared, shareEndsAt }: ShareMarkFields): 'none' | 
 const maxTimerDelay = 2 ** 31 - 1;
 
 /** `shareStatus` that re-renders to `ended` when the end passes. */
-export const useShareStatus = (row: ShareMarkFields) => {
+export const useShareStatus = (row: ShareFields) => {
   const status = shareStatus(row);
   const [, setChecks] = useState(0);
   // Each render schedules the next check: a delay past the timer's maximum checks again when it fires.

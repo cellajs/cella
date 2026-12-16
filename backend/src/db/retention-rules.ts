@@ -165,10 +165,10 @@ export const sweepRules: SweepRule[] = [
       row_number() OVER (PARTITION BY user_id ORDER BY last_seen_at DESC, id DESC) AS position FROM push_subscriptions) ranked
       WHERE position > ${cap})`,
   },
-  // A marker stays as long as the activities of the writes it marks would stay.
+  // A row stays as long as the activities of the writes it declares would stay.
   {
-    table: 'sync_bulk_markers',
-    what: 'Markers of transactions the activity history leaves out, such as a migration',
+    table: 'sync_bulk_writes',
+    what: 'Bulk writes the activity history leaves out, such as a migration',
     period: 'activityDays',
     anchor: 'creation',
     aged: ({ after }) => `created_at < now() - ${after}`,

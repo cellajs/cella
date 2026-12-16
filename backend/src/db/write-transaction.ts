@@ -9,8 +9,8 @@ import { writeContextMessage } from '#/lib/write-context';
 /** Transactions that already carry their write context: the opening emitted it, or a write in them did. */
 const contextOpened = new WeakSet<DbOrTx>();
 
-/** Marks `tx` as opened with its write context: a write inside it emits none. */
-export const markContextOpened = (tx: DbOrTx): void => {
+/** Records that `tx` opened with its write context: a write inside it emits none. */
+export const noteContextOpened = (tx: DbOrTx): void => {
   contextOpened.add(tx);
 };
 
