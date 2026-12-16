@@ -216,7 +216,7 @@ describe('the document guard, standalone', () => {
     await fillTo(editor, limit - 5000);
     await act(async () => editor.setTextCursorPosition(editor.document[2], 'end'));
     await paste(editor, { 'text/plain': Array.from({ length: 30 }, (_, i) => prose(60, i)).join('\n') });
-    expect(editor.document.filter((block) => block.type === 'file').map((block) => block.props.name)).toEqual(['c:pasted_text.txt']);
+    expect(editor.document.filter((block) => block.type === 'file')).toHaveLength(1);
     expect(uploadAttachmentFiles).toHaveBeenCalledTimes(1);
   });
 

@@ -1,9 +1,7 @@
 // review:unreviewed
 
-import i18n from 'i18next';
 import { splitFileName, textFileTypeOf } from 'shared/file-kind';
-import { unhandled } from 'shared/utils/unhandled';
-import { extensionLanguage, languageName } from '~/modules/common/blocknote/helpers/code-language';
+import { extensionLanguage } from '~/modules/common/blocknote/helpers/code-language';
 import { unixLines } from '~/modules/common/blocknote/helpers/pasted-text';
 import { isTextFile } from '~/modules/common/file-placeholder';
 
@@ -26,26 +24,6 @@ export const textFormatOf = (name: string, mimeType?: string, excerpt?: string):
   if (type.includes('html') && excerpt?.startsWith(formattedTextHeader)) return { type: 'formatted' };
   if (!extension || extension === 'txt' || extension === 'text') return type.includes('json') ? { type: 'code', language: 'json' } : { type: 'text' };
   return { type: 'code', language: extensionLanguage(extension) };
-};
-
-/** Format name for a text file's size line; undefined for plain text, an unnamed language and any other file. */
-export const textFormatName = (name: string, mimeType?: string, excerpt?: string): string | undefined => {
-  const format = textFormatOf(name, mimeType, excerpt);
-  switch (format?.type) {
-    case 'markdown':
-      return languageName('markdown');
-    case 'formatted':
-      return i18n.t('c:file_kind_formatted_text');
-    case 'table':
-      return i18n.t((textFileTypeOf(name) ?? mimeType ?? '').includes('tab-separated') ? 'c:file_kind_tsv' : 'c:file_kind_csv');
-    case 'code':
-      return languageName(format.language);
-    case 'text':
-    case undefined:
-      return undefined;
-    default:
-      return unhandled(format);
-  }
 };
 
 export const escapeHtml = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -118,5 +96,5 @@ export const excerptPreview = (excerpt: string, size: number) => {
   const unix = unixLines(withoutBom(excerpt));
   const lastLineEnd = unix.lastIndexOf('\n');
   const whole = truncated && !unix.endsWith('\n') && lastLineEnd >= 0 ? unix.slice(0, lastLineEnd + 1) : unix;
-  return { text: whole.replace(/\n$/, ''), truncated };
+  return whole.replace(/\n$/, '');
 };

@@ -19,6 +19,7 @@ import {
 import { attachmentStorage, removeStoredFiles } from '~/modules/attachment/offline/storage-service';
 import { attachmentQueryKeys, findAttachmentInCache } from '~/modules/attachment/query';
 import { isPersisted } from '~/modules/attachment/types';
+import { isTextFile } from '~/modules/common/file-placeholder';
 import { listRows } from '~/query/lists/list-data';
 import { getLocalUserDb, subscribeLocalUserChange } from '~/query/local-user-db';
 import { queryClient } from '~/query/query-client';
@@ -37,10 +38,16 @@ const keepsFile = ({ size, contentType }: Attachment): boolean => {
   return !allowedContentTypes.length || allowedContentTypes.some((pattern) => matchesMimePattern(contentType, pattern));
 };
 
-/** Previews first, then the one file variant the viewer shows. */
+/** The variants a viewer shows: a text file with a converted copy opens as uploaded from a document, converted elsewhere. */
+const shownFileVariants = (attachment: Attachment): CloudFileVariant[] => {
+  if (!getVariantKey(attachment, 'converted')) return ['original'];
+  return isTextFile(attachment.contentType, attachment.filename) ? ['original', 'converted'] : ['converted'];
+};
+
+/** Previews first, then the file. */
 const wantedVariants = (attachment: Attachment, { previews, files }: OfflineFilesRules): CloudFileVariant[] => [
   ...(previews ? (['thumbnail', 'preview'] as const) : []),
-  ...(files && keepsFile(attachment) ? [getVariantKey(attachment, 'converted') ? ('converted' as const) : ('original' as const)] : []),
+  ...(files && keepsFile(attachment) ? shownFileVariants(attachment) : []),
 ];
 
 const variantFetchTimeoutMs = 30_000;

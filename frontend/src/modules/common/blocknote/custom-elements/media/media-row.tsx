@@ -1,24 +1,25 @@
 // review:unreviewed
 
+import { useExtensionState } from '@blocknote/react';
 import { CloudOffIcon } from 'lucide-react';
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatBytes } from 'shared/utils/format-bytes';
 import type { PendingUpload } from '~/modules/attachment/helpers/pending-uploads';
-import { FilePreview } from '~/modules/common/blocknote/custom-elements/media/file-preview';
+import { editorPropsExtension } from '~/modules/common/blocknote/custom-elements/media/editor-props-extension';
+import { FileRow } from '~/modules/common/blocknote/custom-elements/media/file-row';
 import { MediaActions } from '~/modules/common/blocknote/custom-elements/media/media-actions';
 import { type EditedField, MediaField, ResizeHandles } from '~/modules/common/blocknote/custom-elements/media/media-fields';
 import {
-  kindOf,
+  isTextFileBlock,
   type MediaBlockProps,
   type MediaBlockShape,
   type MediaRenderProps,
   showsPreview,
 } from '~/modules/common/blocknote/custom-elements/media/media-props';
+import { TextFileRow } from '~/modules/common/blocknote/custom-elements/media/text-file-row';
 import { pendingText } from '~/modules/common/blocknote/custom-elements/media/upload-liveness';
 import { useMediaFile } from '~/modules/common/blocknote/custom-elements/media/use-media-file';
-import { textFormatName } from '~/modules/common/blocknote/helpers/text-file';
-import { fileKindView } from '~/modules/common/file-placeholder';
+import { openAttachment } from '~/modules/common/blocknote/helpers/open-attachment';
 
 /** Reserves the box from the stored pixel size: the document does not move when the file loads. */
 const boxStyle = ({ width, height }: MediaBlockProps): CSSProperties | undefined =>
@@ -41,38 +42,6 @@ export function MediaElement({ block, src }: { block: MediaBlockShape; src: stri
   return <audio className="bn-audio" src={src} controls draggable={false} />;
 }
 
-interface FileRowProps {
-  block: MediaBlockShape;
-  /** Shown in place of the kind's icon. */
-  state?: ReactNode;
-  actions?: ReactNode;
-  /** The upload's outcome, shown under the kind and size. */
-  note?: string;
-  /** True in a mounted editor, where a code preview gets its colors. */
-  live?: boolean;
-}
-
-export function FileRow({ block, state, actions, note, live = false }: FileRowProps) {
-  const { t } = useTranslation();
-  const { name, mimeType, size, excerpt } = block.props;
-  const kind = fileKindView(kindOf(block));
-  const Icon = kind.icon;
-  return (
-    <div className="bn-file-row">
-      <div className="bn-file-row-main">
-        {state ?? <Icon className="size-5 shrink-0" strokeWidth={1.5} aria-hidden />}
-        <span className="bn-file-row-name">{name}</span>
-        {actions}
-      </div>
-      <span className="bn-file-meta bn-file-row-meta">
-        {[textFormatName(name, mimeType, excerpt) ?? t(kind.label), size > 0 && formatBytes(size)].filter(Boolean).join(' · ')}
-      </span>
-      {note && <span className="bn-file-meta bn-file-row-meta">{note}</span>}
-      {excerpt && <FilePreview name={name} mimeType={mimeType} excerpt={excerpt} size={size} live={live} />}
-    </div>
-  );
-}
-
 export function PendingPlaceholder({ pending, props }: { pending: PendingUpload; props: MediaBlockProps }) {
   const { t } = useTranslation();
   return (
@@ -88,6 +57,8 @@ export const previewWidthStyle = (block: MediaBlockShape): CSSProperties | undef
 
 export function FilledMedia({ block, editor }: MediaRenderProps) {
   const file = useMediaFile(editor, block.props.url, block.props.attachmentId);
+  const files = useExtensionState(editorPropsExtension, { editor, selector: (state) => state.files });
+  const documentKey = useExtensionState(editorPropsExtension, { editor, selector: (state) => state.documentKey });
   const [editing, setEditing] = useState<EditedField>(null);
   const [dragWidth, setDragWidth] = useState<number>();
   const { caption } = block.props;
@@ -106,7 +77,17 @@ export function FilledMedia({ block, editor }: MediaRenderProps) {
           {resizable && <ResizeHandles block={block} editor={editor} onDrag={setDragWidth} />}
         </div>
       )}
-      {file.status !== 'pending' && !previewed && <FileRow block={block} actions={actions} live />}
+      {file.status !== 'pending' && !previewed && !isTextFileBlock(block) && <FileRow block={block} actions={actions} live />}
+      {file.status !== 'pending' && !previewed && isTextFileBlock(block) && (
+        <TextFileRow
+          block={block}
+          files={files}
+          documentKey={documentKey}
+          onFullScreen={() => void openAttachment(editor, block.id)}
+          actions={(open) => <MediaActions block={block} editor={editor} onEdit={setEditing} open={open} />}
+          live
+        />
+      )}
       <MediaField block={block} editor={editor} editing={editing} onDone={() => setEditing(null)} />
       {editing !== 'caption' && caption && <p className="bn-file-caption">{caption}</p>}
       {(file.status === 'pending' || previewed) && actions}

@@ -411,7 +411,7 @@ describe('a file block without its file, in an editor', () => {
     const [lost, outside, empty] = [...container.querySelectorAll('.bn-file-block-content-wrapper')];
 
     await wait(10_000);
-    expect([lost.textContent, lost.querySelectorAll('button').length]).toEqual(['shot.pngc:image · 402 KB', 0]);
+    expect([lost.textContent, lost.querySelectorAll('button').length]).toEqual(['shot.png402 KB', 0]);
     // No upload made these: a blanked outside picture keeps its alt text as name, a slash item's block has none
     expect([outside, empty].map((block) => !!block.querySelector('.bn-add-file-button'))).toEqual([true, true]);
 

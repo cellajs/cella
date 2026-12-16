@@ -37,7 +37,6 @@ const { watchPageMedia } = await import('~/modules/common/blocknote/tests/page-m
 const { BlockNoteFullHtml, precomputeDocumentHtml } = await import('~/modules/common/blocknote/full-html');
 const { useStaticDocumentsReady } = await import('~/modules/common/blocknote/lazy-full-html');
 const { clearStoredUploads } = await import('~/modules/attachment/helpers/pending-uploads');
-const { pastedFile } = await import('~/modules/common/blocknote/helpers/text-blocks');
 const { locales } = await import('~/lib/i18n-locales');
 
 const organizationId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
@@ -203,7 +202,7 @@ describe('BlockNoteFullHtml: text file previews', () => {
     precomputeDocumentHtml(document, organizationId);
     act(() => root.render(<BlockNoteFullHtml id="doc" defaultValue={document} files={{ tenantId: 'tenant-1', organizationId }} />));
   };
-  const sizeLine = (id: string) => container.querySelector(`[data-id="${id}"] .bn-file-row-meta`)?.textContent;
+  const sizeLine = (id: string) => container.querySelector(`[data-id="${id}"] .bn-file-meta`)?.textContent;
 
   it('shows a table file as a table and Markdown formatted in its first pass, without a row the excerpt cut', () => {
     renderFirstPass(
@@ -219,40 +218,6 @@ describe('BlockNoteFullHtml: text file previews', () => {
     expect([...(table?.querySelectorAll('tbody tr') ?? [])].map((row) => row.textContent)).toEqual(['WebAna']);
     expect(container.querySelector('[data-id="md"] h2')?.textContent).toBe('Release notes');
     expect(container.querySelector('[data-id="md"] li')?.textContent).toBe('Faster load');
-  });
-
-  it('must name the format of each text file on its size line: a pasted Markdown file says "Markdown", not "Text", and a .yml file "YAML"', () => {
-    const made = {
-      markdown: pastedFile({ type: 'markdown', text: '# Release notes\n\n- Faster load\n' }),
-      table: pastedFile({ type: 'table', html: '', rows: [['Name', 'Owner']], listedRows: 1 }),
-      typescript: pastedFile({ type: 'code', text: 'export const parse = () => 1;\n', language: 'typescript' }),
-      python: pastedFile({ type: 'code', text: 'def parse():\n    return 1\n', language: 'python' }),
-      json: pastedFile({ type: 'code', text: '{ "a": 1 }', language: 'json' }),
-      text: pastedFile({ type: 'text', text: 'first\nsecond\n' }),
-    };
-    renderFirstPass(
-      JSON.stringify([
-        ...Object.entries(made).map(([id, file]) => ({
-          id,
-          type: 'file',
-          props: { url: attachmentId, name: file.name, mimeType: file.type, size: 2048, excerpt: 'first line\n' },
-          children: [],
-        })),
-        // Every extension of a language names it
-        textFile('yml', 'compose.yml', 'services:\n', 2048),
-        textFile('yaml', 'compose.yaml', 'services:\n', 2048),
-      ]),
-    );
-
-    expect(Object.fromEntries(Object.keys(made).map((id) => [id, sizeLine(id)]))).toEqual({
-      markdown: 'Markdown · 2 KB',
-      table: 'CSV · 2 KB',
-      typescript: 'TypeScript · 2 KB',
-      python: 'Python · 2 KB',
-      json: 'JSON · 2 KB',
-      text: 'Text · 2 KB',
-    });
-    expect([sizeLine('yml'), sizeLine('yaml')]).toEqual(['YAML · 2 KB', 'YAML · 2 KB']);
   });
 
   // A paste writes this header on a file of formatted text: a stored file with it reads as formatted text for good
@@ -278,11 +243,11 @@ describe('BlockNoteFullHtml: text file previews', () => {
       // A blank line Google Docs pastes holds the object replacement character, which shows as a box
       container.querySelector('[data-id="formatted"] .bn-file-preview')?.textContent?.includes('\uFFFC'),
       sizeLine('code'),
-      !!container.querySelector('[data-id="code"] pre.bn-file-preview-code'),
-    ]).toEqual(['Formatted text · 2 KB', 'Freeze plan', 'Monday', false, 'HTML · 2 KB', true]);
+      !!container.querySelector('[data-id="code"] pre.bn-file-code.bn-file-preview'),
+    ]).toEqual(['Formatted text · 2 KB', 'Freeze plan', 'Monday', false, '2 KB', true]);
   });
 
-  it.each([
+  const hostileFiles: [string, string, string, string[]][] = [
     [
       'formatted text',
       'Notes.html',
@@ -315,7 +280,9 @@ describe('BlockNoteFullHtml: text file previews', () => {
         '',
       ],
     ],
-  ])('must not run, load, link or style anything a hostile excerpt of %s holds', async (_format, name, heading, lines) => {
+  ];
+
+  it.each(hostileFiles)('must not run, load, link or style anything a hostile excerpt of %s holds', async (_format, name, heading, lines) => {
     const hostile = lines.join('\n');
     outsideMedia.length = 0;
     renderFirstPass(JSON.stringify([textFile('hostile', name, hostile, new TextEncoder().encode(hostile).length)]));
@@ -330,6 +297,35 @@ describe('BlockNoteFullHtml: text file previews', () => {
       (window as { pwned?: number }).pwned,
     ]).toEqual(['Title', 0, [], [], undefined]);
   });
+
+  it.each(hostileFiles)(
+    'must not run or load anything a hostile file of %s holds once a reader opens it, nor link to a script',
+    async (_format, name, heading, lines) => {
+      releasePresign();
+      getPresignedUrlBatched.mockImplementation(async (id) => `https://signed.example.test/${id}`);
+      const hostile = lines.join('\n');
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(hostile)),
+      );
+      outsideMedia.length = 0;
+      renderFirstPass(JSON.stringify([textFile(`opened-${name}`, name, '', new TextEncoder().encode(hostile).length)]));
+      const row = () => container.querySelector('.bn-file-row[data-opens]');
+      await act(async () => row()?.querySelector<HTMLButtonElement>('.bn-file-row-toggle')?.click());
+
+      await vi.waitFor(() => expect(row()?.querySelector(`.bn-file-row-content ${heading}`)?.textContent).toContain('Title'));
+      const content = row()?.querySelector('.bn-file-row-content');
+      const links = [...(content?.querySelectorAll('a') ?? [])];
+      expect([
+        content?.querySelectorAll('img, script, style, iframe, svg, image, link, meta, [style], [onclick], [id]').length,
+        links.filter((link) => !/^https?:/.test(link.getAttribute('href') ?? '') || link.target !== '_blank' || link.rel !== 'noopener noreferrer'),
+        outsideMedia,
+        (window as { pwned?: number }).pwned,
+      ]).toEqual([0, [], [], undefined]);
+      vi.unstubAllGlobals();
+      getPresignedUrlBatched.mockReset();
+    },
+  );
 
   it('must not crash on a file name or a code language that names a member of Object.prototype', async () => {
     const ids = Object.getOwnPropertyNames(Object.prototype);

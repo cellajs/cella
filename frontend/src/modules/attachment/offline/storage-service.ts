@@ -77,12 +77,12 @@ class AttachmentStorageService {
     attachmentId: string,
     variant: BlobVariant,
     useFallback = true,
-  ): Promise<{ url: string; actualVariant: BlobVariant } | null> {
+  ): Promise<{ url: string; actualVariant: BlobVariant; contentType: string } | null> {
     const result = await this.getBlobWithVariant(attachmentId, variant, useFallback);
     if (!result) return null;
 
     const url = URL.createObjectURL(result.blob.blob);
-    return { url, actualVariant: result.actualVariant };
+    return { url, actualVariant: result.actualVariant, contentType: result.blob.contentType };
   }
 
   /** Stable until the attachment's blobs change; the caller never revokes it. */

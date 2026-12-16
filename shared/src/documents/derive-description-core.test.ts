@@ -46,6 +46,21 @@ describe('countDescriptionBlocks', () => {
     expect(counts.expandable).toBe(false);
   });
 
+  // A card shows "..." for it, beside the count of files it already has
+  it('is expandable when more than files and blank lines follow the summary', () => {
+    const expandable = (...blocks: DescriptionBlock[]) => countDescriptionBlocks(blocks).expandable;
+    const table: DescriptionBlock = { type: 'table', props: {}, content: { type: 'tableContent', rows: [] } };
+    expect([expandable(media('file', a1), media('file', a2), paragraph('')), expandable(paragraph('title'), media('image', a1))]).toEqual([
+      false,
+      false,
+    ]);
+    expect([
+      expandable(paragraph('title'), paragraph('more')),
+      expandable(media('file', a1), table),
+      expandable(media('file', a1), checklist(false)),
+    ]).toEqual([true, true, true]);
+  });
+
   it('must not collect an attachment id that is no UUID, and takes the id-shaped url of a block from before the prop', () => {
     const counts = countDescriptionBlocks([media('image', 'seed/a.png', '../not-an-id'), media('image', a9)]);
     expect(counts.attachments).toEqual([a9]);
@@ -109,7 +124,7 @@ describe('deriveDescription', () => {
       ]),
     );
     expect(derived.attachments).toEqual([a1, a2]);
-    expect(derived.counts).toEqual({ expandable: true, checkboxCount: 0, checkedCount: 0, attachmentCount: 4, attachments: [a1, a2] });
+    expect(derived.counts).toEqual({ expandable: false, checkboxCount: 0, checkedCount: 0, attachmentCount: 4, attachments: [a1, a2] });
   });
 
   it('counts checklist items, nested ones included', () => {

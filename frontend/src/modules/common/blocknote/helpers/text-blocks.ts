@@ -45,6 +45,14 @@ const firstMarkdownHeading = (text: string) => {
   return undefined;
 };
 
+// The first line that holds words, without the mark of a list, a task or a quote; a code fence names no content
+const firstWords = (text: string) =>
+  text
+    .slice(0, nameScanChars)
+    .split('\n')
+    .find((line) => /[\p{L}\p{N}]/u.test(line) && !/^\s*(```|~~~)/.test(line))
+    ?.replace(/^\s*(?:(?:[-*+>]|\d+[.)])\s+)*(?:\[[ xX]\]\s+)?/, '');
+
 const firstHtmlTitle = (text: string) => {
   const title = /<(title|h[1-3])\b[^>]*>([\s\S]*?)<\/\1>/i.exec(text.slice(0, nameScanChars))?.[2];
   // An inert document drops the tags and decodes entities such as `&amp;`
@@ -56,9 +64,10 @@ const firstDeclaredName = (text: string) =>
     text.slice(0, nameScanChars),
   )?.[1];
 
-/** File name without extension, from code's first declared name or Markdown's first heading. */
+/** File name without extension, from code's first declared name, Markdown's first heading or the first line of any other text. */
 export const nameFromContent = (content: { type: InsertedContent['type']; text: string; language?: string }): string | undefined => {
-  if (content.type === 'markdown') return fileBaseName(firstMarkdownHeading(content.text));
+  if (content.type === 'markdown') return fileBaseName(firstMarkdownHeading(content.text) || headingText(firstWords(content.text) ?? ''));
+  if (content.type === 'text') return fileBaseName(firstWords(content.text));
   if (content.type !== 'code' || content.language === 'json' || content.language === 'jsonc') return undefined;
   return fileBaseName(content.language === 'html' ? firstHtmlTitle(content.text) : firstDeclaredName(content.text));
 };
@@ -164,7 +173,7 @@ export const pastedFile = (content: Exclude<InsertedContent, { type: 'html' }>):
     case 'table':
       return textFile(toCsv(content.rows), i18n.t('c:pasted_table'), 'csv');
     case 'text':
-      return textFile(content.text, i18n.t('c:pasted_text'), 'txt');
+      return textFile(content.text, nameFromContent(content) ?? i18n.t('c:pasted_text'), 'txt');
     default:
       return unhandled(content);
   }
