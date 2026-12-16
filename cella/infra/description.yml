@@ -10,7 +10,7 @@ general:
   # Each run is billed: every minute costs about nine euro a month past the free tier, every five stays inside it.
   schedule: { everyMinutes: { production: 1, staging: 5 } }
 
-# The singleVM host takes on each co-hosted service's env except these variables, which each process reads as its own.
+# The singleVM host takes on each folded service's env except these variables, which each process reads as its own.
 processIdentityEnv: [SERVICE, DATABASE_POOL_MAX, DATABASE_CLIENT_DEADLINE_MS]
 
 # A service's `env` sizes its database pool (`DATABASE_POOL_MAX`, `YJS_DATABASE_POOL_MAX`). With every service
@@ -47,7 +47,6 @@ services:
     # CDC owns the one PostgreSQL replication slot, which two machines cannot share.
     replacementStrategy: stop-first
     instanceType: DEV1-S
-    coHosted: true
     # The backend's internal listener through the LB's private frontend: the address follows every backend switch.
     env: { BACKEND_INTERNAL_URL: 'http://@{backend.internalHost}:@{backend.internalPort}', APP_ORIGIN: '@{frontend.url}' }
   yjs:
@@ -61,7 +60,6 @@ services:
     lbRoute: path
     lbWebsockets: true
     instanceType: DEV1-S
-    coHosted: true
     env:
       APP_ORIGIN: '@{frontend.url}'
       BACKEND_INTERNAL_URL: 'http://@{backend.internalHost}:@{backend.internalPort}'
@@ -75,7 +73,6 @@ services:
     reusesImageOf: backend
     lbRoute: path
     instanceType: DEV1-S
-    coHosted: true
     env: { SERVICE: mcp, APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '5', DATABASE_CLIENT_DEADLINE_MS: '30000' }
   oauth:
     port: 4004
@@ -86,7 +83,6 @@ services:
     reusesImageOf: backend
     lbRoute: path
     instanceType: DEV1-S
-    coHosted: true
     env: { SERVICE: oauth, APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '5', DATABASE_CLIENT_DEADLINE_MS: '30000' }
   jobs:
     port: 4006
@@ -97,7 +93,6 @@ services:
     # The hourly cleanup deletes the stored files of deleted rows.
     s3Access: true
     instanceType: DEV1-S
-    coHosted: true
     env: { SERVICE: jobs, APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '8' }
   frontend:
     dockerfile: engine:proxy

@@ -149,7 +149,7 @@ To add a service:
 2. Set its `enabled` flag and the same ports under `services` in [shared/config/config.default.ts](../../shared/config/config.default.ts).
 3. Behind a path route, give that entry the `path` the service answers under, and list the service-bound secrets it reads as `reads`. A worker of the backend's bundle runs under its entry's name as `SERVICE`, and the backend module that runs it gets a `service`.
 4. Add it to the `services` of each runtime secret it reads. For a secret of the template, `description.app.yml` states that list with the new service alone.
-5. Ship a Docker image that answers the health path of the engine's [health contract](https://github.com/cellajs/cella-cli/blob/main/src/infra/lib/health-contract.ts) with its release. A worker of the backend's bundle reuses the backend's image: `reusesImageOf: backend`, with its `SERVICE` in `env`.
+5. Ship a Docker image that answers the health path of the engine's [health contract](https://github.com/cellajs/cella-cli/blob/main/src/infra/lib/health-contract.ts) with its release. A worker of the backend's bundle reuses the backend's image: `reusesImageOf: backend`, with its `SERVICE` in `env`. A service with an image of its own states `placement: vm`: under `singleVM` it cannot run inside the API.
 6. Run its migrations, if any, in a one-shot `release` step at its machine's boot.
 
 To add a database login:
