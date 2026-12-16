@@ -12,11 +12,11 @@ import { appConfig, type CompanyAddress } from 'shared';
 import { settledAfterMountMs, useDelayedFlag } from '~/hooks/use-delayed-flag';
 import '~/modules/common/contact-form/contact-form-map.css';
 import { errorNoticeFallback } from '~/modules/common/error-notice';
+import { LogoMark } from '~/modules/common/logo-art.gen';
 import { useUIStore } from '~/modules/common/ui-store';
 import { Button } from '~/modules/ui/button';
 import { CloseButton } from '~/modules/ui/close-button';
 import { regionName } from '~/utils/region-name';
-import logoUrl from '/static/common/logo/logo-icon-only.svg';
 
 // Bundling breaks MapLibre's lookup of its worker next to its module: Vite builds the worker and passes its URL.
 setWorkerUrl(mapWorkerUrl);
@@ -53,8 +53,9 @@ function CompanyMarker({ address }: { address: CompanyAddress }) {
           <span className="bg-popover absolute top-full left-1/2 -mt-1.5 size-3 -translate-x-1/2 rotate-45 border-r border-b" />
         </div>
       )}
-      <button type="button" onClick={() => setCardOpen(true)} className="block cursor-pointer" title={appConfig.company.name}>
-        <img src={logoUrl} width="30" height="30" alt={appConfig.name} draggable={false} />
+      {/* The padding keeps the press area at 24px around the smaller mark */}
+      <button type="button" onClick={() => setCardOpen(true)} className="block cursor-pointer p-0.5" title={appConfig.company.name}>
+        <LogoMark className="bg-background size-5 rounded-md" />
       </button>
     </div>
   );

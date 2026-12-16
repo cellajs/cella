@@ -192,7 +192,7 @@
   "created_at": "Created",
   "created_by": "Created by",
   "created_on": "Created {{date}}",
-  "credits": "© {{year}}. {{appName}} is built by {{company}}.",
+  "credits": "© {{year}}. {{appName}} is built by <company_anchor>{{company}}</company_anchor>.",
   "crop": "Crop",
   "current": "Current",
   "dark": "Dark",

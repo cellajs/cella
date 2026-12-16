@@ -279,6 +279,8 @@ export interface CompanyAddress {
 export interface CompanyConfig {
   /** Legal name, `{{company}}` in translations. */
   name: string;
+  /** The company's own website, linked from its name in the marketing footer; unset, the name is plain text. */
+  companyUrl?: string;
   /** Shown on the contact page; receives requests and tenant removal reports. */
   email: string;
   phone?: string;
