@@ -63,18 +63,6 @@
   --animate-status-pulse: status-pulse 1.6s ease-out infinite;
   --animate-progress-indeterminate: progress-indeterminate 1.6s ease-in-out infinite;
   --animate-ring-cut: ring-cut 240ms ease-out;
-  /* A curtain over the page while navigation scrolls or restores its position. */
-  --animate-page-enter-curtain: page-enter-curtain 220ms ease-out both;
-
-  @keyframes page-enter-curtain {
-    0%,
-    30% {
-      opacity: 1;
-    }
-    to {
-      opacity: 0;
-    }
-  }
 
   @keyframes ring-cut {
     from {

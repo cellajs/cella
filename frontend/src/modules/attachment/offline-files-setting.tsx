@@ -27,7 +27,7 @@ export const offlineFilesTierText = {
 } as const satisfies Record<OfflineFilesTier, { label: string; text: string; store: string }>;
 
 const lastIndex = offlineFilesTiers.length - 1;
-const budgets = offlineFilesTiers.map((tier) => offlineFilesRules(tier).budget);
+const budgets = offlineFilesTiers.map((tier) => offlineFilesRules(tier).budgetBytes);
 
 /** A slight overshoot: the thumb and the caret settle on a stop. */
 const snapEase = 'ease-overshoot';

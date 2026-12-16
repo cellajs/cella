@@ -118,7 +118,21 @@
         "useConsistentArrayType": "error",
         "useReadonlyClassProperties": "error",
         "useConsistentMethodSignatures": "error",
-        "useConsistentTypeDefinitions": "error"
+        "useConsistentTypeDefinitions": "error",
+        // The fix would pick PascalCase, and leaves the importers of the old name behind.
+        "useNamingConvention": {
+          "level": "error",
+          "fix": "none",
+          "options": {
+            "strictCase": false,
+            "conventions": [
+              // The formats apply to the group alone: a `__NAME__` the build fills in, Node's `__dirname` and a leading `_` are free.
+              { "selector": { "kind": "const", "scope": "global" }, "match": "__dirname|__[A-Z_]+__|_?(.+)", "formats": ["camelCase", "PascalCase"] },
+              // Any other name takes any case: without this, Biome's own conventions apply to it.
+              { "match": ".*" }
+            ]
+          }
+        }
       },
       "nursery": {
         "noRedundantTypeConstituents": "error",

@@ -7,7 +7,7 @@ interface UseDebounceOptions<T> {
   immediateValue?: T;
 }
 
-export function useDebounce<T>(value: T, delay = 1000, { immediateValue }: UseDebounceOptions<T> = {}): T {
+export function useDebounce<T>(value: T, delayMs = 1000, { immediateValue }: UseDebounceOptions<T> = {}): T {
   const [debouncedValue, setDebouncedValue] = useState<T>(value);
   const immediate = immediateValue !== undefined && value === immediateValue;
   // Set during render, so the immediate value shows in the same render
@@ -15,9 +15,9 @@ export function useDebounce<T>(value: T, delay = 1000, { immediateValue }: UseDe
 
   useEffect(() => {
     if (immediate) return;
-    const timer = setTimeout(() => setDebouncedValue(value), delay);
+    const timer = setTimeout(() => setDebouncedValue(value), delayMs);
     return () => clearTimeout(timer);
-  }, [value, delay, immediate]);
+  }, [value, delayMs, immediate]);
 
   return debouncedValue;
 }

@@ -37,7 +37,7 @@ function tracedPorts(): number[] {
   const services: Readonly<Record<string, AppServiceConfig>> = appConfig.services;
   const tracedServices = [
     'mcp',
-    ...Object.entries<AppBackendServiceConfig>(appBackendServices).flatMap(([name, { tracedRequests }]) => (tracedRequests ? [name] : [])),
+    ...Object.entries<AppBackendServiceConfig>(appBackendServices).flatMap(([name, { traceRequests }]) => (traceRequests ? [name] : [])),
   ];
   if (env.SERVICE !== 'api') return tracedServices.includes(env.SERVICE) ? [services[env.SERVICE].port] : [];
   // Under `singleVM`, `main.api.ts` folds each enabled one of these services into the API process.

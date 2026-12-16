@@ -161,7 +161,7 @@ export function BlockNote({
   collaboration,
   contentApiRef,
   onEditorReady,
-  fillStatus = true,
+  showFillStatus = true,
   onCommit,
   onEscape,
   onCmdEnter,
@@ -365,7 +365,7 @@ export function BlockNote({
 
   return (
     <>
-      {editable && fillStatus && <DocumentFillStatus editor={editor} />}
+      {editable && showFillStatus && <DocumentFillStatus editor={editor} />}
       {editorElement}
     </>
   );

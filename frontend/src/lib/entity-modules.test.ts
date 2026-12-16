@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, fb18ff26)
 
 import { describe, expect, it } from 'vitest';
 import { getProductDeepLink } from '~/lib/entity-modules';

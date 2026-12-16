@@ -33,7 +33,7 @@ interface Presented {
   /** The kind of proof the request carried that failed or that no guard checked. */
   presented?: ProofType;
   /** The request's browser holds the signed device cookie of an earlier sign-in. */
-  knownBrowser?: boolean;
+  fromKnownBrowser?: boolean;
 }
 
 /** Whether a bearer JWT names this app's issuer, read without checking its signature. */
@@ -63,7 +63,7 @@ export const requestSpanAttributes = ({
   user,
   proof,
   presented,
-  knownBrowser,
+  fromKnownBrowser,
   background,
   userAgent,
   usage,
@@ -74,7 +74,7 @@ export const requestSpanAttributes = ({
   ...(user && { 'user.id': user.id }),
   ...(proof && { 'proof.type': proof.type }),
   ...(presented && { 'proof.presented': presented }),
-  ...(knownBrowser && { 'request.known_browser': true }),
+  ...(fromKnownBrowser && { 'request.known_browser': true }),
   ...(background && { 'request.background': true }),
   ...(userAgent && { 'user_agent.original': userAgent.slice(0, userAgentMaxLength) }),
   ...(usage && { 'usage.day': usage.day }),
@@ -95,7 +95,7 @@ export const setRequestSpanAttributes = async (ctx: RequestContext, at: Date): P
   const background = !!organization && isBackgroundRead(ctx.req.method, ctx.req.header(pageOrganizationHeader), organization.id);
   const usage = organization && tenant && (await usageDays({ tenant, organization, user, proof, status: ctx.res.status, background }, at));
   // Cookies are read only for a request no proof verified: each read costs an HMAC per secret.
-  const presented: Presented = proof ? {} : { presented: presentedProof(ctx), knownBrowser: !!getAuthCookie(ctx, 'device-id') };
+  const presented: Presented = proof ? {} : { presented: presentedProof(ctx), fromKnownBrowser: !!getAuthCookie(ctx, 'device-id') };
   const userAgent = ctx.req.header('user-agent');
   span.setAttributes(requestSpanAttributes({ tenant, organization, user, proof, ...presented, background, userAgent, usage }));
 };

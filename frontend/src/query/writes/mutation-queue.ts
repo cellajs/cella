@@ -2,6 +2,7 @@
 
 import type { MutationFilters, QueryClient, QueryKey } from '@tanstack/react-query';
 import type { ProductEntityType } from 'shared';
+import { isUpdateRequired } from '~/lib/api';
 import { queryClient } from '~/query/query-client';
 import { queuedUpdateOf, rowIdsOf } from '~/query/writes/mutation-variables';
 
@@ -15,6 +16,12 @@ export const isQueued = (mutation: MutationLike): boolean => mutation.state.stat
 
 /** An unsent create is the only create a delete may cancel: its request never left the device. */
 export const isUnsent = (mutation: MutationLike): boolean => isQueued(mutation) && mutation.state.failureCount === 0;
+
+/** A paused write, or one held for this update, whose key has mutation defaults: it is stored and a reload restores it with its `mutationFn`. */
+export const replaysAfterReload: NonNullable<MutationFilters['predicate']> = ({ state, options }) =>
+  (state.isPaused || isUpdateRequired(state.failureReason)) &&
+  !!options.mutationKey &&
+  !!queryClient.getMutationDefaults(options.mutationKey).mutationFn;
 
 /** A list read that began at `since` (epoch ms) may predate the row such a write stored. */
 export const succeededSince = (mutation: MutationLike, since: number): boolean =>

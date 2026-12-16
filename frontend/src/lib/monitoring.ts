@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 29f1350d)
 
 import {
   type Breadcrumb,

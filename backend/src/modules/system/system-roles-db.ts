@@ -7,8 +7,6 @@ import type { UserId } from '#/db/utils/ids';
 import { timestampColumns } from '#/db/utils/timestamp-columns';
 import { usersTable } from '#/modules/user/user-db';
 
-const roleEnum = appConfig.systemRoles;
-
 export const systemRolesTable = snakeCase.table('system_roles', {
   id: uuid().primaryKey().$defaultFn(generateId),
   userId: uuid()
@@ -16,7 +14,7 @@ export const systemRolesTable = snakeCase.table('system_roles', {
     .unique()
     .references(() => usersTable.id, { onDelete: 'cascade' })
     .$type<UserId>(),
-  role: varchar({ enum: roleEnum }).notNull(),
+  role: varchar({ enum: appConfig.systemRoles }).notNull(),
   createdAt: timestampColumns.createdAt,
 });
 

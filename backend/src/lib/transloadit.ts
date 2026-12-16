@@ -52,12 +52,12 @@ export const signedUploadParams = (templateId: UploadTemplateId, sub: string, ma
   const expires = transloaditExpiry(Date.now() + signedParamsLifetimeMs);
   const template = uploadTemplates[templateId];
   const { publicBucket, bucketName } = uploadStorage(templateId);
-  const { maxFileSize, maxFilesPerUpload } = appConfig.uploads;
+  const { maxFileBytes, maxFilesPerUpload } = appConfig.uploads;
   const files = Math.min(maxFiles, maxFilesPerUpload);
-  const maxSize = files * maxFileSize + uploadOverheadBytes;
+  const maxBytes = files * maxFileBytes + uploadOverheadBytes;
 
   const params = {
-    auth: { key: keys.key, expires, max_size: maxSize, max_number_of_files: files },
+    auth: { key: keys.key, expires, max_size: maxBytes, max_number_of_files: files },
     // Keeps each signature distinct; it does not make the params single-use.
     nonce: nanoid(16),
     steps: {

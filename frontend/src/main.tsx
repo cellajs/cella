@@ -17,12 +17,12 @@ import { client } from 'sdk/client.gen';
 import { appConfig } from 'shared';
 import { pageOrganizationHeader } from 'shared/page-organization';
 import { createClientConfig } from '~/lib/api-client';
-import { registersWorker, reloadOntoWaitingWorker } from '~/lib/app-update';
 import { initInputModality } from '~/lib/input-modality';
 import { memoryBoot } from '~/lib/memory-boot';
 import { reportReactError, reportRejectedResponse } from '~/lib/monitoring';
 import { ToasterProvider } from '~/modules/common/toaster/toaster-provider';
 import { AppRouter } from '~/modules/shell/app-router';
+import { initCutTextTitle } from '~/modules/shell/cut-text-title';
 import { initFaviconBadge } from '~/modules/shell/init-favicon-badge';
 import { ReloadPrompt } from '~/modules/shell/reload-prompt';
 import { initTextEditingObserver } from '~/modules/shell/text-editing-observer';
@@ -30,6 +30,8 @@ import { initViewportObserver } from '~/modules/shell/viewport-observer';
 import { getPageOrganizationId } from '~/query/lists/org-tenant-ids';
 import { MemoryQueryProvider } from '~/query/memory-query-provider';
 import { PersistedQueryProvider } from '~/query/persisted-query-provider';
+import { registersWorker, reloadOntoWaitingWorker } from '~/service-worker/app-update';
+import { registerWorker } from '~/service-worker/register-worker';
 
 const memoryFetch = await memoryBoot?.loadFetch?.();
 client.setConfig(memoryFetch ? { ...createClientConfig(), fetch: memoryFetch } : createClientConfig());
@@ -55,6 +57,7 @@ initFaviconBadge(appConfig.mode);
 initViewportObserver();
 initTextEditingObserver();
 initInputModality();
+initCutTextTitle();
 initThemer();
 
 // Removes the service workers a `pnpm offline` run left behind.
@@ -68,6 +71,7 @@ if (import.meta.env.DEV && 'serviceWorker' in navigator) {
 }
 
 if (!(await reloadOntoWaitingWorker())) {
+  void registerWorker();
   ReactDOM.createRoot(root, {
     onUncaughtError: (error, errorInfo) => reportReactError('uncaught', error, errorInfo.componentStack),
     onCaughtError: (error, errorInfo) => reportReactError('boundary', error, errorInfo.componentStack),

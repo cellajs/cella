@@ -7,7 +7,7 @@ import type { ResolvedSession } from '#/modules/auth/core';
  * Sessions by token hash for 10 seconds: a page's burst of requests reads its session once.
  * The writer and the CDC listener (`session-listeners.ts`) drop a user's entries; other processes wait out the TTL.
  */
-const sessionCache = new TTLCache<ResolvedSession>({ maxSize: 5000, defaultTtl: 10_000 });
+const sessionCache = new TTLCache<ResolvedSession>({ maxEntries: 5000, defaultTtlMs: 10_000 });
 
 /**
  * The cached session for a token hash, or else the session `read` resolves.

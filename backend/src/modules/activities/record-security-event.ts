@@ -86,8 +86,8 @@ export async function recordSecurityEvent(type: SecurityEventType, facts: Securi
 const denialWindowMs = 60 * 60 * 1000;
 const maxDenialKeys = 10_000;
 
-/** Denial key to the moment it may record again, in insertion order: the oldest key is evicted first. */
-const recordedDenials = new Map<string, number>();
+/** Keeps insertion order: the oldest key is evicted first. */
+const quietUntilByDenial = new Map<string, number>();
 
 /**
  * Records a 403 as `authz.denied` once an hour per actor (else subnet), operation and error type, in this process.
@@ -100,14 +100,14 @@ export function recordDenial(ctx: RequestContext, errorType: string): void {
   const key = `${actor?.id ?? (subnet ? hashSubnet(subnet) : '')}:${operationId ?? ''}:${errorType}`;
 
   const now = Date.now();
-  if ((recordedDenials.get(key) ?? 0) > now) return;
+  if ((quietUntilByDenial.get(key) ?? 0) > now) return;
   // Deleted first, so the key moves to the end of the insertion order.
-  recordedDenials.delete(key);
-  if (recordedDenials.size >= maxDenialKeys) {
-    const oldest = recordedDenials.keys().next();
-    if (!oldest.done) recordedDenials.delete(oldest.value);
+  quietUntilByDenial.delete(key);
+  if (quietUntilByDenial.size >= maxDenialKeys) {
+    const oldest = quietUntilByDenial.keys().next();
+    if (!oldest.done) quietUntilByDenial.delete(oldest.value);
   }
-  recordedDenials.set(key, now + denialWindowMs);
+  quietUntilByDenial.set(key, now + denialWindowMs);
 
   void recordSecurityEvent('authz.denied', { outcome: 'denied', details: { operationId: operationId ?? null, type: errorType } });
 }

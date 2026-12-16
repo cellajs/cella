@@ -181,7 +181,7 @@ interface RecordLtiImportOpts {
 }
 
 /** These refusals forget the member list address until a launch names it again. */
-const forgetsAddress = new Set<LtiImportIssue | null>(['scope_not_granted', 'members_refused']);
+const addressDroppingIssues = new Set<LtiImportIssue | null>(['scope_not_granted', 'members_refused']);
 
 /** Records a context's member import: when it ran, how many people it read and why it stopped short. */
 export const recordLtiImport = async (ctx: DbContext, { id, readCount, issue, by }: RecordLtiImportOpts) => {
@@ -192,7 +192,7 @@ export const recordLtiImport = async (ctx: DbContext, { id, readCount, issue, by
       importRanAt: at,
       importReadCount: readCount,
       importIssue: issue,
-      ...(forgetsAddress.has(issue) && { membershipsUrl: null }),
+      ...(addressDroppingIssues.has(issue) && { membershipsUrl: null }),
       ...updateStamps(by, at),
     })
     .where(eq(ltiContextsTable.id, id));

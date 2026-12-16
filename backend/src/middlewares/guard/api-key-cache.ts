@@ -12,7 +12,7 @@ export interface ApiKeyCacheEntry extends KeyWithIssuer {
 }
 
 // Within this 10-second TTL, a revoke or disable reaches other processes and an issuer's membership change reaches all.
-const apiKeyCache = new TTLCache<ApiKeyCacheEntry>({ maxSize: 5000, defaultTtl: 10_000 });
+const apiKeyCache = new TTLCache<ApiKeyCacheEntry>({ maxEntries: 5000, defaultTtlMs: 10_000 });
 
 /** The cached key and account for a key hash, or else what `read` resolves; an unknown key is never cached. */
 export const loadCachedApiKey = (hash: string, read: () => Promise<ApiKeyCacheEntry | undefined>): Promise<ApiKeyCacheEntry | undefined> =>

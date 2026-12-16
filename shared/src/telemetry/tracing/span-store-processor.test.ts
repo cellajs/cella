@@ -96,7 +96,7 @@ describe('createSpanStoreProcessor', () => {
     const span = collected[0];
     expect(span.startTime).toBe(2500);
     expect(span.endTime).toBe(2600);
-    expect(span.duration).toBe(100);
+    expect(span.durationMs).toBe(100);
   });
 
   it('maps status codes correctly', () => {

@@ -22,7 +22,7 @@ import { seedAppNotifications } from './notifications.app';
 
 const db = getSeedDb();
 
-const MENTIONS_PER_TYPE = 20;
+const mentionsPerType = 20;
 
 const mentionBodies = [
   'could you have a look at this?',
@@ -107,10 +107,10 @@ export const notificationsSeed = async () => {
 
     let mentioned = 0;
     // Pass n takes each home's nth newest row: mentions spread over the channels before any channel gets a second.
-    for (let pass = 0; mentioned < MENTIONS_PER_TYPE; pass++) {
+    for (let pass = 0; mentioned < mentionsPerType; pass++) {
       const before = mentioned;
       for (const { channelId, organizationId } of homes) {
-        if (mentioned === MENTIONS_PER_TYPE) break;
+        if (mentioned === mentionsPerType) break;
 
         const [subject] = (await db
           .select()

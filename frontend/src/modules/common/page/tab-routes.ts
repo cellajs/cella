@@ -51,7 +51,7 @@ export function getTabsRouteId(slot: Slot): string | undefined {
   return Object.keys(routesById).find((routeId) => routesById[routeId].options?.staticData?.tabsSlot === slot);
 }
 
-export function channelTabsInMenu(entityType: ChannelEntityType): boolean {
+export function showsChannelTabsInMenu(entityType: ChannelEntityType): boolean {
   return appConfig.navigation.pageTabs[entityType] === 'menu';
 }
 
@@ -59,7 +59,7 @@ export function showsTabsInMenu(parentRouteId: string): boolean {
   const slot = getTabsSlot(parentRouteId);
   if (!slot) return false;
   const [entityType, surface] = slot.split('.');
-  return surface === 'tabs' && isChannel(entityType) && channelTabsInMenu(entityType);
+  return surface === 'tabs' && isChannel(entityType) && showsChannelTabsInMenu(entityType);
 }
 
 interface NavCandidate extends PlacementDescriptor {

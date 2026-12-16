@@ -4,9 +4,8 @@ import { TTLCache as BaseTTLCache } from '@isaacs/ttlcache';
 import { coalesce } from '#/utils/request-coalescing';
 
 interface TTLCacheOpts {
-  /** Maximum number of entries */
-  maxSize: number;
-  defaultTtl: number;
+  maxEntries: number;
+  defaultTtlMs: number;
 }
 
 /** Numbers each cache: two caches never share a read in flight. */
@@ -15,22 +14,22 @@ let cacheCount = 0;
 /** TTL cache with prefix invalidation: a timer expires entries and eviction takes the soonest-expiring entry. */
 export class TTLCache<T> {
   private readonly cache: BaseTTLCache<string, T>;
-  private readonly defaultTtl: number;
+  private readonly defaultTtlMs: number;
   private readonly flightScope = `ttl-cache:${cacheCount++}`;
   /** Counts invalidations: a read that started under an earlier count stores nothing. */
   private generation = 0;
 
   constructor(options: TTLCacheOpts) {
-    this.defaultTtl = options.defaultTtl;
-    this.cache = new BaseTTLCache<string, T>({ max: options.maxSize, ttl: options.defaultTtl });
+    this.defaultTtlMs = options.defaultTtlMs;
+    this.cache = new BaseTTLCache<string, T>({ max: options.maxEntries, ttl: options.defaultTtlMs });
   }
 
   get(key: string): T | undefined {
     return this.cache.get(key);
   }
 
-  set(key: string, value: T, ttl?: number): void {
-    this.cache.set(key, value, { ttl: ttl ?? this.defaultTtl });
+  set(key: string, value: T, ttlMs?: number): void {
+    this.cache.set(key, value, { ttl: ttlMs ?? this.defaultTtlMs });
   }
 
   /**

@@ -8,7 +8,7 @@ import { guardedFetch } from '#/lib/guarded-fetch';
 import { resourceUri } from '#/modules/oauth-server/resources';
 import { realGuardedFetch, startAuthorization, startTestOauthServer, type TestOauthServer } from '../oauth-helpers';
 
-const REDIRECT_URI = 'http://localhost:9999/callback';
+const redirectUri = 'http://localhost:9999/callback';
 
 /** An error's cause chain, outermost first. */
 const causes = (error: unknown): unknown[] => (error instanceof Error ? [error, ...causes(error.cause)] : []);
@@ -21,7 +21,7 @@ async function startInternalService() {
     const document = {
       client_id: `https://${req.headers.host}${req.url}`,
       client_name: 'Internal service',
-      redirect_uris: [REDIRECT_URI],
+      redirect_uris: [redirectUri],
       token_endpoint_auth_method: 'none',
       grant_types: ['authorization_code'],
       response_types: ['code'],
@@ -51,7 +51,7 @@ describe('client metadata document fetch to an internal address', () => {
 
   const resource = resourceUri({ type: 'api', tenantId: 'tenant1' });
   const authorize = (clientId: string) =>
-    startAuthorization(oauth.issuer, { clientId, redirectUri: REDIRECT_URI, scope: accessScopes.all[0], resource });
+    startAuthorization(oauth.issuer, { clientId, redirectUri: redirectUri, scope: accessScopes.all[0], resource });
 
   it('must refuse a client_id metadata document on a private address', async () => {
     const { status } = await authorize('https://169.254.169.254/oauth/client.json');

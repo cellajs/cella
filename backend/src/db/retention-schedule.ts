@@ -59,9 +59,9 @@ export function describeRetention(): RetentionSchedule {
   const ownedTables = new Set(unreferencedRules.map(({ table }) => table));
   const entities = hierarchy.allTypes.map((entityType): RetentionEntity => {
     const table = getTableName(entityTables[entityType]);
-    const files = storageColumnsOf(table).length > 0;
-    const document = hierarchy.isProduct(entityType) && getYjsMaterializer(entityType) !== undefined;
-    const storage = files || document ? { storage: { files, document, job: job('deleted-storage-cleanup') } } : {};
+    const hasFiles = storageColumnsOf(table).length > 0;
+    const hasDocument = hierarchy.isProduct(entityType) && getYjsMaterializer(entityType) !== undefined;
+    const storage = hasFiles || hasDocument ? { storage: { files: hasFiles, document: hasDocument, job: job('deleted-storage-cleanup') } } : {};
     if (hierarchy.getKind(entityType) === 'user') return { entityType, kind: 'account', ...storage };
     if (entityType === 'organization') {
       return { entityType, kind: 'tenant', hold: rule(tenantPeriods.deleted.period, tenantPeriods.deleted.anchor, 'tenants-removal'), ...storage };

@@ -1,9 +1,9 @@
 // review:reviewed by:flipvanhaaren (2026-12-14, be3f324a)
 
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router';
-import { withSuspense } from '~/modules/shell/with-suspense';
 import { usersRouteSearchParamsSchema, usersSearchDefaults } from '~/modules/user/search-params-schemas';
 import { UsersTable } from '~/modules/user/table/users-table';
+import { withSuspense } from '~/routes/-route-utils';
 import { tabHead } from '~/utils/app-title';
 
 export const Route = createFileRoute('/_app/system/users')({

@@ -348,7 +348,7 @@ export const config = {
     invitations: 20,
   },
 
-  maxBodySize: 1 * 1024 * 1024,
+  maxBodyBytes: 1 * 1024 * 1024,
 
   // Storage & uploads (S3)
 
@@ -363,7 +363,7 @@ export const config = {
   mediaAssetOrigin: '',
 
   uploads: {
-    maxFileSize: 10 * 1024 * 1024,
+    maxFileBytes: 10 * 1024 * 1024,
     maxFilesPerUpload: 20,
     imageTypes: ['image/*'],
     attachmentTypes: ['*/*'],
@@ -371,8 +371,8 @@ export const config = {
 
   localBlobStorage: {
     enabled: true,
-    maxFileSize: 10 * 1024 * 1024,
-    maxTotalSize: 1024 * 1024 * 1024,
+    maxFileBytes: 10 * 1024 * 1024,
+    maxTotalBytes: 1024 * 1024 * 1024,
     allowedContentTypes: [] as string[],
     excludedContentTypes: ['video/*'],
     downloadConcurrency: 2,

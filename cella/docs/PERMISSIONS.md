@@ -99,7 +99,7 @@ A revocation reaches each holder of access within a known bound. The process tha
 | A Yjs socket | 90 s after the token route last signed it a token. What was typed meanwhile is saved under the newest editor who may still update the row | `authorizeYjsEditor`, the relay's `renewToken` |
 | A member's signed file URL | 2 h. It names bytes its holder could fetch when it was signed | `getSignedUrlFromKey` |
 | A file URL signed under a share | 15 min, never past the share's end | `presignSharedFilesOp` |
-| A share code | Until `~unshare` or the share's end date | `unshareProductOp`, `shareLive` |
+| A share code | Until `~unshare` or the share's end date | `unshareProductOp`, `shareIsLive` |
 | A bundle's download URL | 5 min, and none is signed past the bundle's `expiresAt` | `downloadBundleOp` |
 | An upload signature | 15 min | `signedUploadParams` |
 

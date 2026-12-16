@@ -47,10 +47,10 @@ function clearCursorOverride() {
 }
 
 /** How long a toggle glides the widths (T6): matches the `duration-200` on `ResizablePanel`. */
-export const panelGlideDuration = 200;
+export const panelGlideMs = 200;
 
 // The glide, plus time for the render that swaps a panel's content after `onCollapseChange`
-const swapWindowMs = panelGlideDuration + 100;
+const swapWindowMs = panelGlideMs + 100;
 
 const openingTimers = new WeakMap<HTMLElement, number>();
 
@@ -77,7 +77,7 @@ function releaseAfterSwap(element: HTMLElement) {
   const timer = window.setTimeout(release, swapWindowMs);
 }
 
-const resizeSaveDelay = 150;
+const resizeSaveDelayMs = 150;
 
 /** One mounted group's panels, widths and drag; `getProps` reads the group's current props. */
 export function createPanelGroup(getProps: () => PanelGroupProps) {
@@ -135,7 +135,7 @@ export function createPanelGroup(getProps: () => PanelGroupProps) {
       }
     }
     // Past the transition's last frame: removing the attribute before it would cut the transition short
-    run.timer = window.setTimeout(endGlide, panelGlideDuration + 50);
+    run.timer = window.setTimeout(endGlide, panelGlideMs + 50);
   };
 
   const endGlide = () => {
@@ -172,7 +172,7 @@ export function createPanelGroup(getProps: () => PanelGroupProps) {
   // P1: a resize refits on every frame, and each save re-renders the parent
   const saveAfterResize = () => {
     clearTimeout(resizeSaveTimer);
-    resizeSaveTimer = window.setTimeout(saveLayout, resizeSaveDelay);
+    resizeSaveTimer = window.setTimeout(saveLayout, resizeSaveDelayMs);
   };
 
   const commitLayout = () => {

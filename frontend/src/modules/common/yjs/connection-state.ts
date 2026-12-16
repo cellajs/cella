@@ -92,7 +92,7 @@ export interface YjsConnection {
   /** Unsaved edits of a rebuilt seeded document, which go into the fresh document as blocks once it synced. */
   pendingRebase?: PendingRebase;
   /** True after a rebuild parked edits the caches show: the fresh document's description replaces them once synced. */
-  restoreDescription?: boolean;
+  restorePending?: boolean;
   /** On expiry with the socket not synced, HTTP takes over if the API answers. */
   wsDeadline?: ReturnType<typeof setTimeout>;
   refCount: number;

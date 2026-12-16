@@ -5,11 +5,11 @@ import type { PositionedContentProps } from '~/modules/ui/popover';
 import { useCloseOnEscape } from '~/modules/ui/use-close-on-escape';
 import { cn } from '~/utils/cn';
 
-export const tooltipDelay = 300;
-/** Ms after a close within which the next tooltip opens at once. */
-export const tooltipTimeout = 400;
+export const tooltipDelayMs = 300;
+/** A tooltip that follows a close within this time opens at once. */
+export const tooltipTimeoutMs = 400;
 
-export function TooltipProvider({ delay = tooltipDelay, timeout = tooltipTimeout, ...props }: TooltipPrimitive.Provider.Props) {
+export function TooltipProvider({ delay = tooltipDelayMs, timeout = tooltipTimeoutMs, ...props }: TooltipPrimitive.Provider.Props) {
   return <TooltipPrimitive.Provider data-slot="tooltip-provider" delay={delay} timeout={timeout} {...props} />;
 }
 

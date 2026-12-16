@@ -79,8 +79,8 @@ function pauseTransports(conn: YjsConnection) {
 function becomeReady(conn: YjsConnection, transport: 'ws' | 'http') {
   if (!setReady(conn, transport)) return setTransport(conn, transport);
   if (conn.pendingRebase) rebase(conn, conn.pendingRebase);
-  if (!conn.restoreDescription) return;
-  conn.restoreDescription = false;
+  if (!conn.restorePending) return;
+  conn.restorePending = false;
   restoreDescription(conn);
   reapConnection(conn);
 }
@@ -192,7 +192,7 @@ function openParts(docRef: YjsDocRef, connOf: () => YjsConnection): DocParts {
 }
 
 /** Ends a connection for good and turns the editor read-only; nothing typed after the end is lost. */
-function stopConnection(conn: YjsConnection, reason: EndReason, toast = true) {
+function stopConnection(conn: YjsConnection, reason: EndReason, warns = true) {
   const state = stateOf(conn);
   if (state.phase === 'ended') return;
   conn.parts.release();
@@ -200,7 +200,7 @@ function stopConnection(conn: YjsConnection, reason: EndReason, toast = true) {
   pauseTransports(conn);
   setPhase(conn, { phase: 'ended', reason, wasReady: state.phase === 'ready' });
   const message = endMessages[reason];
-  if (message && toast) toaster.warning(i18n.t(message));
+  if (message && warns) toaster.warning(i18n.t(message));
 }
 
 /** Ends a connection whose edits nothing can save: they are parked, and a notice offering them replaces the toast. */
@@ -229,7 +229,7 @@ function rebuildConnection(conn: YjsConnection) {
   conn.offlineSeed = undefined;
   conn.seedBase = undefined;
   conn.pendingRebase = pendingRebase;
-  conn.restoreDescription = unsaved;
+  conn.restorePending = unsaved;
   writeState(conn, ({ unsaved, rebuilds, storageFailed }) => ({
     phase: 'syncing',
     unsaved,

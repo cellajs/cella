@@ -9,7 +9,7 @@ import { isUnpublishedDraft } from 'shared';
 import { ConfirmForm } from '~/modules/common/confirm/confirm-form';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { PageHeader } from '~/modules/common/page/header';
-import { channelTabsInMenu } from '~/modules/common/page/tab-routes';
+import { showsChannelTabsInMenu } from '~/modules/common/page/tab-routes';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { ArchivedBanner } from '~/modules/entities/archived-banner';
 import { ChannelPageTabs } from '~/modules/entities/channel-page-tabs';
@@ -81,7 +81,7 @@ export function OrganizationPage({ organizationId, tenantId }: { organizationId:
       <PageHeader
         {...header}
         cover={canUpdate ? { onUpdate: updateCover, onDelete: deleteCover, organizationId: organization.id } : undefined}
-        hasTabRow={!channelTabsInMenu('organization')}
+        hasTabRow={!showsChannelTabsInMenu('organization')}
       />
       {organization.archived && <ArchivedBanner channel={organization} />}
       {isUnpublishedDraft(organization) && canUpdate && (

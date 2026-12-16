@@ -5,7 +5,7 @@ import type { OrganizationModel } from '#/modules/organization/organization-db';
 
 const cacheKey = (tenantId: string, organizationId: string) => `${tenantId}:${organizationId}`;
 
-const organizationCache = new TTLCache<OrganizationModel>({ maxSize: 5000, defaultTtl: 60_000 });
+const organizationCache = new TTLCache<OrganizationModel>({ maxEntries: 5000, defaultTtlMs: 60_000 });
 
 /**
  * The cached organization row, or else the row `read` resolves; an unknown organization is never cached.

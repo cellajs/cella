@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { securityEventMessageSchema, type WriteContext, writeContextSchema } from '#/modules/activities/activity-messages';
 import { entityTables } from '#/tables';
 import { metrics } from '../lib/cdc-metrics';
-import { nullChannelIds } from '../lib/create-activity';
+import { nullChannelIdColumns } from '../lib/create-activity';
 import { cdcDb } from '../lib/db';
 import { log } from '../lib/pino';
 import type { SecurityActivity } from '../types';
@@ -64,7 +64,7 @@ export async function parseSecurityEvent(content: Uint8Array): Promise<SecurityA
   }
   const { at, ...recorded } = event;
   return {
-    ...nullChannelIds,
+    ...nullChannelIdColumns,
     ...recorded,
     createdAt: at,
     action: null,

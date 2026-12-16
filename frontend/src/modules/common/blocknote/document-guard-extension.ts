@@ -333,26 +333,27 @@ export const documentGuardExtension = createExtension(() => {
 
   const judge = (tr: Transaction, state: EditorState): Refusal | undefined => {
     const growth = textGrowth(tr);
-    const table = touchesTable(tr);
-    const paste = isPaste(tr);
+    const tableTouched = touchesTable(tr);
+    const pasted = isPaste(tr);
     const upper = upperBounds.get(state.doc);
     // A deletion always goes in: a document past the limit can be shortened
-    if (growth === 0 && !table) {
+    if (growth === 0 && !tableTouched) {
       if (upper !== undefined) upperBounds.set(tr.doc, upper);
       return undefined;
     }
     // A paste is always measured with what plugins append to it: the links of pasted addresses
-    if (growth !== undefined && upper !== undefined && !table && !paste && upper + growth <= maxDocumentRequestBytes - boundMarginBytes) {
+    if (growth !== undefined && upper !== undefined && !tableTouched && !pasted && upper + growth <= maxDocumentRequestBytes - boundMarginBytes) {
       upperBounds.set(tr.doc, upper + growth);
       return undefined;
     }
     const before = measureDocument(state.doc);
     let after = measureDocument(tr.doc);
     const deeper = after.levels > maxNestingLevels && after.levels > before.levels;
-    if (table || paste || after.bytes > maxDocumentRequestBytes - boundMarginBytes || (deeper && lifts(tr))) after = appended(tr, state) ?? after;
+    if (tableTouched || pasted || after.bytes > maxDocumentRequestBytes - boundMarginBytes || (deeper && lifts(tr)))
+      after = appended(tr, state) ?? after;
     if (grows(after.bytes, before.bytes, maxDocumentRequestBytes)) {
-      const toggle = after.bytes - before.bytes <= toggleBytes && after.bytes <= maxDocumentRequestBytes + boundMarginBytes;
-      if (!toggle || growth !== undefined || !sameText(state.doc, tr.doc)) return 'size';
+      const growthFitsToggle = after.bytes - before.bytes <= toggleBytes && after.bytes <= maxDocumentRequestBytes + boundMarginBytes;
+      if (!growthFitsToggle || growth !== undefined || !sameText(state.doc, tr.doc)) return 'size';
     }
     if (grows(after.levels, before.levels, maxNestingLevels) || grows(after.brackets, before.brackets, maxBlockDepth)) return 'nesting';
     return undefined;
@@ -380,12 +381,12 @@ export const documentGuardExtension = createExtension(() => {
     if (!undoManager || (!undoing && !undoManager.redoing)) return;
     const before = measureDocument(state.doc);
     const after = measureDocument(tr.doc);
-    const size = grows(after.bytes, before.bytes, maxDocumentRequestBytes);
-    if (!size && !grows(after.levels, before.levels, maxNestingLevels) && !grows(after.brackets, before.brackets, maxBlockDepth)) return;
+    const tooLarge = grows(after.bytes, before.bytes, maxDocumentRequestBytes);
+    if (!tooLarge && !grows(after.levels, before.levels, maxNestingLevels) && !grows(after.brackets, before.brackets, maxBlockDepth)) return;
     queueMicrotask(() => {
       if (undoing) undoManager.redo();
       else undoManager.undo();
-      if (size) toaster.warning(i18n.t('c:undo_too_large'), { description: i18n.t('c:undo_too_large.text') });
+      if (tooLarge) toaster.warning(i18n.t('c:undo_too_large'), { description: i18n.t('c:undo_too_large.text') });
       else toaster(i18n.t('c:nesting_limit.text', { count: maxNestingLevels }));
     });
   };

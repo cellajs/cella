@@ -10,9 +10,10 @@ import { PageSpinner } from '~/modules/common/spinner';
 import { uiStore } from '~/modules/common/ui-store';
 import { navigationStore } from '~/modules/navigation/navigation-store';
 import type { NavItemId } from '~/modules/navigation/types';
+import { queryClient } from '~/query/query-client';
 import { streamManager } from '~/query/sync/stream-manager';
 import { releaseTabLeadership } from '~/query/sync/tab-coordinator';
-import { setHasNavigated, setSkipPageEnter } from '~/routes/-nav-transition';
+import { setHasNavigated } from '~/routes/-nav-transition';
 import { RouteErrorComponent, RouteNotFoundComponent } from '~/routes/-route-utils';
 import { setRouter } from '~/routes/-router-instance';
 import { parseSearch, stringifySearch } from '~/routes/-search-serializer';
@@ -68,11 +69,15 @@ router.subscribe('onBeforeLoad', ({ pathChanged, toLocation }) => {
     boundaryOf(router.state.matches.map((match) => match.staticData)),
     boundaryOf(pendingRoutes.map((route) => route.options.staticData)),
   );
+});
 
-  // A forward navigation staying on the same leaf route has no scroll delta to mask.
-  const fromLeafId = router.state.matches.at(-1)?.routeId;
-  const toLeafId = pendingRoutes.at(-1)?.id;
-  setSkipPageEnter(!!fromLeafId && fromLeafId === toLeafId && isForward);
+// An error is not kept across navigations: a route that mounts a failed query again reads again.
+router.subscribe('onBeforeRouteMount', ({ fromLocation }) => {
+  if (!fromLocation) return;
+  queryClient.removeQueries({
+    predicate: (query) =>
+      query.state.status === 'error' && query.state.data === undefined && query.state.fetchStatus === 'idle' && query.getObserversCount() === 0,
+  });
 });
 
 // The router skips its scroll to top when a hash is set, also when the page has no element for that hash.

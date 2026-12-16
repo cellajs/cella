@@ -6,7 +6,7 @@ import { type CleanSpanAttributes, createSpanStoreProcessor, type TraceContext }
 import { log, service } from './pino';
 
 const debugProcessor = createSpanStoreProcessor((span) => {
-  log.trace(`Span: ${span.name}`, { traceId: span.traceId, duration: `${span.duration}ms`, status: span.status, ...span.attributes });
+  log.trace(`Span: ${span.name}`, { traceId: span.traceId, duration: `${span.durationMs}ms`, status: span.status, ...span.attributes });
 });
 
 /** Traces and metrics of the service `<slug>-cdc`. */

@@ -12,7 +12,6 @@ import { crossMark, startSpinner, succeedSpinner } from '#/utils/console';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const DATABASE_URL = testDatabaseUrl;
 /** Arbitrary advisory lock key shared by every backend test run against the test database. */
 const testRunLockKey = 7_365_224;
 // Resolve from __dirname so Vitest workspace cwd does not affect migration lookup.
@@ -23,13 +22,13 @@ const alreadyExistsCodes = new Set(['42701', '42P07', '42710']);
 
 /** Provisions the RLS roles, then migrates the test databases as a release does; nothing repairs the catalog a migration produced. */
 export default async function globalSetup(project: TestProject) {
-  if (!DATABASE_URL) {
+  if (!testDatabaseUrl) {
     console.error(`\n${crossMark}  Backend tests require a database: DATABASE_URL not set`);
     console.error('   Run `pnpm docker:test` (or `pnpm dev`) to start Postgres, then run tests again.\n');
     process.exit(1);
   }
 
-  const client = new pg.Client({ connectionString: DATABASE_URL });
+  const client = new pg.Client({ connectionString: testDatabaseUrl });
 
   let versionNum: number;
   try {
@@ -39,7 +38,7 @@ export default async function globalSetup(project: TestProject) {
     await client.end();
   } catch (error) {
     console.error(`\n${crossMark}  Backend tests require Postgres but cannot connect`);
-    console.error(`   DATABASE_URL: ${DATABASE_URL}`);
+    console.error(`   DATABASE_URL: ${testDatabaseUrl}`);
     console.error('   Run `pnpm docker:test` (or `pnpm dev`) to start Postgres, then run tests again.\n');
     process.exit(1);
   }
@@ -52,7 +51,7 @@ export default async function globalSetup(project: TestProject) {
   }
 
   // Runs share one test database and truncate each other's rows: a run holds an advisory lock until its teardown.
-  const lockClient = new pg.Client({ connectionString: DATABASE_URL });
+  const lockClient = new pg.Client({ connectionString: testDatabaseUrl });
   await lockClient.connect();
   const { rows: locked } = await lockClient.query<{ acquired: boolean }>('SELECT pg_try_advisory_lock($1) AS acquired', [testRunLockKey]);
   if (!locked[0]?.acquired) {
@@ -60,7 +59,7 @@ export default async function globalSetup(project: TestProject) {
     await lockClient.query('SELECT pg_advisory_lock($1)', [testRunLockKey]);
   }
 
-  const pool = new pg.Pool({ connectionString: DATABASE_URL });
+  const pool = new pg.Pool({ connectionString: testDatabaseUrl });
 
   // Roles first: the migrations and the grants fail without them.
   // `admin_role` lacks BYPASSRLS: Scaleway cannot grant it, and the suite must prove the owner-bypass path.
@@ -92,7 +91,7 @@ export default async function globalSetup(project: TestProject) {
 
   const spinner = startSpinner('Running database migrations...');
 
-  const urls = [DATABASE_URL, ...workerDatabases.map((database) => withDatabase(DATABASE_URL, database))];
+  const urls = [testDatabaseUrl, ...workerDatabases.map((database) => withDatabase(testDatabaseUrl, database))];
   try {
     const step = await importMigrationStep(project.config.env);
     await Promise.all(urls.map((url) => prepareDatabase(url, step)));

@@ -3,7 +3,7 @@
 import { appConfig, type Theme } from 'shared';
 import { type Contrast, type Mode, uiStore } from '~/modules/common/ui-store';
 
-const root = window.document.documentElement;
+const root = document.documentElement;
 
 function setModeClass(mode: Mode) {
   root.classList.remove('light', 'dark');
@@ -29,17 +29,9 @@ function setContrastAttribute(contrast: Contrast) {
 }
 
 function setBrandColor(theme: Theme) {
-  const color = theme === 'none' ? null : appConfig.theme.colors[theme];
-
-  let brandStyleTag = document.getElementById('brand-style');
-  if (!brandStyleTag) {
-    brandStyleTag = document.createElement('style');
-    brandStyleTag.id = 'brand-style';
-    document.head.appendChild(brandStyleTag);
-  }
-
-  // An empty tag falls back to the CSS default for --brand
-  brandStyleTag.innerHTML = color ? `:root { --brand: ${color}; }` : '';
+  // Null removes it: a theme this browser stored may have left the config since
+  const color = theme === 'none' ? null : (appConfig.theme.colors[theme] ?? null);
+  root.style.setProperty('--brand', color);
 }
 
 /** Applies the stored appearance and follows the store, in this tab and others; runs once before the first render. */

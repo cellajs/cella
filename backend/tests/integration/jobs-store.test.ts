@@ -9,7 +9,7 @@ import { getBackendJobs } from '#/lib/module';
 import { jobsOptions, jobsSchema } from '#/lib/pg-boss';
 import { installJobsSchema } from '../../scripts/db/install-jobs-schema';
 
-const TEST_QUEUE = 'jobs-store-test';
+const testQueue = 'jobs-store-test';
 
 async function waitFor(holds: () => boolean, timeoutMs = 10_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
@@ -33,7 +33,7 @@ describe('job store as runtime_role', () => {
     boss.on('error', () => {});
     await boss.start();
     // A queue left behind by an aborted run keeps its policy (createQueue never alters one), so start clean.
-    if (await owner.getQueue(TEST_QUEUE)) await owner.deleteQueue(TEST_QUEUE);
+    if (await owner.getQueue(testQueue)) await owner.deleteQueue(testQueue);
   });
 
   afterAll(async () => {
@@ -62,21 +62,21 @@ describe('job store as runtime_role', () => {
 
   it('enqueues, works and completes a job', async () => {
     // `stately` keeps one job per state and key.
-    await owner.createQueue(TEST_QUEUE, { policy: 'stately', retryLimit: 0 });
-    const id = await boss.send(TEST_QUEUE, { hello: 'world' }, { singletonKey: 'once' });
+    await owner.createQueue(testQueue, { policy: 'stately', retryLimit: 0 });
+    const id = await boss.send(testQueue, { hello: 'world' }, { singletonKey: 'once' });
     expect(id).not.toBeNull();
     // A second send under the same key collapses into the job still waiting.
-    expect(await boss.send(TEST_QUEUE, { hello: 'again' }, { singletonKey: 'once' })).toBeNull();
+    expect(await boss.send(testQueue, { hello: 'again' }, { singletonKey: 'once' })).toBeNull();
     const seen: unknown[] = [];
-    const workerId = await boss.work<{ hello: string }>(TEST_QUEUE, { pollingIntervalSeconds: 0.5 }, async (jobs) => {
+    const workerId = await boss.work<{ hello: string }>(testQueue, { pollingIntervalSeconds: 0.5 }, async (jobs) => {
       seen.push(...jobs.map((job) => job.data));
     });
     await waitFor(() => seen.length === 1);
     expect(seen).toEqual([{ hello: 'world' }]);
-    await boss.offWork(TEST_QUEUE, { id: workerId, wait: true });
-    const [job] = await boss.findJobs(TEST_QUEUE, { id: id as string });
+    await boss.offWork(testQueue, { id: workerId, wait: true });
+    const [job] = await boss.findJobs(testQueue, { id: id as string });
     expect(job?.state).toBe('completed');
-    await owner.deleteQueue(TEST_QUEUE);
+    await owner.deleteQueue(testQueue);
   });
 
   it('supervises the store as the runtime role', async () => {

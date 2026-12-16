@@ -32,5 +32,5 @@ export function FilePreview({ name, mimeType, excerpt, size, live }: FilePreview
     return rows.length > 0 && <FileTable rows={rows} className="bn-file-preview" />;
   }
   if (format.type === 'code') return <FileCode text={text} language={format.language} live={live} className="bn-file-preview" />;
-  return <FormattedText source={text} markdown={format.type === 'markdown'} className="bn-file-preview" />;
+  return <FormattedText source={text} parseMarkdown={format.type === 'markdown'} className="bn-file-preview" />;
 }

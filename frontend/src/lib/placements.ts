@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 49e169c3)
 
 import type { ReactNode } from 'react';
 import type { UserBase } from 'sdk';

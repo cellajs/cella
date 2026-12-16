@@ -10,7 +10,7 @@ import { TimeSpan } from '#/utils/time-span';
 
 type PublicCounts = z.infer<typeof publicCountsSchema>;
 
-const publicCountsCache = new TTLCache<PublicCounts>({ maxSize: 1, defaultTtl: new TimeSpan(1, 'm').milliseconds() });
+const publicCountsCache = new TTLCache<PublicCounts>({ maxEntries: 1, defaultTtlMs: new TimeSpan(1, 'm').milliseconds() });
 
 /** Public counts, computed at most once a minute per process; concurrent cold reads share one count. */
 export async function getPublicCountsOp(ctx: DbContext) {

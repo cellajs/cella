@@ -12,7 +12,10 @@ import { undeletedTenantWhere } from '#/modules/memberships/memberships-queries'
 import { coalesce } from '#/utils/request-coalescing';
 
 /** An entry serves only its bindings version, which every membership write replaces: the TTL only bounds memory. */
-const membershipCache = new TTLCache<{ version: string; memberships: GuardVariables['memberships'] }>({ maxSize: 5000, defaultTtl: 30 * 60_000 });
+const membershipCache = new TTLCache<{ version: string; memberships: GuardVariables['memberships'] }>({
+  maxEntries: 5000,
+  defaultTtlMs: 30 * 60_000,
+});
 
 /**
  * The user's memberships at the request's bindings version; a list is never cached under a version newer than itself.

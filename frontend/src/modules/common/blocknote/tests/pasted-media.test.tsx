@@ -430,13 +430,13 @@ describe('pictures whose bytes the clipboard holds', () => {
   });
 
   it('must not refuse a picture of exactly the upload limit by the padding of its address', async () => {
-    const { maxFileSize } = appConfig.uploads;
-    appConfig.uploads.maxFileSize = 299;
+    const { maxFileBytes } = appConfig.uploads;
+    appConfig.uploads.maxFileBytes = 299;
     try {
       const taken = pictureTaker(20)({ type: 'image', props: { url: `data:image/png;base64,${png(299)}`, name: '' } });
       expect((await taken?.file)?.size).toBe(299);
     } finally {
-      appConfig.uploads.maxFileSize = maxFileSize;
+      appConfig.uploads.maxFileBytes = maxFileBytes;
     }
   });
 

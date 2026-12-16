@@ -6,7 +6,7 @@ import { OperationsPage } from '~/modules/docs/operations/operations-page';
 import { operationsLoader } from '~/modules/docs/route-logic';
 import { operationsRouteSearchParamsSchema } from '~/modules/docs/search-params-schemas';
 import { stripForeignParams } from '~/modules/docs/strip-foreign-params';
-import { withSuspense } from '~/modules/shell/with-suspense';
+import { withSuspense } from '~/routes/-route-utils';
 import { pageHead } from '~/utils/app-title';
 
 export const Route = createFileRoute('/_public/docs/operations')({

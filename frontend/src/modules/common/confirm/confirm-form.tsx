@@ -28,7 +28,7 @@ export interface ConfirmFormProps {
 }
 
 // A press this soon after the confirmation appeared was aimed at the menu item it replaced
-const armDelay = 300;
+const armDelayMs = 300;
 
 /**
  * The confirmation every confirm host renders. Pick the host by where the act starts:
@@ -83,7 +83,7 @@ export function ConfirmForm({
   const CancelIcon = overlay?.canGoBack ? ChevronLeftIcon : XIcon;
 
   const confirm = () => {
-    if (performance.now() - shownAt < armDelay) return;
+    if (performance.now() - shownAt < armDelayMs) return;
     if (offline) return toastOffline();
     onConfirm();
   };

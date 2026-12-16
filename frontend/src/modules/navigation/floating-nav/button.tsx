@@ -8,7 +8,7 @@ import { cn } from '~/utils/cn';
 const tapSlopPx = 12;
 
 /** Matches the `duration-300` of the label's wrapper and text below. */
-export const labelCollapseDuration = 300;
+export const labelCollapseMs = 300;
 
 export interface FloatingNavItem {
   id: string;

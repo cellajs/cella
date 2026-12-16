@@ -13,8 +13,8 @@ import { getIsoDate } from '#/utils/iso-date';
 type LinkCard = z.infer<typeof linkCardSchema>;
 
 /** Keyed by tenant and URL: no tenant learns a card, or how fast one comes, from another tenant's cache. */
-const cards = new TTLCache<LinkCard>({ maxSize: 2000, defaultTtl: 60 * 60 * 1000 });
-const failures = new TTLCache<AppError>({ maxSize: 2000, defaultTtl: 5 * 60 * 1000 });
+const cards = new TTLCache<LinkCard>({ maxEntries: 2000, defaultTtlMs: 60 * 60 * 1000 });
+const failures = new TTLCache<AppError>({ maxEntries: 2000, defaultTtlMs: 5 * 60 * 1000 });
 
 /** Time for the whole card; an image or icon not copied within it stays null. */
 const cardBudgetMs = 12_000;

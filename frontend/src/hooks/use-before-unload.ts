@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { appConfig } from 'shared';
-import { blockIdleTakeover } from '~/lib/idle-takeover';
+import { blockIdleTakeover } from '~/service-worker/idle-takeover';
 
 const message = 'You have unsaved changes. Are you sure you want to leave?';
 

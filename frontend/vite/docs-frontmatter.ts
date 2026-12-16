@@ -9,27 +9,27 @@ import { parse } from 'yaml';
 import { createUpdatedAtResolver, type UpdatedAtResolver } from './git-updated-at.ts';
 import { type LlmsOptions, type LlmsPage, llmsFiles } from './llms-txt.ts';
 
-const VIRTUAL_ID = 'virtual:docs-frontmatter';
-const RESOLVED_ID = `\0${VIRTUAL_ID}`;
+const frontmatterVirtualId = 'virtual:docs-frontmatter';
+const frontmatterResolvedId = `\0${frontmatterVirtualId}`;
 
 /** Lazy virtual module of page paragraphs keyed to their nearest heading for docs search. */
-const SECTIONS_VIRTUAL_ID = 'virtual:docs-search-sections';
-const SECTIONS_RESOLVED_ID = `\0${SECTIONS_VIRTUAL_ID}`;
+const sectionsVirtualId = 'virtual:docs-search-sections';
+const sectionsResolvedId = `\0${sectionsVirtualId}`;
 
 /** Lazy virtual module of page sizes for the pages table. */
-const SIZES_VIRTUAL_ID = 'virtual:docs-sizes';
-const SIZES_RESOLVED_ID = `\0${SIZES_VIRTUAL_ID}`;
+const sizesVirtualId = 'virtual:docs-sizes';
+const sizesResolvedId = `\0${sizesVirtualId}`;
 
 /** Per-paragraph cap: keeps the search corpus bounded on prose-heavy pages. */
-const MAX_SECTION_LENGTH = 500;
+const maxSectionChars = 500;
 
 /** Matches the rehype-slug prefix configured in vite.config.ts. */
-const ID_PREFIX = 'spy-';
+const headingIdPrefix = 'spy-';
 
-const FRONTMATTER_BLOCK = /^---\r?\n([\s\S]*?)\r?\n---/;
-const FENCED_CODE_BLOCK = /^(```|~~~).*?^\1.*?$/gms;
+const frontmatterPattern = /^---\r?\n([\s\S]*?)\r?\n---/;
+const fencedCodePattern = /^(```|~~~).*?^\1.*?$/gms;
 /** Relative md imports in .mdx wrappers (e.g. `import Content from '../../cella/docs/TESTING.md'`). */
-const RELATIVE_MD_IMPORT = /^import\s[^\n]*?from\s+['"](\.[^'"]+\.md)['"]/gm;
+const relativeMarkdownImportPattern = /^import\s[^\n]*?from\s+['"](\.[^'"]+\.md)['"]/gm;
 
 /** A content heading; `id` is the DOM id with its `spy-` prefix, which the page module strips for the hash. */
 export interface DocHeading {
@@ -106,14 +106,14 @@ function toPlainText(markdown: string): string {
     .trim();
 }
 
-const HEADING_LINE_SINGLE = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/;
+const headingLinePattern = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/;
 
 /** Lookahead for a list-item start: each bullet indexes as its own section. */
-const LIST_ITEM_BOUNDARY = /\n(?=[ \t]*(?:[-*+]|\d+\.)[ \t])/;
+const listItemBoundaryPattern = /\n(?=[ \t]*(?:[-*+]|\d+\.)[ \t])/;
 
 /** Extracts headings and sections through one slugger, which keeps their anchors and duplicate suffixes in step. */
 export function extractStructure(source: string, { stripLeadingH1 = false } = {}): { headings: DocHeading[]; sections: DocSection[] } {
-  const body = source.replace(FRONTMATTER_BLOCK, '').replace(FENCED_CODE_BLOCK, '');
+  const body = source.replace(frontmatterPattern, '').replace(fencedCodePattern, '');
   const slugger = new GithubSlugger();
   const headings: DocHeading[] = [];
   const sections: DocSection[] = [];
@@ -124,16 +124,16 @@ export function extractStructure(source: string, { stripLeadingH1 = false } = {}
   const flush = () => {
     // Split on blank lines first: `toPlainText` collapses whitespace.
     for (const paragraph of buffer.join('\n').split(/\n[ \t]*\n+/)) {
-      for (const block of paragraph.split(LIST_ITEM_BOUNDARY)) {
+      for (const block of paragraph.split(listItemBoundaryPattern)) {
         const text = toPlainText(block);
-        if (text) sections.push({ headingId: currentHeadingId, text: text.slice(0, MAX_SECTION_LENGTH) });
+        if (text) sections.push({ headingId: currentHeadingId, text: text.slice(0, maxSectionChars) });
       }
     }
     buffer = [];
   };
 
   for (const line of body.split(/\r?\n/)) {
-    const match = HEADING_LINE_SINGLE.exec(line);
+    const match = headingLinePattern.exec(line);
     if (!match) {
       buffer.push(line);
       continue;
@@ -147,7 +147,7 @@ export function extractStructure(source: string, { stripLeadingH1 = false } = {}
       continue;
     }
     const text = toTextContent(match[2]);
-    const id = ID_PREFIX + slugger.slug(text);
+    const id = headingIdPrefix + slugger.slug(text);
     headings.push({ id, text, depth });
     currentHeadingId = id;
   }
@@ -157,19 +157,19 @@ export function extractStructure(source: string, { stripLeadingH1 = false } = {}
 }
 
 function parseFrontmatter(source: string): unknown {
-  const match = FRONTMATTER_BLOCK.exec(source);
+  const match = frontmatterPattern.exec(source);
   return match ? parse(match[1]) : {};
 }
 
 /** A review marker in Markdown or MDX comments once the commit hook stamped it; an unstamped one records no review yet. */
-const STAMPED_REVIEW_LINE =
+const stampedReviewLinePattern =
   /^(?:<!--|\{\/\*) review:(?<status>partly|reviewed) by:(?<reviewers>[\w-]+(?:,[\w-]+)*) \((?<date>\d{4}-\d{2}-\d{2}), [0-9a-f]{8}\) (?:-->|\*\/\})$/;
 
 /** The stamped review of one file, whose review marker is its first line or the line under its front matter. */
 function stampedReview(source: string) {
   const lines = source.split('\n');
   const index = lines[0] === '---' ? lines.indexOf('---', 1) + 1 : 0;
-  const groups = STAMPED_REVIEW_LINE.exec(lines[index] ?? '')?.groups;
+  const groups = stampedReviewLinePattern.exec(lines[index] ?? '')?.groups;
   return groups && { status: groups.status, reviewers: groups.reviewers.split(','), date: groups.date };
 }
 
@@ -197,12 +197,12 @@ function withUpdatedAt(frontmatter: unknown, files: string[], resolver: UpdatedA
 
 function importTargets(file: string, source: string): string[] {
   if (!file.endsWith('.mdx')) return [];
-  return [...source.matchAll(RELATIVE_MD_IMPORT)].map((m) => path.resolve(path.dirname(file), m[1]));
+  return [...source.matchAll(relativeMarkdownImportPattern)].map((m) => path.resolve(path.dirname(file), m[1]));
 }
 
 function pageBody(source: string): string {
   return source
-    .replace(FRONTMATTER_BLOCK, '')
+    .replace(frontmatterPattern, '')
     .replace(/^(import|export)\s.+$/gm, '')
     .replace(/^<[A-Z]\w*\s*\/>$/gm, '');
 }
@@ -260,7 +260,7 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
       // Draft and hidden pages, and the root index (docs config and landing body), never reach the search corpus.
       if (/^index\.mdx?$/.test(relative) || (isRecord(frontmatter) && (frontmatter.draft || frontmatter.hidden))) continue;
       // Bare anchor ids: consumers navigate via hashes, which drop the DOM prefix.
-      const bareSections = sections.map((s) => ({ ...s, headingId: s.headingId ? s.headingId.replace(ID_PREFIX, '') : null }));
+      const bareSections = sections.map((s) => ({ ...s, headingId: s.headingId ? s.headingId.replace(headingIdPrefix, '') : null }));
       sectionEntries.push([key, bareSections] as const);
     }
 
@@ -288,15 +288,15 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
       resolver = createUpdatedAtResolver(contentDir);
     },
     resolveId(id) {
-      if (id === VIRTUAL_ID) return RESOLVED_ID;
-      if (id === SECTIONS_VIRTUAL_ID) return SECTIONS_RESOLVED_ID;
-      if (id === SIZES_VIRTUAL_ID) return SIZES_RESOLVED_ID;
+      if (id === frontmatterVirtualId) return frontmatterResolvedId;
+      if (id === sectionsVirtualId) return sectionsResolvedId;
+      if (id === sizesVirtualId) return sizesResolvedId;
       return undefined;
     },
     load(id) {
-      if (id === RESOLVED_ID) return `export const docsIndex = ${JSON.stringify(indexed().index)};`;
-      if (id === SECTIONS_RESOLVED_ID) return `export const docsSectionsIndex = ${JSON.stringify(indexed().sections)};`;
-      if (id === SIZES_RESOLVED_ID) return `export const docsSizes = ${JSON.stringify(indexed().sizes)};`;
+      if (id === frontmatterResolvedId) return `export const docsIndex = ${JSON.stringify(indexed().index)};`;
+      if (id === sectionsResolvedId) return `export const docsSectionsIndex = ${JSON.stringify(indexed().sections)};`;
+      if (id === sizesResolvedId) return `export const docsSizes = ${JSON.stringify(indexed().sizes)};`;
       return undefined;
     },
     // Only a docs config change in the root index.mdx reloads the app: the app reads the config once.
@@ -333,13 +333,13 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
           }
         }
         // Invalidate without a reload: a body edit must not hard-refresh dev.
-        const sectionsMod = server.moduleGraph.getModuleById(SECTIONS_RESOLVED_ID);
+        const sectionsMod = server.moduleGraph.getModuleById(sectionsResolvedId);
         if (sectionsMod) server.moduleGraph.invalidateModule(sectionsMod);
 
         const nextSizes = JSON.stringify(next.sizes);
         if (nextSizes !== sizes) {
           sizes = nextSizes;
-          const sizesMod = server.moduleGraph.getModuleById(SIZES_RESOLVED_ID);
+          const sizesMod = server.moduleGraph.getModuleById(sizesResolvedId);
           if (sizesMod) server.moduleGraph.invalidateModule(sizesMod);
           server.ws.send({ type: 'custom', event: 'docs:sizes', data: next.sizes });
         }
@@ -347,7 +347,7 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
         const serialized = JSON.stringify(next.index);
         if (serialized === index) return;
         index = serialized;
-        const mod = server.moduleGraph.getModuleById(RESOLVED_ID);
+        const mod = server.moduleGraph.getModuleById(frontmatterResolvedId);
         if (mod) server.moduleGraph.invalidateModule(mod);
         if (next.config === config) {
           server.ws.send({ type: 'custom', event: 'docs:index', data: next.index });

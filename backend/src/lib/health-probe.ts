@@ -9,7 +9,7 @@ import { TTLCache } from '#/lib/ttl-cache';
 const probeTimeoutMs = 2_000;
 
 /** One entry per probed service URL. */
-const probeCache = new TTLCache<ProbeResult>({ maxSize: 3, defaultTtl: 10_000 });
+const probeCache = new TTLCache<ProbeResult>({ maxEntries: 3, defaultTtlMs: 10_000 });
 
 /** Probes a sibling service's `/health?depth=full`, cached per URL for 10 s; concurrent callers share one probe. */
 export const probeService = (baseUrl: string): Promise<ProbeResult> => probeCache.load(baseUrl, () => runProbe(baseUrl));

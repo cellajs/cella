@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { ChannelEntityType } from 'shared';
 import { getMenuSection } from '~/lib/entity-modules';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
-import { channelTabsInMenu } from '~/modules/common/page/tab-routes';
+import { showsChannelTabsInMenu } from '~/modules/common/page/tab-routes';
 import { getChannelRoute } from '~/modules/entities/channel-route';
 import { MenuSheetChannelTabs } from '~/modules/navigation/menu-sheet/channel-tabs';
 import { isSubmenuShown, type MenuGroup, menuGroup, sortAndFilterMenu, useSubmenuGroupOpen } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
@@ -76,7 +76,7 @@ export function MenuSheetItemsList({ items, entityType, group, isSubmenu = false
     return (
       <li key={item.id} className={isSubmenu ? 'group/row' : 'group/parent'} data-icon={!!getMenuSection(item.entityType)?.icon}>
         <MenuSheetItem item={item} isSubitem={isSubmenu} unseenCount={rowCounts?.get(item.id)} />
-        {channelTabsInMenu(item.entityType) && <OpenChannelTabs channel={item} />}
+        {showsChannelTabsInMenu(item.entityType) && <OpenChannelTabs channel={item} />}
         {hasSubmenu && (
           <>
             <ul>

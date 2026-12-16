@@ -4,15 +4,15 @@ import { z } from '@hono/zod-openapi';
 import { recordFromKeys, tenantKindValues } from 'shared';
 import { schemaTags } from '#/core/openapi-helpers';
 import { createInsertSchema, createSelectSchema } from '#/db/utils/drizzle-schema';
-import { authMethodsEnum } from '#/modules/auth/core';
+import { knownAuthMethods } from '#/modules/auth/core';
 import { quotaKeys } from '#/modules/tenants/tenant-restrictions';
-import { tenantStatusValues, tenantsTable } from '#/modules/tenants/tenants-db';
+import { tenantStatuses, tenantsTable } from '#/modules/tenants/tenants-db';
 import { mockTenantResponse } from '#/modules/tenants/tenants-mocks';
 import { csvQuerySchema, listQuerySchema, minimalBaseSchema, orderByQuerySchema } from '#/schemas';
 import { auditShape } from '#/schemas/entity-base';
 import { mergePatchSchema } from '#/schemas/merge-patch-schema';
 
-const tenantStatusSchema = z.enum(tenantStatusValues);
+const tenantStatusSchema = z.enum(tenantStatuses);
 const tenantKindSchema = z.enum(tenantKindValues);
 
 /** A cap: how many the tenant may take, `0` none, or `unlimited`. */
@@ -46,7 +46,7 @@ export const tenantSchema = z
       kind: tenantKindSchema.describe('What the tenant is for: `live` serves customers, `test` staff and automated runs, `demo` a visitor.'),
       expiresAt: z.union([z.string(), z.null()]).describe('When the tenant goes with everything in it; a demo always carries one.'),
       restrictions: restrictionsSchema,
-      authMethods: z.array(z.enum(authMethodsEnum)),
+      authMethods: z.array(z.enum(knownAuthMethods)),
     }).shape,
     ...auditShape,
     organization: minimalBaseSchema('organization').nullable().describe('The organization this tenant holds, or null if none'),
@@ -60,7 +60,7 @@ export const tenantSchema = z
 
 export const updateTenantBodySchema = createInsertSchema(tenantsTable, {
   status: tenantStatusSchema,
-  authMethods: z.array(z.enum(authMethodsEnum)).max(authMethodsEnum.length),
+  authMethods: z.array(z.enum(knownAuthMethods)).max(knownAuthMethods.length),
   expiresAt: z
     .string()
     .max(64)

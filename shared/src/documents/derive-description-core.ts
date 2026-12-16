@@ -30,7 +30,7 @@ const emptyDescriptionCounts = (): DescriptionCounts => ({
   attachments: [],
 });
 
-const mediaOrBlankLine = (block: DescriptionBlock) =>
+const isMediaOrBlankLine = (block: DescriptionBlock) =>
   !block.children?.length &&
   (mediaBlockTypes.has(block.type) || (block.type !== 'checklistItem' && Array.isArray(block.content) && !inlineTextFromBlock(block)));
 
@@ -41,7 +41,7 @@ export const countDescriptionBlocks = (blocks: DescriptionBlock[]): DescriptionC
     () => findSummarySource(blocks).source,
     () => blocks[0],
   );
-  counts.expandable = blocks.some((block) => block !== source && isRecord(block) && !mediaOrBlankLine(block));
+  counts.expandable = blocks.some((block) => block !== source && isRecord(block) && !isMediaOrBlankLine(block));
   const seen = new Set<string>();
 
   const walk = (items: DescriptionBlock[], depth: number) => {
@@ -104,7 +104,7 @@ export interface DerivedDescription {
 /** The span the editor renders around a mention in an HTML body. */
 const htmlMentionPattern = /data-mention-id=["']([0-9a-f-]{36})["']/gi;
 
-const keywordsBudget = 900;
+const keywordsMaxLength = 900;
 
 const emptySummary = () => ({ summary: '', summaryLength: 0 });
 
@@ -149,7 +149,7 @@ export const deriveDescription = (description: string | null | undefined): Deriv
     () => '',
   );
   const keywords = attempt(
-    () => withoutNul(searchableTextFromBlocks(blocks)).replace(/\s+/g, ' ').trim().slice(0, keywordsBudget),
+    () => withoutNul(searchableTextFromBlocks(blocks)).replace(/\s+/g, ' ').trim().slice(0, keywordsMaxLength),
     () => '',
   );
   const { summary, summaryLength } = attempt(() => {

@@ -64,8 +64,12 @@ export function answerStorageMessage(event: Pick<MessageEvent, 'data' | 'origin'
   // A string's UTF-8 length is at least its length: a pair past the capacity is refused before anything encodes it.
   if (key.length + value.length > storageCapacity.bytes) return exhausted();
   const next = new Map(values).set(key, value);
-  const newOrigin = !scope.storage.has(origin);
-  if (next.size > storageCapacity.keys || storedBytes(next) > storageCapacity.bytes || (newOrigin && scope.storage.size >= storageCapacity.origins)) {
+  const originIsNew = !scope.storage.has(origin);
+  if (
+    next.size > storageCapacity.keys ||
+    storedBytes(next) > storageCapacity.bytes ||
+    (originIsNew && scope.storage.size >= storageCapacity.origins)
+  ) {
     return exhausted();
   }
   scope.storage.set(origin, next);

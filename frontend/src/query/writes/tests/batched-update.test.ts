@@ -3,8 +3,11 @@
 import { MutationObserver, QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '~/lib/api';
+import { toaster } from '~/modules/common/toaster/toaster';
 import { type QueuedUpdateItem, sendQueuedUpdates } from '~/query/writes/batched-update';
 import type { UpdateVariables } from '~/query/writes/mutation-variables';
+
+vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { info: vi.fn() } }));
 
 interface Ops {
   name: string;
@@ -197,6 +200,18 @@ describe('sendQueuedUpdates, a row edited more than once while offline', () => {
       { mutationId: 'm-10', data: { id: 'row-a', name: 'A1' } },
       { mutationId: 'm-11', status: 422 },
     ]);
+  });
+
+  it('reports an edit another writer replaced, also when a later edit of the same field is refused', async () => {
+    const many = vi.fn(async () => ({ results: [], refusedIds: [] }));
+    const stx = { mutationId: 'm-remote', sourceId: 'tab-2', fieldTimestamps: { name: '99:0000:other' } };
+    const { settled } = await runQueue([replay('row-a', { name: 'A1' }, 10), replay('row-a', { name: '' }, 11)], many, ({ id, ops }) => {
+      if (ops.name === '') throw new ApiError({ status: 422, type: 'invalid_request' });
+      return id === 'row-a' ? { id, name: 'Remote', stx } : { id, ...ops };
+    });
+
+    expect(settled.map(({ data, status }) => data?.name ?? status)).toEqual(['Remote', 422]);
+    expect(toaster.info).toHaveBeenCalledOnce();
   });
 
   it('retries a folded request the rate limiter refused as one request', async () => {

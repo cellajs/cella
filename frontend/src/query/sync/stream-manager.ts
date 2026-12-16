@@ -83,7 +83,7 @@ class StreamManager {
   private catchupFailureReported = false;
   /** Set by a refused session: no reconnect follows, not even back online, until the tab shows or `reconnect` runs. */
   private sessionRefused = false;
-  private currentBackoff = initialBackoffMs;
+  private backoffMs = initialBackoffMs;
   private connectedAt: number | null = null;
   private visibilityHandler: (() => void) | null = null;
   private leaderUnsubscribe: (() => void) | null = null;
@@ -340,7 +340,7 @@ class StreamManager {
     console.debug(`[${streamName}] ${reason}`);
 
     const stayedUp = this.connectedAt !== null && Date.now() - this.connectedAt >= minUptimeMs;
-    if (stayedUp) this.currentBackoff = initialBackoffMs;
+    if (stayedUp) this.backoffMs = initialBackoffMs;
     this.connectedAt = null;
 
     this.store.getState().setStatus('error');
@@ -349,7 +349,7 @@ class StreamManager {
   }
 
   /** Fails a silent stream: a browser keeps a connection to a vanished server open and reports no error. */
-  private watchForSilence(eventSource: EventSource, delay: number) {
+  private watchForSilence(eventSource: EventSource, delayMs: number) {
     this.silenceTimeout = setTimeout(() => {
       this.silenceTimeout = null;
       if (this.eventSource !== eventSource) return;
@@ -360,7 +360,7 @@ class StreamManager {
       // Silence can also mean a lossy link: the probe decides whether the app goes offline.
       void reportNetworkFailure();
       this.handleStreamFailure(`No event for ${streamSilenceMs / 1000}s, closing the silent stream`);
-    }, delay);
+    }, delayMs);
   }
 
   /** The one place a stream closes, with its silence watchdog: no timer outlives a stream. */
@@ -381,9 +381,9 @@ class StreamManager {
   private scheduleReconnect() {
     if (this.reconnectTimeout) return;
 
-    const jitter = Math.random() * Math.max(reconnectJitterMs, this.currentBackoff / 5);
-    const delay = this.currentBackoff + jitter;
-    this.currentBackoff = Math.min(maxBackoffMs, this.currentBackoff * backoffFactor);
+    const jitter = Math.random() * Math.max(reconnectJitterMs, this.backoffMs / 5);
+    const delay = this.backoffMs + jitter;
+    this.backoffMs = Math.min(maxBackoffMs, this.backoffMs * backoffFactor);
 
     console.debug(`[${streamName}] Scheduling reconnect in`, Math.round(delay / 1000), 's');
     this.reconnectTimeout = setTimeout(() => {
@@ -477,7 +477,7 @@ class StreamManager {
     this.catchupFailureReported = false;
     this.sessionRefused = false;
     this.connectedAt = null;
-    this.currentBackoff = initialBackoffMs;
+    this.backoffMs = initialBackoffMs;
   }
 
   /** Connects again at once, past the backoff and a refused session. */

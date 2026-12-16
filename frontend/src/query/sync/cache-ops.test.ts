@@ -35,7 +35,7 @@ const { queryClient } = await import('~/query/query-client');
 const { fetchRange, removeEntityDetailsBelow, writeServerRows } = await import('~/query/sync/cache-ops');
 
 // The synthetic 'task' and 'comment' types exist only in this file's shared mock, hence the casts.
-const TASK = 'task' as ProductEntityType;
+const taskType = 'task' as ProductEntityType;
 const comment = 'comment' as ProductEntityType;
 
 /** Reads a range and writes its rows, as a flush does. */
@@ -72,7 +72,7 @@ describe('realtime cache ops', () => {
   });
 
   it('a new row lands only in the list of its home channel: its deepest non-null ancestor, else the organization', async () => {
-    const keys = createEntityKeys<Record<string, never>>(TASK);
+    const keys = createEntityKeys<Record<string, never>>(taskType);
     registerEntityQueryKeys(keys, async () => ({
       results: [
         { id: 'task-1', organizationId: 'org-1', projectId: 'project-1', name: 'project level' },
@@ -85,7 +85,7 @@ describe('realtime cache ops', () => {
     queryClient.setQueryData(keys.list.home('org-1', 'project-2'), { results: [], totalSize: 0 });
     queryClient.setQueryData(keys.list.home('org-1'), { results: [], totalSize: 0 });
 
-    const { status } = await readRange(TASK, 'org-1', 'tenant-1', { afterSeq: 2, untilSeq: 4 });
+    const { status } = await readRange(taskType, 'org-1', 'tenant-1', { afterSeq: 2, untilSeq: 4 });
 
     expect(status).toBe('ok');
     const ids = (key: readonly unknown[]) => queryClient.getQueryData<{ results: { id: string }[] }>(key)?.results.map((item) => item.id);
@@ -95,7 +95,7 @@ describe('realtime cache ops', () => {
   });
 
   it('applies each row of one range by its own rule: a rename in place, a tombstone out, a move to its new home, new rows in turn', async () => {
-    const keys = createEntityKeys<Record<string, never>>(TASK);
+    const keys = createEntityKeys<Record<string, never>>(taskType);
     const task = (id: string, seq: number, extra: Record<string, unknown> = {}) => ({
       id,
       organizationId: 'org-1',
@@ -119,7 +119,7 @@ describe('realtime cache ops', () => {
     });
     queryClient.setQueryData(keys.list.home('org-1', 'project-2'), { results: [], totalSize: 0 });
 
-    await readRange(TASK, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 9 });
+    await readRange(taskType, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 9 });
 
     const list = (projectId: string) =>
       queryClient.getQueryData<{ results: { id: string; name?: string }[]; totalSize: number }>(keys.list.home('org-1', projectId));
@@ -191,7 +191,7 @@ describe('details of rows a frame removes without naming them', () => {
   afterEach(() => queryClient.clear());
 
   it('must not keep a cached detail of the type below the channel, and leaves those of another channel', () => {
-    const keys = createEntityKeys<Record<string, never>>(TASK);
+    const keys = createEntityKeys<Record<string, never>>(taskType);
     registerEntityQueryKeys(keys);
     const task = (id: string, projectId: string) => ({ id, organizationId: 'org-1', projectId });
     for (const [id, projectId] of [
@@ -201,12 +201,12 @@ describe('details of rows a frame removes without naming them', () => {
       queryClient.setQueryData(keys.detail.byId(id), task(id, projectId));
     }
 
-    removeEntityDetailsBelow(TASK, 'p1');
+    removeEntityDetailsBelow(taskType, 'p1');
     expect(queryClient.getQueryData(keys.detail.byId('t1'))).toBeUndefined();
     expect(queryClient.getQueryData(keys.detail.byId('t2'))).toEqual(task('t2', 'p2'));
 
     // A frame without a channel names the organization, an ancestor of every row.
-    removeEntityDetailsBelow(TASK, 'org-1');
+    removeEntityDetailsBelow(taskType, 'org-1');
     expect(queryClient.getQueryData(keys.detail.byId('t2'))).toBeUndefined();
   });
 });
@@ -269,14 +269,14 @@ describe('filtered list refetch for a new row', () => {
     await readRange(comment, 'org-1', 'tenant-1', { afterSeq: 10, untilSeq: 11 });
     expect(isInvalidated(lists.otherItem)).toBe(true);
 
-    const taskKeys = createEntityKeys<Record<string, never>>(TASK);
+    const taskKeys = createEntityKeys<Record<string, never>>(taskType);
     registerEntityQueryKeys(taskKeys, async () => ({
       results: [{ id: 'task-9', organizationId: 'org-1', projectId: 'project-1', itemId: 'item-1' }],
       totalSize: 1,
     }));
     const otherItemTaskKey = [...taskKeys.list.org('org-1'), { itemId: 'item-2' }];
     queryClient.setQueryData(otherItemTaskKey, { results: [], totalSize: 0 });
-    await readRange(TASK, 'org-1', 'tenant-1', { afterSeq: 11, untilSeq: 12 });
+    await readRange(taskType, 'org-1', 'tenant-1', { afterSeq: 11, untilSeq: 12 });
     expect(queryClient.getQueryState(otherItemTaskKey)?.isInvalidated).toBe(true);
   });
 });

@@ -195,7 +195,7 @@
   "standards.oauth": "Your own authorization server",
   "standards.oidc": "Institution sign-in",
   "standards.openapi": "Typed client, SDK & docs",
-  "standards.otel": "Any OTLP backend",
+  "standards.otel": "Errors, logs, metrics, events",
   "standards.text": "We build for <interoperabilityLink>interoperability</interoperabilityLink> by adopting open standards & conventions.",
   "standards.title": "Open standards",
   "sync_diagram.one_vm": "Single VM",

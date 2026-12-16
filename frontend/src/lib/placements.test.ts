@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, ce8ee9e8)
 
 import { assumeNoArrangements, withArrangement } from 'shared/testing/arrangements';
 import { describe, expect, it } from 'vitest';

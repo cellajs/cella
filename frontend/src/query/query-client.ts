@@ -7,7 +7,6 @@ import { onReadsRateLimited } from '~/lib/rate-limits';
 import { productTypeOf } from '~/query/lists/create-query-keys';
 import type { QueryMeta } from '~/query/query-meta';
 import { mutationRetry, replayRetry, retryDelayMs } from '~/query/writes/mutation-retry';
-import { reportReplacedFields } from '~/query/writes/replaced-fields';
 
 // A static import closes a cycle through on-error and end-session: HMR re-evaluation hits a TDZ error on `onError`.
 const handleError = (error: ApiError | NetworkError, meta: QueryMeta | undefined) =>
@@ -56,7 +55,6 @@ export const queryClient: QueryClient =
   new QueryClient({
     mutationCache: new MutationCache({
       onError: (error, _variables, _onMutateResult, mutation) => handleError(error, mutation.meta),
-      onSuccess: (data, _variables, _onMutateResult, mutation) => reportReplacedFields(mutation, data),
     }),
     queryCache: new QueryCache({
       onError: (error, query) => handleError(error, query.meta),

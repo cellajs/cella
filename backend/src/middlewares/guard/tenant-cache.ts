@@ -3,7 +3,7 @@
 import { TTLCache } from '#/lib/ttl-cache';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
 
-const tenantCache = new TTLCache<TenantModel>({ maxSize: 1000, defaultTtl: 10_000 });
+const tenantCache = new TTLCache<TenantModel>({ maxEntries: 1000, defaultTtlMs: 10_000 });
 
 /**
  * The cached tenant row, or else the row `read` resolves.

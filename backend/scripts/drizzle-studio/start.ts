@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { drizzleStudioPort } from 'shared/tool-ports';
 import { checkMark } from '../../src/utils/console';
 
-const STUDIO_PORT = drizzleStudioPort();
+const studioPort = drizzleStudioPort();
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const parentDir = resolve(__dirname, '../..');
@@ -29,23 +29,23 @@ const canListenOnStudioPort = () =>
       server.close(() => resolve(true));
     });
 
-    server.listen(STUDIO_PORT, '127.0.0.1');
+    server.listen(studioPort, '127.0.0.1');
   });
 
 const startDrizzleStudio = async () => {
   if (!(await canListenOnStudioPort())) {
     console.info(' ');
-    console.info(`${checkMark} Drizzle Studio already running on https://local.drizzle.studio?port=${STUDIO_PORT}`);
+    console.info(`${checkMark} Drizzle Studio already running on https://local.drizzle.studio?port=${studioPort}`);
     console.info(' ');
     return;
   }
 
   // Use tsx to run drizzle-kit so path aliases (#/) are resolved
-  const cmd = `pnpm tsx node_modules/drizzle-kit/bin.js studio --config drizzle.config.ts --port ${STUDIO_PORT}`;
+  const cmd = `pnpm tsx node_modules/drizzle-kit/bin.js studio --config drizzle.config.ts --port ${studioPort}`;
   const studioProcess = spawn(cmd, { cwd: parentDir, stdio: 'inherit', shell: true });
 
   console.info(' ');
-  console.info(`${checkMark} Drizzle Studio starting on https://local.drizzle.studio?port=${STUDIO_PORT}`);
+  console.info(`${checkMark} Drizzle Studio starting on https://local.drizzle.studio?port=${studioPort}`);
   console.info('  It connects with DATABASE_ADMIN_URL and answers any website open in this browser: stop it when you are done.');
   console.info(' ');
 

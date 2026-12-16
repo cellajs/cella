@@ -25,7 +25,7 @@ export const conditionRowOf = (row: RowToCheck): RowForCondition => ({ ...row.fi
 export const isRowCondition = (value: unknown): value is RowConditionName => value === 'own' || value === 'shared';
 
 /** `null` means the share never ends; a missing end reads as ended. */
-const shareLive = (endsAt: unknown): boolean => endsAt === null || (typeof endsAt === 'string' && Date.parse(endsAt) > Date.now());
+const shareIsLive = (endsAt: unknown): boolean => endsAt === null || (typeof endsAt === 'string' && Date.parse(endsAt) > Date.now());
 
 /** The backend's `compileRowConditionSql` is the SQL twin of this check; a parity test asserts the two agree. */
 export const matchesRowCondition = (name: RowConditionName, row: RowForCondition, actor: ConditionActor): boolean => {
@@ -34,7 +34,7 @@ export const matchesRowCondition = (name: RowConditionName, row: RowForCondition
       return !!actor.actorId && !!row.createdBy && row.createdBy === actor.actorId;
     // A signed-in actor never reads through a share; the engine's draft rule keeps a draft from a visitor.
     case 'shared':
-      return !actor.actorId && !!actor.shareCode && row.shareCode === actor.shareCode && row.deletedAt === null && shareLive(row.shareEndsAt);
+      return !actor.actorId && !!actor.shareCode && row.shareCode === actor.shareCode && row.deletedAt === null && shareIsLive(row.shareEndsAt);
     default:
       return unhandled(name);
   }

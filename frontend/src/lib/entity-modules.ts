@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 939ebb63)
 
 import type { LinkComponentProps } from '@tanstack/react-router';
 import type { ComponentType } from 'react';
@@ -23,7 +23,7 @@ export interface ChannelModuleConfig {
   /** Where a product homed here opens from another channel's page; undefined opens this channel's page. */
   productRoute?: (location: ProductLocation) => ChannelRoute | undefined;
   /** Hides the member-count column in the members table until a user shows it. */
-  hiddenMemberCount?: boolean;
+  hideMemberCount?: boolean;
   /** Reads a channel by id, including a channel no list holds. */
   readOne?: (params: ChannelReadParams) => Promise<{ id: string; name: string }>;
   /** How an export writes these rows; without one they take `defaultChannelBundleSection`. */
@@ -39,7 +39,7 @@ export interface ProductModuleConfig {
   /** Icon of this product's per-member stat column, shown when `appConfig.memberCountProductTypes` lists the type. */
   memberStatIcon?: IconComponent;
   /** Hides the member-count column in the members table until a user shows it. */
-  hiddenMemberCount?: boolean;
+  hideMemberCount?: boolean;
   /** Search param that opens a row on its list page; the page's `validateSearch` must declare it too. */
   deepLinkParam?: string;
   /** Product that shows this product on screen; a deep link opens the host at the notification's context id. */
@@ -82,7 +82,7 @@ const channels = new Map<ChannelEntityType, ChannelModuleConfig>();
 const products = new Map<ProductEntityType, ProductModuleConfig>();
 /** Resolved once at registration: the menu sheet holds the section as a prop, so its identity stays put. */
 const menuSections = new Map<ChannelEntityType, MenuSectionOptions>();
-const hiddenMemberCounts = new Set<string>();
+const typesHidingMemberCount = new Set<string>();
 
 interface EntityModule {
   name: string;
@@ -103,7 +103,7 @@ export function registerEntityModule({ name, channel, product }: EntityModule): 
     products.set(product.entityType, product);
   }
   const entity = channel ?? product;
-  if (entity?.hiddenMemberCount) hiddenMemberCounts.add(entity.entityType);
+  if (entity?.hideMemberCount) typesHidingMemberCount.add(entity.entityType);
 }
 
 export const getChannelModule = (entityType: ChannelEntityType) => channels.get(entityType);
@@ -126,4 +126,4 @@ export function getProductDeepLink(entityType: ProductEntityType): { param?: str
   return { param: product?.deepLinkParam, hostParam: host ? products.get(host)?.deepLinkParam : undefined };
 }
 
-export const isMemberCountHidden = (entityType: string): boolean => hiddenMemberCounts.has(entityType);
+export const isMemberCountHidden = (entityType: string): boolean => typesHidingMemberCount.has(entityType);

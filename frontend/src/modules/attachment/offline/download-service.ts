@@ -31,8 +31,8 @@ const matchesMimePattern = (mimeType: string, pattern: string): boolean =>
 
 /** Whether the `localBlobStorage` limits let a device keep the file itself; previews are kept either way. */
 const keepsFile = ({ size, contentType }: Attachment): boolean => {
-  const { maxFileSize, excludedContentTypes, allowedContentTypes } = appConfig.localBlobStorage;
-  if (maxFileSize && size > maxFileSize) return false;
+  const { maxFileBytes, excludedContentTypes, allowedContentTypes } = appConfig.localBlobStorage;
+  if (maxFileBytes && size > maxFileBytes) return false;
   if (!contentType) return true;
   if (excludedContentTypes.some((pattern) => matchesMimePattern(contentType, pattern))) return false;
   return !allowedContentTypes.length || allowedContentTypes.some((pattern) => matchesMimePattern(contentType, pattern));
@@ -198,7 +198,7 @@ class AttachmentDownloadService {
 
       // A full budget still takes attachments newer than the oldest stored: the trim below drops the oldest.
       const { bytes, oldestRank } = await attachmentStorage.offlineUsage();
-      const candidates = pending.filter((entry) => bytes < rules.budget || -entry.priority > oldestRank).sort((a, b) => a.priority - b.priority);
+      const candidates = pending.filter((entry) => bytes < rules.budgetBytes || -entry.priority > oldestRank).sort((a, b) => a.priority - b.priority);
 
       // A row whose attachment this tab's cache lacks stays pending for a tab that holds the attachment.
       const batch: { attachment: Attachment; organizationId: string }[] = [];

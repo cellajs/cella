@@ -13,7 +13,7 @@ import '#/modules.app'; // composition root: the queues to create are declared o
 import { durationSuffix, timestamp } from '#/utils/console';
 
 /** Ceiling on the wait for the background index builds of a pg-boss upgrade. */
-const BAM_WAIT_MS = 10 * 60 * 1000;
+const backgroundMigrationWaitMs = 10 * 60 * 1000;
 
 /** `queue` columns that name a queue's table or fix its shape. */
 const ownerOnlyQueueColumns = ['name', 'policy', 'partition', 'table_name'];
@@ -70,7 +70,7 @@ END $$;
 
 /** Waits for pg-boss's background index builds so the owner finishes them, not a runtime role later. */
 async function waitForBackgroundMigrations(boss: PgBoss): Promise<void> {
-  const deadline = Date.now() + BAM_WAIT_MS;
+  const deadline = Date.now() + backgroundMigrationWaitMs;
   for (;;) {
     const summary = await boss.getBamStatus();
     const failed = summary.find((row) => row.status === 'failed');

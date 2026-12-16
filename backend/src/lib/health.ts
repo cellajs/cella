@@ -18,7 +18,7 @@ import { TTLCache } from '#/lib/ttl-cache';
 import { log } from '#/utils/logger';
 
 /** One database check per 5 s, shared by concurrent requests: a check opens a connection and the route is public. */
-const databaseCache = new TTLCache<{ connected: boolean; latencyMs: number | null }>({ maxSize: 1, defaultTtl: 5_000 });
+const databaseCache = new TTLCache<{ connected: boolean; latencyMs: number | null }>({ maxEntries: 1, defaultTtlMs: 5_000 });
 
 /** Checks the database on a connection of its own: a frozen server counts as unreachable at the check's deadline. */
 function checkDatabase(): Promise<{ connected: boolean; latencyMs: number | null }> {
@@ -38,7 +38,7 @@ function gradeCdcSocket(): HealthComponent {
 }
 
 /** One jobs read per 10 s, shared by concurrent requests: a read scans the whole job table and the route is public. */
-const jobsCache = new TTLCache<HealthComponent>({ maxSize: 1, defaultTtl: 10_000 });
+const jobsCache = new TTLCache<HealthComponent>({ maxEntries: 1, defaultTtlMs: 10_000 });
 
 /** Forgets the cached jobs component. */
 export const clearJobsHealthCache = () => jobsCache.clear();

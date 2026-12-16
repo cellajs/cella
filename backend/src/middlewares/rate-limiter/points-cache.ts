@@ -20,7 +20,7 @@ const maxEntries = 50_000;
 /** The longest window a limiter may count in process: an entry is kept this long after its last write. */
 export const maxWindowMs = 60 * 60 * 1000;
 
-const pointsCache = new TTLCache<PointsEntry>({ maxSize: maxEntries, defaultTtl: maxWindowMs });
+const pointsCache = new TTLCache<PointsEntry>({ maxEntries, defaultTtlMs: maxWindowMs });
 
 /** The cache keeps an entry past its window, up to an hour after its last write. */
 const liveEntry = (key: string): PointsEntry | undefined => {

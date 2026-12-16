@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, cf6daf60)
 
 import { readRateLimit } from 'shared/sync/sync-pace';
 import { pause } from '~/utils/waits';

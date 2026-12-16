@@ -40,9 +40,9 @@ export interface PreconditionContext {
 export interface PreconditionTarget {
   entityType: SingleEntityType;
   param: string;
-  write: boolean;
+  writes: boolean;
   /** The route's 200 is the entity itself and carries the entity tag. */
-  representation: boolean;
+  answersEntity: boolean;
 }
 
 /** The strong entity tag of a row version: every write moves `updatedAt`. */
@@ -121,7 +121,7 @@ export const preconditionTarget = ({ method, path }: { method: string; path: str
   const match = /\/\{(\w+)\}(\/~[a-z][a-z0-9-]*)?$/.exec(path);
   const entityType = match && entityTypeOfIdParam.get(match[1]);
   if (!match || !entityType || (match[2] && method === 'get')) return undefined;
-  return { entityType, param: match[1], write: method !== 'get', representation: !match[2] && (method === 'get' || method === 'patch') };
+  return { entityType, param: match[1], writes: method !== 'get', answersEntity: !match[2] && (method === 'get' || method === 'patch') };
 };
 
 const etagDescription =
@@ -134,8 +134,8 @@ type ParameterDoc = NonNullable<RouteConfig['parameters']>[number];
 const tagListSchema = { type: 'string' as const, maxLength: maxLength.field };
 
 /** The conditional request headers a route documents. */
-export const preconditionHeaders = ({ write }: PreconditionTarget): ParameterDoc[] => [
-  ...(write
+export const preconditionHeaders = ({ writes }: PreconditionTarget): ParameterDoc[] => [
+  ...(writes
     ? []
     : [
         {
@@ -148,7 +148,7 @@ export const preconditionHeaders = ({ write }: PreconditionTarget): ParameterDoc
   {
     name: 'If-Match',
     in: 'header',
-    description: write
+    description: writes
       ? 'Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.'
       : 'Entity tags from `ETag`, or `*`: unless the resource still has one, the answer is 412.',
     schema: tagListSchema,
@@ -157,16 +157,16 @@ export const preconditionHeaders = ({ write }: PreconditionTarget): ParameterDoc
 
 type ResponseDoc = RouteConfig['responses'][string];
 
-/** The 200 of a representation route with the `ETag` header, and on a read the 304 beside it. */
+/** The 200 of a route that answers the entity, with the `ETag` header, and on a read the 304 beside it. */
 export const preconditionResponses = (target: PreconditionTarget, ok: ResponseDoc | undefined) => {
-  if (!target.representation || !ok || '$ref' in ok) return {};
+  if (!target.answersEntity || !ok || '$ref' in ok) return {};
   const headers =
     ok.headers instanceof z.ZodObject
       ? ok.headers.extend({ ETag: z.string().openapi({ description: etagDescription }) })
       : { ...ok.headers, ...etagHeader };
   return {
     200: { ...ok, headers },
-    ...(!target.write && {
+    ...(!target.writes && {
       304: { description: 'Not modified\n\nThe resource still has an entity tag `If-None-Match` lists.', headers: etagHeader },
     }),
   };
@@ -202,7 +202,7 @@ const unsupportedHeaders = ['If-Modified-Since', 'If-Unmodified-Since'];
  * Conditional requests (RFC 9110 section 13) on one channel or product.
  * `no-store`: the tag does not version the body's counts and membership. `no-transform`: compression weakens the tag.
  */
-export const preconditionsMiddleware = ({ entityType, param, write, representation }: PreconditionTarget): XMiddlewareHandler =>
+export const preconditionsMiddleware = ({ entityType, param, writes, answersEntity }: PreconditionTarget): XMiddlewareHandler =>
   xMiddleware({ functionName: 'preconditionsMiddleware', errors: [400, 412] }, async (ctx, next) => {
     for (const name of unsupportedHeaders) {
       if (ctx.req.header(name) !== undefined) throw invalidHeader(name, `${name} is not supported: send If-Match or If-None-Match.`);
@@ -210,7 +210,7 @@ export const preconditionsMiddleware = ({ entityType, param, write, representati
     const ifMatch = readTagList(ctx, 'If-Match');
     const ifNoneMatch = readTagList(ctx, 'If-None-Match');
     const conditions: WritePreconditions | undefined =
-      write && (ifMatch || ifNoneMatch)
+      writes && (ifMatch || ifNoneMatch)
         ? { entityType, id: (ctx.req.param(param) ?? '').toLowerCase(), ifMatch, ifNoneMatch, evaluated: false }
         : undefined;
     if (conditions) ctx.set('preconditions', conditions);
@@ -221,7 +221,7 @@ export const preconditionsMiddleware = ({ entityType, param, write, representati
     if (conditions && !conditions.evaluated && ctx.res.ok) {
       authoringMistake(`${route} wrote without checking its preconditions: read its ${entityType} through getValidProduct or getValidChannel.`);
     }
-    if (!representation || ctx.res.status !== 200) return;
+    if (!answersEntity || ctx.res.status !== 200) return;
 
     const version = versionOf(
       await ctx.res
@@ -235,8 +235,8 @@ export const preconditionsMiddleware = ({ entityType, param, write, representati
       return;
     }
     const tag = entityTag(entityType, version.id, version.updatedAt);
-    if (!write && ifMatch && !strongMatch(ifMatch, tag)) throw preconditionFailed(entityType);
+    if (!writes && ifMatch && !strongMatch(ifMatch, tag)) throw preconditionFailed(entityType);
     const headers = { ETag: tag, 'Cache-Control': 'no-store, no-transform' };
-    if (!write && ifNoneMatch && weakMatch(ifNoneMatch, tag)) ctx.res = new Response(null, { status: 304, headers });
+    if (!writes && ifNoneMatch && weakMatch(ifNoneMatch, tag)) ctx.res = new Response(null, { status: 304, headers });
     else for (const [name, value] of Object.entries(headers)) ctx.header(name, value);
   });

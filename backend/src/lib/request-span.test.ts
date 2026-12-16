@@ -60,7 +60,7 @@ describe('requestSpanAttributes', () => {
   });
 
   it('names the proof a request presented and a known browser, for a request no proof verified', () => {
-    expect(requestSpanAttributes({ presented: 'api_key', knownBrowser: true })).toEqual({
+    expect(requestSpanAttributes({ presented: 'api_key', fromKnownBrowser: true })).toEqual({
       'proof.presented': 'api_key',
       'request.known_browser': true,
     });

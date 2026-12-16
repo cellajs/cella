@@ -7,13 +7,13 @@ import { appConfig } from 'shared';
 import { embeddedSessionHeader } from 'shared/embedded-session';
 import { releaseHeader } from 'shared/release-header';
 import { ApiError, gatewayStatuses, NetworkError } from '~/lib/api';
-import { noteApiRelease, takesUpdates } from '~/lib/app-update';
 import { reportNetworkFailure, reportReachable } from '~/lib/connectivity';
 import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
 import { setSessionBaggage } from '~/lib/monitoring';
 import { noteOwnWrite } from '~/lib/own-writes';
 import { isReadRefusal, recordRateLimit, waitForReadRateLimit } from '~/lib/rate-limits';
 import { serverDownStore } from '~/lib/server-down-store';
+import { noteApiRelease, takesUpdates } from '~/service-worker/app-update';
 
 /** A 4xx gets no `type`: its status describes the error. */
 const apiErrorFromStatus = (status: number) => {

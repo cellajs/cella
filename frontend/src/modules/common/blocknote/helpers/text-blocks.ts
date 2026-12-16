@@ -105,15 +105,15 @@ const nestedLossyHtml = (html: string) => {
   // The last list item seen at each depth
   const items: Element[] = [];
   for (const element of [...body.children]) {
-    const list = element.matches('ul, ol');
-    const level = levelOf(list ? element.querySelector(':scope > li') : element);
+    const isList = element.matches('ul, ol');
+    const level = levelOf(isList ? element.querySelector(':scope > li') : element);
     const parent = level > 0 ? items[level - 1] : undefined;
     if (parent) {
       element.removeAttribute('data-nesting-level');
       parent.append(element);
     }
     items.length = Math.min(items.length, level);
-    for (const item of list ? element.querySelectorAll('li') : []) {
+    for (const item of isList ? element.querySelectorAll('li') : []) {
       const depth = levelOf(item, level);
       items[depth] = item;
       items.length = depth + 1;

@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 5c16eb48)
 
 import { appConfig } from 'shared';
 import { embeddedHandoffKey } from 'shared/embedded-session';

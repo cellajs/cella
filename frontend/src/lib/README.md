@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 6a9ff5ef) -->
 # Frontend Library Notes
 
 `lib/` holds what works for the whole page underneath `query/` and the modules, and imports from neither. Two exceptions: the module registry, which names modules by design, and `monitoring`, which reads the user's id. Its files by group:
@@ -6,7 +6,6 @@
 - Boot side effects: `zod-config`, `history-bind`, `embedded-context`, `monitoring` and `i18n`, in the order `main.tsx` imports them. A file is imported for its side effect when its work must run before other modules evaluate. Work that needs only the document is an `init*()` call in the `main.tsx` body: `input-modality` here, which modules read, and the rest in `modules/shell/`.
 - How the page was loaded: `embedded-context`, in an LTI platform's frame, and `memory-boot`, which keeps nothing on the device.
 - The API transport: `api-client`, `api` (its errors), `get-error-info` (their texts), `connectivity`, `server-down-store`, `rate-limits` and `own-writes`.
-- The release update: `sw`, `sw-messages`, `app-update` and `idle-takeover`.
 - Telemetry: `monitoring`.
 - i18n: `i18n`, `i18n-locales` and `form-error-message`.
 - The module registry: `module`, `entity-modules` and `placements`.

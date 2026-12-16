@@ -15,22 +15,22 @@ export interface OfflineFilesRules {
   previews: boolean;
   /** The file in the variants a viewer shows: converted, else original, and both for a text file. */
   files: boolean;
-  /** Bytes the downloads may take on this device; the newest attachments are kept. */
-  budget: number;
+  /** What the downloads may take on this device; the newest attachments are kept. */
+  budgetBytes: number;
 }
 
 const megabyte = 1024 * 1024;
 
 const tierRules: Record<OfflineFilesTier, OfflineFilesRules> = {
-  off: { previews: false, files: false, budget: 0 },
-  previews: { previews: true, files: false, budget: 50 * megabyte },
-  recent: { previews: true, files: true, budget: 250 * megabyte },
-  all: { previews: true, files: true, budget: Number.POSITIVE_INFINITY },
+  off: { previews: false, files: false, budgetBytes: 0 },
+  previews: { previews: true, files: false, budgetBytes: 50 * megabyte },
+  recent: { previews: true, files: true, budgetBytes: 250 * megabyte },
+  all: { previews: true, files: true, budgetBytes: Number.POSITIVE_INFINITY },
 };
 
 export const offlineFilesRules = (tier: OfflineFilesTier): OfflineFilesRules => {
   const rules = tierRules[tier];
-  return { ...rules, budget: Math.min(rules.budget, appConfig.localBlobStorage.maxTotalSize) };
+  return { ...rules, budgetBytes: Math.min(rules.budgetBytes, appConfig.localBlobStorage.maxTotalBytes) };
 };
 
 /** A touch device keeps previews only until its user picks more: phones have less room and often pay for data. */

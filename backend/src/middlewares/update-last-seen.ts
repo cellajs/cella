@@ -9,8 +9,8 @@ import { log } from '#/utils/logger';
 
 const throttleMs = 5 * 60 * 1000;
 
-/** When each actor was last stamped; past `maxSize` the oldest entry goes, and that actor is stamped again early. */
-const lastStamped = new TTLCache<number>({ maxSize: 50_000, defaultTtl: throttleMs });
+/** When each actor was last stamped; past `maxEntries` the oldest entry goes, and that actor is stamped again early. */
+const lastStamped = new TTLCache<number>({ maxEntries: 50_000, defaultTtlMs: throttleMs });
 
 /** Writes `lastSeenAt` at most once per `throttleMs`; a failed write is not retried within the window. */
 export const updateLastSeenAt = (actorId: string): void => {

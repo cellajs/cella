@@ -8,8 +8,8 @@ describe('TTLCache', () => {
 
   beforeEach(() => {
     cache = new TTLCache<string>({
-      maxSize: 3,
-      defaultTtl: 1000, // 1 second
+      maxEntries: 3,
+      defaultTtlMs: 1000,
     });
   });
 
@@ -83,8 +83,8 @@ describe('TTLCache', () => {
   describe('TTL expiration', () => {
     it('should expire entries after TTL', async () => {
       const shortTtlCache = new TTLCache<string>({
-        maxSize: 10,
-        defaultTtl: 50, // 50ms
+        maxEntries: 10,
+        defaultTtlMs: 50,
       });
 
       shortTtlCache.set('key1', 'value1');
@@ -223,7 +223,7 @@ describe('TTLCache', () => {
     });
 
     it('keeps the reads of two caches apart', async () => {
-      const other = new TTLCache<string>({ maxSize: 3, defaultTtl: 1000 });
+      const other = new TTLCache<string>({ maxEntries: 3, defaultTtlMs: 1000 });
       const held = heldRead();
       const otherRead = vi.fn(async () => 'other');
 

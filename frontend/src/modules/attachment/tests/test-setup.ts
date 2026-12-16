@@ -7,8 +7,8 @@ export const mockAttachmentAppConfig = {
   slug: 'test',
   localBlobStorage: {
     enabled: true,
-    maxFileSize: 50 * 1024 * 1024,
-    maxTotalSize: 100 * 1024 * 1024,
+    maxFileBytes: 50 * 1024 * 1024,
+    maxTotalBytes: 100 * 1024 * 1024,
     allowedContentTypes: [],
     excludedContentTypes: ['video/*'],
     downloadConcurrency: 2,

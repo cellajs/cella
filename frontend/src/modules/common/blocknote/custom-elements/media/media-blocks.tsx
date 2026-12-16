@@ -122,14 +122,14 @@ function LiveMedia({ block, editor }: MediaRenderProps) {
   const claimedBefore = useExtensionState(mediaUploadsExtension, { editor, selector: (state) => state.everClaimed.has(block.id) });
   const presenceLive = useExtensionState(editorPropsExtension, { editor, selector: (state) => state.presenceLive });
   const claimsComplete = useExtensionState(mediaUploadsExtension, { editor, selector: (state) => state.claimsComplete });
-  const tile = useExtensionState(fileGroupExtension, { editor, selector: (state) => state.members.has(block.id) });
+  const isTile = useExtensionState(fileGroupExtension, { editor, selector: (state) => state.members.has(block.id) });
   const { url, name, size } = block.props;
   // Any member can put any id in their presence: only a block without a file waits on that uploader.
   const elsewhere = !url && !uploading ? uploader : undefined;
   // An upload always sets a name and a size; a picture whose outside address was blanked keeps only its alt text.
   const fromUpload = !!name && size > 0;
   const unfinished = useUnclaimedFor(!url && !uploading && !elsewhere && fromUpload && presenceLive && claimsComplete, block.id, claimedBefore);
-  if (tile) {
+  if (isTile) {
     const upload = uploading || elsewhere ? { note: elsewhere && uploaderNote(elsewhere) } : null;
     return <LiveTile block={block} editor={editor} upload={upload} />;
   }

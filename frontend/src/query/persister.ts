@@ -3,7 +3,6 @@
 import { type DehydratedState, type DehydrateOptions, dehydrate, hydrate, type Query, type QueryClient } from '@tanstack/react-query';
 import { appConfig } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
-import { isReleaseStale, setReleaseStale } from '~/lib/app-update';
 import { sharedNamePrefix } from '~/lib/embedded-context';
 import { captureHandledError } from '~/lib/monitoring';
 import { productTypeOf } from '~/query/lists/create-query-keys';
@@ -11,6 +10,7 @@ import { getLocalUserDb, type LocalUserDatabase, type PersistedMetaRecord, type 
 import { resetSyncRecord, restoreSyncRecord, type SyncRecord, syncStore } from '~/query/sync/sync-store';
 import type { DehydratedMutation, DehydratedQuery } from '~/query/types';
 import { hasStx, upgradePersistedMutation, withVariablesVersion } from '~/query/writes/mutation-variables';
+import { isReleaseStale, setReleaseStale } from '~/service-worker/app-update';
 import { onPageHide } from '~/utils/on-page-hide';
 
 /** A stored queue with each mutation in the variables shape this release reads; one that cannot get there is left out. */
@@ -266,11 +266,11 @@ function requestFlush(): Promise<void> {
   return flight;
 }
 
-function oweWrite(queue: boolean): void {
+function oweWrite(queueChanged: boolean): void {
   if (!source) return;
   writeOwed = true;
   // A queue change waits one task: its mutation's optimistic rows, set in this task, join the same transaction.
-  if (queue && !queueWriteArmed) {
+  if (queueChanged && !queueWriteArmed) {
     if (timer) clearTimeout(timer);
     timer = setTimeout(requestFlush, 0);
     queueWriteArmed = true;

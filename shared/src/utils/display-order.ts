@@ -25,8 +25,8 @@ export const getOrderBetween = (prev: number | undefined, next: number | undefin
 /** With `ascending` (the default) the visual top is the lowest order, descending the highest. */
 export const getEdgeOrder = (existingOrders: number[], edge: 'top' | 'bottom', ascending = true): number => {
   if (existingOrders.length === 0) return defaultOrder;
-  const useMin = (edge === 'top') === ascending;
-  return useMin ? Math.min(...existingOrders) - orderGap : Math.max(...existingOrders) + orderGap;
+  const edgeIsMin = (edge === 'top') === ascending;
+  return edgeIsMin ? Math.min(...existingOrders) - orderGap : Math.max(...existingOrders) + orderGap;
 };
 
 /**
@@ -66,13 +66,13 @@ const pickCleanOrder = (prev: number, next: number, taken: Set<number>): number 
 
 /** Order for an item dropped on a target's edge; pass `ascending = false` for a descending list. */
 export const getRelativeOrder = (items: OrderedItem[], targetOrder: number, sourceId: string, edge: string, ascending = true): number => {
-  const insertBefore = ascending ? edge === 'top' : edge === 'bottom';
+  const goesBefore = ascending ? edge === 'top' : edge === 'bottom';
 
   const sourceOrder = items.find((item) => item.id === sourceId)?.displayOrder;
   const sorted = items.filter((item) => item.id !== sourceId).toSorted((a, b) => a.displayOrder - b.displayOrder);
   const taken = new Set(sorted.map((item) => item.displayOrder));
 
-  const pastTarget = () => (insertBefore ? Math.floor(targetOrder) - orderGap : Math.ceil(targetOrder) + orderGap);
+  const pastTarget = () => (goesBefore ? Math.floor(targetOrder) - orderGap : Math.ceil(targetOrder) + orderGap);
 
   const targetIdx = sorted.findIndex((item) => item.displayOrder === targetOrder);
   if (targetIdx === -1) {
@@ -81,14 +81,14 @@ export const getRelativeOrder = (items: OrderedItem[], targetOrder: number, sour
     return pastTarget();
   }
 
-  const neighbor = sorted[insertBefore ? targetIdx - 1 : targetIdx + 1]?.displayOrder;
-  const [prev, next] = insertBefore ? [neighbor, targetOrder] : [targetOrder, neighbor];
+  const neighbor = sorted[goesBefore ? targetIdx - 1 : targetIdx + 1]?.displayOrder;
+  const [prev, next] = goesBefore ? [neighbor, targetOrder] : [targetOrder, neighbor];
 
   // Dropped on the edge facing it: the place is unchanged, so a new order would only churn a write
   const staysInPlace = sourceOrder !== undefined && (prev === undefined || prev < sourceOrder) && (next === undefined || sourceOrder < next);
   if (staysInPlace) return sourceOrder;
 
   if (prev === undefined || next === undefined) return pastTarget();
-  if (next - prev < minOrderGap) return targetOrder + (insertBefore ? -orderGap : orderGap);
+  if (next - prev < minOrderGap) return targetOrder + (goesBefore ? -orderGap : orderGap);
   return pickCleanOrder(prev, next, taken);
 };

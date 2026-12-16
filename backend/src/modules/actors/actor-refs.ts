@@ -18,7 +18,7 @@ const actorRefSelect = {
 };
 
 /** References by actor id for 10 seconds: a name or picture changed by another process shows that much later. */
-const actorRefCache = new TTLCache<ActorRef>({ maxSize: 5000, defaultTtl: 10_000 });
+const actorRefCache = new TTLCache<ActorRef>({ maxEntries: 5000, defaultTtlMs: 10_000 });
 
 /** After a change to the name, slug or picture of a user or a service account, or its deletion. */
 export const dropCachedActorRef = (actorId: string): void => {

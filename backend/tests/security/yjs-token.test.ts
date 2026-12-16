@@ -18,7 +18,7 @@ import { paragraph, seedAttachment } from './yjs-helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-const TOKEN_TTL_MS = 90 * 1000;
+const tokenTtlMs = 90 * 1000;
 
 /** The relay trusts every claim of a Yjs token: the backend signs a token only for an entity the caller may update. */
 describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', async () => {
@@ -68,8 +68,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
       tenantId: owner.tenantId,
       organizationId: owner.organization.id,
     });
-    expect(exp).toBeGreaterThanOrEqual(before + TOKEN_TTL_MS);
-    expect(exp).toBeLessThanOrEqual(Date.now() + TOKEN_TTL_MS);
+    expect(exp).toBeGreaterThanOrEqual(before + tokenTtlMs);
+    expect(exp).toBeLessThanOrEqual(Date.now() + tokenTtlMs);
 
     expect((await tokenFor(member.sessionCookie, ownScope(), membersAttachment.id)).response.status).toBe(200);
   });

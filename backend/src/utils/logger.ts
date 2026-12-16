@@ -29,8 +29,8 @@ const extractBase = (ctx: RequestContext | null, meta?: LogMeta) => {
   const { tenantId, tenant, user, organizationId, requestId, session } = ctx.var;
   // Either spelling: the export names a line's `tenantId` as `tenant.id`.
   const namesOtherTenant = (key: string) => !!meta && key in meta && meta[key] !== tenantId;
-  const ownTenant = !namesOtherTenant('tenantId') && !namesOtherTenant('tenant.id');
-  return { tenantId, ...(ownTenant && { tenantKind: tenant?.kind }), userId: user?.id, organizationId, requestId, sessionId: session?.id };
+  const namesNoOtherTenant = !namesOtherTenant('tenantId') && !namesOtherTenant('tenant.id');
+  return { tenantId, ...(namesNoOtherTenant && { tenantKind: tenant?.kind }), userId: user?.id, organizationId, requestId, sessionId: session?.id };
 };
 
 const logAt =

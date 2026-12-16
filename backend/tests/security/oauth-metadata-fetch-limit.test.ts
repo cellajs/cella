@@ -21,19 +21,19 @@ import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
 vi.unmock('#/middlewares/rate-limiter/core');
 
-const FLOODED_HOST = 'metadata-flood.example';
-const CIMD_ID = 'https://mcp-client.example/oauth/client.json';
+const floodedHost = 'metadata-flood.example';
+const cimdId = 'https://mcp-client.example/oauth/client.json';
 /** A client whose document also names a sector identifier, and that sector document. */
-const SECTOR_CLIENT_ID = 'https://sector-client.example/oauth/client.json';
-const SECTOR_URI = 'https://sector-target.example/sector.json';
-const APP_ID = 'fetch-budget-portfolio';
-const REDIRECT_URI = 'http://localhost:9999/callback';
+const sectorClientId = 'https://sector-client.example/oauth/client.json';
+const sectorUri = 'https://sector-target.example/sector.json';
+const appId = 'fetch-budget-portfolio';
+const redirectUri = 'http://localhost:9999/callback';
 
-/** The MCP client's own metadata document, served at `CIMD_ID` without cache headers. */
+/** The MCP client's own metadata document, served at `cimdId` without cache headers. */
 const cimdDocument = {
-  client_id: CIMD_ID,
+  client_id: cimdId,
   client_name: 'MCP client',
-  redirect_uris: [REDIRECT_URI],
+  redirect_uris: [redirectUri],
   token_endpoint_auth_method: 'none',
   grant_types: ['authorization_code', 'refresh_token'],
   response_types: ['code'],
@@ -54,15 +54,15 @@ describe('authorization server fetch budget', async () => {
   beforeAll(async () => {
     oauth = await startTestOauthServer();
     vi.mocked(guardedFetch).mockImplementation(async (url, init) => {
-      if (url === CIMD_ID || url === SECTOR_CLIENT_ID) {
+      if (url === cimdId || url === sectorClientId) {
         fetched.push(url);
-        return jsonAnswer(url, 200, { ...cimdDocument, client_id: url, ...(url === SECTOR_CLIENT_ID && { sector_identifier_uri: SECTOR_URI }) });
+        return jsonAnswer(url, 200, { ...cimdDocument, client_id: url, ...(url === sectorClientId && { sector_identifier_uri: sectorUri }) });
       }
-      if (url === SECTOR_URI) {
+      if (url === sectorUri) {
         fetched.push(url);
-        return jsonAnswer(url, 200, [REDIRECT_URI]);
+        return jsonAnswer(url, 200, [redirectUri]);
       }
-      if (!new URL(url).hostname.endsWith(FLOODED_HOST)) return realGuardedFetch(url, init);
+      if (!new URL(url).hostname.endsWith(floodedHost)) return realGuardedFetch(url, init);
       fetched.push(url);
       return jsonAnswer(url, 404, 'not found');
     });
@@ -81,7 +81,7 @@ describe('authorization server fetch budget', async () => {
     url.search = new URLSearchParams({
       client_id: clientId,
       response_type: 'code',
-      redirect_uri: REDIRECT_URI,
+      redirect_uri: redirectUri,
       scope: 'attachment:read',
       ...(resource && { resource }),
       code_challenge: 'x'.repeat(43),
@@ -90,7 +90,7 @@ describe('authorization server fetch budget', async () => {
     return fetch(url, { redirect: 'manual', headers: { 'x-forwarded-for': ip, ...(cookie && { Cookie: cookie }) } });
   };
 
-  const firstTimeClient = (n: number) => `https://client-${n}-${nanoid(6)}.${FLOODED_HOST}/metadata.json`;
+  const firstTimeClient = (n: number) => `https://client-${n}-${nanoid(6)}.${floodedHost}/metadata.json`;
 
   async function spendBudget(ip: string) {
     // An unknown client costs two fetches per request: the budget runs out within `fetchBudget` requests.
@@ -105,15 +105,15 @@ describe('authorization server fetch budget', async () => {
   async function grantTo(clientId: string) {
     const org = await createTestOrganization();
     const member = await createFactorOrgUser(call, org.tenantId, org.id, `member-${nanoid(8)}`);
-    if (clientId === APP_ID) {
+    if (clientId === appId) {
       // A registered app acts in a tenant only where an admin installed it.
       const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
-      await registerApp({ id: APP_ID, name: 'Portfolio', redirectUris: [REDIRECT_URI] });
-      await installApp(org, admin.sessionCookie, APP_ID);
+      await registerApp({ id: appId, name: 'Portfolio', redirectUris: [redirectUri] });
+      await installApp(org, admin.sessionCookie, appId);
     }
     const granted = await authorizationCodeToken(oauth.issuer, {
       clientId,
-      redirectUri: REDIRECT_URI,
+      redirectUri: redirectUri,
       scope: 'attachment:read',
       resource: resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id }),
       sessionCookie: member.sessionCookie,
@@ -164,7 +164,7 @@ describe('authorization server fetch budget', async () => {
     const ip = randomIp();
 
     const browser = new CookieJar([member.sessionCookie]);
-    const start = await authorize(ip, CIMD_ID, { resource, cookie: browser.header() });
+    const start = await authorize(ip, cimdId, { resource, cookie: browser.header() });
     browser.absorb(start);
     const uid = /\/oauth\/interaction\/([^/?]+)/.exec(start.headers.get('location') ?? '')?.[1];
     expect(uid).toBeTruthy();
@@ -196,13 +196,13 @@ describe('authorization server fetch budget', async () => {
     const before = fetched.length;
 
     // Every use of the client resolves it again; only its own document is fetched, once, from the budget.
-    for (let n = 0; n < 5; n++) expect((await authorize(ip, SECTOR_CLIENT_ID)).status).toBe(303);
-    expect(fetched.slice(before)).toEqual([SECTOR_CLIENT_ID]);
+    for (let n = 0; n < 5; n++) expect((await authorize(ip, sectorClientId)).status).toBe(303);
+    expect(fetched.slice(before)).toEqual([sectorClientId]);
   });
 
   it('lets known clients refresh from one address more often than the budget allows fetches', async () => {
     // A hosted client refreshing for many people behind one egress address, or an office behind one NAT address.
-    for (const clientId of [APP_ID, CIMD_ID]) {
+    for (const clientId of [appId, cimdId]) {
       let refreshToken = await grantTo(clientId);
       const ip = randomIp();
       const before = fetched.length;
@@ -213,7 +213,7 @@ describe('authorization server fetch budget', async () => {
         refreshToken = String(rotated.body.refresh_token);
       }
       // A registered app is never fetched; the MCP client's document is cached from its authorization request.
-      if (clientId === APP_ID) expect(fetched).toHaveLength(before);
+      if (clientId === appId) expect(fetched).toHaveLength(before);
     }
   });
 

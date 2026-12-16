@@ -93,15 +93,15 @@ const openedHtml = (html: string) => {
 interface FormattedTextProps {
   /** `markdown` as written, or the HTML a formatted paste was saved as. */
   source: string;
-  markdown: boolean;
+  parseMarkdown: boolean;
   /** True once a reader opened the file: links work and task boxes show. */
   opened?: boolean;
   className?: string;
 }
 
 /** Synchronous: the static render's first pass draws a preview too. */
-export function FormattedText({ source, markdown, opened = false, className }: FormattedTextProps) {
-  const html = markdown ? markdownToHTML(source) : withoutObjectCharacters(source);
+export function FormattedText({ source, parseMarkdown, opened = false, className }: FormattedTextProps) {
+  const html = parseMarkdown ? markdownToHTML(source) : withoutObjectCharacters(source);
   return (
     <div
       className={cn('bn-file-text bn-file-markdown', className)}
@@ -228,9 +228,9 @@ export function FileContent({ name, mimeType, text: file, className }: FileConte
       return rows?.length ? <FileTable rows={rows} className={className} /> : asWritten;
     }
     case 'markdown':
-      return <FormattedText source={text} markdown opened className={className} />;
+      return <FormattedText source={text} parseMarkdown opened className={className} />;
     case 'formatted':
-      return <FormattedText source={text.slice(formattedTextHeader.length)} markdown={false} opened className={className} />;
+      return <FormattedText source={text.slice(formattedTextHeader.length)} parseMarkdown={false} opened className={className} />;
     case 'code':
       return <FileCode text={text} language={format.language} live className={className} />;
     case 'text':

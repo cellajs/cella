@@ -23,7 +23,7 @@ import {
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-const RECHECK_INTERVAL_MS = 60_000;
+const recheckIntervalMs = 60_000;
 
 beforeAll(() => {
   // Only interval timers are fake: the stream and the database run in real time.
@@ -54,7 +54,7 @@ describe('The stream recheck closes streams whose session no longer holds', () =
     await stamp(revoked.id, { revokedAt, revokedBy: user.id, revocationReason: 'other_session' });
     await stamp(replaced.id, { revokedAt, revocationReason: 'replaced' });
 
-    vi.advanceTimersByTime(RECHECK_INTERVAL_MS);
+    vi.advanceTimersByTime(recheckIntervalMs);
 
     await expectClosedWith(revokedStream, 'unauthorized');
     await expectClosedWith(replacedStream, 'session_replaced');
@@ -69,7 +69,7 @@ describe('The stream recheck closes streams whose session no longer holds', () =
 
     await stamp(expired.id, { expiresAt: new Date(Date.now() - 1000).toISOString() });
 
-    vi.advanceTimersByTime(RECHECK_INTERVAL_MS);
+    vi.advanceTimersByTime(recheckIntervalMs);
 
     await expectClosedWith(expiredStream, 'unauthorized');
     expectStillOpen(user.id, liveStream);
@@ -84,7 +84,7 @@ describe('The stream recheck closes streams whose session no longer holds', () =
     // The session rows go with the user.
     await getAdminDb('test arrange').delete(usersTable).where(eq(usersTable.id, user.id));
 
-    vi.advanceTimersByTime(RECHECK_INTERVAL_MS);
+    vi.advanceTimersByTime(recheckIntervalMs);
 
     await expectClosedWith(removedStream, 'unauthorized');
     expectStillOpen(bystander.id, keptStream);
@@ -100,7 +100,7 @@ describe('The stream recheck closes streams whose session no longer holds', () =
     const revokedStream = await openStream(admin.id, fromElsewhere(revoked));
 
     await stamp(revoked.id, { revokedAt: new Date().toISOString(), revocationReason: 'other_session' });
-    vi.advanceTimersByTime(RECHECK_INTERVAL_MS);
+    vi.advanceTimersByTime(recheckIntervalMs);
 
     // The recheck ran, and the admin's stream from this address stays.
     await expectClosedWith(revokedStream, 'unauthorized');
@@ -118,7 +118,7 @@ describe('The stream recheck closes streams whose session no longer holds', () =
     await stamp(stalledSession.id, { revokedAt, revocationReason: 'other_session' });
     await stamp(otherSession.id, { revokedAt, revocationReason: 'other_session' });
 
-    vi.advanceTimersByTime(RECHECK_INTERVAL_MS);
+    vi.advanceTimersByTime(recheckIntervalMs);
 
     await expectClosedWith(otherStream, 'unauthorized');
 
@@ -128,7 +128,7 @@ describe('The stream recheck closes streams whose session no longer holds', () =
     await stamp(late.id, { revokedAt: new Date().toISOString(), revocationReason: 'other_session' });
     await vi.waitFor(
       () => {
-        vi.advanceTimersByTime(RECHECK_INTERVAL_MS);
+        vi.advanceTimersByTime(recheckIntervalMs);
         expect(lateStream.ended()).toBe(true);
       },
       { timeout: 5000, interval: 250 },

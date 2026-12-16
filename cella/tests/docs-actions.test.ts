@@ -12,7 +12,7 @@ const rowLabels = Object.values(menuRows).map((row) => row.label);
 const tasks = new Set<string>(documentedTasks);
 
 /** Template docs that walk an operator through the infra CLI; the engine checks its own docs against the same table. */
-const DOCS = [
+const infraDocPaths = [
   'cella/docs/DEPLOYMENT.md',
   'cella/docs/deployment/FRESH_INSTALLATION.md',
   'cella/docs/deployment/KEYS.md',
@@ -25,7 +25,7 @@ describe('the docs name the infra CLI as the engine does', () => {
   it('points the docs at menu entries and commands that exist', () => {
     const known = new Set<string>([...ids, ...rowLabels]);
     const unknown: string[] = [];
-    for (const file of DOCS) {
+    for (const file of infraDocPaths) {
       const text = readFileSync(path.join(repoRoot, file), 'utf8');
       // Matches `pnpm cella infra` → **Row** (→ **Action**) and `pnpm cella infra <action or documented task>`.
       for (const match of text.matchAll(/`pnpm cella infra` → \*\*([^*]+)\*\*(?: → \*\*([^*]+)\*\*)?/g)) {

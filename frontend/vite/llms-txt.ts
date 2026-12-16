@@ -37,8 +37,8 @@ interface Entry {
   page: LlmsPage;
 }
 
-const RELATIVE_LINK = /\[([^[\]]*)\]\((\.{1,2}\/[^)\s]+)\)/g;
-const PAGE_LINK = /\]\((\/docs\/page\/[^)#\s]+)(#[^)\s]*)?\)/g;
+const relativeLinkPattern = /\[([^[\]]*)\]\((\.{1,2}\/[^)\s]+)\)/g;
+const pageLinkPattern = /\]\((\/docs\/page\/[^)#\s]+)(#[^)\s]*)?\)/g;
 
 /** Builds `llms.txt` (llmstxt.org) and a Markdown copy of every docs page except drafts, keyed by file name. */
 export function llmsFiles(pages: LlmsPage[], options: LlmsOptions): Map<string, string> {
@@ -68,14 +68,14 @@ export function llmsFiles(pages: LlmsPage[], options: LlmsOptions): Map<string, 
   for (const { slug, meta, page } of entries) {
     // Repo docs link each other relatively: point those links at the Markdown copies or at GitHub.
     const imported = page.imported.map(({ file, source }) =>
-      source.replace(RELATIVE_LINK, (match, text: string, url: string) => {
+      source.replace(relativeLinkPattern, (match, text: string, url: string) => {
         const link = relativeRepoLink(options, path.dirname(file), url, markdownUrl);
         if (link) return `[${text}](${link})`;
         return options.repoUrl ? match : text;
       }),
     );
     // Content pages link other pages by route: point those at the Markdown copies too.
-    const own = page.body.replace(PAGE_LINK, (_match, route: string, hash = '') => `](${markdownUrl(route)}${hash})`);
+    const own = page.body.replace(pageLinkPattern, (_match, route: string, hash = '') => `](${markdownUrl(route)}${hash})`);
     const body = [own, ...imported]
       .map((part) => part.trim())
       .filter(Boolean)

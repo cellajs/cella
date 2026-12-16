@@ -8,17 +8,17 @@ import process from 'node:process';
 import { loadPlaywright, mintSession, signOut } from '@cellajs/cli/drive';
 import { caretToEnd, editorText, exactText, rowByName } from './driver-lib.mjs';
 
-const OUT = process.env.OUT_DIR ?? process.cwd();
-const SHOTS = join(OUT, 'shots');
-mkdirSync(SHOTS, { recursive: true });
+const outDir = process.env.OUT_DIR ?? process.cwd();
+const shotsDir = join(outDir, 'shots');
+mkdirSync(shotsDir, { recursive: true });
 
-const EMAIL = process.env.EMAIL ?? 'xbench-user-0000@xbench.local';
-const ORG_PATH = process.env.ORG_PATH ?? 'xbench/xbench-org';
+const email = process.env.EMAIL ?? 'xbench-user-0000@xbench.local';
+const orgPath = process.env.ORG_PATH ?? 'xbench/xbench-org';
 
 const { chromium } = await loadPlaywright();
-const session = mintSession(EMAIL);
-const { frontendUrl: BASE, cookie: COOKIE } = session;
-const URL_ATTACHMENTS = `${BASE}/${ORG_PATH}/organization/attachments`;
+const session = mintSession(email);
+const { frontendUrl: baseUrl, cookie: sessionCookie } = session;
+const attachmentsUrl = `${baseUrl}/${orgPath}/organization/attachments`;
 
 const evidence = [];
 const createPosts = [];
@@ -92,7 +92,7 @@ function instrument(page, tab) {
 }
 
 const shot = async (page, name) => {
-  await page.screenshot({ path: join(SHOTS, `${name}.png`) });
+  await page.screenshot({ path: join(shotsDir, `${name}.png`) });
 };
 
 async function visibleRowNames(page) {
@@ -143,7 +143,7 @@ async function openDescriptionEditor(page, name) {
 
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
-await context.addCookies([COOKIE]);
+await context.addCookies([sessionCookie]);
 
 const tabA = await context.newPage();
 instrument(tabA, 'tabA');
@@ -151,12 +151,12 @@ const tabB = await context.newPage();
 instrument(tabB, 'tabB');
 
 try {
-  log('harness', 'target', { url: URL_ATTACHMENTS, email: EMAIL, cookie: COOKIE.name });
-  await tabA.goto(URL_ATTACHMENTS, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  log('harness', 'target', { url: attachmentsUrl, email: email, cookie: sessionCookie.name });
+  await tabA.goto(attachmentsUrl, { waitUntil: 'domcontentloaded', timeout: 120_000 });
   await tabA.locator('.dg-row').first().waitFor({ timeout: 60_000 });
   log('tabA', 'loaded', { visibility: await tabA.evaluate(() => document.visibilityState) });
 
-  await tabB.goto(URL_ATTACHMENTS, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+  await tabB.goto(attachmentsUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 });
   await tabB.locator('.dg-row').first().waitFor({ timeout: 60_000 });
   log('tabB', 'loaded', { visibility: await tabB.evaluate(() => document.visibilityState) });
   await tabA.waitForTimeout(3000); // let catchup/SSE settle
@@ -192,7 +192,7 @@ try {
 
   // Tiny pdf (avoids Uppy image-editor plugins); unique filename => unique attachment name
   const probeName = `sync-probe-${Date.now().toString(36)}`;
-  const pdfPath = join(OUT, `${probeName}.pdf`);
+  const pdfPath = join(outDir, `${probeName}.pdf`);
   writeFileSync(
     pdfPath,
     '%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Size 4/Root 1 0 R>>\n%%EOF\n',
@@ -307,8 +307,8 @@ try {
     await shot(tabB, '99-error-tabB');
   } catch {}
 } finally {
-  writeFileSync(join(OUT, 'evidence.json'), JSON.stringify(evidence, null, 1));
+  writeFileSync(join(outDir, 'evidence.json'), JSON.stringify(evidence, null, 1));
   await browser.close();
   await signOut(session);
-  console.log(`\nEvidence: ${evidence.length} entries -> ${join(OUT, 'evidence.json')}`);
+  console.log(`\nEvidence: ${evidence.length} entries -> ${join(outDir, 'evidence.json')}`);
 }

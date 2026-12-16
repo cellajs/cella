@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 46264af6)
 
 import { createElement, Fragment, type ReactNode } from 'react';
 import { appConfig } from 'shared';
@@ -44,6 +44,7 @@ export const onError = (error: Error | ApiError, meta?: QueryMeta) => {
 
   if (!(error instanceof ApiError)) return;
   const { type, instance, path, status } = error;
+
   // A /me probe without a valid session shows no error: it is how a guard learns that nobody is signed in.
   const probe = path === '/me' && status === 401;
 
@@ -52,6 +53,7 @@ export const onError = (error: Error | ApiError, meta?: QueryMeta) => {
 
   const suppress = meta?.suppressGlobalErrorToast;
   const optedOut = typeof suppress === 'function' ? suppress(error) : suppress === true;
+
   // For `service_unavailable` the API client shows its down alert, which lies over the toast stack.
   const skipToast = type === 'service_unavailable' || optedOut || probe;
 
@@ -63,7 +65,8 @@ export const onError = (error: Error | ApiError, meta?: QueryMeta) => {
   }
 
   if (!isSessionLost(error)) return;
-  const here = location.pathname + location.search;
+  const currentLocation = location.pathname + location.search;
+
   // A bare `/` names nothing to return to: a sign-in without a redirect reaches the same home page.
-  void endSession('lost', { redirect: here === '/' ? undefined : here });
+  void endSession('lost', { redirect: currentLocation === '/' ? undefined : currentLocation });
 };

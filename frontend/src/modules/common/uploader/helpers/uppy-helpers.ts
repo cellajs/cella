@@ -61,9 +61,9 @@ export const createUppy = async (restrictions: UploadRestrictions, tokenQuery: U
     return true;
   };
 
-  const { maxFileSize } = appConfig.uploads;
+  const { maxFileBytes } = appConfig.uploads;
   const uppy: CustomUppy = new Uppy({
-    restrictions: { ...restrictions, maxFileSize, maxTotalFileSize: restrictions.maxNumberOfFiles * maxFileSize },
+    restrictions: { ...restrictions, maxFileSize: maxFileBytes, maxTotalFileSize: restrictions.maxNumberOfFiles * maxFileBytes },
     meta: { offlineUploaded: !hasCloudUpload },
     onBeforeFileAdded: (file) => (refusesPublic() ? false : onBeforeFileAdded(file)),
     onBeforeUpload: (files) => {

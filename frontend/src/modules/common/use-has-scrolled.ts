@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-/** Wait in ms before listening starts. */
-const listenDelay = 2000;
+const listenDelayMs = 2000;
 
 const scrollKeys = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
 
@@ -34,7 +33,7 @@ export function useHasScrolled(enabled: boolean) {
       document.addEventListener('keydown', handleKeyDown, { passive: true });
     };
 
-    const timer = setTimeout(startListening, listenDelay);
+    const timer = setTimeout(startListening, listenDelayMs);
 
     return () => {
       clearTimeout(timer);

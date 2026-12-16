@@ -323,7 +323,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/middlewares/body-limit.ts`, `backend/src/schemas/common-schemas.ts`, `backend/src/middlewares/rate-limiter/` (`core.ts`, `helpers.ts`, `limiters.ts`, `points-cache.ts`, `tests/`), `backend/src/lib/transloadit.ts`.
   - `backend/src/modules/entities/stream/` and its handler `backend/src/modules/entities/entities-handlers.ts`.
   - The relay: `yjs/src/` (`server/ws-server.ts`, `server/upgrade.ts`, `server/rate-limiter.ts`, `constants.ts`) and `backend/src/modules/yjs/`.
-  - Config: `shared/config/config.default.ts` (`pageSizes`, `maxBodySize`, `uploads`, `localBlobStorage`); `config.template.ts` repeats them.
+  - Config: `shared/config/config.default.ts` (`pageSizes`, `maxBodyBytes`, `uploads`, `localBlobStorage`); `config.template.ts` repeats them.
   - `ctx.req.json()` call sites: `middlewares/rate-limiter/buckets.ts` (email and bulk-length readers, after `dynamicBodyLimit`), `modules/yjs/yjs-internal-handlers.ts`, `modules/oauth-server/interactions.ts`; `modules/mcp/mcp-routes.ts` takes `jsonBody(z.any())`.
   - `JSON.parse` sites: `backend/src/lib/cdc-socket.ts` (each CDC frame), `modules/yjs/helpers/{description-update,sanitize-block-media}.ts`, `backend/src/utils/extract-keywords.ts` (stored descriptions).
   - pg-boss is cron-only: `backend/src/lib/pg-boss.ts`, `jobs-service.ts`; no `boss.send` with request data.
@@ -377,7 +377,7 @@ One class is one review iteration. The scout verifies every path below at the re
 
 ### C4 Output encoding: HTML, PDF, email, CSS
 - **Gain:** code execution in a browser on the app origin.
-- **Merges:** the DOMPurify call in `blocknote/full-html.tsx` and its options against the 37 advisories (IN_PLACE, SAFE_FOR_TEMPLATES, custom elements, config pollution, mXSS, open redirect); `sanitize-html` in the backend and its call sites; `escapeValue: false` on both i18n instances; the formula guard of every table export and the Markdown escape of an export's documents; pdf.js executing JavaScript on open in the attachment preview (`attachment/render/pdf.tsx`); `docs/code-viewer.tsx`, `ui/chart.tsx` and `themer.ts` (`--brand: ${color}`) as sinks; email rendering (`neutralizeBrevoTags`, `sanitizeEmailSubject`); SVG and HTML uploads served from the public bucket; Yjs awareness names; `Content-Disposition` on downloads; the Content-Security-Policy of the app origin.
+- **Merges:** the DOMPurify call in `blocknote/full-html.tsx` and its options against the 37 advisories (IN_PLACE, SAFE_FOR_TEMPLATES, custom elements, config pollution, mXSS, open redirect); `sanitize-html` in the backend and its call sites; `escapeValue: false` on both i18n instances; the formula guard of every table export and the Markdown escape of an export's documents; pdf.js executing JavaScript on open in the attachment preview (`attachment/render/pdf.tsx`); `docs/code-viewer.tsx` and `ui/chart.tsx` as sinks; email rendering (`neutralizeBrevoTags`, `sanitizeEmailSubject`); SVG and HTML uploads served from the public bucket; Yjs awareness names; `Content-Disposition` on downloads; the Content-Security-Policy of the app origin.
 - **Advisories:** 68 (DOMPurify 37, sanitize-html 17, react and react-dom 8, i18next 2, react-pdf 2, maplibre 1, i18next-http-backend 1).
 - **Files:**
   - `frontend/src/modules/common/blocknote/full-html.tsx`: the DOMPurify import, URI regexp and call.
@@ -385,7 +385,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `escapeValue: false`: `frontend/src/lib/i18n.ts` and `backend/src/lib/i18n.ts`; emails use `backend/emails/i18n.ts` with `escapeValue: true` and a `plainText` opt-out.
   - Exports: `spreadsheetCsv` and its formula guard in `shared/src/bundle/tables.ts` (callers `frontend/src/modules/common/data-table/export-csv.ts` and `frontend/src/modules/bundle/on-demand/channel-bundle.ts`); `escapeMarkdownText` in `shared/src/bundle/blocks-to-markdown.ts`.
   - pdf.js: `frontend/src/modules/attachment/render/pdf.tsx` (worker bundled from react-pdf's pdfjs copy, see `frontend/vite.config.ts`; `file` comes from `attachment-render.tsx`).
-  - `frontend/src/modules/docs/code-viewer.tsx` (shiki `codeToHtml`, used by `docs/viewer-group.tsx`); `frontend/src/modules/ui/chart.tsx` (`<style dangerouslySetInnerHTML>`, used only by stories); `frontend/src/modules/shell/themer.ts` (`color` from `appConfig.theme.colors`).
+  - `frontend/src/modules/docs/code-viewer.tsx` (shiki `codeToHtml`, used by `docs/viewer-group.tsx`); `frontend/src/modules/ui/chart.tsx` (`<style dangerouslySetInnerHTML>`, used only by stories).
   - Email: `neutralizeBrevoTags` in `backend/src/lib/mailer.ts`; `backend/src/utils/sanitize-email-subject.ts`; templates use `plainText` for subject, preview and greeting (`backend/emails/templates/*.tsx`); `backend/emails/renderer/escape-string.ts`. Other raw sinks: `backend/emails/components/primitives/raw.tsx`, `container.tsx`, `backend/emails/components/email-button.tsx`, `backend/emails/renderer/jsx-to-string.ts`.
   - Upload templates: `shared/config/transloadit-config.ts` (public avatar, cover and newsletter; private attachment, whose `use` list exports `':original'`); `backend/src/lib/transloadit.ts` only signs params. Uppy types: `shared/config/config.default.ts`, `frontend/src/modules/attachment/table/use-attachments-upload-dialog.ts`.
   - CDN origins: `shared/src/config-builder/app-config.ts`, `shared/src/is-cdn-url.ts`.
@@ -478,7 +478,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Files:**
   - `backend/src/middlewares/guard/*-cache.ts` (api-key, membership, org, session, tenant, token-grant) and `invalidate-cache.ts`.
   - `backend/src/lib/ttl-cache.ts`: every cache wraps it (`@isaacs/ttlcache`; `load()` coalesces reads per cache and drops results of reads older than the last invalidation). `backend/src/utils/request-coalescing.ts` (in-flight map, keys scoped by the caller).
-  - `backend/src/middlewares/rate-limiter/points-cache.ts`; `frontend/src/lib/sw.ts` (Serwist).
+  - `backend/src/middlewares/rate-limiter/points-cache.ts`; `frontend/src/service-worker/sw.ts` (Serwist).
   - The `mcp` and `oauth` services hold no cache of their own; their code is `backend/src/modules/mcp/*` and `backend/src/modules/oauth-server/*`.
   - Tests: `backend/tests/security/{outside-writes,session-cache-race}.test.ts`, `backend/src/middlewares/guard/api-key-cache.test.ts`, `backend/src/lib/ttl-cache.test.ts`, `backend/src/middlewares/rate-limiter/tests/points-cache.test.ts`.
 - **Holds:**
@@ -507,7 +507,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/utils/hash-pii.ts`, `hash-token.ts`.
   - `backend/src/env.ts`, `backend/src/env-service-secrets.ts`, `runtimeSecrets` in `cella/infra/description.yml` and an app's `description.app.yml`.
   - CDC strip: `cdc/src/table-registry.ts` (`strippedKeys`), `cdc/src/utils/strip-row-data.ts`; activity: `cdc/src/lib/create-activity.ts`, `cdc/src/utils/get-changed-fields.ts` (names only).
-  - Browser: `frontend/src/query/local-user-db.ts`, `frontend/src/query/local-user-storage.ts`, `frontend/src/query/idb-kv-storage.ts`, `frontend/src/lib/sw.ts`, `frontend/src/modules/auth/end-session.ts`, `frontend/src/query/on-error.ts`.
+  - Browser: `frontend/src/query/local-user-db.ts`, `frontend/src/query/local-user-storage.ts`, `frontend/src/query/idb-kv-storage.ts`, `frontend/src/service-worker/sw.ts`, `frontend/src/modules/auth/end-session.ts`, `frontend/src/query/on-error.ts`.
   - `.env.example` lists every secret name; no seed script reads a secret.
 - **Holds:**
   - `response-secrets`: seeds real secrets, requests routes, fails when a stored secret value or a secret-named key appears in any body at any depth.

@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 410b30e2)
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

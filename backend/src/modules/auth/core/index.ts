@@ -4,7 +4,7 @@
 
 export { insertAnonymousUser, startAnonymousSession } from '#/modules/auth/core/anonymous/anonymous-account';
 export { authEvents } from '#/modules/auth/core/auth-events';
-export { type AuthMethod, amrOf, authMethodsEnum, type StepUpProof, stepUpProofs } from '#/modules/auth/core/auth-methods';
+export { type AuthMethod, amrOf, knownAuthMethods, type StepUpProof, stepUpProofs } from '#/modules/auth/core/auth-methods';
 export { isRecognizedBrowser } from '#/modules/auth/core/devices/operations/recognized-browser';
 export { isFederationConfigured } from '#/modules/auth/core/federations/federations';
 export { federationKeySchema } from '#/modules/auth/core/federations/federations-schema';

@@ -652,7 +652,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     const side = await connectToFakePlatform();
     const api = fakePlatformApi(() => Response.json({ error: 'Scope roster not in access token' }, { status }));
 
-    await importLtiMembersOp(side.context.id, { ...api.options, lastAttempt: false }).catch(() => undefined);
+    await importLtiMembersOp(side.context.id, { ...api.options, isLastAttempt: false }).catch(() => undefined);
     expect(api.memberReads()).toHaveLength(1);
     const membershipsUrl = kept ? side.context.membershipsUrl : null;
     expect(await contextRow(side.context.id)).toMatchObject({ importReadCount: 0, importIssue: issue, membershipsUrl });

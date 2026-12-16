@@ -6,7 +6,7 @@ import { schemasLoader } from '~/modules/docs/route-logic';
 import { SchemasPage } from '~/modules/docs/schemas/schemas-page';
 import { schemasRouteSearchParamsSchema } from '~/modules/docs/search-params-schemas';
 import { stripForeignParams } from '~/modules/docs/strip-foreign-params';
-import { withSuspense } from '~/modules/shell/with-suspense';
+import { withSuspense } from '~/routes/-route-utils';
 import { pageHead } from '~/utils/app-title';
 
 export const Route = createFileRoute('/_public/docs/schemas')({

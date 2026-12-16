@@ -11,7 +11,7 @@ const waitingPrefix = (formId: string) => `${formId}~`;
 const closingCopies = new Map<string, number>();
 
 // Called once, with whether the waiting create landed in its form.
-const onSettle = new Map<string, (landed: boolean) => void>();
+const settleByDraftKey = new Map<string, (landed: boolean) => void>();
 
 // A read of the stored drafts replaces the drafts in memory. A failed one never reports its end.
 let readingDrafts = false;
@@ -39,8 +39,8 @@ export const landRefusedDrafts = (formId: string) => {
     restoreForm(formId, values);
   }
   for (const key of keys) {
-    const settle = onSettle.get(key);
-    onSettle.delete(key);
+    const settle = settleByDraftKey.get(key);
+    settleByDraftKey.delete(key);
     settle?.(key === landing);
   }
 };
@@ -64,7 +64,7 @@ export const restoreRefusedDraft = (formId: string, values: { id: string } & Rec
   const store = () => {
     const key = `${waitingPrefix(formId)}${values.id}`;
     draftStore.getState().setForm(key, values);
-    onSettle.set(key, settle);
+    settleByDraftKey.set(key, settle);
     landRefusedDrafts(formId);
   };
   if (!readingDrafts) return store();

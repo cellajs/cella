@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { isReachable } from '~/lib/connectivity';
 import { isEmbedded } from '~/lib/embedded-context';
 import { memoryBoot } from '~/lib/memory-boot';
-import { swMessage } from '~/lib/sw-messages';
+import { swMessage } from '~/service-worker/sw-messages';
 
 /** Whether this page registers the service worker: the dev server serves none, and an embedded page loses its token on a reload. */
 export const registersWorker = (): boolean => appConfig.has.pwa && !import.meta.env.DEV && !isEmbedded && !memoryBoot;
@@ -13,11 +13,11 @@ export const registersWorker = (): boolean => appConfig.has.pwa && !import.meta.
 /** Whether this page hears of a newer release and can move to it: a service worker controls it, whose successor raises the reload prompt. */
 export const takesUpdates = (): boolean => registersWorker() && 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;
 
-// Milliseconds the waiting worker gets to take control before the takeover gives up.
-const activateTimeout = 5000;
+// What the waiting worker gets to take control before the takeover gives up.
+const activateTimeoutMs = 5000;
 // Every answer of an API on another release asks for a check.
-const updateCheckThrottle = 30 * 1000;
-let lastUpdateCheck = 0;
+const updateCheckThrottleMs = 30 * 1000;
+let lastUpdateCheckAt = 0;
 
 const getRegistration = async () => ('serviceWorker' in navigator ? navigator.serviceWorker.getRegistration().catch(() => undefined) : undefined);
 
@@ -41,7 +41,7 @@ export async function takeOverAndReload() {
 
   const tookOver = await new Promise<boolean>((resolve) => {
     navigator.serviceWorker.addEventListener('controllerchange', () => resolve(true), { once: true });
-    setTimeout(() => resolve(false), activateTimeout);
+    setTimeout(() => resolve(false), activateTimeoutMs);
     waiting.postMessage({ type: swMessage.skipWaiting });
   });
   if (tookOver) reloadWithoutTakeOverParam();
@@ -78,7 +78,7 @@ export interface WaitingRelease {
 }
 
 // A rollback's worker can lack the `swMessage.getReleases` handler and never answers.
-const releasesReplyTimeout = 1000;
+const releasesReplyTimeoutMs = 1000;
 
 /**
  * Asks the waiting worker which releases it brings.
@@ -92,7 +92,7 @@ export async function readWaitingRelease(): Promise<WaitingRelease | undefined> 
   const reply = await new Promise<unknown>((resolve) => {
     const channel = new MessageChannel();
     channel.port1.onmessage = (event) => resolve(event.data);
-    setTimeout(() => resolve(undefined), releasesReplyTimeout);
+    setTimeout(() => resolve(undefined), releasesReplyTimeoutMs);
     waiting.postMessage({ type: swMessage.getReleases }, [channel.port2]);
   });
   const parsed = releasesSchema.safeParse(reply);
@@ -106,8 +106,8 @@ export async function readWaitingRelease(): Promise<WaitingRelease | undefined> 
 
 /** A newer worker the browser finds installs and waits, which raises the reload prompt. */
 export async function checkForUpdate() {
-  if (Date.now() - lastUpdateCheck < updateCheckThrottle) return;
-  lastUpdateCheck = Date.now();
+  if (Date.now() - lastUpdateCheckAt < updateCheckThrottleMs) return;
+  lastUpdateCheckAt = Date.now();
   await (await getRegistration())?.update().catch(() => {});
 }
 
