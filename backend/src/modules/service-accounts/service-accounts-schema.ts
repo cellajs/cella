@@ -12,7 +12,7 @@ import { nullableActorRefSchema } from '#/schemas/actor-ref';
 import { auditShape } from '#/schemas/entity-base';
 
 /** The only scopes a key may be narrowed to, from the policy matrix. */
-const scopeEnum = z.enum(accessScopes.offered);
+const offeredAccessScopeSchema = z.enum(accessScopes.offered);
 
 const roleBindingSchema = z.object({
   channelType: z.enum(appConfig.channelEntityTypes),
@@ -67,7 +67,7 @@ export const createdApiKeySchema = apiKeySchema
 const apiKeyInputSchema = z.object({
   name: validNameSchema,
   /** Mask over the account's bindings; `all` means every scope that exists when the key is issued, people included. */
-  scopes: z.union([z.literal('all'), z.array(scopeEnum).min(1).max(accessScopes.all.length)]),
+  scopes: z.union([z.literal('all'), z.array(offeredAccessScopeSchema).min(1).max(accessScopes.all.length)]),
   expiresAt: z.string().max(64).pipe(z.iso.datetime()).openapi({ format: 'date-time' }).optional(),
 });
 

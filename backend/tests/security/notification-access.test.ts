@@ -24,8 +24,8 @@ import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
+const hourMs = 60 * 60 * 1000;
+const dayMs = 24 * hourMs;
 
 /** A member who lost access to an item never reads its current title or channel name in the inbox or an email. */
 describe('Notification access', async () => {
@@ -119,9 +119,9 @@ describe('Notification access', async () => {
       .where(eq(attachmentsTable.id, attachmentIds.mentioning));
 
     const now = noon();
-    await insertNotification(leaver.id, attachmentIds.secret, new Date(now.getTime() - HOUR));
-    await insertNotification(stayer.id, attachmentIds.old, new Date(now.getTime() - 30 * DAY));
-    await insertNotification(stayer.id, attachmentIds.fresh, new Date(now.getTime() - HOUR));
+    await insertNotification(leaver.id, attachmentIds.secret, new Date(now.getTime() - hourMs));
+    await insertNotification(stayer.id, attachmentIds.old, new Date(now.getTime() - 30 * dayMs));
+    await insertNotification(stayer.id, attachmentIds.fresh, new Date(now.getTime() - hourMs));
     await db.insert(notificationPreferencesTable).values([
       { userId: leaver.id, digest: 'daily' },
       { userId: stayer.id, digest: 'daily' },

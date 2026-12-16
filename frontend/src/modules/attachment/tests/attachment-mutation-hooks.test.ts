@@ -2,6 +2,7 @@
 
 import type { Attachment } from 'sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '~/lib/api';
 import { requiredAttachmentHome } from '~/modules/attachment/tests/attachment-home';
 import { callHook, goOffline, goOnline, mutationsOf, queryClient, resetMutationHooks } from '~/query/tests/mutation-hooks-kit';
 
@@ -74,5 +75,18 @@ describe('attachment mutation hooks', () => {
     await online;
     await vi.waitFor(() => expect(mutationsOf('attachment', 'update').every(({ state }) => state.status === 'success')).toBe(true));
     expect(detail(att1)).toEqual(attachment(att1, { name: 'Renamed', bucketName: 'stored' }));
+  });
+
+  it('marks the row of a refused edit for a new read in its detail and its lists, which held remote changes back', async () => {
+    const queries = [homeKey, attachmentQueryKeys.detail.byId(att1)];
+    queryClient.setQueryData(homeKey, { results: [attachment(att1)], totalSize: 1 });
+    queryClient.setQueryData(attachmentQueryKeys.detail.byId(att1), attachment(att1));
+    updateAttachment.mockRejectedValueOnce(new ApiError({ status: 403, type: 'forbidden' }));
+
+    callHook(() => useAttachmentUpdateMutation(ctx.tenantId, ctx.organizationId)).mutate({ id: att1, ops: { name: 'Renamed' } });
+
+    await vi.waitFor(() => expect(mutationsOf('attachment', 'update').at(0)?.state.status).toBe('error'));
+    expect(detail(att1)?.name).toBe(att1);
+    expect(queries.map((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated)).toEqual([true, true]);
   });
 });

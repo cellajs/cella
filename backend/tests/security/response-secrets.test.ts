@@ -8,7 +8,7 @@ import { zCreateApiKeyResponse, zCreateServiceAccountResponse } from 'sdk/zod.ge
 import { objectKeys } from 'shared/utils/object-keys';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
-import { type SecretColumnTable, secretColumns } from '#/db/secret-columns';
+import { type SecretColumnTable, secretColumnsByTable } from '#/db/secret-columns';
 import { adminRole, memberRole } from '../fixtures';
 import { createTestOrganization, createTestUser, rawJsonRequest } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
@@ -18,7 +18,7 @@ import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-/** Finds each `secretColumns` table by name in the `*-db.ts` files: a table an app registers needs no import here. */
+/** Finds each `secretColumnsByTable` table by name in the `*-db.ts` files: a table an app registers needs no import here. */
 async function findSecretTables(): Promise<[SecretColumnTable, PgTable][]> {
   const srcDir = path.resolve(import.meta.dirname, '../../src');
   const byName = new Map<string, PgTable>();
@@ -29,9 +29,9 @@ async function findSecretTables(): Promise<[SecretColumnTable, PgTable][]> {
       for (const value of Object.values(mod)) if (is(value, PgTable)) byName.set(getTableName(value), value);
     }
   }
-  return objectKeys(secretColumns).map((name) => {
+  return objectKeys(secretColumnsByTable).map((name) => {
     const table = byName.get(name);
-    if (!table) throw new Error(`secretColumns names ${name}, which no *-db.ts file declares`);
+    if (!table) throw new Error(`secretColumnsByTable names ${name}, which no *-db.ts file declares`);
     return [name, table];
   });
 }
@@ -42,7 +42,7 @@ async function storedSecrets() {
   const stored = {} as Record<SecretColumnTable, string[]>;
   for (const [name, table] of secretTables) {
     const rows: Record<string, unknown>[] = await db.select().from(table);
-    const columns: readonly string[] = secretColumns[name];
+    const columns: readonly string[] = secretColumnsByTable[name];
     stored[name] = rows.flatMap((row) =>
       columns.map((column) => row[column]).filter((value): value is string => typeof value === 'string' && value !== ''),
     );

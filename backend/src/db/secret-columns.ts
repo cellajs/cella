@@ -5,10 +5,10 @@ import type { productColumns } from '#/db/utils/product-columns';
 import type { shareColumns } from '#/db/utils/share-columns';
 
 /**
- * Secret columns by table name: never in a response, a log, the CDC row image or the rows `dispatchMutation` hands out.
+ * Never in a response, a log, the CDC row image or the rows `dispatchMutation` hands out.
  * This module imports only the app's leaf at runtime: every importer reads it without an import cycle.
  */
-export const secretColumns = {
+export const secretColumnsByTable = {
   api_keys: ['hash'],
   // An Assembly's status URL shows every signed file link of its volume, and its callback token.
   bundles: ['assemblies'],
@@ -29,9 +29,9 @@ export const secretColumns = {
 
 /**
  * Columns that match `secretColumnPattern` but hold no secret; a test fails on a match listed in neither map.
- * Move a column to `secretColumns` the moment its reason stops holding.
+ * Move a column to `secretColumnsByTable` the moment its reason stops holding.
  */
-export const secretLookingColumns = {
+export const secretLookingColumnsByTable = {
   // The channel a counter row counts for.
   channel_counters: ['channelKey'],
   // One-way ids, shown by the sessions list, that group a user's sessions; `ipRegionCode` is the sign-in country.
@@ -64,12 +64,13 @@ export type ServerOnlyColumn = (typeof serverOnlyColumns)[number];
 /** A column name that ends like a stored secret; the reference `tokenId` and the stamp `hashedAt` do not match. */
 export const secretColumnPattern = /(hash|secret|jwk|token|password|key|code|pin|otp|pem|credentials?)$/i;
 
-export type SecretColumnTable = keyof typeof secretColumns;
+export type SecretColumnTable = keyof typeof secretColumnsByTable;
 
 /** The secret column names of a table, `never` for a table without any. */
-export type SecretColumnsOf<TName extends string> = TName extends SecretColumnTable ? (typeof secretColumns)[TName][number] : never;
-
-const secretColumnsByTable: Partial<Record<string, readonly string[]>> = secretColumns;
+export type SecretColumnsOf<TName extends string> = TName extends SecretColumnTable ? (typeof secretColumnsByTable)[TName][number] : never;
 
 /** The runtime twin of `SecretColumnsOf`: empty for a table without secret columns. */
-export const secretColumnsOf = (tableName: string): readonly string[] => secretColumnsByTable[tableName] ?? [];
+export const secretColumnsOf = (tableName: string): readonly string[] => {
+  const columnsByAnyTable: Partial<Record<string, readonly string[]>> = secretColumnsByTable;
+  return columnsByAnyTable[tableName] ?? [];
+};

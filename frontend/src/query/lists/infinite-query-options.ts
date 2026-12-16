@@ -14,9 +14,9 @@ const baseInfiniteQueryOptions = {
 };
 
 /** A list starts over at most once a minute: a failing token from a fresh first page is a server fault and toasts. */
-const restartInterval = 60_000;
+const restartIntervalMs = 60_000;
 
-const restartedAt = new Map<string, number>();
+const restartedAtByQuery = new Map<string, number>();
 
 /** Errors that started their list over, which the global handler shows no toast for. */
 const restartErrors = new WeakSet<Error>();
@@ -24,8 +24,8 @@ const restartErrors = new WeakSet<Error>();
 /** Resets the list to its first page once the failed read has settled into the query's state. */
 const startOver = (client: QueryClient, queryKey: QueryKey, error: ApiError) => {
   const hash = hashKey(queryKey);
-  if (Date.now() - (restartedAt.get(hash) ?? 0) < restartInterval) return;
-  restartedAt.set(hash, Date.now());
+  if (Date.now() - (restartedAtByQuery.get(hash) ?? 0) < restartIntervalMs) return;
+  restartedAtByQuery.set(hash, Date.now());
   restartErrors.add(error);
   setTimeout(() => client.resetQueries({ queryKey, exact: true }));
 };

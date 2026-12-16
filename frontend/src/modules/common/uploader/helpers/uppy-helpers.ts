@@ -24,6 +24,7 @@ import { freshAssemblyOptions } from '~/modules/common/uploader/helpers/fresh-as
 import { getImageEditorOptions, isImageTemplate } from '~/modules/common/uploader/helpers/image-editor-options';
 import { prepareFilesForOffline, recordUploadsFailed, recordUploadsStored, storeUploadBlobs } from '~/modules/common/uploader/helpers/offline-files';
 import type { CustomUppy, CustomUppyFile, Plugins, UploadRestrictions, UploadTokenQuery } from '~/modules/common/uploader/types';
+import { getLocalUserDb } from '~/query/local-user-db';
 
 const cleanFileName = (name: string): string => {
   const originalName = name || 'na';
@@ -54,21 +55,22 @@ export const createUppy = async (restrictions: UploadRestrictions, tokenQuery: U
 
   // Others read a public image from the public bucket, so a copy on this device serves no one
   const isPublic = uploadStorage(tokenQuery.templateId).publicBucket;
-  const refusesPublic = () => {
-    if (!isPublic || (hasCloudUpload && onlineManager.isOnline())) return false;
+  const refusesWithoutCloud = () => {
+    const canWaitHere = !isPublic && getLocalUserDb() !== null;
+    if (canWaitHere || (hasCloudUpload && onlineManager.isOnline())) return false;
     if (onlineManager.isOnline()) toaster.error(t('c:restrict_image_upload'));
     else toastOffline();
     return true;
   };
 
-  const { maxFileSize } = appConfig.uploads;
+  const { maxFileBytes } = appConfig.uploads;
   const uppy: CustomUppy = new Uppy({
-    restrictions: { ...restrictions, maxFileSize, maxTotalFileSize: restrictions.maxNumberOfFiles * maxFileSize },
+    restrictions: { ...restrictions, maxFileSize: maxFileBytes, maxTotalFileSize: restrictions.maxNumberOfFiles * maxFileBytes },
     meta: { offlineUploaded: !hasCloudUpload },
-    onBeforeFileAdded: (file) => (refusesPublic() ? false : onBeforeFileAdded(file)),
+    onBeforeFileAdded: (file) => (refusesWithoutCloud() ? false : onBeforeFileAdded(file)),
     onBeforeUpload: (files) => {
       // The connection can drop between adding a file and uploading it
-      if (refusesPublic()) return false;
+      if (refusesWithoutCloud()) return false;
       for (const file of Object.values(files)) {
         const cleanName = cleanFileName(file.name || 'file');
         file.name = cleanName;
@@ -93,7 +95,7 @@ export const createUppy = async (restrictions: UploadRestrictions, tokenQuery: U
     // Stored as `uploading` for a retry on failure: the upload service would upload a `pending` blob a second time
     const { organizationId, templateId } = tokenQuery;
     const localFiles = uploadFiles.filter((file) => !file.isRemote);
-    if (organizationId) await storeUploadBlobs(localFiles, organizationId, templateId, 'uploading');
+    if (organizationId && getLocalUserDb()) await storeUploadBlobs(localFiles, organizationId, templateId, 'uploading');
   });
 
   if (hasCloudUpload) {

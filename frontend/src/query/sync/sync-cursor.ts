@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import type { Query, QueryKey } from '@tanstack/react-query';
+import type { MembershipBase } from 'sdk';
 import type { ProductEntityType } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import { productTypeOf } from '~/query/lists/create-query-keys';
@@ -9,7 +10,7 @@ import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import { removeRow, writeServerRows } from '~/query/sync/cache-ops';
-import { cursorOf, keepOrgs, setCursor, syncStore, type View } from '~/query/sync/sync-store';
+import { cursorOf, keepOrgs, setCursor, setRoles, syncStore, type View } from '~/query/sync/sync-store';
 import { rowIdsOfMutations, succeededSince } from '~/query/writes/mutation-queue';
 import { whenVisible } from '~/utils/waits';
 
@@ -112,6 +113,21 @@ export function invalidateView(view: View, refetch: 'active' | 'none', cursor?: 
     refetchType,
     predicate: ({ state }) => isRecord(state.data) && state.data.organizationId === view.organizationId,
   });
+}
+
+/**
+ * Notes the user's roles, and invalidates every view of an organization whose cached queries were read under others:
+ * no range read names the rows a role opened or closed.
+ */
+export function noteRoles(memberships: MembershipBase[]): void {
+  for (const [organizationId, { roles: known }] of Object.entries(syncStore.getState().orgs)) {
+    const held = memberships.filter((membership) => membership.organizationId === organizationId);
+    const roles = held.map(({ channelId, role }) => `${channelId}:${role}`).sort();
+    if (known?.join() === roles.join()) continue;
+    setRoles(organizationId, roles);
+    if (!known) continue;
+    for (const productType of getRegisteredProductEntityTypes()) invalidateView({ organizationId, productType }, 'active');
+  }
 }
 
 /** Takes a row this reader can no longer fetch out of every cached query of the view. */

@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, c5823911)
 
 import type { ModuleConfig } from 'shared/module-registry';
 import type { StreamSignalType } from 'shared/sync/stream-signal-types';

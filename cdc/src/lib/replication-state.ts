@@ -31,8 +31,8 @@ class ReplicationStateManager {
   /** Position of the latest keepalive: everything committed before it was already streamed to this CDC process. */
   lastKeepaliveLsn: string | null = null;
 
-  /** Generation of the books, from `sync_state`; the API tells clients when it moves. */
-  generation = 1;
+  /** Generation of the books, from `sync_state`, undefined until that is read; the API tells clients when it moves. */
+  generation: number | undefined = undefined;
   /** What the last setup check found wrong; while it is not empty CDC does not read. */
   setupProblems: string[] = [];
 
@@ -46,7 +46,7 @@ class ReplicationStateManager {
   /** When CDC last read a change it keeps; null before the first one. */
   lastChangeAt: Date | null = null;
 
-  /** When stuck, health reports CDC unhealthy and WAL is kept until the slot is dropped at the WAL bound. */
+  /** When stuck, health reports CDC unhealthy. */
   get stuck(): boolean {
     return this.failure !== null && Date.now() - Date.parse(this.failure.since) > stuckUnhealthyMs;
   }

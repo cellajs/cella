@@ -360,6 +360,24 @@ describe('a catchup answer, from the leader to its follower tabs', () => {
     // A follower passes nothing on: the leader told every tab.
     expect(posted('catchup')).toEqual([]);
   });
+
+  // A follower whose request failed kept the rows it had, with no later read of what it missed.
+  it.each(['request', 'processing'])('is asked for again by a follower after a failure of the %s, once the backoff ended', async (failing) => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    tabs.setLeader(false);
+    const h = await createHarness(answered);
+    if (failing === 'request') sink.catchUpMyStream.mockRejectedValueOnce(new Error('Failed to fetch'));
+    else sink.handleStreamCatchup.mockRejectedValueOnce(new Error('Failed to fetch'));
+    await h.manager.connect();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.manager.store.getState().status).toBe('error');
+
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(sink.catchUpMyStream).toHaveBeenCalledTimes(2);
+    expect(h.manager.store.getState().status).toBe('live');
+  });
 });
 
 describe('StreamManager changes and signals in follower tabs', () => {

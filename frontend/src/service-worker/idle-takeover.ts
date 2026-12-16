@@ -1,11 +1,11 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, de8bc093)
 
 import { appConfig } from 'shared';
-import { mayTakeOver, takeOverAndReload } from '~/lib/app-update';
+import { mayTakeOver, takeOverAndReload } from '~/service-worker/app-update';
 
 /** How long a tab counts as in use after its last input, and after it learned that a release waits. */
-const idleBeforeTakeover = 10 * 60 * 1000;
-const checkInterval = 60 * 1000;
+const idleBeforeTakeoverMs = 10 * 60 * 1000;
+const checkIntervalMs = 60 * 1000;
 /** Held in shared mode by every tab in use while a release waits, and exclusively by the tab that takes over. */
 const inUseLockName = `${appConfig.slug}-tab-in-use`;
 const inputEvents = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const;
@@ -13,7 +13,7 @@ const inputEvents = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchsta
 /** How many `blockIdleTakeover` calls are still blocking. */
 let unsavedWork = 0;
 /** Epoch ms of this tab's last input, or of the moment it started watching. */
-let lastInput = 0;
+let lastInputAt = 0;
 /** This tab's shared hold of the lock; `freed` settles once the hold has ended. */
 let inUseLock: { release: () => void; freed: Promise<void> } | null = null;
 let watching = false;
@@ -26,7 +26,7 @@ export function blockIdleTakeover(): () => void {
   };
 }
 
-const isInUse = () => unsavedWork > 0 || Date.now() - lastInput < idleBeforeTakeover;
+const isInUse = () => unsavedWork > 0 || Date.now() - lastInputAt < idleBeforeTakeoverMs;
 
 function holdInUseLock(): void {
   if (inUseLock) return;
@@ -66,7 +66,7 @@ export function watchForIdleTakeover(): void {
   watching = true;
 
   const noteInput = () => {
-    lastInput = Date.now();
+    lastInputAt = Date.now();
     holdInUseLock();
   };
   const moveWhenIdle = () => {
@@ -80,5 +80,5 @@ export function watchForIdleTakeover(): void {
     takenOver = true;
     if (!isInUse()) window.location.reload();
   });
-  setInterval(moveWhenIdle, checkInterval);
+  setInterval(moveWhenIdle, checkIntervalMs);
 }

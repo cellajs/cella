@@ -41,11 +41,11 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
   const held = { passkey: row.hasPasskey, totp: row.hasTotp };
   const factors = countingFactorMethods().filter((method) => held[method]);
 
-  const ssoCounts = row.stampedVia === 'sso' && !row.hasSystemRole;
+  const ssoQualifies = row.stampedVia === 'sso' && !row.hasSystemRole;
 
   if (factors.length === 0) {
     if (tier === 'factor' || tier === 'system') {
-      const steppedUp = ssoCounts;
+      const steppedUp = ssoQualifies;
       // With no factor method on there is nothing to set up: the tier then passes on an institution's MFA alone.
       const canEnroll = countingFactorMethods().length > 0 && row.hasProvenEmail;
       return {
@@ -58,8 +58,8 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
     }
     const emailOnly = row.hasSystemRole && tier !== 'account';
     const stamped = emailOnly ? row.stampedVia === 'email' : !!row.stampedVia;
-    const signInCounts = signedInRecently && !emailOnly && tier !== 'code';
-    const provenAt = stamped ? row.steppedUpAt : signInCounts ? row.createdAt : null;
+    const signInQualifies = signedInRecently && !emailOnly && tier !== 'code';
+    const provenAt = stamped ? row.steppedUpAt : signInQualifies ? row.createdAt : null;
     const proof = stamped ? row.stampedVia : null;
     return { steppedUp: provenAt !== null, methods: row.hasProvenEmail ? ['email'] : [], factor: null, proof, provenAt };
   }
@@ -79,7 +79,7 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
   const recovery: StepUpMethod[] = offersRecovery ? [tier === 'enroll' ? 'email' : 'enroll'] : [];
   const recovered = recovery.includes('email') && row.stampedVia === 'email';
 
-  const byStamp = !!stampedWith || ssoCounts || recovered;
+  const byStamp = !!stampedWith || ssoQualifies || recovered;
   const provenAt = byStamp ? row.steppedUpAt : signedInWith ? row.createdAt : null;
   return { steppedUp: provenAt !== null, methods: [...factors, ...recovery], factor, proof: byStamp ? row.stampedVia : null, provenAt };
 };

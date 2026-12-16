@@ -29,7 +29,7 @@ function setGleapUser(user: User) {
   else window.Gleap.identify(user.id, { ...contact, createdAt: new Date(user.createdAt) });
 }
 
-/** `Root` leaves this component out offline and on any route whose address holds a secret. */
+/** `ChatSupport` leaves this component out offline and on any route whose address holds a secret. */
 export function GleapSupport() {
   useEffect(() => {
     initGleap();

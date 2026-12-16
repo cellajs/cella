@@ -100,12 +100,12 @@ export async function downloadGroupFiles(blocks: readonly CustomBlock[], media: 
   if (files.length === 0) return;
   const fileName = safeFileName(`${zipName || defaultExportName({ name: i18n.t('c:file_other') })}.zip`);
   // A file without a size may be as large as an upload can be
-  const estimate = files.reduce((sum, { props }) => sum + (sizeOf(props) ?? appConfig.uploads.maxFileSize), 0);
-  const largeGroup = files.length > 1 && estimate > browserMemoryBytes;
+  const estimate = files.reduce((sum, { props }) => sum + (sizeOf(props) ?? appConfig.uploads.maxFileBytes), 0);
+  const tooLargeForMemory = files.length > 1 && estimate > browserMemoryBytes;
   let target: ZipTarget | null | undefined;
   try {
     // Before anything else is awaited: the save picker needs the click's user activation
-    target = largeGroup ? await openZipTarget(fileName) : undefined;
+    target = tooLargeForMemory ? await openZipTarget(fileName) : undefined;
     if (target === null) return;
 
     // All at once: the presigned URLs come in one request
@@ -137,7 +137,7 @@ export async function downloadGroupFiles(blocks: readonly CustomBlock[], media: 
     }
 
     let saved: number;
-    if (!largeGroup) saved = await saveFromMemory(fetchFiles(), fileName, signal);
+    if (!tooLargeForMemory) saved = await saveFromMemory(fetchFiles(), fileName, signal);
     else if (target?.streamsToDisk) {
       const { zipFiles } = await import('~/modules/bundle/on-demand/zip-to-disk');
       saved = await zipFiles(fetchFiles(), target, signal);

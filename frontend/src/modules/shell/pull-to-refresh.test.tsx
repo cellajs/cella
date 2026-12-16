@@ -31,11 +31,11 @@ afterEach(async () => {
 });
 
 /** jsdom has no `Touch` constructor: the touch list is a plain array. */
-async function touch(type: string, y?: number) {
+async function touch(type: string, y?: number, target: Element = document.body) {
   const event = new Event(type, { bubbles: true });
   const touches = y === undefined ? [] : [{ clientY: y, screenY: y }];
   Object.defineProperty(event, 'targetTouches', { value: touches });
-  await act(async () => document.body.dispatchEvent(event));
+  await act(async () => target.dispatchEvent(event));
 }
 
 const isIndicatorShown = () => !!container.querySelector('title');
@@ -65,6 +65,19 @@ describe('pull to refresh', () => {
     await touch('touchend');
     await touch('touchstart', 10);
     await touch('touchmove', 200);
+
+    expect(isIndicatorShown()).toBe(false);
+  });
+
+  it('starts none from a box at its top inside a box that is scrolled down', async () => {
+    const scrolled = document.createElement('div');
+    const atTop = document.createElement('div');
+    scrolled.append(atTop);
+    container.append(scrolled);
+    scrolled.scrollTop = 40;
+
+    await touch('touchstart', 10, atTop);
+    await touch('touchmove', 200, atTop);
 
     expect(isIndicatorShown()).toBe(false);
   });

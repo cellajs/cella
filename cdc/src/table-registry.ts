@@ -3,7 +3,7 @@
 import { getColumns, getTableName } from 'drizzle-orm';
 import { isChannel, isProduct } from 'shared';
 import { objectEntries } from 'shared/utils/object-keys';
-import { auditedColumns, channelAuditedColumns } from '#/db/audited-columns';
+import { auditedColumnsByTable, channelAuditedColumns } from '#/db/audited-columns';
 import { secretColumnsOf } from '#/db/secret-columns';
 import { unservedColumnsOf } from '#/db/utils/served-columns';
 import { entityTables, resourceTables } from '#/tables';
@@ -15,20 +15,20 @@ import type { TableMeta } from './types';
  */
 const stripColumnLength = 10_000;
 
-const auditedColumnsByTable: Partial<Record<string, readonly string[]>> = auditedColumns;
-
 /**
  * The audited columns of a captured table.
  * @throws For an entry on a product table, a column the table lacks, or a secret column: CDC does not start.
  */
 function auditedColumnsOf(type: string, tableName: string, columnKeys: string[]): readonly string[] {
-  const declared = auditedColumnsByTable[tableName] ?? [];
-  if (declared.length > 0 && isProduct(type)) throw new Error(`auditedColumns: ${tableName} is a product table, whose content is no audit record`);
+  const columnsByAnyTable: Partial<Record<string, readonly string[]>> = auditedColumnsByTable;
+  const declared = columnsByAnyTable[tableName] ?? [];
+  if (declared.length > 0 && isProduct(type))
+    throw new Error(`auditedColumnsByTable: ${tableName} is a product table, whose content is no audit record`);
   const columns = isChannel(type) ? [...channelAuditedColumns, ...declared] : declared;
   const secret = new Set(secretColumnsOf(tableName));
   for (const column of columns) {
-    if (!columnKeys.includes(column)) throw new Error(`auditedColumns: ${tableName} has no column ${column}`);
-    if (secret.has(column)) throw new Error(`auditedColumns: ${tableName}.${column} is a secret column`);
+    if (!columnKeys.includes(column)) throw new Error(`auditedColumnsByTable: ${tableName} has no column ${column}`);
+    if (secret.has(column)) throw new Error(`auditedColumnsByTable: ${tableName}.${column} is a secret column`);
   }
   return columns;
 }
@@ -50,8 +50,8 @@ function buildTableRegistry(): Map<string, TableMeta> {
     registry.set(tableName, { ...meta, columnNameMap, strippedKeys, auditedColumns: audited });
   }
   // An entry naming no captured table would record nothing: CDC does not start either.
-  for (const tableName of Object.keys(auditedColumns)) {
-    if (!registry.has(tableName)) throw new Error(`auditedColumns: ${tableName} is no captured table`);
+  for (const tableName of Object.keys(auditedColumnsByTable)) {
+    if (!registry.has(tableName)) throw new Error(`auditedColumnsByTable: ${tableName} is no captured table`);
   }
 
   return registry;

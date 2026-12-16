@@ -54,30 +54,30 @@ export const authCookieName = (name: CookieName) => `${prefix === 'host' ? '__Ho
 const cookieMacAlgorithm = 'sha256';
 
 /** Covers the cookie's name and expiry too: a value signed for one cookie never reads as another. */
-const cookieMac = (secret: string, versionedName: string, expiresAt: number, content: string) =>
-  createHmac(cookieMacAlgorithm, secret).update(`${versionedName}\n${expiresAt}\n${content}`).digest('base64url');
+const cookieMac = (secret: string, versionedName: string, expiresAtSeconds: number, content: string) =>
+  createHmac(cookieMacAlgorithm, secret).update(`${versionedName}\n${expiresAtSeconds}\n${content}`).digest('base64url');
 
 /** `<content>.<expiresAt>.<mac>` in every mode: the value opens only as this cookie and only before its max age. */
 export const sealAuthCookie = (name: CookieName, content: string, maxAgeSeconds: number) => {
   const versionedName = versionedCookieName(name);
   // Whole seconds: a fraction adds a dot to the sealed value and reads back as another number.
-  const expiresAt = Math.floor(Date.now() / 1000 + maxAgeSeconds);
-  return `${content}.${expiresAt}.${cookieMac(cookieSecrets[0], versionedName, expiresAt, content)}`;
+  const expiresAtSeconds = Math.floor(Date.now() / 1000 + maxAgeSeconds);
+  return `${content}.${expiresAtSeconds}.${cookieMac(cookieSecrets[0], versionedName, expiresAtSeconds, content)}`;
 };
 
 /** The content of a sealed value, or undefined when the MAC fails for every secret or the value is past its expiry. */
 const openAuthCookie = (name: CookieName, sealed: string): string | undefined => {
-  const macAt = sealed.lastIndexOf('.');
-  const expiresAtAt = macAt > 0 ? sealed.lastIndexOf('.', macAt - 1) : -1;
-  if (expiresAtAt < 0) return undefined;
+  const macDotIndex = sealed.lastIndexOf('.');
+  const expiryDotIndex = macDotIndex > 0 ? sealed.lastIndexOf('.', macDotIndex - 1) : -1;
+  if (expiryDotIndex < 0) return undefined;
 
-  const content = sealed.slice(0, expiresAtAt);
-  const expiresAt = Number(sealed.slice(expiresAtAt + 1, macAt));
-  if (!Number.isSafeInteger(expiresAt) || expiresAt <= Math.floor(Date.now() / 1000)) return undefined;
+  const content = sealed.slice(0, expiryDotIndex);
+  const expiresAtSeconds = Number(sealed.slice(expiryDotIndex + 1, macDotIndex));
+  if (!Number.isSafeInteger(expiresAtSeconds) || expiresAtSeconds <= Math.floor(Date.now() / 1000)) return undefined;
 
-  const presented = sealed.slice(macAt + 1);
+  const presented = sealed.slice(macDotIndex + 1);
   const versionedName = versionedCookieName(name);
-  const macMatches = cookieSecrets.some((secret) => safeEqual(presented, cookieMac(secret, versionedName, expiresAt, content)));
+  const macMatches = cookieSecrets.some((secret) => safeEqual(presented, cookieMac(secret, versionedName, expiresAtSeconds, content)));
   return macMatches ? content : undefined;
 };
 

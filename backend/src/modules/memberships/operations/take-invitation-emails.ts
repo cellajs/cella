@@ -5,8 +5,8 @@ import { AppError } from '#/core/error';
 import { getRateLimiterInstance, getRetryAfter, keyPartOf, refundAttempt, reserveAttempt } from '#/middlewares/rate-limiter/buckets';
 import type { LimiterStore } from '#/middlewares/rate-limiter/types';
 
-const day = 60 * 60 * 24;
-const addressLimits = { points: 1, duration: day };
+const daySeconds = 60 * 60 * 24;
+const addressLimits = { points: 1, duration: daySeconds };
 
 /**
  * One invitation email per address in a tenant a day.
@@ -15,7 +15,7 @@ const addressLimits = { points: 1, duration: day };
 const addressEmails = getRateLimiterInstance({ keyPrefix: 'invitationEmailAddress', ...addressLimits });
 
 /** A tenant's invitation emails a day, capped by `invitationEmailsPerDay` for all its admins together. */
-const tenantEmails = getRateLimiterInstance({ keyPrefix: 'invitationEmailTenant', points: 1, duration: day });
+const tenantEmails = getRateLimiterInstance({ keyPrefix: 'invitationEmailTenant', points: 1, duration: daySeconds });
 
 const addressKey = (tenantId: string, email: string) => keyPartOf('tenantId', tenantId) + keyPartOf('email', email);
 
@@ -62,7 +62,7 @@ export async function takeInvitationEmails(
   const budget = tenant.restrictions.rateLimits.invitationEmailsPerDay;
   if (!count || budget === 'unlimited') return { emails: sendNow, emailedInLastDay, reserved: { addresses } };
 
-  const total = await reserveAttempt(tenantEmails, tenantId, { points: budget, duration: day }, count);
+  const total = await reserveAttempt(tenantEmails, tenantId, { points: budget, duration: daySeconds }, count);
   if (total.allowed) return { emails: sendNow, emailedInLastDay, reserved: { addresses, tenant: { store: total.store, points: count } } };
 
   for (const [email, store] of addresses) await refundAttempt(store, addressKey(tenantId, email));

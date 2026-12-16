@@ -155,11 +155,11 @@ export const applyLtiRole = async (ctx: DbContext, { organization, contextId, ch
     const [made] = await insertMemberships(ctx, { items: [{ userId, role: organizationRole, entity: organization, createdBy: by }] });
     memberships.push({ id: made.id, given: true });
   } else {
-    const ownContext = channel.entityType === 'organization';
-    if (ownContext && hierarchy.outranks('organization', organizationRole, seat.role))
+    const contextIsOrganization = channel.entityType === 'organization';
+    if (contextIsOrganization && hierarchy.outranks('organization', organizationRole, seat.role))
       await updateMembershipRole(ctx, { id: seat.id, role: organizationRole, by });
-    else if (ownContext && seat.broughtAlong) await clearBroughtAlong(ctx, { userIds: [userId], channelId: organization.id, by });
-    memberships.push({ id: seat.id, given: ownContext && seat.broughtAlong });
+    else if (contextIsOrganization && seat.broughtAlong) await clearBroughtAlong(ctx, { userIds: [userId], channelId: organization.id, by });
+    memberships.push({ id: seat.id, given: contextIsOrganization && seat.broughtAlong });
   }
 
   if (channel.entityType !== 'organization') {

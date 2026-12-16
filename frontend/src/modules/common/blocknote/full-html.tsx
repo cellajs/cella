@@ -151,16 +151,16 @@ async function resolveMediaBlocks(
 /** First-pass HTML lays out like the resolved pass: a cache hit paints at full height in the first commit. */
 const firstPassHtmlCache = new Map<string, string>();
 // Characters of key and HTML together, about 16 MB as UTF-16: a few large documents push out many small ones
-const firstPassCacheBudget = 8_000_000;
-let firstPassCacheSize = 0;
+const firstPassCacheMaxChars = 8_000_000;
+let firstPassCacheChars = 0;
 
 const cacheFirstPass = (key: string, html: string) => {
   firstPassHtmlCache.set(key, html);
-  firstPassCacheSize += key.length + html.length;
+  firstPassCacheChars += key.length + html.length;
   for (const [oldKey, oldHtml] of firstPassHtmlCache) {
-    if (firstPassCacheSize <= firstPassCacheBudget) break;
+    if (firstPassCacheChars <= firstPassCacheMaxChars) break;
     firstPassHtmlCache.delete(oldKey);
-    firstPassCacheSize -= oldKey.length + oldHtml.length;
+    firstPassCacheChars -= oldKey.length + oldHtml.length;
   }
 };
 

@@ -1,27 +1,20 @@
 // review:unreviewed
 
-import { getSerwist } from 'virtual:serwist';
-import { type MutationFilters, onlineManager, useIsMutating } from '@tanstack/react-query';
+import { useIsMutating } from '@tanstack/react-query';
 import { ExternalLinkIcon, LoaderCircleIcon } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { isUpdateRequired } from '~/lib/api';
-import { checkForUpdate, readWaitingRelease, reloadApp, takeOverSearchParam, type WaitingRelease } from '~/lib/app-update';
-import { blockIdleTakeover, watchForIdleTakeover } from '~/lib/idle-takeover';
 import { toaster } from '~/modules/common/toaster/toaster';
-import { queryClient } from '~/query/query-client';
+import { replaysAfterReload } from '~/query/writes/mutation-queue';
 import { getRouter } from '~/routes/-router-instance';
+import { reloadApp, takeOverSearchParam } from '~/service-worker/app-update';
+import { blockIdleTakeover } from '~/service-worker/idle-takeover';
+import { useWaitingUpdate, waitingUpdateStore } from '~/service-worker/waiting-update-store';
 import { dateShort } from '~/utils/format-date';
 
-/** A paused write, or one held for this update, whose key has mutation defaults: it is stored and a reload restores it with its `mutationFn`. */
-const replaysAfterReload: NonNullable<MutationFilters['predicate']> = ({ state, options }) =>
-  (state.isPaused || isUpdateRequired(state.failureReason)) &&
-  !!options.mutationKey &&
-  !!queryClient.getMutationDefaults(options.mutationKey).mutationFn;
-
-const swUpdateInterval = 15 * 60 * 1000;
 const reloadToastId = 'reload-prompt';
 
 /** Opens the changelog in a new tab that takes over first: the old worker would serve the old changelog. */
@@ -38,38 +31,13 @@ function ChangelogLink({ children }: { children?: ReactNode }) {
   );
 }
 
-/** Registers the service worker and shows a reload toast while a new version waits to take over. */
+/** Shows a reload toast while a new version waits to take over. */
 export function ReloadPrompt() {
   const { t } = useTranslation();
-  // Set once a new version waits, with its release when the waiting worker names one newer than this page's.
-  const [update, setUpdate] = useState<{ release: WaitingRelease | undefined }>();
+  const update = useWaitingUpdate();
   const isOnline = useOnlineManager();
   const isWriting = useIsMutating({ predicate: (mutation) => !replaysAfterReload(mutation) }) > 0;
   const isHeld = useIsMutating({ predicate: ({ state }) => isUpdateRequired(state.failureReason) }) > 0;
-
-  useEffect(() => {
-    // No cleanup: the prompt stays mounted as long as the page, and the dev server, where strict mode runs an effect twice, mounts none.
-    void (async () => {
-      const serwist = await getSerwist();
-      if (!serwist) return;
-      serwist.addEventListener('waiting', () => {
-        watchForIdleTakeover();
-        void readWaitingRelease().then((release) => setUpdate({ release }));
-      });
-      const registration = await serwist.register().catch((error: unknown) => console.info('SW registration error', error));
-      if (!registration) return;
-      console.debug('[ServiceWorker] Registered');
-
-      const check = () => {
-        if (document.visibilityState === 'visible') void checkForUpdate();
-      };
-      setInterval(() => void checkForUpdate(), swUpdateInterval);
-      document.addEventListener('visibilitychange', check);
-      onlineManager.subscribe((online) => {
-        if (online) check();
-      });
-    })();
-  }, []);
 
   // A write on its way counts as unsaved work.
   useEffect(() => (isWriting ? blockIdleTakeover() : undefined), [isWriting]);
@@ -102,7 +70,7 @@ export function ReloadPrompt() {
         id: reloadToastId,
         timeout: 0,
         data: { hideClose: true },
-        onClose: () => setUpdate(undefined),
+        onClose: () => waitingUpdateStore.getState().setUpdate(null),
         actionProps: {
           disabled: reloading,
           'aria-busy': reloading || undefined,

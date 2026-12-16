@@ -32,7 +32,7 @@ export async function appLayoutBeforeLoad({ location, cause }: { location: Parse
   if (cause === 'enter') await startSignedInApp();
 }
 
-export async function startSignedInApp(): Promise<void> {
+async function startSignedInApp(): Promise<void> {
   // Catchup needs the restored cache: it treats a list not restored yet as uncached and skips its gap for good.
   await localUserStorageReady();
   // Catchup builds its views from the cached memberships; the loader reports a failure.
@@ -51,6 +51,12 @@ export async function appLayoutLoader(cause: RouteCause): Promise<void> {
 
   void queryClient.query(unseenCountsQueryOptions()).catch(() => {});
   await getMenuData();
+}
+
+/** Hydrates the user without blocking paint on `/me`; the query cache reports a failure. */
+export function publicLayoutBeforeLoad({ location, cause }: { location: ParsedLocation; cause: RouteCause }): void {
+  if (cause !== 'enter' || location.pathname === '/auth/sign-out') return;
+  readMe().catch(() => {});
 }
 
 /**

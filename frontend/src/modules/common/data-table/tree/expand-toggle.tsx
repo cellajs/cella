@@ -68,22 +68,22 @@ function elbowBelowPath(xStart: number, xEnd: number, rowHeight: number): string
 
 function buildConnectorPaths(g: ConnectorGeometry): ConnectorPath[] {
   const paths: ConnectorPath[] = [];
-  const H = g.rowHeight;
-  const yMid = H / 2;
+  const rowHeight = g.rowHeight;
+  const yMid = rowHeight / 2;
 
-  if (g.parentTrunkContinues) paths.push({ d: `M ${solidX} 0 V ${H}`, thin: false });
+  if (g.parentTrunkContinues) paths.push({ d: `M ${solidX} 0 V ${rowHeight}`, thin: false });
 
   if (g.showLineAbove) {
     const x = g.lineAboveIsThin ? thinX : solidX;
-    paths.push({ d: g.hasChildren ? elbowAbovePath(x, cx, H) : `M ${x} 0 V ${yMid}`, thin: g.lineAboveIsThin });
+    paths.push({ d: g.hasChildren ? elbowAbovePath(x, cx, rowHeight) : `M ${x} 0 V ${yMid}`, thin: g.lineAboveIsThin });
   }
 
   if (g.showLineBelow) {
     const x = g.lineBelowIsThin ? thinX : solidX;
-    paths.push({ d: g.hasChildren ? elbowBelowPath(cx, x, H) : `M ${x} ${yMid} V ${H}`, thin: g.lineBelowIsThin });
+    paths.push({ d: g.hasChildren ? elbowBelowPath(cx, x, rowHeight) : `M ${x} ${yMid} V ${rowHeight}`, thin: g.lineBelowIsThin });
   }
 
-  if (g.solidTrunkBelow) paths.push({ d: elbowBelowPath(cx, solidX, H), thin: false });
+  if (g.solidTrunkBelow) paths.push({ d: elbowBelowPath(cx, solidX, rowHeight), thin: false });
 
   return paths;
 }

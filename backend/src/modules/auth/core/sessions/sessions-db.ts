@@ -8,7 +8,7 @@ import { maxLength } from '#/db/utils/constraints';
 import type { UserId } from '#/db/utils/ids';
 import { servedColumns } from '#/db/utils/served-columns';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
-import { authMethodsEnum, stepUpProofs } from '#/modules/auth/core/auth-methods';
+import { knownAuthMethods, stepUpProofs } from '#/modules/auth/core/auth-methods';
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { usersTable } from '#/modules/user/user-db';
 
@@ -41,7 +41,7 @@ export const sessionsTable = snakeCase.table(
     deviceOs: varchar({ length: maxLength.field }),
     browser: varchar({ length: maxLength.field }),
     /** The method that started the sign-in; an MFA completion keeps it and stamps `steppedUpVia`. */
-    authMethod: varchar({ enum: authMethodsEnum }).notNull(),
+    authMethod: varchar({ enum: knownAuthMethods }).notNull(),
     /** The connection an SSO sign-in or an LTI launch came through; null for every other method. */
     connectionId: uuid().references(() => connectionsTable.id, { onDelete: 'set null' }),
     ipHash: varchar({ length: 64 }),

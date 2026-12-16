@@ -12,7 +12,7 @@ export interface SpanData {
   name: string;
   startTime: number;
   endTime: number;
-  duration: number;
+  durationMs: number;
   attributes: CleanSpanAttributes;
   status: 'ok' | 'error' | 'unset';
   events: SpanEvent[];

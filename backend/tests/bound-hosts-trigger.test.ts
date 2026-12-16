@@ -9,6 +9,8 @@ const host = '0193e8b2-0000-7000-8000-000000000001';
 const otherHost = '0193e8b2-0000-7000-8000-000000000002';
 const draft = '0193e8b2-0000-7000-8000-000000000003';
 
+const boundDraft = '0193e8b2-0000-7000-8000-000000000004';
+
 interface HostRow {
   id: string;
   bound_version: number;
@@ -18,7 +20,7 @@ type Tx = Parameters<Parameters<typeof adminDb.transaction>[0]>[0];
 
 /** The template declares no product binding: the touch runs on two test tables that the rollback drops. */
 describe('the touch of a bound host', () => {
-  it('moves each live host once per statement, keeps purges silent and refuses a row that changes its host', async () => {
+  it('moves each live host once per statement, keeps purges and drafts silent and refuses a row that changes its host', async () => {
     const versions: number[][] = [];
     let touchedStx: Record<string, unknown> = {};
     const readHosts = async (tx: Tx) => {
@@ -63,6 +65,15 @@ describe('the touch of a bound host', () => {
         ).rejects.toMatchObject({ cause: { message: expect.stringContaining('changed its host') } });
         await readHosts(tx);
 
+        // The autosaves of a draft that names its host tell no one; its publish does, and so does an unpublish.
+        await tx.execute(sql`INSERT INTO bound_test_rows (id, host_id, published_at) VALUES (${boundDraft}, ${host}, NULL)`);
+        await tx.execute(sql`UPDATE bound_test_rows SET published_at = NULL WHERE id = ${boundDraft}`);
+        await readHosts(tx);
+        await tx.execute(sql`UPDATE bound_test_rows SET published_at = now() WHERE id = ${boundDraft}`);
+        await tx.execute(sql`UPDATE bound_test_rows SET published_at = NULL WHERE id = ${boundDraft}`);
+        await tx.execute(sql`DELETE FROM bound_test_rows WHERE id = ${boundDraft}`);
+        await readHosts(tx);
+
         // A deleted host stays untouched: the delete of its bound rows runs after the host's own.
         await tx.execute(sql`UPDATE bound_test_hosts SET deleted_at = now() WHERE id = ${otherHost}`);
         await tx.execute(sql`UPDATE bound_test_rows SET deleted_at = now() WHERE id = ${draft}`);
@@ -76,6 +87,8 @@ describe('the touch of a bound host', () => {
       [2, 0],
       [2, 1],
       [2, 1],
+      [4, 1],
+      [4, 1],
     ]);
     expect(touchedStx).toMatchObject({ sourceId: 'server', fieldTimestamps: { name: '0001' } });
     expect(touchedStx.mutationId).not.toBe('m-1');

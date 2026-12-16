@@ -3,10 +3,10 @@
 import { useEffect } from 'react';
 import type { CatchUpMyStreamResponse, StreamChange, StreamSignal } from 'sdk';
 import { appConfig } from 'shared';
-import { setReleaseStale } from '~/lib/app-update';
 import { isEmbedded, sharedNamePrefix } from '~/lib/embedded-context';
 import type { SyncHealth } from '~/query/lists/sync-stale-state';
 import { tabCoordinatorStore } from '~/query/sync/tab-coordinator-store';
+import { setReleaseStale } from '~/service-worker/app-update';
 
 const channelName = `${sharedNamePrefix}-tab-sync`;
 const leaderLockName = `${sharedNamePrefix}-tab-leader`;

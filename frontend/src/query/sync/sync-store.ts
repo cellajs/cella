@@ -17,6 +17,8 @@ interface OrgRecord {
   cursors: Partial<Record<ProductEntityType, number>>;
   /** Versions of the organization's versioned signals whose handlers ran on this cache, by type. */
   signals: Record<string, number>;
+  /** The user's roles the cached queries were read under, as sorted `channelId:role`; absent until a catchup notes them. */
+  roles?: string[];
 }
 
 /**
@@ -61,6 +63,8 @@ export const signalVersionOf = (organizationId: string, type: string): number =>
 
 export const setSignalVersion = (organizationId: string, type: string, version: number): void =>
   updateOrg(organizationId, ({ signals }) => ({ signals: { ...signals, [type]: version } }));
+
+export const setRoles = (organizationId: string, roles: string[]): void => updateOrg(organizationId, () => ({ roles }));
 
 /**
  * Takes only the next version whose live handlers ran, which the next catchup skips; a gap leaves the run to catchup.

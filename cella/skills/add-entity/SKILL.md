@@ -198,7 +198,8 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     one update, and `batchable` sends ops with a block field alone. A column the server stamps when
     another one is written goes in `derivedKeys` (a description's columns come from
     `registerDescriptionColumns`). An update with needs of its own composes the same steps: `patchRow`,
-    `restoreRow` and `writeAnsweredRow`.
+    `restoreRow` and `writeAnsweredRow`, and its `mutationFn` sends through `sendQueuedUpdates`
+    (`~/query/writes/batched-update`), which also tells the person when a newer edit replaced theirs.
   - The delete's options come from `productDeleteOptions` and its variables from `productDeleteVariables`
     (`~/query/writes/product-delete`). A delete with needs of its own composes `removeDeletedRows` and
     `restoreDeletedRows`.

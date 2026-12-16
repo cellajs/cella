@@ -26,12 +26,12 @@ export interface InviteFieldProps {
 }
 
 // Outlasts the press that took focus: a list growing mid-press moves the element under the pointer.
-const blurDelay = 200;
+const blurDelayMs = 200;
 
 const afterFocusLeaves = (field: HTMLElement | null, run: () => void) => {
   setTimeout(() => {
     if (document.activeElement !== field) run();
-  }, blurDelay);
+  }, blurDelayMs);
 };
 
 /** Newlines around the paste keep an address typed before it whole. */

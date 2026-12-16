@@ -120,7 +120,7 @@ export const stampActiveDays = async (ctx: DbContext, { userId, organizationId, 
 };
 
 /** Caches null after a failed stamp: a database fault adds no statement per request. */
-const answered = new TTLCache<DaysBefore | null>({ maxSize: 50_000, defaultTtl: dayMs });
+const answered = new TTLCache<DaysBefore | null>({ maxEntries: 50_000, defaultTtlMs: dayMs });
 
 /** Well above the stamp's own time: a membership write's row lock delays a day's first response at most this long. */
 const stampWaitMs = 250;

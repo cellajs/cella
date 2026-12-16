@@ -4,9 +4,11 @@ import { hashKey, type MutationFunctionContext } from '@tanstack/react-query';
 import { exceedsDeltaBound, foldUpdates } from 'shared/sync/fold-updates';
 import { batchUpdateMax } from 'shared/sync/sync-pace';
 import { isRecord } from 'shared/utils/as-record';
-import { ApiError, isTransient, isUpdateRequired } from '~/lib/api';
+import { ApiError } from '~/lib/api';
 import type { QueryOrgContext } from '~/query/types';
+import { isUndecided } from '~/query/writes/mutation-retry';
 import { isReplayed, queuedUpdateOf, type UpdateVariables } from '~/query/writes/mutation-variables';
+import { reportReplacedFields } from '~/query/writes/replaced-fields';
 
 type Row = Record<string, unknown>;
 
@@ -28,13 +30,6 @@ const handed = new WeakMap<object, { row: unknown } | { error: unknown }>();
 
 /** Updates of a request that failed for a reason no row names: each is sent on its own. */
 const sendAlone = new WeakSet<object>();
-
-/** Per queued update's variables, the fields a later update folded into the same request also names. */
-const overwritten = new WeakMap<object, Set<string>>();
-
-/** Whether a later edit in the same request named this field: the answer holds that edit's outcome. */
-export const isOverwrittenInFold = (variables: unknown, field: string): boolean =>
-  isRecord(variables) && (overwritten.get(variables)?.has(field) ?? false);
 
 export interface UpdateSenders<TOps, TRow> {
   single: (variables: UpdateVariables<TOps>) => Promise<TRow>;
@@ -82,20 +77,12 @@ function collectRun(
     allBatchable = allBatchable && batchable(folded.ops);
     entry.item = { id: update.id, ops: folded.ops, stx: { ...update.stx, fieldTimestamps: folded.fieldTimestamps } };
     entry.fieldTimestamps = folded.fieldTimestamps;
-    for (const member of entry.members) {
-      const fields = overwritten.get(member) ?? new Set<string>();
-      for (const field of Object.keys(update.ops)) fields.add(field);
-      overwritten.set(member, fields);
-    }
     entry.members.push(queued);
   }
   return [...run.values()];
 }
 
 const refusal = () => new ApiError({ status: 403, type: 'forbidden' });
-
-/** The API gave no answer, asked to wait or runs another release: the update retries and collects its run again. */
-const mayRetry = (error: unknown): boolean => isTransient(error) || isUpdateRequired(error);
 
 /** Sends the updates queued behind this update in one request; each settles in its turn through its own callbacks. */
 export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
@@ -111,10 +98,16 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
     return answer.row as TRow;
   }
 
+  const sendSingle = async (): Promise<TRow> => {
+    const row = await single(variables);
+    reportReplacedFields(variables, row);
+    return row;
+  };
+
   const joinsBatch = (ops: Row) => many !== undefined && (batchable?.(ops) ?? true);
   const run = sendAlone.has(variables) ? [] : collectRun(variables, context, joinsBatch);
   const others = run.flatMap(({ members }) => members).filter((member) => member !== variables);
-  if (others.length === 0) return single(variables);
+  if (others.length === 0) return sendSingle();
 
   const { tenantId, organizationId } = variables;
   const rows = new Map<string, TRow>();
@@ -130,7 +123,8 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
       rejected = new Set(answered.refusedIds);
     }
   } catch (error) {
-    if (mayRetry(error)) throw error;
+    // The update is sent again, and collects its run again.
+    if (isUndecided(error)) throw error;
     // The server refused every row of a batch.
     if (run.length > 1 && error instanceof ApiError && error.status === 403) {
       for (const other of others) handed.set(other, { error });
@@ -138,11 +132,12 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
     }
     // One invalid edit must not roll back the others.
     for (const other of others) sendAlone.add(other);
-    return single(variables);
+    return sendSingle();
   }
 
   for (const { item, members } of run) {
     const row = rows.get(item.id);
+    if (row) reportReplacedFields(item, row);
     for (const member of members) {
       if (member === variables) continue;
       if (row) handed.set(member, { row });
@@ -153,5 +148,5 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
   const row = rows.get(variables.id);
   if (row) return row;
   if (rejected.has(variables.id)) throw refusal();
-  return single(variables);
+  return sendSingle();
 }

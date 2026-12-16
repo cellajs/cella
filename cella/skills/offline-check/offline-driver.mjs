@@ -7,19 +7,19 @@ import process from 'node:process';
 import { loadPlaywright, mintSession, signOut } from '@cellajs/cli/drive';
 import { caretToEnd, exactText, rowByName } from '../two-tab-sync-test/driver-lib.mjs';
 
-const OUT = process.env.OUT_DIR ?? process.cwd();
-const SHOTS = join(OUT, 'shots');
-mkdirSync(SHOTS, { recursive: true });
+const outDir = process.env.OUT_DIR ?? process.cwd();
+const shotsDir = join(outDir, 'shots');
+mkdirSync(shotsDir, { recursive: true });
 
-const EMAIL = process.env.EMAIL ?? 'agent-test@cellajs.com';
-const ORG_PATH = process.env.ORG_PATH;
-if (!ORG_PATH) throw new Error('ORG_PATH=<tenantId>/<orgSlug>: an organization the user administers, with attachments');
-const [TENANT] = ORG_PATH.split('/');
-const ATTACHMENTS = `/${ORG_PATH}/organization/attachments`;
+const email = process.env.EMAIL ?? 'agent-test@cellajs.com';
+const orgPath = process.env.ORG_PATH;
+if (!orgPath) throw new Error('ORG_PATH=<tenantId>/<orgSlug>: an organization the user administers, with attachments');
+const [tenantId] = orgPath.split('/');
+const attachmentsPath = `/${orgPath}/organization/attachments`;
 // The cold and nouser checks reopen the last page: never /account, whose security data a cold boot never holds.
-const PAGES = (process.env.PAGES ?? `/home,/account,${ATTACHMENTS}`).split(',');
-const ALL = ['reload', 'detect', 'cold', 'nouser', 'auth', 'description'];
-const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : ALL;
+const pagePaths = (process.env.PAGES ?? `/home,/account,${attachmentsPath}`).split(',');
+const allChecks = ['reload', 'detect', 'cold', 'nouser', 'auth', 'description'];
+const chosenChecks = process.env.ONLY ? process.env.ONLY.split(',') : allChecks;
 
 const common = JSON.parse(readFileSync('shared/locales/en/common.json', 'utf8'));
 const errors = JSON.parse(readFileSync('shared/locales/en/error.json', 'utf8'));
@@ -28,8 +28,8 @@ const noConnection = errors.network_error;
 const parkedNotice = common['unsaveable_replaced.text'].split('{{name}}')[1].trim().slice(0, 30);
 
 const { chromium } = await loadPlaywright();
-const session = mintSession(EMAIL, { hours: 2 });
-const BASE = session.frontendUrl;
+const session = mintSession(email, { hours: 2 });
+const baseUrl = session.frontendUrl;
 
 const asserts = [];
 const evidence = [];
@@ -47,13 +47,13 @@ const check = (what, ok, detail, page) => {
 const browser = await chromium.launch();
 
 /** A signed-in browser, its service worker in control and the cache stored: what a returning user's device holds. */
-async function device({ warm = PAGES } = {}) {
+async function device({ warm = pagePaths } = {}) {
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: 'en-US' });
   await context.addCookies([session.cookie]);
   const page = await context.newPage();
   watch(page);
   for (const path of warm) {
-    await page.goto(BASE + path, { waitUntil: 'domcontentloaded' });
+    await page.goto(baseUrl + path, { waitUntil: 'domcontentloaded' });
     await settledPage(page, 20_000);
     // Waits for the page's reads and the next persister write: a page load would cut the write and lose those reads.
     await page.waitForTimeout(2500);
@@ -74,7 +74,7 @@ function watch(page) {
   };
   page.on('console', (message) => keep(`${message.type()} ${message.text()}`));
   page.on('pageerror', (error) => keep(`pageerror ${error.message}`));
-  page.on('requestfailed', (request) => keep(`failed ${request.url().replace(BASE, '')} ${request.failure()?.errorText}`));
+  page.on('requestfailed', (request) => keep(`failed ${request.url().replace(baseUrl, '')} ${request.failure()?.errorText}`));
 }
 
 /** `offline` is flight mode; any other mode leaves the network up with the API and the relay never answering. */
@@ -112,7 +112,7 @@ async function settledPage(page, budgetMs) {
 }
 
 async function experiment(name, run) {
-  if (!ONLY.includes(name)) return;
+  if (!chosenChecks.includes(name)) return;
   log('experiment', name);
   try {
     await run();
@@ -121,15 +121,15 @@ async function experiment(name, run) {
   }
 }
 
-const shot = (page, name) => page.screenshot({ path: join(SHOTS, `${name}.png`) }).catch(() => {});
+const shot = (page, name) => page.screenshot({ path: join(shotsDir, `${name}.png`) }).catch(() => {});
 
 // Pages opened before reload from the device with no notice; an unreachable API takes until the probe gives up.
 await experiment('reload', async () => {
   for (const mode of ['offline', 'unreachable']) {
     const { context, page } = await device();
     await cut(context, mode);
-    for (const path of PAGES) {
-      await page.goto(BASE + path, { waitUntil: 'commit' });
+    for (const path of pagePaths) {
+      await page.goto(baseUrl + path, { waitUntil: 'commit' });
       const seen = await settledPage(page, mode === 'offline' ? 5000 : 15_000);
       // A page opened before stays where it is: a redirect home means its route could not read what the device holds.
       check(`reload ${mode}: ${path} renders from the device`, seen.content && !seen.error && seen.path === path, seen, page);
@@ -141,7 +141,7 @@ await experiment('reload', async () => {
 
 // The API stops answering while the network stays up: the app counts as offline within a probe, not three.
 await experiment('detect', async () => {
-  const { context, page } = await device({ warm: [PAGES[0]] });
+  const { context, page } = await device({ warm: [pagePaths[0]] });
   await cut(context, 'unreachable');
   const started = Date.now();
   const offline = page.waitForEvent('console', { predicate: (m) => m.text().includes('[Offline] Network: offline'), timeout: 30_000 });
@@ -186,7 +186,7 @@ async function reopen(context, page, path) {
   const next = await context.newPage();
   watch(next);
   await page.close();
-  await next.goto(BASE + path, { waitUntil: 'commit' });
+  await next.goto(baseUrl + path, { waitUntil: 'commit' });
   return next;
 }
 
@@ -196,7 +196,7 @@ await experiment('cold', async () => {
     const { context, page } = await device();
     await cut(context, mode);
     await dropStoredQueries(page);
-    const next = await reopen(context, page, PAGES.at(-1));
+    const next = await reopen(context, page, pagePaths.at(-1));
     const seen = await settledPage(next, mode === 'offline' ? 5000 : 20_000);
     check(`cold boot ${mode}: the app renders, no notice`, seen.content && !seen.error, seen, next);
     await shot(next, `cold-${mode}`);
@@ -209,7 +209,7 @@ await experiment('nouser', async () => {
   const { context, page } = await device();
   await cut(context, 'offline');
   await dropStoredUser(page);
-  const next = await reopen(context, page, PAGES.at(-1));
+  const next = await reopen(context, page, pagePaths.at(-1));
   const seen = await settledPage(next, 5000);
   check('no stored user, offline: the no-connection notice', seen.error, seen, next);
   await restore(context, 'offline');
@@ -235,18 +235,18 @@ async function landsOn(page, prefix, budgetMs = 10_000) {
 
 // With a session, the sign-in page goes where sign-in leads, offline too, or once back online with no stored user.
 await experiment('auth', async () => {
-  const { context, page } = await device({ warm: [PAGES[0]] });
-  await page.goto(`${BASE}/auth/authenticate`, { waitUntil: 'commit' });
+  const { context, page } = await device({ warm: [pagePaths[0]] });
+  await page.goto(`${baseUrl}/auth/authenticate`, { waitUntil: 'commit' });
   /** A failed check says where the page ended and prints its last console lines. */
   const lands = async (what, prefix) => {
     const landed = await landsOn(page, prefix);
     check(what, landed.startsWith(prefix), { landed }, page);
   };
   await lands('signed in: /auth/authenticate leaves for home', '/home');
-  await page.goto(`${BASE}/auth/authenticate?redirect=${encodeURIComponent('/account')}`, { waitUntil: 'commit' });
+  await page.goto(`${baseUrl}/auth/authenticate?redirect=${encodeURIComponent('/account')}`, { waitUntil: 'commit' });
   await lands('signed in: /auth/authenticate follows its redirect', '/account');
   await cut(context, 'offline');
-  await page.goto(`${BASE}/auth/authenticate`, { waitUntil: 'commit' });
+  await page.goto(`${baseUrl}/auth/authenticate`, { waitUntil: 'commit' });
   await lands('signed in, offline: /auth/authenticate leaves for home', '/home');
   await dropStoredUser(page);
   const next = await reopen(context, page, '/auth/authenticate');
@@ -277,7 +277,7 @@ async function openDescription(page, name) {
 
 // An offline edit of a document edited elsewhere and never opened here reaches the server with no parked-edits notice.
 await experiment('description', async () => {
-  const other = await device({ warm: [ATTACHMENTS] });
+  const other = await device({ warm: [attachmentsPath] });
   const ids = { organization: null, entity: null };
   other.page.on('request', (request) => {
     ids.organization ??= request.url().match(/\/organizations\/([0-9a-f-]{36})\//)?.[1] ?? null;
@@ -294,9 +294,9 @@ await experiment('description', async () => {
   await other.page.waitForTimeout(3000);
   await other.context.close();
   if (!ids.organization || !ids.entity) throw new Error(`no ids read off the page: ${JSON.stringify(ids)}`);
-  const row = `${BASE}/api/tenants/${TENANT}/organizations/${ids.organization}/attachments/${ids.entity}`;
+  const row = `${baseUrl}/api/tenants/${tenantId}/organizations/${ids.organization}/attachments/${ids.entity}`;
 
-  const { context, page } = await device({ warm: [ATTACHMENTS] });
+  const { context, page } = await device({ warm: [attachmentsPath] });
   await cut(context, 'offline');
   await page.reload({ waitUntil: 'commit' });
   const offline = `offline-${Date.now() % 100000}`;
@@ -311,7 +311,7 @@ await experiment('description', async () => {
   let saved = false;
   while (!saved && Date.now() - started < 30_000) {
     await page.waitForTimeout(1000);
-    const answer = await page.request.get(row, { headers: { origin: BASE } }).catch(() => null);
+    const answer = await page.request.get(row, { headers: { origin: baseUrl } }).catch(() => null);
     const body = answer ? await answer.text() : '';
     saved = !!answer?.ok() && body.includes(offline);
     if (!saved) log('server row', { status: answer?.status() ?? null, body: body.slice(0, 160) });
@@ -325,7 +325,7 @@ await experiment('description', async () => {
 
 await browser.close();
 await signOut(session);
-writeFileSync(join(OUT, 'offline-evidence.json'), JSON.stringify({ asserts, evidence }, null, 2));
+writeFileSync(join(outDir, 'offline-evidence.json'), JSON.stringify({ asserts, evidence }, null, 2));
 const failed = asserts.filter((a) => !a.ok);
 console.log(
   `\n${asserts.length - failed.length}/${asserts.length} passed${failed.length ? `; failed: ${failed.map((a) => a.what).join('; ')}` : ''}`,

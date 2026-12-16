@@ -138,10 +138,10 @@ describe('Ending a session closes its stream and its cached entry', async () => 
   });
 
   describe('sign-in housekeeping', () => {
-    const TEST_CAP = 2;
+    const sessionCap = 2;
     let restoreCap = () => {};
     beforeAll(() => {
-      restoreCap = overrideConfig(appConfig, { maxSessionsPerUser: TEST_CAP });
+      restoreCap = overrideConfig(appConfig, { maxSessionsPerUser: sessionCap });
     });
     afterAll(() => restoreCap());
 

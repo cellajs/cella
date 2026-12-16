@@ -23,7 +23,7 @@ export const shareStatus = ({ shared, shareEndsAt }: ShareFields): 'none' | 'act
 };
 
 /** `setTimeout` runs a longer delay at once. */
-const maxTimerDelay = 2 ** 31 - 1;
+const maxTimerDelayMs = 2 ** 31 - 1;
 
 /** `shareStatus` that re-renders to `ended` when the end passes. */
 export const useShareStatus = (row: ShareFields) => {
@@ -32,7 +32,7 @@ export const useShareStatus = (row: ShareFields) => {
   // Each render schedules the next check: a delay past the timer's maximum checks again when it fires.
   useEffect(() => {
     if (status !== 'active' || !row.shareEndsAt) return;
-    const timer = setTimeout(() => setChecks((checks) => checks + 1), Math.min(Date.parse(row.shareEndsAt) - Date.now(), maxTimerDelay));
+    const timer = setTimeout(() => setChecks((checks) => checks + 1), Math.min(Date.parse(row.shareEndsAt) - Date.now(), maxTimerDelayMs));
     return () => clearTimeout(timer);
   });
   return status;

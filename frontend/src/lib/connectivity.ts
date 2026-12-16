@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, ba33043e)
 
 import { onlineManager } from '@tanstack/react-query';
 import { appConfig } from 'shared';

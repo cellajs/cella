@@ -3,6 +3,8 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
+import { isEmbedded } from '~/lib/embedded-context';
+import { frameKvStorage } from '~/query/frame-storage';
 import { idbKvStorage } from '~/query/idb-kv-storage';
 
 interface DraftStoreState {
@@ -38,7 +40,12 @@ export const useDraftStore = create<DraftStoreState>()(
       getForm: (key) => get().forms[key],
       reset: () => set(initStore),
     })),
-    { version: 1, name: 'drafts', skipHydration: true, storage: createJSONStorage(() => idbKvStorage('drafts')) },
+    {
+      version: 1,
+      name: 'drafts',
+      skipHydration: true,
+      storage: createJSONStorage(() => (isEmbedded ? frameKvStorage('drafts') : idbKvStorage('drafts'))),
+    },
   ),
 );
 

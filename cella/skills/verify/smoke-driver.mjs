@@ -24,17 +24,17 @@ function mintSession(email) {
   return { base, api: apiMatch[1], cookie: { name: cookieMatch[1], value: cookieMatch[2], url: base, httpOnly: true, sameSite: 'Strict' } };
 }
 
-const OUT = process.env.OUT_DIR ?? join(tmpdir(), 'cella-smoke');
-mkdirSync(join(OUT, 'shots'), { recursive: true });
-const START = process.env.START ?? 'pnpm dev';
+const outDir = process.env.OUT_DIR ?? join(tmpdir(), 'cella-smoke');
+mkdirSync(join(outDir, 'shots'), { recursive: true });
+const startCommand = process.env.START ?? 'pnpm dev';
 const fileEnv = parseEnv(readFileSync('.env', 'utf8'));
-const EMAIL = process.env.EMAIL ?? fileEnv.ADMIN_EMAIL;
-if (!EMAIL) throw new Error('No admin email: set EMAIL, or ADMIN_EMAIL in .env.');
-const BOOT_MS = 5 * 60_000;
+const email = process.env.EMAIL ?? fileEnv.ADMIN_EMAIL;
+if (!email) throw new Error('No admin email: set EMAIL, or ADMIN_EMAIL in .env.');
+const bootMs = 5 * 60_000;
 // The first signed-in page of a dev server compiles most of the app on demand
-const PAGE_MS = 120_000;
+const pageMs = 120_000;
 // The sign-in routes refuse a user agent that names a headless browser
-const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+const browserUserAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
 const t0 = Date.now();
 const evidence = [];
@@ -60,17 +60,17 @@ const answers = (url, accept) =>
   );
 
 // The session is a database row: the mint needs no running stack, and its output names the API URL.
-const session = mintSession(EMAIL);
+const session = mintSession(email);
 const { base, api } = session;
-log('target', { base, api, email: EMAIL, start: START || '(attached)' });
+log('target', { base, api, email: email, start: startCommand || '(attached)' });
 // Every service is a path under the app origin; a backend on its own port means a config from create-cella < 0.3.8
 if (!check('the API is a path under the app origin', new URL(api).pathname !== '/', { api })) {
-  writeFileSync(join(OUT, 'evidence.json'), JSON.stringify({ checks, evidence }, null, 2));
+  writeFileSync(join(outDir, 'evidence.json'), JSON.stringify({ checks, evidence }, null, 2));
   process.exit(1);
 }
 
 let stack = null;
-const logPath = join(OUT, 'dev-stack.log');
+const logPath = join(outDir, 'dev-stack.log');
 const stop = () => {
   // The stack runs in its own process group: the API, its services and the frontend server go down together
   if (!stack?.pid) return;
@@ -87,17 +87,17 @@ process.on('SIGINT', () => {
 
 // The Quickstart's sign-in for a new app, which a minted session skips: the magic link the backend prints.
 const signInWithPrintedLink = async () => {
-  const context = await browser.newContext({ userAgent: BROWSER_UA, serviceWorkers: 'block' });
+  const context = await browser.newContext({ userAgent: browserUserAgent, serviceWorkers: 'block' });
   const page = await context.newPage();
   await page.goto(`${base}/auth/authenticate`, { waitUntil: 'domcontentloaded' });
   const emailInput = page.locator('input[type=email], input[name=email]').first();
-  await emailInput.waitFor({ timeout: PAGE_MS });
-  await emailInput.fill(EMAIL);
+  await emailInput.waitFor({ timeout: pageMs });
+  await emailInput.fill(email);
 
   // For a browser the app has not seen, the email step sends the magic link at once
   const logStart = statSync(logPath).size;
   const [sent] = await Promise.all([
-    page.waitForResponse((response) => response.url().endsWith('/auth/send-magic-link'), { timeout: PAGE_MS }),
+    page.waitForResponse((response) => response.url().endsWith('/auth/send-magic-link'), { timeout: pageMs }),
     emailInput.press('Enter'),
   ]);
   // Repeated runs on one database reach the limit on links per address, which says nothing about the sign-in
@@ -135,18 +135,18 @@ const signInWithPrintedLink = async () => {
 
 let browser = null;
 try {
-  if (START) {
+  if (startCommand) {
     if (await answers(base, (status) => status < 500)) fail(`Something already answers at ${base}. Stop it, or run with START= to smoke that stack.`);
-    const [command, ...args] = START.split(/\s+/);
+    const [command, ...args] = startCommand.split(/\s+/);
     const out = openSync(logPath, 'w');
     stack = spawn(command, args, { detached: true, stdio: ['ignore', out, out] });
-    log('stack', { command: START, pid: stack.pid, log: logPath });
+    log('stack', { command: startCommand, pid: stack.pid, log: logPath });
   }
 
-  const deadline = Date.now() + BOOT_MS;
+  const deadline = Date.now() + bootMs;
   while (!((await answers(base, (status) => status < 500)) && (await answers(`${api}/health`, (status) => status < 300)))) {
     if (stack && stack.exitCode !== null) fail(`The stack stopped while starting (exit ${stack.exitCode}): see ${logPath}`);
-    if (Date.now() > deadline) fail(`Nothing answered at ${base} and ${api}/health within ${BOOT_MS / 60_000} minutes: see ${logPath}`);
+    if (Date.now() > deadline) fail(`Nothing answered at ${base} and ${api}/health within ${bootMs / 60_000} minutes: see ${logPath}`);
     await sleep(2000);
   }
   check('the frontend and the API answer', true, { base, api, ms: Date.now() - t0 });
@@ -175,7 +175,7 @@ try {
     return response.json();
   };
   const { user } = await call('/me');
-  check('the seeded admin signs in', Boolean(user?.id), { email: user?.email ?? EMAIL });
+  check('the seeded admin signs in', Boolean(user?.id), { email: user?.email ?? email });
 
   const [{ results: organizations }, { results: memberships }] = await Promise.all([
     call('/tenants/-/organizations?maxPageSize=50'),
@@ -189,7 +189,7 @@ try {
 
   browser = await chromium.launch();
   // A stack this driver did not start leaves no log to read the link from
-  if (START) await signInWithPrintedLink();
+  if (startCommand) await signInWithPrintedLink();
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
   await context.addCookies([session.cookie]);
   const page = await context.newPage();
@@ -207,10 +207,10 @@ try {
 
   const open = async (path) => {
     await page.goto(`${base}${path}`, { waitUntil: 'domcontentloaded' });
-    await page.locator('main').first().waitFor({ timeout: PAGE_MS });
+    await page.locator('main').first().waitFor({ timeout: pageMs });
     return new URL(page.url()).pathname;
   };
-  const shot = (name) => page.screenshot({ path: join(OUT, 'shots', `${name}.png`) });
+  const shot = (name) => page.screenshot({ path: join(outDir, 'shots', `${name}.png`) });
   const landed = await open('/home');
   await shot('home');
   check('the home page renders', landed === '/home', { landed });
@@ -238,8 +238,8 @@ try {
   const headers = { cookie: `${session.cookie.name}=${session.cookie.value}`, 'content-type': 'application/json' };
   await fetch(`${api}/auth/sign-out`, { method: 'POST', headers }).catch(() => {});
   stop();
-  writeFileSync(join(OUT, 'evidence.json'), JSON.stringify({ checks, evidence }, null, 2));
+  writeFileSync(join(outDir, 'evidence.json'), JSON.stringify({ checks, evidence }, null, 2));
   const failed = checks.filter((entry) => !entry.ok).length;
-  console.log(`\n${checks.length - failed}/${checks.length} checks passed. Evidence: ${OUT}`);
+  console.log(`\n${checks.length - failed}/${checks.length} checks passed. Evidence: ${outDir}`);
   process.exitCode = failed ? 1 : 0;
 }

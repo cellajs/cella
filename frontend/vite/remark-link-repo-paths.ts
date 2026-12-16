@@ -41,9 +41,9 @@ interface MdNode {
 }
 
 // `dir/file.ext` with a known source extension, optionally `:12` or `:12-20`.
-const PATH_RE = /^([\w.][\w./-]*\.(?:tsx?|jsx?|mjs|cjs|json|ya?ml|css|md|sh|toml))(?::(\d+)(?:-(\d+))?)?$/;
+const repoPathPattern = /^([\w.][\w./-]*\.(?:tsx?|jsx?|mjs|cjs|json|ya?ml|css|md|sh|toml))(?::(\d+)(?:-(\d+))?)?$/;
 // The trailing slash in `dir/` marks an explicit directory reference.
-const DIR_RE = /^([\w.][\w./-]*)\/$/;
+const repoDirPattern = /^([\w.][\w./-]*)\/$/;
 
 /** Links existing repo paths in inline code and rewrites relative links in imported repo docs. */
 export function remarkLinkRepoPaths(options: RepoLinkOptions) {
@@ -56,14 +56,14 @@ export function remarkLinkRepoPaths(options: RepoLinkOptions) {
 
   const linkFor = (value: string): string | null => {
     if (!root) return null;
-    const match = PATH_RE.exec(value);
+    const match = repoPathPattern.exec(value);
     if (match) {
       const [, filePath, startLine, endLine] = match;
       if (escapesRepo(filePath) || !existsSync(path.join(repoRoot, filePath))) return null;
       const hash = startLine ? `#L${startLine}${endLine ? `-L${endLine}` : ''}` : '';
       return `${base}${filePath}${hash}`;
     }
-    const dir = DIR_RE.exec(value)?.[1];
+    const dir = repoDirPattern.exec(value)?.[1];
     if (dir && !escapesRepo(dir) && statSync(path.join(repoRoot, dir), { throwIfNoEntry: false })?.isDirectory()) {
       return `${root}/tree/main/${dir}`;
     }

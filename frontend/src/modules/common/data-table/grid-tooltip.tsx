@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { useEffect, useState } from 'react';
-import { Tooltip, TooltipContent, tooltipDelay, tooltipTimeout } from '~/modules/ui/tooltip';
+import { Tooltip, TooltipContent, tooltipDelayMs, tooltipTimeoutMs } from '~/modules/ui/tooltip';
 
 // A header that `useStickyHeader` fixed to the top has a sticky bar above it: its tooltip opens below.
 const sideOf = (cell: HTMLElement) => {
@@ -64,9 +64,9 @@ export function GridTooltip({ grid }: { grid: HTMLElement | null }) {
       if (shownCell === cell) return;
 
       clearTimeout(openTimeout);
-      const skipDelay = shownCell !== null || Date.now() - lastHiddenAt < tooltipTimeout;
+      const skipDelay = shownCell !== null || Date.now() - lastHiddenAt < tooltipTimeoutMs;
       if (skipDelay) show(cell);
-      else openTimeout = window.setTimeout(() => show(cell), tooltipDelay);
+      else openTimeout = window.setTimeout(() => show(cell), tooltipDelayMs);
     };
 
     // Deferred: this press closes the tooltip alone, the next one the layer below.

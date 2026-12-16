@@ -129,7 +129,7 @@ export interface AppBackendServiceConfig extends AppServiceConfig {
   /** Service-bound secrets it reads; `Uppercase` keeps each name literal for env-service-secrets.ts. */
   reads?: readonly Uppercase<string>[];
   /** A `createBaseApp` listener, whose middleware opens each request's server span. */
-  tracedRequests?: true;
+  traceRequests?: true;
 }
 
 /** Template services take only the base fields, a routed one with its `path`. */
@@ -147,8 +147,7 @@ export interface TotpConfig {
 
 /** Type lists take Uppy `allowedFileTypes` entries and narrow only the picker: signed params enforce size and count. */
 export interface UploadsConfig {
-  /** In bytes, per file. */
-  maxFileSize: number;
+  maxFileBytes: number;
   maxFilesPerUpload: number;
   /** Avatars, channel images and the editor's image block. */
   imageTypes: string[];
@@ -159,10 +158,10 @@ export interface UploadsConfig {
 /** Attachments a device keeps in IndexedDB for offline use, and their transfers. */
 export interface LocalBlobStorageConfig {
   enabled: boolean;
-  /** In bytes; a larger file keeps only its previews. */
-  maxFileSize: number;
-  /** In bytes, per device across organizations: the largest offline tier's budget. */
-  maxTotalSize: number;
+  /** A larger file keeps only its previews. */
+  maxFileBytes: number;
+  /** Per device across organizations: the largest offline tier's budget. */
+  maxTotalBytes: number;
   /** Content-type patterns (`image/*`) a kept file matches, empty for any; previews are always kept. */
   allowedContentTypes: string[];
   /** Content-type patterns never kept offline, previews aside. */
@@ -459,8 +458,8 @@ export interface RequiredConfig {
   apiDescription: string;
 
   pageSizes: PageSizesConfig;
-  /** In bytes, the largest request body the API reads. */
-  maxBodySize: number;
+  /** The largest request body the API reads. */
+  maxBodyBytes: number;
 
   s3: S3ConfigInput;
   /** Media asset CDN origin; the public bucket's CDN URL by default. */

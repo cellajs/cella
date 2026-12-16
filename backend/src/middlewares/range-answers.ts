@@ -25,7 +25,7 @@ interface KeptAnswer {
   servesLeft: number;
 }
 
-const keptAnswers = new TTLCache<KeptAnswer>({ maxSize: 5000, defaultTtl: rangeAnswerLifetimeMs });
+const keptAnswers = new TTLCache<KeptAnswer>({ maxEntries: 5000, defaultTtlMs: rangeAnswerLifetimeMs });
 
 /** A read in progress, with `tenantWriteCount` from when it began. */
 interface RunningRead {

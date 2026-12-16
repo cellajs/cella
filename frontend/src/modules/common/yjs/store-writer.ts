@@ -78,13 +78,13 @@ interface Batch {
   /** Updates from the relay, the HTTP routes, or a tab whose own write failed: one row, not local. */
   remote: Uint8Array[];
   /** The writer's first batch: stamps `lastOpenedAt` and replaces a stored document of another generation. */
-  start: boolean;
+  isFirst: boolean;
   /** The document holds unsaved edits no row has: a local row of its whole state. */
   fullLocal: boolean;
 }
 
-const emptyBatch = (): Batch => ({ local: [], remote: [], start: false, fullLocal: false });
-const isEmptyBatch = (batch: Batch) => !batch.local.length && !batch.remote.length && !batch.start && !batch.fullLocal;
+const emptyBatch = (): Batch => ({ local: [], remote: [], isFirst: false, fullLocal: false });
+const isEmptyBatch = (batch: Batch) => !batch.local.length && !batch.remote.length && !batch.isFirst && !batch.fullLocal;
 
 interface Commit {
   ownRowId: number | null;
@@ -93,7 +93,7 @@ interface Commit {
   /** The document was written whole: first stored, or rewritten after an eviction. */
   created: boolean;
   /** The document's update rows passed a trim threshold. */
-  trim: boolean;
+  trimDue: boolean;
   /** The stored document is another generation's: this writer's document was replaced. */
   superseded: boolean;
 }
@@ -130,7 +130,7 @@ class StoreWriter implements YDocWriter {
     this.key = { entityType: docRef.entityType, entityId: docRef.entityId };
     writers.add(this);
     doc.once('destroy', () => this.release());
-    this.batch.start = true;
+    this.batch.isFirst = true;
     this.batch.fullLocal = !!options.unsaved;
     this.schedule();
   }
@@ -306,7 +306,7 @@ class StoreWriter implements YDocWriter {
       this.options.applied?.ids.add(commit.ownRowId);
     }
     if (local) this.broadcast(local, commit?.superseded ? null : (commit?.broadcastRowId ?? null));
-    if (commit?.trim) scheduleTrim(this.key);
+    if (commit?.trimDue) scheduleTrim(this.key);
     if (commit?.created) scheduleEviction();
   }
 
@@ -318,12 +318,12 @@ class StoreWriter implements YDocWriter {
     const { db, key, docRef, doc, generation } = this;
     return db.transaction('rw', [db.yDocs, db.yDocStates, db.yDocUpdates, db.unsaveableYDocs], async () => {
       const now = Date.now();
-      const result: Commit = { ownRowId: null, broadcastRowId: null, created: false, trim: false, superseded: false };
+      const result: Commit = { ownRowId: null, broadcastRowId: null, created: false, trimDue: false, superseded: false };
       let record = await db.yDocs.get(keyPath(key));
 
       if (record && record.generation !== generation) {
         // A later batch finds a document another tab replaced: this writer's document is stale.
-        if (!batch.start) return { ...result, superseded: true };
+        if (!batch.isFirst) return { ...result, superseded: true };
         // Starting on a reseed: the stored document is another history, whose unsaved edits are parked.
         if (record.unsynced) await parkStored(Yjs, db, record, 'replaced', []);
         else await deleteStored(db, key);
@@ -373,7 +373,7 @@ class StoreWriter implements YDocWriter {
         updateBytes: record.updateBytes + added,
         unsynced: result.ownRowId !== null ? 1 : record.unsynced,
         updatedAt: now,
-        lastOpenedAt: batch.start ? now : record.lastOpenedAt,
+        lastOpenedAt: batch.isFirst ? now : record.lastOpenedAt,
       };
       await db.yDocs.put(next);
       const rows = await rowsOf(db, key).count();

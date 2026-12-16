@@ -7,14 +7,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { applyFrontmatter, editDocPage, resolveSlugPath } from './docs-editor.ts';
 
-const NOW = '2026-07-07T00:00:00.000Z';
+const editedAt = '2026-07-07T00:00:00.000Z';
 
 describe('applyFrontmatter', () => {
   it('merges keys and preserves the body', () => {
     const src = '---\ntitle: Old\norder: 1\n---\n\n# Body\n\ntext\n';
-    const out = applyFrontmatter(src, { title: 'New', updatedAt: NOW });
+    const out = applyFrontmatter(src, { title: 'New', updatedAt: editedAt });
     const fm = parse(out.split('---')[1]) as Record<string, unknown>;
-    expect(fm).toMatchObject({ title: 'New', order: 1, updatedAt: NOW });
+    expect(fm).toMatchObject({ title: 'New', order: 1, updatedAt: editedAt });
     expect(out).toContain('# Body\n\ntext\n');
   });
 
@@ -52,19 +52,19 @@ describe('file operations', () => {
   });
 
   it('rewrites frontmatter fields and stamps updatedAt', () => {
-    editDocPage(contentDir, 'guides', { title: 'Guides!', renderMode: 'overview', draft: true, displayOrder: 5 }, NOW);
+    editDocPage(contentDir, 'guides', { title: 'Guides!', renderMode: 'overview', draft: true, displayOrder: 5 }, editedAt);
     const fm = parse(readFileSync(path.join(contentDir, 'guides.md'), 'utf8').split('---')[1]) as Record<string, unknown>;
-    expect(fm).toMatchObject({ title: 'Guides!', renderMode: 'overview', draft: true, order: 5, updatedAt: NOW });
+    expect(fm).toMatchObject({ title: 'Guides!', renderMode: 'overview', draft: true, order: 5, updatedAt: editedAt });
   });
 
   it('reparents a leaf page by moving its file into the target directory', () => {
-    editDocPage(contentDir, 'guides', { parentId: 'architecture' }, NOW);
+    editDocPage(contentDir, 'guides', { parentId: 'architecture' }, editedAt);
     expect(existsSync(path.join(contentDir, 'guides.md'))).toBe(false);
     expect(existsSync(path.join(contentDir, 'architecture', 'guides.md'))).toBe(true);
   });
 
   it('reparents a directory page by moving its whole subtree', () => {
-    editDocPage(contentDir, 'architecture', { parentId: 'guides' }, NOW);
+    editDocPage(contentDir, 'architecture', { parentId: 'guides' }, editedAt);
     expect(existsSync(path.join(contentDir, 'guides', 'index.md'))).toBe(true); // promoted
     expect(existsSync(path.join(contentDir, 'guides', 'architecture', 'index.md'))).toBe(true);
     expect(existsSync(path.join(contentDir, 'guides', 'architecture', 'overview.md'))).toBe(true);
@@ -81,8 +81,8 @@ describe('file operations', () => {
       "---\ntitle: Deep\n---\n\nimport Doc from '../assets/DOC.md';\nimport Part from './part.md';\n",
     );
 
-    editDocPage(contentDir, 'howto', { parentId: 'architecture' }, NOW);
-    editDocPage(contentDir, 'architecture', { parentId: 'guides' }, NOW);
+    editDocPage(contentDir, 'howto', { parentId: 'architecture' }, editedAt);
+    editDocPage(contentDir, 'architecture', { parentId: 'guides' }, editedAt);
 
     const unresolved = ['guides/architecture/howto.mdx', 'guides/architecture/deep.mdx'].flatMap((file) => {
       const filePath = path.join(contentDir, file);
@@ -95,7 +95,7 @@ describe('file operations', () => {
   });
 
   it('reparents to the root when parentId is null', () => {
-    editDocPage(contentDir, 'architecture/overview', { parentId: null }, NOW);
+    editDocPage(contentDir, 'architecture/overview', { parentId: null }, editedAt);
     expect(existsSync(path.join(contentDir, 'overview.md'))).toBe(true);
     expect(existsSync(path.join(contentDir, 'architecture', 'overview.md'))).toBe(false);
   });

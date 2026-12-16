@@ -29,7 +29,7 @@ const rankOf = (blob: AttachmentBlob) => blob.attachmentCreatedAt ?? blob.stored
 const sumBytes = (blobs: AttachmentBlob[]) => blobs.reduce((total, blob) => total + blob.size, 0);
 
 /** Returns the blobs of variants the tier drops, then the oldest attachments' blobs until the rest fits the budget. */
-function blobsOverTier(blobs: AttachmentBlob[], { previews, files, budget }: OfflineFilesRules): AttachmentBlob[] {
+function blobsOverTier(blobs: AttachmentBlob[], { previews, files, budgetBytes }: OfflineFilesRules): AttachmentBlob[] {
   const keepsVariant = (blob: AttachmentBlob) => (fileVariants.has(blob.variant) ? files : previews);
   const dropped = blobs.filter((blob) => !keepsVariant(blob));
 
@@ -39,7 +39,7 @@ function blobsOverTier(blobs: AttachmentBlob[], { previews, files, budget }: Off
   for (const attachmentBlobs of newestFirst) {
     const bytes = sumBytes(attachmentBlobs);
     // Past the first attachment that does not fit, every older one goes too: the budget keeps the newest.
-    full ||= keptBytes + bytes > budget;
+    full ||= keptBytes + bytes > budgetBytes;
     if (full) dropped.push(...attachmentBlobs);
     else keptBytes += bytes;
   }
@@ -62,9 +62,9 @@ class AttachmentStorageService {
   private async getBlobWithVariant(
     attachmentId: string,
     variant: BlobVariant,
-    useFallback = false,
+    fallsBack = false,
   ): Promise<{ blob: AttachmentBlob; actualVariant: BlobVariant } | null> {
-    const chain = useFallback ? fallbackChains[variant] : [variant];
+    const chain = fallsBack ? fallbackChains[variant] : [variant];
 
     for (const candidate of chain) {
       const blob = await this.getBlob(makeBlobKey(attachmentId, candidate));
@@ -76,9 +76,9 @@ class AttachmentStorageService {
   async createBlobUrlWithVariant(
     attachmentId: string,
     variant: BlobVariant,
-    useFallback = true,
+    fallsBack = true,
   ): Promise<{ url: string; actualVariant: BlobVariant; contentType: string } | null> {
-    const result = await this.getBlobWithVariant(attachmentId, variant, useFallback);
+    const result = await this.getBlobWithVariant(attachmentId, variant, fallsBack);
     if (!result) return null;
 
     const url = URL.createObjectURL(result.blob.blob);
@@ -86,12 +86,12 @@ class AttachmentStorageService {
   }
 
   /** Stable until the attachment's blobs change; the caller never revokes it. */
-  async getSharedBlobUrl(attachmentId: string, variant: BlobVariant, useFallback = true): Promise<string | null> {
-    const key = `${attachmentId}::${variant}::${useFallback ? 'fb' : 'nf'}`;
+  async getSharedBlobUrl(attachmentId: string, variant: BlobVariant, fallsBack = true): Promise<string | null> {
+    const key = `${attachmentId}::${variant}::${fallsBack ? 'fb' : 'nf'}`;
     const cached = this.sharedBlobUrls.get(key);
     if (cached) return cached;
 
-    const result = await this.getBlobWithVariant(attachmentId, variant, useFallback);
+    const result = await this.getBlobWithVariant(attachmentId, variant, fallsBack);
     if (!result) return null;
 
     // A concurrent resolve may have populated the cache while this call awaited the blob lookup.

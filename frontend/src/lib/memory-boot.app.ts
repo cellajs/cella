@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 6cf60f5b)
 
 import type { MemoryBoot } from '~/lib/memory-boot';
 

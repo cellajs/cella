@@ -95,7 +95,7 @@ export interface EditorProps {
   /** Called on Cmd/Ctrl+Enter, after the commit. */
   onCmdEnter?: () => void;
   /** Shows above an editable document that the description is nearly full or full. Default true. */
-  fillStatus?: boolean;
+  showFillStatus?: boolean;
 }
 
 export interface CustomBlockNoteMenuProps {

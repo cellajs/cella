@@ -99,7 +99,7 @@ A revocation reaches each holder of access within a known bound. The process tha
 | A Yjs socket | 90 s after the token route last signed it a token. What was typed meanwhile is saved under the newest editor who may still update the row | `authorizeYjsEditor`, the relay's `renewToken` |
 | A member's signed file URL | 2 h. It names bytes its holder could fetch when it was signed | `getSignedUrlFromKey` |
 | A file URL signed under a share | 15 min, never past the share's end | `presignSharedFilesOp` |
-| A share code | Until `~unshare` or the share's end date | `unshareProductOp`, `shareLive` |
+| A share code | Until `~unshare` or the share's end date | `unshareProductOp`, `shareIsLive` |
 | A bundle's download URL | 5 min, and none is signed past the bundle's `expiresAt` | `downloadBundleOp` |
 | An upload signature | 15 min | `signedUploadParams` |
 
@@ -162,7 +162,7 @@ Say your app makes projects the parent of attachments. An organization member th
 
 A membership is written through a path its channel's managers allow, such as an invitation. The only derived membership is the organization's, which a membership in a channel below it brings along.
 
-Such a row is `broughtAlong`, and ends after the commit that ends its holder's last membership below it, a channel's delete included. A membership given directly never ends this way, whatever its role.
+Such a row is `broughtAlong`, and ends in the commit that ends its holder's last membership below it, a channel's delete included. A membership given directly never ends this way, whatever its role.
 
 A channel the menu nests under another takes only members of that parent, when its row names the parent. Invite a person to the parent first. Every way in refuses anyone else: an add, an accepted invitation, a channel's creation for its creator, a self-join and an LTI launch. An invite leaves such an address out and emails it nothing. Leaving the parent, or a removal from it, ends the memberships nested under it in the same commit.
 

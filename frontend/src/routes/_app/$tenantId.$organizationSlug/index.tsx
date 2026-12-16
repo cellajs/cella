@@ -3,7 +3,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { OrganizationLobby } from '~/modules/organization/organization-lobby';
 import { cachedOrganizationName } from '~/modules/organization/route-logic';
-import { withSuspense } from '~/modules/shell/with-suspense';
+import { withSuspense } from '~/routes/-route-utils';
 import { pageHead } from '~/utils/app-title';
 
 export const Route = createFileRoute('/_app/$tenantId/$organizationSlug/')({

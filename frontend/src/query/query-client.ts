@@ -6,8 +6,7 @@ import { ApiError, type NetworkError } from '~/lib/api';
 import { onReadsRateLimited } from '~/lib/rate-limits';
 import { productTypeOf } from '~/query/lists/create-query-keys';
 import type { QueryMeta } from '~/query/query-meta';
-import { mutationRetry, replayRetry, retryDelayMs } from '~/query/writes/mutation-retry';
-import { reportReplacedFields } from '~/query/writes/replaced-fields';
+import { mutationRetry, retryDelayMs, syncWriteRetry } from '~/query/writes/mutation-retry';
 
 // A static import closes a cycle through on-error and end-session: HMR re-evaluation hits a TDZ error on `onError`.
 const handleError = (error: ApiError | NetworkError, meta: QueryMeta | undefined) =>
@@ -41,12 +40,12 @@ function flagReplays(client: QueryClient): void {
   });
 }
 
-/** Swaps the default retry for `replayRetry`, which reads the variables query-core never passes to `retry`. */
-function retryReplays(client: QueryClient): void {
+/** Swaps the default retry for `syncWriteRetry`, which reads the variables query-core never passes to `retry`. */
+function retrySyncWrites(client: QueryClient): void {
   client.getMutationCache().subscribe((event) => {
     if (event.type !== 'added' || event.mutation.options.retry !== mutationRetry) return;
     const { mutation } = event;
-    mutation.setOptions({ ...mutation.options, retry: replayRetry(() => mutation.state.variables) });
+    mutation.setOptions({ ...mutation.options, retry: syncWriteRetry(() => mutation.state.variables) });
   });
 }
 
@@ -56,7 +55,6 @@ export const queryClient: QueryClient =
   new QueryClient({
     mutationCache: new MutationCache({
       onError: (error, _variables, _onMutateResult, mutation) => handleError(error, mutation.meta),
-      onSuccess: (data, _variables, _onMutateResult, mutation) => reportReplacedFields(mutation, data),
     }),
     queryCache: new QueryCache({
       onError: (error, query) => handleError(error, query.meta),
@@ -94,7 +92,7 @@ function applyOnlineState(online: boolean): void {
 // Subscribed once per page load; the HMR-preserved client keeps its subscription.
 if (!import.meta.hot?.data?.listenersAttached) {
   flagReplays(queryClient);
-  retryReplays(queryClient);
+  retrySyncWrites(queryClient);
   onlineManager.subscribe(applyOnlineState);
   // `onlineManager` starts online before any browser event: seed it with what the browser reports now.
   onlineManager.setOnline(navigator.onLine);

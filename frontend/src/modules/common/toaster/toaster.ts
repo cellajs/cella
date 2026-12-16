@@ -11,8 +11,8 @@ type ToastSeverity = 'success' | 'error' | 'info' | 'warning';
 
 type ToastOptions = Omit<ToastManagerAddOptions<ToastData>, 'title' | 'type'>;
 
-const timeout = 4_000;
-const longTimeout = 10_000;
+const toastMs = 4_000;
+const longToastMs = 10_000;
 
 const manager = Toast.createToastManager<ToastData>();
 let held: ToastManagerAddOptions<ToastData>[] = [];
@@ -48,7 +48,7 @@ function close(id?: string) {
 /** 0 never closes: a reader who asks for more contrast likely needs more time. */
 function timeoutFor(type: ToastSeverity | undefined, options: ToastOptions) {
   if (prefersMoreContrast()) return 0;
-  return options.timeout ?? (type === 'error' || options.description ? longTimeout : timeout);
+  return options.timeout ?? (type === 'error' || options.description ? longToastMs : toastMs);
 }
 
 /** Base UI updates a known id in place: a covered repeat closes first to show on top, unless the caller set the id. */

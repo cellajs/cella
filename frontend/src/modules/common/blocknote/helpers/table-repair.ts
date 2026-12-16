@@ -35,7 +35,7 @@ const holdsBlocks = (table: HTMLTableElement) => {
   return false;
 };
 
-const oneColumn = (table: HTMLTableElement) =>
+const hasOneColumn = (table: HTMLTableElement) =>
   [...table.rows].every((row) => row.cells.length <= 1) && !!tableSlots(table)?.slots.every((row) => row.length <= 1);
 
 // A layout table puts a table in every cell of a row; a data table puts a small table among other cells
@@ -46,8 +46,8 @@ const tablesFillARow = (table: HTMLTableElement) =>
 export const isLayoutTable = (table: HTMLTableElement, insideLayout = false) => {
   if (/^(presentation|none)$/i.test(table.getAttribute('role')?.trim() ?? '')) return true;
   const holdsTable = !!table.querySelector('table');
-  if (!holdsTable && !insideLayout) return oneColumn(table) && holdsBlocks(table);
-  return oneColumn(table) || (holdsTable && tablesFillARow(table)) || holdsBlocks(table);
+  if (!holdsTable && !insideLayout) return hasOneColumn(table) && holdsBlocks(table);
+  return hasOneColumn(table) || (holdsTable && tablesFillARow(table)) || holdsBlocks(table);
 };
 
 const unwrap = (table: HTMLTableElement) => {

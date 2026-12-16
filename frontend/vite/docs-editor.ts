@@ -9,16 +9,16 @@ import { parse, stringify } from 'yaml';
 import type { DocEditOps } from '../src/modules/page/utils/edit-doc-page.ts';
 
 /** Same delimiter as the read-side index in `docs-frontmatter.ts`. */
-const FRONTMATTER_BLOCK = /^---\r?\n([\s\S]*?)\r?\n---/;
+const frontmatterPattern = /^---\r?\n([\s\S]*?)\r?\n---/;
 
-const MD_EXTENSIONS = ['.md', '.mdx'] as const;
+const markdownExtensions = ['.md', '.mdx'] as const;
 
 /** Resolves a slug to `<slug>.md(x)`, else `<slug>/index.md(x)` (directory page), else null. */
 export function resolveSlugPath(contentDir: string, slug: string): string | null {
   const rel = slug.split('/').join(path.sep);
   const candidates = [
-    ...MD_EXTENSIONS.map((ext) => path.join(contentDir, rel + ext)),
-    ...MD_EXTENSIONS.map((ext) => path.join(contentDir, rel, `index${ext}`)),
+    ...markdownExtensions.map((ext) => path.join(contentDir, rel + ext)),
+    ...markdownExtensions.map((ext) => path.join(contentDir, rel, `index${ext}`)),
   ];
   return candidates.find((candidate) => existsSync(candidate)) ?? null;
 }
@@ -29,7 +29,7 @@ function isIndexFile(file: string): boolean {
 
 /** Merges `patch` into the source's YAML frontmatter, adding a block when missing; `undefined` values are skipped. */
 export function applyFrontmatter(source: string, patch: Record<string, unknown>): string {
-  const match = FRONTMATTER_BLOCK.exec(source);
+  const match = frontmatterPattern.exec(source);
   const current: unknown = match ? parse(match[1]) : null;
   const next: Record<string, unknown> = isRecord(current) ? { ...current } : {};
   for (const [key, value] of Object.entries(patch)) {
@@ -46,13 +46,13 @@ function parentOf(slug: string): string | null {
 }
 
 /** A relative import of an .mdx page, such as `import Content from '../../cella/docs/TESTING.md'`. */
-const RELATIVE_IMPORT = /^(import\s[^\n]*?from\s+['"])(\.[^'"]+)(['"])/gm;
+const relativeImportPattern = /^(import\s[^\n]*?from\s+['"])(\.[^'"]+)(['"])/gm;
 
 /** Repoints a moved .mdx page's relative imports; `relocate` maps an imported file that moved along to its new path. */
 function rebaseImports(newPath: string, oldPath: string, relocate: (target: string) => string = (target) => target) {
   if (path.extname(newPath) !== '.mdx') return;
   const source = readFileSync(newPath, 'utf8');
-  const rebased = source.replace(RELATIVE_IMPORT, (_match, head: string, specifier: string, tail: string) => {
+  const rebased = source.replace(relativeImportPattern, (_match, head: string, specifier: string, tail: string) => {
     const target = relocate(path.resolve(path.dirname(oldPath), specifier));
     const relative = path.relative(path.dirname(newPath), target).replaceAll(path.sep, '/');
     return `${head}${relative.startsWith('.') ? relative : `./${relative}`}${tail}`;

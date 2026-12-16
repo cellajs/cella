@@ -11,8 +11,8 @@ import { createTestUser, insertTestSession, sessionRow } from '../helpers';
 import { clearDatabase } from '../test-utils';
 
 // A small cap keeps the test fast and the arithmetic obvious.
-const TEST_CAP = 3;
-overrideConfig(appConfig, { maxSessionsPerUser: TEST_CAP });
+const sessionCap = 3;
+overrideConfig(appConfig, { maxSessionsPerUser: sessionCap });
 
 afterEach(async () => await clearDatabase());
 
@@ -35,7 +35,7 @@ describe('per-user session cap (A1)', () => {
     await revokeExcessSessions(user.id);
 
     const remaining = await liveIds(user.id, 'regular');
-    expect(remaining.size).toBe(TEST_CAP - 1);
+    expect(remaining.size).toBe(sessionCap - 1);
     expect(remaining.has(ids[4])).toBe(true);
     expect(remaining.has(ids[3])).toBe(true);
     expect(remaining.has(ids[0])).toBe(false);
@@ -56,15 +56,15 @@ describe('per-user session cap (A1)', () => {
     await revokeExcessSessions(user.id);
 
     const ids = await liveIds(user.id);
-    expect(mfaIds.filter((id) => ids.has(id))).toEqual(mfaIds.slice(-(TEST_CAP - 1)));
+    expect(mfaIds.filter((id) => ids.has(id))).toEqual(mfaIds.slice(-(sessionCap - 1)));
   });
 
   it('does nothing when the user is at or below the cap', async () => {
     const user = await createTestUser('cap3@example.com');
-    for (let i = 0; i < TEST_CAP - 1; i++) await insertSession(user, 'regular', 100_000 - i * 1000);
+    for (let i = 0; i < sessionCap - 1; i++) await insertSession(user, 'regular', 100_000 - i * 1000);
 
     await revokeExcessSessions(user.id);
 
-    expect((await liveIds(user.id, 'regular')).size).toBe(TEST_CAP - 1);
+    expect((await liveIds(user.id, 'regular')).size).toBe(sessionCap - 1);
   });
 });

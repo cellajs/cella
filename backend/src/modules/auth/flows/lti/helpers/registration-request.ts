@@ -16,7 +16,7 @@ export const ltiKeySetUrl = (connectionId: string) => `${appConfig.apiAuthUrl}/l
  * Canvas always gets a privacy level: Canvas's code and documentation disagree on what an absent level means.
  */
 export const ltiRegistrationRequest = (connectionId: string, productFamilyCode: string) => {
-  const canvas = productFamilyCode === 'canvas';
+  const isCanvas = productFamilyCode === 'canvas';
   return {
     application_type: 'web',
     grant_types: ['client_credentials', 'implicit'],
@@ -37,10 +37,14 @@ export const ltiRegistrationRequest = (connectionId: string, productFamilyCode: 
         {
           type: 'LtiResourceLinkRequest',
           label: appConfig.name,
-          ...(canvas && { placements: ['course_navigation'], [canvasMembers.courseTabDefaultEnabled]: false, [canvasMembers.visibility]: 'members' }),
+          ...(isCanvas && {
+            placements: ['course_navigation'],
+            [canvasMembers.courseTabDefaultEnabled]: false,
+            [canvasMembers.visibility]: 'members',
+          }),
         },
       ],
-      ...(canvas && { [canvasMembers.privacyLevel]: appConfig.ltiAsksEmail ? 'public' : 'name_only' }),
+      ...(isCanvas && { [canvasMembers.privacyLevel]: appConfig.ltiAsksEmail ? 'public' : 'name_only' }),
     },
   };
 };

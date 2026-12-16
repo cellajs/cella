@@ -10,7 +10,7 @@ const baseAuthMethods = ['passkey', 'totp', 'email', 'magic', 'anonymous', 'lti'
 export type AuthMethod = (typeof baseAuthMethods)[number] | FederationKey;
 
 /** Every `AuthMethod`, built when the backend loads: after the test setup adds its federation to the config. */
-export const authMethodsEnum = [...baseAuthMethods, ...federationKeys] as const;
+export const knownAuthMethods = [...baseAuthMethods, ...federationKeys] as const;
 
 /** How a session last proved its user's presence again; `sso` is an SSO sign-in whose institution asserted MFA. */
 export const stepUpProofs = ['passkey', 'totp', 'email', 'sso'] as const;

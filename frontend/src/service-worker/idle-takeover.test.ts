@@ -1,10 +1,10 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 3bdcc9e0)
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const takeOverAndReload = vi.fn(async () => true);
 const mayTakeOver = vi.fn(async () => true);
-vi.mock('~/lib/app-update', () => ({ takeOverAndReload, mayTakeOver }));
+vi.mock('~/service-worker/app-update', () => ({ takeOverAndReload, mayTakeOver }));
 
 const minute = 60 * 1000;
 
@@ -39,7 +39,7 @@ describe('watchForIdleTakeover', () => {
     vi.stubGlobal('navigator', { locks, serviceWorker });
     vi.stubGlobal('window', Object.assign(new EventTarget(), { location: { reload } }));
     vi.resetModules();
-    const idleTakeover = await import('~/lib/idle-takeover');
+    const idleTakeover = await import('~/service-worker/idle-takeover');
     blockIdleTakeover = idleTakeover.blockIdleTakeover;
     idleTakeover.watchForIdleTakeover();
   });

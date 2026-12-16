@@ -25,7 +25,7 @@ import { useCurrentUser } from '~/modules/user/user-store';
 // The fill status follows the connection's refusal, which shows its own line; the connection decides `editable`.
 type PassthroughProps = Omit<
   ComponentProps<typeof BlockNote>,
-  'collaboration' | 'defaultValue' | 'onCommit' | 'id' | 'fillStatus' | 'editable' | 'files'
+  'collaboration' | 'defaultValue' | 'onCommit' | 'id' | 'showFillStatus' | 'editable' | 'files'
 >;
 
 interface CollaborativeBlockNoteProps extends PassthroughProps, YjsDocRef {
@@ -217,7 +217,7 @@ function CollaborativeHost({ docRef, description, onCommit, staticView, connecti
         }}
         {...blockNoteProps}
         // The refusal's line shows alone: it and the fill status both ask to shorten the description
-        fillStatus={!connection.refusal}
+        showFillStatus={!connection.refusal}
         onFocus={() => {
           connection.setStored();
           blockNoteProps.onFocus?.();

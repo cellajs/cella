@@ -22,7 +22,7 @@ import { toBatches } from './seed-volume';
 
 const db = getSeedDb();
 
-const SYSTEM_ADMIN_MEMBERSHIP_COUNT = 10;
+const systemAdminMembershipCount = 10;
 
 const isOrganizationSeeded = async () => {
   const organizationsInTable = await db.select().from(organizationsTable).limit(1);
@@ -96,7 +96,7 @@ export const organizationsSeed = async () => {
 const addAdminMembership = (adminUser: UserModel, organization: OrganizationModel, adminMemberships: InsertMembershipModel[]) => {
   if (getMembershipOrderOffset(organization.id) % 2 !== 0) return;
 
-  if (adminMemberships.length >= SYSTEM_ADMIN_MEMBERSHIP_COUNT) return;
+  if (adminMemberships.length >= systemAdminMembershipCount) return;
 
   const membership = mockChannelMembership('organization', organization, adminUser);
 

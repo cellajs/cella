@@ -107,8 +107,8 @@ async function fillMenuItem(item: UserMenuItem): Promise<void> {
   await Promise.allSettled(
     queries.map(async (source) => {
       const productType = productTypeOf(source.queryKey);
-      const ownFreshness = productType && !isOpaqueView({ organizationId, productType });
-      const options: SyncInfiniteCall | SyncSingleCall = ownFreshness ? source : { ...source, staleTime: 'static' };
+      const keepsStaleTime = productType && !isOpaqueView({ organizationId, productType });
+      const options: SyncInfiniteCall | SyncSingleCall = keepsStaleTime ? source : { ...source, staleTime: 'static' };
       return isInfiniteCall(options) ? await queryClient.infiniteQuery(options) : await queryClient.query(options);
     }),
   );

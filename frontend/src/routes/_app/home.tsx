@@ -4,8 +4,8 @@ import { createFileRoute } from '@tanstack/react-router';
 import i18n from 'i18next';
 import { HomePage } from '~/modules/home/home-page';
 import { homeLoader } from '~/modules/home/route-logic';
-import { withSuspense } from '~/modules/shell/with-suspense';
 import { userSheetSearchSchema } from '~/modules/user/search-params-schemas';
+import { withSuspense } from '~/routes/-route-utils';
 import { pageHead } from '~/utils/app-title';
 
 export const Route = createFileRoute('/_app/home')({

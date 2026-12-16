@@ -24,8 +24,8 @@ const { values: args } = parseArgs({
 });
 if (!args.email || !args.path || !args.editor) throw new Error('--email, --path and --editor are required: see SKILL.md.');
 
-const ADB = `${process.env.ANDROID_ROOT ?? `${process.env.HOME}/Library/Android`}/sdk/platform-tools/adb -e`;
-const adb = (command) => execSync(`${ADB} ${command}`, { encoding: 'buffer', maxBuffer: 1 << 26 });
+const adbCommand = `${process.env.ANDROID_ROOT ?? `${process.env.HOME}/Library/Android`}/sdk/platform-tools/adb -e`;
+const adb = (command) => execSync(`${adbCommand} ${command}`, { encoding: 'buffer', maxBuffer: 1 << 26 });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 mkdirSync(args.out, { recursive: true });
 

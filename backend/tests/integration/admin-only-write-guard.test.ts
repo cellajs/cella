@@ -10,9 +10,9 @@ import { baseDb as adminDb } from '#/db/db';
 import { allAdminOnlyWriteTables } from '#/db/immutability-triggers';
 import { runtimeGrantsSql } from '../../scripts/migrations/10-rls.migration';
 
-const TEST_USER = '00000000-0000-4000-b000-0000000000f1';
-const TEST_ROLE_ROW = '00000000-0000-4000-b000-0000000000f2';
-const TEST_ACTIVITY = 'write-guard-activity-001';
+const testUserId = '00000000-0000-4000-b000-0000000000f1';
+const testRoleRowId = '00000000-0000-4000-b000-0000000000f2';
+const testActivityId = 'write-guard-activity-001';
 
 const guardedTables = allAdminOnlyWriteTables.map(({ tableName }) => tableName);
 const historyTables = guardedTables.filter((tableName) => tableName !== 'system_roles');
@@ -71,34 +71,34 @@ afterAll(async () => {
     await adminDb.execute(sql.raw(runtimeGrantsSql())).catch(() => {});
     await runtimePool.end().catch(() => {});
   }
-  await adminDb.execute(sql`DELETE FROM activities WHERE id = ${TEST_ACTIVITY}`).catch(() => {});
+  await adminDb.execute(sql`DELETE FROM activities WHERE id = ${testActivityId}`).catch(() => {});
   // Cascades to users
-  await adminDb.execute(sql`DELETE FROM actors WHERE id = ${TEST_USER}`).catch(() => {});
+  await adminDb.execute(sql`DELETE FROM actors WHERE id = ${testUserId}`).catch(() => {});
 });
 
 // Runtime writes stay blocked with the grants open; runtime reads and the owner's `ON DELETE CASCADE` still work.
 (guardSuiteReady ? describe : describe.skip)('admin-only write guard', () => {
   beforeAll(async () => {
-    await adminDb.execute(sql`DELETE FROM actors WHERE id = ${TEST_USER}`);
+    await adminDb.execute(sql`DELETE FROM actors WHERE id = ${testUserId}`);
     // users.id is a foreign key to actors.id, so the actor row comes first
-    await adminDb.execute(sql`INSERT INTO actors (id, kind, created_at) VALUES (${TEST_USER}, 'user', now())`);
+    await adminDb.execute(sql`INSERT INTO actors (id, kind, created_at) VALUES (${testUserId}, 'user', now())`);
     await adminDb.execute(sql`
       INSERT INTO users (id, entity_type, name, slug, email, created_at)
-      VALUES (${TEST_USER}, 'user', 'Guard Probe', ${`guard-${randomUUID().slice(0, 8)}`}, ${`guard-${randomUUID().slice(0, 8)}@example.com`}, now())
+      VALUES (${testUserId}, 'user', 'Guard Probe', ${`guard-${randomUUID().slice(0, 8)}`}, ${`guard-${randomUUID().slice(0, 8)}@example.com`}, now())
     `);
     await adminDb.execute(sql`
-      INSERT INTO system_roles (id, user_id, role) VALUES (${TEST_ROLE_ROW}, ${TEST_USER}, 'admin')
+      INSERT INTO system_roles (id, user_id, role) VALUES (${testRoleRowId}, ${testUserId}, 'admin')
     `);
     // The admin connection still writes the history: this insert is the positive control.
     await adminDb.execute(sql`
       INSERT INTO activities (id, action, table_name, type, created_at)
-      VALUES (${TEST_ACTIVITY}, 'create', 'write_guard_probe', 'entity', now())
+      VALUES (${testActivityId}, 'create', 'write_guard_probe', 'entity', now())
       ON CONFLICT DO NOTHING
     `);
   });
 
   it('lets runtime_role read system_roles', async () => {
-    const result = await runtimeDb.execute<{ role: string }>(sql`SELECT role FROM system_roles WHERE user_id = ${TEST_USER}`);
+    const result = await runtimeDb.execute<{ role: string }>(sql`SELECT role FROM system_roles WHERE user_id = ${testUserId}`);
     expect(result.rows).toHaveLength(1);
   });
 
@@ -106,22 +106,22 @@ afterAll(async () => {
     const message = await rejectionMessage(
       runtimeDb.execute(sql`
         INSERT INTO system_roles (id, user_id, role)
-        VALUES (${randomUUID()}, ${TEST_USER}, 'admin')
+        VALUES (${randomUUID()}, ${testUserId}, 'admin')
       `),
     );
     expect(message).toMatch(/not writable by runtime_role/);
   });
 
   it('blocks runtime_role from updating a system role, even with the grant open', async () => {
-    const message = await rejectionMessage(runtimeDb.execute(sql`UPDATE system_roles SET role = 'admin' WHERE user_id = ${TEST_USER}`));
+    const message = await rejectionMessage(runtimeDb.execute(sql`UPDATE system_roles SET role = 'admin' WHERE user_id = ${testUserId}`));
     expect(message).toMatch(/not writable by runtime_role/);
   });
 
   it('blocks runtime_role from deleting a system role, even with the grant open', async () => {
-    const message = await rejectionMessage(runtimeDb.execute(sql`DELETE FROM system_roles WHERE user_id = ${TEST_USER}`));
+    const message = await rejectionMessage(runtimeDb.execute(sql`DELETE FROM system_roles WHERE user_id = ${testUserId}`));
     expect(message).toMatch(/not writable by runtime_role/);
 
-    const survived = await adminDb.execute<Record<string, unknown>>(sql`SELECT 1 FROM system_roles WHERE user_id = ${TEST_USER}`);
+    const survived = await adminDb.execute<Record<string, unknown>>(sql`SELECT 1 FROM system_roles WHERE user_id = ${testUserId}`);
     expect(survived.rows).toHaveLength(1);
   });
 
@@ -132,16 +132,16 @@ afterAll(async () => {
   });
 
   it('blocks runtime_role from deleting an activity, even with the grant open', async () => {
-    const message = await rejectionMessage(runtimeDb.execute(sql`DELETE FROM activities WHERE id = ${TEST_ACTIVITY}`));
+    const message = await rejectionMessage(runtimeDb.execute(sql`DELETE FROM activities WHERE id = ${testActivityId}`));
     expect(message).toMatch(/not writable by runtime_role/);
 
-    const survived = await adminDb.execute<Record<string, unknown>>(sql`SELECT 1 FROM activities WHERE id = ${TEST_ACTIVITY}`);
+    const survived = await adminDb.execute<Record<string, unknown>>(sql`SELECT 1 FROM activities WHERE id = ${testActivityId}`);
     expect(survived.rows).toHaveLength(1);
   });
 
   it('blocks a login that is not the owner from inserting a system role, whatever its grants', async () => {
     const message = await rejectionMessage(
-      asOtherLogin(sql`INSERT INTO system_roles (id, user_id, role) VALUES (${randomUUID()}, ${TEST_USER}, 'admin')`),
+      asOtherLogin(sql`INSERT INTO system_roles (id, user_id, role) VALUES (${randomUUID()}, ${testUserId}, 'admin')`),
     );
     expect(message).toMatch(`not writable by ${otherLogin}`);
   });
@@ -154,20 +154,20 @@ afterAll(async () => {
   it('lets the owner write without being a superuser, as the CDC worker does', async () => {
     const update = adminDb.transaction(async (tx) => {
       await tx.execute(sql`SET LOCAL ROLE admin_role`);
-      await tx.execute(sql`UPDATE system_roles SET role = 'admin' WHERE user_id = ${TEST_USER}`);
+      await tx.execute(sql`UPDATE system_roles SET role = 'admin' WHERE user_id = ${testUserId}`);
     });
     await expect(update).resolves.toBeUndefined();
   });
 
   it('still lets the admin connection write system_roles (seeds must work)', async () => {
-    await expect(adminDb.execute(sql`UPDATE system_roles SET role = 'admin' WHERE user_id = ${TEST_USER}`)).resolves.toBeDefined();
+    await expect(adminDb.execute(sql`UPDATE system_roles SET role = 'admin' WHERE user_id = ${testUserId}`)).resolves.toBeDefined();
   });
 
   it('does not break the ON DELETE CASCADE from users', async () => {
     // The cascade runs as the table owner: if the guard fired, no user holding a system role could be deleted.
-    await expect(runtimeDb.execute(sql`DELETE FROM users WHERE id = ${TEST_USER}`)).resolves.toBeDefined();
+    await expect(runtimeDb.execute(sql`DELETE FROM users WHERE id = ${testUserId}`)).resolves.toBeDefined();
 
-    const orphaned = await adminDb.execute<Record<string, unknown>>(sql`SELECT 1 FROM system_roles WHERE user_id = ${TEST_USER}`);
+    const orphaned = await adminDb.execute<Record<string, unknown>>(sql`SELECT 1 FROM system_roles WHERE user_id = ${testUserId}`);
     expect(orphaned.rows).toHaveLength(0);
   });
 });

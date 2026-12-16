@@ -49,9 +49,9 @@ vi.mock('#/middlewares/rate-limiter/core', () => ({
     ),
 }));
 
-const REDIRECT_URI = 'http://localhost:9999/callback';
+const redirectUri = 'http://localhost:9999/callback';
 
-const CLIENT_ID = 'test-portfolio';
+const clientId = 'test-portfolio';
 
 describe('MCP on the substrate (Phase E)', async () => {
   const call = await createAppClient();
@@ -90,13 +90,13 @@ describe('MCP on the substrate (Phase E)', async () => {
 
   async function userToken(scope: string, ctx?: Awaited<ReturnType<typeof orgWithAdmin>>) {
     const owner = ctx ?? (await orgWithAdmin());
-    await registerApp({ id: CLIENT_ID, name: 'Portfolio', redirectUris: [REDIRECT_URI] });
-    await installApp(owner.org, owner.user.sessionCookie, CLIENT_ID);
+    await registerApp({ id: clientId, name: 'Portfolio', redirectUris: [redirectUri] });
+    await installApp(owner.org, owner.user.sessionCookie, clientId);
 
     const resource = resourceUri({ type: 'mcp', tenantId: owner.org.tenantId, organizationId: owner.org.id });
     const result = await authorizationCodeToken(as.issuer, {
-      clientId: CLIENT_ID,
-      redirectUri: REDIRECT_URI,
+      clientId: clientId,
+      redirectUri: redirectUri,
       scope,
       resource,
       sessionCookie: owner.user.sessionCookie,
@@ -246,7 +246,7 @@ describe('MCP on the substrate (Phase E)', async () => {
 
   it('showcase 2: a person consents to a registered app, is refused a rename, steps up and renames as themselves', async () => {
     const reader = await userToken('attachment:read');
-    expect(reader.consent).toMatchObject({ client: { id: CLIENT_ID, kind: 'registered' }, scopes: ['attachment:read'], refusal: null });
+    expect(reader.consent).toMatchObject({ client: { id: clientId, kind: 'registered' }, scopes: ['attachment:read'], refusal: null });
 
     const seed = await serviceToken('attachment:write');
     const thesisId = await insertAttachment(seed, 'Thesis', seed.user.id);

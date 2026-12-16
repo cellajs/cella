@@ -9,7 +9,7 @@ interface EditorProps {
   editable?: boolean;
   collaboration?: { fragment: unknown; provider: { awareness: unknown } };
   onCommit: (blocks: string) => void;
-  fillStatus?: boolean;
+  showFillStatus?: boolean;
 }
 
 const editors: EditorProps[] = [];
@@ -145,12 +145,12 @@ describe('CollaborativeBlockNote while the entity refuses the document', () => {
     await render();
     expect(status()).not.toBeNull();
     // Alone: the editor's own line that the description is full would ask for the same shortening
-    expect(editors.at(-1)?.fillStatus).toBe(false);
+    expect(editors.at(-1)?.showFillStatus).toBe(false);
 
     connection.refusal = null;
     await render();
     expect(status()).toBeNull();
-    expect(editors.at(-1)?.fillStatus).toBe(true);
+    expect(editors.at(-1)?.showFillStatus).toBe(true);
     expect(editorMounts).toBe(1);
     expect(editors.every((editor) => editor.editable)).toBe(true);
   });

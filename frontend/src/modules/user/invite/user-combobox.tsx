@@ -25,7 +25,7 @@ import { usersListQueryOptions } from '~/modules/user/query';
 import { cn } from '~/utils/cn';
 
 // How long the badge for the last add or remove stays in the field
-const noticeDuration = 5000;
+const noticeShownMs = 5000;
 
 interface UserComboboxProps {
   /** Addresses already in the list, lowercased, which the results show checked. */
@@ -54,7 +54,7 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
 
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), noticeDuration);
+    const timer = setTimeout(() => setNotice(null), noticeShownMs);
     return () => clearTimeout(timer);
   }, [notice]);
 

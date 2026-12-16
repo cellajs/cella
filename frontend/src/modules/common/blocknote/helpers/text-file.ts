@@ -29,7 +29,7 @@ export const textFormatOf = (name: string, mimeType?: string, excerpt?: string):
 export const escapeHtml = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
 // Sized to what a preview shows, e.g. a table's header and five rows
-const excerptLines: Record<TextFormat['type'], number> = { table: 6, markdown: 10, formatted: 8, code: 8, text: 4 };
+const excerptLinesByFormat: Record<TextFormat['type'], number> = { table: 6, markdown: 10, formatted: 8, code: 8, text: 4 };
 
 // A byte order mark before a Markdown heading makes it a paragraph
 export const withoutBom = (text: string) => text.replace(/^\uFEFF/, '');
@@ -68,7 +68,7 @@ const formattedExcerpt = (html: string) => {
     node instanceof Element ? [node.outerHTML] : node.textContent?.trim() ? [`<p>${escapeHtml(node.textContent.trim())}</p>`] : [],
   );
   let excerpt = '';
-  for (const line of lines.slice(0, excerptLines.formatted)) {
+  for (const line of lines.slice(0, excerptLinesByFormat.formatted)) {
     if (excerpt.length + line.length + 1 > excerptLength) return excerpt || closedCut(line, body);
     excerpt += `${line}\n`;
   }
@@ -81,7 +81,7 @@ export const excerptOf = (content: string, format: TextFormat) => {
   // `formattedTextHeader` tells the format and does not count toward the excerpt's length
   if (text.startsWith(formattedTextHeader)) return `${formattedTextHeader}\n${formattedExcerpt(text.slice(formattedTextHeader.length))}`;
   let end = 0;
-  for (let line = 0; line < excerptLines[format.type] && end < text.length; line++) {
+  for (let line = 0; line < excerptLinesByFormat[format.type] && end < text.length; line++) {
     const lineEnd = text.indexOf('\n', end);
     const next = lineEnd === -1 ? text.length : lineEnd + 1;
     if (next > excerptLength) return end > 0 ? text.slice(0, end) : sliceWhole(text, excerptLength);

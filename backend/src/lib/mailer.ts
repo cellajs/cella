@@ -43,8 +43,8 @@ interface BrevoPlaceholders {
 export function neutralizeBrevoTags(content: string, { params, htmlParams = [] }: BrevoPlaceholders, format: 'html' | 'text'): string {
   const brace = format === 'html' ? '&#123;' : '{\u200B';
   return content.replace(brevoTagOpener, (match, key: string | undefined, safe: string | undefined) => {
-    const ownPlaceholder = key !== undefined && (safe ? htmlParams.includes(key) : params.includes(key));
-    return ownPlaceholder ? match : `${brace}${match.slice(1)}`;
+    const isMailerPlaceholder = key !== undefined && (safe ? htmlParams.includes(key) : params.includes(key));
+    return isMailerPlaceholder ? match : `${brace}${match.slice(1)}`;
   });
 }
 

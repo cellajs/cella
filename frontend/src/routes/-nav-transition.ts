@@ -1,13 +1,6 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, aa863c3b)
 
-let skipPageEnter = false;
 let hasNavigated = false;
-
-export const setSkipPageEnter = (value: boolean) => {
-  skipPageEnter = value;
-};
-
-export const getSkipPageEnter = () => skipPageEnter;
 
 export const setHasNavigated = () => {
   hasNavigated = true;

@@ -12,8 +12,8 @@ export type TotpUser = Pick<UserModel, 'id' | 'email' | 'name' | 'languageCode'>
 const hourly: BucketLimits = { points: 5, duration: 60 * 60, blockDuration: 60 * 30 };
 
 // Three weeks: a memory store drops a key by setTimeout, which fires at once for a delay over 24.8 days.
-const threeWeeks = 60 * 60 * 24 * 21;
-const long: BucketLimits = { points: 100, duration: threeWeeks, blockDuration: threeWeeks };
+const threeWeeksSeconds = 60 * 60 * 24 * 21;
+const long: BucketLimits = { points: 100, duration: threeWeeksSeconds, blockDuration: threeWeeksSeconds };
 
 /** A guesser who waits out every block, from any IP or route, still tries at most 100 codes in three weeks. */
 const tiers: Tier[] = [

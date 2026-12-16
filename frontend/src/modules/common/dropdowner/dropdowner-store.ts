@@ -33,7 +33,7 @@ export interface InternalDropdown extends DropdownData {
   key: number;
 }
 
-const doneDuration = 1400;
+const doneShownMs = 1400;
 
 interface DropdownerStoreState {
   /** At most one is open; the others play their exit. */
@@ -80,7 +80,7 @@ function showDone(trigger: HTMLElement, label: string) {
   endDone();
   trigger.setAttribute('data-dropdowner-done', '');
   useDropdowner.setState({ done: { trigger, label, open: true, key: Date.now() } });
-  doneTimer = setTimeout(endDone, doneDuration);
+  doneTimer = setTimeout(endDone, doneShownMs);
 }
 
 export const useDropdowner = create<DropdownerStoreState>((set, get) => ({

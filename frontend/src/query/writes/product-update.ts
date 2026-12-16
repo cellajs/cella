@@ -105,8 +105,10 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
     },
     onSuccess: (updated, { ops }) => writeAnsweredRow(updated, { mutatedKeys: ops ? Object.keys(ops) : [], derivedKeys }),
     // Reads the org key from the variables: onMutate does not run again on a replay
-    onSettled: (_data, error, { organizationId }) => {
-      if (error) invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
+    onSettled: (_data, error, { id, organizationId }) => {
+      if (!error) return;
+      // The row put back is as the edit found it: remote changes did not reach the cache while the edit was pending.
+      for (const queryKey of [keys.list.org(organizationId), keys.detail.byId(id)]) invalidateIfLastMutation(keys.all, queryKey);
     },
   };
 }

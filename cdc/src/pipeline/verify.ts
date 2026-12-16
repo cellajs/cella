@@ -89,8 +89,11 @@ async function writeIncident(tx: Tx, reason: IncidentReason, details: IncidentDe
   return state.generation;
 }
 
+/** A new database's first slot too: it holds no activity, and lost none. */
 const isExpectedRebuild = (reason: IncidentReason, details: IncidentDetails): boolean =>
-  reason === 'requested' || (reason === 'bulk_write' && !details.error?.startsWith('oversized:'));
+  reason === 'requested' ||
+  (reason === 'lost_slot' && !details.unrecordedFrom) ||
+  (reason === 'bulk_write' && !details.error?.startsWith('oversized:'));
 
 /** Runs after the rebuild commits: health carries the new generation to the API at once. */
 function reportRebuild(reason: IncidentReason, generation: number, details: IncidentDetails): void {

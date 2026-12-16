@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 53da4bb1)
 
 import i18n, { type ParseKeys } from 'i18next';
 import { localeFilesOf, toRuntimeNamespaces } from 'shared/locale-namespaces';

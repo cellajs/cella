@@ -24,12 +24,6 @@ export async function requireSession(location: ParsedLocation): Promise<void> {
   }
 }
 
-/** Hydrates the user without blocking paint on `/me`; the query cache reports a failure. */
-export function publicLayoutBeforeLoad({ location, cause }: { location: ParsedLocation; cause: RouteCause }): void {
-  if (cause !== 'enter' || location.pathname === '/auth/sign-out') return;
-  readMe().catch(() => {});
-}
-
 type AuthenticateSearch = z.infer<typeof authenticateRouteSearchParamsSchema>;
 
 /** A signed-in visitor leaves; after a magic-link or institution sign-in the cookie is valid while the store is empty. */

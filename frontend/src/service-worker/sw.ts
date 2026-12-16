@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 51d724e4)
 
 /// <reference lib="webworker" />
 import { ExpirationPlugin, type PrecacheEntry, Serwist, StaleWhileRevalidate } from 'serwist';
@@ -7,8 +7,8 @@ import { shareLinkPath } from 'shared/share-link';
 import { isRecord } from 'shared/utils/as-record';
 import { escapeRegExp } from 'shared/utils/escape-regexp';
 import { parseJson } from 'shared/utils/parse-json';
-import type { Releases } from '~/lib/app-update';
-import { swMessage } from '~/lib/sw-messages';
+import type { Releases } from '~/service-worker/app-update';
+import { swMessage } from '~/service-worker/sw-messages';
 
 declare const self: ServiceWorkerGlobalScope & { __SW_MANIFEST: (PrecacheEntry | string)[] };
 

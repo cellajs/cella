@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { ChevronRightIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CountBadge } from '~/modules/common/count-badge';
-import { channelTabsInMenu } from '~/modules/common/page/tab-routes';
+import { showsChannelTabsInMenu } from '~/modules/common/page/tab-routes';
 import { getChannelRoute } from '~/modules/entities/channel-route';
 import { useCan } from '~/modules/entities/use-can';
 import { MenuSheetChannelTabs } from '~/modules/navigation/menu-sheet/channel-tabs';
@@ -16,7 +16,7 @@ import { MenuSheetSection, mayCreateIn } from '~/modules/navigation/menu-sheet/s
 import { NavSheetDivider } from '~/modules/navigation/nav-sheet-divider';
 import type { UserMenu, UserMenuItem } from '~/modules/navigation/types';
 
-const hasTabsInMenu = channelTabsInMenu('organization');
+const hasTabsInMenu = showsChannelTabsInMenu('organization');
 
 interface MenuSheetOrganizationProps {
   organization: UserMenuItem;

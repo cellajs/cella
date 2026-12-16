@@ -6,7 +6,7 @@ import type { LogicalReplicationService, PgoutputPlugin } from 'pg-logical-repli
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** A stand-in for Postgres; `stale` marks a slot made ahead of its publication. */
-const postgres = vi.hoisted(() => ({ reachable: true, slot: true, stale: false, heldByAnother: false, statements: [] as string[] }));
+const postgres = vi.hoisted(() => ({ reachable: true, slot: true, stale: false, heldByAnother: false, lagBytes: 0, statements: [] as string[] }));
 
 vi.mock('../lib/db', () => {
   const dialect = new PgDialect();
@@ -16,10 +16,10 @@ vi.mock('../lib/db', () => {
         const text = dialect.sqlToQuery(query).sql;
         postgres.statements.push(text);
         if (!postgres.reachable) throw new Error('ECONNREFUSED');
-        if (text.includes('pg_create_logical_replication_slot')) Object.assign(postgres, { slot: true, stale: false });
+        if (text.includes('pg_create_logical_replication_slot')) Object.assign(postgres, { slot: true, stale: false, lagBytes: 0 });
         if (text.includes('pg_drop_replication_slot')) postgres.slot = false;
         if (text.includes('FROM pg_replication_slots'))
-          return { rows: postgres.slot ? [{ wal_status: 'reserved', active: postgres.heldByAnother }] : [] };
+          return { rows: postgres.slot ? [{ wal_status: 'reserved', active: postgres.heldByAnother, lag_bytes: String(postgres.lagBytes) }] : [] };
         return { rows: [] };
       },
     },
@@ -28,6 +28,8 @@ vi.mock('../lib/db', () => {
 });
 
 vi.mock('../network/websocket-client', () => ({ wsClient: { isConnected: () => true, whenConnected: async () => {}, apiAwaySince: null } }));
+
+vi.mock('#/modules/entities/sync-requests', () => ({ requestBooks: vi.fn(), findBooksRequest: vi.fn() }));
 
 // The lost cases have their own tests: here each test passes the loop its own `settle`.
 vi.mock('../pipeline/verify', () => ({
@@ -75,7 +77,7 @@ const noOtherSteps = { checkSetup: async () => [], settle: async () => {} };
 beforeEach(() => {
   vi.useFakeTimers();
   replicationState.reset();
-  Object.assign(postgres, { reachable: true, slot: true, stale: false, heldByAnother: false, statements: [] });
+  Object.assign(postgres, { reachable: true, slot: true, stale: false, heldByAnother: false, lagBytes: 0, statements: [] });
   metrics.lagBytes = null;
 });
 
@@ -164,7 +166,7 @@ describe('subscribeWithReconnect: replication slot lifecycle', () => {
     // CDC started while the database is down never replicates if it looks for the slot at startup only.
     postgres.reachable = false;
     postgres.slot = false;
-    const client = makeClient(1);
+    const client = makeClient(0);
 
     void subscribeWithReconnect(plugin, { createClient: () => client, ...noOtherSteps });
     await vi.advanceTimersByTimeAsync(0);
@@ -175,7 +177,7 @@ describe('subscribeWithReconnect: replication slot lifecycle', () => {
     await vi.advanceTimersByTimeAsync(delaysMs[0]);
 
     expect(slotsMade()).toBe(1);
-    expect(client.subscribe).toHaveBeenCalledTimes(2);
+    expect(client.subscribe).toHaveBeenCalledTimes(1);
   });
 
   it('must not fight the outgoing CDC process for a slot that already exists', async () => {
@@ -238,33 +240,34 @@ describe('subscribeWithReconnect: between two subscriptions', () => {
 });
 
 describe('subscribeWithReconnect: past the WAL bound', () => {
-  const held = Object.assign(new Error('replication slot "cdc_slot" is active for PID 4242'), { code: '55006' });
+  beforeEach(() => {
+    postgres.lagBytes = walLagUnhealthyBytes;
+  });
 
-  it('must not drop a slot past the bound for a failure of a moment: a CDC process behind it that reads keeps its backlog', async () => {
-    // A deploy of a CDC process that is far behind: the outgoing one hands the slot over.
-    metrics.lagBytes = walLagUnhealthyBytes;
-    const client = makeClient(2, held);
+  it('must not drop a slot past the bound while another CDC process reads it', async () => {
+    const held = Object.assign(new Error('replication slot "cdc_slot" is active for PID 4242'), { code: '55006' });
+    postgres.heldByAnother = true;
 
-    void subscribeWithReconnect(plugin, { createClient: () => client, ...noOtherSteps });
-    await vi.advanceTimersByTimeAsync(delaysMs[0] + delaysMs[1]);
+    void subscribeWithReconnect(plugin, { createClient: () => makeClient(Number.POSITIVE_INFINITY, held), ...noOtherSteps });
+    await vi.advanceTimersByTimeAsync(stuckUnhealthyMs);
 
-    expect(client.subscribe).toHaveBeenCalledTimes(3);
     expect(slotsDropped()).toBe(0);
   });
 
-  it('drops a slot past the bound once CDC has not got past its failure for ten minutes, and makes a new one as a lost case', async () => {
-    metrics.lagBytes = walLagUnhealthyBytes;
-    const client = makeClient(Number.POSITIVE_INFINITY, new Error('Connection terminated unexpectedly'));
+  // The setup check threw ahead of the slot: a CDC that could never read kept its slot until the WAL filled the disk.
+  it('drops it while the setup does not match, and makes a new one as a lost case once it does', async () => {
+    let problems = ["publication 'cdc_pub' lacks captured tables: attachments"];
     const settle = vi.fn(async () => {});
 
-    void subscribeWithReconnect(plugin, { createClient: () => client, checkSetup: async () => [], settle });
-    await vi.advanceTimersByTimeAsync(stuckUnhealthyMs - 1000);
-    expect(slotsDropped()).toBe(0);
-
-    await vi.advanceTimersByTimeAsync(delaysMs.at(-1) ?? 0);
+    void subscribeWithReconnect(plugin, { createClient: () => makeClient(0), checkSetup: async () => problems, settle });
+    await vi.advanceTimersByTimeAsync(0);
     expect(slotsDropped()).toBe(1);
+    expect(slotsMade()).toBe(0);
+
+    problems = [];
+    await vi.advanceTimersByTimeAsync(delaysMs[0] + 10);
     expect(slotsMade()).toBe(1);
-    expect(settle).toHaveBeenLastCalledWith(true);
+    expect(settle).toHaveBeenCalledExactlyOnceWith(true);
   });
 });
 

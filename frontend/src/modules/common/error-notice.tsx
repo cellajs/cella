@@ -7,7 +7,6 @@ import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { FallbackProps } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 import { ApiError, isNetworkError, NetworkError } from '~/lib/api';
-import { reloadApp } from '~/lib/app-update';
 import type { BoundaryType } from '~/lib/boundary';
 import { isEmbedded } from '~/lib/embedded-context';
 import { errorDetailRows, errorReportText, getErrorInfo } from '~/lib/get-error-info';
@@ -19,6 +18,7 @@ import { Dropdowner } from '~/modules/common/dropdowner/dropdowner';
 import { Button } from '~/modules/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '~/modules/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/modules/ui/collapsible';
+import { reloadApp } from '~/service-worker/app-update';
 import { cn } from '~/utils/cn';
 
 interface ErrorNoticeProps {

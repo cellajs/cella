@@ -11,7 +11,7 @@ import type { AuthMethod } from '#/modules/auth/core';
 import type { Restrictions } from '#/modules/tenants/tenants-schema';
 import type { MergePatch } from '#/utils/merge-patch';
 
-export const tenantStatusValues = ['active', 'suspended', 'deleted'] as const;
+export const tenantStatuses = ['active', 'suspended', 'deleted'] as const;
 
 /** Top-level isolation boundary for RLS. System resource, not an entity. */
 export const tenantsTable = snakeCase.table(
@@ -20,7 +20,7 @@ export const tenantsTable = snakeCase.table(
     id: varchar({ length: tenantIdLength }).primaryKey().$defaultFn(nanoidTenant),
     /** Kinds in `appConfig.tenantKinds`: a system admin sets `test`, and only `createDemo` sets `demo`. */
     kind: varchar({ enum: tenantKindValues }).notNull().default('live'),
-    status: varchar({ enum: tenantStatusValues }).notNull().default('active'),
+    status: varchar({ enum: tenantStatuses }).notNull().default('active'),
     /** Set by `updateTenant` when `status` changes; a deleted tenant is removed `deletedDays` later. */
     statusChangedAt: isoTimestamp().defaultNow().notNull(),
     /** When the tenant is removed with everything in it, in any status; null for no end. */

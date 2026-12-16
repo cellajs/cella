@@ -96,7 +96,8 @@ const minPictureBytes = 100;
 
 const pictureFile = (blob: Blob | undefined, name: string): File | undefined => {
   const type = blob?.type.toLowerCase() ?? '';
-  if (!blob || !Object.hasOwn(pictureExtensions, type) || blob.size <= minPictureBytes || blob.size > appConfig.uploads.maxFileSize) return undefined;
+  if (!blob || !Object.hasOwn(pictureExtensions, type) || blob.size <= minPictureBytes || blob.size > appConfig.uploads.maxFileBytes)
+    return undefined;
   return new File([blob], `${name}.${pictureExtensions[type]}`, { type });
 };
 
@@ -108,7 +109,7 @@ const dataBlob = (address: string): Blob | undefined => {
   const data = base64 ? address.slice(comma + 1).replace(/\s+/g, '') : address.slice(comma + 1);
   const padding = base64 ? (/=*$/.exec(data)?.[0].length ?? 0) : 0;
   // Measured before decoding: a picture past what an upload takes is never decoded
-  if (!type.startsWith('image/') || (base64 ? (data.length * 3) / 4 - padding : data.length) > appConfig.uploads.maxFileSize) return undefined;
+  if (!type.startsWith('image/') || (base64 ? (data.length * 3) / 4 - padding : data.length) > appConfig.uploads.maxFileBytes) return undefined;
   try {
     if (!base64) return new Blob([decodeURIComponent(data)], { type });
     const binary = atob(data);

@@ -149,4 +149,21 @@ describe('a nested channel takes only members of its menu parent', () => {
     await deleteMyMembership({ var: { db } }, { userId: leaver.userId, channelType: 'course' as ChannelEntityType, channelId: courseId });
     expect(await heldBelowOrganization(leaver.userId)).toEqual([]);
   });
+
+  it('ends an organization membership the course brought along with it, in the same write', async () => {
+    const broughtAlong = async (name: string) => {
+      const { id: userId } = await orgMember(name);
+      const seat = and(eq(membershipsTable.userId, userId), eq(membershipsTable.channelType, 'organization'));
+      const [{ id: seatId }] = await db.update(membershipsTable).set({ broughtAlong: true }).where(seat).returning({ id: membershipsTable.id });
+      return { userId, seatId, course: await joinCourse(userId) };
+    };
+
+    const removed = await broughtAlong('brought-removed');
+    const ended = await deleteMembershipsByIds({ var: { db, organizationId: org.id } }, { rows: [{ id: removed.course }] });
+    expect(ended.map(({ id }) => id).sort()).toEqual([removed.course, removed.seatId].sort());
+
+    const leaver = await broughtAlong('brought-leaver');
+    await deleteMyMembership({ var: { db } }, { userId: leaver.userId, channelType: 'course' as ChannelEntityType, channelId: courseId });
+    expect(await findMembershipsByUserIds({ var: { db } }, { userIds: [removed.userId, leaver.userId] })).toEqual([]);
+  });
 });

@@ -18,7 +18,7 @@ import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { toastDeleteResult, toaster } from '~/modules/common/toaster/toaster';
 import { useUpdateSelfMutation } from '~/modules/me/query';
-import { type accountSetValues, usersSearchDefaults } from '~/modules/user/search-params-schemas';
+import { type accountSets, usersSearchDefaults } from '~/modules/user/search-params-schemas';
 import type { BaseUser } from '~/modules/user/types';
 import { useUserStore } from '~/modules/user/user-store';
 import { cacheRemove, cacheUpdate, removeDetailQueriesById } from '~/query/lists/cache-mutations';
@@ -31,7 +31,7 @@ import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 type UserFilters = ListFilters<NonNullable<ListUsersData['query']>>;
 /** Route params: `accounts` replaces `includeAnonymous`, which the request derives from it. */
 interface UsersListParams extends Omit<UserFilters, 'includeAnonymous'> {
-  accounts?: (typeof accountSetValues)[number][];
+  accounts?: (typeof accountSets)[number][];
   limit?: number;
 }
 

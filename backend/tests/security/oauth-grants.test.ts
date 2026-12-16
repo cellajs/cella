@@ -66,19 +66,19 @@ import { createAppClient, dataOf } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 import { insertStaleSession, stampSteppedUp } from './session-helpers';
 
-const REDIRECT_URI = 'http://localhost:9999/callback';
-const APP_ID = 'grant-policy-portfolio';
-const APP_LOGO = `${appConfig.s3.publicCDNUrl}/system/portfolio.png`;
-const OUTSIDE_LOGO_APP_ID = 'grant-policy-outside-logo';
-const CIMD_ID = 'https://mcp-client.example/oauth/client.json';
+const redirectUri = 'http://localhost:9999/callback';
+const appId = 'grant-policy-portfolio';
+const appLogoUrl = `${appConfig.s3.publicCDNUrl}/system/portfolio.png`;
+const outsideLogoAppId = 'grant-policy-outside-logo';
+const cimdId = 'https://mcp-client.example/oauth/client.json';
 /** The same client's metadata document, claiming the service account kind. */
-const SERVICE_CLAIM_ID = 'https://mcp-client.example/oauth/service.json';
+const serviceClaimId = 'https://mcp-client.example/oauth/service.json';
 
 /** An unregistered client's own description: every property in it is the client author's choice. */
 const cimdDocument = {
   client_name: 'Official Admin Console',
   logo_uri: 'https://tracker.example/pixel.png',
-  redirect_uris: [REDIRECT_URI],
+  redirect_uris: [redirectUri],
   token_endpoint_auth_method: 'none',
   grant_types: ['authorization_code', 'refresh_token', 'client_credentials'],
   response_types: ['code'],
@@ -101,7 +101,7 @@ describe('OAuth grants', async () => {
 
   beforeAll(async () => {
     oauth = await startTestOauthServer();
-    restoreFetch = serveClientMetadataDocuments({ [CIMD_ID]: cimdDocument, [SERVICE_CLAIM_ID]: { ...cimdDocument, client_kind: 'service' } });
+    restoreFetch = serveClientMetadataDocuments({ [cimdId]: cimdDocument, [serviceClaimId]: { ...cimdDocument, client_kind: 'service' } });
   });
   afterAll(async () => {
     restoreFetch();
@@ -114,28 +114,28 @@ describe('OAuth grants', async () => {
     const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
     const member = await createFactorOrgUser(call, org.tenantId, org.id, `member-${nanoid(8)}`);
     const adminHeaders = { ...defaultHeaders, Cookie: admin.sessionCookie };
-    await registerApp({ id: APP_ID, name: 'Portfolio', redirectUris: [REDIRECT_URI], logoUri: APP_LOGO });
-    const installationId = installed ? await installApp(org, admin.sessionCookie, APP_ID) : '';
+    await registerApp({ id: appId, name: 'Portfolio', redirectUris: [redirectUri], logoUri: appLogoUrl });
+    const installationId = installed ? await installApp(org, admin.sessionCookie, appId) : '';
     const resource = resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id });
     return { org, admin, member, adminHeaders, installationId, resource };
   }
   type Tenant = Awaited<ReturnType<typeof tenantWithApp>>;
 
-  const authorization = (ctx: Tenant, clientId = APP_ID, user = ctx.member) => ({
+  const authorization = (ctx: Tenant, clientId = appId, user = ctx.member) => ({
     clientId,
-    redirectUri: REDIRECT_URI,
+    redirectUri: redirectUri,
     scope: 'attachment:read',
     resource: ctx.resource,
     sessionCookie: user.sessionCookie,
   });
 
-  async function consent(ctx: Tenant, clientId = APP_ID) {
+  async function consent(ctx: Tenant, clientId = appId) {
     const result = await authorizationCodeToken(oauth.issuer, authorization(ctx, clientId));
     expect(result.status).toBe(200);
     return { access: String(result.body.access_token), refresh: String(result.body.refresh_token) };
   }
 
-  const refresh = (refreshToken: string, clientId = APP_ID) => refreshAccessToken(oauth.issuer, { clientId, refreshToken });
+  const refresh = (refreshToken: string, clientId = appId) => refreshAccessToken(oauth.issuer, { clientId, refreshToken });
 
   const readAttachments = (ctx: Tenant, jwt: string) =>
     call(listAttachments, { path: { tenantId: ctx.org.tenantId, organizationId: ctx.org.id }, headers: bearerHeaders(jwt) });
@@ -271,8 +271,8 @@ describe('OAuth grants', async () => {
 
     it("must not keep an unregistered client's grant via refresh after the tenant stops allowing such clients", async () => {
       const ctx = await tenantWithApp({ installed: false });
-      const grant = await consent(ctx, CIMD_ID);
-      const rotated = await refresh(grant.refresh, CIMD_ID);
+      const grant = await consent(ctx, cimdId);
+      const rotated = await refresh(grant.refresh, cimdId);
       expect(rotated.status).toBe(200);
       // Positive control, which also caches the grant's verdict at the guard.
       expect((await readAttachments(ctx, String(rotated.body.access_token))).response.status).toBe(200);
@@ -283,7 +283,7 @@ describe('OAuth grants', async () => {
       expect(read.response.status).toBe(401);
       expect(read.error?.reason).toBe('unregistered_clients_not_allowed');
 
-      const refused = await refresh(String(rotated.body.refresh_token), CIMD_ID);
+      const refused = await refresh(String(rotated.body.refresh_token), cimdId);
       expect(refused.status).toBe(400);
       expect(refused.body.error).toBe('invalid_grant');
       expect(await grantRowsOf(ctx.member.id)).toEqual([]);
@@ -295,7 +295,7 @@ describe('OAuth grants', async () => {
 
       // No route deletes a registered app: an operator deletes its row, and its installations go with it.
       // The tenant still allows unregistered clients, and the grant must not pass for one.
-      await db.delete(oauthClientsTable).where(eq(oauthClientsTable.id, APP_ID));
+      await db.delete(oauthClientsTable).where(eq(oauthClientsTable.id, appId));
 
       const read = await readAttachments(ctx, grant.access);
       expect(read.response.status).toBe(401);
@@ -307,8 +307,8 @@ describe('OAuth grants', async () => {
       const browser = new CookieJar([ctx.member.sessionCookie]);
       const first = await authorizationCode(oauth.issuer, { ...authorization(ctx), browser });
       const tokens = await exchangeCode(oauth.issuer, {
-        clientId: APP_ID,
-        redirectUri: REDIRECT_URI,
+        clientId: appId,
+        redirectUri: redirectUri,
         code: first.code ?? '',
         verifier: first.verifier,
       });
@@ -352,7 +352,7 @@ describe('OAuth grants', async () => {
       const revocation = await fetch(`${oauth.issuer}/token/revocation`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ token: grant.refresh, token_type_hint: 'refresh_token', client_id: APP_ID }),
+        body: new URLSearchParams({ token: grant.refresh, token_type_hint: 'refresh_token', client_id: appId }),
       });
       expect(revocation.status).toBe(200);
       expect(await grantRowsOf(ctx.member.id)).toEqual([]);
@@ -371,7 +371,7 @@ describe('OAuth grants', async () => {
 
       // The member consents in a session through the connection; the grant records the connection.
       const sessionCookie = await createTestSession(ctx.member, { authMethod: 'surfconext', connectionId: connection.id, steppedUpVia: 'sso' });
-      const result = await authorizationCodeToken(oauth.issuer, authorization(ctx, APP_ID, { ...ctx.member, sessionCookie }));
+      const result = await authorizationCodeToken(oauth.issuer, authorization(ctx, appId, { ...ctx.member, sessionCookie }));
       expect(result.status).toBe(200);
       const access = String(result.body.access_token);
       // Positive control, which also caches the grant's verdict at the guard.
@@ -542,7 +542,7 @@ describe('OAuth grants', async () => {
           .sign(key);
 
       for (const jwt of [
-        await sign({ actor_kind: 'user', client_id: APP_ID }, ctx.member.id),
+        await sign({ actor_kind: 'user', client_id: appId }, ctx.member.id),
         await sign({ actor_kind: 'service_account', client_id: accountId }, accountId),
       ]) {
         const read = await readAttachments(ctx, jwt);
@@ -566,7 +566,7 @@ describe('OAuth grants', async () => {
 
     async function consentIn(ctx: Tenant, browser: CookieJar) {
       const { code, verifier } = await authorizationCode(oauth.issuer, { ...authorization(ctx), browser });
-      const tokens = await exchangeCode(oauth.issuer, { clientId: APP_ID, redirectUri: REDIRECT_URI, code: code ?? '', verifier });
+      const tokens = await exchangeCode(oauth.issuer, { clientId: appId, redirectUri: redirectUri, code: code ?? '', verifier });
       expect(tokens.status).toBe(200);
       return tokens.body;
     }
@@ -604,12 +604,12 @@ describe('OAuth grants', async () => {
 
       // Someone else signs in on the same browser; the member never signed out.
       browser.add(other.sessionCookie);
-      const next = await startAuthorization(oauth.issuer, { ...authorization(ctx, APP_ID, other), browser });
+      const next = await startAuthorization(oauth.issuer, { ...authorization(ctx, appId, other), browser });
       expect(next.code).toBeNull();
       expect(next.uid).toBeTruthy();
 
       // The other person's consent gets them a grant and a token of their own.
-      const granted = await authorizationCodeToken(oauth.issuer, { ...authorization(ctx, APP_ID, other), browser });
+      const granted = await authorizationCodeToken(oauth.issuer, { ...authorization(ctx, appId, other), browser });
       expect(granted.status).toBe(200);
       const token = await verifyAccessToken(String(granted.body.access_token), { tenantId: ctx.org.tenantId, organizationId: ctx.org.id });
       expect(token.actorId).toBe(other.id);
@@ -692,7 +692,7 @@ describe('OAuth grants', async () => {
     it('must not mint tokens twice via a replayed code, and the replay revokes the grant', async () => {
       const ctx = await tenantWithApp();
       const { code, verifier } = await authorizationCode(oauth.issuer, authorization(ctx));
-      const exchange = () => exchangeCode(oauth.issuer, { clientId: APP_ID, redirectUri: REDIRECT_URI, code: code ?? '', verifier });
+      const exchange = () => exchangeCode(oauth.issuer, { clientId: appId, redirectUri: redirectUri, code: code ?? '', verifier });
 
       const first = await exchange();
       expect(first.status).toBe(200);
@@ -743,7 +743,7 @@ describe('OAuth grants', async () => {
     it('must not mint tokens twice via two concurrent exchanges of one code', async () => {
       const ctx = await tenantWithApp();
       const { code, verifier } = await authorizationCode(oauth.issuer, authorization(ctx));
-      const exchange = () => exchangeCode(oauth.issuer, { clientId: APP_ID, redirectUri: REDIRECT_URI, code: code ?? '', verifier });
+      const exchange = () => exchangeCode(oauth.issuer, { clientId: appId, redirectUri: redirectUri, code: code ?? '', verifier });
 
       const race = widenConsumeRace();
       const results = await Promise.all([exchange(), exchange()]).finally(() => race.mockRestore());
@@ -772,7 +772,7 @@ describe('OAuth grants', async () => {
       expect(code).toBeTruthy();
       expect(await stored()).not.toContain(code);
 
-      const tokens = await exchangeCode(oauth.issuer, { clientId: APP_ID, redirectUri: REDIRECT_URI, code: code ?? '', verifier });
+      const tokens = await exchangeCode(oauth.issuer, { clientId: appId, redirectUri: redirectUri, code: code ?? '', verifier });
       expect(tokens.status).toBe(200);
       const refreshToken = String(tokens.body.refresh_token);
       const rows = await stored();
@@ -790,7 +790,7 @@ describe('OAuth grants', async () => {
       const secret = `partner-secret-${nanoid(16)}`;
       await db
         .insert(oauthClientsTable)
-        .values({ id: 'grant-policy-partner', name: 'Partner', redirectUris: [REDIRECT_URI], secretHash: hashToken(secret) });
+        .values({ id: 'grant-policy-partner', name: 'Partner', redirectUris: [redirectUri], secretHash: hashToken(secret) });
       const resource = resourceUri({ type: 'api', tenantId: org.tenantId });
 
       const refused = await clientCredentialsToken(
@@ -844,12 +844,12 @@ describe('OAuth grants', async () => {
         });
         return { status: response.status, body: (await response.json()) as Record<string, unknown> };
       };
-      const described = await mint(CIMD_ID);
+      const described = await mint(cimdId);
       expect(described.status).toBe(400);
       expect(described.body.error).toBe('unauthorized_client');
 
       // The kind comes from the adapter's table: a metadata document that sets `client_kind` is refused.
-      const claimed = await mint(SERVICE_CLAIM_ID);
+      const claimed = await mint(serviceClaimId);
       expect(claimed.status).toBe(400);
       expect(claimed.body).toMatchObject({
         error: 'invalid_client',
@@ -865,9 +865,9 @@ describe('OAuth grants', async () => {
       await allowUnregisteredClients(uninstalled.org.tenantId, false);
 
       const cases = [
-        { refusal: 'not_a_member', input: authorization(installed, APP_ID, uninstalled.member), user: uninstalled.member },
+        { refusal: 'not_a_member', input: authorization(installed, appId, uninstalled.member), user: uninstalled.member },
         { refusal: 'app_not_installed', input: authorization(uninstalled), user: uninstalled.member },
-        { refusal: 'unregistered_clients_not_allowed', input: authorization(uninstalled, CIMD_ID), user: uninstalled.member },
+        { refusal: 'unregistered_clients_not_allowed', input: authorization(uninstalled, cimdId), user: uninstalled.member },
       ];
       for (const { refusal, input, user } of cases) {
         const result = await authorizationCode(oauth.issuer, input);
@@ -906,21 +906,21 @@ describe('OAuth grants', async () => {
     it('must not show a logo or name via the metadata document of an unregistered client', async () => {
       const ctx = await tenantWithApp();
 
-      const unregistered = await authorizationCode(oauth.issuer, authorization(ctx, CIMD_ID));
-      expect(unregistered.consent.client).toEqual({ id: CIMD_ID, name: 'mcp-client.example', logoUri: null, kind: 'cimd' });
+      const unregistered = await authorizationCode(oauth.issuer, authorization(ctx, cimdId));
+      expect(unregistered.consent.client).toEqual({ id: cimdId, name: 'mcp-client.example', logoUri: null, kind: 'cimd' });
 
       // Positive control: a registered app keeps the name and logo a system admin set.
       const registered = await authorizationCode(oauth.issuer, authorization(ctx));
-      expect(registered.consent.client).toEqual({ id: APP_ID, name: 'Portfolio', logoUri: APP_LOGO, kind: 'registered' });
+      expect(registered.consent.client).toEqual({ id: appId, name: 'Portfolio', logoUri: appLogoUrl, kind: 'registered' });
     });
 
     it('must not show a registered app logo from a host outside the app', async () => {
       const ctx = await tenantWithApp();
-      await registerApp({ id: OUTSIDE_LOGO_APP_ID, name: 'Tracker', redirectUris: [REDIRECT_URI], logoUri: 'https://tracker.example/pixel.png' });
-      await installApp(ctx.org, ctx.admin.sessionCookie, OUTSIDE_LOGO_APP_ID);
+      await registerApp({ id: outsideLogoAppId, name: 'Tracker', redirectUris: [redirectUri], logoUri: 'https://tracker.example/pixel.png' });
+      await installApp(ctx.org, ctx.admin.sessionCookie, outsideLogoAppId);
 
-      const { consent } = await authorizationCode(oauth.issuer, authorization(ctx, OUTSIDE_LOGO_APP_ID));
-      expect(consent.client).toEqual({ id: OUTSIDE_LOGO_APP_ID, name: 'Tracker', logoUri: null, kind: 'registered' });
+      const { consent } = await authorizationCode(oauth.issuer, authorization(ctx, outsideLogoAppId));
+      expect(consent.client).toEqual({ id: outsideLogoAppId, name: 'Tracker', logoUri: null, kind: 'registered' });
     });
 
     it('names the organization a grant reaches on the consent page', async () => {
@@ -939,7 +939,7 @@ describe('OAuth grants', async () => {
       const outsider = await tenantWithApp();
 
       // Asked to consent to a tenant they are not in, a person learns no name.
-      const foreign = await authorizationCode(oauth.issuer, authorization(ctx, APP_ID, outsider.member));
+      const foreign = await authorizationCode(oauth.issuer, authorization(ctx, appId, outsider.member));
       expect(foreign.consent.refusal).toBe('not_a_member');
       expect(foreign.consent.organization).toBeNull();
 
@@ -964,7 +964,7 @@ describe('OAuth grants', async () => {
         });
 
       const granted = await authorizationCodeToken(oauth.issuer, {
-        ...authorization(ctx, APP_ID, admin),
+        ...authorization(ctx, appId, admin),
         scope: 'organization:write attachment:read',
         resource: resourceUri({ type: 'api', tenantId: ctx.org.tenantId }),
       });

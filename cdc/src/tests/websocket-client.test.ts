@@ -236,7 +236,7 @@ describe('the health report at connect', () => {
       expect(latest().sent).toHaveLength(1);
       expect(JSON.parse(latest().sent[0])).toEqual({
         _control: 'health',
-        payload: { status: 'degraded', reasons: ['replication_stopped'], details: expect.any(Object), generation: 1 },
+        payload: { status: 'degraded', reasons: ['replication_stopped'], details: expect.any(Object) },
       });
 
       await vi.advanceTimersByTimeAsync(15_000);

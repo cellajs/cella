@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useBodyClass } from '~/hooks/use-body-class';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { resetScrollVisibility, useScrollVisibility } from '~/hooks/use-scroll-visibility';
-import { FloatingNavButton, type FloatingNavItem, labelCollapseDuration } from '~/modules/navigation/floating-nav/button';
+import { FloatingNavButton, type FloatingNavItem, labelCollapseMs } from '~/modules/navigation/floating-nav/button';
 import { navigationStore } from '~/modules/navigation/navigation-store';
 
 interface FloatingNavProps {
@@ -14,7 +14,7 @@ interface FloatingNavProps {
 }
 
 // The label's collapse plus a margin: buttons hide only once the text is gone
-const labelCollapseMs = labelCollapseDuration + 50;
+const buttonHoldMs = labelCollapseMs + 50;
 
 export function FloatingNav({ items, resetTrigger }: FloatingNavProps) {
   const isMobile = useBreakpointBelow('sm');
@@ -36,7 +36,7 @@ export function FloatingNav({ items, resetTrigger }: FloatingNavProps) {
   }
   useEffect(() => {
     if (!isLabelCollapsing) return;
-    const timeout = setTimeout(() => setIsLabelCollapsing(false), labelCollapseMs);
+    const timeout = setTimeout(() => setIsLabelCollapsing(false), buttonHoldMs);
     return () => clearTimeout(timeout);
   }, [isLabelCollapsing]);
 

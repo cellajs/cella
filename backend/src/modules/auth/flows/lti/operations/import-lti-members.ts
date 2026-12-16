@@ -78,7 +78,7 @@ const importPerson = async (ctx: DbContext, { connection, context, channel, orga
 
 interface ImportLtiMembersOpts extends ReadLtiMembersOpts {
   /** False when the job will try a failed import again: the failure records `retrying`. */
-  lastAttempt?: boolean;
+  isLastAttempt?: boolean;
 }
 
 /**
@@ -86,7 +86,7 @@ interface ImportLtiMembersOpts extends ReadLtiMembersOpts {
  * Running it twice, or beside a launch of a listed person, still makes one account per person.
  * @throws A failure after the service account is known, recorded as `retrying` or, on the last attempt, `failed`.
  */
-export async function importLtiMembersOp(contextId: string, { lastAttempt = true, ...options }: ImportLtiMembersOpts = {}) {
+export async function importLtiMembersOp(contextId: string, { isLastAttempt = true, ...options }: ImportLtiMembersOpts = {}) {
   const context = await findLtiContextById(dbCtx, { id: contextId });
   const connection = context?.connectionId && (await findConnectionById(dbCtx, { id: context.connectionId }));
   if (!context?.membershipsUrl || !connection || !isLtiConnection(connection)) return;
@@ -126,7 +126,7 @@ export async function importLtiMembersOp(contextId: string, { lastAttempt = true
     await record(read.people.length, issue);
     log.info('LTI members imported', { contextId: context.id, connectionId: connection.id, read: read.people.length, issue });
   } catch (error) {
-    await record(0, lastAttempt ? 'failed' : 'retrying');
+    await record(0, isLastAttempt ? 'failed' : 'retrying');
     throw error;
   }
 }
@@ -152,7 +152,7 @@ export const ltiMemberImportQueue = {
       const data = importJobSchema.safeParse(job.data).data;
       const context = data && (await findLtiContextById(dbCtx, { id: data.contextId }));
       if (!context?.connectionId || (job.retryCount === 0 && importedLately(context))) continue;
-      await importLtiMembersOp(context.id, { lastAttempt: job.retryCount >= importRetryLimit, signal: job.signal });
+      await importLtiMembersOp(context.id, { isLastAttempt: job.retryCount >= importRetryLimit, signal: job.signal });
     }
   },
 } satisfies BackendQueue;

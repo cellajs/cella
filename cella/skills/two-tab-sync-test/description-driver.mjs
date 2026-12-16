@@ -9,29 +9,29 @@ import process from 'node:process';
 import { loadPlaywright, mintSession, signOut } from '@cellajs/cli/drive';
 import { caretToEnd, editorText, exactText, rowByName } from './driver-lib.mjs';
 
-const OUT = process.env.OUT_DIR ?? process.cwd();
-const SHOTS = join(OUT, 'shots');
-mkdirSync(SHOTS, { recursive: true });
+const outDir = process.env.OUT_DIR ?? process.cwd();
+const shotsDir = join(outDir, 'shots');
+mkdirSync(shotsDir, { recursive: true });
 
-const EMAIL = process.env.EMAIL ?? 'xbench-user-0000@xbench.local';
-const EMAIL_B = process.env.EMAIL_B ?? 'xbench-user-0001@xbench.local';
-const EMAIL_VIEWER = process.env.EMAIL_VIEWER;
-const ORG_PATH = process.env.ORG_PATH ?? 'xbench/xbench-org';
-const [TENANT] = ORG_PATH.split('/');
-const ALL = ['live', 'typing', 'outside', 'viewer', 'offline', 'outage', 'signout', 'tabs', 'delete'];
-const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : ALL;
-const runs = (name) => ONLY.includes(name);
+const email = process.env.EMAIL ?? 'xbench-user-0000@xbench.local';
+const emailB = process.env.EMAIL_B ?? 'xbench-user-0001@xbench.local';
+const viewerEmail = process.env.EMAIL_VIEWER;
+const orgPath = process.env.ORG_PATH ?? 'xbench/xbench-org';
+const [tenantId] = orgPath.split('/');
+const allChecks = ['live', 'typing', 'outside', 'viewer', 'offline', 'outage', 'signout', 'tabs', 'delete'];
+const chosenChecks = process.env.ONLY ? process.env.ONLY.split(',') : allChecks;
+const runs = (name) => chosenChecks.includes(name);
 // Another relay for every editor socket, e.g. `ws://localhost:4102` of a worktree under test beside this stack.
-const RELAY = process.env.RELAY;
+const relayUrl = process.env.RELAY;
 
 // Status lines and button labels as this checkout words them, so a copy change breaks no assert.
 const strings = JSON.parse(readFileSync('shared/locales/en/common.json', 'utf8'));
 
 const { chromium } = await loadPlaywright();
-const sessions = { a: mintSession(EMAIL), b: mintSession(EMAIL_B), viewer: EMAIL_VIEWER ? mintSession(EMAIL_VIEWER) : null };
+const sessions = { a: mintSession(email), b: mintSession(emailB), viewer: viewerEmail ? mintSession(viewerEmail) : null };
 const cookies = { a: sessions.a.cookie, b: sessions.b.cookie, viewer: sessions.viewer?.cookie ?? null };
-const BASE = sessions.a.frontendUrl;
-const URL_ATTACHMENTS = `${BASE}/${ORG_PATH}/organization/attachments`;
+const baseUrl = sessions.a.frontendUrl;
+const attachmentsUrl = `${baseUrl}/${orgPath}/organization/attachments`;
 
 const evidence = [];
 const asserts = [];
@@ -62,7 +62,7 @@ function instrument(page, tab, seen) {
   });
 }
 
-const shot = (page, name) => page.screenshot({ path: join(SHOTS, `${name}.png`) }).catch(() => {});
+const shot = (page, name) => page.screenshot({ path: join(shotsDir, `${name}.png`) }).catch(() => {});
 
 async function pollFor(predicate, timeoutMs, intervalMs = 250) {
   const start = Date.now();
@@ -92,7 +92,7 @@ function passToRelay(ws) {
 /** The relay named by `RELAY`: frames and the relay's close code cross both ways. Returns how to drop the socket. */
 function bridgeToRelay(ws) {
   const { pathname, search } = new URL(ws.url());
-  const server = new WebSocket(`${RELAY}${pathname}${search}`);
+  const server = new WebSocket(`${relayUrl}${pathname}${search}`);
   server.binaryType = 'arraybuffer';
   const waiting = [];
   server.onopen = () => {
@@ -127,7 +127,7 @@ async function user(tab, cookie) {
         .replace(/token=[^&]+/, 'token=…')
         .slice(0, 160),
     });
-    relay.drops.add(RELAY ? bridgeToRelay(ws) : passToRelay(ws));
+    relay.drops.add(relayUrl ? bridgeToRelay(ws) : passToRelay(ws));
   });
   relay.set = async (down) => {
     relay.down = down;
@@ -153,7 +153,7 @@ async function blockRelayHttp(page, blocked) {
 
 /** Opens a row's description sheet through its table cell: an editor's in edit mode, a viewer's from its text. */
 async function openDescription(page, name) {
-  if (!page.url().startsWith(URL_ATTACHMENTS)) await page.goto(URL_ATTACHMENTS, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  if (!page.url().startsWith(attachmentsUrl)) await page.goto(attachmentsUrl, { waitUntil: 'domcontentloaded', timeout: 120_000 });
   await rowByName(page, name).first().waitFor({ timeout: 60_000 });
   const headers = await page.locator('[role="columnheader"]').allTextContents();
   const column = headers.findIndex((h) => exactText(strings.description).test(h.trim()));
@@ -205,9 +205,9 @@ const a = await user('A', cookies.a);
 const b = await user('B', cookies.b);
 // Calls the API with the peer's session; the origin header passes the CSRF check.
 const api = (path, options = {}) =>
-  b.context.request.fetch(`${BASE}/api/tenants/${TENANT}/organizations/${b.seen.organizationId}/attachments${path}`, {
+  b.context.request.fetch(`${baseUrl}/api/tenants/${tenantId}/organizations/${b.seen.organizationId}/attachments${path}`, {
     ...options,
-    headers: { origin: BASE },
+    headers: { origin: baseUrl },
   });
 const serverDescription = async (id) => String((await (await api(`/${id}`)).json()).description ?? '');
 const stx = (fields) => ({ mutationId: randomUUID(), sourceId: randomUUID(), ...(fields && { fieldTimestamps: fields }) });
@@ -225,28 +225,28 @@ async function experiment(name, run) {
 }
 
 try {
-  await a.page.goto(URL_ATTACHMENTS, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  await a.page.goto(attachmentsUrl, { waitUntil: 'domcontentloaded', timeout: 120_000 });
   // Skeleton rows carry the row class too: wait for a name.
   await a.page.locator('.dg-row span.truncate.font-medium').first().waitFor({ timeout: 60_000 });
   const names = await a.page.locator('.dg-row span.truncate.font-medium').allTextContents();
-  const ROW = process.env.ROW ?? names[0];
-  const DELETE_ROW = process.env.DELETE_ROW ?? names.find((name) => name !== ROW);
+  const rowName = process.env.ROW ?? names[0];
+  const deleteRowName = process.env.DELETE_ROW ?? names.find((name) => name !== rowName);
   log('harness', 'target', {
-    url: URL_ATTACHMENTS,
+    url: attachmentsUrl,
     cookie: cookies.a.name,
-    editors: [EMAIL, EMAIL_B],
-    viewer: EMAIL_VIEWER ?? null,
-    relay: RELAY ?? 'the stack',
-    ROW,
-    DELETE_ROW,
+    editors: [email, emailB],
+    viewer: viewerEmail ?? null,
+    relay: relayUrl ?? 'the stack',
+    ROW: rowName,
+    DELETE_ROW: deleteRowName,
   });
 
-  const peer = await openEditor(b.page, ROW);
+  const peer = await openEditor(b.page, rowName);
   const rowId = b.seen.entityId;
   let lastMarker = null;
 
   await experiment('live', async () => {
-    const { sheet, editor } = await openEditor(a.page, ROW);
+    const { sheet, editor } = await openEditor(a.page, rowName);
     lastMarker = marker('live');
     await typeAtEnd(a.page, editor, ` ${lastMarker}`);
     const live = await pollFor(async () => (await editorText(peer.editor)).includes(lastMarker), 10_000, 100);
@@ -269,7 +269,7 @@ try {
   });
 
   await experiment('typing', async () => {
-    const { editor } = await openEditor(a.page, ROW);
+    const { editor } = await openEditor(a.page, rowName);
     lastMarker = marker('typing');
     const start = Date.now();
     await typeAtEnd(a.page, editor, ` ${lastMarker} `);
@@ -284,7 +284,7 @@ try {
   });
 
   await experiment('outside', async () => {
-    const { editor } = await openEditor(a.page, ROW);
+    const { editor } = await openEditor(a.page, rowName);
     await a.page.waitForTimeout(4000); // past the save of the typing before
     const sockets = a.seen.sockets + b.seen.sockets;
     const toasts = (await toastText(a.page)) + (await toastText(b.page));
@@ -308,7 +308,7 @@ try {
   await experiment('viewer', async () => {
     if (!cookies.viewer) return log('harness', 'viewer-skipped', { reason: 'no EMAIL_VIEWER' });
     const viewer = await user('viewer', cookies.viewer);
-    const { sheet } = await openDescription(viewer.page, ROW);
+    const { sheet } = await openDescription(viewer.page, rowName);
     await viewer.page.waitForTimeout(3000);
     const editable = await sheet.locator('[contenteditable="true"]').count();
     check('viewer: the static only, no token and no socket', editable === 0 && viewer.seen.sockets === 0 && viewer.seen.tokenRequests === 0, {
@@ -324,12 +324,12 @@ try {
 
   await experiment('offline', async () => {
     const me = await user('A', cookies.a);
-    await openStored(me.page, ROW);
+    await openStored(me.page, rowName);
     await me.page.keyboard.press('Escape');
     await me.context.setOffline(true);
     log('A', 'offline', {});
     await me.page.waitForTimeout(1000);
-    const { sheet, editor } = await openDescription(me.page, ROW);
+    const { sheet, editor } = await openDescription(me.page, rowName);
     const opened = await pollFor(async () => (await editor.count()) > 0, 10_000);
     check('offline: the stored document opens editable', opened.ok, { ...opened, status: await statusText(sheet) });
     const text = marker('offline');
@@ -341,7 +341,7 @@ try {
     await shot(me.page, '05-offline');
     await me.page.keyboard.press('Escape');
     await me.page.waitForTimeout(800);
-    const again = await openDescription(me.page, ROW);
+    const again = await openDescription(me.page, rowName);
     await again.editor.waitFor({ timeout: 10_000 });
     check('offline: the edit is there after closing and reopening', (await editorText(again.editor)).includes(text));
 
@@ -360,7 +360,7 @@ try {
 
   await experiment('outage', async () => {
     const me = await user('A', cookies.a);
-    const { sheet, editor } = await openStored(me.page, ROW);
+    const { sheet, editor } = await openStored(me.page, rowName);
     await me.relay.set(true);
     const limited = await pollFor(async () => (await statusText(sheet)) === strings['sync_limited.text'], 20_000);
     check('outage: the status turns to limited sync', limited.ok, { ...limited, status: await statusText(sheet) });
@@ -388,18 +388,18 @@ try {
 
   await experiment('signout', async () => {
     const me = await user('A', cookies.a);
-    const { editor } = await openStored(me.page, ROW);
+    const { editor } = await openStored(me.page, rowName);
     await blockRelayHttp(me.page, true);
     await me.relay.set(true);
     await me.page.waitForTimeout(1000);
     const text = marker('unsynced');
     await typeAtEnd(me.page, editor, ` ${text}`);
     await me.page.waitForTimeout(3000);
-    await me.page.goto(`${BASE}/auth/sign-out`, { waitUntil: 'domcontentloaded' });
+    await me.page.goto(`${baseUrl}/auth/sign-out`, { waitUntil: 'domcontentloaded' });
     const dialog = me.page.getByRole('dialog').filter({ hasText: strings['confirm.sign_out_unsaved'] });
     const asked = await pollFor(async () => (await dialog.count()) > 0, 15_000);
     const listed = asked.ok ? ((await dialog.textContent()) ?? '') : '';
-    check('signout: the dialog asks and lists the document', asked.ok && listed.includes(ROW), { ...asked, listed: listed.slice(0, 200) });
+    check('signout: the dialog asks and lists the document', asked.ok && listed.includes(rowName), { ...asked, listed: listed.slice(0, 200) });
     await shot(me.page, '07-signout-dialog');
     if (asked.ok) {
       await dialog.getByRole('button', { name: exactText(strings.keep_editing) }).click();
@@ -416,8 +416,8 @@ try {
   await experiment('tabs', async () => {
     const me = await user('A1', cookies.a);
     const second = await me.newPage('A2');
-    const one = await openStored(me.page, ROW);
-    const two = await openStored(second, ROW);
+    const one = await openStored(me.page, rowName);
+    const two = await openStored(second, rowName);
     await me.context.setOffline(true);
     await me.page.waitForTimeout(1000);
     const [first, other] = [marker('tab1'), marker('tab2')];
@@ -443,9 +443,9 @@ try {
   });
 
   await experiment('delete', async () => {
-    if (!DELETE_ROW) return log('harness', 'delete-skipped', { reason: 'no second row' });
+    if (!deleteRowName) return log('harness', 'delete-skipped', { reason: 'no second row' });
     const me = await user('A', cookies.a);
-    const { sheet, editor } = await openStored(me.page, DELETE_ROW);
+    const { sheet, editor } = await openStored(me.page, deleteRowName);
     const doomedId = me.seen.entityId;
     await blockRelayHttp(me.page, true);
     await me.relay.set(true);
@@ -453,7 +453,7 @@ try {
     await typeAtEnd(me.page, editor, ` ${marker('doomed')}`);
     await me.page.waitForTimeout(1500);
     const res = await api(':batch-delete', { method: 'POST', data: { ids: [doomedId], stx: stx() } });
-    log('B', 'action', { did: 'delete', name: DELETE_ROW, status: res.status() });
+    log('B', 'action', { did: 'delete', name: deleteRowName, status: res.status() });
     await me.page.waitForTimeout(3000);
     await blockRelayHttp(me.page, false);
     await me.relay.set(false);
@@ -472,11 +472,11 @@ try {
   log('harness', 'error', { message: String(err).slice(0, 800) });
   await shot(b.page, '99-error-peer');
 } finally {
-  writeFileSync(join(OUT, 'description-evidence.json'), JSON.stringify(evidence, null, 1));
+  writeFileSync(join(outDir, 'description-evidence.json'), JSON.stringify(evidence, null, 1));
   await browser.close();
   await Promise.all(Object.values(sessions).map(signOut));
   const failed = asserts.filter((assert) => !assert.ok);
-  console.log(`\n${asserts.length - failed.length}/${asserts.length} asserts passed -> ${join(OUT, 'description-evidence.json')}`);
+  console.log(`\n${asserts.length - failed.length}/${asserts.length} asserts passed -> ${join(outDir, 'description-evidence.json')}`);
   for (const assert of failed) console.log(`FAIL ${assert.what}`);
   if (failed.length || !asserts.length) process.exitCode = 1;
 }

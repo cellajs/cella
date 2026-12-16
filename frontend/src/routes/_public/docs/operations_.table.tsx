@@ -6,7 +6,7 @@ import { OperationsTable } from '~/modules/docs/operations/operations-table/oper
 import { operationsLoader } from '~/modules/docs/route-logic';
 import { operationsTableRouteSearchParamsSchema } from '~/modules/docs/search-params-schemas';
 import { stripForeignParams } from '~/modules/docs/strip-foreign-params';
-import { withSuspense } from '~/modules/shell/with-suspense';
+import { withSuspense } from '~/routes/-route-utils';
 import { pageHead } from '~/utils/app-title';
 
 /** Sibling view of the operations route: the trailing underscore keeps it un-nested. */

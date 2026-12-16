@@ -5,7 +5,7 @@ import { errors, jwtVerify } from 'jose';
 import { type AccessScope, accessScopes, appConfig } from 'shared';
 import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { type AuthMethod, authMethodsEnum } from '#/modules/auth/core';
+import { type AuthMethod, knownAuthMethods } from '#/modules/auth/core';
 import { getPublicJwkSet } from '#/modules/oauth-server/keystore';
 import { resourceUri } from '#/modules/oauth-server/resources';
 
@@ -24,7 +24,7 @@ export type VerifiedAccessToken =
   | (VerifiedToken & { kind: 'installation' });
 
 /** A method the enum does not know (an app renamed one) reads as null, which a tenant sign-in policy refuses. */
-const authMethodClaimSchema = z.enum(authMethodsEnum).nullable().catch(null);
+const authMethodClaimSchema = z.enum(knownAuthMethods).nullable().catch(null);
 
 /** The claims a token of this issuer may carry, one release older included; which ones it needs depends on `actor_kind`. */
 const accessTokenClaimsSchema = z.object({

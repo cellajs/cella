@@ -221,7 +221,7 @@ export default defineConfig({
       ? [
           webManifest(),
           ...serwist({
-            swSrc: 'src/lib/sw.ts',
+            swSrc: 'src/service-worker/sw.ts',
             swDest: 'sw.js',
             globDirectory: path.resolve(import.meta.dirname, 'dist'),
             // `mjs` matches the pdf.js worker, which renders a stored PDF attachment offline.

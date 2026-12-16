@@ -23,7 +23,7 @@ vi.stubGlobal('sessionStorage', {
 const { flushPersister, resetPersister, restorePersistedCache, shouldPersistQuery } = await import('~/query/persister');
 const { bindLocalUserDb, getLocalUserDb, sweepLocalUserDbs } = await import('~/query/local-user-db');
 const { registerVariablesVersion } = await import('~/query/writes/mutation-variables');
-const { resetReleaseStale } = await import('~/lib/app-update');
+const { resetReleaseStale } = await import('~/service-worker/app-update');
 const { authHealthQueryOptions, heldMagicLinkQueryOptions, redeemedLinkQueryOptions } = await import('~/modules/auth/query');
 const { yjsTokenQueryOptions } = await import('~/modules/common/yjs/query');
 const { totpKeyQueryOptions } = await import('~/modules/auth/account/query');
@@ -163,19 +163,34 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     expect((await db.meta.get('rq'))?.clientCacheVersion).toBe(appConfig.clientCacheVersion);
   });
 
-  it('restores nothing and never writes when a newer release wrote the cache, as after a rollback deploy', async () => {
+  it('restores and saves its queue alone when a newer release wrote the cache before it loaded, as after a rollback deploy', async () => {
+    const updateKey = [productType, 'update'];
+    registerVariablesVersion(updateKey, 1, () => null);
     const client = await reload();
     client.setQueryData(['me'], { name: 'user' });
+    queueWrite(client, updateKey, { id: 'p1' });
     await save();
     const db = getLocalUserDb()!;
     await db.meta.put({ ...(await db.meta.get('rq'))!, clientCacheVersion: appConfig.clientCacheVersion + 1 });
+    const [own] = await tabRecords();
+    const unread = { ...storedWrite(updateKey, { rowId: 'p2' }), meta: { variablesVersion: 2 } };
+    await db.meta.put({ ...own, mutations: [...own.mutations!, unread] });
 
     const reloaded = await reload();
     expect(reloaded.getQueryData(['me'])).toBeUndefined();
+    expect(
+      reloaded
+        .getMutationCache()
+        .getAll()
+        .map(({ state }) => state.variables),
+    ).toEqual([{ id: 'p1' }]);
     reloaded.setQueryData(['me'], { name: 'changed' });
+    queueWrite(reloaded, updateKey, { id: 'p3' });
     await save();
 
     expect((await storedQuery(['me']))?.state.data).toEqual({ name: 'user' });
+    const [record] = await tabRecords();
+    expect(record.mutations?.map(({ state }) => state.variables)).toEqual([{ rowId: 'p2' }, { id: 'p1' }, { id: 'p3' }]);
   });
 
   // An edit queued after a newer release wrote the cache survives a close of this tab.

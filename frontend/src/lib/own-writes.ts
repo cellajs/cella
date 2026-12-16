@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, f5ef1187)
 
 /** A signal follows its write within seconds: one about a write older than these counts as another hand's. */
 const keptWrites = 200;

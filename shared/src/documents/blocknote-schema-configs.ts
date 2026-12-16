@@ -53,10 +53,10 @@ export const mediaBlockConfigs = {
 export type CustomBlockType = MediaBlockType | 'checklistItem' | 'notify' | 'codeBlock' | 'linkCard';
 
 /** From the page's `og:type`, as the API answers it. */
-export const linkCardTypeValues = ['link', 'article', 'video'] as const;
+export const linkCardTypes = ['link', 'article', 'video'] as const;
 
 /** `pending` until the API answers for the editor that made the card; `failed` when the link has no card. */
-const linkCardFetchStatusValues = ['pending', 'ok', 'failed'] as const;
+const linkCardFetchStatuses = ['pending', 'ok', 'failed'] as const;
 
 /**
  * A link shown as a card, with what the API read of the page when it was pasted.
@@ -71,7 +71,7 @@ export const linkCardConfig = {
     description: { default: '' },
     /** The page's own name for its site, which any page can claim: the card shows the hostname of `url`. */
     publisher: { default: '' },
-    type: { default: linkCardTypeValues[0], values: linkCardTypeValues },
+    type: { default: linkCardTypes[0], values: linkCardTypes },
     /** Asset URL of the preview image, empty without one. */
     image: { default: '' },
     /** Asset URL of the site's icon, empty without one. */
@@ -79,7 +79,7 @@ export const linkCardConfig = {
     /** Pixel size of `image`, 0 when unknown. */
     width: { default: 0 },
     height: { default: 0 },
-    fetchStatus: { default: linkCardFetchStatusValues[0], values: linkCardFetchStatusValues },
+    fetchStatus: { default: linkCardFetchStatuses[0], values: linkCardFetchStatuses },
     /** When the API read the page, an ISO date; empty before it answered. */
     fetchedAt: { default: '' },
   },
@@ -87,16 +87,16 @@ export const linkCardConfig = {
 };
 
 /** Presentation lives in the frontend: icons and titles in notify-block, colors in the blocknote styles.css. */
-const notifyTypeValues = ['warning', 'error', 'info', 'success'] as const;
+const notifyTypes = ['warning', 'error', 'info', 'success'] as const;
 
-export type NotifyType = (typeof notifyTypeValues)[number];
+export type NotifyType = (typeof notifyTypes)[number];
 
 export const notifyConfig = {
   type: 'notify' as const,
   propSchema: {
     textAlignment: defaultProps.textAlignment,
     textColor: defaultProps.textColor,
-    type: { default: notifyTypeValues[0], values: notifyTypeValues },
+    type: { default: notifyTypes[0], values: notifyTypes },
   },
   content: 'inline' as const,
 };

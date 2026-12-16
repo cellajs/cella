@@ -17,8 +17,8 @@ export const archiveCloses = (
 ): boolean => {
   if (action === 'read') return false;
   const { hierarchy } = resolveHierarchy(overrides);
-  const ownRow = hierarchy.isChannel(row.entityType) && action !== 'create' && action !== 'delete';
-  if (ownRow && row.fields?.archived === true) return true;
+  const editsChannel = hierarchy.isChannel(row.entityType) && action !== 'create' && action !== 'delete';
+  if (editsChannel && row.fields?.archived === true) return true;
 
   return hierarchy.getOrderedAncestors(row.entityType).some((ancestor) => {
     const id = ancestor === 'organization' ? null : row.channelIds[ancestor];

@@ -13,7 +13,7 @@ import { stxOf } from '../utils/stx-of';
 import { log } from './pino';
 
 /** Every channel id column of an activity set to null; the ids a row or an event names override them. */
-export const nullChannelIds = recordFromKeys(channelIdColumnKeys, () => null);
+export const nullChannelIdColumns = recordFromKeys(channelIdColumnKeys, () => null);
 
 /**
  * The writer the row's columns name, or null; the write's context, applied at its commit, overrides it.
@@ -89,7 +89,7 @@ export function createActivity(
     type: `${subjectType}.${actionToVerb(action)}`,
     subjectId: rawSubjectId,
     // Spread before `channelIds`, which overrides these nulls.
-    ...nullChannelIds,
+    ...nullChannelIdColumns,
     createdAt: getIsoDate(),
     ...channelIds,
     changedFields,

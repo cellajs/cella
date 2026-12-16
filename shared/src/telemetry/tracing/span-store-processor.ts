@@ -27,7 +27,7 @@ function readableSpanToSpanData(span: ReadableSpan): SpanData {
     name: span.name,
     startTime,
     endTime,
-    duration: endTime - startTime,
+    durationMs: endTime - startTime,
     attributes,
     status: span.status.code === SpanStatusCode.ERROR ? 'error' : span.status.code === SpanStatusCode.OK ? 'ok' : 'unset',
     events: span.events.map((event) => ({ name: event.name, time: hrTimeToMs(event.time), attributes: event.attributes })),

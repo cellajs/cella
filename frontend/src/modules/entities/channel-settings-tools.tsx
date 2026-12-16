@@ -51,8 +51,8 @@ function ArchiveChannelForm({ channel, descendants }: ArchiveChannelFormProps) {
   const [includeDescendants, setIncludeDescendants] = useState(descendants?.on ?? false);
   const { mutate, isPending } = useArchiveChannelMutation();
 
-  const archives = !channel.archived;
-  const confirm = () => mutate({ channel, archived: archives, includeDescendants }, { onSuccess: () => overlay?.close() });
+  const willArchive = !channel.archived;
+  const confirm = () => mutate({ channel, archived: willArchive, includeDescendants }, { onSuccess: () => overlay?.close() });
 
   return (
     <div className="flex flex-col gap-6">
@@ -63,8 +63,8 @@ function ArchiveChannelForm({ channel, descendants }: ArchiveChannelFormProps) {
         </div>
       )}
       <ConfirmForm
-        icon={archives ? ArchiveIcon : ArchiveRestoreIcon}
-        label={t(archives ? 'c:archive' : 'c:unarchive')}
+        icon={willArchive ? ArchiveIcon : ArchiveRestoreIcon}
+        label={t(willArchive ? 'c:archive' : 'c:unarchive')}
         loading={isPending}
         onConfirm={confirm}
       />

@@ -12,8 +12,8 @@ import { useCopyToClipboard } from '~/modules/common/use-copy-to-clipboard';
 import { cn } from '~/utils/cn';
 import '~/modules/common/product-ref/product-ref.css';
 
-/** How long the check stays drawn after a copy, in ms. */
-const checkDuration = 1600;
+/** How long the check stays drawn after a copy. */
+const checkShownMs = 1600;
 
 interface ProductRefProps {
   type: ProductEntityType;
@@ -30,7 +30,7 @@ export function ProductRef({ type, number, link, tabIndex, side = 'top', classNa
   const { t } = useTranslation();
   // A search finds a product by its number, not by the text `A7`
   const named = useMatchTerms().some((term) => productRefNumber(type, term) === number);
-  const { copied, copyToClipboard } = useCopyToClipboard(checkDuration);
+  const { copied, copyToClipboard } = useCopyToClipboard(checkShownMs);
   const ref = productRef(type, number);
 
   if (!ref) return null;

@@ -18,10 +18,10 @@ export function OfflineFilesPreference() {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tier = useOfflineFilesStore((state) => state.tier) ?? defaultOfflineFilesTier();
   const footprint = useOfflineFootprint();
-  const { budget } = offlineFilesRules(tier);
+  const { budgetBytes } = offlineFilesRules(tier);
   const label = t('c:offline_files');
-  const almostFull = !!footprint && isAlmostFull(footprint.bytes, budget);
-  const percent = footprint && budget > 0 ? percentFull(footprint.bytes, budget) : undefined;
+  const almostFull = !!footprint && isAlmostFull(footprint.bytes, budgetBytes);
+  const percent = footprint && budgetBytes > 0 ? percentFull(footprint.bytes, budgetBytes) : undefined;
 
   const openSetting = () =>
     dialoger.getState().create(<OfflineFilesSetting />, {
@@ -52,7 +52,7 @@ export function OfflineFilesPreference() {
         </Button>
         {footprint && percent && (
           <Meter.Root
-            value={Math.min(100, (footprint.bytes / budget) * 100)}
+            value={Math.min(100, (footprint.bytes / budgetBytes) * 100)}
             aria-label={label}
             getAriaValueText={() => t('c:offline_files.percent_full', { percent })}
             className={cn('text-muted-foreground col-span-3 grid grid-cols-subgrid items-center', almostFull && 'text-destructive')}
@@ -75,6 +75,6 @@ export function OfflineFilesIndicator() {
   const tier = useOfflineFilesStore((state) => state.tier) ?? defaultOfflineFilesTier();
   const footprint = useOfflineFootprint();
 
-  if (!footprint || !isAlmostFull(footprint.bytes, offlineFilesRules(tier).budget)) return null;
+  if (!footprint || !isAlmostFull(footprint.bytes, offlineFilesRules(tier).budgetBytes)) return null;
   return <StatusDot variant="destructive" label={t('c:offline_files.almost_full')} />;
 }

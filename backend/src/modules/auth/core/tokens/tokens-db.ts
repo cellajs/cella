@@ -7,7 +7,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
 import type { UserId } from '#/db/utils/ids';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
-import { authMethodsEnum } from '#/modules/auth/core/auth-methods';
+import { knownAuthMethods } from '#/modules/auth/core/auth-methods';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { ltiResourceLinksTable } from '#/modules/lti-platform/lti-resource-links-db';
@@ -39,7 +39,7 @@ export const tokensTable = snakeCase.table(
     /** A step-up link stamps only this session; an LTI launch record is spent only in this session. */
     sessionId: uuid().references(() => sessionsTable.id, { onDelete: 'cascade' }),
     /** For an `mfa-challenge`: the method the sign-in started with, recorded on the resulting mfa session. */
-    authMethod: varchar({ enum: authMethodsEnum }),
+    authMethod: varchar({ enum: knownAuthMethods }),
     /**
      * For an `mfa-challenge` SSO sign-in: its connection; for an `lti-nonce`: the connection the launch must use;
      * for a `magic` recovery link: the connection whose institution asserted the address.

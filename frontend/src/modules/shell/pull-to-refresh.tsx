@@ -1,18 +1,19 @@
 // review:unreviewed
 
-import { useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBodyClass } from '~/hooks/use-body-class';
-import { reloadApp } from '~/lib/app-update';
+import { useOnlineManager } from '~/hooks/use-online-manager';
 import { useDialoger } from '~/modules/common/dialoger/dialoger-store';
 import { useDropdowner } from '~/modules/common/dropdowner/dropdowner-store';
 import { useSheeter } from '~/modules/common/sheeter/sheeter-store';
+import { reloadApp } from '~/service-worker/app-update';
 import { cn } from '~/utils/cn';
 
-// Hold the indicator still briefly, then glide it off-screen (ms).
-const exitHold = 100;
-const exitDuration = 450;
+// Hold the indicator still briefly, then glide it off-screen.
+const exitHoldMs = 100;
+const exitMs = 450;
 // Minimum swipe distance before the pull-to-refresh UI appears and starts counting (px).
 const activationThreshold = 30;
 // Pull distance that shows only the empty circle before progress starts (px).
@@ -24,28 +25,39 @@ const maximumPullLength = 200;
 const pieceCount = 8;
 const pieceStroke = 5;
 const pieceFill = 0.66;
-const spinDuration = 3000;
+const spinMs = 3000;
 
 type Phase = 'idle' | 'refreshing' | 'exiting';
 
-function getScrollingAncestor(element: Element | null): Element | null {
-  let current = element;
-  while (current && current !== document.documentElement) {
-    const { overflowY } = getComputedStyle(current);
-    if ((overflowY === 'auto' || overflowY === 'scroll') && current.scrollHeight > current.clientHeight) return current;
-    current = current.parentElement;
+/** Whether the target or any box around it, the page included, is scrolled down: the touch then scrolls that box. */
+function isScrolledDown(target: EventTarget | null) {
+  for (let element = target instanceof Element ? target : null; element; element = element.parentElement) {
+    if (element.scrollTop > 0) return true;
   }
-  return null;
+  return false;
+}
+
+/** Resolves true when a query fetched while `onRefresh` ran. */
+async function refreshQueries(queryClient: QueryClient, onRefresh: () => Promise<void>) {
+  let sawFetch = false;
+  const check = () => {
+    sawFetch ||= queryClient.isFetching() > 0;
+  };
+  const unsubscribe = queryClient.getQueryCache().subscribe(check);
+  check();
+  await onRefresh().catch((error) => console.error('[PullToRefresh] Refresh failed:', error));
+  unsubscribe();
+  return sawFetch;
 }
 
 interface PullToRefreshProps {
-  onRefresh: () => void | Promise<void>;
-  isDisabled?: boolean;
+  onRefresh: () => Promise<void>;
 }
 
-export function PullToRefresh({ onRefresh, isDisabled }: PullToRefreshProps) {
+export function PullToRefresh({ onRefresh }: PullToRefreshProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const isOnline = useOnlineManager();
   const [pullPosition, setPullPosition] = useState(0);
   const [phase, setPhase] = useState<Phase>('idle');
 
@@ -53,28 +65,22 @@ export function PullToRefresh({ onRefresh, isDisabled }: PullToRefreshProps) {
   const isDraggingRef = useRef(false);
   // Mirrors `pullPosition` for the touch handlers, which would otherwise re-bind on every move
   const pullPositionRef = useRef(0);
-  const sawFetchRef = useRef(false);
-  const refresh = useEffectEvent(onRefresh);
+
+  const refresh = useEffectEvent(async () => {
+    setPhase('refreshing');
+    // A static route has nothing to refetch: skip the animation and hard-reload.
+    if (await refreshQueries(queryClient, onRefresh)) setPhase('exiting');
+    else void reloadApp();
+  });
 
   const isRefreshing = phase === 'refreshing';
   const isActive = phase !== 'idle';
   const isPulling = pullPosition > 0;
 
-  // Disabled while an overlay is open
   const hasOpenSheet = useSheeter((state) => state.sheets.some((sheet) => sheet.open));
   const hasOpenDialog = useDialoger((state) => state.dialogs.some((dialog) => dialog.open));
   const hasOpenDropdown = useDropdowner((state) => state.dropdowns.some((dropdown) => dropdown.open));
-  const disabled = isDisabled || hasOpenSheet || hasOpenDialog || hasOpenDropdown;
-
-  // Watches the query cache only while refreshing: fetches at other times never re-render this component
-  useEffect(() => {
-    if (!isRefreshing) return;
-    const check = () => {
-      if (!sawFetchRef.current && queryClient.isFetching() > 0) sawFetchRef.current = true;
-    };
-    check();
-    return queryClient.getQueryCache().subscribe(check);
-  }, [isRefreshing, queryClient]);
+  const disabled = !isOnline || hasOpenSheet || hasOpenDialog || hasOpenDropdown;
 
   useEffect(() => {
     if (disabled) return;
@@ -92,11 +98,7 @@ export function PullToRefresh({ onRefresh, isDisabled }: PullToRefreshProps) {
 
     const startPull = (event: TouchEvent) => {
       const touch = event.targetTouches[0];
-      if (!touch || touch.clientY > window.innerHeight * 0.4 || window.scrollY > 0) return;
-
-      // Start only at the top of the target's scroll parent; this check runs last because its walk reads styles
-      const scrollParent = getScrollingAncestor(event.target instanceof Element ? event.target : null);
-      if (scrollParent && scrollParent.scrollTop > 0) return;
+      if (!touch || touch.clientY > window.innerHeight * 0.4 || isScrolledDown(event.target)) return;
 
       setPhase('idle'); // cancel any in-progress exit animation
       pullStartRef.current = touch.screenY;
@@ -120,18 +122,7 @@ export function PullToRefresh({ onRefresh, isDisabled }: PullToRefreshProps) {
 
       const pulledEnough = pullPositionRef.current - emptyPhase >= refreshThreshold;
       cancelPull();
-      if (!pulledEnough) return;
-
-      setPhase('refreshing');
-      sawFetchRef.current = false;
-
-      Promise.resolve(refresh())
-        .finally(() => {
-          // A static route has nothing to refetch: skip the animation and hard-reload.
-          if (!sawFetchRef.current) void reloadApp();
-          else setPhase('exiting');
-        })
-        .catch((error) => console.error('[PullToRefresh] Refresh failed:', error));
+      if (pulledEnough) void refresh();
     };
 
     // Passive listeners: `overscroll-none` on html and body already turns off the native pull-to-refresh
@@ -179,7 +170,7 @@ export function PullToRefresh({ onRefresh, isDisabled }: PullToRefreshProps) {
   const transition = isPulling
     ? 'none'
     : isExiting
-      ? `transform ${exitDuration}ms ease-in ${exitHold}ms, opacity ${exitDuration}ms ease-in ${exitHold}ms`
+      ? `transform ${exitMs}ms ease-in ${exitHoldMs}ms, opacity ${exitMs}ms ease-in ${exitHoldMs}ms`
       : 'transform 0.3s ease-out, opacity 0.3s ease-out';
 
   return (
@@ -194,7 +185,7 @@ export function PullToRefresh({ onRefresh, isDisabled }: PullToRefreshProps) {
         className={cn('size-8', isActive && 'animate-spin')}
         viewBox="0 0 40 40"
         // Follows the finger with no transition: a transition restarted on every touchmove lurches during a slow pull
-        style={isActive ? { animationDuration: `${spinDuration}ms` } : { transform: `rotate(${pullPosition * 2}deg)` }}
+        style={isActive ? { animationDuration: `${spinMs}ms` } : { transform: `rotate(${pullPosition * 2}deg)` }}
       >
         <title>{t('c:pull_to_refresh')}</title>
         <circle cx="20" cy="20" r={radius} fill="none" stroke="currentColor" strokeWidth={backgroundStroke} className="text-background opacity-70" />

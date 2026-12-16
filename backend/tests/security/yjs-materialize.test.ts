@@ -133,7 +133,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     ]);
     const tooLong = bodyFor(ownScope(), 'too long');
     // Under the listener's body limit: the route's own cap on the description answers.
-    expect(JSON.stringify({ ...tooLong, description: long }).length).toBeLessThan(appConfig.maxBodySize);
+    expect(JSON.stringify({ ...tooLong, description: long }).length).toBeLessThan(appConfig.maxBodyBytes);
     await expectRefusal(await materialize({ ...tooLong, description: long }), 413, 'body_too_large');
 
     let deep: unknown[] = [];

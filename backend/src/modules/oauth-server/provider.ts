@@ -10,7 +10,7 @@ import { guardedFetch } from '#/lib/guarded-fetch';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import { chargeLimiter } from '#/middlewares/rate-limiter/buckets';
 import { clientMetadataFetchLimiter } from '#/middlewares/rate-limiter/limiters';
-import { amrOf, authMethodsEnum, cookieSecrets, stepUpProofs } from '#/modules/auth/core';
+import { amrOf, cookieSecrets, knownAuthMethods, stepUpProofs } from '#/modules/auth/core';
 import { appClientProperties, clientKindOf, DrizzleAdapter, ltiInstallationOf } from '#/modules/oauth-server/adapter';
 import { usedGrantRefusal } from '#/modules/oauth-server/grant-policy';
 import { appInteractionPolicy } from '#/modules/oauth-server/interaction-policy';
@@ -25,11 +25,11 @@ import { hashToken } from '#/utils/hash-token';
 import { log } from '#/utils/logger';
 import { safeEqual } from '#/utils/safe-equal';
 
-const hour = 60 * 60;
-const day = 24 * hour;
+const hourSeconds = 60 * 60;
+const daySeconds = 24 * hourSeconds;
 
-/** Seconds a presented client assertion may still be valid: a leaked assertion stays redeemable once for that long. */
-const maxAssertionLifetime = 5 * 60;
+/** How long a presented client assertion may still be valid: a leaked assertion stays redeemable once for that long. */
+const maxAssertionLifetimeSeconds = 5 * 60;
 
 const authorizationRoutes = new Set(['authorization', 'pushed_authorization_request']);
 
@@ -84,7 +84,7 @@ type IssuedTokenClaims =
 
 /** The `amr` values of a grant's stamped sign-in; empty for an unknown method, and an unknown proof adds nothing. */
 const amrOfStamp = (authMethod: string | null, proof: string | null) => {
-  const method = authMethodsEnum.find((known) => known === authMethod);
+  const method = knownAuthMethods.find((known) => known === authMethod);
   const stamp = stepUpProofs.find((known) => known === proof) ?? null;
   return method ? amrOf(method, stamp) : [];
 };
@@ -166,7 +166,7 @@ export async function createProvider(): Promise<Provider> {
     scopes: [...accessScopes.offered],
     // One published audience: the provider's own check also accepts the token endpoint at the host a request names.
     assertJwtClientAuthClaimsAndHeader: (ctx, claims) => {
-      if (typeof claims.exp === 'number' && claims.exp - Date.now() / 1000 > maxAssertionLifetime) {
+      if (typeof claims.exp === 'number' && claims.exp - Date.now() / 1000 > maxAssertionLifetimeSeconds) {
         throw new errors.InvalidClientAuth('client assertion must expire within five minutes');
       }
       const [audience, ...more] = [claims.aud].flat();
@@ -204,18 +204,18 @@ export async function createProvider(): Promise<Provider> {
           readLtiTokenRequest(ctx, client, resource);
           const scope = grantableScopes(ctx, client).join(' ');
           // The audience matches the guards' spelling, even for an origin or tenant id sent in another case.
-          return { scope, audience: resourceUri(resource), accessTokenFormat: 'jwt', accessTokenTTL: hour };
+          return { scope, audience: resourceUri(resource), accessTokenFormat: 'jwt', accessTokenTTL: hourSeconds };
         },
       },
     },
     ttl: {
-      AccessToken: hour,
+      AccessToken: hourSeconds,
       AuthorizationCode: 10 * 60,
-      ClientCredentials: hour,
-      Grant: 30 * day,
+      ClientCredentials: hourSeconds,
+      Grant: 30 * daySeconds,
       Interaction: 10 * 60,
-      RefreshToken: 30 * day,
-      Session: day,
+      RefreshToken: 30 * daySeconds,
+      Session: daySeconds,
     },
     // Refresh tokens whenever the client may use them; MCP clients do not always ask for `offline_access`.
     issueRefreshToken: (_ctx, client) => client.grantTypeAllowed('refresh_token'),

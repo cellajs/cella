@@ -19,11 +19,11 @@ export function AcceptInvitationStep({ tokenData, user }: { tokenData: RedeemedL
 
   const { invitation, email: invitedEmail } = tokenData;
   const accountEmail = user.email;
-  const otherAddress = invitedEmail !== accountEmail;
+  const addressDiffers = invitedEmail !== accountEmail;
   // The backend refuses a token linked to another account.
   const boundToOther = !!tokenData.userId && tokenData.userId !== user.id;
   // Linked to this account through the invited inbox: the account joins without holding the invited address.
-  const confirmedByLink = otherAddress && tokenData.userId === user.id;
+  const confirmedByLink = addressDiffers && tokenData.userId === user.id;
 
   const leave = () => navigate({ to: appConfig.defaultRedirectPath, replace: true });
 
@@ -91,7 +91,7 @@ export function AcceptInvitationStep({ tokenData, user }: { tokenData: RedeemedL
           <AlertDescription>{t('c:invite_address_confirmed', { invitedEmail, accountEmail })}</AlertDescription>
         </Alert>
       ) : (
-        otherAddress && (
+        addressDiffers && (
           <Alert variant="warning">
             <TriangleAlertIcon />
             <AlertTitle>{t('c:invite_other_address')}</AlertTitle>

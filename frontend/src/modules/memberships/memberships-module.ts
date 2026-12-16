@@ -3,11 +3,10 @@
 import { appConfig } from 'shared';
 import { defineFrontendModule } from '~/lib/module';
 import { invalidateChannelDetails, invalidateChannelList } from '~/modules/entities/channel-caches';
-import { invalidateMemberships, refetchMembershipRoles } from '~/modules/me/memberships-cache';
+import { invalidateMemberships, refetchMemberships } from '~/modules/me/memberships-cache';
 import { invalidateMemberQueries, isAnsweredEcho } from '~/modules/memberships/member-refresh';
-import { getRegisteredProductEntityTypes } from '~/query/lists/entity-query-registry';
 import { streamManager } from '~/query/sync/stream-manager';
-import { invalidateView } from '~/query/sync/sync-cursor';
+import { noteRoles } from '~/query/sync/sync-cursor';
 import { syncStore } from '~/query/sync/sync-store';
 
 defineFrontendModule({
@@ -31,13 +30,7 @@ defineFrontendModule({
       for (const channelType of appConfig.channelEntityTypes) invalidateChannelList(channelType);
       if (!organizationId) return invalidateMemberships();
       // Only a role change alters the rows this user reads: an order, a mute or an archive keeps them as they are.
-      void refetchMembershipRoles(organizationId).then((organizationIds) => {
-        for (const changedOrganizationId of organizationIds) {
-          for (const productType of getRegisteredProductEntityTypes()) {
-            invalidateView({ organizationId: changedOrganizationId, productType }, 'active');
-          }
-        }
-      });
+      refetchMemberships().then(noteRoles, (error) => console.debug('[Memberships] Read failed, the next catchup compares the roles:', error));
     },
   },
 });

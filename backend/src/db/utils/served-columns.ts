@@ -10,7 +10,7 @@ import {
   spreadSecretColumns,
 } from '#/db/secret-columns';
 
-/** The secret columns of a table: its `secretColumns` and the `spreadSecretColumns` it has. */
+/** The secret columns of a table: its `secretColumnsByTable` entry and the `spreadSecretColumns` it has. */
 export type SecretColumnsIn<T extends Table> = SecretColumnsOf<T['_']['name']> | Extract<keyof T['_']['columns'], SpreadSecretColumn>;
 
 /** The columns of a table no response carries: its secret columns and the `serverOnlyColumns` it has. */

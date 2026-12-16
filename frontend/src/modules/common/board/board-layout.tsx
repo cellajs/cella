@@ -14,7 +14,7 @@ import { BoardPanelContext } from '~/modules/common/board/board-drag';
 import { boardStore } from '~/modules/common/board/board-store';
 import { DropIndicator } from '~/modules/common/drop-indicator';
 import { followReorderFocus } from '~/modules/common/reorder-handle/reorder-handle';
-import { panelGlideDuration } from '~/modules/common/resizable-panels/panel-group';
+import { panelGlideMs } from '~/modules/common/resizable-panels/panel-group';
 import { type PanelGroupApi, ResizablePanel, ResizablePanelGroup, ResizableSeparator } from '~/modules/common/resizable-panels/resizable-panels';
 import { ScrollArea } from '~/modules/ui/scroll-area';
 import { scrollBehavior } from '~/utils/reduced-motion';
@@ -94,7 +94,7 @@ export function BoardLayout({ boardId, panels, defaultLayout, onLayoutChanged, c
       window.setTimeout(() => {
         const el = document.querySelector(`[data-panel="${CSS.escape(panelId)}"]`);
         el?.scrollIntoView({ behavior: scrollBehavior(), inline: 'nearest' });
-      }, panelGlideDuration);
+      }, panelGlideMs);
     },
   }));
 

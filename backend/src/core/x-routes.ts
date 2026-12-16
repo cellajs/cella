@@ -102,13 +102,13 @@ const validateGuardOrder = (route: string, chain: XMiddlewareHandler[]) => {
 
 /** An anonymous session reaches tenant routes by membership, other authenticated routes only with `xAnonymous`. */
 const keepsAnonymousOut = (route: string, provided: Set<GuardContext>, admits: boolean): boolean => {
-  const userLevel = provided.has('actor') && !provided.has('tenant');
-  if (admits && !userLevel) {
+  const actsOutsideTenant = provided.has('actor') && !provided.has('tenant');
+  if (admits && !actsOutsideTenant) {
     throw new Error(
       `[routes] ${route}: xAnonymous on a route an anonymous session reaches anyway (no actor guard, or a tenant guard binds it). Drop it.`,
     );
   }
-  return userLevel && !admits;
+  return actsOutsideTenant && !admits;
 };
 
 const kebabCase = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
@@ -225,7 +225,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
   const existing = [config.middleware ?? []].flat();
   const target = preconditionTarget(config);
   // Checked on the route, so no channel's update body can skip it.
-  if (patchMedia && 'schema' in patchMedia && target?.representation && hierarchy.isChannel(target.entityType)) {
+  if (patchMedia && 'schema' in patchMedia && target?.answersEntity && hierarchy.isChannel(target.entityType)) {
     const { schema } = patchMedia;
     if (!(schema instanceof z.ZodObject))
       throw new Error(`[routes] ${route}: a channel's update body is a z.object, whose fields are checked at load.`);

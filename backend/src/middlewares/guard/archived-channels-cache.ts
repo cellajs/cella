@@ -8,7 +8,7 @@ import { TTLCache } from '#/lib/ttl-cache';
 
 const cacheKey = (tenantId: string, organizationId: string) => `${tenantId}:${organizationId}`;
 
-const archivedChannelCache = new TTLCache<ReadonlySet<string>>({ maxSize: 5000, defaultTtl: 10_000 });
+const archivedChannelCache = new TTLCache<ReadonlySet<string>>({ maxEntries: 5000, defaultTtlMs: 10_000 });
 
 const noArchivedChannels: ReadonlySet<string> = new Set();
 

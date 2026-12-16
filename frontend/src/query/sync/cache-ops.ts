@@ -3,6 +3,7 @@
 import type { Query, QueryKey } from '@tanstack/react-query';
 import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
+import { ApiError, isRateLimited } from '~/lib/api';
 import { guardYjsOwnedFields } from '~/modules/common/description/description-columns';
 import { cacheRemove, removeDetailQueriesOnceUnobserved, writeKeepingInvalidated } from '~/query/lists/cache-mutations';
 import { type EntityKeys, isFilterSegment } from '~/query/lists/create-query-keys';
@@ -135,7 +136,7 @@ export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], 
 
 /** The caller invalidates the view of a range that came back short or not `ok`; only `error` may retry. */
 interface RangeAnswer {
-  status: 'ok' | 'overflow' | 'unsupported' | 'error';
+  status: 'ok' | 'overflow' | 'unsupported' | 'refused' | 'error';
   rows: RowBase[];
   /** Whether the answer reaches the range's end. */
   complete: boolean;
@@ -176,6 +177,7 @@ export async function fetchRange(
     return { status: 'ok', rows, complete: rows.some((row) => (seqOf(row) ?? 0) >= untilSeq) };
   } catch (error) {
     console.warn(`[CacheOps] Range fetch failed for ${label}, falling back to invalidation`, error);
-    return failedRange('error');
+    // A refusal, as of a view this reader lost, is final.
+    return failedRange(error instanceof ApiError && error.status < 500 && !isRateLimited(error) ? 'refused' : 'error');
   }
 }

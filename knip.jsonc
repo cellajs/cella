@@ -74,7 +74,7 @@
         "src/utils/is-in-range.ts",
         "src/utils/stable-array.ts",
         // The service worker, which @serwist/vite builds from vite.config.ts.
-        "src/lib/sw.ts"
+        "src/service-worker/sw.ts"
       ],
       // vite.config.ts aliases `#pdfjs` to the pdfjs-dist react-pdf pins exactly: the app lists no copy of its own.
       "ignoreDependencies": ["pdfjs-dist"]

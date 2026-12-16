@@ -21,7 +21,7 @@ export type UserToken = Extract<VerifiedAccessToken, { kind: 'user' }>;
  * Keyed by bindings version: the policy asks whether the user is a member of the tenant.
  * A change to the user, an installed app, the policy or the grant's connection shows at most 15 seconds late.
  */
-const tokenGrantCache = new TTLCache<CachedVerdict>({ maxSize: 5000, defaultTtl: 15_000 });
+const tokenGrantCache = new TTLCache<CachedVerdict>({ maxEntries: 5000, defaultTtlMs: 15_000 });
 
 const keyOf = (token: UserToken, bindingsVersion: string) => `${token.actorId}:${token.grantId}:${token.tenantId}:${bindingsVersion}`;
 
