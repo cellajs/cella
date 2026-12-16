@@ -3,6 +3,7 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { getChannelRouteParams } from '~/lib/channel-route';
+import { tabText } from '~/modules/common/page/tab-nav-shell';
 import { resolveChannelTabs } from '~/modules/common/page/tab-routes';
 import { useChannelTabOptions } from '~/modules/entities/use-channel-tab-options';
 import type { UserMenuItem } from '~/modules/navigation/types';
@@ -33,7 +34,7 @@ export function MenuSheetChannelTabs({ channel, className }: { channel: UserMenu
                 'data-[active=true]:bg-accent data-[active=true]:text-foreground data-[active=true]:font-medium',
               )}
             >
-              {'text' in caption ? caption.text : t(caption.label)}
+              {tabText(t, caption)}
             </Link>
           </li>
         ))}

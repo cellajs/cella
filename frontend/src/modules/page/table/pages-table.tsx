@@ -36,7 +36,7 @@ interface PagesTableBarProps {
 export function PagesTableBar({ total, searchVars, setSearch, columnState }: PagesTableBarProps) {
   const barFilters = tableBarFilters({ searchVars, setSearch, reset: { q: '' } });
 
-  return <TableBarShell {...barFilters} {...{ searchVars, total }} viewMenu={columnState} label="c:page" searchName="pageSearch" />;
+  return <TableBarShell {...barFilters} {...{ searchVars, total }} viewMenu={columnState} resource="c:page" searchName="pageSearch" />;
 }
 
 /** Edits persist to frontmatter in development; production content is read-only. */

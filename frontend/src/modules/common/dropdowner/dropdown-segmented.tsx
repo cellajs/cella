@@ -3,20 +3,20 @@
 import { useInDrawer } from '~/modules/common/overlay/overlay-close';
 import { SegmentedControl, SegmentedControlItem, SegmentedMenuGroup, SegmentedMenuItem } from '~/modules/ui/segmented-control';
 
-interface DropdownSegmentedProps<Value extends string> {
+interface DropdownSegmentedProps<TValue extends string> {
   label: string;
-  value: Value;
-  onChange: (value: Value) => void;
-  options: readonly { value: Value; label: string }[];
+  value: TValue;
+  onChange: (value: TValue) => void;
+  options: readonly { value: TValue; label: string }[];
 }
 
-export function DropdownSegmented<Value extends string>({ label, value, onChange, options }: DropdownSegmentedProps<Value>) {
+export function DropdownSegmented<TValue extends string>({ label, value, onChange, options }: DropdownSegmentedProps<TValue>) {
   const inDrawer = useInDrawer();
 
   if (inDrawer) {
     return (
       <div className="px-4.5 pb-2">
-        <SegmentedControl<Value> size="sm" className="w-full" aria-label={label} value={value} onValueChange={onChange}>
+        <SegmentedControl<TValue> size="sm" className="w-full" aria-label={label} value={value} onValueChange={onChange}>
           {options.map((option) => (
             <SegmentedControlItem key={option.value} value={option.value} className="flex-1">
               {option.label}

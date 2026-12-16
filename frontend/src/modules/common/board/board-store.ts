@@ -6,7 +6,7 @@ import { immer } from 'zustand/middleware/immer';
 import { isDebugMode } from '~/env';
 import { idbKvStorage } from '~/query/idb-kv-storage';
 
-interface BoardUIState {
+interface BoardStoreState {
   /**
    * panelId => folded. The group reports each panel's state here, a panel with no stored width mounts folded from it,
    * and a write that unfolds a mounted panel is a command: BoardLayout forwards it to the group.
@@ -28,43 +28,41 @@ interface BoardUIState {
   reset: () => void;
 }
 
-const initStore: Pick<BoardUIState, 'panelCollapseState' | 'activeBoardId' | 'boardLayouts' | 'boardPanelOrders'> = {
+const initStore = {
   panelCollapseState: {},
   activeBoardId: null,
   boardLayouts: {},
   boardPanelOrders: {},
-};
+} satisfies Partial<BoardStoreState>;
 
-export const useBoardStore = create<BoardUIState>()(
+export const useBoardStore = create<BoardStoreState>()(
   devtools(
     persist(
       immer((set, get) => ({
         ...initStore,
 
-        setPanelCollapsed: (panelId, collapsed) =>
+        setPanelCollapsed: (panelId, collapsed) => {
+          if (collapsed === (get().panelCollapseState[panelId] ?? false)) return;
           set((state) => {
-            const current = state.panelCollapseState[panelId] ?? false;
-            if (collapsed === current) return;
             state.panelCollapseState[panelId] = collapsed;
-          }),
+          });
+        },
 
-        setActiveBoard: (boardId) =>
-          set((state) => {
-            state.activeBoardId = boardId;
-          }),
+        setActiveBoard: (activeBoardId) => {
+          if (activeBoardId !== get().activeBoardId) set({ activeBoardId });
+        },
 
         updateBoardLayout: (boardId, layout) =>
           set((state) => {
             state.boardLayouts[boardId] = layout;
           }),
 
-        setPanelOrder: (boardId, panelId, displayOrder) =>
+        setPanelOrder: (boardId, panelId, displayOrder) => {
+          if (get().boardPanelOrders[boardId]?.[panelId] === displayOrder) return;
           set((state) => {
-            const orders = state.boardPanelOrders[boardId] ?? {};
-            if (orders[panelId] === displayOrder) return;
-            orders[panelId] = displayOrder;
-            state.boardPanelOrders[boardId] = orders;
-          }),
+            state.boardPanelOrders[boardId] = { ...state.boardPanelOrders[boardId], [panelId]: displayOrder };
+          });
+        },
 
         prunePanelOrders: (boardId, knownPanelIds) => {
           const orders = get().boardPanelOrders[boardId];

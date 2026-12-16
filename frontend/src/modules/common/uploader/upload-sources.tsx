@@ -41,7 +41,7 @@ export function SourceButtons({ sources: picked, onPick, look }: SourceButtonsPr
       return (
         <TooltipButton key={source} toolTipContent={t(label)}>
           <Button variant="ghost" size="icon-sm" onClick={() => onPick(source)}>
-            <Icon className="size-4" />
+            <Icon />
           </Button>
         </TooltipButton>
       );
@@ -54,7 +54,7 @@ export function SourceButtons({ sources: picked, onPick, look }: SourceButtonsPr
         className={look === 'tile' ? 'flex-col gap-1.5 px-2 py-3' : undefined}
         onClick={() => onPick(source)}
       >
-        <Icon className={look === 'tile' ? 'size-5' : 'size-4'} />
+        <Icon className={look === 'tile' ? 'size-5' : undefined} />
         {t(label)}
       </Button>
     );
@@ -67,7 +67,7 @@ export function BackButton({ onBack }: { onBack: () => void }) {
 
   return (
     <Button variant="ghost" size="sm" className="-ml-2 justify-self-start" onClick={onBack}>
-      <ChevronLeftIcon className="size-4" />
+      <ChevronLeftIcon />
       {t('c:back')}
     </Button>
   );

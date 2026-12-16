@@ -4,7 +4,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ExpandRow } from '~/modules/common/row-expand-toggle';
+import { ExpandRow } from '~/modules/common/expand-row';
 import { type DocsReference, docsReferences } from '~/modules/docs/helpers/reference-links';
 import { operationsQueryOptions, schemasQueryOptions, tagsQueryOptions } from '~/modules/docs/query';
 import { DocsSidebarSection } from '~/modules/docs/sidebar/docs-sidebar-section';

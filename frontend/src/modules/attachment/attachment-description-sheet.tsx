@@ -82,7 +82,7 @@ export function openAttachmentDescriptionSheet(attachment: Attachment, triggerRe
       <AttachmentDescriptionForm attachment={attachment} />
     </div>,
     {
-      id: 'attachment-description',
+      id: `attachment-description-${attachment.id}`,
       triggerRef,
       side: 'right',
       className: tw('max-w-full lg:max-w-3xl'),

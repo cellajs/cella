@@ -52,11 +52,11 @@ export function UploadFileRows({ uppy, files, isUploading, onCrop }: UploadFileR
               <div className="flex shrink-0">
                 {onCrop && editor?.canEditFile(file) && (
                   <Button variant="ghost" size="icon-sm" aria-label={t('c:crop')} onClick={() => onCrop(file)}>
-                    <CropIcon className="size-4" />
+                    <CropIcon />
                   </Button>
                 )}
                 <Button variant="ghost" size="icon-sm" aria-label={t('c:remove')} onClick={() => uppy.removeFile(file.id)}>
-                  <XIcon className="size-4" />
+                  <XIcon />
                 </Button>
               </div>
             )}

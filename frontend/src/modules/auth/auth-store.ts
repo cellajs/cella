@@ -17,9 +17,7 @@ interface AuthStoreState {
   magicLinkMode: MagicLinkMode;
   /** True when the visitor answers the invitation with an account other than the invited address. */
   inviteOtherAccount: boolean;
-}
 
-interface AuthStoreActions {
   setStep: (step: AuthStep, email: string) => void;
   setRestrictedMode: (restrictedMode: boolean) => void;
   setSignedIn: (signedIn: boolean) => void;
@@ -28,22 +26,28 @@ interface AuthStoreActions {
   reset: () => void;
 }
 
-const initStore: AuthStoreState = {
+const initStore = {
   step: 'checkEmail',
   email: '',
   restrictedMode: false,
   signedIn: false,
   magicLinkMode: 'signin',
   inviteOtherAccount: false,
-};
+} satisfies Partial<AuthStoreState>;
 
-export const useAuthStore = create<AuthStoreState & AuthStoreActions>((set) => ({
+export const useAuthStore = create<AuthStoreState>((set, get) => ({
   ...initStore,
   setStep: (step, email) => set({ step, email }),
-  setRestrictedMode: (restrictedMode) => set({ restrictedMode }),
-  setSignedIn: (signedIn) => set({ signedIn }),
+  setRestrictedMode: (restrictedMode) => {
+    if (restrictedMode !== get().restrictedMode) set({ restrictedMode });
+  },
+  setSignedIn: (signedIn) => {
+    if (signedIn !== get().signedIn) set({ signedIn });
+  },
   setMagicLinkSent: (email, magicLinkMode) => set({ step: 'magicLinkSent', email, magicLinkMode }),
-  setInviteOtherAccount: (inviteOtherAccount) => set({ inviteOtherAccount }),
+  setInviteOtherAccount: (inviteOtherAccount) => {
+    if (inviteOtherAccount !== get().inviteOtherAccount) set({ inviteOtherAccount });
+  },
   reset: () => set(initStore),
 }));
 

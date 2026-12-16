@@ -7,6 +7,7 @@ import { DeleteForm } from '~/modules/common/confirm/delete-form';
 import { type EllipsisOption, TableEllipsis } from '~/modules/common/data-table/table-ellipsis';
 import { Dropdowner } from '~/modules/common/dropdowner/dropdowner';
 import { dropdowner } from '~/modules/common/dropdowner/dropdowner-store';
+import { withApp } from '~/stories/with-app';
 
 const onDelete = fn();
 const onEdit = fn();
@@ -15,10 +16,7 @@ const options: EllipsisOption<{ id: string }>[] = [
   {
     label: 'Edit',
     icon: PencilIcon,
-    onSelect: () => {
-      dropdowner.getState().remove();
-      onEdit();
-    },
+    onSelect: onEdit,
   },
   {
     label: 'Delete',
@@ -29,11 +27,10 @@ const options: EllipsisOption<{ id: string }>[] = [
       content: (
         <DeleteForm
           resource="c:organization"
-          pending={false}
           allowOffline
-          onDelete={() => {
+          onConfirm={() => {
             onDelete();
-            dropdowner.getState().remove();
+            dropdowner.getState().removeAll();
           }}
         />
       ),
@@ -54,11 +51,12 @@ function RowActions() {
 const meta = {
   title: 'common/data-table/TableEllipsis',
   component: RowActions,
+  decorators: [withApp],
   parameters: { layout: 'centered' },
   beforeEach: () => {
     onDelete.mockClear();
     onEdit.mockClear();
-    dropdowner.setState({ dropdown: null, lastRemovedTrigger: null, lastRemovedAt: 0 });
+    dropdowner.setState({ dropdowns: [], lastRemovedTrigger: null, lastRemovedAt: 0 });
   },
 } satisfies Meta<typeof RowActions>;
 

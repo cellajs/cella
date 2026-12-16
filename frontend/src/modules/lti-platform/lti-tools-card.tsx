@@ -2,7 +2,7 @@
 
 import { onlineManager, useSuspenseQuery } from '@tanstack/react-query';
 import { PlusIcon } from 'lucide-react';
-import { type RefObject, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { FormProvider, useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { zStartLtiToolRegistrationBody } from 'sdk/zod.gen';
@@ -14,6 +14,8 @@ import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { InputFormField } from '~/modules/common/form-fields/input-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
+import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { LtiInstallationTile } from '~/modules/lti-platform/lti-installation-tile';
 import { ltiInstallationsQueryOptions, useStartLtiToolRegistrationMutation } from '~/modules/lti-platform/query';
@@ -23,10 +25,6 @@ import { Button } from '~/modules/ui/button';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
 import { formResolver } from '~/utils/form-resolver';
-
-const addDialogId = 'add-lti-tool';
-
-const registrationDialogId = 'lti-tool-registration';
 
 const formSchema = zStartLtiToolRegistrationBody.extend({ registrationUrl: z.url().max(2048) });
 
@@ -39,12 +37,12 @@ const isCloseMessage = (data: unknown) =>
 interface LtiRegistrationFrameProps {
   url: string;
   context: QueryOrgContext;
-  onClose: () => void;
 }
 
 /** Accepts the close message only from the frame's window, from any origin its page has. */
-function LtiRegistrationFrame({ url, context, onClose }: LtiRegistrationFrameProps) {
+function LtiRegistrationFrame({ url, context }: LtiRegistrationFrameProps) {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [unregistered, setUnregistered] = useState(false);
   const listOptions = ltiInstallationsQueryOptions(context);
@@ -57,7 +55,7 @@ function LtiRegistrationFrame({ url, context, onClose }: LtiRegistrationFramePro
       ({ results }) => results.some(({ id }) => !knownIds.has(id)),
       () => true,
     );
-    if (arrived) return onClose();
+    if (arrived) return overlay?.close();
     setUnregistered(true);
   });
 
@@ -65,7 +63,7 @@ function LtiRegistrationFrame({ url, context, onClose }: LtiRegistrationFramePro
     return (
       <div className="flex flex-col gap-4">
         <p className="text-sm">{t('c:lti_tool_closed_unregistered.text')}</p>
-        <Button variant="secondary" className="max-sm:w-full sm:self-start" onClick={onClose}>
+        <Button variant="secondary" className="max-sm:w-full sm:self-start" onClick={() => overlay?.close()}>
           {t('c:close')}
         </Button>
       </div>
@@ -86,11 +84,12 @@ function LtiRegistrationFrame({ url, context, onClose }: LtiRegistrationFramePro
 interface AddLtiToolFormProps {
   context: QueryOrgContext;
   /** The list's add button: focus returns to it once the registration frame closes. */
-  triggerRef: RefObject<HTMLButtonElement | null>;
+  triggerRef: TriggerRef;
 }
 
 function AddLtiToolForm({ context, triggerRef }: AddLtiToolFormProps) {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
   const { mutate: start, isPending } = useStartLtiToolRegistrationMutation();
   const form = useForm<FormValues>({ resolver: formResolver(formSchema), defaultValues: { registrationUrl: '' } });
   const { isDirty } = useFormState({ control: form.control });
@@ -101,13 +100,12 @@ function AddLtiToolForm({ context, triggerRef }: AddLtiToolFormProps) {
       { path: context, body: { registrationUrl } },
       {
         onSuccess: ({ url }) => {
-          dialoger.getState().remove(addDialogId);
-          const close = () => dialoger.getState().remove(registrationDialogId);
+          overlay?.close();
           // Any close, by the LTI tool or by hand, refetches the list to show what the registration stored
-          dialoger.getState().create(<LtiRegistrationFrame url={url} context={context} onClose={close} />, {
-            id: registrationDialogId,
+          dialoger.getState().create(<LtiRegistrationFrame url={url} context={context} />, {
+            id: 'lti-tool-registration',
             triggerRef,
-            className: 'md:max-w-3xl',
+            className: 'sm:max-w-3xl',
             title: t('c:add_resource', { resource: t('c:lti_tool') }),
             description: t('c:lti_registration_frame.text'),
             onClose: () => queryClient.invalidateQueries({ queryKey: ltiInstallationsQueryOptions(context).queryKey }),
@@ -148,9 +146,9 @@ export function LtiToolsList({ organization }: { organization: EnrichedOrganizat
 
   const openAddDialog = () =>
     dialoger.getState().create(<AddLtiToolForm context={context} triggerRef={addButtonRef} />, {
-      id: addDialogId,
+      id: 'add-lti-tool',
       triggerRef: addButtonRef,
-      className: 'md:max-w-xl',
+      className: 'sm:max-w-xl',
       title: t('c:add_resource', { resource: t('c:lti_tool') }),
     });
 

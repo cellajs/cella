@@ -53,15 +53,15 @@ function PendingTile({ row, channel, onResent }: PendingTileProps) {
   const { id, email, role, status, createdAt, emailedAt, linkExpiresAt, createdBy } = row;
 
   const describe = () => {
-    if (status === 'held') return { tone: 'muted', label: t('c:not_sent_yet'), detail: t('c:invite_state_on_publish') } as const;
+    if (status === 'held') return { variant: 'muted', label: t('c:not_sent_yet'), detail: t('c:invite_state_on_publish') } as const;
     // Pending with no email: the tenant emailed the address within the day, or the email failed.
-    if (!emailedAt || !linkExpiresAt) return { tone: 'warning', label: t('c:not_sent_yet'), detail: t('c:pending_not_emailed') } as const;
+    if (!emailedAt || !linkExpiresAt) return { variant: 'warning', label: t('c:not_sent_yet'), detail: t('c:pending_not_emailed') } as const;
     if (Date.parse(linkExpiresAt) < Date.now()) {
-      return { tone: 'warning', label: t('c:pending_expired'), detail: t('c:pending_last_email', { date: dateShort(emailedAt) }) } as const;
+      return { variant: 'warning', label: t('c:pending_expired'), detail: t('c:pending_last_email', { date: dateShort(emailedAt) }) } as const;
     }
-    return { tone: 'info', label: t('c:pending_sent'), detail: t('c:pending_link_expires', { time: dateRelative(linkExpiresAt) }) } as const;
+    return { variant: 'info', label: t('c:pending_sent'), detail: t('c:pending_link_expires', { time: dateRelative(linkExpiresAt) }) } as const;
   };
-  const { tone, label, detail } = describe();
+  const { variant, label, detail } = describe();
 
   const resend = async () => {
     const path = { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel), invitationId: id };
@@ -74,7 +74,7 @@ function PendingTile({ row, channel, onResent }: PendingTileProps) {
       value={id}
       icon={<MailIcon className="text-muted-foreground" />}
       title={<MiddleCut text={email} />}
-      status={{ tone, label }}
+      status={{ variant, label }}
       meta={`${t(`c:${role}`)} · ${lowercaseLabel(detail)}`}
       details={
         <>

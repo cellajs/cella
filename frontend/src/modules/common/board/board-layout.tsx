@@ -11,7 +11,7 @@ import { motion } from 'motion/react';
 import { type ReactNode, type Ref, type RefObject, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useLatestRef } from '~/hooks/use-latest-ref';
 import { BoardPanelContext } from '~/modules/common/board/board-drag';
-import { boardStore, useBoardStore } from '~/modules/common/board/board-store';
+import { boardStore } from '~/modules/common/board/board-store';
 import { DropIndicator } from '~/modules/common/drop-indicator';
 import { followReorderFocus } from '~/modules/common/reorder-handle/reorder-handle';
 import { panelGlideDuration } from '~/modules/common/resizable-panels/panel-group';
@@ -69,7 +69,6 @@ function reorderPanels(currentOrder: string[], sourceId: string, targetId: strin
 // Panel widths are in pixels, not percentages.
 export function BoardLayout({ boardId, panels, defaultLayout, onLayoutChanged, children, onPanelReorder, ref }: BoardLayoutProps) {
   const reorderable = !!onPanelReorder;
-  const setPanelCollapsed = useBoardStore((state) => state.setPanelCollapsed);
   const groupRef = useRef<PanelGroupApi>(null);
 
   const handlePanelToggle = (panelId: string) => groupRef.current?.togglePanel(panelId);
@@ -133,7 +132,7 @@ export function BoardLayout({ boardId, panels, defaultLayout, onLayoutChanged, c
       key={boardId}
       ref={groupRef}
       {...{ defaultLayout, onLayoutChanged }}
-      onCollapseChange={setPanelCollapsed}
+      onCollapseChange={boardStore.getState().setPanelCollapsed}
       className="group/board h-[inherit]"
     >
       {panels.map(({ panelId, label }, i) => (

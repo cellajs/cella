@@ -20,7 +20,7 @@ import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { InputFormField } from '~/modules/common/form-fields/input-form-field';
 import { LazyBlockNoteContentFormField } from '~/modules/common/form-fields/lazy-blocknote-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
-import { sheeter } from '~/modules/common/sheeter/sheeter-store';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { SelectRoles } from '~/modules/system/select-roles';
 import { Checkbox } from '~/modules/ui/checkbox';
@@ -41,6 +41,7 @@ const formSchema = zSendNewsletterBody.extend({ subject: zSendNewsletterBody.sha
 type FormValues = z.infer<typeof formSchema>;
 export function CreateNewsletterForm({ organizationIds }: { organizationIds: string[] }) {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
 
   const [testOnly, setTestOnly] = useState(false);
 
@@ -60,7 +61,7 @@ export function CreateNewsletterForm({ organizationIds }: { organizationIds: str
       }
       form.reset();
       toaster.success(t('c:success.create_newsletter'));
-      sheeter.getState().remove(newsletterFormId);
+      overlay?.close();
     },
   });
 

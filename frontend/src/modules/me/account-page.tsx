@@ -21,7 +21,7 @@ export function AccountPage() {
       className="container my-4 md:mt-8"
       aside={
         <StickyBox offsetTop={12} className="group/sticky z-10 mt-2 max-h-[calc(100dvh-1.5rem)] overflow-y-auto px-1">
-          <SimpleHeader className="p-3" heading="c:account_settings" text="c:account_settings.text" collapseText />
+          <SimpleHeader className="p-3" title="c:account_settings" text="c:account_settings.text" collapseText />
           <PageAside tabs={sections} className="py-2" autoFocus />
         </StickyBox>
       }

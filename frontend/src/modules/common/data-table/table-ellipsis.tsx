@@ -60,7 +60,7 @@ export function TableEllipsis<T extends EllipsisRow>({ row, tabIndex, options }:
           </DropdownActionItem>
         </Fragment>
       )),
-      { id: 'row-dropdown', triggerRef, align: 'end', kind: 'menu', lead },
+      { id: `row-dropdown-${row.id}`, triggerRef, align: 'end', kind: 'menu', lead },
     );
   };
 

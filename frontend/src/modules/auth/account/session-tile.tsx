@@ -18,11 +18,11 @@ export const isLiveSession = (session: Session) => session.revokedAt === null &&
 export const sessionEndedAt = (session: Session) => session.revokedAt ?? session.expiresAt;
 
 const statuses = {
-  current: { tone: 'success', endLabel: 'c:expires_at' },
-  active: { tone: 'info', endLabel: 'c:expires_at' },
-  expired: { tone: 'muted', endLabel: 'c:expired' },
-  signed_out: { tone: 'muted', endLabel: 'c:signed_out' },
-} as const satisfies Record<string, { tone: StatusDotVariant; endLabel: string }>;
+  current: { variant: 'success', endLabel: 'c:expires_at' },
+  active: { variant: 'info', endLabel: 'c:expires_at' },
+  expired: { variant: 'muted', endLabel: 'c:expired' },
+  signed_out: { variant: 'muted', endLabel: 'c:signed_out' },
+} as const satisfies Record<string, { variant: StatusDotVariant; endLabel: string }>;
 
 const sessionStatus = (session: Session): keyof typeof statuses => {
   if (session.revokedAt !== null) return 'signed_out';
@@ -55,7 +55,7 @@ export function SessionTile({ session, isCurrentDevice, onRevoke, loading }: Ses
     <DeviceTile
       value={session.id}
       device={session}
-      status={{ tone: statuses[status].tone, label: t(`c:${status}`) }}
+      status={{ variant: statuses[status].variant, label: t(`c:${status}`) }}
       badges={
         <>
           {session.kind === 'mfa' && (

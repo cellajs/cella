@@ -2,12 +2,12 @@
 
 import { onlineManager } from '@tanstack/react-query';
 import i18n from 'i18next';
-import type { RefObject } from 'react';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
+import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { AppSearch } from '~/modules/navigation/app-search';
 
-export function startSearchAction(triggerRef: RefObject<HTMLButtonElement | null>) {
+export function openAppSearch(triggerRef: TriggerRef) {
   if (!onlineManager.isOnline()) return toastOffline();
 
   return dialoger.getState().create(<AppSearch />, {

@@ -3,14 +3,14 @@
 import { type CSSProperties, useEffect, useRef } from 'react';
 import { create } from 'zustand';
 
-interface PrerenderState {
+interface PrerenderStoreState {
   /** Section id by group. */
   targets: Record<string, string | undefined>;
   /** Undefined clears the group's target. */
   setTarget: (group: string, sectionId: string | undefined) => void;
 }
 
-const usePrerenderStore = create<PrerenderState>((set) => ({
+const usePrerenderStore = create<PrerenderStoreState>((set) => ({
   targets: {},
   setTarget: (group, sectionId) =>
     set((state) => {
@@ -32,13 +32,12 @@ export function usePrerenderSection(group: string, sectionId: string, isOpen: bo
 
 /** Debounced so quick scrolling does not churn the DOM. */
 export function usePrerenderTrigger(group: string) {
-  const setTarget = usePrerenderStore((state) => state.setTarget);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const prerender = (sectionId: string) => {
     clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setTarget(group, sectionId), 150);
+    timerRef.current = setTimeout(() => usePrerenderStore.getState().setTarget(group, sectionId), 150);
   };
 
   return { prerender };

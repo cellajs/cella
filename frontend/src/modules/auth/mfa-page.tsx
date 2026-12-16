@@ -15,14 +15,13 @@ import { TotpSignInForm } from '~/modules/auth/totp-method';
 import { Spinner } from '~/modules/common/spinner';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { Button } from '~/modules/ui/button';
-import { useUserStore } from '~/modules/user/user-store';
+import { userStore } from '~/modules/user/user-store';
 
 export function MfaPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
   const { data: challenge } = useSuspenseQuery(mfaChallengeQueryOptions);
-  const clearUserStore = useUserStore((state) => state.reset);
   const signedIn = useAuthStore((state) => state.signedIn);
 
   const [isTotpActive, setIsTotpActive] = useState(false);
@@ -33,7 +32,7 @@ export function MfaPage() {
       () => toaster.success(t('c:success.cancel_mfa')),
       (error) => console.error('Sign out failed:', error),
     );
-    clearUserStore();
+    userStore.getState().reset();
     void navigate({ to: '/auth/authenticate', replace: true });
   };
 

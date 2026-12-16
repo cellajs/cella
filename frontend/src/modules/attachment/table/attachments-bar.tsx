@@ -47,7 +47,7 @@ export function AttachmentsTableBar({ channel, selected, searchVars, setSearch, 
       {...barFilters}
       {...{ searchVars, total }}
       viewMenu={columnState}
-      label="c:attachment"
+      resource="c:attachment"
       searchName="attachmentSearch"
       allowOfflineSearch
       action={canUpload ? { icon: UploadIcon, label: t('c:upload'), onClick: () => open() } : undefined}
@@ -61,7 +61,7 @@ export function AttachmentsTableBar({ channel, selected, searchVars, setSearch, 
             onClick={confirmDelete}
             badge={deletable.length < selected.length ? deletable.length : undefined}
             icon={TrashIcon}
-            label="c:delete"
+            label={t('c:delete')}
           />
         ),
       }}

@@ -44,7 +44,7 @@ export function SidebarNav() {
   const navSheetOrganizationId = useNavigationStore((state) => state.navSheetOrganizationId);
   const keepNavOpen = useNavigationStore((state) => state.keepNavOpen);
 
-  const navSheetExists = useSheeter((state) => state.sheets.some((sheet) => sheet.id === navSheetId && sheet.open));
+  const navSheetExists = useSheeter((state) => !!state.get(navSheetId));
 
   const isExpanded = sidebarTextLabels && isDesktop && !navSheetOpen;
   const isOverlay = !isDesktop || !keepNavOpen;

@@ -2,6 +2,7 @@
 
 import { PartyPopperIcon, TrashIcon } from 'lucide-react';
 import { useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { Request } from 'sdk';
 import { appConfig } from 'shared';
 import { openDeleteDialog } from '~/modules/common/confirm/open-confirm';
@@ -16,6 +17,7 @@ import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 type RequestsTableBarProps = BaseTableBarProps<Request, RequestsRouteSearchParams>;
 
 export function RequestsTableBar({ selected, queryKey, searchVars, setSearch, columnState, clearSelection }: RequestsTableBarProps) {
+  const { t } = useTranslation();
   const total = useListQueryTotal(queryKey);
 
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
@@ -41,7 +43,7 @@ export function RequestsTableBar({ selected, queryKey, searchVars, setSearch, co
     <TableBarShell
       {...barFilters}
       {...{ searchVars, total }}
-      label="c:request"
+      resource="c:request"
       searchName="requestSearch"
       viewMenu={{ ...columnState, export: { filename: `${appConfig.slug}-requests`, fetchRows: (page) => fetchRequestsForExport(searchVars, page) } }}
       selection={{
@@ -53,12 +55,12 @@ export function RequestsTableBar({ selected, queryKey, searchVars, setSearch, co
               <TableBarButton
                 badge={uninvited.length < selected.length ? uninvited.length : undefined}
                 variant="success"
-                label="c:invite"
+                label={t('c:invite')}
                 icon={PartyPopperIcon}
                 onClick={inviteSelected}
               />
             )}
-            <TableBarButton ref={deleteButtonRef} variant="destructive" icon={TrashIcon} label="c:delete" onClick={confirmDelete} />
+            <TableBarButton ref={deleteButtonRef} variant="destructive" icon={TrashIcon} label={t('c:delete')} onClick={confirmDelete} />
           </>
         ),
       }}

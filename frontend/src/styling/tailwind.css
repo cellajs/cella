@@ -503,6 +503,16 @@
   z-index: 111;
 }
 
+/* An overlay's title: one line, clipped at its side alone. An avatar or a tile taller than the line shows whole. */
+@utility title-line {
+  height: --spacing(6);
+  min-width: 0;
+  overflow-x: clip;
+  line-height: --spacing(6);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Every color of the typography plugin, whose own are Tailwind's blue gray. The tokens turn with the theme: no `prose-invert`.
    Unlayered to outrank the plugin. A quote's line takes `--input`: `--border` is too faint for it in dark mode. */
 .prose {

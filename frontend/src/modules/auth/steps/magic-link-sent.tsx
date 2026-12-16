@@ -4,7 +4,7 @@ import { ArrowLeftIcon, InfoIcon, MailIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { AuthHeader } from '~/modules/auth/auth-header';
-import { useAuthStore } from '~/modules/auth/auth-store';
+import { authStore, useAuthStore } from '~/modules/auth/auth-store';
 import { NamedText } from '~/modules/common/named-text';
 import { SuccessCheckmark } from '~/modules/common/success-checkmark';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
@@ -13,7 +13,6 @@ import { Button } from '~/modules/ui/button';
 export function MagicLinkSentStep({ emailEnabled }: { emailEnabled?: boolean }) {
   const { t } = useTranslation();
   const email = useAuthStore((state) => state.email);
-  const resetAuthStore = useAuthStore((state) => state.reset);
   const magicLinkMode = useAuthStore((state) => state.magicLinkMode);
 
   const isSignup = magicLinkMode === 'signup';
@@ -44,7 +43,7 @@ export function MagicLinkSentStep({ emailEnabled }: { emailEnabled?: boolean }) 
         </Alert>
       )}
       {!isSignup && (
-        <Button variant="glass" onClick={resetAuthStore} className="mt-2 self-center">
+        <Button variant="glass" onClick={() => authStore.getState().reset()} className="mt-2 self-center">
           <ArrowLeftIcon />
           {t('c:try_another_way')}
         </Button>

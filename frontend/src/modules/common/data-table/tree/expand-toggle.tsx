@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-interface RenderExpandToggleProps {
-  expanded: boolean;
+interface ExpandToggleProps {
+  isExpanded: boolean;
   hasChildren: boolean;
   /** In px */
   rowHeight: number;
@@ -89,8 +89,8 @@ function buildConnectorPaths(g: ConnectorGeometry): ConnectorPath[] {
 }
 
 /** Root rows show only a chevron; deeper rows add solid or thin connector tracks and leaf bullets. */
-export function RenderExpandToggle({
-  expanded,
+export function ExpandToggle({
+  isExpanded,
   hasChildren,
   rowHeight,
   depth = 0,
@@ -100,22 +100,22 @@ export function RenderExpandToggle({
   tabIndex,
   label,
   onToggle,
-}: RenderExpandToggleProps) {
+}: ExpandToggleProps) {
   const { t } = useTranslation();
 
   const showLineAbove = depth > 0;
   // A line below joins the first child of an expanded parent, or the next sibling of a nested row.
-  const showLineBelow = (hasChildren && expanded) || (depth > 0 && !isLastChild);
+  const showLineBelow = (hasChildren && isExpanded) || (depth > 0 && !isLastChild);
 
   const isDeepest = maxDepth !== undefined && depth >= maxDepth - 1;
   const childIsDeepest = maxDepth !== undefined && depth + 1 >= maxDepth - 1;
   // The line below is as thin as the row it joins: the first child when expanded, else the next sibling.
-  const lineBelowIsThin = hasChildren && expanded ? childIsDeepest : isDeepest;
+  const lineBelowIsThin = hasChildren && isExpanded ? childIsDeepest : isDeepest;
   const lineAboveIsThin = isDeepest;
   // Keeps the depth-1 trunk continuous through a deepest row while its parent has siblings below.
   const parentTrunkContinues = isDeepest && !parentIsLastChild;
   // Keeps the centered trunk continuous to the next sibling when children sit on the thin track.
-  const solidTrunkBelow = hasChildren && expanded && !isLastChild && childIsDeepest;
+  const solidTrunkBelow = hasChildren && isExpanded && !isLastChild && childIsDeepest;
 
   const paths = buildConnectorPaths({
     showLineAbove,
@@ -156,8 +156,8 @@ export function RenderExpandToggle({
           size="xs"
           data-slot="expand-toggle"
           tabIndex={tabIndex}
-          aria-expanded={expanded}
-          aria-label={label ?? (expanded ? t('c:collapse') : t('c:expand'))}
+          aria-expanded={isExpanded}
+          aria-label={label ?? (isExpanded ? t('c:collapse') : t('c:expand'))}
           draggable={false}
           className="relative size-5 rounded p-0"
           // Prevent the cell's mousedown from also toggling row selection.
@@ -174,7 +174,7 @@ export function RenderExpandToggle({
             }
           }}
         >
-          <ChevronRightIcon className={cn('opacity-70 transition-transform', expanded && 'rotate-90')} />
+          <ChevronRightIcon className={cn('opacity-70 transition-transform', isExpanded && 'rotate-90')} />
         </Button>
       ) : depth > 0 ? (
         // Bullet offsets of 4px match `trackOffset`: thin track for the deepest leaves, solid for inner leaves.

@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { useRender } from '@base-ui/react/use-render';
+import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
@@ -22,13 +23,16 @@ const tabNavItemClass = tw(
   'focus-effect focus-inset group/tab text-muted-foreground standalone:[-webkit-touch-callout:none] hover:text-foreground focus-visible:text-foreground data-[active=true]:text-foreground relative rounded-sm px-2 py-3 font-medium transition-colors select-none group-data-title-row/sticky:py-5 last:mr-4 lg:px-4',
 );
 
-export type TabLabel = { label: TKey } | { text: string };
+/** `resource` is interpolated into `label`. */
+export type TabLabel = { label: TKey; resource?: TKey } | { text: string };
+
+export const tabText = (t: TFunction, tab: TabLabel) => ('text' in tab ? tab.text : t(tab.label, { resource: tab.resource ? t(tab.resource) : '' }));
 
 type TabNavLabelProps = TabLabel & { icon?: ReactNode };
 
 function TabNavLabel({ icon, ...caption }: TabNavLabelProps) {
   const { t } = useTranslation();
-  const text = 'text' in caption ? caption.text : t(caption.label);
+  const text = tabText(t, caption);
   const shortText = truncateMiddle(text, 20);
   return (
     <span className={cn('group-active/tab:press block', icon && 'flex items-center gap-1.5')} title={shortText === text ? undefined : text}>
@@ -40,20 +44,20 @@ function TabNavLabel({ icon, ...caption }: TabNavLabelProps) {
 
 type TabNavItemProps = TabNavLabelProps & {
   render: useRender.RenderProp;
-  active: boolean;
+  isActive: boolean;
   indicator: TabIndicator;
 };
 
-export function TabNavItem({ render, active, indicator, ...caption }: TabNavItemProps) {
+export function TabNavItem({ render, isActive, indicator, ...caption }: TabNavItemProps) {
   return useRender({
     render,
     props: {
       className: tabNavItemClass,
-      'data-active': active || undefined,
+      'data-active': isActive || undefined,
       children: (
         <>
           <TabNavLabel {...caption} />
-          {active && <ActiveTabMarker indicator={indicator} />}
+          {isActive && <ActiveTabMarker indicator={indicator} />}
         </>
       ),
     },

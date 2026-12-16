@@ -3,11 +3,9 @@
 import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
 import { SearchIcon } from 'lucide-react';
 import { Fragment, type ReactNode, useState } from 'react';
-import type { FieldValues } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
-import type { BaseFormFieldProps } from '~/modules/common/form-fields/types';
 import {
   Combobox,
   ComboboxContent,
@@ -20,7 +18,6 @@ import {
   ComboboxList,
   ComboboxSeparator,
 } from '~/modules/ui/combobox';
-import { FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
 import { InputGroupAddon } from '~/modules/ui/input-group';
 
 export interface ComboboxOption {
@@ -144,46 +141,5 @@ export function ComboboxSelect<TOption extends ComboboxOption>({
         </ComboboxEmpty>
       </ComboboxContent>
     </Combobox>
-  );
-}
-
-type ComboboxFormFieldProps<TFieldValues extends FieldValues, TOption extends ComboboxOption> = BaseFormFieldProps<TFieldValues> &
-  Omit<ComboboxSelectProps<TOption>, 'value' | 'onChange' | 'disabled'> & {
-    /** Runs after the field takes the picked value, an empty string once cleared. */
-    onSelect?: (value: string) => void;
-  };
-
-export function ComboboxFormField<TFieldValues extends FieldValues, TOption extends ComboboxOption = ComboboxOption>({
-  control,
-  name,
-  label,
-  required,
-  description,
-  disabled,
-  onSelect,
-  ...comboboxProps
-}: ComboboxFormFieldProps<TFieldValues, TOption>) {
-  return (
-    <FormField
-      control={control}
-      name={name}
-      render={({ field: { value, onChange } }) => (
-        <FormItem name={name} disabled={disabled}>
-          <FormLabel help={description} required={required}>
-            {label}
-          </FormLabel>
-          <ComboboxSelect
-            {...comboboxProps}
-            value={value}
-            onChange={(nextValue) => {
-              onChange(nextValue);
-              onSelect?.(nextValue);
-            }}
-            disabled={disabled}
-          />
-          <FormMessage />
-        </FormItem>
-      )}
-    />
   );
 }

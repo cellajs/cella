@@ -7,7 +7,7 @@ import { useBodyClass } from '~/hooks/use-body-class';
 import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { TooltipButton } from '~/modules/common/tooltip-button';
-import { useUIStore } from '~/modules/common/ui-store';
+import { uiStore, useUIStore } from '~/modules/common/ui-store';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
@@ -16,14 +16,13 @@ interface FocusViewContainerProps {
   className?: string;
 }
 
-export function FocusView({ className = '' }: { className?: string }) {
+export function FocusViewToggle({ className }: { className?: string }) {
   const { t } = useTranslation();
   const focusView = useUIStore((state) => state.focusView);
-  const setFocusView = useUIStore((state) => state.setFocusView);
 
   const toggleFocusView = () => {
     toaster.success(focusView ? t('c:left_focus') : t('c:entered_focus'));
-    setFocusView(!focusView);
+    uiStore.getState().setFocusView(!focusView);
     sheeter.getState().removeAll();
     window.scrollTo(0, 0);
   };
@@ -38,7 +37,7 @@ export function FocusView({ className = '' }: { className?: string }) {
 }
 
 /** Focus view hides the rest of its `.focus-view-scope`; chrome outside the scope opts in with `focus-view:hidden`. */
-export function FocusViewContainer({ children, className = '' }: FocusViewContainerProps) {
+export function FocusViewContainer({ children, className }: FocusViewContainerProps) {
   const focusView = useUIStore((state) => state.focusView);
 
   useBodyClass({ 'focus-view': focusView });

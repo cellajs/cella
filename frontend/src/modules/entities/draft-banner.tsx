@@ -10,12 +10,10 @@ import { prepareRolesText } from '~/modules/entities/draft-roles';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
 
-const publishDialogId = 'publish-channel';
-
 interface DraftBannerProps {
   channel: { name: string; entityType: ChannelEntityType };
   /** The dialog's buttons, which own the publish mutation. */
-  publishForm: (close: () => void) => ReactNode;
+  publishForm: ReactNode;
 }
 
 /** Band under a draft channel's page header, for those who may publish it. Publishing sends the held invitations. */
@@ -23,16 +21,14 @@ export function DraftBanner({ channel, publishForm }: DraftBannerProps) {
   const { t } = useTranslation();
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  const openPublishDialog = () => {
-    const close = () => dialoger.getState().remove(publishDialogId);
-    dialoger.getState().create(publishForm(close), {
-      id: publishDialogId,
+  const openPublishDialog = () =>
+    dialoger.getState().create(publishForm, {
+      id: 'publish-channel',
       triggerRef: buttonRef,
-      className: 'max-w-xl',
+      className: 'sm:max-w-xl',
       title: t('c:publish'),
       description: <NamedText i18nKey="c:confirm.publish_resource" name={channel.name} />,
     });
-  };
 
   return (
     <Alert

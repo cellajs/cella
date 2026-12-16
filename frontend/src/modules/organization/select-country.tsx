@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import countries from '#json/countries.json';
 import { CountryFlag } from '~/modules/common/country-flag';
-import { ComboboxFormField } from '~/modules/common/form-fields/select-combobox/combobox-select';
+import { ComboboxFormField } from '~/modules/common/form-fields/select-combobox/combobox-form-field';
 import type { BaseFormFieldProps } from '~/modules/common/form-fields/types';
 import { regionName } from '~/utils/region-name';
 import { deviceCountry } from '~/utils/time-zones';

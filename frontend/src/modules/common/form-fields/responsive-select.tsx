@@ -7,8 +7,8 @@ import { groupRuns, SelectDrawer } from '~/modules/common/form-fields/select-dra
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger } from '~/modules/ui/select';
 import { cn } from '~/utils/cn';
 
-interface ResponsiveSelectOption<V extends string = string> {
-  value: V;
+interface ResponsiveSelectOption<TValue extends string = string> {
+  value: TValue;
   label: string;
   icon?: ReactNode;
   /** The label's language, when it differs from the page's. */
@@ -34,35 +34,42 @@ const selectItem = (option: ResponsiveSelectOption) => (
   </SelectItem>
 );
 
-interface ResponsiveSelectProps<V extends string> {
-  options: ResponsiveSelectOption<V>[];
-  value?: V;
-  onChange: (value: V) => void;
+export interface ResponsiveSelectProps<TValue extends string> {
+  options: ResponsiveSelectOption<TValue>[];
+  value?: TValue;
+  onChange: (value: TValue) => void;
   placeholder?: string;
   /** The id of the label that names the phone's trigger ahead of its choice: Base UI's `Field` names only the select. */
   labelId?: string;
   /** Names a select without a visible label. */
   'aria-label'?: string;
-  className?: string;
+  /** Marks the phone's trigger: Base UI's `Field` marks only the select. */
+  'aria-invalid'?: boolean;
   disabled?: boolean;
+  className?: string;
 }
 
-export function ResponsiveSelect<V extends string>({
+export function ResponsiveSelect<TValue extends string>({
   options,
   value,
   onChange,
   placeholder,
   labelId,
   'aria-label': ariaLabel,
-  className,
+  'aria-invalid': ariaInvalid,
   disabled = false,
-}: ResponsiveSelectProps<V>) {
+  className,
+}: ResponsiveSelectProps<TValue>) {
   const isMobile = useBreakpointBelow('sm');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const triggerId = useId();
 
   const selectedOption = options.find((option) => option.value === value);
-  const triggerContent = selectedOption ? <span className="truncate">{labelOf(selectedOption)}</span> : placeholder;
+  const triggerContent = selectedOption ? (
+    <span className="truncate">{labelOf(selectedOption)}</span>
+  ) : (
+    <span className="text-muted-foreground truncate">{placeholder}</span>
+  );
 
   if (isMobile) {
     return (
@@ -71,12 +78,13 @@ export function ResponsiveSelect<V extends string>({
           id={triggerId}
           aria-labelledby={labelId ? `${labelId} ${triggerId}` : undefined}
           aria-label={ariaLabel && selectedOption ? `${ariaLabel}: ${selectedOption.label}` : ariaLabel}
+          aria-invalid={ariaInvalid}
           disabled={disabled}
           className={className}
           onClick={() => setDrawerOpen(true)}
         >
           {selectedOption?.icon}
-          <span className="truncate">{triggerContent}</span>
+          {triggerContent}
         </InputTriggerButton>
 
         <SelectDrawer

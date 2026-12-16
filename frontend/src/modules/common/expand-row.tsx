@@ -17,7 +17,7 @@ interface ExpandRowProps extends ComponentProps<'div'> {
 }
 
 /** A row whose link or button expands what follows it: the arrow keys and a chevron at its end toggle it too. */
-export function ExpandRow({ isExpanded, onToggle, expandable = true, render, className, children, ...divProps }: ExpandRowProps) {
+export function ExpandRow({ isExpanded, onToggle, expandable = true, render, className, children, ...props }: ExpandRowProps) {
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key !== (isExpanded ? 'ArrowLeft' : 'ArrowRight')) return;
@@ -36,7 +36,7 @@ export function ExpandRow({ isExpanded, onToggle, expandable = true, render, cla
   });
 
   return (
-    <div className={cn('group/expand-row relative', className)} {...divProps}>
+    <div className={cn('group/expand-row relative', className)} {...props}>
       {row}
       {expandable && (
         <button

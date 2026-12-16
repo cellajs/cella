@@ -14,6 +14,7 @@ import { StepUpDismissedError, type StepUpMethod } from '~/modules/auth/step-up-
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { NamedText } from '~/modules/common/named-text';
+import { lastTriggerRef } from '~/modules/common/overlay/trigger-focus';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { Button } from '~/modules/ui/button';
 import { Skeleton } from '~/modules/ui/skeleton';
@@ -210,7 +211,7 @@ export const openStepUpDialog = (methods: StepUpMethod[]) =>
       />,
       {
         id: dialogId,
-        triggerRef: { current: null },
+        triggerRef: lastTriggerRef,
         className: 'sm:max-w-md',
         ...headings[firstView(methods)](methods.some(isFactor)),
         onClose: () => {

@@ -25,7 +25,7 @@ import { MenuSheetItemsList } from '~/modules/navigation/menu-sheet/items-list';
 import { MenuSheetItemsListEdit } from '~/modules/navigation/menu-sheet/items-list-edit';
 import { RowEndSlot } from '~/modules/navigation/menu-sheet/row-end-slot';
 import { closeNavSheet } from '~/modules/navigation/nav-sheet';
-import { useNavigationStore } from '~/modules/navigation/navigation-store';
+import { navigationStore, useNavigationStore } from '~/modules/navigation/navigation-store';
 import type { MenuSectionOptions, UserMenuItem } from '~/modules/navigation/types';
 import { useUnseenCount } from '~/modules/seen/use-unseen-count';
 import { Button } from '~/modules/ui/button';
@@ -70,7 +70,6 @@ function MenuSheetSectionButton({
   onToggleEditing,
 }: MenuSheetSectionButtonProps) {
   const { t } = useTranslation();
-  const setSectionOpen = useNavigationStore((state) => state.setSectionOpen);
 
   // Cumulative over the section's non-hidden, non-muted items and their subitems.
   const sectionUnseenCount = useUnseenCount(channelIds);
@@ -86,7 +85,7 @@ function MenuSheetSectionButton({
     <div className="bg-card sticky top-0 z-10 flex items-center pt-2 group-data-[surface=page]/menu-section:static group-data-[surface=page]/menu-section:bg-transparent">
       {isCollapsible ? (
         <Button
-          onClick={() => setSectionOpen(options.entityType, !isSectionVisible)}
+          onClick={() => navigationStore.getState().setSectionOpen(options.entityType, !isSectionVisible)}
           aria-expanded={isSectionVisible}
           aria-label={isSectionVisible ? undefined : foldedToggleLabel(t, t(options.label), activeCount, sectionUnseenCount)}
           // Inset focus ring: the next sticky header would cover one outside
@@ -166,7 +165,6 @@ interface SectionViewProps extends MenuSheetSectionProps {
 function SectionView({ items, options, hasSiblings = false, organizationId, surface = 'sheet', emptyState, rowCounts }: SectionViewProps) {
   const { t } = useTranslation();
   const isMobile = useBreakpointBelow('sm', false);
-  const setSectionOpen = useNavigationStore((state) => state.setSectionOpen);
 
   const [isEditing, setIsEditing] = useState(false);
 
@@ -196,11 +194,11 @@ function SectionView({ items, options, hasSiblings = false, organizationId, surf
 
   const handleToggleEditing = () => setIsEditing(!isEditing);
 
-  const handleToggleHidden = () => setSectionOpen(hiddenSectionKey, !isHiddenVisible);
+  const handleToggleHidden = () => navigationStore.getState().setSectionOpen(hiddenSectionKey, !isHiddenVisible);
 
   const prepareHide = () => {
     if (isHiddenVisible) return false;
-    setSectionOpen(hiddenSectionKey, true);
+    navigationStore.getState().setSectionOpen(hiddenSectionKey, true);
     return !!hiddenCount;
   };
 
@@ -265,7 +263,7 @@ function SectionView({ items, options, hasSiblings = false, organizationId, surf
                     entityType={options.entityType}
                     variant="archived"
                     isOpen={isArchivedVisible}
-                    onToggle={() => setSectionOpen(archivedSectionKey, !isArchivedVisible)}
+                    onToggle={() => navigationStore.getState().setSectionOpen(archivedSectionKey, !isArchivedVisible)}
                     count={archivedItems.length}
                     mode={
                       isEditing ? { type: 'edit' } : { type: 'view', channelIds: archivedItems.flatMap((item) => menuUnseenChannelIds(item, true)) }

@@ -78,7 +78,7 @@ export function UsersTableBar({ selected, queryKey, searchVars, setSearch, colum
       {...barFilters}
       {...{ searchVars, total }}
       viewMenu={columnState}
-      label="c:user"
+      resource="c:user"
       searchName="userSearch"
       action={{ icon: UserRoundPlusIcon, label: t('c:invite'), onClick: openInvite }}
       countExtra={
@@ -96,7 +96,7 @@ export function UsersTableBar({ selected, queryKey, searchVars, setSearch, colum
       selection={{
         count: selected.length,
         onClear: clearSelection,
-        children: <TableBarButton ref={deleteButtonRef} variant="destructive" onClick={confirmDelete} icon={TrashIcon} label="c:delete" />,
+        children: <TableBarButton ref={deleteButtonRef} variant="destructive" onClick={confirmDelete} icon={TrashIcon} label={t('c:delete')} />,
       }}
       after={<div ref={inviteContainerRef} className="empty:hidden" />}
     />

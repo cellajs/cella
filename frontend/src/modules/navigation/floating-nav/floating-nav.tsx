@@ -5,7 +5,7 @@ import { useBodyClass } from '~/hooks/use-body-class';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { resetScrollVisibility, useScrollVisibility } from '~/hooks/use-scroll-visibility';
 import { FloatingNavButton, type FloatingNavItem, labelCollapseDuration } from '~/modules/navigation/floating-nav/button';
-import { useNavigationStore } from '~/modules/navigation/navigation-store';
+import { navigationStore } from '~/modules/navigation/navigation-store';
 
 interface FloatingNavProps {
   items: FloatingNavItem[];
@@ -19,7 +19,6 @@ const labelCollapseMs = labelCollapseDuration + 50;
 export function FloatingNav({ items, resetTrigger }: FloatingNavProps) {
   const isMobile = useBreakpointBelow('sm');
   const showButtons = useScrollVisibility(isMobile);
-  const setFloatingNavActive = useNavigationStore((state) => state.setFloatingNavActive);
 
   useEffect(() => {
     if (resetTrigger !== undefined) resetScrollVisibility();
@@ -46,9 +45,9 @@ export function FloatingNav({ items, resetTrigger }: FloatingNavProps) {
   // CSS reads `isActive` through the body class, React through the store
   useBodyClass({ 'floating-nav': isActive });
   useEffect(() => {
-    setFloatingNavActive(isActive);
-    return () => setFloatingNavActive(false);
-  }, [isActive, setFloatingNavActive]);
+    navigationStore.getState().setFloatingNavActive(isActive);
+    return () => navigationStore.getState().setFloatingNavActive(false);
+  }, [isActive]);
 
   if (items.length === 0) return null;
 

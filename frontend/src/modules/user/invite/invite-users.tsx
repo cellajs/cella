@@ -47,7 +47,7 @@ export function openInviteDialog({ channel, triggerRef, containerRef }: OpenInvi
     id: inviteDialogId,
     triggerRef,
     drawerOnMobile: false,
-    className: tw('w-auto max-w-4xl border shadow-none'),
+    className: tw('w-auto border shadow-none sm:max-w-4xl'),
     container: containerRef && { ref: containerRef, overlay: true },
     title: <UnsavedBadge title={i18n.t('c:invite')} formId={inviteFormId(channel?.id)} />,
     description: channel ? <NamedText i18nKey="c:invite_members.text" name={channel.name} /> : i18n.t('c:invite_users.text'),

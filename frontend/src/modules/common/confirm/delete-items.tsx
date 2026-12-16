@@ -18,8 +18,15 @@ export interface DeleteItemsProps<TItem, TVariables> {
   optimistic?: boolean;
 }
 
-export function DeleteItems<TItem, TVariables>(props: DeleteItemsProps<TItem, TVariables>) {
-  const { items, onDeleted, mutation, resource, label } = props;
+export function DeleteItems<TItem, TVariables>({
+  items,
+  mutation,
+  toVariables,
+  onDeleted,
+  resource,
+  label,
+  optimistic,
+}: DeleteItemsProps<TItem, TVariables>) {
   const overlay = useOverlayClose();
 
   const handleDelete = () => {
@@ -27,11 +34,9 @@ export function DeleteItems<TItem, TVariables>(props: DeleteItemsProps<TItem, TV
       overlay?.close();
       onDeleted?.();
     };
-    mutation.mutate(props.toVariables(items), props.optimistic ? undefined : { onSuccess: succeed });
-    if (props.optimistic) succeed();
+    mutation.mutate(toVariables(items), optimistic ? undefined : { onSuccess: succeed });
+    if (optimistic) succeed();
   };
 
-  return (
-    <DeleteForm {...{ resource, label }} count={items.length} allowOffline={props.optimistic} onDelete={handleDelete} pending={mutation.isPending} />
-  );
+  return <DeleteForm {...{ resource, label }} count={items.length} allowOffline={optimistic} onConfirm={handleDelete} loading={mutation.isPending} />;
 }

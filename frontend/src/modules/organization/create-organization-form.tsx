@@ -122,7 +122,7 @@ export function openCreateOrganizationDialog(triggerRef: TriggerRef, onCreated?:
   dialoger.getState().create(<CreateOrganizationForm callback={callback} />, {
     id: formId,
     triggerRef,
-    className: 'md:max-w-2xl',
+    className: 'sm:max-w-2xl',
     title: <UnsavedBadge title={title} formId={formId} />,
     description: i18n.t('c:create_organization.text'),
   });

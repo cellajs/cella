@@ -11,15 +11,15 @@ import { sheeter, useSheeter } from '~/modules/common/sheeter/sheeter-store';
 export function Sheeter() {
   const isMobile = useBreakpointBelow('sm');
   const sheets = useSheeter((state) => state.sheets);
-  const mode = isMobile ? 'drawer' : 'sheet';
-  const hasOpenSheet = sheets.some((sheet) => sheet.open);
 
-  useBodyClass({ 'sheeter-open': hasOpenSheet });
+  useBodyClass({ 'sheeter-open': sheets.some((sheet) => sheet.open) });
 
   useOnPathChange((pathname) => sheeter.getState().removeOnRouteChange(pathname));
 
-  useEffect(() => sheeter.getState().drop(), [mode]);
+  useEffect(() => sheeter.getState().drop(), [isMobile]);
 
-  const SheetComponent = isMobile ? SheeterDrawer : SheeterSheet;
-  return sheets.map((sheet) => <SheetComponent key={`${sheet.id}-${mode}`} sheet={sheet} />);
+  return sheets.map((sheet) => {
+    const SheetComponent = isMobile ? SheeterDrawer : SheeterSheet;
+    return <SheetComponent key={sheet.id} sheet={sheet} />;
+  });
 }

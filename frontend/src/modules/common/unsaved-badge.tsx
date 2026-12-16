@@ -7,7 +7,7 @@ import { useDraftStore } from '~/modules/common/form/draft-store';
 import { Badge } from '~/modules/ui/badge';
 
 /** Shows while the form with this draft id has a draft, also before that form mounts. */
-export function UnsavedBadge({ title, formId }: { title?: ReactNode; formId: string }) {
+export function UnsavedBadge({ title, formId }: { title: ReactNode; formId: string }) {
   const { t } = useTranslation();
   const unsaved = useDraftStore((state) => !!state.forms[formId]);
   return (
@@ -16,7 +16,7 @@ export function UnsavedBadge({ title, formId }: { title?: ReactNode; formId: str
       {unsaved && (
         <Badge size="sm" soft className="ml-2 inline-flex gap-2">
           <SquarePenIcon className="size-3" />
-          <span className="max-sm:hidden">{t('c:unsaved_changes')}</span>
+          <span className="max-sm:sr-only">{t('c:unsaved_changes')}</span>
         </Badge>
       )}
     </>

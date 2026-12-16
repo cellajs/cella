@@ -118,7 +118,7 @@ interface FilesViewProps {
 
 function FilesView({ uppy, sources, onPick, onCrop }: FilesViewProps) {
   const { t } = useTranslation();
-  const isPhone = useBreakpointBelow('sm');
+  const isMobile = useBreakpointBelow('sm');
   const inputRef = useRef<HTMLInputElement>(null);
   // Entering a child fires before leaving its parent: the depth reaches zero only when the drag leaves the panel
   const [dragDepth, setDragDepth] = useState(0);
@@ -150,7 +150,7 @@ function FilesView({ uppy, sources, onPick, onCrop }: FilesViewProps) {
 
       {files.length > 0 ? (
         <FileQueue uppy={uppy} files={files} sources={sources} onPick={onPick} onCrop={onCrop} onBrowse={browse} isDragging={isDragging} />
-      ) : isPhone ? (
+      ) : isMobile ? (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-2">
           <Button variant="outline" size="auto" className="flex-col gap-1.5 px-2 py-3" onClick={browse}>
             <FolderOpenIcon className="size-5" />
@@ -193,7 +193,7 @@ interface FileQueueProps extends FilesViewProps {
 /** The added files, a bar to add more, and the upload, retry or cancel button. */
 function FileQueue({ uppy, files, sources, onPick, onCrop, onBrowse, isDragging }: FileQueueProps) {
   const { t } = useTranslation();
-  const isPhone = useBreakpointBelow('sm');
+  const isMobile = useBreakpointBelow('sm');
   const isUploading = useUppyState(uppy, (state) => Object.keys(state.currentUploads).length > 0);
   const totalProgress = useUppyState(uppy, (state) => state.totalProgress);
   const hasError = useUppyState(uppy, (state) => state.error !== null);
@@ -210,7 +210,7 @@ function FileQueue({ uppy, files, sources, onPick, onCrop, onBrowse, isDragging 
           )}
         >
           <Button variant="ghost" size="sm" onClick={onBrowse}>
-            <PlusIcon className="size-4" />
+            <PlusIcon />
             {t('c:add_files')}
           </Button>
           <div className="ml-auto flex">
@@ -229,11 +229,11 @@ function FileQueue({ uppy, files, sources, onPick, onCrop, onBrowse, isDragging 
             {t('c:cancel_upload')}
           </Button>
         ) : hasError ? (
-          <Button size={isPhone ? 'block' : 'default'} onClick={() => runUpload(uppy.retryAll())}>
+          <Button size={isMobile ? 'block' : 'default'} onClick={() => runUpload(uppy.retryAll())}>
             {t('c:retry_upload')}
           </Button>
         ) : (
-          <Button size={isPhone ? 'block' : 'default'} onClick={() => runUpload(uppy.upload())}>
+          <Button size={isMobile ? 'block' : 'default'} onClick={() => runUpload(uppy.upload())}>
             {t('c:upload_files', { count })}
           </Button>
         )}

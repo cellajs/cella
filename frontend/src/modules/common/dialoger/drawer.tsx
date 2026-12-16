@@ -1,41 +1,46 @@
 // review:unreviewed
 
-import { isTouchInteraction } from '~/lib/input-modality';
+import { useRef } from 'react';
 import { dialoger, type InternalDialog } from '~/modules/common/dialoger/dialoger-store';
-import { useDropdowner } from '~/modules/common/dropdowner/dropdowner-store';
+import { isDropdownPress } from '~/modules/common/dropdowner/dropdowner-store';
 import { OverlayCloseContext } from '~/modules/common/overlay/overlay-close';
-import { finalFocusFor } from '~/modules/common/overlay/trigger-focus';
+import type { OverlayCloseDetails } from '~/modules/common/overlay/store-helpers';
+import { drawerFinalFocusFor, touchInitialFocus } from '~/modules/common/overlay/trigger-focus';
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '~/modules/ui/drawer';
 import { cn } from '~/utils/cn';
+import { isHoverContentOpen } from '~/utils/is-hover-content-open';
 
 export function DialogerDrawer({ dialog }: { dialog: InternalDialog }) {
-  const { id, content, open, description, title, titleHidden, className } = dialog;
+  const { id, open, title, titleHidden, description, className, content, triggerRef, keepOpen } = dialog;
 
-  const isDropdownOpen = useDropdowner((state) => !!state.dropdown);
+  const popupRef = useRef<HTMLDivElement>(null);
 
-  const closeDialog = () => dialoger.getState().remove(id);
+  const close = () => dialoger.getState().remove(id);
+
+  const handleOpenChange = (_nextOpen: boolean, eventDetails: OverlayCloseDetails) => {
+    if (eventDetails.reason === 'escape-key' && isHoverContentOpen()) return;
+    if (eventDetails.reason === 'outside-press' && isDropdownPress()) return;
+    // Cancelled, the drawer still answers Android's next back gesture
+    if (keepOpen?.()) return eventDetails.cancel();
+    close();
+  };
 
   return (
-    <Drawer
-      open={open}
-      disablePointerDismissal={isDropdownOpen}
-      onOpenChange={() => {
-        if (!dialog.keepOpen?.()) closeDialog();
-      }}
-      onOpenChangeComplete={(isOpen) => !isOpen && dialoger.getState().drop(id)}
-    >
+    <Drawer open={open} onOpenChange={handleOpenChange} onOpenChangeComplete={(isOpen) => !isOpen && dialoger.getState().drop(id)}>
       <DrawerContent
-        id={String(id)}
+        ref={popupRef}
+        id={id}
         data-overlay="dialog"
         className={className}
-        finalFocus={() => isTouchInteraction() || finalFocusFor(dialog.triggerRef, String(id))}
+        initialFocus={() => touchInitialFocus(popupRef)}
+        finalFocus={() => drawerFinalFocusFor(triggerRef, id)}
       >
         {title && (
           <DrawerHeader
             sticky
             className={cn(description && 'group-has-data-[slot=drawer-row-group]/drawer-content:sr-only', titleHidden && 'hidden')}
           >
-            <DrawerTitle className="h-6 min-w-0 truncate leading-6">{title}</DrawerTitle>
+            <DrawerTitle className="title-line">{title}</DrawerTitle>
           </DrawerHeader>
         )}
         {description && (
@@ -44,7 +49,7 @@ export function DialogerDrawer({ dialog }: { dialog: InternalDialog }) {
           </DrawerDescription>
         )}
         <div className="px-3 pb-3">
-          <OverlayCloseContext value={{ close: closeDialog, back: closeDialog, surface: 'drawer' }}>{content}</OverlayCloseContext>
+          <OverlayCloseContext value={{ close, back: close, surface: 'drawer' }}>{content}</OverlayCloseContext>
         </div>
       </DrawerContent>
     </Drawer>

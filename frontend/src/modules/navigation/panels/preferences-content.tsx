@@ -4,9 +4,9 @@ import { MoonIcon, SunIcon } from 'lucide-react';
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getTools, resolvePlacementList } from '~/lib/placements';
-import { useUIStore } from '~/modules/common/ui-store';
+import { uiStore, useUIStore } from '~/modules/common/ui-store';
 import { useUpdateSelfMutation } from '~/modules/me/query';
-import { useNavigationStore } from '~/modules/navigation/navigation-store';
+import { navigationStore, useNavigationStore } from '~/modules/navigation/navigation-store';
 import { PreferenceSwitch, PreferencesGroup, PreferencesGroupSkeleton } from '~/modules/navigation/panels/preferences-group';
 import { SegmentedControl, SegmentedControlItem } from '~/modules/ui/segmented-control';
 
@@ -15,14 +15,13 @@ const slot = 'account.preferences';
 function ModeControl() {
   const { t } = useTranslation();
   const mode = useUIStore((state) => state.mode);
-  const setMode = useUIStore((state) => state.setMode);
 
   return (
     <SegmentedControl
       size="sm"
       aria-label={t('c:appearance')}
       value={mode}
-      onValueChange={setMode}
+      onValueChange={uiStore.getState().setMode}
       className="my-2 grid grid-cols-2 self-center rounded-full [--segment-px:--spacing(3)] *:rounded-full"
     >
       <SegmentedControlItem value="light">
@@ -41,10 +40,8 @@ export function PreferencesContent() {
   const { t } = useTranslation();
 
   const keepOpenPreference = useNavigationStore((state) => state.keepOpenPreference);
-  const setKeepOpenPreference = useNavigationStore((state) => state.setKeepOpenPreference);
 
   const contrast = useUIStore((state) => state.contrast);
-  const setContrast = useUIStore((state) => state.setContrast);
 
   const { mutate: updateSelf } = useUpdateSelfMutation();
   const tools = resolvePlacementList(slot, getTools(slot));
@@ -52,7 +49,7 @@ export function PreferencesContent() {
   // Set locally first: the page answers at once. The `contrast` column makes the choice follow the user.
   const handleContrastChange = (checked: boolean) => {
     const next = checked ? 'more' : 'system';
-    setContrast(next);
+    uiStore.getState().setContrast(next);
     updateSelf({ body: { contrast: next } });
   };
 
@@ -71,7 +68,7 @@ export function PreferencesContent() {
           id="keepNavOpen"
           label={t('c:keep_nav_open')}
           checked={keepOpenPreference}
-          onCheckedChange={setKeepOpenPreference}
+          onCheckedChange={navigationStore.getState().setKeepOpenPreference}
           className="max-2xl:hidden"
         />
       </PreferencesGroup>

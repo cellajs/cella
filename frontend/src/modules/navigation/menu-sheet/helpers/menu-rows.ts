@@ -3,7 +3,7 @@
 import type { TFunction } from 'i18next';
 import { type ChannelEntityType, hierarchy } from 'shared';
 import { getMenuSection } from '~/lib/entity-modules';
-import { useNavigationStore } from '~/modules/navigation/navigation-store';
+import { navigationStore, useNavigationStore } from '~/modules/navigation/navigation-store';
 import type { MenuItemDragData, UserMenuItem } from '~/modules/navigation/types';
 
 /** The list a menu row shows in: the active rows, or behind the Hidden or the Archived toggle below them. */
@@ -24,9 +24,8 @@ export const isSubmenuShown = (item: UserMenuItem): item is UserMenuItem & { sub
 export function useSubmenuGroupOpen(itemId: string, group: Exclude<MenuGroup, 'active'>) {
   const sectionKey = `${itemId}-${group}`;
   const isOpen = useNavigationStore((state) => state.activeSections?.[sectionKey] ?? false);
-  const setSectionOpen = useNavigationStore((state) => state.setSectionOpen);
 
-  return [isOpen, (open: boolean) => setSectionOpen(sectionKey, open)] as const;
+  return [isOpen, (open: boolean) => navigationStore.getState().setSectionOpen(sectionKey, open)] as const;
 }
 
 const productHomeChannelTypes = new Set(hierarchy.productTypes.flatMap((type) => hierarchy.possibleHomeChannels(type)));

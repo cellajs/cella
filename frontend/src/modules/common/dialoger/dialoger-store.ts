@@ -3,18 +3,16 @@
 import type { ReactNode, RefObject } from 'react';
 import { create } from 'zustand';
 import { sheetLayerOf } from '~/modules/common/overlay/sheet-layer';
-import { type CloseOptions, closeAndNotify, dropClosed, updateById } from '~/modules/common/overlay/store-helpers';
+import { type CloseOptions, closeAndNotify, dropClosed, type OverlayOnClose, updateById } from '~/modules/common/overlay/store-helpers';
 import { blurAndStashTrigger, type TriggerRef } from '~/modules/common/overlay/trigger-focus';
 
 export interface DialogData {
-  id: number | string;
+  id: string;
   triggerRef: TriggerRef;
-  description?: ReactNode;
-  /** Below `sm` a bottom drawer; defaults to true unless the layout is `search` or `page`. */
-  drawerOnMobile?: boolean;
   /** `search`: no header, `SearchDialogBar` closes it; `page`: scrolls in the viewport; `dock`: bottom of the trigger's sheet or the screen. */
   layout?: 'search' | 'page' | 'dock';
-  className?: string;
+  /** Below `sm` a bottom drawer; defaults to true unless the layout is `search` or `page`. */
+  drawerOnMobile?: boolean;
   container?: {
     ref: RefObject<HTMLDivElement | null>;
     /** Dims the page, or the sheet the dialog is in, through the spotlight; a backdrop click closes the dialog. */
@@ -23,40 +21,42 @@ export interface DialogData {
   title?: ReactNode;
   /** Names the dialog for assistive technology alone: the header and its close X stay out of view. */
   titleHidden?: boolean;
-  onClose?: (isCleanup?: boolean) => void;
+  description?: ReactNode;
+  className?: string;
   /** Asked on a user's dismissal; true keeps the dialog open. */
   keepOpen?: () => boolean;
+  onClose?: OverlayOnClose;
 }
 
 export interface InternalDialog extends DialogData {
   open: boolean;
   drawerOnMobile: boolean;
   content: ReactNode;
-  containerElement?: HTMLDivElement;
+  containerElement: HTMLDivElement | null;
   layer: HTMLElement | null;
 }
 
-interface DialogStoreState {
+interface DialogerStoreState {
   dialogs: InternalDialog[];
 
   /** Opens `content`; an open dialog with the same id is replaced, without its `onClose`. */
-  create: (content: ReactNode, data: DialogData) => string | number;
-  update: (id: number | string, updates: Partial<InternalDialog>) => void;
-  remove: (id: number | string, opts?: CloseOptions) => void;
+  create: (content: ReactNode, data: DialogData) => string;
+  update: (id: string, updates: Partial<InternalDialog>) => void;
+  remove: (id: string, opts?: CloseOptions) => void;
   removeAll: (opts?: CloseOptions) => void;
-  drop: (id?: number | string) => void;
-  get: (id: number | string) => InternalDialog | undefined;
-  scrollToTop: (id: number | string) => void;
+  drop: (id?: string) => void;
+  get: (id: string) => InternalDialog | undefined;
+  scrollToTop: (id: string) => void;
 }
 
-export const useDialoger = create<DialogStoreState>((set, get) => ({
+export const useDialoger = create<DialogerStoreState>((set, get) => ({
   dialogs: [],
 
   create: (content, data) => {
     blurAndStashTrigger();
 
     const drawerOnMobile = data.drawerOnMobile ?? (data.layout !== 'search' && data.layout !== 'page');
-    const containerElement = data.container?.ref.current ?? undefined;
+    const containerElement = data.container?.ref.current ?? null;
     const layer = data.layout === 'dock' ? sheetLayerOf(data.triggerRef.current) : null;
 
     set((state) => ({
@@ -65,7 +65,6 @@ export const useDialoger = create<DialogStoreState>((set, get) => ({
         { ...data, open: true, drawerOnMobile, content, containerElement, layer },
       ],
     }));
-
     return data.id;
   },
 
@@ -90,7 +89,7 @@ export const useDialoger = create<DialogStoreState>((set, get) => ({
 
   get: (id) => get().dialogs.find((dialog) => dialog.id === id && dialog.open),
 
-  scrollToTop: (id) => document.getElementById(String(id))?.closest('[data-slot="dialog-viewport"]')?.scrollTo({ top: 0 }),
+  scrollToTop: (id) => document.getElementById(id)?.closest('[data-slot="dialog-viewport"]')?.scrollTo({ top: 0 }),
 }));
 
 export { useDialoger as dialoger };

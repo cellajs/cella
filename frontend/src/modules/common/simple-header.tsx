@@ -7,7 +7,7 @@ import { useHasScrolled } from '~/modules/common/use-has-scrolled';
 import { cn } from '~/utils/cn';
 
 interface SimpleHeaderProps {
-  heading?: TKey;
+  title?: TKey;
   text?: TKey;
   children?: ReactNode;
   className?: string;
@@ -15,13 +15,13 @@ interface SimpleHeaderProps {
   collapseText?: boolean;
 }
 
-export function SimpleHeader({ heading, text, children, className = '', collapseText = false }: SimpleHeaderProps) {
+export function SimpleHeader({ title, text, children, className, collapseText = false }: SimpleHeaderProps) {
   const { t } = useTranslation();
   const hasScrolled = useHasScrolled(collapseText);
 
   return (
     <div className={cn('flex flex-col', !collapseText && 'gap-1', className)}>
-      {heading && <h1 className="font-heading text-xl font-semibold">{t(heading)}</h1>}
+      {title && <h1 className="font-heading text-xl font-semibold">{t(title)}</h1>}
       {text && (
         <p
           className={cn(

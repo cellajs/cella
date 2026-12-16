@@ -20,7 +20,7 @@ import { useCurrentUser, useUserStore } from '~/modules/user/user-store';
 function RevokeSessionsConfirm({ userId }: { userId: string }) {
   const overlay = useOverlayClose();
   const { mutate, isPending } = useRevokeUserSessionsMutation(userId);
-  return <DeleteForm label="c:sign_out_everywhere" onDelete={() => mutate(undefined, { onSuccess: () => overlay?.close() })} pending={isPending} />;
+  return <DeleteForm label="c:sign_out_everywhere" onConfirm={() => mutate(undefined, { onSuccess: () => overlay?.close() })} loading={isPending} />;
 }
 
 function RemoveFactorConfirm({ userId, factor }: { userId: string; factor: RecoverableFactor }) {
@@ -29,8 +29,8 @@ function RemoveFactorConfirm({ userId, factor }: { userId: string; factor: Recov
   return (
     <DeleteForm
       label={factor === 'passkey' ? 'c:remove_passkeys' : 'c:remove_totp'}
-      onDelete={() => mutate(undefined, { onSuccess: () => overlay?.close() })}
-      pending={isPending}
+      onConfirm={() => mutate(undefined, { onSuccess: () => overlay?.close() })}
+      loading={isPending}
     />
   );
 }
@@ -38,7 +38,7 @@ function RemoveFactorConfirm({ userId, factor }: { userId: string; factor: Recov
 function RemoveIdentitiesConfirm({ userId }: { userId: string }) {
   const overlay = useOverlayClose();
   const { mutate, isPending } = useRemoveUserIdentitiesMutation(userId);
-  return <DeleteForm label="c:remove_identities" onDelete={() => mutate(undefined, { onSuccess: () => overlay?.close() })} pending={isPending} />;
+  return <DeleteForm label="c:remove_identities" onConfirm={() => mutate(undefined, { onSuccess: () => overlay?.close() })} loading={isPending} />;
 }
 
 /** Each action asks for a confirmation and a step-up, and emails the user. */
@@ -51,7 +51,7 @@ export function AccountRecovery({ user }: { user: BaseUser }) {
   if (!isSystemAdmin || currentUser.id === user.id) return null;
 
   const open = (id: string, title: string, description: string, content: ReactNode) =>
-    dialoger.getState().create(content, { id, triggerRef, className: 'md:max-w-xl', title, description });
+    dialoger.getState().create(content, { id, triggerRef, className: 'sm:max-w-xl', title, description });
 
   const values = { name: user.name };
 

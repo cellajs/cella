@@ -3,12 +3,15 @@
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { dropdowner, type InternalDropdown, removeIfCurrent } from '~/modules/common/dropdowner/dropdowner-store';
-import { DropdownerContent } from '~/modules/common/dropdowner/surface';
+import { dropdowner, type InternalDropdown } from '~/modules/common/dropdowner/dropdowner-store';
 import { useSwapFocus } from '~/modules/common/dropdowner/swap-focus';
-import { touchInitialFocus } from '~/modules/common/overlay/trigger-focus';
+import { OverlayCloseContext } from '~/modules/common/overlay/overlay-close';
+import type { OverlayCloseDetails } from '~/modules/common/overlay/store-helpers';
+import { finalFocusFor, touchInitialFocus } from '~/modules/common/overlay/trigger-focus';
 import { DropdownMenu, DropdownMenuContent } from '~/modules/ui/dropdown-menu';
 import { Popover, PopoverContent } from '~/modules/ui/popover';
+import { cn } from '~/utils/cn';
+import { isHoverContentOpen } from '~/utils/is-hover-content-open';
 
 // Ms the scroll stays pinned: longer than positioning and the popup's enter.
 const pinReleaseMs = 400;
@@ -46,72 +49,84 @@ function usePinScroll() {
   }, []);
 }
 
-function useCloseOnTriggerRemoval(trigger: HTMLElement) {
+/** Skips the exit: without its trigger the popup has no place to fade out at. */
+function useCloseOnTriggerRemoval(id: string, trigger: HTMLElement) {
   useEffect(() => {
     const observer = new MutationObserver(() => {
-      if (!document.body.contains(trigger)) dropdowner.getState().remove();
+      if (document.body.contains(trigger)) return;
+      dropdowner.getState().remove(id);
+      dropdowner.getState().drop(id);
     });
 
     observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, [trigger]);
+  }, [id, trigger]);
 }
 
 export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown }) {
-  const { t } = useTranslation();
-  const { trigger } = dropdown;
+  const { key, id, open, kind, align, popupClassName, content, history, trigger, triggerRef, triggerLabel } = dropdown;
+
   const popupRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
-  useSwapFocus({ dropdownKey: dropdown.key, content: dropdown.content, contentRef });
+  const { t } = useTranslation();
+
+  useSwapFocus({ dropdownKey: key, content, contentRef });
 
   // A menu takes no `initialFocus`: focus moves to the safe option a frame after Base UI focuses the menu.
   useEffect(() => {
-    if (dropdown.kind !== 'menu') return;
+    if (kind !== 'menu') return;
     const frame = requestAnimationFrame(() => contentRef.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(frame);
-  }, [dropdown.key, dropdown.kind]);
+  }, [kind]);
 
   usePinScroll();
-  useCloseOnTriggerRemoval(trigger);
+  useCloseOnTriggerRemoval(id, trigger);
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) removeIfCurrent(dropdown.key);
+  const close = () => dropdowner.getState().remove(id);
+  const back = () => dropdowner.getState().back();
+  const canGoBack = history.length > 0;
+
+  const handleOpenChange = (_nextOpen: boolean, eventDetails: OverlayCloseDetails) => {
+    if (eventDetails.reason === 'escape-key' && isHoverContentOpen()) return;
+    close();
   };
+  const handleOpenChangeComplete = (isOpen: boolean) => !isOpen && dropdowner.getState().drop(id);
 
-  if (dropdown.kind === 'menu') {
+  if (kind === 'menu') {
     return (
-      <DropdownMenu key={dropdown.key} open onOpenChange={handleOpenChange} modal={false}>
+      <DropdownMenu open={open} onOpenChange={handleOpenChange} onOpenChangeComplete={handleOpenChangeComplete} modal={false}>
         <DropdownMenuContent
+          id={id}
           anchor={trigger}
-          align={dropdown.align}
+          align={align}
           positionerClassName="z-301"
-          className={dropdown.popupClassName}
-          finalFocus={dropdown.triggerRef}
+          className={popupClassName}
+          finalFocus={() => finalFocusFor(triggerRef, id)}
+          aria-label={triggerLabel}
         >
-          <DropdownerContent dropdown={dropdown} surface="menu">
-            <div ref={contentRef}>{dropdown.content}</div>
-          </DropdownerContent>
+          <OverlayCloseContext value={{ close, back, surface: 'menu', canGoBack }}>
+            <div ref={contentRef}>{content}</div>
+          </OverlayCloseContext>
         </DropdownMenuContent>
       </DropdownMenu>
     );
   }
 
   return (
-    <Popover key={dropdown.key} open onOpenChange={handleOpenChange} modal="trap-focus">
+    <Popover open={open} onOpenChange={handleOpenChange} onOpenChangeComplete={handleOpenChangeComplete} modal="trap-focus">
       <PopoverContent
         ref={popupRef}
+        id={id}
         anchor={trigger}
-        align={dropdown.align}
+        align={align}
         positionerClassName="z-301"
-        className="p-0"
+        className={cn('p-0', popupClassName)}
         initialFocus={() => touchInitialFocus(popupRef)}
-        finalFocus={dropdown.triggerRef}
-        aria-label={dropdown.triggerLabel}
+        finalFocus={() => finalFocusFor(triggerRef, id)}
+        aria-label={triggerLabel}
       >
-        <DropdownerContent dropdown={dropdown} surface="popup">
-          {dropdown.content}
-        </DropdownerContent>
+        <OverlayCloseContext value={{ close, back, surface: 'popup', canGoBack }}>{content}</OverlayCloseContext>
         {/* The way out for a touch screen reader, which the focus trap holds in the popup. */}
         <PopoverPrimitive.Close className="sr-only">{t('c:close')}</PopoverPrimitive.Close>
       </PopoverContent>

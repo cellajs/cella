@@ -24,7 +24,7 @@ export function HashUrlButton({ hash, href, className }: HashUrlButtonProps) {
     <Button
       variant="ghost"
       tabIndex={-1}
-      size="xs"
+      size="icon-xs"
       onClick={(event) =>
         void copyToClipboard(
           `${window.location.origin}${href ?? `${window.location.pathname}${window.location.search}#${hash}`}`,

@@ -13,7 +13,7 @@ export function IntegrationsCard({ organization }: { organization: EnrichedOrgan
   const { t } = useTranslation();
 
   return (
-    <ToolCard label="c:integrations" description={t('c:integrations.text')}>
+    <ToolCard title="c:integrations" description={t('c:integrations.text')}>
       <div className="flex flex-col gap-8">
         {appConfig.has.ltiPlatform && <LtiToolsList organization={organization} />}
         {isAuthMethodEnabled('lti') && <LtiConnectionsList organization={organization} />}

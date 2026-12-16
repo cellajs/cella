@@ -9,11 +9,11 @@ import { useScrollSpy } from '~/hooks/use-scroll-spy';
 import { getHasNavigated } from '~/lib/nav-transition';
 import type { PlacementDescriptor } from '~/lib/placements';
 import type { IconComponent } from '~/modules/common/icons/types';
-import type { TabLabel } from '~/modules/common/page/tab-nav-shell';
+import { type TabLabel, tabText } from '~/modules/common/page/tab-nav-shell';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-type PageAsideItem = Omit<PlacementDescriptor, 'label'> & TabLabel & { icon?: IconComponent; className?: string };
+type PageAsideItem = Omit<PlacementDescriptor, 'label' | 'resource'> & TabLabel & { icon?: IconComponent; className?: string };
 
 interface PageAsideProps {
   tabs: readonly PageAsideItem[];
@@ -39,9 +39,9 @@ export function PageAside({ tabs, className, autoFocus }: PageAsideProps) {
   }, []);
 
   return (
-    <div className={cn('flex w-full flex-col gap-1', className)}>
+    <nav aria-label={t('c:docs.on_this_page')} className={cn('flex w-full flex-col gap-1', className)}>
       {tabs.map((tab, index) => {
-        const { id, icon: Icon, resource, destructive, className: tabClassName } = tab;
+        const { id, icon: Icon, destructive, className: tabClassName } = tab;
         return (
           <Button
             key={id}
@@ -64,17 +64,16 @@ export function PageAside({ tabs, className, autoFocus }: PageAsideProps) {
                 hash={id}
                 // Every link points at this page: without the hash, each would announce itself as the current page.
                 activeOptions={{ includeHash: true }}
-                draggable={false}
                 onClick={(event) => scrollToSectionOnClick(event, id)}
                 replace
               />
             }
           >
             {Icon && <Icon className="size-5" />}
-            {'text' in tab ? tab.text : t(tab.label, { resource: resource ? t(resource) : '' })}
+            {tabText(t, tab)}
           </Button>
         );
       })}
-    </div>
+    </nav>
   );
 }

@@ -9,7 +9,7 @@ import { appConfig, isAuthMethodEnabled } from 'shared';
 import { ApiError } from '~/lib/api';
 import { type AuthAlternative, AuthAlternatives } from '~/modules/auth/auth-alternatives';
 import { AuthHeader, InvitationAvatar } from '~/modules/auth/auth-header';
-import { useAuthStore } from '~/modules/auth/auth-store';
+import { authStore } from '~/modules/auth/auth-store';
 import { LegalNotice } from '~/modules/auth/legal-notice';
 import { useSsoAlternatives } from '~/modules/auth/sso-method';
 import type { RedeemedLink } from '~/modules/auth/types';
@@ -22,9 +22,6 @@ import { Button } from '~/modules/ui/button';
 /** Landing step for a signed-out visitor holding an invitation. */
 export function InvitationStep({ tokenData, federations }: { tokenData: RedeemedLink; federations?: GetAuthHealthResponse['federations'] }) {
   const { t } = useTranslation();
-  const setStep = useAuthStore((state) => state.setStep);
-  const setMagicLinkSent = useAuthStore((state) => state.setMagicLinkSent);
-  const setInviteOtherAccount = useAuthStore((state) => state.setInviteOtherAccount);
   const { redirect } = useSearch({ from: '/_public/auth/authenticate' });
 
   const { email, invitation, inviterName, ssoConnectionId } = tokenData;
@@ -34,7 +31,7 @@ export function InvitationStep({ tokenData, federations }: { tokenData: Redeemed
   const { mutate: sendLink, isPending } = useMutation({
     mutationFn: () => sendMagicLink({ body: { email, redirectPath: redirect } }),
     // A `userId` means an account holds the invited address by now: the link signs in.
-    onSuccess: () => setMagicLinkSent(email, tokenData.userId ? 'signin' : 'signup'),
+    onSuccess: () => authStore.getState().setMagicLinkSent(email, tokenData.userId ? 'signin' : 'signup'),
     // The global handler toasts an ApiError; a failure without a server answer gets this toast
     onError: (error) => {
       if (!(error instanceof ApiError)) toaster.error(t('error:reported_try_later'));
@@ -87,8 +84,8 @@ export function InvitationStep({ tokenData, federations }: { tokenData: Redeemed
           {t('c:have_account')}{' '}
           <InlineLinkButton
             onClick={() => {
-              setInviteOtherAccount(true);
-              setStep('checkEmail', '');
+              authStore.getState().setInviteOtherAccount(true);
+              authStore.getState().setStep('checkEmail', '');
             }}
           >
             {t('c:sign_in')}

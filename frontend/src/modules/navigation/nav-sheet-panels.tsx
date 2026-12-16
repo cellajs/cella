@@ -30,7 +30,6 @@ interface NavSheetPanelProps {
 function NavSheetPanel({ id, label, indicator, children }: NavSheetPanelProps) {
   const { t } = useTranslation();
   const navSheetPanel = useNavigationStore((state) => state.navSheetPanel);
-  const toggleNavSheetPanel = useNavigationStore((state) => state.toggleNavSheetPanel);
 
   const isOpen = navSheetPanel === id;
 
@@ -41,7 +40,7 @@ function NavSheetPanel({ id, label, indicator, children }: NavSheetPanelProps) {
   return (
     <div>
       <Button
-        onClick={() => toggleNavSheetPanel(id)}
+        onClick={() => navigationStore.getState().toggleNavSheetPanel(id)}
         aria-expanded={isOpen}
         className="w-full justify-between border-0"
         variant={isOpen ? 'secondary' : 'quiet'}
@@ -116,7 +115,6 @@ export function NavSheetPanels() {
 
 function NavSheetPanelBar() {
   const navSheetPanel = useNavigationStore((state) => state.navSheetPanel);
-  const toggleNavSheetPanel = useNavigationStore((state) => state.toggleNavSheetPanel);
 
   const hasOpenPanel = !!navSheetPanel;
 
@@ -148,7 +146,7 @@ function NavSheetPanelBar() {
     // An open hover card takes the first Escape; the next Escape closes the panel
     if (event.key === 'Escape' && hasOpenPanel && !isHoverContentOpen()) {
       event.stopPropagation();
-      toggleNavSheetPanel(navSheetPanel);
+      navigationStore.getState().toggleNavSheetPanel(navSheetPanel);
     }
   };
 
@@ -157,7 +155,7 @@ function NavSheetPanelBar() {
   useEventListener(
     'pointerdown',
     (event) => {
-      if (hasOpenPanel && event !== insidePressRef.current) toggleNavSheetPanel(navSheetPanel);
+      if (hasOpenPanel && event !== insidePressRef.current) navigationStore.getState().toggleNavSheetPanel(navSheetPanel);
     },
     { enabled: hasOpenPanel },
   );

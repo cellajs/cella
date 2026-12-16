@@ -21,9 +21,9 @@ export function useSwapFocus({ dropdownKey, content, contentRef }: SwapFocusOpti
   useEffect(
     () =>
       dropdowner.subscribe((state, prev) => {
-        const next = state.dropdown;
-        const before = prev.dropdown;
-        if (next?.key !== dropdownKey || before?.key !== dropdownKey || next.content === before.content) return;
+        const next = state.dropdowns.find((dropdown) => dropdown.key === dropdownKey);
+        const before = prev.dropdowns.find((dropdown) => dropdown.key === dropdownKey);
+        if (!next || !before || next.content === before.content) return;
 
         const current = contentRef.current;
         if (next.history.length > before.history.length && current) {

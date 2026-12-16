@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { create } from 'zustand';
-import { type CloseOptions, closeAndNotify, dropClosed, updateById } from '~/modules/common/overlay/store-helpers';
+import { type CloseOptions, closeAndNotify, dropClosed, type OverlayOnClose, updateById } from '~/modules/common/overlay/store-helpers';
 import { blurAndStashTrigger, type TriggerRef } from '~/modules/common/overlay/trigger-focus';
 
 export interface SheetData {
@@ -15,6 +15,8 @@ export interface SheetData {
   titleAside?: ReactNode;
   description?: ReactNode;
   className?: string;
+  /** A new key fades the old content out and the new content in. */
+  contentKey?: string;
   // From `sm` up the sheet reads these four; the drawer below `sm` ignores them
   closeSheetOnEsc?: boolean;
   modal?: boolean | 'trap-focus';
@@ -23,9 +25,7 @@ export interface SheetData {
   pinned?: boolean;
   /** A function decides per target pathname; by default a route change closes the sheet. */
   keepOnRouteChange?: boolean | ((pathname: string) => boolean);
-  /** A new key fades the old content out and the new content in. */
-  contentKey?: string;
-  onClose?: (isCleanup?: boolean) => void;
+  onClose?: OverlayOnClose;
 }
 
 export interface InternalSheet extends SheetData {
@@ -37,10 +37,12 @@ export interface InternalSheet extends SheetData {
 
 const withSheetDefaults = (data: SheetData) => ({ ...data, modal: data.modal ?? true, closeSheetOnEsc: data.closeSheetOnEsc ?? true });
 
-interface SheetStoreState {
+interface SheeterStoreState {
   sheets: InternalSheet[];
 
+  /** Opens `content` as the top sheet, in place of an open sheet with the same id. */
   create: (content: ReactNode, data: SheetData) => string;
+  /** Updates the open sheet with this id where it is, else opens it; an option passed as undefined is cleared. */
   replace: (content: ReactNode, data: SheetData) => string;
   update: (id: string, updates: Partial<InternalSheet>) => void;
   remove: (id: string, opts?: CloseOptions) => void;
@@ -50,7 +52,7 @@ interface SheetStoreState {
   get: (id: string) => InternalSheet | undefined;
 }
 
-export const useSheeter = create<SheetStoreState>()((set, get) => ({
+export const useSheeter = create<SheeterStoreState>((set, get) => ({
   sheets: [],
 
   create: (content, data) => {
@@ -65,7 +67,6 @@ export const useSheeter = create<SheetStoreState>()((set, get) => ({
   replace: (content, data) => {
     if (!get().get(data.id)) return get().create(content, data);
 
-    // Updates the open sheet with this id in place, else opens it; an option passed as undefined is cleared.
     set((state) => ({ sheets: updateById(state.sheets, data.id, { ...withSheetDefaults(data), content }) }));
     return data.id;
   },

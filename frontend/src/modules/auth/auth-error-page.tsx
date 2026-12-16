@@ -6,7 +6,7 @@ import { LogInIcon, MailIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { resendInvitationWithToken, sendSsoRecoveryLink } from 'sdk';
 import { isAuthMethodEnabled } from 'shared';
-import { useAuthStore } from '~/modules/auth/auth-store';
+import { authStore } from '~/modules/auth/auth-store';
 import { ErrorNotice } from '~/modules/common/error-notice';
 import { ResendInvitationButton } from '~/modules/memberships/resend-invitation-button';
 import { Button } from '~/modules/ui/button';
@@ -16,8 +16,6 @@ export function AuthErrorPage() {
   const navigate = useNavigate();
 
   const { error: errorType, tokenId } = useSearch({ from: '/_public/auth/error' });
-
-  const setMagicLinkSent = useAuthStore((state) => state.setMagicLinkSent);
 
   // Resending needs the refused invitation's token id: an address alone would tell anyone who was invited.
   const resendTokenId = errorType === 'invitation_expired' || errorType === 'invitation_opened' ? tokenId : undefined;
@@ -29,7 +27,7 @@ export function AuthErrorPage() {
   const { mutate: sendRecoveryLink, isPending: isSendingRecoveryLink } = useMutation({
     mutationFn: () => sendSsoRecoveryLink(),
     onSuccess: ({ email }) => {
-      setMagicLinkSent(email, 'signin');
+      authStore.getState().setMagicLinkSent(email, 'signin');
       void navigate({ to: '/auth/authenticate', replace: true });
     },
   });

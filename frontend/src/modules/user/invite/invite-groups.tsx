@@ -32,7 +32,7 @@ const inviteTiles: { key: InviteGroupKey; summary: TKey; word: TKey; note: TKey;
   { key: 'new', summary: 'c:invite_summary_new', word: 'c:invite_group_new', note: 'c:invite_tile_new.text', icon: MailIcon },
 ];
 
-const tileTone = { fix: 'destructive', unchecked: 'warning', out: 'muted', again: 'info', new: 'success' } as const;
+const tileVariant = { fix: 'destructive', unchecked: 'warning', out: 'muted', again: 'info', new: 'success' } as const;
 
 const firstChips = 6;
 const revealStep = 50;
@@ -192,7 +192,7 @@ export function InviteGroups({ check, list, held, role }: InviteGroupsProps) {
                   </AnimatePresence>
                 </span>
               }
-              status={{ tone: tileTone[key], label: t(word), pulse: landed === key ? list.revision : undefined }}
+              status={{ variant: tileVariant[key], label: t(word), ripple: landed === key ? list.revision : undefined }}
               meta={key === 'new' && held ? lowercaseLabel(t('c:invite_state_on_publish')) : lowercaseLabel(t(note))}
               lead={
                 key === 'fix' ? (
