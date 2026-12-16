@@ -30,13 +30,18 @@ export function AuthLayout() {
           <div className="rich-veil-background" />
         </div>
 
-        <div className="xs:w-80 flex w-[90vw] translate-y-4 flex-col gap-4 transition-[opacity,scale] duration-500 ease-out has-[.error-notice]:w-[90vw] sm:w-lg has-[.error-notice]:sm:w-200 starting:scale-95 starting:opacity-0">
+        {/* `main>[data-shown]` is a loading page's Spinner: the entrance waits until it is gone */}
+        <div className="xs:w-80 flex w-[90vw] translate-y-4 animate-[auth-enter_500ms_var(--ease-out)] flex-col gap-4 has-[.error-notice]:w-[90vw] has-[main>[data-shown]]:animate-none motion-reduce:animate-none sm:w-lg has-[.error-notice]:sm:w-200">
           <main className="flex flex-col gap-4 focus:outline-hidden">
             <Outlet />
           </main>
 
-          {/* An error notice brings its own footer, and the sign-out page offers no way out while it works */}
-          <div hidden={pathname === '/auth/sign-out'} className="contents group-has-[.error-notice]/auth-layout:hidden">
+          {/* An error notice brings its own footer, a loading page would push this down once it has content,
+              and the sign-out page offers no way out while it works */}
+          <div
+            hidden={pathname === '/auth/sign-out'}
+            className="contents group-has-[.error-notice]/auth-layout:hidden group-has-[main>[data-shown]]/auth-layout:hidden"
+          >
             <Link
               to="/about"
               draggable={false}

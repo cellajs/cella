@@ -43,7 +43,7 @@ function BlockSideMenu() {
   const props = use(SideMenuProps);
   if (!props) throw new Error('BlockSideMenu renders inside CustomSideMenu');
   const { editor, allowedTypes, headingLevels } = props;
-  const block = useExtensionState(SideMenuExtension, { editor, selector: (state) => state?.block });
+  const block = useExtensionState(SideMenuExtension, { editor, selector: (state) => state && editor.getBlock(state.blockId) });
   const group = useExtensionState(fileGroupExtension, {
     editor,
     selector: (state) =>
@@ -103,7 +103,7 @@ function Handle({ label, onDragStart, menu, ...buttonProps }: HandleProps) {
     <button
       type="button"
       draggable
-      className="bn-button text-muted-foreground cursor-grab"
+      className="bn-side-menu-button text-muted-foreground cursor-grab"
       aria-label={label}
       {...buttonProps}
       onDragStart={handleDragStart}

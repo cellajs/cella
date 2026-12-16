@@ -5,6 +5,14 @@
    line `utilities` ranks under `base`, whose reset then removes every padding and margin utility. */
 @layer theme, base, components, utilities;
 
+/* A keyframe: it plays when a loading page gets its content, where a transition from `starting:` plays at mount only. */
+@keyframes auth-enter {
+  from {
+    opacity: 0;
+    scale: 0.95;
+  }
+}
+
 /* In the utilities layer: these rules outrank focus-effect and the button's own busy fade. */
 @layer utilities {
   /* Focus over the gradient: an outline leaves a real gap where the ring's offset would paint an opaque band. */

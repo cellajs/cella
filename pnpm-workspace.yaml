@@ -28,6 +28,7 @@ overrides:
   postcss-selector-parser@<6.1.5: ^6.1.5
   # react-scan's CLI linter (eslint, oxlint, a second TypeScript) at "latest"; the app imports only the runtime.
   react-scan>react-doctor: '-'
+  semver@>=7.0.0 <7.8.6: ^7.8.6
 packages:
   - backend
   - cdc
@@ -37,14 +38,15 @@ packages:
   - sdk
   - yjs
 patchedDependencies:
-  # A pasted list item or toggle moves its media into the page, which fetches it (blocknote/tests/parse-media.test.ts).
   # The block-id plugin is quadratic in the blocks a change inserts: a long paste's fallback pays it at every settle.
   # BlockNote keeps its Word and Google Docs clean-up to its own paste; blocknote/helpers/text-file.ts needs it too.
-  '@blocknote/core@0.57.1': patches/@blocknote__core@0.57.1.patch
+  '@blocknote/core@0.58.0': patches/@blocknote__core@0.58.0.patch
 updateConfig:
   ignoreDependencies:
     # 2.6 rewrites about 280 files and adds new lint errors, so it waits for an upgrade of its own (cella#1450).
     - '@biomejs/biome'
+    # Vitest 5.1 cannot read a Blob of jsdom 31.3, which fails every upload test (vitest-dev/vitest#12288).
+    - jsdom
     # @vitejs/plugin-react caps its peer at <0.157.0, so a newer transform leaves the compiler without a plugin.
     - oxc-transform-react
     # This package only hosts the JS compiler API for SDK codegen; 7, the native rewrite, no longer has that API.

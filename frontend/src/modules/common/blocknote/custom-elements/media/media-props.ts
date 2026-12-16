@@ -8,8 +8,8 @@ import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
 
 type ImageProps = Props<typeof mediaBlockConfigs.image.propSchema>;
 
-/** `showPreview` and `previewWidth` exist only on the blocks that preview their file. */
-export type MediaBlockProps = Props<typeof mediaBlockConfigs.file.propSchema> & Partial<Pick<ImageProps, 'showPreview' | 'previewWidth'>>;
+/** `previewWidth` exists only on the blocks that preview their file. */
+export type MediaBlockProps = Props<typeof mediaBlockConfigs.file.propSchema> & Partial<Pick<ImageProps, 'previewWidth'>>;
 
 export interface MediaBlockShape {
   id: string;
@@ -22,7 +22,7 @@ export interface MediaRenderProps {
   editor: AnyBlockNoteEditor;
 }
 
-export const showsPreview = (block: MediaBlockShape) => block.type !== 'file' && block.props.showPreview !== false;
+export const showsPreview = (block: MediaBlockShape) => block.type !== 'file';
 
 /** True for a URL from the static render's second pass; an attachment id or a storage key loads nothing. */
 export const isLoadableUrl = (url: string) => /^(https?:|blob:)/.test(url);

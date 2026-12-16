@@ -6,6 +6,7 @@ import i18n from 'i18next';
 import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { TKey } from '~/lib/i18n-locales';
 import { media, pasteEvent, textOf, uncaughtIn } from '~/modules/common/blocknote/tests/editor-harness';
+import type { InsertedBlocks } from '~/modules/common/blocknote/types';
 
 vi.mock('~/query/query-client', async () => {
   const { QueryClient } = await import('@tanstack/react-query');
@@ -15,8 +16,6 @@ const uploadAttachmentFiles = vi.fn();
 vi.mock('~/modules/attachment/helpers/upload-file', () => ({ uploadAttachmentFiles: (files: File[]) => uploadAttachmentFiles(files) }));
 const toaster = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn(), success: vi.fn() }));
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster }));
-// Models a shape the repair does not reach: BlockNote meets the pasted HTML unchanged
-vi.mock('~/modules/common/blocknote/helpers/table-repair', () => ({ repairTables: (html: string) => html, isLayoutTable: () => false }));
 
 const { locales } = await import('~/lib/i18n-locales');
 const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
@@ -53,7 +52,13 @@ const shown = (blocks: { type: string; content?: unknown }[]) =>
     )
     .filter((block) => block !== '');
 
-const pastedTable = `<table><tr><td>2022</td><td>Lyon</td><td>3</td></tr><tr><td rowspan="3">2023</td><td>Paris</td><td>2</td></tr></table>`;
+// BlockNote throws on a cell that claims to be one of its paragraphs: it looks for the inline content element inside
+const pastedTable = `<table><tr><td>2022</td><td>Lyon</td><td>3</td></tr><tr><td rowspan="3" data-content-type="paragraph"><p>2023</p></td><td>Paris</td><td>2</td></tr></table>`;
+// A cell that spans rows the table does not have: BlockNote throws when it makes the node
+const pastLastRow: InsertedBlocks[number] = {
+  type: 'table',
+  content: { type: 'tableContent', rows: [{ cells: ['2022'] }, { cells: [{ type: 'tableCell', content: '2023', props: { rowspan: 3 } }] }] },
+};
 const tableText = '2022\tLyon\t3\n2023\tParis\t2';
 const tableCells = [
   ['2022', 'Lyon', '3'],
@@ -117,7 +122,7 @@ describe('a paste the editor cannot build, past what the repair reaches', () => 
     const editor = createPastingEditor(40);
     editor.replaceBlocks(editor.document, [{ type: 'file', props: { name: 'Report.md', url: 'id' } }]);
     const file = editor.document[0].id;
-    expect(putInBlocks(editor, file, blocksForText(editor, { type: 'markdown' }, `# Report\n\n${pastedTable}\n`))).toBe('unbuildable');
+    expect(putInBlocks(editor, file, [pastLastRow])).toBe('unbuildable');
     expect(putInBlocks(editor, file, blocksForText(editor, { type: 'markdown' }, '# Report\n\nfine'))).toBeUndefined();
     expect(shown(editor.document)).toEqual(['Report', 'fine']);
   });

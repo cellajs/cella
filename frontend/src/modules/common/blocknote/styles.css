@@ -13,13 +13,13 @@
 }
 
 .bn-container.bn-shadcn {
-  --bn-font-family: var(--font-sans);
-  --bn-colors-editor-text: var(--foreground);
+  --bn-font-family-default: var(--font-sans);
+  --bn-text-color-primary: var(--foreground);
 }
 
-/* .bn-default-styles hardcodes a font-family in @blocknote/core and bypasses --bn-font-family. */
+/* .bn-default-styles hardcodes a font-family in @blocknote/core and bypasses --bn-editor-font-family. */
 .bn-container.bn-shadcn .bn-default-styles {
-  font-family: var(--bn-font-family);
+  font-family: var(--bn-editor-font-family);
 }
 
 .bn-editor[contenteditable="false"] .ProseMirror-selectednode > .bn-block-content > *,
@@ -119,7 +119,7 @@
   transition: none;
   border-radius: var(--radius-md);
   padding: 2px 20px 2px 7px;
-  font-family: var(--bn-font-family);
+  font-family: var(--bn-editor-font-family);
   font-size: 0.8rem;
   color: var(--muted-foreground);
   background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
