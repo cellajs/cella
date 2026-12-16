@@ -15,5 +15,3 @@ export const placeholderColorClass = (id?: string) => {
   if (!id) return 'bg-gray-300';
   return appConfig.placeholderColors[toColorIndex(id) ?? 0];
 };
-
-export const placeholderCoverClass = (id?: string) => `${placeholderColorClass(id)} dark:bg-linear-to-b dark:from-black/40 dark:to-black/40`;
