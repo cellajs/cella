@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: appOverlaySearchKeys, overlay-search-keys
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 1d55860d) -->
 
 # useSearchParams takes the list's own search schema
 

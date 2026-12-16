@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 277cb9f8)
 
 /**
  * Codemod: a class or custom property that left tailwind.css takes the name that replaces it.

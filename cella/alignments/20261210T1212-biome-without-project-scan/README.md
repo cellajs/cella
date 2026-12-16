@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: tests
 grep: noTailwindRawColors, useTailwindSortedClasses, useImportExtensions, noProcessGlobal, noEvolvingTypes, useEnumInitializers, noParameterAssign, useAsConstAssertion, useDefaultParameterLast, useSingleVarDeclarator, noRestrictedTypes, --unsafe
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 26f3cd9b) -->
 
 # Biome runs without a project scan
 

@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, c60fada3)
 
 import type { ReactNode } from 'react';
 import { spyAnchorId } from '~/hooks/scroll-spy';

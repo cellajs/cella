@@ -3,7 +3,7 @@ breaking: true
 clientCacheBump: false
 caughtBy: tests
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, f2da2ef8) -->
 
 # One way to declare a shape, a function member and an array
 

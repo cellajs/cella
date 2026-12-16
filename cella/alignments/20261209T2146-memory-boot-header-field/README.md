@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: MemoryBootHeader
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, c3545f74) -->
 
 # A memory boot names its header in its own description
 

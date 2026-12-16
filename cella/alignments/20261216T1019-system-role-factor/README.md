@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: requireSystemAdmin, sysAdminGuard, isSystemAdmin
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 84fbc50c) -->
 
 # A system admin reads only on a session that proved a factor, and an SSO identity ends with its connection
 

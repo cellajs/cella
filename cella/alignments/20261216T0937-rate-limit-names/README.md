@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: reported-budgets
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, c483b119) -->
 
 # The client's record of a rate limit is named after the rate limit
 

@@ -2,7 +2,7 @@
 breaking: false
 clientCacheBump: false
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, fd98f5d1) -->
 
 # An app's own shared components live in a module of the app's
 

@@ -7,7 +7,7 @@ import { isTKey, type TKey } from '~/lib/i18n-locales';
 
 type ErrorNoticeError = ApiError | Error | null;
 
-/** Titles by status for an error with no type or name of its own, e.g. a proxy's answer. */
+/** Titles by status for an error with no type or title of its own, e.g. a proxy's answer. */
 const statusKeys: Partial<Record<number, TKey>> = {
   400: 'error:bad_request_action',
   401: 'error:unauthorized_action',
@@ -36,20 +36,15 @@ function getErrorLocaleKeys(error?: ErrorNoticeError, errorFromQuery?: string): 
 function getFallbackTitle(error?: ErrorNoticeError): string {
   if (!(error instanceof ApiError)) return error?.name || i18n.t('error:error');
 
-  // `name` holds the server's title; without a title it holds the error's type or 'ApiError'.
-  if (error.name !== 'ApiError' && error.name !== error.type) return error.name;
-
-  const statusKey = statusKeys[error.status];
-  return i18n.t(statusKey ?? 'error:error');
+  return error.title ?? i18n.t(statusKeys[error.status] ?? 'error:error');
 }
 
-/** An `ApiError`'s `detail`; empty when its `message` only stands in for a missing `detail`. */
+/** An `ApiError`'s `detail`; empty when it repeats the title, as the API sends for a type without a text. */
 export function getErrorMessage(error?: ErrorNoticeError): string {
   if (!error) return '';
   if (!(error instanceof ApiError)) return error.message;
 
-  const standIns: (string | undefined)[] = [error.type, error.name, `HTTP ${error.status}`];
-  return standIns.includes(error.message) ? '' : error.message;
+  return error.detail && error.detail !== error.title ? error.detail : '';
 }
 
 /** `errorFromQuery` is the error type a redirect put in the `error` search param. */

@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: oldName, old_column
 roots: backend/src, frontend/src
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 60e1273c) -->
 
 <!--
 Copy this file to `<YYYYMMDDThhmm>-<slug>/README.md`, fill every section and delete this comment.

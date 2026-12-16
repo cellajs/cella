@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, f40f825d)
 
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -60,10 +60,10 @@ export function AccessibilityText() {
       <LegalSection subject="accessibility" id="what-you-can-do">
         <ul>
           <li>Use light or dark mode. It starts with your device's setting.</li>
-          <li>Turn on more contrast under Preferences, in the menu, or on your device: fields, buttons and panels get stronger edges.</li>
+          <li>Turn on "Increase contrast" in Menu → Preferences or on your device.</li>
           <li>
-            Move an item in a list without dragging: focus its drag handle and press the arrow keys, then Tab or Escape. With more contrast, a click
-            on the handle opens a menu that moves the item.
+            Move an item in a list without dragging: focus its drag handle and press the arrow keys to move it. With "increase contrast" enabled, a
+            click on the handle opens a menu to move the item.
           </li>
           {whatYouCanDo.map((item) => (
             <li key={item}>{item}</li>
@@ -86,12 +86,12 @@ export function AccessibilityText() {
           <p>{reviewedAt ? 'Our last review found none.' : 'We list them here once the review is done.'}</p>
         )}
         {notEvaluated.length > 0 && <p>Not evaluated yet: WCAG {notEvaluated.join('; ')}.</p>}
-        <p>Content that users add is as accessible as its authors make it. Parts built by others, such as the text editor, count as ours.</p>
+        <p>Content that users add is as accessible as its authors make it.</p>
       </LegalSection>
 
       <LegalSection subject="accessibility" id="how-we-test">
         {reviewedAt && results ? (
-          <p>We reviewed {results.pagesAndStates} pages and states ourselves, with automatic scans, browser tests and a code review.</p>
+          <p>We reviewed {results.pagesAndStates} pages and states ourselves and with automatic scans, browser tests and a code review.</p>
         ) : (
           <p>The full review is in progress.</p>
         )}

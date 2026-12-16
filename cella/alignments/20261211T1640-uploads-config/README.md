@@ -3,7 +3,7 @@ breaking: true
 clientCacheBump: false
 caughtBy: compiler
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, e1e49aa9) -->
 
 # Upload limits move to appConfig.uploads
 

@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: arrangeSlashItems, SlashMenuArrangement
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 5c4bc5e6) -->
 
 # The slash menu orders itself, with one Files item
 

@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: docs/page/sync-engine, docs/page/interoperability, docs/page/observability, docs/page/jobs
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, a4a0430a) -->
 
 # Sync engine, Interoperability, Observability and Jobs docs move under Architecture
 

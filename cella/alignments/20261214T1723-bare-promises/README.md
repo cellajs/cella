@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: tests
 roots: backend/src, frontend/src, shared/src, cdc/src, yjs/src
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 3f406084) -->
 
 # A promise nobody awaits says so
 

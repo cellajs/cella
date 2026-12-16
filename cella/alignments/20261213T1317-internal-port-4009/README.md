@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: tests
 grep: internalPort
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 5f8fd5ab) -->
 
 # The API's internal listener moves to port 4009
 

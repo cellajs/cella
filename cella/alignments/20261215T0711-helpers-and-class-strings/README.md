@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: exportDate, formatCount, spotlightLift, hintFadeOut, getMemberStatIcon, getDeclaredBundleSection, getChannelReader
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 017070df) -->
 
 # Helpers changed shape, and shared class strings are CSS utilities
 

@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, bb4170e8)
 
 /**
  * Codemod: the key helpers come from `shared/utils/object-keys`, and three identifiers have a new name.

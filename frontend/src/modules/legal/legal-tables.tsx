@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 014c7049)
 
 import { ChevronDownIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';

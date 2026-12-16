@@ -24,7 +24,7 @@ const failWith = async (response: Response) => {
 describe('API client error responses', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("throws the API's Problem Details body: its title as the name, its detail as the message, every other member as it is", async () => {
+  it("throws the API's Problem Details body: every member as it is, its detail also as the message", async () => {
     const body = {
       type: 'too_many_requests',
       title: 'Too many attempts',
@@ -36,8 +36,7 @@ describe('API client error responses', () => {
     };
     const error = await failWith(Response.json(body, { status: 429, headers: { 'Content-Type': 'application/problem+json' } }));
 
-    const { title, detail, ...members } = body;
-    expect(error).toMatchObject({ ...members, name: title, message: detail });
+    expect(error).toMatchObject({ ...body, message: body.detail });
   });
 
   it("throws an ApiError typed by its status for a response without the API's error body: a proxy's page, none, or foreign JSON", async () => {

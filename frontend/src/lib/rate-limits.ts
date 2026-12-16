@@ -71,10 +71,10 @@ export const onReadsRateLimited = (listener: (heldMs: number) => void) => {
 
 /**
  * Waits while the read rate limit is spent, until its window ends or an answer reports reads left.
- * @returns true for the one held read that asks again ahead of the window's end, false for a read free to go.
+ * Every `askAgainMs` one held read returns ahead of that, to ask the API again.
  * @throws the signal's reason once it aborts.
  */
-export async function waitForReadRateLimit(signal?: AbortSignal): Promise<boolean> {
+export async function waitForReadRateLimit(signal?: AbortSignal): Promise<void> {
   for (let heldMs = rateLimitWaitMs('read', 0); heldMs > 0; heldMs = rateLimitWaitMs('read', 0)) {
     const now = Date.now();
     if (now >= reportedUntil) {
@@ -83,9 +83,8 @@ export async function waitForReadRateLimit(signal?: AbortSignal): Promise<boolea
       reportHeld(heldMs);
     } else if (now >= askAgainAt) {
       askAgainAt = now + askAgainMs;
-      return true;
+      return;
     }
     await Promise.race([pause(Math.min(heldMs, askAgainAt - now), signal), reported]);
   }
-  return false;
 }

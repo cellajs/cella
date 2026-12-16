@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 9fc3fcbc)
 
 import type { ComponentType } from 'react';
 import type { LegalSubject } from '~/modules/legal/legal-config';

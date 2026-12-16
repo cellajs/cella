@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: trackedEventTypes, lacks tracked tables, tracked tables without REPLICA IDENTITY FULL, does not track:
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 9093549c) -->
 
 # A table CDC reads is a captured table, and a change's event a change event
 

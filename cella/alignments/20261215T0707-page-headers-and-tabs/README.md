@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: data-sticky, scrollToSectionById, AvatarGroupList, inTabRow, fallbackToFirst
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 047f62a9) -->
 
 # Page tab navs take a `header`, sticky bars mark `data-stuck`, and ref hooks return their ref
 

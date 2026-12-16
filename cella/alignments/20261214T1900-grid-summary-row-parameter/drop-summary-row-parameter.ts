@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 4911aa44)
 
 /**
  * Codemod: the data grid's types lose their summary row parameter, the second type argument.

@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 roots: frontend/src
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, c91208a7) -->
 
 # The data grid's types take the row type alone
 

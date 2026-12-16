@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, b6db6767)
 
 import { appConfig } from 'shared';
 import { LegalContact, SupportEmailLink } from '~/modules/legal/legal-contact';

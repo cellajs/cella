@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: rdg-, --rdg-, onRowsChange, CheckboxColumn, breakpointOrder
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 6bd002df) -->
 
 # The data grid saves one edited row, its checkbox column is a function, and its classes start with `dg`
 

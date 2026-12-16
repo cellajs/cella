@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: updateData, checkedExtension, checkboxId, data-checkbox-id, checkboxes-state, checklist-item-shortcuts
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 362438f6) -->
 
 # The editor commits through `onCommit`, adds the checklist itself, and its paste and file helpers moved
 

@@ -1,4 +1,4 @@
-/* review:unreviewed */
+/* review:reviewed by:flipvanhaaren (2026-12-16, e74754eb) */
 /* Blocks the template stylesheet held until this alignment, for an app that keeps using them:
    copy the ones it needs into frontend/src/styling/tailwind.app.css. */
 

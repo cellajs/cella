@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 112bd8cc)
 
 /** Layout around a failed route or an `ErrorNotice`; `root` means none. */
 export type BoundaryType = 'root' | 'app' | 'public' | 'auth';

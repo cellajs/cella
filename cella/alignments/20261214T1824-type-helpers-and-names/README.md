@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 roots: backend, frontend, shared, cdc
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 377dc834) -->
 
 # Key, record and translation key helpers moved, and some types were renamed or lost their export
 

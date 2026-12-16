@@ -1,37 +1,30 @@
 // review:unreviewed
 
-import type { ApiError as ApiErrorPayload } from 'sdk';
+import type { zApiError } from 'sdk/zod.gen';
+import type { z } from 'zod';
 
-/** Members every error body may set; any other is an extension member. */
-type ProblemFields = Pick<
-  ApiErrorPayload,
-  'type' | 'title' | 'detail' | 'instance' | 'severity' | 'entityType' | 'version' | 'path' | 'method' | 'timestamp'
->;
+/** An RFC 9457 error body with its extension members; a client-made error sets only the members it knows. */
+type ApiErrorInit = Partial<z.infer<typeof zApiError>> & { status: number; [member: string]: unknown };
 
-/** An RFC 9457 error body; a client-made error sets only the members it knows. */
-type ApiErrorInit = Partial<ProblemFields> & {
-  /** 400 to 599. */
-  status: number;
-  [member: string]: unknown;
-};
-
-/** `declare` types the copied members and emits no class fields. */
+/** The error body as an `Error`. `declare` types the copied members and emits no class fields. */
 export class ApiError extends Error {
   [member: string]: unknown;
-  declare status: ApiErrorInit['status'];
-  declare type?: ProblemFields['type'];
-  declare instance?: ProblemFields['instance'];
-  declare entityType?: ProblemFields['entityType'];
-  declare severity?: ProblemFields['severity'];
-  declare version?: ProblemFields['version'];
-  declare path?: ProblemFields['path'];
-  declare method?: ProblemFields['method'];
-  declare timestamp?: ProblemFields['timestamp'];
+  declare status: number;
+  declare type?: ApiErrorInit['type'];
+  declare title?: ApiErrorInit['title'];
+  declare detail?: ApiErrorInit['detail'];
+  declare instance?: ApiErrorInit['instance'];
+  declare entityType?: ApiErrorInit['entityType'];
+  declare severity?: ApiErrorInit['severity'];
+  declare version?: ApiErrorInit['version'];
+  declare path?: ApiErrorInit['path'];
+  declare method?: ApiErrorInit['method'];
+  declare timestamp?: ApiErrorInit['timestamp'];
 
-  constructor({ detail, title, ...fields }: ApiErrorInit) {
-    super(detail ?? fields.type ?? title ?? `HTTP ${fields.status}`);
-    Object.assign(this, fields);
-    this.name = title ?? fields.type ?? 'ApiError';
+  constructor(body: ApiErrorInit) {
+    super(body.detail ?? body.type ?? `HTTP ${body.status}`);
+    Object.assign(this, body);
+    this.name = 'ApiError';
   }
 }
 

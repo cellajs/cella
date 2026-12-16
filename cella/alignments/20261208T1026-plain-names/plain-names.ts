@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 067989d6)
 
 /**
  * Codemod: the permission code names its functions and types with the words its comments use.

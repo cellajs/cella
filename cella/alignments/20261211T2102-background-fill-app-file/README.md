@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: entity-sync-queries, mayCreateBundleIn
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 4559a213) -->
 
 # The background fill's lists move to background-fill.app.ts
 

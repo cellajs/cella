@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: MorphAnimation, stamp=
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 6b91fe98) -->
 
 # The sign-in pages draw their art from the app file `auth-art.app.tsx`
 

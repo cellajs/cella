@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 7595b1b5)
 
 import type { TKey } from '~/lib/i18n-locales';
 

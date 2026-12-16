@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: preview-fixtures, emailPreviews, makeEmailStory
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, edd1f458) -->
 
 # An email template has a name, and the module that sends it lists it
 

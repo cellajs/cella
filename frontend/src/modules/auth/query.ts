@@ -31,15 +31,12 @@ const authKeys = {
   redeemLink: ['auth', 'redeem-link'] as const,
 };
 
-// Abort at the timeout, so a down backend never hangs on the browser default.
-const healthTimeoutMs = 20000;
-
 /** For a page that says a failure in place: only a rate limit's wait still needs the toast. */
 const isNotRateLimit = (error: ApiError) => error.status !== 429;
 
 export const authHealthQueryOptions = queryOptions({
   queryKey: authKeys.health,
-  queryFn: ({ signal }) => getAuthHealth({ signal: AbortSignal.any([signal, AbortSignal.timeout(healthTimeoutMs)]) }),
+  queryFn: ({ signal }) => getAuthHealth({ signal }),
   staleTime: 0,
   refetchOnMount: 'always',
   meta: { suppressGlobalErrorToast: isNotRateLimit },

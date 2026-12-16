@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: inviteMembers, updateMembership, startSsoConnect, stepUpGuard
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 30ac481e) -->
 
 # Giving a role that administers and connecting an institution account ask for a step-up
 

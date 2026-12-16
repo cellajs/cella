@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: registerBenchSeed, insertSeedRows, pgArrayColumns, stack-sampler, BenchSeedContext
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 47918acd) -->
 
 # Bench seeds and the stack sampler come from the CLI
 

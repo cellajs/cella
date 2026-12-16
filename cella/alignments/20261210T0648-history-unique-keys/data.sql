@@ -1,4 +1,4 @@
--- review:unreviewed
+-- review:reviewed by:flipvanhaaren (2026-12-16, ecd58fc1)
 -- At the top of the generated schema folder's migration.sql, above Drizzle's statements: the keys they add refuse duplicates.
 
 -- One seen mark per user and product: the earliest stays.

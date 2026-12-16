@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: publishedRowsPredicate, ownDraftsPredicate, requestScope, requestScopeWhere, ScopeContext, checkAccessBatch, checkAccessFanout, archiveVeto, isArchivedFor, isJoinArchived, buildSubtreeCoverWhere, readsWholeSubtree, orgWide, mayGrantRole, checkRoleGrant, RoleGrant, useCanGrantRole, assertNotArchived, assertNoWriteBetween, assertPreconditionsChecked, assertTenantQuota, assertTenantPublicSharing, assertBlockFields, assertRoleGrant, assertManagesMember, assertReadsPeople, SubjectForPermission, buildSubjectFromEntity, buildSubject, buildPeopleSubject, AccessMembership, bindingOf, bindingColumnOf
 roots: backend, frontend, shared
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, ca1928e2) -->
 
 # The permission code takes the words of its comments
 

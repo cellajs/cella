@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, deb8c057)
 
 import { BuildingIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';

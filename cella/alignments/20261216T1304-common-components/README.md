@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: state.dropdown, dropdowner.subscribe, removeIfCurrent, backIfCurrent, publishForm, TableBarShellProps, <Dropdowner, md:max-w-
 roots: frontend
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 79b680d8) -->
 
 # The dropdowner has the store of the dialoger and the sheeter, and look-alike components share their prop names
 
