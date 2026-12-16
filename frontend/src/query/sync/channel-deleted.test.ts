@@ -60,7 +60,8 @@ const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-reg
 const { queryClient } = await import('~/query/query-client');
 const { onRowsMissed, onRowsRemoved } = await import('~/query/sync/sync-events');
 const { handleChannelDeleted } = await import('~/query/sync/channel-deleted');
-const { syncStore } = await import('~/query/sync/sync-store');
+const { startOver } = await import('~/query/sync/sync-cursor');
+const { resetSyncRecord } = await import('~/query/sync/sync-store');
 
 // The synthetic types exist only in this file's shared mock, hence the casts.
 const taskType = 'task' as ProductEntityType;
@@ -125,7 +126,7 @@ afterEach(() => {
   vi.useRealTimers();
   queryClient.clear();
   vi.clearAllMocks();
-  syncStore.getState().reset();
+  resetSyncRecord();
 });
 
 describe('channel.deleted', () => {
@@ -183,13 +184,15 @@ describe('channel.deleted', () => {
 
   it('missed while away, must not refetch a list when a start-over refetch is due', () => {
     seedCache();
+    const invalidated = vi.spyOn(queryClient, 'invalidateQueries');
     // A new generation runs every versioned signal once and makes the start-over refetch due.
-    syncStore.getState().adoptGeneration(1, 0);
-    syncStore.getState().adoptGeneration(2, 10_000);
+    startOver(10_000);
+    invalidated.mockClear();
 
     handleChannelDeleted(signal({ subjectId: null }));
 
-    for (const key of [homeOfP1, homeOfP2, acrossProjects]) expect(isMarked(key)).toBe(false);
+    expect(invalidated).not.toHaveBeenCalled();
+    invalidated.mockRestore();
     expect(invalidateMemberQueries).toHaveBeenCalledWith('org-1');
   });
 });

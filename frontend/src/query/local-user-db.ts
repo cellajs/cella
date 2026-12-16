@@ -5,6 +5,7 @@ import { Dexie, type EntityTable } from 'dexie';
 import type { ProductEntityType, YjsDocKey, YjsDocRef } from 'shared';
 import { sharedNamePrefix } from '~/lib/embedded-context';
 import type { AttachmentBlob, DownloadQueueEntry } from '~/modules/attachment/offline/attachments-db';
+import type { SyncRecord } from '~/query/sync/sync-store';
 import type { DehydratedQuery } from '~/query/types';
 
 interface KvRecord {
@@ -18,6 +19,8 @@ interface KvRecord {
 export interface PersistedQueryRecord extends DehydratedQuery {
   /** `rq:<queryHash>`. */
   id: string;
+  /** Names the write that stored it; absent in a record of an older release. */
+  writeId?: string;
 }
 
 /** A React Query meta row: the cache's version stamps, or one tab's paused mutations. */
@@ -28,6 +31,10 @@ export interface PersistedMetaRecord {
   /** The `appConfig.clientCacheVersion` of the release that wrote the cache; a string predates numbered versions. */
   clientCacheVersion?: number | string;
   mutations?: DehydratedState['mutations'];
+  /** What the cached queries are complete to, as the last tab that wrote the cache held it. */
+  sync?: SyncRecord;
+  /** By query hash, the write that stored each query `sync` speaks for: another tab may have stored a later one since. */
+  writeIds?: Record<string, string>;
 }
 
 export type YDocKey = Pick<YjsDocKey, 'entityType' | 'entityId'>;

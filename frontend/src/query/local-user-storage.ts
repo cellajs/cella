@@ -14,7 +14,6 @@ import { bindLocalUserDb, closeLocalUserDb, getLocalUserDb, notifyLocalUserChang
 import { extraLocalUserStores } from '~/query/local-user-stores.app';
 import { resetPersister, restorePersistedCache } from '~/query/persister';
 import { queryClient } from '~/query/query-client';
-import { syncStore } from '~/query/sync/sync-store';
 import { longWaitMs } from '~/utils/waits';
 
 export interface LocalUserStore {
@@ -23,16 +22,7 @@ export interface LocalUserStore {
 }
 
 /** Stores persisted in the per-user database's `kv` table; signed out, they live in memory alone. */
-export const localUserStores = [
-  seenStore,
-  syncStore,
-  navigationStore,
-  draftStore,
-  alertStore,
-  boardStore,
-  offlineFilesStore,
-  ...extraLocalUserStores,
-];
+export const localUserStores = [seenStore, navigationStore, draftStore, alertStore, boardStore, offlineFilesStore, ...extraLocalUserStores];
 
 let boundUserId: string | null = null;
 let readyPromise: Promise<void> = Promise.resolve();

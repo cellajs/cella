@@ -8,6 +8,7 @@ import { invalidateEmbeddingHosts, patchEmbeddingHosts } from '~/query/lists/emb
 import { getEntityQueryKeys, type SeqRange } from '~/query/lists/entity-query-registry';
 import * as cacheOps from '~/query/sync/cache-ops';
 import { enqueueRange, invalidateUndelivered } from '~/query/sync/fetch-prioritizer';
+import { dropRow } from '~/query/sync/sync-cursor';
 import { publishRowsRemoved } from '~/query/sync/sync-events';
 import { sourceId } from '~/query/writes/stx';
 
@@ -42,7 +43,7 @@ function removeRows(change: StreamChange, subjectIds: string[]): void {
   const { productType, action, organizationId, channelId } = change;
   const keys = getEntityQueryKeys(productType);
   for (const subjectId of subjectIds) {
-    if (action === 'moveOut') cacheOps.removeRow(productType, subjectId, organizationId);
+    if (action === 'moveOut') dropRow({ productType, organizationId }, subjectId);
     else cacheOps.markDetailStale(subjectId, keys);
   }
   publishRowsRemoved({ productType, organizationId, channelId, ids: subjectIds, softDeleted: false });

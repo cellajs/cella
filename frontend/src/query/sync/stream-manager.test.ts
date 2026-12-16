@@ -7,7 +7,7 @@ import type { LeaderMessage } from '~/query/sync/tab-coordinator';
 vi.mock('shared', () => ({ appConfig: { apiUrl: 'http://api.test', slug: 'test' } }));
 vi.mock('~/env', () => ({ isDebugMode: false }));
 vi.mock('~/lib/tracing', () => ({ reportHandledError: vi.fn() }));
-vi.mock('~/query/sync/sync-store', () => ({ syncStore: { getState: () => ({ getCatchupViews: () => [] }) } }));
+vi.mock('~/query/sync/sync-store', () => ({ catchupViews: () => [] }));
 vi.mock('~/query/lists/entity-query-registry', () => ({ getRegisteredProductEntityTypes: () => [] }));
 
 // Each case imports a fresh page: the hoisted mocks hand every page these same functions.

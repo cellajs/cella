@@ -2,7 +2,7 @@
 
 import type { StreamSignal } from 'sdk';
 import type { StreamSignalType } from 'shared/sync/stream-signal-types';
-import { syncStore } from '~/query/sync/sync-store';
+import { noteHeardSignal } from '~/query/sync/sync-store';
 
 /** `missed` is true when catchup found an unseen version: the signal holds only its type and organization. */
 export type StreamSignalHandler = (frame: StreamSignal, context: { missed: boolean }) => void;
@@ -30,6 +30,6 @@ export function handleStreamSignal(frame: StreamSignal, missed = false): void {
     }
   }
   if (!missed && !failed && frame.organizationId && frame.version !== undefined) {
-    syncStore.getState().noteHeardSignal(frame.organizationId, frame.type, frame.version);
+    noteHeardSignal(frame.organizationId, frame.type, frame.version);
   }
 }

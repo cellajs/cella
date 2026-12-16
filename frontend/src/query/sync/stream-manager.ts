@@ -21,7 +21,7 @@ import { subscribeLocalUserChange } from '~/query/local-user-db';
 import { declareViewsFromMemberships, handleStreamCatchup } from '~/query/sync/catchup';
 import { handleStreamChange } from '~/query/sync/stream-changes';
 import { handleStreamSignal } from '~/query/sync/stream-signals';
-import { syncStore } from '~/query/sync/sync-store';
+import { catchupViews } from '~/query/sync/sync-store';
 import { initTabCoordinator, type LeaderMessage, onLeaderMessage, postToFollowers } from '~/query/sync/tab-coordinator';
 import { isLeader, tabCoordinatorStore } from '~/query/sync/tab-coordinator-store';
 import { settleWithin } from '~/utils/waits';
@@ -58,7 +58,7 @@ interface StreamStore {
 /** @param signal - Aborted past the round's bound: a late answer reaches neither followers nor this tab's cache. */
 async function fetchAndProcessCatchup(signal: AbortSignal): Promise<void> {
   declareViewsFromMemberships();
-  const views = syncStore.getState().getCatchupViews(getRegisteredProductEntityTypes());
+  const views = catchupViews(getRegisteredProductEntityTypes());
   const response = await catchUpMyStream({ body: { views: views.length > 0 ? views : undefined }, signal });
   signal.throwIfAborted();
   // Posted before processing: followers fetch their gaps in parallel and get the answer even if processing fails.

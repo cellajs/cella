@@ -76,8 +76,9 @@ stubLocalStorage();
 const { createEntityKeys } = await import('~/query/lists/create-query-keys');
 const { registerEntityQueryKeys, rangeChunkSize } = await import('~/query/lists/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
-const { syncStore } = await import('~/query/sync/sync-store');
-const { flushAllNow, resetFetchPrioritizer } = await import('~/query/sync/fetch-prioritizer');
+const { catchupViews, cursorOf, resetSyncRecord, setCursor, setSignalVersion, signalVersionOf, syncStore } = await import('~/query/sync/sync-store');
+const { isRefetchDue, msUntilRefetch } = await import('~/query/sync/sync-cursor');
+const { enqueueRange, flushAllNow, resetFetchPrioritizer } = await import('~/query/sync/fetch-prioritizer');
 const { declareViewsFromMemberships, handleStreamCatchup } = await import('~/query/sync/catchup');
 const { fetchMemberships } = await import('~/modules/me/memberships-cache');
 const { handleStreamSignal } = await import('~/query/sync/stream-signals');
@@ -95,7 +96,7 @@ defineFrontendModule({
 // The fetch prioritizer holds module state, cleared between tests.
 afterEach(() => resetFetchPrioritizer());
 // A device that caught up before, unless a case starts from a fresh store.
-beforeEach(() => syncStore.getState().markCaughtUp());
+beforeEach(() => syncStore.setState({ caughtUpAt: Date.now() }));
 
 const rangeRequest = (afterSeq: number, untilSeq: number) => ({
   organizationId: 'org-1',
@@ -118,7 +119,7 @@ const observeList = (queryKey: readonly unknown[]) => {
 describe('catchup processor (view-driven)', () => {
   afterEach(() => {
     queryClient.clear();
-    syncStore.getState().reset();
+    resetSyncRecord();
     vi.clearAllMocks();
   });
 
@@ -133,18 +134,18 @@ describe('catchup processor (view-driven)', () => {
     const answer = okViewResponse(6);
 
     // The leader was at 5 when it sent the request this answers.
-    syncStore.getState().moveCursor('org-1', 'attachment', 5);
+    setCursor({ organizationId: 'org-1', productType: 'attachment' }, 5);
     queryClient.setQueryData(keys.list.org('org-1'), staleList);
     await handleStreamCatchup(answer);
     expect(rangeFetch).toHaveBeenLastCalledWith(rangeRequest(5, 6));
 
     // A follower's store and cache: it missed more than the leader did, and the same answer is all it gets.
-    syncStore.getState().moveCursor('org-1', 'attachment', 2);
+    setCursor({ organizationId: 'org-1', productType: 'attachment' }, 2);
     queryClient.setQueryData(keys.list.org('org-1'), staleList);
     await handleStreamCatchup(answer);
 
     expect(rangeFetch).toHaveBeenLastCalledWith(rangeRequest(2, 6));
-    expect(syncStore.getState().getCursor('org-1', 'attachment')).toBe(6);
+    expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(6);
     expect(queryClient.getQueryData(keys.list.org('org-1'))).toMatchObject({ results: [{ id: 'attachment-1', name: 'fresh' }] });
   });
 
@@ -153,14 +154,14 @@ describe('catchup processor (view-driven)', () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [{ id: 'attachment-6', organizationId: 'org-1', seq: 6 }], totalSize: 1 }));
     registerEntityQueryKeys(keys, rangeFetch);
-    syncStore.getState().moveCursor('org-1', 'attachment', 4);
+    setCursor({ organizationId: 'org-1', productType: 'attachment' }, 4);
     queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
 
     await handleStreamCatchup(okViewResponse(9));
     await handleStreamCatchup(okViewResponse(9));
 
     expect(rangeFetch).toHaveBeenCalledExactlyOnceWith(rangeRequest(4, 9));
-    expect(syncStore.getState().getCursor('org-1', 'attachment')).toBe(9);
+    expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(9);
     expect(queryClient.getQueryState(keys.list.org('org-1'))?.isInvalidated).toBe(true);
   });
 
@@ -169,14 +170,14 @@ describe('catchup processor (view-driven)', () => {
     const rangeFetch = vi.fn(async () => ({ results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'renamed', seq: 43 }], totalSize: 1 }));
     registerEntityQueryKeys(keys, rangeFetch);
     // A fresh profile whose route loader read before the subscription: the frontier cannot vouch for its rows.
-    syncStore.getState().reset();
+    resetSyncRecord();
     queryClient.setQueryData(keys.list.org('org-1'), { results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'loaded' }], totalSize: 1 });
 
     await handleStreamCatchup(okViewResponse(42));
 
     expect(rangeFetch).not.toHaveBeenCalled();
     expect(fetchMemberships).not.toHaveBeenCalled();
-    expect(syncStore.getState().getCursor('org-1', 'attachment')).toBe(42);
+    expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(42);
     expect(queryClient.getQueryState(keys.list.org('org-1'))?.isInvalidated).toBe(true);
 
     // The reload's catchup.
@@ -184,7 +185,7 @@ describe('catchup processor (view-driven)', () => {
 
     expect(rangeFetch).toHaveBeenCalledExactlyOnceWith(rangeRequest(42, 43));
     expect(fetchMemberships).toHaveBeenCalledOnce();
-    expect(syncStore.getState().getCursor('org-1', 'attachment')).toBe(43);
+    expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(43);
   });
 
   it('an opaque view falls back to invalidation of cached lists, no numbers consumed', async () => {
@@ -192,7 +193,7 @@ describe('catchup processor (view-driven)', () => {
     const rangeFetch = vi.fn(async () => ({ results: [], totalSize: 0 }));
     registerEntityQueryKeys(keys, rangeFetch);
 
-    syncStore.getState().moveCursor('org-1', 'attachment', 4);
+    setCursor({ organizationId: 'org-1', productType: 'attachment' }, 4);
     queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
 
@@ -205,7 +206,7 @@ describe('catchup processor (view-driven)', () => {
     expect(rangeFetch).not.toHaveBeenCalled();
     expect(invalidateSpy).toHaveBeenCalledWith(expect.objectContaining({ queryKey: keys.list.org('org-1') }));
     // Cursor untouched: opaque answers carry no frontier to advance to.
-    expect(syncStore.getState().getCursor('org-1', 'attachment')).toBe(4);
+    expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(4);
   });
 
   it("moves an opaque view's cursor to the highest position its embedding hint read, and refetches the hosts of the rows it names", async () => {
@@ -215,13 +216,13 @@ describe('catchup processor (view-driven)', () => {
     const attachmentKeys = createEntityKeys<Record<string, never>>('attachment');
     registerEntityQueryKeys(labelKeys, vi.fn());
     registerEntityQueryKeys(attachmentKeys, vi.fn());
-    syncStore.getState().moveCursor('org-1', label, 4);
+    setCursor({ organizationId: 'org-1', productType: label }, 4);
     // The host's copy of the label and the label's detail, both from before the rename.
     queryClient.setQueryData(attachmentKeys.list.org('org-1'), {
       results: [{ id: 'att-1', organizationId: 'org-1', labels: [{ id: 'label-1', name: 'old' }] }],
       totalSize: 1,
     });
-    queryClient.setQueryData(labelKeys.detail.byId('label-1'), { id: 'label-1', name: 'old' });
+    queryClient.setQueryData(labelKeys.detail.byId('label-1'), { id: 'label-1', organizationId: 'org-1', name: 'old' });
 
     await handleStreamCatchup({
       organizations: { 'org-1': { signals: {}, propagation: [{ embeddedProductType: label, update: ['label-1'], remove: [], untilSeq: 9 }] } },
@@ -229,7 +230,7 @@ describe('catchup processor (view-driven)', () => {
       generation: 1,
     });
 
-    expect(syncStore.getState().getCursor('org-1', label)).toBe(9);
+    expect(cursorOf({ organizationId: 'org-1', productType: label })).toBe(9);
     // Nothing fetched the renamed label and no read past the moved cursor names it: its copies are marked here.
     expect(queryClient.getQueryState(attachmentKeys.list.org('org-1'))?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(labelKeys.detail.byId('label-1'))?.isInvalidated).toBe(true);
@@ -241,7 +242,7 @@ describe('catchup after the server rebuilt its sync books', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     queryClient.clear();
-    syncStore.getState().reset();
+    resetSyncRecord();
     vi.clearAllMocks();
   });
 
@@ -251,16 +252,25 @@ describe('catchup after the server rebuilt its sync books', () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [], totalSize: 0 }));
     registerEntityQueryKeys(keys, rangeFetch);
-    syncStore.getState().adoptGeneration(1, 0);
+    syncStore.setState({ generation: 1 });
     // Sequence values restart after a rebuild: 40 says nothing about the books the frontier 12 belongs to.
-    syncStore.getState().moveCursor('org-1', 'attachment', 40);
+    setCursor({ organizationId: 'org-1', productType: 'attachment' }, 40);
     queryClient.setQueryData(keys.list.org('org-1'), { results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'stale' }], totalSize: 1 });
     queryClient.setQueryData(keys.detail.byId('attachment-1'), { id: 'attachment-1', organizationId: 'org-1', name: 'stale' });
     return { keys, rangeFetch, ...observeList(keys.list.org('org-1')) };
   };
 
-  it('must not fetch a range from a cursor of the old books: it refetches what is cached once, at its share of the spread, and takes the frontier as its baseline', async () => {
+  it('must not fetch a range from a cursor of the old books: it refetches what is cached once, at its share of the spread, and takes the frontier as its cursor', async () => {
     const { keys, rangeFetch, listFetch, unsubscribe } = startOnOldBooks();
+    enqueueRange({
+      productType: 'attachment',
+      organizationId: 'org-1',
+      tenantId: 'tenant-1',
+      path: 'org-1',
+      afterSeq: 40,
+      untilSeq: 45,
+      hasCreates: false,
+    });
 
     await handleStreamCatchup({ ...okViewResponse(12), organizations: { 'org-1': { signals: {}, spreadWindow: 10_000 } }, generation: 2 });
     // Every client hears of the rebuild at once: none refetches before its share of the spread.
@@ -271,22 +281,20 @@ describe('catchup after the server rebuilt its sync books', () => {
     expect(listFetch).toHaveBeenCalledOnce();
     expect(rangeFetch).not.toHaveBeenCalled();
     expect(syncStore.getState().generation).toBe(2);
-    expect(syncStore.getState().getCursor('org-1', 'attachment')).toBe(12);
+    expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(12);
     expect(queryClient.getQueryState(keys.detail.byId('attachment-1'))?.isInvalidated).toBe(true);
     unsubscribe();
   });
 
-  it('must not lose the refetch to a reload before its share of the spread: the next catchup arms it again, the one after does not repeat it', async () => {
+  it('refetches once: the next catchup of the same books repeats nothing', async () => {
     const { listFetch, unsubscribe } = startOnOldBooks();
+    const answer = { ...okViewResponse(12), organizations: { 'org-1': { signals: {}, spreadWindow: 10_000 } }, generation: 2 };
 
-    await handleStreamCatchup({ ...okViewResponse(12), organizations: { 'org-1': { signals: {}, spreadWindow: 10_000 } }, generation: 2 });
-    // The tab reloads: its timer is gone, the store it persisted with the cursor reset is not.
-    vi.clearAllTimers();
-    await handleStreamCatchup({ ...okViewResponse(12), organizations: { 'org-1': { signals: {}, spreadWindow: 10_000 } }, generation: 2 });
+    await handleStreamCatchup(answer);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(listFetch).toHaveBeenCalledOnce();
 
-    await handleStreamCatchup({ ...okViewResponse(12), organizations: { 'org-1': { signals: {}, spreadWindow: 10_000 } }, generation: 2 });
+    await handleStreamCatchup(answer);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(listFetch).toHaveBeenCalledOnce();
     unsubscribe();
@@ -297,19 +305,19 @@ describe('catchup after the device was away longer than the activity window', ()
   afterEach(() => {
     vi.useRealTimers();
     queryClient.clear();
-    syncStore.getState().reset();
+    resetSyncRecord();
     vi.clearAllMocks();
   });
 
   // The server removes tombstones past the deleted-items period: a range from a cursor that old can miss deletes.
-  it('must not fetch a range from its old cursor: it refetches what is cached once, at once, and takes the frontier as its baseline', async () => {
+  it('must not fetch a range from its old cursor: it refetches what is cached once, at once, and takes the frontier as its cursor', async () => {
     vi.useFakeTimers();
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [], totalSize: 0 }));
     registerEntityQueryKeys(keys, rangeFetch);
-    syncStore.getState().adoptGeneration(1, 0);
-    syncStore.getState().moveCursor('org-1', 'attachment', 40);
-    syncStore.getState().markCaughtUp();
+    syncStore.setState({ generation: 1 });
+    setCursor({ organizationId: 'org-1', productType: 'attachment' }, 40);
+    syncStore.setState({ caughtUpAt: Date.now() });
     queryClient.setQueryData(keys.list.org('org-1'), { results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'stale' }], totalSize: 1 });
     const { listFetch, unsubscribe } = observeList(keys.list.org('org-1'));
 
@@ -321,7 +329,7 @@ describe('catchup after the device was away longer than the activity window', ()
 
     expect(listFetch).toHaveBeenCalledOnce();
     expect(rangeFetch).not.toHaveBeenCalled();
-    expect(syncStore.getState().getCursor('org-1', 'attachment')).toBe(52);
+    expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(52);
     unsubscribe();
   });
 });
@@ -329,7 +337,7 @@ describe('catchup after the device was away longer than the activity window', ()
 describe('catchup → fetch prioritizer fold', () => {
   afterEach(() => {
     queryClient.clear();
-    syncStore.getState().reset();
+    resetSyncRecord();
     vi.clearAllMocks();
   });
 
@@ -341,7 +349,7 @@ describe('catchup → fetch prioritizer fold', () => {
     const rangeFetch = vi.fn(async () => ({ results: [{ id: 'att-1', organizationId: 'org-1', seq: 9 }], totalSize: 1 }));
     registerEntityQueryKeys(keys, rangeFetch);
 
-    syncStore.getState().moveCursor('org-1', 'attachment', 4);
+    setCursor({ organizationId: 'org-1', productType: 'attachment' }, 4);
     queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
 
     const hint = { embeddedProductType: 'attachment', update: ['host-1'], remove: [], untilSeq: 9 };
@@ -351,12 +359,12 @@ describe('catchup → fetch prioritizer fold', () => {
     // The hint waits for the range that carries the fresh embedded rows, and the cursor for their ingestion.
     expect(rangeFetch).not.toHaveBeenCalled();
     expect(propagateEmbeddingsSpy).not.toHaveBeenCalled();
-    expect(syncStore.getState().getCursor('org-1', 'attachment')).toBe(4);
+    expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(4);
 
     await flushAllNow();
     expect(rangeFetch).toHaveBeenCalledExactlyOnceWith(rangeRequest(4, 9));
     expect(propagateEmbeddingsSpy).toHaveBeenCalledExactlyOnceWith(hint);
-    expect(syncStore.getState().getCursor('org-1', 'attachment')).toBe(9);
+    expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(9);
   });
 
   it('propagates at once for a viewing org, whose delta fetch was awaited inline', async () => {
@@ -367,7 +375,7 @@ describe('catchup → fetch prioritizer fold', () => {
     const rangeFetch = vi.fn(async () => ({ results: [{ id: 'att-1', organizationId: 'org-1', seq: 9 }], totalSize: 1 }));
     registerEntityQueryKeys(keys, rangeFetch);
 
-    syncStore.getState().moveCursor('org-1', 'attachment', 4);
+    setCursor({ organizationId: 'org-1', productType: 'attachment' }, 4);
     queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
 
     const hint = { embeddedProductType: 'attachment', update: ['host-1'], remove: [], untilSeq: 9 };
@@ -382,7 +390,7 @@ describe('catchup → fetch prioritizer fold', () => {
 describe('a versioned signal heard live', () => {
   afterEach(() => {
     queryClient.clear();
-    syncStore.getState().reset();
+    resetSyncRecord();
     vi.clearAllMocks();
   });
 
@@ -394,7 +402,7 @@ describe('a versioned signal heard live', () => {
   const deleted = (version: number) => ({ type: 'channel.deleted', organizationId: 'org-1', subjectId: `project-${version}`, version });
 
   it('is not run again at the next catchup', async () => {
-    syncStore.getState().setSignalVersion('org-1', 'channel.deleted', 3);
+    setSignalVersion('org-1', 'channel.deleted', 3);
 
     handleStreamSignal(deleted(4));
     await handleStreamCatchup(signalsAnswer(4));
@@ -403,7 +411,7 @@ describe('a versioned signal heard live', () => {
   });
 
   it('must not hide one missed across a stream break: the next catchup still runs it', async () => {
-    syncStore.getState().setSignalVersion('org-1', 'channel.deleted', 3);
+    setSignalVersion('org-1', 'channel.deleted', 3);
 
     // Version 4 went out while the stream was down; 5 arrives on the new stream.
     handleStreamSignal(deleted(5));
@@ -413,12 +421,12 @@ describe('a versioned signal heard live', () => {
       [deleted(5), { missed: false }],
       [{ type: 'channel.deleted', organizationId: 'org-1', subjectId: null }, { missed: true }],
     ]);
-    expect(syncStore.getState().getSignalVersion('org-1', 'channel.deleted')).toBe(5);
+    expect(signalVersionOf('org-1', 'channel.deleted')).toBe(5);
   });
 
   it('must not take the version of one whose live handler threw: the next catchup runs it again', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    syncStore.getState().setSignalVersion('org-1', 'channel.deleted', 3);
+    setSignalVersion('org-1', 'channel.deleted', 3);
     channelDeleted.mockImplementationOnce(() => {
       throw new Error('handler failed');
     });
@@ -432,8 +440,8 @@ describe('a versioned signal heard live', () => {
 
   it('must not hide one after the books were rebuilt, whose new count reaches the stored version by coincidence', async () => {
     vi.useFakeTimers();
-    syncStore.getState().adoptGeneration(1, 0);
-    syncStore.getState().setSignalVersion('org-1', 'channel.deleted', 5);
+    syncStore.setState({ generation: 1 });
+    setSignalVersion('org-1', 'channel.deleted', 5);
 
     await handleStreamCatchup({ ...signalsAnswer(5), generation: 2 });
     vi.useRealTimers();
@@ -471,7 +479,7 @@ describe('catchup processor: a new generation', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     queryClient.clear();
-    syncStore.getState().reset();
+    resetSyncRecord();
   });
 
   const generationAnswer = (generation: number, spreadWindow: number): CatchUpMyStreamResponse => ({
@@ -490,7 +498,7 @@ describe('catchup processor: a new generation', () => {
     const other = observeList(keys.list.org('org-2'));
     await vi.waitFor(() => expect(viewed.listFetch).toHaveBeenCalledOnce());
     await vi.waitFor(() => expect(other.listFetch).toHaveBeenCalledOnce());
-    syncStore.getState().adoptGeneration(1, 0);
+    syncStore.setState({ generation: 1 });
     tab.hide();
 
     await handleStreamCatchup(generationAnswer(2, 0));
@@ -504,21 +512,22 @@ describe('catchup processor: a new generation', () => {
     tab.show();
     await vi.waitFor(() => expect(viewed.listFetch).toHaveBeenCalledTimes(2));
     expect(other.listFetch).toHaveBeenCalledOnce();
-    expect(syncStore.getState().refetchDueAt).toBeNull();
+    expect(isRefetchDue()).toBe(false);
     viewed.unsubscribe();
     other.unsubscribe();
   });
 
   it('is due within the window the answer carries, never the moment it arrives', async () => {
+    vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    syncStore.getState().adoptGeneration(1, 0);
-    const before = Date.now();
+    syncStore.setState({ generation: 1 });
 
     await handleStreamCatchup(generationAnswer(2, 20_000));
 
-    const { refetchDueAt } = syncStore.getState();
-    expect(refetchDueAt).not.toBeNull();
-    expect((refetchDueAt ?? 0) - before).toBeGreaterThanOrEqual(10_000);
+    expect(isRefetchDue()).toBe(true);
+    expect(msUntilRefetch()).toBe(10_000);
+    await vi.advanceTimersByTimeAsync(10_000);
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 });
@@ -527,7 +536,7 @@ describe('catchup processor: a new generation', () => {
 describe('catchup after a membership was gained while away', () => {
   afterEach(() => {
     queryClient.clear();
-    syncStore.getState().reset();
+    resetSyncRecord();
     vi.clearAllMocks();
   });
 
@@ -557,7 +566,7 @@ describe('catchup after a membership was gained while away', () => {
 describe('declareViewsFromMemberships', () => {
   afterEach(() => {
     queryClient.clear();
-    syncStore.getState().reset();
+    resetSyncRecord();
   });
 
   const orgMemberships = (...organizationIds: string[]) => ({
@@ -569,11 +578,11 @@ describe('declareViewsFromMemberships', () => {
     registerEntityQueryKeys(createEntityKeys('attachment'));
     queryClient.setQueryData(['me', 'memberships'], orgMemberships('org-1', 'org-2'));
     // A fresh client: nothing stored, so a request built now would declare no view at all.
-    expect(syncStore.getState().getCatchupViews(['attachment'])).toEqual([]);
+    expect(catchupViews(['attachment'])).toEqual([]);
 
     declareViewsFromMemberships();
 
-    expect(syncStore.getState().getCatchupViews(['attachment'])).toEqual([
+    expect(catchupViews(['attachment'])).toEqual([
       { organizationId: 'org-1', productType: 'attachment', cursor: 0 },
       { organizationId: 'org-2', productType: 'attachment', cursor: 0 },
     ]);
@@ -582,10 +591,10 @@ describe('declareViewsFromMemberships', () => {
   it('must not put the cursor of a known organization back', () => {
     registerEntityQueryKeys(createEntityKeys('attachment'));
     queryClient.setQueryData(['me', 'memberships'], orgMemberships('org-1'));
-    syncStore.getState().moveCursor('org-1', 'attachment', 7);
+    setCursor({ organizationId: 'org-1', productType: 'attachment' }, 7);
 
     declareViewsFromMemberships();
 
-    expect(syncStore.getState().getCursor('org-1', 'attachment')).toBe(7);
+    expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(7);
   });
 });

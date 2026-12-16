@@ -44,7 +44,7 @@ const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-reg
 const { queryClient } = await import('~/query/query-client');
 const { handleStreamCatchup } = await import('~/query/sync/catchup');
 const { handleStreamSignal } = await import('~/query/sync/stream-signals');
-const { syncStore } = await import('~/query/sync/sync-store');
+const { resetSyncRecord, setSignalVersion, syncStore } = await import('~/query/sync/sync-store');
 // The module registers the handlers of the channel signals.
 await import('~/modules/entities/entities-module');
 
@@ -77,19 +77,19 @@ const updated = (subjectId: string, version: number, spreadWindow?: number): Str
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-beforeEach(() => syncStore.getState().markCaughtUp());
+beforeEach(() => syncStore.setState({ caughtUpAt: Date.now() }));
 
 afterEach(() => {
   for (const unsubscribe of unsubscribes.splice(0)) unsubscribe();
   queryClient.clear();
-  syncStore.getState().reset();
+  resetSyncRecord();
 });
 
 describe('channel.updated', () => {
   it('refetches the channel lists on screen at catchup when this client missed a version, as one whose stream was down during an archive', async () => {
     const projects = await observeList(projectList);
     const organizations = await observeList(organizationList);
-    syncStore.getState().setSignalVersion('org-1', 'channel.updated', 3);
+    setSignalVersion('org-1', 'channel.updated', 3);
 
     await handleStreamCatchup({ organizations: { 'org-1': { signals: { 'channel.updated': 4 } } }, views: [], generation: 1 });
 

@@ -5,9 +5,9 @@ import { defineFrontendModule } from '~/lib/module';
 import { invalidateChannelDetails, invalidateChannelList } from '~/modules/entities/channel-caches';
 import { invalidateMemberships, refetchMembershipRoles } from '~/modules/me/memberships-cache';
 import { invalidateMemberQueries, isAnsweredEcho } from '~/modules/memberships/member-refresh';
-import { getEntityQueryKeys, getRegisteredProductEntityTypes } from '~/query/lists/entity-query-registry';
-import { invalidateEntityListForOrg } from '~/query/sync/cache-ops';
+import { getRegisteredProductEntityTypes } from '~/query/lists/entity-query-registry';
 import { streamManager } from '~/query/sync/stream-manager';
+import { markView } from '~/query/sync/sync-cursor';
 import { syncStore } from '~/query/sync/sync-store';
 
 defineFrontendModule({
@@ -34,7 +34,7 @@ defineFrontendModule({
       void refetchMembershipRoles(organizationId).then((organizationIds) => {
         for (const changedOrganizationId of organizationIds) {
           for (const productType of getRegisteredProductEntityTypes()) {
-            invalidateEntityListForOrg(getEntityQueryKeys(productType), changedOrganizationId, 'active');
+            markView({ organizationId: changedOrganizationId, productType }, 'active');
           }
         }
       });

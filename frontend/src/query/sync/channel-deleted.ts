@@ -13,8 +13,8 @@ import { forEachListQuery, isRow, listRows } from '~/query/lists/list-data';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import { invalidateUndelivered } from '~/query/sync/fetch-prioritizer';
+import { isRefetchDue } from '~/query/sync/sync-cursor';
 import { publishRowsMissed, publishRowsRemoved } from '~/query/sync/sync-events';
-import { syncStore } from '~/query/sync/sync-store';
 
 const productTypesBelowChannels = () =>
   getRegisteredProductEntityTypes().filter((type) => hierarchy.getOrderedAncestors(type).some((ancestor) => ancestor !== 'organization'));
@@ -63,7 +63,7 @@ export function handleChannelDeleted({ organizationId, subjectId }: StreamSignal
 
   // The channels' memberships and invitations left by the same cascade.
   invalidateMemberQueries(organizationId);
-  if (!subjectId && syncStore.getState().refetchDueAt !== null) return;
+  if (!subjectId && isRefetchDue()) return;
 
   const productTypes = productTypesBelowChannels();
   // The channel's id stands for the path of the rows it held: its ancestors are not read here.

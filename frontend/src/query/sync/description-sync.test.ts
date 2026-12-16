@@ -2,6 +2,7 @@
 
 import type { ProductEntityType } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SeqRange } from '~/query/lists/entity-query-registry';
 import { stubLocalStorage } from '~/query/tests/query-client-env';
 
 vi.mock('shared', async (importOriginal) => {
@@ -33,10 +34,17 @@ const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-reg
 const { queryClient } = await import('~/query/query-client');
 const { registerDescriptionColumns } = await import('~/modules/common/description/description-columns');
 const { patchCollaborativeDescription } = await import('~/modules/common/description/description-updater');
-const { fetchRangeAndPatch } = await import('~/query/sync/cache-ops');
+const { fetchRange, writeServerRows } = await import('~/query/sync/cache-ops');
 
 // The synthetic 'task' type exists only in this file's shared mock, hence the cast.
 const task = 'task' as ProductEntityType;
+
+/** Reads a range and writes its rows, as a flush does. */
+async function readRange(productType: ProductEntityType, organizationId: string, tenantId: string, range: SeqRange) {
+  const answer = await fetchRange({ organizationId, productType, ...range }, tenantId);
+  writeServerRows(productType, answer.rows, organizationId);
+  return answer;
+}
 
 interface TaskRow {
   id: string;
@@ -110,7 +118,7 @@ describe('a remote change of a row with a pending mutation', () => {
     buildPendingUpdate('task-1');
     serverReturns(row('server', { stx: written({ description: 'T2' }) }));
 
-    const { status } = await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
+    const { status } = await readRange(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
 
     expect(status).toBe('ok');
     for (const cached of [detail(), homeRow(), filteredRow()]) expect(cached?.description).toBe('optimistic');
@@ -126,7 +134,7 @@ describe('Yjs-owned fields on a server row', () => {
       // The relay has not saved yet: the server row holds the older body under the seeded row's stamp.
       serverReturns(row('older'));
 
-      await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
+      await readRange(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
 
       const copies = [detail(), homeRow(), filteredRow()].filter((copy) => copy !== undefined);
       expect(copies).toHaveLength(withDetail ? 3 : 2);
@@ -139,7 +147,7 @@ describe('Yjs-owned fields on a server row', () => {
     patchCollaborativeDescription(task, row('older'), 'newer');
     serverReturns(row('saved', { stx: written({ description: 'T2' }) }));
 
-    await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
+    await readRange(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
 
     for (const cached of [detail(), homeRow(), filteredRow()]) {
       expect(cached).toMatchObject({ description: 'saved', stx: { fieldTimestamps: { description: 'T2' } } });
@@ -152,7 +160,7 @@ describe('Yjs-owned fields on a server row', () => {
     // Another user's write of a different field: the stale row stamps that field alone.
     serverReturns(row('created', { name: 'Reordered', stx: written({ name: 'T5' }) }));
 
-    await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
+    await readRange(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
 
     expect(detail()).toMatchObject({ description: 'edited', name: 'Reordered' });
     expect(homeRow()).toMatchObject({ description: 'edited', name: 'Reordered' });
@@ -163,7 +171,7 @@ describe('Yjs-owned fields on a server row', () => {
     const { stx: _stx, ...withoutStx } = row('server');
     serverReturns(withoutStx as TaskRow);
 
-    await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
+    await readRange(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
 
     expect(detail()?.description).toBe('server');
     expect(homeRow()?.description).toBe('server');
@@ -174,11 +182,11 @@ describe('Yjs-owned fields on a server row', () => {
     seedCaches(row('patched', { summary: 'patched summary' }));
     serverReturns(row('older', { summary: 'older summary' }));
 
-    await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
+    await readRange(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
     expect(homeRow()).toMatchObject({ description: 'patched', summary: 'patched summary' });
 
     serverReturns(row('saved', { summary: 'saved summary', stx: written({ description: 'T2' }) }));
-    await fetchRangeAndPatch(task, 'org-1', 'tenant-1', { afterSeq: 5, untilSeq: 6 });
+    await readRange(task, 'org-1', 'tenant-1', { afterSeq: 5, untilSeq: 6 });
     expect(homeRow()).toMatchObject({ description: 'saved', summary: 'saved summary' });
     expect(detail()).toMatchObject({ description: 'saved', summary: 'saved summary' });
   });
