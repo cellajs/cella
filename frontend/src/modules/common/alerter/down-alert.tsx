@@ -20,6 +20,7 @@ export function DownAlert() {
     <div className="pointer-events-auto fixed right-4 left-4 z-2000 max-sm:top-4 sm:bottom-4">
       <Alert variant="destructive" onClose={() => setIsDismissed(true)} className="soft-border-strong shadow-floating">
         <ServerOffIcon />
+        {/* The title sits in the description to keep the bar one line high. */}
         <AlertDescription>
           <span className="font-bold">{t('c:server_unreachable')}</span>
           <span className="mx-2">&#183;</span>

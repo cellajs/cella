@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/mod
 import { cn } from '~/utils/cn';
 
 interface ToolCardProps {
-  label?: TKey;
+  title?: TKey;
   resource?: TKey;
   description?: ReactNode;
   /** The draft id of the form inside: the title shows the form's unsaved badge. */
@@ -17,15 +17,15 @@ interface ToolCardProps {
   children: ReactNode;
 }
 
-export function ToolCard({ label, resource, description, formId, className, children }: ToolCardProps) {
+export function ToolCard({ title, resource, description, formId, className, children }: ToolCardProps) {
   const { t } = useTranslation();
-  const title = label && t(label, { resource: resource ? t(resource) : '' });
+  const titleText = title && t(title, { resource: resource ? t(resource) : '' });
 
   return (
     <Card className={cn('max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent', className)}>
-      {title && (
+      {titleText && (
         <CardHeader className="max-sm:px-0">
-          <CardTitle level={2}>{formId ? <UnsavedBadge title={title} formId={formId} /> : title}</CardTitle>
+          <CardTitle level={2}>{formId ? <UnsavedBadge title={titleText} formId={formId} /> : titleText}</CardTitle>
           {description && <CardDescription>{description}</CardDescription>}
         </CardHeader>
       )}

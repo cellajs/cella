@@ -2,6 +2,7 @@
 
 import { useTranslation } from 'react-i18next';
 import type { ApiError } from '~/lib/api';
+import { errorReportText } from '~/lib/get-error-info';
 import { CodeCopyButton } from '~/modules/common/code-copy-button';
 
 interface ApiErrorDescriptionProps {
@@ -14,18 +15,6 @@ interface ApiErrorDescriptionProps {
 export function ApiErrorDescription({ message, cause, report }: ApiErrorDescriptionProps) {
   const { t } = useTranslation();
 
-  const reportText = (error: ApiError) =>
-    [
-      [t('c:request_id'), error.instance],
-      [t('c:type'), error.type],
-      [t('c:http_status'), error.status],
-      [t('c:docs.request'), [error.method, error.path].filter(Boolean).join(' ')],
-      [t('c:timestamp'), error.timestamp],
-    ]
-      .filter(([, value]) => value)
-      .map(([label, value]) => `${label}: ${value}`)
-      .join('\n');
-
   return (
     <div className="flex flex-col gap-1">
       {message && <p>{message}</p>}
@@ -35,7 +24,7 @@ export function ApiErrorDescription({ message, cause, report }: ApiErrorDescript
           <span className="min-w-0">
             {t('c:request_id')}: <span className="font-mono break-all">{report.instance}</span>
           </span>
-          <CodeCopyButton value={() => reportText(report)} variant="ghost" size="icon-micro" className="shrink-0" />
+          <CodeCopyButton value={() => errorReportText(report)} variant="ghost" size="icon-micro" className="shrink-0" />
         </p>
       )}
     </div>

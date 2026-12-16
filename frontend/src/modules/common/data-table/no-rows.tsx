@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { SearchIcon } from 'lucide-react';
+import { BirdIcon, SearchIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
@@ -30,5 +30,5 @@ export function NoRows({ isFiltered, onResetFilters, isFetching, emptyContent }:
       </ContentPlaceholder>
     );
   }
-  return emptyContent ?? <p className="p-8 text-center">{t('c:no_resource_yet', { resource })}</p>;
+  return emptyContent ?? <ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource }} />;
 }

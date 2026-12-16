@@ -11,13 +11,13 @@ const meta = { title: 'common/SimpleHeader', component: SimpleHeader, tags: ['au
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = { args: { heading: 'Page title' as TKey, text: 'This is a description of the page content.' as TKey } };
+export const Default: Story = { args: { title: 'Page title' as TKey, text: 'This is a description of the page content.' as TKey } };
 
-export const HeadingOnly: Story = { args: { heading: 'Settings' as TKey } };
+export const TitleOnly: Story = { args: { title: 'Settings' as TKey } };
 
 export const WithChildren: Story = {
   args: {
-    heading: 'Members' as TKey,
+    title: 'Members' as TKey,
     text: 'Manage your organization members.' as TKey,
     children: <span className="text-muted-foreground text-xs">12 members</span>,
   },

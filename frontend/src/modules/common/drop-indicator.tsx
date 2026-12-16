@@ -9,7 +9,7 @@ interface DropIndicatorProps {
   gap?: number;
 }
 
-export function DropIndicator({ edge, className = '', gap = 0 }: DropIndicatorProps) {
+export function DropIndicator({ edge, className, gap = 0 }: DropIndicatorProps) {
   return (
     <div
       style={{ [edge]: `${-gap / 2}rem` }}

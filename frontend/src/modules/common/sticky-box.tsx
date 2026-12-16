@@ -79,7 +79,7 @@ export function useStackedPin(ref: RefObject<HTMLElement | null>, enabled: boole
 type HidePhase = 'flow' | 'parked' | 'pinned' | 'hidden';
 
 /** Pins below the bars that publish a stack variable; its own `publishVar` never counts, or it would inherit its own height. */
-export function StickyBox({ offsetTop = 0, hideWhenOutOfView, publishVar, children, className, style, ...rest }: StickyBoxProps) {
+export function StickyBox({ offsetTop = 0, hideWhenOutOfView, publishVar, children, className, style, ...props }: StickyBoxProps) {
   const barRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
@@ -161,9 +161,9 @@ export function StickyBox({ offsetTop = 0, hideWhenOutOfView, publishVar, childr
         // Unstuck through CSS while editing: a second render tree would remount the content on every focus change.
         className={cn(className, 'in-[.text-editing]:static!')}
         style={barStyle}
-        {...rest}
+        {...props}
         onFocus={(event) => {
-          rest.onFocus?.(event);
+          props.onFocus?.(event);
           if (phase === 'parked' || phase === 'hidden') setPhase('pinned');
         }}
       >

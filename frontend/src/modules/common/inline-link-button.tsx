@@ -1,8 +1,7 @@
 // review:unreviewed
 
-import type { ComponentProps } from 'react';
-import { Button } from '~/modules/ui/button';
+import { Button, type ButtonProps } from '~/modules/ui/button';
 
-export function InlineLinkButton(props: Omit<ComponentProps<typeof Button>, 'variant' | 'size' | 'className'>) {
+export function InlineLinkButton(props: Omit<ButtonProps, 'variant' | 'size' | 'className'>) {
   return <Button variant="link" size="auto" className="text-[length:inherit]" {...props} />;
 }

@@ -1,12 +1,12 @@
 // review:unreviewed
 
-import type { RefObject } from 'react';
 import type { Language } from 'shared';
-import { contactFormHandler } from '~/modules/common/contact-form/contact-form-handler';
+import { openContactDialog } from '~/modules/common/contact-form/open-contact-dialog';
+import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
 
 /** Opens the support chat, or the contact form while the chat is not loaded. */
-export const askForHelp = (ref: RefObject<HTMLButtonElement | null>) => {
-  if (!window.Gleap) return contactFormHandler(ref);
+export const askForHelp = (triggerRef: TriggerRef) => {
+  if (!window.Gleap) return openContactDialog(triggerRef);
   window.Gleap.openConversations();
 };
 

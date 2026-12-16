@@ -10,6 +10,7 @@ import type { PlacementDescriptor } from '~/lib/placements';
 import { ConfirmForm } from '~/modules/common/confirm/confirm-form';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { NamedText } from '~/modules/common/named-text';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { ToolCard } from '~/modules/common/tool-card';
 import { useArchiveChannelMutation } from '~/modules/entities/query';
 import type { EnrichedChannel } from '~/modules/entities/types';
@@ -41,17 +42,17 @@ interface ArchiveChannelFormProps {
   channel: EnrichedChannel;
   /** Switch to include the channels inside, with its starting state; absent, they keep their state. */
   descendants?: { label: string; on: boolean };
-  close: () => void;
 }
 
-function ArchiveChannelForm({ channel, descendants, close }: ArchiveChannelFormProps) {
+function ArchiveChannelForm({ channel, descendants }: ArchiveChannelFormProps) {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
   const switchId = useId();
   const [includeDescendants, setIncludeDescendants] = useState(descendants?.on ?? false);
   const { mutate, isPending } = useArchiveChannelMutation();
 
   const archives = !channel.archived;
-  const confirm = () => mutate({ channel, archived: archives, includeDescendants }, { onSuccess: close });
+  const confirm = () => mutate({ channel, archived: archives, includeDescendants }, { onSuccess: () => overlay?.close() });
 
   return (
     <div className="flex flex-col gap-6">
@@ -64,7 +65,7 @@ function ArchiveChannelForm({ channel, descendants, close }: ArchiveChannelFormP
       <ConfirmForm
         icon={archives ? ArchiveIcon : ArchiveRestoreIcon}
         label={t(archives ? 'c:archive' : 'c:unarchive')}
-        pending={isPending}
+        loading={isPending}
         onConfirm={confirm}
       />
     </div>
@@ -90,7 +91,6 @@ export function ArchiveToolCard({ channel, descendantsDefault }: ArchiveToolCard
   const { archived, name } = channel;
   const resource = `c:${channel.entityType}` as const;
   const resourceName = t(resource);
-  const dialogId = `archive-${channel.entityType}`;
 
   const descendantTypes = hierarchy.getOrderedDescendants(channel.entityType).filter(hierarchy.isChannel);
   const counts = descendantTypes.flatMap((type) => channel.included?.counts?.entities?.[type] ?? []);
@@ -104,11 +104,10 @@ export function ArchiveToolCard({ channel, descendantsDefault }: ArchiveToolCard
         };
 
   const openDialog = () => {
-    const close = () => dialoger.getState().remove(dialogId);
-    dialoger.getState().create(<ArchiveChannelForm channel={channel} descendants={descendants} close={close} />, {
-      id: dialogId,
+    dialoger.getState().create(<ArchiveChannelForm channel={channel} descendants={descendants} />, {
+      id: `archive-${channel.entityType}`,
       triggerRef: buttonRef,
-      className: 'md:max-w-xl',
+      className: 'sm:max-w-xl',
       title: t(archived ? 'c:unarchive_resource' : 'c:archive_resource', { resource: resourceName }),
       description: (
         <NamedText
@@ -122,7 +121,7 @@ export function ArchiveToolCard({ channel, descendantsDefault }: ArchiveToolCard
 
   return (
     <ToolCard
-      label={archived ? 'c:unarchive_resource' : 'c:archive_resource'}
+      title={archived ? 'c:unarchive_resource' : 'c:archive_resource'}
       resource={resource}
       description={<NamedText i18nKey={archived ? 'c:archived_notice.text' : 'c:archive_notice.text'} name={name} />}
     >
@@ -187,7 +186,7 @@ export function DeleteToolCard({ channel, renderDialog, notice = 'c:delete_resou
     dialoger.getState().create(<Suspense fallback={null}>{renderDialog()}</Suspense>, {
       id: dialogId,
       triggerRef: deleteButtonRef,
-      className: 'md:max-w-xl',
+      className: 'sm:max-w-xl',
       title: t('c:delete_resource', { resource: resourceName }),
       description: <NamedText i18nKey="c:confirm.delete_resource" name={name} values={{ resource: resourceName }} />,
     });
@@ -195,7 +194,7 @@ export function DeleteToolCard({ channel, renderDialog, notice = 'c:delete_resou
 
   return (
     <ToolCard
-      label="c:delete_resource"
+      title="c:delete_resource"
       resource={resource}
       description={<NamedText i18nKey={notice} name={name} values={{ resource: resourceName, ...values }} />}
     >

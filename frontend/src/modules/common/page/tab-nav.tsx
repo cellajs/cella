@@ -2,6 +2,7 @@
 
 import { Link } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useEffectEvent, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { settledAfterMountMs, useDelayedFlag } from '~/hooks/use-delayed-flag';
 import { getHasNavigated } from '~/lib/nav-transition';
@@ -60,6 +61,7 @@ interface LinkTabNavProps {
 }
 
 export function LinkTabNav({ tabs, activeId, header, centerKey, end, className }: LinkTabNavProps) {
+  const { t } = useTranslation();
   const isMobile = useBreakpointBelow('sm', false);
   const hasStarted = useDelayedFlag(true, settledAfterMountMs);
 
@@ -84,34 +86,35 @@ export function LinkTabNav({ tabs, activeId, header, centerKey, end, className }
 
   return (
     <TabNavShell header={header} className={className} indicator={indicator} end={end}>
-      {tabs.map(({ id, path, icon, search = {}, params = true, activeOptions = { exact: true, includeSearch: false }, ...caption }, index) => {
-        const isActive = id === activeId;
+      <nav aria-label={header?.entity.name ?? t('c:tabs')} className="flex gap-1">
+        {tabs.map(({ id, path, search = {}, params = true, activeOptions = { exact: true, includeSearch: false }, ...caption }, index) => {
+          const isActive = id === activeId;
 
-        // `activeOptions` stays: the router sets `aria-current` on its own match whatever the props say
-        return (
-          <TabNavItem
-            key={id}
-            {...caption}
-            icon={icon}
-            active={isActive}
-            indicator={indicator}
-            render={
-              <Link
-                id={`tab-${id}`}
-                ref={index === 0 ? firstTabRef : undefined}
-                resetScroll={false}
-                to={path}
-                draggable={false}
-                aria-current={isActive ? 'page' : undefined}
-                params={params}
-                search={search}
-                activeOptions={activeOptions}
-                onClick={scrollToResetOnNavigate}
-              />
-            }
-          />
-        );
-      })}
+          // `activeOptions` stays: the router sets `aria-current` on its own match whatever the props say
+          return (
+            <TabNavItem
+              key={id}
+              {...caption}
+              isActive={isActive}
+              indicator={indicator}
+              render={
+                <Link
+                  id={`tab-${id}`}
+                  ref={index === 0 ? firstTabRef : undefined}
+                  resetScroll={false}
+                  to={path}
+                  draggable={false}
+                  aria-current={isActive ? 'page' : undefined}
+                  params={params}
+                  search={search}
+                  activeOptions={activeOptions}
+                  onClick={scrollToResetOnNavigate}
+                />
+              }
+            />
+          );
+        })}
+      </nav>
     </TabNavShell>
   );
 }

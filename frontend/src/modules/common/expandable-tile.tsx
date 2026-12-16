@@ -9,7 +9,7 @@ import { AccordionContent } from '~/modules/ui/accordion';
 import { Card } from '~/modules/ui/card';
 import { cn } from '~/utils/cn';
 
-export const tileTones: Record<StatusDotVariant, string> = {
+export const variantTextClasses: Record<StatusDotVariant, string> = {
   primary: 'text-primary',
   brand: 'text-brand',
   success: 'text-success',
@@ -32,8 +32,8 @@ interface TileHeadProps {
   icon: ReactNode;
   title: ReactNode;
   badges?: ReactNode;
-  /** A new `pulse` value ripples the dot. */
-  status?: { tone: StatusDotVariant; label: string; pulse?: number };
+  /** A new `ripple` value ripples the dot. */
+  status?: { variant: StatusDotVariant; label: string; ripple?: number };
   meta: ReactNode;
   wrapMeta?: boolean;
 }
@@ -44,10 +44,10 @@ function TileHead({ icon, title, badges, status, meta, wrapMeta }: TileHeadProps
       <span className="relative shrink-0 [&>img]:size-6 [&>svg]:size-6" aria-hidden="true">
         {icon}
         {status && (
-          <StatusDot variant={status.tone} pulse={false} className="ring-card absolute -right-0.5 bottom-0.5 size-2.5 ring-2">
-            {status.pulse !== undefined && (
+          <StatusDot variant={status.variant} pulse={false} className="ring-card absolute -right-0.5 bottom-0.5 size-2.5 ring-2">
+            {status.ripple !== undefined && (
               <span
-                key={status.pulse}
+                key={status.ripple}
                 className="absolute inset-0 animate-[ping_1.2s_ease-out_2_forwards] rounded-full bg-inherit opacity-45 motion-reduce:hidden"
               />
             )}
@@ -62,7 +62,7 @@ function TileHead({ icon, title, badges, status, meta, wrapMeta }: TileHeadProps
         <span className={cn('text-muted-foreground text-sm', !wrapMeta && 'truncate')}>
           {status && (
             <>
-              <span className={tileTones[status.tone]}>{status.label}</span>
+              <span className={variantTextClasses[status.variant]}>{status.label}</span>
               {meta && ' · '}
             </>
           )}

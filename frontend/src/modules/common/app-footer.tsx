@@ -5,7 +5,7 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import type { TKey } from '~/lib/i18n-locales';
-import { contactFormHandler } from '~/modules/common/contact-form/contact-form-handler';
+import { openContactDialog } from '~/modules/common/contact-form/open-contact-dialog';
 import { Logo } from '~/modules/common/logo';
 import { UserLanguage } from '~/modules/me/user-language';
 import { UserTheme } from '~/modules/me/user-theme';
@@ -15,21 +15,21 @@ import { cn } from '~/utils/cn';
 type CommonKeyOf<K> = K extends `c:${infer Key}` ? Key : never;
 type CommonKey = CommonKeyOf<TKey>;
 
-export interface FooterLinkProps {
+export interface FooterLink {
   id: CommonKey;
   href: string;
 }
 
-const defaultFooterLinks: FooterLinkProps[] = [
+const defaultFooterLinks: FooterLink[] = [
   { id: 'about', href: '/about' },
   { id: 'legal', href: '/legal' },
 ];
 
-export function AppFooterLinks({ links = defaultFooterLinks, className = '' }: { links?: FooterLinkProps[]; className?: string }) {
+export function AppFooterLinks({ links = defaultFooterLinks, className }: { links?: FooterLink[]; className?: string }) {
   const { t } = useTranslation();
   const contactButtonRef = useRef<HTMLButtonElement>(null);
   const statusUrl = appConfig.statusUrl.trim();
-  const footerLinks: FooterLinkProps[] = statusUrl ? [...links, { id: 'status', href: statusUrl }] : links;
+  const footerLinks: FooterLink[] = statusUrl ? [...links, { id: 'status', href: statusUrl }] : links;
 
   return (
     <ul className={cn('flex flex-wrap gap-4 text-center', className)}>
@@ -41,7 +41,7 @@ export function AppFooterLinks({ links = defaultFooterLinks, className = '' }: {
         </li>
       ))}
       <li>
-        <Button ref={contactButtonRef} variant="ghost" size="xs" onClick={() => contactFormHandler(contactButtonRef)}>
+        <Button ref={contactButtonRef} variant="ghost" size="xs" onClick={() => openContactDialog(contactButtonRef)}>
           {t('c:contact')}
         </Button>
       </li>
@@ -49,7 +49,7 @@ export function AppFooterLinks({ links = defaultFooterLinks, className = '' }: {
   );
 }
 
-export function AppFooter({ className = '' }: { className?: string }) {
+export function AppFooter({ className }: { className?: string }) {
   const { t } = useTranslation();
   return (
     <footer className={cn('flex flex-col gap-2', className)}>

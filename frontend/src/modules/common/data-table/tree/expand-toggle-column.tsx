@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { TreeRow } from '~/modules/common/data-table/tree/build-tree';
-import { RenderExpandToggle } from '~/modules/common/data-table/tree/render-expand-toggle';
+import { ExpandToggle } from '~/modules/common/data-table/tree/expand-toggle';
 import type { TableColumn } from '~/modules/common/data-table/types';
 import { cn } from '~/utils/cn';
 
@@ -31,8 +31,8 @@ export const expandToggleColumn = <TRow extends TreeRow<{ id: string }>>({
         'aria-selected:[&_[data-slot=expand-toggle]]:ring-ring aria-selected:[&_[data-slot=expand-toggle]]:ring-offset-background aria-selected:outline-hidden aria-selected:[&_[data-slot=expand-toggle]]:ring-2 aria-selected:[&_[data-slot=expand-toggle]]:ring-offset-2',
     ),
   renderCell: ({ row, tabIndex }) => (
-    <RenderExpandToggle
-      expanded={row._isExpanded}
+    <ExpandToggle
+      isExpanded={row._isExpanded}
       hasChildren={row._hasChildren}
       rowHeight={rowHeight}
       depth={row._depth}

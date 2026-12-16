@@ -6,7 +6,8 @@ import type { ReactNode } from 'react';
 import { type ChannelEntityType, type EntityRole, hierarchy } from 'shared';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import type { TKey } from '~/lib/i18n-locales';
-import { type TableBarAction, TableBarActionButton, TableBarShell, tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
+import { type TableBarAction, TableBarActionButton } from '~/modules/common/data-table/table-bar-action-button';
+import { TableBarShell, tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { useRoleSearchFilter } from '~/modules/common/search/use-role-search-filter';
 import { gridPreviewLimit } from '~/modules/entities/entity-grid/base-entity-grid';
@@ -21,16 +22,16 @@ interface EntityGridBarSearch<TOrderBy extends string> {
 
 /** One entry of a grid's sort menu; `value` is the list query's `orderBy`. */
 export interface GridSortOption<TOrderBy extends string = string> {
-  name: TKey;
+  label: TKey;
   icon: IconComponent;
   value: TOrderBy;
 }
 
 /** `displayOrder` is the caller's menu order: only a grid of the caller's own channels offers it. */
 export const gridSortOptions = {
-  displayOrder: { name: 'c:menu_order', icon: MenuIcon, value: 'displayOrder asc' },
-  name: { name: 'c:alphabetical', icon: ArrowDownAZIcon, value: 'name asc' },
-  createdAt: { name: 'c:created_at', icon: CalendarIcon, value: 'createdAt desc' },
+  displayOrder: { label: 'c:menu_order', icon: MenuIcon, value: 'displayOrder asc' },
+  name: { label: 'c:alphabetical', icon: ArrowDownAZIcon, value: 'name asc' },
+  createdAt: { label: 'c:created_at', icon: CalendarIcon, value: 'createdAt desc' },
 } as const satisfies Record<string, GridSortOption>;
 
 /** A grid opens on its first sort option: its default is always one the menu shows. */
@@ -40,7 +41,7 @@ export const gridSortDefaults = <TOrderBy extends string>([first]: readonly [Gri
 
 interface EntityGridBarProps<TOrderBy extends string> {
   queryKey: QueryKey;
-  label: TKey;
+  resource: TKey;
   searchVars: EntityGridBarSearch<TOrderBy>;
   setSearch: (search: Partial<EntityGridBarSearch<TOrderBy>>) => void;
   /** The first is the default (`gridSortDefaults`). */
@@ -70,7 +71,7 @@ export function EntityGridBar<TOrderBy extends string>(props: EntityGridBarProps
     if (isMobile) return <FloatingAction {...action} />;
     return (
       <div className="flex items-center">
-        <TableBarActionButton action={action} />
+        <TableBarActionButton {...action} />
       </div>
     );
   }
@@ -79,7 +80,7 @@ export function EntityGridBar<TOrderBy extends string>(props: EntityGridBarProps
     <TableBarShell
       {...barFilters}
       {...{ searchVars, total, action, focusView }}
-      label={props.label}
+      resource={props.resource}
       searchName="entitySearch"
       searchFilters={roleFilter ? searchFilters : undefined}
       viewMenu={{

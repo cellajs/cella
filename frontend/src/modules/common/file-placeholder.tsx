@@ -14,6 +14,7 @@ import {
 import { type FileKindName, fileKindOf, textFileTypeOf } from 'shared/file-kind';
 import type { TKey } from '~/lib/i18n-locales';
 import type { IconComponent } from '~/modules/common/icons/types';
+import { cn } from '~/utils/cn';
 
 interface FileKind {
   icon: IconComponent;
@@ -51,7 +52,7 @@ interface FilePlaceholderProps {
   className?: string;
 }
 
-export function FilePlaceholder({ contentType, strokeWidth, className = 'size-5' }: FilePlaceholderProps) {
+export function FilePlaceholder({ contentType, strokeWidth, className }: FilePlaceholderProps) {
   const FileIconComponent = getFileIcon(contentType);
-  return <FileIconComponent strokeWidth={strokeWidth} className={className} />;
+  return <FileIconComponent strokeWidth={strokeWidth} className={cn('size-5', className)} />;
 }

@@ -20,7 +20,7 @@ export const gridPreviewLimit = 3;
 const entityGridClass = tw('grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-6 lg:grid-cols-[repeat(auto-fill,minmax(330px,1fr))]');
 
 interface BaseEntityGridProps<TEntity extends { id: string }> {
-  label: TKey;
+  resource: TKey;
   list: InfiniteRows<TEntity>;
   /** A grid passes its own props through the closure; tiles keep their identity when those props change. */
   renderTile: (entity: TEntity) => ReactNode;
@@ -62,7 +62,7 @@ export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntity
   }
 
   if (!isFetching && !error && entities.length === 0) {
-    const resource = t(props.label, { count: 0 });
+    const resource = t(props.resource, { count: 0 });
     return props.isFiltered ? (
       <ContentPlaceholder icon={SearchIcon} title="c:no_resource_found" titleOptions={{ resource }}>
         {onResetFilters && (

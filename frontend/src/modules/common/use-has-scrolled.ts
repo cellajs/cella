@@ -7,7 +7,7 @@ const listenDelay = 2000;
 
 const scrollKeys = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
 
-export const useHasScrolled = (enabled: boolean) => {
+export function useHasScrolled(enabled: boolean) {
   const [hasScrolled, setHasScrolled] = useState(false);
 
   useEffect(() => {
@@ -43,4 +43,4 @@ export const useHasScrolled = (enabled: boolean) => {
   }, [enabled, hasScrolled]);
 
   return hasScrolled;
-};
+}

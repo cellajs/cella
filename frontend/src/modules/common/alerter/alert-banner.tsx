@@ -6,10 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import type { TKey } from '~/lib/i18n-locales';
 import { useServerDown } from '~/lib/server-down-store';
-import { useAlertStore } from '~/modules/common/alerter/alert-store';
+import { alertStore, useAlertStore } from '~/modules/common/alerter/alert-store';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { collapseMotion } from '~/modules/common/motion-presets';
-import { useUIStore } from '~/modules/common/ui-store';
+import { uiStore, useUIStore } from '~/modules/common/ui-store';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '~/modules/ui/alert';
 
 export type AlertContextMode = 'public' | 'app';
@@ -30,15 +30,13 @@ interface AlertBannerProps {
 export function AlertBanner({ id, icon: Icon, children, className, title, action, variant, animate, seenIn = 'app' }: AlertBannerProps) {
   const { t } = useTranslation();
   const alertsSeen = useAlertStore((state) => state.alertsSeen);
-  const setAlertSeen = useAlertStore((state) => state.setAlertSeen);
   const isServerDown = useServerDown();
   const isOnline = useOnlineManager();
   const publicAlertsSeen = useUIStore((state) => state.publicAlertsSeen);
-  const setPublicAlertSeen = useUIStore((state) => state.setPublicAlertSeen);
 
   const isPublicContext = seenIn === 'public';
   const seenAlerts = isPublicContext ? publicAlertsSeen : alertsSeen;
-  const setAsSeen = () => (isPublicContext ? setPublicAlertSeen(id) : setAlertSeen(id));
+  const setAsSeen = () => (isPublicContext ? uiStore.getState().setPublicAlertSeen(id) : alertStore.getState().setAlertSeen(id));
   const showAlert = !isServerDown && isOnline && !seenAlerts.includes(id);
 
   const alertContent = (
