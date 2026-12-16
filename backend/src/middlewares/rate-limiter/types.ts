@@ -76,7 +76,7 @@ export interface BudgetOpts extends LimiterBaseOpts {
   /** For a `limit` of at most an hour: a key counts in process until 80% of its budget, in the database past that. */
   countsInProcess?: boolean;
   /** Answers with the budget left in `RateLimit` headers; must stay off for a budget others also spend. */
-  reportsBudget?: boolean;
+  reportsRateLimit?: boolean;
 }
 
 /** The options of a mode that counts by the handler's answer: `success`, `fail` and `failseries`. */

@@ -2,7 +2,7 @@
 
 import { appConfig, hierarchy, pathSegments } from 'shared';
 import { backgroundTierMs, userReadShare } from 'shared/sync/sync-pace';
-import { msUntilBudget } from '~/lib/reported-budgets';
+import { rateLimitWaitMs } from '~/lib/rate-limits';
 import { isFilterSegment } from '~/query/lists/create-query-keys';
 import { hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
@@ -54,5 +54,5 @@ export function isPathOnScreen(organizationId: string, path: string): boolean {
 /** The one sync priority: rows on screen read live, the others in the background. */
 export function getSyncTier(organizationId: string, path: string): SyncTier {
   if (!isPathOnScreen(organizationId, path)) return tierBackground;
-  return document.hidden || msUntilBudget('read', userReadShare) > 0 ? tierBackground : tierOnScreen;
+  return document.hidden || rateLimitWaitMs('read', userReadShare) > 0 ? tierBackground : tierOnScreen;
 }

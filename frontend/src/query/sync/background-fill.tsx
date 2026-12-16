@@ -8,7 +8,7 @@ import { sleep } from 'shared/utils/sleep';
 import { useStore } from 'zustand';
 import { backgroundFillQueries } from '~/background-fill.app';
 import type { ApiError } from '~/lib/api';
-import { msUntilBudget } from '~/lib/reported-budgets';
+import { rateLimitWaitMs } from '~/lib/rate-limits';
 import { canAccess, currentAccess } from '~/modules/entities/use-can';
 import { memberQueryKeys } from '~/modules/memberships/query';
 import type { UserMenuItem } from '~/modules/navigation/types';
@@ -62,23 +62,23 @@ async function runBackgroundFill(signal: AbortSignal): Promise<void> {
 
   for (const item of routeItems) {
     if (signal.aborted) return;
-    await fillWithinBudget(item, signal);
+    await fillWithinRateLimit(item, signal);
   }
 
   for (const item of otherItems) {
     if (signal.aborted) return;
     // Staggered, so the background seeding does not burst the server.
     await sleep(500);
-    await fillWithinBudget(item, signal);
+    await fillWithinRateLimit(item, signal);
   }
 
   console.debug(`[BackgroundFill] Complete: ${routeItems.length} in the route's organization, ${otherItems.length} in others`);
 }
 
-/** Fills one item while the read budget leaves the user their share, else once its window ends. */
-async function fillWithinBudget(item: UserMenuItem, signal: AbortSignal): Promise<void> {
-  const wait = msUntilBudget('read', userReadShare);
-  if (wait) console.debug(`[BackgroundFill] Waiting ${Math.ceil(wait / 1000)}s for the read budget`);
+/** Fills one item while the read rate limit leaves the user their share, else once its window ends. */
+async function fillWithinRateLimit(item: UserMenuItem, signal: AbortSignal): Promise<void> {
+  const wait = rateLimitWaitMs('read', userReadShare);
+  if (wait) console.debug(`[BackgroundFill] Waiting ${Math.ceil(wait / 1000)}s for the read rate limit`);
   await sleep(wait);
   if (!signal.aborted) await fillMenuItem(item);
 }

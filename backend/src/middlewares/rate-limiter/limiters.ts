@@ -2,7 +2,7 @@
 
 import { appConfig } from 'shared';
 import { yjsTokenTtlMs } from 'shared/documents/yjs-protocol';
-import { readBudget } from 'shared/sync/sync-pace';
+import { readRateLimit } from 'shared/sync/sync-pace';
 import { bulkBodyLength } from '#/middlewares/rate-limiter/buckets';
 import { rateLimiter } from '#/middlewares/rate-limiter/core';
 import { isRecognizedBrowser } from '#/modules/auth/core';
@@ -251,9 +251,9 @@ export const mcpRequestLimiter = rateLimiter('limit', 'mcpRequest', ['actorId'],
  * Counted in process: a transaction per read would cost as much as the read.
  */
 export const readLimiter = rateLimiter('limit', 'read', [['actorId', 'ip']], {
-  limits: readBudget,
+  limits: readRateLimit,
   countsInProcess: true,
-  reportsBudget: true,
+  reportsRateLimit: true,
   name: 'Reads',
   description:
     'Reads for each user or service account, or for each IP address when not signed in. Each read answers with what is left, in `RateLimit` and `RateLimit-Policy` under `"read"`.',

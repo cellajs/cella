@@ -93,7 +93,7 @@
         "values": {
           "sharedRangeAnswers": {
             "name": "Shared range answers",
-            "description": "Readers who passed the guards with the same read grants, roles and access scopes share the answer to one range fetch (`afterSeq`, `untilSeq`) for 2 seconds. A request that takes it spends no read budget."
+            "description": "Readers who passed the guards with the same read grants, roles and access scopes share the answer to one range fetch (`afterSeq`, `untilSeq`) for 2 seconds. A request that takes it does not count toward the read rate limit."
           }
         }
       },

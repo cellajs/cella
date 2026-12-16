@@ -2,14 +2,14 @@
 
 import { pause } from '~/utils/waits';
 
-/** The API's last report of a budget; `resetsAt` is its window's end. */
-interface ReportedBudget {
+/** The API's last report of a rate limit; `resetsAt` is its window's end. */
+interface ReportedRateLimit {
   quota: number;
   remaining: number;
   resetsAt: number;
 }
 
-const budgets = new Map<string, ReportedBudget>();
+const rateLimits = new Map<string, ReportedRateLimit>();
 
 /** The numeric parameters of each `"name";key=value` member of a structured-field list, by name. */
 const parseMembers = (field: string | null) => {
@@ -24,7 +24,7 @@ const parseMembers = (field: string | null) => {
 };
 
 /** Reads the IETF httpapi draft's rate limit fields; a refusal reports only the refusing limiter, at zero. */
-export const recordReportedBudgets = (response: Response) => {
+export const recordRateLimits = (response: Response) => {
   const { headers } = response;
   const left = headers.get('ratelimit');
   if (!left) return;
@@ -32,7 +32,7 @@ export const recordReportedBudgets = (response: Response) => {
   for (const [name, { r, t }] of parseMembers(left)) {
     const quota = policies.get(name)?.q;
     if (!quota || !Number.isFinite(r) || !Number.isFinite(t)) continue;
-    budgets.set(name, { quota, remaining: r, resetsAt: Date.now() + t * 1000 });
+    rateLimits.set(name, { quota, remaining: r, resetsAt: Date.now() + t * 1000 });
     if (name === 'read') wakeHeldReads(r > 0);
   }
 };
@@ -41,10 +41,10 @@ export const recordReportedBudgets = (response: Response) => {
 export const reportsSpent = (response: Response, policy: string) => parseMembers(response.headers.get('ratelimit')).get(policy)?.r === 0;
 
 /** Milliseconds until `policy` has more than `share` of its quota left; 0 for an unreported policy. */
-export const msUntilBudget = (policy: string, share: number) => {
-  const budget = budgets.get(policy);
-  const msLeft = budget ? budget.resetsAt - Date.now() : 0;
-  if (!budget || msLeft <= 0 || budget.remaining > budget.quota * share) return 0;
+export const rateLimitWaitMs = (policy: string, share: number) => {
+  const rateLimit = rateLimits.get(policy);
+  const msLeft = rateLimit ? rateLimit.resetsAt - Date.now() : 0;
+  if (!rateLimit || msLeft <= 0 || rateLimit.remaining > rateLimit.quota * share) return 0;
   return msLeft;
 };
 
@@ -65,17 +65,17 @@ function wakeHeldReads(hasReads: boolean) {
 }
 
 /** Sets what hears that reads are held: once per hold, with the wait in ms. */
-export const onReadsHeld = (listener: (heldMs: number) => void) => {
+export const onReadsRateLimited = (listener: (heldMs: number) => void) => {
   reportHeld = listener;
 };
 
 /**
- * Waits while the read budget is spent, until its window ends or an answer reports reads left.
+ * Waits while the read rate limit is spent, until its window ends or an answer reports reads left.
  * @returns true for the one held read that asks again ahead of the window's end, false for a read free to go.
  * @throws the signal's reason once it aborts.
  */
-export async function untilReadBudget(signal?: AbortSignal): Promise<boolean> {
-  for (let heldMs = msUntilBudget('read', 0); heldMs > 0; heldMs = msUntilBudget('read', 0)) {
+export async function waitForReadRateLimit(signal?: AbortSignal): Promise<boolean> {
+  for (let heldMs = rateLimitWaitMs('read', 0); heldMs > 0; heldMs = rateLimitWaitMs('read', 0)) {
     const now = Date.now();
     if (now >= reportedUntil) {
       reportedUntil = now + heldMs;

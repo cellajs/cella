@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 8856b499)
 
 import type { ApiError, NetworkError } from '~/lib/api';
 

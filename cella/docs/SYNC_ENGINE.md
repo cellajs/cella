@@ -110,7 +110,7 @@ When an update moves rows where a subscriber can no longer read them, that subsc
 
 Shared answers keep a `change` from costing one database read per reader. Say 50 members have an organization's attachments open when a colleague renames one. All 50 receive the change frame and fetch the same range at once. Without shared answers, the API reads the same rows 50 times.
 
-With shared answers, every fetch passes the guards as any request does. The first fetch of a **read class** reads the database, and the others of that class take its answer without reading it or spending read budget. Three rules keep that safe:
+With shared answers, every fetch passes the guards as any request does. The first fetch of a **read class** reads the database, and the others of that class take its answer without reading it or counting toward the read rate limit. Three rules keep that safe:
 
 - A read class holds the reader's read grants, its roles in the organization and the access scopes of its API key or token. Readers who differ in any of them never share an answer.
 - A kept answer serves only the URL it was read under, lasts seconds and never outlives a write of its tenant: the writer's next fetch reads the database.
@@ -258,7 +258,7 @@ The client's own catchup repairs missed frames ([Failure modes](./sync-engine/FA
 | One change can never be processed | Live updates pause until a fix ships or the slot is dropped. After a drop every client refetches once | A fix lets CDC read on. A dropped slot is made anew and the books rebuilt | Nothing after a fix. After a drop, activities and notifications of the backlog |
 | A bulk transaction: a migration's writes, or one transaction past CDC's size limit | Every client refetches once, the lists on screen first | CDC discards it and rebuilds the books at its commit | Its activities and notifications |
 | A device was away longer than the activity window | It refetches what it holds of each organization once | Catchup starts over | Nothing |
-| A user's read budget is spent: a busy board, a large import or replay, several tabs | Reads wait and live updates pause until the budget has reads left. A warning names the wait, and a page the user opens meanwhile shows what is cached | The waiting reads and the queued range fetches run once the wait ends | Nothing |
+| A user's read rate limit is spent: a busy board, a large import or replay, several tabs | Reads wait and live updates pause until the limit has reads left. A warning names the wait, and a page the user opens meanwhile shows what is cached | The waiting reads and the queued range fetches run once the wait ends | Nothing |
 
 After a rebuild, the API ends every open stream. Each client refetches its synced cache once, at its own moment within a few seconds. What is on screen refetches then, the rest through its [refetch mark](#freshness).
 

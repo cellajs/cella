@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { type ActivityAction, actionToVerb, activityActions, hierarchy, isBoundRow } from 'shared';
-import { readBudget, userReadShare } from 'shared/sync/sync-pace';
+import { readRateLimit, userReadShare } from 'shared/sync/sync-pace';
 import { asRecord } from 'shared/utils/as-record';
 import { chunks } from 'shared/utils/chunks';
 import type { ActivityRow } from '#/lib/activity-bus';
@@ -13,8 +13,8 @@ import { log } from '#/utils/logger';
 /** Sends an audience may start at once after a quiet spell: a few quick edits reach readers without a wait. */
 export const changeBurst = 3;
 
-/** Shortest time between sends to one audience: a busy audience leaves a reader `userReadShare` of the read budget. */
-export const changeBundleMs = Math.ceil((readBudget.duration * 1000) / (readBudget.points * (1 - userReadShare) - changeBurst));
+/** Shortest time between sends to one audience: a busy audience leaves a reader `userReadShare` of the read rate limit. */
+export const changeBundleMs = Math.ceil((readRateLimit.duration * 1000) / (readRateLimit.points * (1 - userReadShare) - changeBurst));
 
 /** Held rows across all audiences at which everything held is sent: about 5 MB at about 1 KB a row. */
 const maxHeldRows = 5000;

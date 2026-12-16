@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 0de6897a)
 
 import type { DehydratedState, InfiniteData, QueryKey, UseInfiniteQueryOptions } from '@tanstack/react-query';
 import type { ApiError } from '~/lib/api';

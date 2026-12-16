@@ -4,7 +4,7 @@ import { onlineManager } from '@tanstack/react-query';
 import type { StreamChange } from 'sdk';
 import type { ProductEntityType } from 'shared';
 import { hashSpread } from 'shared/sync/spread-hash';
-import { msUntilBudget } from '~/lib/reported-budgets';
+import { rateLimitWaitMs } from '~/lib/rate-limits';
 import { patchEmbeddingHosts } from '~/query/lists/embedding-hosts';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { queryClient } from '~/query/query-client';
@@ -124,13 +124,13 @@ export function flushAllNow(): Promise<void> {
 
 /**
  * Reads in a single attempt, beside a running read of its group.
- * A spent read budget leaves the view queued: a read held that long outlasts the catchup.
+ * A spent read rate limit leaves the view queued: a read held that long outlasts the catchup.
  */
 export async function flushViewNow(productType: ProductEntityType, organizationId: string): Promise<'ok' | 'fallback' | 'requeued' | 'none'> {
   const key = groupOf({ productType, organizationId });
   const entry = dirty.get(key);
   if (!entry) return 'none';
-  if (msUntilBudget('read', 0)) return 'requeued';
+  if (rateLimitWaitMs('read', 0)) return 'requeued';
   dirty.delete(key);
   return excludingRangeFetches(productType, organizationId, () => flushGroup({ ...entry, attempts: maxFlushAttempts - 1 }));
 }
