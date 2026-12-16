@@ -18,6 +18,7 @@ import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { InputFormField } from '~/modules/common/form-fields/input-form-field';
 import { SelectRoleRadio } from '~/modules/common/form-fields/select-role-radio';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { useCanAssignRole } from '~/modules/entities/use-can';
 import type { EnrichedOrganization } from '~/modules/organization/types';
@@ -27,8 +28,6 @@ import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
 import { FormField, FormItem, FormLabel } from '~/modules/ui/form';
 import { formResolver } from '~/utils/form-resolver';
-
-const createApiKeyDialogId = 'create-api-key';
 
 const defaultKeyRole = hierarchy.getDefaultRole('organization');
 
@@ -46,6 +45,7 @@ interface CreateApiKeyFormProps {
 
 function CreateApiKeyForm({ organization, onCreated }: CreateApiKeyFormProps) {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
   const canGrantRole = useCanAssignRole();
   const { mutateAsync: create, isPending } = useCreateServiceAccountMutation();
 
@@ -55,8 +55,6 @@ function CreateApiKeyForm({ organization, onCreated }: CreateApiKeyFormProps) {
   const form = useForm<FormValues>({ resolver: formResolver(formSchema), defaultValues: { name: '', role: defaultKeyRole } });
   const { isDirty } = useFormState({ control: form.control });
 
-  const closeDialog = () => dialoger.getState().remove(createApiKeyDialogId);
-
   const onSubmit = (values: FormValues) => {
     const name = values.name.trim();
     // The `mutateAsync` promise settles even when the dialog closed mid-request: the plaintext always reaches the card.
@@ -64,7 +62,7 @@ function CreateApiKeyForm({ organization, onCreated }: CreateApiKeyFormProps) {
     create({ path, body: { name, role: values.role, apiKey: { name, scopes: 'all' } } }).then(
       ({ apiKey }) => {
         if (apiKey) onCreated(apiKey);
-        closeDialog();
+        overlay?.close();
       },
       // The mutation reports its own failures; the form stays open for another try.
       () => {},
@@ -154,9 +152,9 @@ export function ApiKeysList({ organization }: { organization: EnrichedOrganizati
     };
 
     dialoger.getState().create(<CreateApiKeyForm organization={organization} onCreated={onCreated} />, {
-      id: createApiKeyDialogId,
+      id: 'create-api-key',
       triggerRef: addButtonRef,
-      className: 'md:max-w-xl',
+      className: 'sm:max-w-xl',
       title: t('c:create_resource', { resource: t('c:api_key') }),
       description: t('c:create_api_key.text'),
     });

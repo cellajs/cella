@@ -19,7 +19,7 @@ export function AccountGeneralCard() {
   const user = useCurrentUser();
 
   return (
-    <ToolCard label="c:general" formId={updateUserFormId(user.id)}>
+    <ToolCard title="c:general" formId={updateUserFormId(user.id)}>
       <UpdateUserForm user={user} />
     </ToolCard>
   );
@@ -29,7 +29,7 @@ export function AccountConnectedAppsCard() {
   const { t } = useTranslation();
 
   return (
-    <ToolCard label="c:connected_apps" description={t('c:connected_apps.text')}>
+    <ToolCard title="c:connected_apps" description={t('c:connected_apps.text')}>
       <ConnectedAppsList />
     </ToolCard>
   );
@@ -58,7 +58,7 @@ function DeleteSelf() {
           <NamedText i18nKey="c:last_admin_of.text" values={{ names: lastAdminOf }} />
         </p>
       )}
-      <DeleteForm label="c:delete_account" onDelete={deleteAndSignOut} pending={isPending} />
+      <DeleteForm label="c:delete_account" onConfirm={deleteAndSignOut} loading={isPending} />
     </div>
   );
 }
@@ -72,13 +72,13 @@ export function AccountDeleteCard() {
     dialoger.getState().create(<DeleteSelf />, {
       id: 'delete-account',
       triggerRef: deleteButtonRef,
-      className: 'md:max-w-xl',
+      className: 'sm:max-w-xl',
       title: t('c:delete_account'),
       description: <NamedText i18nKey="c:confirm.delete_account" values={{ email: user.email ?? '' }} />,
     });
 
   return (
-    <ToolCard label="c:delete_account" description={t('c:delete_account.text')}>
+    <ToolCard title="c:delete_account" description={t('c:delete_account.text')}>
       <Button ref={deleteButtonRef} variant="destructive" className="w-full sm:w-auto" onClick={openDeleteDialog}>
         <TrashIcon />
         {t('c:delete_account')}

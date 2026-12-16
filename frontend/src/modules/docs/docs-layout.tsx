@@ -8,7 +8,7 @@ import { useHotkeys } from '~/hooks/use-hotkeys';
 import { type SheetData, sheeter, useSheeter } from '~/modules/common/sheeter/sheeter-store';
 import { toggleDocsSearch } from '~/modules/docs/search/open-docs-search';
 import { DocsSidebar } from '~/modules/docs/sidebar/docs-sidebar';
-import { docsSidebarSheetId, isDocsSidebarOpen } from '~/modules/docs/sidebar/docs-sidebar-sheet';
+import { docsSidebarSheetId } from '~/modules/docs/sidebar/docs-sidebar-sheet';
 import { FloatingNav } from '~/modules/navigation/floating-nav/floating-nav';
 import { useFloatingNavItems } from '~/modules/navigation/floating-nav/use-floating-nav-items';
 import { BackToStart, SkipLink } from '~/modules/navigation/focus-bridge';
@@ -71,7 +71,7 @@ export function DocsLayout() {
     setResizedSidebarWidth(Math.min(maxSidebarWidth, Math.max(minSidebarWidth, target)));
   };
 
-  const isSidebarOpen = useSheeter((state) => isDocsSidebarOpen(state.sheets));
+  const isSidebarOpen = useSheeter((state) => !!state.get(docsSidebarSheetId));
 
   const sidebarContent = <DocsSidebar />;
   const sidebarSheet: SheetData = {

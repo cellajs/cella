@@ -11,7 +11,7 @@ import type { HealthStatus } from 'shared/health-status';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import type { TKey } from '~/lib/i18n-locales';
 import { askForHelp } from '~/modules/common/chat-support/ask-for-help';
-import { contactFormHandler } from '~/modules/common/contact-form/contact-form-handler';
+import { openContactDialog } from '~/modules/common/contact-form/open-contact-dialog';
 import { collapseMotion } from '~/modules/common/motion-presets';
 import { StatusDot, type StatusDotVariant } from '~/modules/common/status-dot';
 import { NavSheetDivider } from '~/modules/navigation/nav-sheet-divider';
@@ -73,7 +73,7 @@ export function InfoContent() {
         {appConfig.has.chatSupport && (
           <NavSheetRow ref={supportRef} icon={LifeBuoyIcon} label={t('c:support')} onClick={() => askForHelp(supportRef)} />
         )}
-        <NavSheetRow ref={contactRef} icon={MailIcon} label={t('c:contact_us')} onClick={() => contactFormHandler(contactRef)} />
+        <NavSheetRow ref={contactRef} icon={MailIcon} label={t('c:contact_us')} onClick={() => openContactDialog(contactRef)} />
       </div>
       <NavSheetDivider className="mx-0 mb-1" />
       <StatusTile />

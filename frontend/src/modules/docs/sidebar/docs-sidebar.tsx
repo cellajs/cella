@@ -5,7 +5,7 @@ import { PencilIcon, SearchIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
-import { contactFormHandler } from '~/modules/common/contact-form/contact-form-handler';
+import { openContactDialog } from '~/modules/common/contact-form/open-contact-dialog';
 import { LogoMark } from '~/modules/common/logo-art.gen';
 import { TooltipButton } from '~/modules/common/tooltip-button';
 import { openDocsSearch } from '~/modules/docs/search/open-docs-search';
@@ -68,7 +68,7 @@ function LinksSection({ label }: { label: string }) {
         </Button>
       )}
 
-      <Button ref={contactRef} variant="ghost" className="w-full justify-start" onClick={() => contactFormHandler(contactRef)}>
+      <Button ref={contactRef} variant="ghost" className="w-full justify-start" onClick={() => openContactDialog(contactRef)}>
         {t('c:contact_us')}
       </Button>
 

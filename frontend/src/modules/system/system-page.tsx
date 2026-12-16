@@ -13,7 +13,7 @@ export function SystemPage() {
   return (
     <>
       <div className="container">
-        <SimpleHeader heading="c:system_panel" text="c:system_panel.text" className="py-4 md:pt-6" />
+        <SimpleHeader title="c:system_panel" text="c:system_panel.text" className="py-4 md:pt-6" />
       </div>
 
       <ScrollReset>

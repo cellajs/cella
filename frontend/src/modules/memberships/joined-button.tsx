@@ -22,7 +22,7 @@ function LeaveChannelForm({ channel, redirectPath, callback }: LeaveChannelProps
     },
   });
 
-  return <DeleteForm label="c:leave" icon={UserRoundXIcon} onDelete={leave} pending={isPending} />;
+  return <DeleteForm label="c:leave" icon={UserRoundXIcon} onConfirm={leave} loading={isPending} />;
 }
 
 interface JoinedButtonProps extends LeaveChannelProps {

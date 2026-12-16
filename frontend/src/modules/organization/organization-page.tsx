@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { Organization } from 'sdk';
 import { isUnpublishedDraft } from 'shared';
 import { ConfirmForm } from '~/modules/common/confirm/confirm-form';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { PageHeader } from '~/modules/common/page/header';
 import { channelTabsInMenu } from '~/modules/common/page/tab-routes';
 import { toaster } from '~/modules/common/toaster/toaster';
@@ -22,8 +23,9 @@ import { lazyNamed } from '~/utils/lazy-named';
 const JoinedButton = lazyNamed(() => import('~/modules/memberships/joined-button'), 'JoinedButton');
 
 /** The toast says how many held invitations the publish sent. */
-function PublishOrganizationForm({ organization, close }: { organization: Pick<Organization, 'id' | 'name' | 'tenantId'>; close: () => void }) {
+function PublishOrganizationForm({ organization }: { organization: Pick<Organization, 'id' | 'name' | 'tenantId'> }) {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
   const { mutate, isPending } = useOrganizationPublishMutation();
 
   const publish = () =>
@@ -33,12 +35,12 @@ function PublishOrganizationForm({ organization, close }: { organization: Pick<O
         onSuccess: ({ invitationCount }) => {
           const description = invitationCount ? t('c:invitations_sent', { count: invitationCount }) : undefined;
           toaster.success(t('c:success.publish_resource', { name: organization.name }), { description });
-          close();
+          overlay?.close();
         },
       },
     );
 
-  return <ConfirmForm icon={RocketIcon} label={t('c:publish')} pending={isPending} onConfirm={publish} onCancel={close} />;
+  return <ConfirmForm icon={RocketIcon} label={t('c:publish')} loading={isPending} onConfirm={publish} />;
 }
 
 export function OrganizationPage({ organizationId, tenantId }: { organizationId: string; tenantId: string }) {
@@ -83,7 +85,7 @@ export function OrganizationPage({ organizationId, tenantId }: { organizationId:
       />
       {organization.archived && <ArchivedBanner channel={organization} />}
       {isUnpublishedDraft(organization) && canUpdate && (
-        <DraftBanner channel={organization} publishForm={(close) => <PublishOrganizationForm organization={organization} close={close} />} />
+        <DraftBanner channel={organization} publishForm={<PublishOrganizationForm organization={organization} />} />
       )}
       <ChannelPageTabs header={header} parentRouteId="/_app/$tenantId/$organizationSlug/organization" />
     </>

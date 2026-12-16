@@ -23,6 +23,7 @@ import type { ExportDefinition, ExportGaps, ExportLevel, ExportOutcome, ExportPr
 import { ConfirmForm } from '~/modules/common/confirm/confirm-form';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { useCan } from '~/modules/entities/use-can';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
@@ -124,8 +125,6 @@ function phaseText(progress: ExportProgress | null, t: TFunction): string {
   }
 }
 
-const close = () => dialoger.getState().remove(exportDialogId);
-
 function useFilesOff(organizationId: string): TKey | null {
   const can = useCan();
   if (!appConfig.has.uploads || !isSwitchOn({ product: 'bundle' })) return 'c:export.files_unavailable.text';
@@ -134,6 +133,7 @@ function useFilesOff(organizationId: string): TKey | null {
 }
 
 export function ExportDialog({ definition }: { definition: ExportDefinition }) {
+  const overlay = useOverlayClose();
   const filesOff = useFilesOff(definition.scope.organizationId);
 
   const [name, setName] = useState(definition.name);
@@ -181,7 +181,7 @@ export function ExportDialog({ definition }: { definition: ExportDefinition }) {
 
   const stopAndClose = () => {
     controllerRef.current?.abort();
-    close();
+    overlay?.close();
   };
 
   let view: ReactNode;
@@ -349,8 +349,7 @@ export function ExportConfirmStop({ onStop, onContinue }: { onStop: () => void; 
         label={t('c:export.stop')}
         onConfirm={onStop}
         onCancel={onContinue}
-        cancelLabel="c:continue"
-        pending={false}
+        cancelLabel={t('c:continue')}
         allowOffline
       />
     </div>
@@ -380,11 +379,12 @@ function Outcome({ icon, text, gaps, live }: OutcomeProps) {
 
 export function ExportSaved({ gaps }: { gaps: ExportGaps }) {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
   return (
     <div className="flex flex-col gap-4">
       <Outcome icon={<CircleCheckIcon className="text-success size-4 shrink-0" />} text={t('c:export.saved.text')} gaps={gaps} />
       <FormActions>
-        <Button onClick={close}>{t('c:close')}</Button>
+        <Button onClick={() => overlay?.close()}>{t('c:close')}</Button>
       </FormActions>
     </div>
   );
@@ -424,17 +424,18 @@ const packedOutcomes = {
 
 export function ExportPacked({ status, route, gaps }: ExportPackedProps) {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
   const { icon, text } = packedOutcomes[status ?? 'building'];
   return (
     <div className="flex flex-col gap-4">
       <Outcome icon={icon} text={t(text)} gaps={gaps} live />
       <FormActions>
         {status !== 'unlisted' && (
-          <Button variant={status === 'ready' ? 'default' : 'secondary'} onClick={close} render={<Link {...route} />}>
+          <Button variant={status === 'ready' ? 'default' : 'secondary'} onClick={() => overlay?.close()} render={<Link {...route} />}>
             {t('c:export.go_to_exports')}
           </Button>
         )}
-        <Button variant={status === 'unlisted' ? 'default' : 'ghost'} onClick={close}>
+        <Button variant={status === 'unlisted' ? 'default' : 'ghost'} onClick={() => overlay?.close()}>
           {t('c:close')}
         </Button>
       </FormActions>

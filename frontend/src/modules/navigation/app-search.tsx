@@ -11,10 +11,10 @@ import { useDebounce } from '~/hooks/use-debounce';
 import { getChannelRoute, pageTopHashNav } from '~/lib/channel-route';
 import { isTouchInteraction } from '~/lib/input-modality';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
-import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
+import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { ComboboxSearchInput } from '~/modules/common/search/combobox-search-input';
 import { SearchRecentRemoveButton } from '~/modules/common/search/search-buttons';
 import { SearchDialogBar } from '~/modules/common/search/search-dialog-bar';
@@ -24,7 +24,7 @@ import { SearchResultsSkeleton } from '~/modules/common/search/search-results-sk
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { findMembership, getCachedMemberships } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
-import { useNavigationStore } from '~/modules/navigation/navigation-store';
+import { navigationStore, useNavigationStore } from '~/modules/navigation/navigation-store';
 import type { RecentSelection } from '~/modules/navigation/types';
 import { Combobox, ComboboxEmpty, ComboboxGroup, ComboboxItem, ComboboxList, ComboboxSeparator } from '~/modules/ui/combobox';
 import { ScrollArea } from '~/modules/ui/scroll-area';
@@ -111,6 +111,7 @@ function SearchResultBlock({ results, entityType, label, collapsed, onToggleColl
 
 export function AppSearch() {
   const { t } = useTranslation();
+  const overlay = useOverlayClose();
   const navigate = useNavigate();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
@@ -118,15 +119,10 @@ export function AppSearch() {
   const debouncedSearchValue = useDebounce(searchValue, typingPause, { immediateValue: '' });
 
   const collapsedTypes = useNavigationStore((state) => state.searchCollapsedTypes);
-  const toggleCollapsed = useNavigationStore((state) => state.toggleSearchCollapsed);
 
   const recentSearches = useNavigationStore((state) => state.recentSearches);
-  const saveRecentSearch = useNavigationStore((state) => state.saveRecentSearch);
-  const removeRecentSearch = useNavigationStore((state) => state.removeRecentSearch);
 
   const recentSelections = useNavigationStore((state) => state.recentSelections);
-  const saveRecentSelection = useNavigationStore((state) => state.saveRecentSelection);
-  const removeRecentSelection = useNavigationStore((state) => state.removeRecentSelection);
 
   const hasQuery = debouncedSearchValue.length > 0;
 
@@ -162,13 +158,13 @@ export function AppSearch() {
   const hasHistoryToShow = !searchValue.length && (recentSearches.length > 0 || recentGroups.length > 0);
 
   const openItem = (item: EnrichedChannel | UserBase) => {
-    saveRecentSearch(searchValue);
-    saveRecentSelection({ entityType: item.entityType, id: item.id }, (entry) => !memberships || !!resolveRecent(entry));
+    navigationStore.getState().saveRecentSearch(searchValue);
+    navigationStore.getState().saveRecentSelection({ entityType: item.entityType, id: item.id }, (entry) => !memberships || !!resolveRecent(entry));
 
     if (item.entityType === 'user') void navigate({ to: '.', search: (prev) => ({ ...prev, userSheetId: item.id }), resetScroll: false });
     else void navigate({ ...getChannelRoute(item), ...pageTopHashNav, resetScroll: false });
 
-    dialoger.getState().remove('search');
+    overlay?.close();
   };
 
   return (
@@ -227,14 +223,16 @@ export function AppSearch() {
                     entityType={entityType}
                     label={t('c:recent_resource', { resource: t(`c:${entityType}_other`) })}
                     collapsed={!!collapsedTypes[entityType]}
-                    onToggleCollapsed={() => toggleCollapsed(entityType)}
-                    onRemove={(item) => removeRecentSelection(item.id)}
+                    onToggleCollapsed={() => navigationStore.getState().toggleSearchCollapsed(entityType)}
+                    onRemove={(item) => navigationStore.getState().removeRecentSelection(item.id)}
                   />
                 ))}
                 {recentSearches.length > 0 && <ComboboxSeparator dashed />}
               </div>
             )}
-            {notFound && recentSearches.length > 0 && <SearchHistoryGroup searches={recentSearches} onRemove={removeRecentSearch} />}
+            {notFound && recentSearches.length > 0 && (
+              <SearchHistoryGroup searches={recentSearches} onRemove={navigationStore.getState().removeRecentSearch} />
+            )}
             {!notFound && (
               <SearchScope q={debouncedSearchValue}>
                 <div className="p-1">
@@ -244,7 +242,7 @@ export function AppSearch() {
                       results={resultsByType[entityType] ?? []}
                       entityType={entityType}
                       collapsed={!!collapsedTypes[entityType]}
-                      onToggleCollapsed={() => toggleCollapsed(entityType)}
+                      onToggleCollapsed={() => navigationStore.getState().toggleSearchCollapsed(entityType)}
                     />
                   ))}
                 </div>

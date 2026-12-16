@@ -9,6 +9,7 @@ import {
   defaultOfflineFilesTier,
   type OfflineFilesTier,
   offlineFilesRules,
+  offlineFilesStore,
   offlineFilesTiers,
   useOfflineFilesStore,
 } from '~/modules/attachment/offline/offline-files-store';
@@ -50,7 +51,6 @@ export function OfflineFilesSetting() {
   const confirmId = useId();
   const thumbInputRef = useRef<HTMLInputElement>(null);
   const tier = useOfflineFilesStore((state) => state.tier) ?? defaultOfflineFilesTier();
-  const setTier = useOfflineFilesStore((state) => state.setTier);
   const footprint = useOfflineFootprint();
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [pendingIndex, setPendingIndex] = useState<number | null>(null);
@@ -73,7 +73,7 @@ export function OfflineFilesSetting() {
 
   const apply = (index: number) => {
     const next = offlineFilesTiers[index];
-    setTier(next);
+    offlineFilesStore.getState().setTier(next);
     // Asked when the user chooses to keep files: without it the browser may clear them under storage pressure.
     if (offlineFilesRules(next).files) void navigator.storage?.persist?.();
   };

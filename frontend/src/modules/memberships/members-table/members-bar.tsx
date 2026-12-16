@@ -90,7 +90,7 @@ export function MembersTableBar({
     <TableBarShell
       {...barFilters}
       {...{ searchVars, total }}
-      label="c:member"
+      resource="c:member"
       searchName="memberSearch"
       action={canUpdate ? { icon: UserRoundPlusIcon, label: t('c:invite'), onClick: openInvite } : undefined}
       floatAction={ownsPage}
@@ -107,7 +107,7 @@ export function MembersTableBar({
       selection={{
         count: selected.length,
         onClear: clearSelection,
-        children: <TableBarButton ref={deleteButtonRef} variant="destructive" onClick={confirmRemove} icon={TrashIcon} label="c:remove" />,
+        children: <TableBarButton ref={deleteButtonRef} variant="destructive" onClick={confirmRemove} icon={TrashIcon} label={t('c:remove')} />,
       }}
       after={<div ref={inviteContainerRef} className="empty:hidden" />}
     />

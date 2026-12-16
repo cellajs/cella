@@ -49,13 +49,13 @@ export const openUpdateTenantSheet = (tenant: Tenant, triggerRef: TriggerRef) =>
 
   sheeter.getState().create(
     <div className="container w-full">
-      <ToolCard label="c:general" formId={updateTenantFormId(tenant.id)} className={hasConnections ? 'mb-4' : 'mb-20'}>
+      <ToolCard title="c:general" formId={updateTenantFormId(tenant.id)} className={hasConnections ? 'mb-4' : 'mb-20'}>
         <UpdateTenantForm tenant={tenant} />
       </ToolCard>
       {hasConnections && <ConnectionsCard tenant={tenant} className="mb-20" />}
     </div>,
     {
-      id: 'update-tenant',
+      id: `update-tenant-${tenant.id}`,
       triggerRef,
       side: 'right',
       title: i18n.t('c:edit_resource', { resource: i18n.t('c:tenant') }),

@@ -29,7 +29,7 @@ export const openShareAttachmentDialog = (attachment: Attachment, triggerRef: Tr
   dialoger.getState().create(<ShareAttachment attachment={attachment} />, {
     id: `share-attachment-${attachment.id}`,
     triggerRef,
-    className: 'md:max-w-xl',
+    className: 'sm:max-w-xl',
     title: i18n.t('c:share.link'),
     description: <NamedText i18nKey="c:share.link.text" name={attachment.name} />,
   });

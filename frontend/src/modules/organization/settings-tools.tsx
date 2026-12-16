@@ -37,7 +37,7 @@ function useSlugChangeCallback(organization: EnrichedOrganization) {
 export function OrganizationGeneralCard({ organization }: OrganizationCardProps) {
   const callback = useSlugChangeCallback(organization);
   return (
-    <ToolCard label="c:general" formId={updateOrganizationFormId(organization.id)}>
+    <ToolCard title="c:general" formId={updateOrganizationFormId(organization.id)}>
       <UpdateOrganizationForm organization={organization} callback={callback} />
     </ToolCard>
   );
@@ -46,7 +46,7 @@ export function OrganizationGeneralCard({ organization }: OrganizationCardProps)
 export function OrganizationDetailsCard({ organization }: OrganizationCardProps) {
   const callback = useSlugChangeCallback(organization);
   return (
-    <ToolCard label="c:details" formId={updateOrganizationDetailsFormId(organization.id)}>
+    <ToolCard title="c:details" formId={updateOrganizationDetailsFormId(organization.id)}>
       <UpdateOrganizationDetailsForm organization={organization} callback={callback} />
     </ToolCard>
   );

@@ -55,14 +55,14 @@ export function TenantsTableBar({ selected, queryKey, searchVars, setSearch, col
       {...barFilters}
       {...{ searchVars, total }}
       viewMenu={columnState}
-      label="c:tenant"
+      resource="c:tenant"
       searchName="tenantSearch"
       searchFilters={searchFilters}
       selection={{
         count: selected.length,
         onClear: clearSelection,
         children: organizationIds.length > 0 && (
-          <TableBarButton ref={newsletterButtonRef} onClick={openNewsletterSheet} label="c:newsletter" icon={MailboxIcon} />
+          <TableBarButton ref={newsletterButtonRef} onClick={openNewsletterSheet} label={t('c:newsletter')} icon={MailboxIcon} />
         ),
       }}
     />
