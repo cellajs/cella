@@ -38,6 +38,8 @@ export interface SsoSignInFacts {
   connection: ConnectionModel;
   claims: SsoClaims;
   profile: SsoProfile;
+  /** The asserted address when the institution proves it. Every sign-in stamps it: `findAddressGovernance` reads the last proof. */
+  provenEmail: string | undefined;
   /** The claims kept on the identity row. */
   snapshot: Record<string, unknown>;
   /** Undefined on the subject's first sign-in. */
@@ -71,7 +73,9 @@ export const completeSsoSignIn = async (ctx: RequestContext, { federation, claim
   const profile = transformSsoClaims(claims);
   const snapshot = snapshotOf(federation, claims);
   const identity = await findIdentityBySubject(dbCtx, { kind: 'sso', provider: federation.key, subject: claims.sub });
-  const facts = { federation, connection, claims, profile, snapshot, identity };
+  const { email } = profile;
+  const provenEmail = email && provesAddress(federation, connection, { institution: claimed, email }) ? email : undefined;
+  const facts = { federation, connection, claims, profile, provenEmail, snapshot, identity };
   const mfaAt = assertedMfaAt(federation, claims);
 
   const user =
@@ -94,14 +98,12 @@ const assertedMfaAt = (federation: Federation, { acr, auth_time: authTime }: Sso
   return authenticatedAt > isoDateAgo(stepUpWindow) ? authenticatedAt : undefined;
 };
 
-const signInSsoIdentity = async (identity: IdentityModel, { federation, connection, profile, snapshot }: SsoSignInFacts) => {
+const signInSsoIdentity = async (identity: IdentityModel, { federation, connection, profile, provenEmail, snapshot }: SsoSignInFacts) => {
   const user = await findUserById(dbCtx, { id: identity.userId });
   if (!user) throw new AppError(404, 'not_found', 'error', { entityType: 'user' });
 
   await touchSsoIdentity(identity, { profile, snapshot, connection });
-  if (profile.email && profile.email !== user.email && provesAddress(federation, connection, profile.email)) {
-    await proveAssertedAddress(user.id, profile.email, federation.key);
-  }
+  if (provenEmail) await proveAssertedAddress(user.id, provenEmail, federation.key);
   return user;
 };
 

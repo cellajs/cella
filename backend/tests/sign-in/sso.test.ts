@@ -20,6 +20,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import { administersNothing } from '#/permissions/federation-roles';
+import { ssoRequiredEmail } from '../../emails';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import {
   cookieChange,
@@ -411,6 +412,27 @@ describe('SSO sign-in through an institution', async () => {
     expect(await getUserByEmail(nested)).toHaveLength(0);
   });
 
+  it("must not count an address on another institution's domain as proven where one connection serves both", async () => {
+    const { connection } = await seedConnection({ claimValues: ['hu.nl', 'uu.nl'] });
+    const victim = await createTestOrganization();
+    const inviter = await createTestUser('admin@victim.example');
+    const email = 'rector@uu.nl';
+    const { inactiveMembership } = await createInvitation({ organization: victim, email, createdBy: inviter.id });
+    const invitee = async () => (await db.select().from(invitationsTable).where(eq(invitationsTable.id, inactiveMembership.id)))[0].userId;
+
+    // A first sign-in is refused, and an account that asserts the address later does not get it.
+    await expectRefusal(await signInThrough(connection.id, claimsOf({ email, sub: 'attacker' })), 409, 'sso_email_unproven');
+    await signInThrough(connection.id, claimsOf({ email: 'sanne@hu.nl' }));
+    expect((await signInThrough(connection.id, claimsOf({ email }))).response.status).toBe(302);
+    expect(await db.select().from(emailsTable).where(eq(emailsTable.email, email))).toHaveLength(0);
+    expect(await invitee()).toBeNull();
+
+    // Positive control: the institution whose domain it is.
+    const owner = claimsOf({ email, sub: 'rector', schac_home_organization: 'uu.nl' });
+    expect((await signInThrough(connection.id, owner)).response.status).toBe(302);
+    expect(await invitee()).toBe((await getUserByEmail(email))[0].id);
+  });
+
   it('must not provision a membership through an invitation elsewhere when the connection does not provision just in time', async () => {
     const { connection } = await seedConnection({ jitProvisioning: false });
     const elsewhere = await createTestOrganization();
@@ -720,6 +742,35 @@ describe('SSO sign-in through an institution', async () => {
       await expectRefusal(await signInThrough(connection.id), 409, 'sso_email_exists');
       expect((await recover()).response.status).toBe(200);
       expect(await magicTokensOf(user.id)).toMatchObject([{ kind: 'magic', email: studentEmail }]);
+    });
+
+    // Bug: the recovery link proved the address by its mailbox, and no later sign-in at the institution took that back.
+    it('refuses magic links again once the recovered person connects or signs in at the institution', async () => {
+      const { organization, connection } = await seedConnection();
+      const user = await createTestUser(studentEmail);
+      await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: 'the-subject-before', connectionId: connection.id });
+      await db.update(emailsTable).set({ lastProvenVia: 'surfconext' }).where(eq(emailsTable.email, studentEmail));
+      await requireSso(organization.tenantId);
+
+      await expectRefusal(await signInThrough(connection.id), 409, 'sso_email_exists');
+      await recover();
+      const { token } = emailedLink('magicLinkUrl', studentEmail);
+      const opened = await call(openLinkToken, { path: { kind: 'magic', token }, headers: defaultHeaders });
+      expect(opened.response.headers.get('location')).toBe(`${appConfig.frontendUrl}/account?connect=${connection.id}#authentication`);
+
+      const pointersSent = () => emailsTo(studentEmail).filter(({ template }) => template === ssoRequiredEmail).length;
+      const expectRefused = async (times: number) => {
+        expect((await call(sendMagicLink, { body: { email: studentEmail }, headers: defaultHeaders })).response.status).toBe(204);
+        await waitForEmail(() => expect(pointersSent()).toBe(times));
+      };
+
+      await pinConnect(user);
+      expect((await connectThrough(connection.id, claimsOf())).response.status).toBe(302);
+      await expectRefused(1);
+
+      await db.update(emailsTable).set({ lastProvenVia: 'magic' }).where(eq(emailsTable.email, studentEmail));
+      expect((await signInThrough(connection.id)).response.status).toBe(302);
+      await expectRefused(2);
     });
 
     it('does not lift the policy for a sign-in through another institution', async () => {

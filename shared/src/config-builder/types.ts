@@ -31,7 +31,7 @@ export interface FederationConfig {
   tenantClaim: string;
   /** Claims copied to the identity row, never read for authorization. */
   snapshotClaims: readonly string[];
-  /** Institutions run their domains' mailboxes: a sign-in proves an address on its connection's domains. */
+  /** Institutions run their domains' mailboxes: a sign-in proves an address on its institution's domains. */
   addressAuthority: boolean;
   /** `acr` values that assert MFA, which start a sign-in stepped up; none when unset. */
   mfaAcr?: readonly string[];

@@ -4,7 +4,6 @@ import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { hasPendingInvitation } from '#/modules/auth/core/invitations/operations/may-sign-up';
-import { provesAddress } from '#/modules/auth/flows/sso/helpers/address-authority';
 import { newUserFromProfile } from '#/modules/auth/flows/sso/helpers/transform-sso-claims';
 import type { SsoSignInFacts } from '#/modules/auth/flows/sso/operations/complete-sso-sign-in';
 import { insertSsoMembership } from '#/modules/auth/flows/sso/operations/insert-sso-membership';
@@ -29,13 +28,13 @@ const dbCtx = { var: { db: baseDb } };
  */
 export const createSsoAccount = async (
   ctx: RequestContext,
-  { federation, connection, claims, profile, snapshot }: SsoSignInFacts,
+  { federation, connection, claims, profile, provenEmail, snapshot }: SsoSignInFacts,
 ): Promise<UserWithActorTimes> => {
   const email = profile.email;
   if (!email) throw new AppError(400, 'sso_email_missing', 'warn', { meta: { authMethod: federation.key } });
 
   // Refused before the lookup: the refusal tells nothing about who holds the address.
-  if (!provesAddress(federation, connection, email)) {
+  if (!provenEmail) {
     rememberSsoCollision(ctx, { email, connectionId: connection.id });
     throw new AppError(409, 'sso_email_unproven', 'warn', { meta: { authMethod: federation.key } });
   }
