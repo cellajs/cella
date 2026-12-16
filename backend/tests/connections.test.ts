@@ -1,12 +1,15 @@
 // review:unreviewed
 
+import { eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { createConnection, deleteConnection, getMe, listConnections, updateConnection } from 'sdk';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { baseDb as db } from '#/db/db';
 import { clearSessionCache } from '#/middlewares/guard/session-cache';
 import { isFederationConfigured } from '#/modules/auth/core/federations/federations';
+import { identitiesTable } from '#/modules/user/identities-db';
 import { defaultHeaders } from './fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRefusal } from './helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRefusal, linkIdentity } from './helpers';
 import { createAppClient, dataOf } from './test-client';
 import { clearDatabase, setTestConfig } from './test-utils';
 
@@ -130,13 +133,18 @@ describe('connections, managed per tenant by system admins', async () => {
     expect(await me()).toBe(200);
   });
 
-  it('deletes a connection once', async () => {
+  it('deletes a connection once, with its institution accounts and without its LTI ones', async () => {
     const headers = await adminHeaders();
     const organization = await createTestOrganization();
     const created = dataOf(await call(createConnection, { path: { tenantId: organization.tenantId }, body: institution, headers }));
     const path = { tenantId: organization.tenantId, connectionId: created.id };
+    const student = await createTestUser(`student-${nanoid(8)}@hu.nl`);
+    await linkIdentity(student, { connectionId: created.id });
+    const launched = await linkIdentity(student, { kind: 'lti', tenantId: organization.tenantId, connectionId: created.id });
 
     expect((await call(deleteConnection, { path, headers })).response.status).toBe(204);
+    const left = await db.select().from(identitiesTable).where(eq(identitiesTable.userId, student.id));
+    expect(left).toEqual([{ ...launched, connectionId: null }]);
     await expectRefusal(await call(deleteConnection, { path, headers }), 404, 'not_found');
   });
 

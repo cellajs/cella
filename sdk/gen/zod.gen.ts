@@ -462,7 +462,7 @@ export const zProtectedResourceMetadata = z.object({
 });
 
 /**
- * The signed-in user, with whether they have system admin access on this request and the session it presents. A client reads it to learn who is signed in.
+ * The signed-in user, with whether they are a system admin and the session the request presents. A client reads it to learn who is signed in.
  */
 export const zMe = z.object({
   user: zUser,
@@ -1620,7 +1620,7 @@ export const zRedeemLtiHandoffResponse = z.object({
 });
 
 export const zGetStepUpQuery = z.object({
-  tier: z.enum(['factor', 'code', 'account', 'enroll']).optional().default('account'),
+  tier: z.enum(['system', 'factor', 'code', 'account', 'enroll']).optional().default('account'),
 });
 
 /**

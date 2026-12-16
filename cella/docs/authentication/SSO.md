@@ -40,6 +40,7 @@ The institution's sign-in is refused for:
 
 - a person who signed up before their institution was connected
 - a person whose identifier at the institution changed
+- a person whose connection was deleted and created again
 - a first sign-in with an address the institution does not prove
 
 The error page then offers a recovery link: a magic link emailed to the asserted address. The link lands on the account page, which offers to connect the institution account. The address never travels in a URL. No one can ask for the link without first signing in at the institution.

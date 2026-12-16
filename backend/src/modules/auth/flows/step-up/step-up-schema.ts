@@ -10,7 +10,7 @@ export const stepUpQuerySchema = z.object({
     .enum(stepUpTiers)
     .default('account')
     .describe(
-      'The kind of action asked about: `factor` hands out lasting access, `code` connects an institution account or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor.',
+      'The kind of action asked about: `system` reads system routes, `factor` hands out lasting access, `code` connects an institution account or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor.',
     ),
 });
 

@@ -18,13 +18,13 @@ Changing how an account is protected first asks the session to prove its user ag
 | Institutional sign-in | An account at the institution, asserted through an identity federation ([Institutional sign-in](./authentication/SSO.md)) |
 | TOTP | A code from an authenticator app, as a second factor only |
 
-You turn methods on in `appConfig.enabledAuthMethods`. A method that is off refuses its routes. A passkey or TOTP already set up can still be deleted.
+You turn methods on in `appConfig.enabledAuthMethods`. A method that is off refuses its routes, and the sessions it started stay until they expire. A passkey or TOTP already set up can still be deleted.
 
 The sign-in page first asks for the address. A browser that signed in to that account before goes on to sign in. Every other browser sees the same page, account or not: the link, if any, arrives by email.
 
 A sign-in ends in a [session](./authentication/SESSIONS.md), after an MFA challenge when the account requires one. An institutional sign-in starts a session of the app's own. Signing out at the institution ends nothing here.
 
-From an address outside `SYSTEM_ADMIN_IP_ALLOWLIST`, a system administrator can neither sign in nor act as one. Without a passkey or authenticator app they act as a plain user, and a system route answers `step_up_required` offering `enroll`.
+From an address outside `SYSTEM_ADMIN_IP_ALLOWLIST`, a system administrator can neither sign in nor act as one. They act as a plain user until the session proves their passkey or authenticator app, by the sign-in or a step-up. Until then a system route answers `step_up_required`, which offers `enroll` to an administrator without a factor. The system panel asks for the step-up as it opens.
 
 The allowlist and rate limits read the address the outermost proxy in front of the API appended. `trustedProxyHops` in the mode's config says how many such proxies there are: one in the template's production and staging, its load balancer. A count above the real one lets a client choose the address, and one below gives every client the same address, which the allowlist never matches.
 
@@ -65,7 +65,7 @@ Seven rules decide what opening a link does:
 - A magic link is the one link that redeems on opening, and only in the browser that asked for it.
 - A planted link signs nobody in: opened anywhere else, the link waits on a page that names the address.
 - The first redemption wins. The token then works for a short while in that browser alone.
-- A magic link signs in once, and its sign-in spends it: a second click, or a second factor that failed, needs a new link.
+- A magic link signs in once, and its sign-in spends it: a second click needs a new link. After a failed second factor the challenge stays open until it expires.
 - A link of another account than the signed-in one is refused.
 - An expired link leads to a page that offers a new one.
 
@@ -84,7 +84,7 @@ In NIST SP 800-63B terms a magic link is a recovery link, not an authenticator. 
 Five rules protect the factors:
 
 - **One-time challenge.** A passkey challenge serves one purpose and answers at most once.
-- **Random, unstored user handle.** A sign-in finds the account by its credential id.
+- **Random user handle.** Every registration makes a new one, and a sign-in finds the account by its credential id.
 - **Unknown passkeys.** A distinct refusal for them reveals no account, since a passkey names no address.
 - **No framed ceremony.** The frontend refuses to be framed by another origin.
 - **TOTP secret.** It is encrypted at rest under `DATA_ENCRYPTION_KEY`.
@@ -97,6 +97,7 @@ How much proof an action asks depends on what it does:
 
 | Action | Holds a passkey or TOTP | No factor, recent sign-in | No factor, older sign-in |
 | --- | --- | --- | --- |
+| Read a system route | factor, at any time in the session | set up a factor | set up a factor |
 | Mint an API key, create or re-enable a service account, consent to an OAuth client, any write on a system route | factor | set up a factor | set up a factor |
 | Connect an institution account, invite or promote someone to a role that administers | factor | emailed code | emailed code |
 | Set up a passkey or authenticator app, end another session, delete the account | factor | passes | emailed code |
@@ -132,7 +133,7 @@ To use another authenticator, you replace the methods in `flows/` and end its si
 - The core imports no flow but the one read of the factors a user holds.
 - The tokens module has an opener for every link kind. A flow registers its link kinds with `registerLinkOpener` when its handlers load.
 
-Every sign-in that ends in a redirect (magic link, SSO) goes through `finishSignIn`, whose extras report the proof: a second factor already proven skips the app's own challenge. Every account comes from `createAccount`, under the id another party named the person by when one did.
+Every sign-in that ends in a redirect (magic link, SSO) goes through `finishSignIn`, whose extras report the proof: a second factor already proven skips the app's own challenge. An account with an address comes from `createAccount`. An LTI or demo account starts without one and comes from `insertAnonymousUser`.
 
 ## Rate limits
 

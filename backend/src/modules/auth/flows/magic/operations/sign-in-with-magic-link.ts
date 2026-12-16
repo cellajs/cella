@@ -16,7 +16,7 @@ const dbCtx = { var: { db: baseDb } };
 
 /**
  * Signs in the user a redeemed link names, accepting the invitation this browser followed, else the asking browser's.
- * The link is spent after the sign-in, also when a second factor follows: a failed challenge needs a new link.
+ * The link is spent after the sign-in, also when a second factor follows: the challenge then stays open by itself.
  */
 export const signInWithMagicLink = async (ctx: RequestContext, token: TokenModel, followed: FollowedInvitation | null) => {
   if (!token.userId) throw new AppError(500, 'server_error', 'error');

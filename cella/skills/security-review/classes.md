@@ -87,7 +87,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - Tenant sign-in methods: no tenants method module; the policy field is `tenants.authMethods` in `modules/tenants/tenants-db.ts`, enforced in `backend/src/middlewares/guard/tenant-guard.ts`.
   - Redirect: `backend/src/lib/error.ts` (redirect handling).
   - Docs: `cella/docs/AUTHENTICATION.md`, `cella/docs/authentication/SSO.md`.
-  - Routes: SSO routes are `publicGuard`, with `tokenLimiter` on the callback, except the connect pin (`userGuard, stepUpGuard`); connections CRUD uses `userGuard, sysAdminGuard` and takes the tenant from the path.
+  - Routes: SSO routes are `publicGuard`, with `tokenLimiter` on the callback, except the connect pin (`userGuard, stepUpCodeGuard`); connections CRUD uses `userGuard, sysAdminGuard` and takes the tenant from the path.
   - Tests live at: `backend/tests/sign-in/{sso,sso-policy}.test.ts`, `backend/tests/sso-federation-client.test.ts`, `backend/tests/connections.test.ts`, `backend/tests/invitations/claim-on-signup.test.ts`, `backend/tests/security/sso-connect.test.ts`.
 - **Holds:**
   - Login CSRF and injected callback: `sso-connect` (a callback with the state of a replaced start answers `invalid_state`).
@@ -178,7 +178,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `tests/catchup-baseline`, `tests/catchup-propagation`: a view outside memberships leaking numbers, a hint naming an unreadable row.
   - `notification-access`: inbox, instant email and digest naming a left organization's items. `mark-seen`: confirming a deleted or hidden attachment.
   - `member-visibility`, `user-organizations`, `user-list-system-role`, `member-personal-view`, `deleted-tenant`, `tenant-access`.
-  - `system-admin-writes`: the system role alone reading or writing inside a tenant, a join without the role or a recent factor.
+  - `system-admin-writes`: the system role alone reading or writing inside a tenant, a join without the role or a recent factor, a system read on a session that never proved one.
   - `yjs-token` and `tests/yjs-http`: token or pull/push for an entity the caller may not update; `tests/mcp` and `mcp-server.test.ts`: a call outside scopes.
   - `tests/integration/rls-security`: attachment reads across tenants and without tenant context as `runtime_role`, writes for another tenant or none, and the removal of a tenant not due; `tests/integration/schema-verification`: channel tables have no RLS, composite FK on product tables and on every channel reference, a channel slug key per tenant and none across tenants, a runtime grant beyond its map.
   - `permission-engine-boundary`: any file but `check-access.ts` importing `getDecision` or `getDecisionsPerRow`. `readable-rows` (a channel list holds what the single read admits, drafts included, on the app's matrix too). `route-guards`. `tests/organization-member-previews` (at most 3 previews, only `UserMinimalBase` fields). `pnpm test:core:runtime`.

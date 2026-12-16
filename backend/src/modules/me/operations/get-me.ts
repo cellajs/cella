@@ -3,8 +3,12 @@
 import type { UserContext } from '#/core/context';
 import { readSignedInUser } from '#/modules/user/operations/read-signed-in-user';
 
-/** The signed-in user, whether the request has system admin access, and the session it presents. */
+/** The signed-in user, whether they are a system admin, also when a step-up must come first, and the session they present. */
 export async function getMeOp(ctx: UserContext) {
-  const { id, expiresAt } = ctx.var.session;
-  return { user: await readSignedInUser(ctx), isSystemAdmin: ctx.var.isSystemAdmin, session: { id, expiresAt } };
+  const { session, isSystemAdmin, systemRoleStepUpMethods } = ctx.var;
+  return {
+    user: await readSignedInUser(ctx),
+    isSystemAdmin: isSystemAdmin || !!systemRoleStepUpMethods,
+    session: { id: session.id, expiresAt: session.expiresAt },
+  };
 }

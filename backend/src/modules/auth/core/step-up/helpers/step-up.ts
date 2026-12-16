@@ -10,12 +10,13 @@ export type StepUpMethod = (typeof stepUpMethods)[number];
 
 /**
  * How much an action asks of the session:
+ * - `system`, to read system routes: a held factor this session proved at any time, by its sign-in or a step-up.
  * - `factor`, to hand out lasting access: a held second factor, or an SSO sign-in whose institution asserted MFA.
  * - `code`, to let someone in for longer than the session lives: a held factor, else an emailed code.
  * - `account`, to change or end the account: a held factor, else a sign-in within the window or an emailed code.
  * - `enroll`, to set up a factor: like `account`, plus an emailed code for a lost factor while MFA is off.
  */
-export const stepUpTiers = ['factor', 'code', 'account', 'enroll'] as const;
+export const stepUpTiers = ['system', 'factor', 'code', 'account', 'enroll'] as const;
 export type StepUpTier = (typeof stepUpTiers)[number];
 
 /** How long a sign-in or a step-up counts as a fresh proof of presence. */
@@ -27,7 +28,7 @@ type Factor = Extract<StepUpMethod, 'passkey' | 'totp'>;
 export const countingFactorMethods = (): Factor[] => (['passkey', 'totp'] as const).filter((method) => isAuthMethodEnabled(method));
 
 export interface StepUpState {
-  /** The session proved its user's presence within the window, well enough for the tier. */
+  /** The session proved its user's presence within the window, or at any time for `system`, well enough for the tier. */
   steppedUp: boolean;
   /** What the user can offer to step up for the tier. */
   methods: StepUpMethod[];
@@ -35,6 +36,6 @@ export interface StepUpState {
   factor: Factor | null;
   /** The step-up stamp that proves presence; null when the sign-in proves it, or nothing does. */
   proof: StepUpProof | null;
-  /** When the proving step-up stamp or sign-in was made, an ISO timestamp; null while not stepped up. */
+  /** When the proving step-up stamp or sign-in was made, an ISO timestamp; null while not stepped up, and for `system`. */
   provenAt: string | null;
 }

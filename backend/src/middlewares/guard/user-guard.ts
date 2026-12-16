@@ -9,7 +9,6 @@ import { loadMemberships } from '#/middlewares/guard/membership-cache';
 import { updateLastSeenAt } from '#/middlewares/update-last-seen';
 import {
   asksForEmbeddedSession,
-  countingFactorMethods,
   deleteAuthCookie,
   getAuthCookie,
   readStepUp,
@@ -20,13 +19,13 @@ import {
 import { isSystemAccessAllowed } from '#/utils/system-access';
 
 /**
- * The system role needs a second factor, and a non-`GET` request needs it proven within the step-up window.
+ * The system role needs a second factor this session proved, within the step-up window for a non-`GET` request.
  * @returns What the user can offer to step up (`enroll` alone without a factor), or null when the role counts.
  */
 const systemRoleStepUpMethods = async (ctx: RequestContext, session: SessionFacts): Promise<StepUpMethod[] | null> => {
-  const { steppedUp, methods } = await readStepUp({ var: { session, stepUpCookie: ctx.var.stepUpCookie } }, 'factor');
-  if (!countingFactorMethods().some((factor) => methods.includes(factor))) return methods.filter((method) => method === 'enroll');
-  return ctx.req.method === 'GET' || steppedUp ? null : methods;
+  const tier = ctx.req.method === 'GET' ? 'system' : 'factor';
+  const { steppedUp, methods } = await readStepUp({ var: { session, stepUpCookie: ctx.var.stepUpCookie } }, tier);
+  return steppedUp ? null : methods;
 };
 
 /** Sets the session's user as actor, with memberships only in the tenants that serve the session now. */

@@ -668,12 +668,12 @@ export type ProtectedResourceMetadata = {
 };
 
 /**
- * The signed-in user, with whether they have system admin access on this request and the session it presents. A client reads it to learn who is signed in.
+ * The signed-in user, with whether they are a system admin and the session the request presents. A client reads it to learn who is signed in.
  */
 export type Me = {
   user: User;
   /**
-   * Whether the user holds the system admin role and the request comes from an allowed IP address.
+   * Whether the user holds the system admin role and the request comes from an allowed IP address. A system route also asks for a second factor proven on the session, so it may answer `step_up_required`.
    */
   isSystemAdmin: boolean;
   /**
@@ -4007,9 +4007,9 @@ export type GetStepUpData = {
   path?: never;
   query?: {
     /**
-     * The kind of action asked about: `factor` hands out lasting access, `code` connects an institution account or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor.
+     * The kind of action asked about: `system` reads system routes, `factor` hands out lasting access, `code` connects an institution account or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor.
      */
-    tier?: 'factor' | 'code' | 'account' | 'enroll';
+    tier?: 'system' | 'factor' | 'code' | 'account' | 'enroll';
   };
   url: '/auth/step-up';
 };
