@@ -15,10 +15,8 @@ export function Dialoger() {
 
   useEffect(() => dialoger.getState().drop(), [isMobile]);
 
-  if (!dialogs.length) return null;
-
   return dialogs.map((dialog) => {
-    const DialogComponent = !isMobile || !dialog.drawerOnMobile ? DialogerDialog : DialogerDrawer;
+    const DialogComponent = isMobile && dialog.drawerOnMobile ? DialogerDrawer : DialogerDialog;
     return <DialogComponent key={dialog.id} dialog={dialog} />;
   });
 }

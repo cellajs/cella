@@ -63,8 +63,8 @@ export function PullToRefresh({ onRefresh, isDisabled }: PullToRefreshProps) {
   // Disabled while an overlay is open
   const hasOpenSheet = useSheeter((state) => state.sheets.some((sheet) => sheet.open));
   const hasOpenDialog = useDialoger((state) => state.dialogs.some((dialog) => dialog.open));
-  const hasDropdown = useDropdowner((state) => !!state.dropdown);
-  const disabled = isDisabled || hasOpenSheet || hasOpenDialog || hasDropdown;
+  const hasOpenDropdown = useDropdowner((state) => state.dropdowns.some((dropdown) => dropdown.open));
+  const disabled = isDisabled || hasOpenSheet || hasOpenDialog || hasOpenDropdown;
 
   // Watches the query cache only while refreshing: fetches at other times never re-render this component
   useEffect(() => {

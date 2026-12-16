@@ -7,12 +7,12 @@ import { spotlighter, useSpotlighter } from '~/modules/common/spotlighter/spotli
 import { cn } from '~/utils/cn';
 import { isHoverContentOpen } from '~/utils/is-hover-content-open';
 
-const closeTop = () => spotlighter.getState().stack.at(-1)?.onClose();
+const dismissTop = () => spotlighter.getState().stack.at(-1)?.onDismiss();
 
 /** The one page-dim layer. */
 export function Spotlighter() {
   const hasSpotlight = useSpotlighter((state) => state.stack.length > 0);
-  const region = useSpotlighter((state) => state.stack[state.stack.length - 1]?.region);
+  const region = useSpotlighter((state) => state.stack.at(-1)?.region);
 
   // A closing overlay fades out in place: `shownRegion` keeps the last region once the stack is empty
   const [shownRegion, setShownRegion] = useState(region);
@@ -22,7 +22,7 @@ export function Spotlighter() {
     'keydown',
     (event) => {
       // Leave Esc to a layer on top: a handler that prevented it, or an open tooltip or hover card
-      if (event.key === 'Escape' && !event.defaultPrevented && !isHoverContentOpen()) closeTop();
+      if (event.key === 'Escape' && !event.defaultPrevented && !isHoverContentOpen()) dismissTop();
     },
     { enabled: hasSpotlight },
   );
@@ -35,7 +35,7 @@ export function Spotlighter() {
         'bg-overlay inset-0 z-110 transition-[opacity,display] transition-discrete duration-200 starting:opacity-0 [&[hidden]]:opacity-0',
         shownRegion ? 'absolute' : 'fixed',
       )}
-      onClick={closeTop}
+      onClick={dismissTop}
       aria-hidden="true"
     />
   );
