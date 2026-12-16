@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 3cb3adfc)
 
 import type { AccessibilityReview, RetentionRecordLabels, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';
 

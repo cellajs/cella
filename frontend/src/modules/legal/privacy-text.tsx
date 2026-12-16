@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, e4a377af)
 
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import { monitoringService } from '~/modules/legal/legal-config';

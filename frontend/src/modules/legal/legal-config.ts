@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, b0c2daa6)
 
 import { appConfig, isAuthMethodEnabled, nonEmpty } from 'shared';
 import { objectKeys } from 'shared/utils/object-keys';

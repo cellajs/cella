@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 354f5d95)
 
 import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
