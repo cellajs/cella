@@ -137,13 +137,13 @@ describe('extractStructure sections', () => {
       '',
       '- **First:** alpha bravo',
       '  wrapped continuation line',
-      '- **Second:** charlie with `singleVm` on',
+      '- **Second:** charlie with `singleVM` on',
       '1. numbered delta',
       '2. numbered echo',
     ].join('\n');
     expect(extractStructure(src).sections).toEqual([
       { headingId: 'spy-components', text: 'First: alpha bravo wrapped continuation line' },
-      { headingId: 'spy-components', text: 'Second: charlie with singleVm on' },
+      { headingId: 'spy-components', text: 'Second: charlie with singleVM on' },
       { headingId: 'spy-components', text: 'numbered delta' },
       { headingId: 'spy-components', text: 'numbered echo' },
     ]);
