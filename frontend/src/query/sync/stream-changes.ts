@@ -10,10 +10,15 @@ import { dropRow } from '~/query/sync/sync-cursor';
 import { publishRowsRemoved } from '~/query/sync/sync-events';
 import { sourceId } from '~/query/writes/stx';
 
-/** A change carries no entity data: it ends in an invalidation or a seq-range fetch. */
+/** A change carries no entity data: it ends in an invalidation or a seq-range fetch, and a failure in a new read of its view. */
 export function handleStreamChange(change: StreamChange): void {
-  if (change.overflow) handleOverflow(change, change.overflow);
-  else handleProductChange(change);
+  try {
+    if (change.overflow) handleOverflow(change, change.overflow);
+    else handleProductChange(change);
+  } catch (error) {
+    console.error('[handleStreamChange] Failed, the view is read again:', error);
+    invalidateUndelivered(change.productType, change.organizationId, [change.path], true);
+  }
 }
 
 /** A removal without subject ids drops the type's details below the channel: readable ones refetch when opened. */

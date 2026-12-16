@@ -29,6 +29,7 @@ vi.mock('shared', async (importOriginal) => {
   };
 });
 
+const { ApiError } = await import('~/lib/api');
 const { createEntityKeys } = await import('~/query/lists/create-query-keys');
 const { registerEntityQueryKeys, registerEqualityFilterKeys, rangeChunkSize } = await import('~/query/lists/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
@@ -170,6 +171,14 @@ describe('realtime cache ops', () => {
       { afterSeq: 4, untilSeq: 7 },
       async () => {
         throw new Error('network down');
+      },
+    ],
+    [
+      'refused',
+      'a refusal, which no second try changes',
+      { afterSeq: 4, untilSeq: 7 },
+      async () => {
+        throw new ApiError({ status: 403, type: 'forbidden' });
       },
     ],
   ] as const)('reports %s for %s and leaves the caches as they were', async (status, _case, range, rangeFetch) => {

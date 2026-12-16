@@ -78,6 +78,19 @@ describe('the echo of a tab’s own write', () => {
   });
 });
 
+describe('a frame whose handling fails', () => {
+  it('has its view read again: nothing tells which of its rows the caches took', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    enqueueRange.mockImplementationOnce(() => {
+      throw new Error('handler failed');
+    });
+
+    handleStreamChange(change({ rows: [row(7, { actorId: 'user-b' })] }));
+
+    expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', ['org-1'], true);
+  });
+});
+
 describe('a hard delete of several rows', () => {
   it('clears the detail, the stored file and the unseen count of every row, not the first alone', () => {
     const removed: RemovedRows[] = [];

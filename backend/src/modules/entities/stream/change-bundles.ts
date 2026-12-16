@@ -6,6 +6,7 @@ import { asRecord } from 'shared/utils/as-record';
 import { chunks } from 'shared/utils/chunks';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { sendChange, sendMoveOuts } from '#/modules/entities/helpers/send-to-stream';
+import { closeOrganizationStreams } from '#/modules/entities/helpers/session-streams';
 import { maxStreamChangeRows } from '#/modules/entities/stream/frames';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import { log } from '#/utils/logger';
@@ -43,12 +44,16 @@ function bundlesBefore(event: StreamProductEvent): ChangeBundle[] {
   return [...new Set([audienceOf(event), ...moved])].flatMap((key) => bundles.get(key) ?? []);
 }
 
-/** Sends the change frames and an update's move-outs side by side: a stalled reader delays neither. */
+/**
+ * Sends the change frames and an update's move-outs side by side: a stalled reader delays neither.
+ * A failure closes the organization's streams: nothing tells which readers got the change, and a catchup reads it.
+ */
 async function sendFrames(event: StreamProductEvent): Promise<void> {
   try {
     await Promise.all([sendChange(event), event.action === 'update' && sendMoveOuts(event)]);
   } catch (error) {
     log.error('Failed to send entity change event', { error, activityIds: event.rows.map((row) => row.activityId) });
+    await closeOrganizationStreams([event.organizationId], 'send_failed');
   }
 }
 

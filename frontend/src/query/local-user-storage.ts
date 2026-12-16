@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { isEmbedded } from '~/lib/embedded-context';
 import { memoryBoot } from '~/lib/memory-boot';
 import { settleOrReport } from '~/lib/monitoring';
 import { offlineFilesStore } from '~/modules/attachment/offline/offline-files-store';
@@ -10,9 +11,10 @@ import { draftStore } from '~/modules/common/form/draft-store';
 import { navigationStore } from '~/modules/navigation/navigation-store';
 import { seenStore } from '~/modules/seen/seen-store';
 import { storedUserIds, userStorageKey, userStore } from '~/modules/user/user-store';
+import { bindFrameUser } from '~/query/frame-storage';
 import { bindLocalUserDb, closeLocalUserDb, getLocalUserDb, notifyLocalUserChange } from '~/query/local-user-db';
 import { extraLocalUserStores } from '~/query/local-user-stores.app';
-import { resetPersister, restorePersistedCache } from '~/query/persister';
+import { resetPersister, restoreFrameQueue, restorePersistedCache } from '~/query/persister';
 import { queryClient } from '~/query/query-client';
 import { longWaitMs } from '~/utils/waits';
 
@@ -39,10 +41,23 @@ function warnMutationsWithoutDefaults(): void {
 }
 
 /** Resumes the queued writes whatever the cache has read since: the server arbitrates each by its stx. */
-async function restoreQueryCache(): Promise<void> {
-  await restorePersistedCache(queryClient);
+function resumeQueue(): void {
   warnMutationsWithoutDefaults();
   void queryClient.resumePausedMutations();
+}
+
+async function restoreQueryCache(): Promise<void> {
+  await restorePersistedCache(queryClient);
+  resumeQueue();
+}
+
+/** Every store but the drafts lives in memory here, and so do the queries. */
+function bindFrame(userId: string): void {
+  boundUserId = userId;
+  bindFrameUser(userId);
+  void draftStore.persist.rehydrate();
+  restoreFrameQueue(queryClient);
+  resumeQueue();
 }
 
 function bindLocalUser(userId: string): void {
@@ -66,8 +81,9 @@ function bindLocalUser(userId: string): void {
 function unbind(): void {
   boundUserId = null;
   closeLocalUserDb();
+  bindFrameUser(null);
   resetPersister();
-  // The database is closed first: these resets persist nothing.
+  // Nobody is bound by now: these resets persist nothing.
   for (const store of localUserStores) store.getState().reset();
   readyPromise = Promise.resolve();
 }
@@ -75,8 +91,9 @@ function unbind(): void {
 function reconcileLocalUser(): void {
   const userId = memoryBoot ? null : userStore.getState().user?.id || null;
   if (userId === boundUserId) return;
-  if (userId) bindLocalUser(userId);
-  else unbind();
+  if (!userId) unbind();
+  else if (isEmbedded) bindFrame(userId);
+  else bindLocalUser(userId);
   notifyLocalUserChange(boundUserId);
 }
 

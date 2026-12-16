@@ -3,8 +3,7 @@
 import type { CatchUpMyStreamResponse } from 'sdk';
 import { appConfig, syncAwayMarginDays } from 'shared';
 import { invalidateChannelDetails } from '~/modules/entities/channel-caches';
-import { fetchMemberships } from '~/modules/me/memberships-cache';
-import { myMembershipsQueryOptions } from '~/modules/me/query';
+import { getCachedMemberships, refetchMemberships } from '~/modules/me/memberships-cache';
 import { invalidateEmbeddingHosts, patchEmbeddingHosts } from '~/query/lists/embedding-hosts';
 import { getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { getTenantIdForOrg } from '~/query/lists/org-tenant-ids';
@@ -12,19 +11,19 @@ import { queryClient } from '~/query/query-client';
 import { attachPendingPropagation, enqueueRange, flushViewNow } from '~/query/sync/fetch-prioritizer';
 import { getSyncTier } from '~/query/sync/on-screen';
 import { handleStreamSignal } from '~/query/sync/stream-signals';
-import { forgetOpaqueViews, invalidateView, noteOpaqueView, startOver } from '~/query/sync/sync-cursor';
+import { forgetOpaqueViews, invalidateView, noteOpaqueView, noteRoles, startOver } from '~/query/sync/sync-cursor';
 import { publishRowsMissed } from '~/query/sync/sync-events';
 import { cursorOf, keepOrgs, setSignalVersion, signalVersionOf, syncStore, type View } from '~/query/sync/sync-store';
 import { dayMs } from '~/utils/format-date';
 
 /** Matches the stored orgs to the cached memberships: catchup declares one view per stored org and entity type. */
 export function declareViewsFromMemberships(): void {
-  const data = queryClient.getQueryData(myMembershipsQueryOptions().queryKey);
-  // Prune only against a loaded cache: `data` is undefined until memberships arrive.
-  if (!data) return;
+  const memberships = getCachedMemberships();
+  // Prune only against a loaded cache: null until memberships arrive.
+  if (!memberships) return;
 
   // A new organization's entry lets the next catchup declare its views and give them a start.
-  keepOrgs(new Set(data.results.map((membership) => membership.organizationId)));
+  keepOrgs(new Set(memberships.map((membership) => membership.organizationId)));
 }
 
 /** Gives each view a start, or reads the changes between its cursor and the server's frontier. */
@@ -122,39 +121,16 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
   }
 
   if (isFirstCatchup) {
+    noteRoles(getCachedMemberships() ?? []);
     console.debug(`[Catchup] First on this device: took the frontiers of ${views.length} views, ${organizationIds.length} orgs`);
     return;
   }
 
-  const membershipChannelsBefore = membershipChannelKeys();
   invalidateChannelDetails(null, 'none');
-  await fetchMemberships();
-
-  // A lost membership removes the org's product lists: surviving rows refetch under the current permissions.
-  const membershipChannelsAfter = membershipChannelKeys();
-  const organizationsOf = (keys: string[]) => new Set(keys.map((key) => key.split(':')[0]));
-  const orgsWithLostChannel = organizationsOf([...membershipChannelsBefore].filter((key) => !membershipChannelsAfter.has(key)));
-  const orgsWithGainedChannel = organizationsOf([...membershipChannelsAfter].filter((key) => !membershipChannelsBefore.has(key)));
-  for (const organizationId of orgsWithLostChannel) {
-    for (const entityType of getRegisteredProductEntityTypes()) {
-      queryClient.removeQueries({ queryKey: getEntityQueryKeys(entityType).list.org(organizationId) });
-    }
-  }
-  // A gained membership widens what this user reads beyond the rows the range read named: the cached lists refetch.
-  for (const organizationId of orgsWithGainedChannel) {
-    if (orgsWithLostChannel.has(organizationId)) continue;
-    for (const entityType of getRegisteredProductEntityTypes()) {
-      invalidateView({ organizationId, productType: entityType }, 'active');
-    }
-  }
+  noteRoles(await refetchMemberships());
 
   // Synced-row deltas miss what happened while disconnected: an exact recount re-anchors the counts.
   publishRowsMissed({ productTypes: getRegisteredProductEntityTypes() });
-}
-
-function membershipChannelKeys(): Set<string> {
-  const data = queryClient.getQueryData(myMembershipsQueryOptions().queryKey);
-  return new Set((data?.results ?? []).map((membership) => `${membership.organizationId}:${membership.channelId}`));
 }
 
 /** With no list cached, a range read has nothing to write but single rows. */

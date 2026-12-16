@@ -77,6 +77,10 @@ export function registerVariablesVersion(mutationKey: readonly unknown[], versio
 
 const variablesVersionOf = (mutationKey: unknown): number => versions.get(versionKey(mutationKey))?.version ?? 1;
 
+/** Whether a newer release queued the mutation in a shape this one cannot read, as after a rollback. */
+export const isFromNewerRelease = ({ mutationKey, meta }: DehydratedMutation): boolean =>
+  (meta?.variablesVersion ?? 1) > variablesVersionOf(mutationKey);
+
 const stamped = (mutation: DehydratedMutation, variablesVersion: number): DehydratedMutation => ({
   ...mutation,
   meta: { ...mutation.meta, variablesVersion },
@@ -94,8 +98,8 @@ export const isReplayed = (variables: unknown): boolean => isRecord(variables) &
 
 /**
  * Brings one mutation of a restored queue to the shape this release reads, before it is hydrated. One the upgrade does not know or throws
- * on, and one a newer release stored (a rollback), is dropped: replayed as it is, its `mutationFn` would misread it.
- * @returns The mutation to hydrate, carrying the stamp of its shape, or null when it was dropped.
+ * on, and one a newer release stored, is left out: replayed as it is, its `mutationFn` would misread it.
+ * @returns The mutation to hydrate, carrying the stamp of its shape, or null when it is left out.
  */
 export function upgradePersistedMutation(mutation: DehydratedMutation): DehydratedMutation | null {
   const stored = mutation.meta?.variablesVersion ?? 1;
@@ -114,7 +118,7 @@ export function upgradePersistedMutation(mutation: DehydratedMutation): Dehydrat
   if (upgraded !== null) return { ...stamped(mutation, registered.version), state: { ...mutation.state, variables: upgraded } };
 
   console.warn(
-    `[MutationVariables] Dropped a queued ${String(mutation.mutationKey)} stored at variables version ${stored}: version ${registered.version} cannot read it`,
+    `[MutationVariables] Left out a queued ${String(mutation.mutationKey)} stored at variables version ${stored}: version ${registered.version} cannot read it`,
   );
   return null;
 }

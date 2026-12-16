@@ -1,9 +1,9 @@
 // review:unreviewed
 
 import type { Mutation, QueryClient } from '@tanstack/react-query';
-import { ApiError, isGatewayError, isNetworkError, isRateLimited, isUpdateRequired } from '~/lib/api';
+import { ApiError, isGatewayError, isNetworkError, isTransient, isUpdateRequired } from '~/lib/api';
 import { reportNetworkFailure } from '~/lib/connectivity';
-import { hasStx, isReplayed } from '~/query/writes/mutation-variables';
+import { hasStx } from '~/query/writes/mutation-variables';
 
 /** Outlasts the connectivity probe: the mutation pauses offline and is persisted before the retries run out. */
 const maxNetworkRetries = 3;
@@ -12,19 +12,18 @@ const maxNetworkRetries = 3;
 export const mutationRetry = (failureCount: number, error: unknown): boolean => isNetworkError(error) && failureCount < maxNetworkRetries;
 
 /**
- * A sync write retries a network failure with no count: the lost answer may belong to a write the server applied.
- * A replay a gateway or the rate limiter refuses retries with no count: settling would roll back an offline edit.
+ * Whether the error leaves a write undecided: no answer came, the API was down or busy, it runs another release, or
+ * the database put another write first. Every other answer is final.
  */
-export function replayRetry(variablesOf: () => unknown) {
+export const isUndecided = (error: unknown): boolean =>
+  isTransient(error) || isUpdateRequired(error) || (error instanceof ApiError && error.type === 'write_conflict');
+
+/** A sync write is sent until the server decides it, with no count: settling an undecided one would roll its edit back. */
+export function syncWriteRetry(variablesOf: () => unknown) {
   return (failureCount: number, error: unknown): boolean => {
-    const variables = variablesOf();
-    if (isNetworkError(error) && hasStx(variables)) return true;
-    // A sync write the API of another release cannot read waits for this page's update: settling would roll the edit back.
-    if (isUpdateRequired(error) && hasStx(variables)) return true;
-    if (isRateLimited(error) && isReplayed(variables)) return true;
-    if (!isGatewayError(error) || !isReplayed(variables)) return mutationRetry(failureCount, error);
-    void reportNetworkFailure();
-    return true;
+    if (!hasStx(variablesOf())) return mutationRetry(failureCount, error);
+    if (isGatewayError(error)) void reportNetworkFailure();
+    return isUndecided(error);
   };
 }
 

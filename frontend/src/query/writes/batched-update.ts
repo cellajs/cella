@@ -4,8 +4,9 @@ import { hashKey, type MutationFunctionContext } from '@tanstack/react-query';
 import { exceedsDeltaBound, foldUpdates } from 'shared/sync/fold-updates';
 import { batchUpdateMax } from 'shared/sync/sync-pace';
 import { isRecord } from 'shared/utils/as-record';
-import { ApiError, isTransient, isUpdateRequired } from '~/lib/api';
+import { ApiError } from '~/lib/api';
 import type { QueryOrgContext } from '~/query/types';
+import { isUndecided } from '~/query/writes/mutation-retry';
 import { isReplayed, queuedUpdateOf, type UpdateVariables } from '~/query/writes/mutation-variables';
 import { reportReplacedFields } from '~/query/writes/replaced-fields';
 
@@ -83,9 +84,6 @@ function collectRun(
 
 const refusal = () => new ApiError({ status: 403, type: 'forbidden' });
 
-/** The API gave no answer, asked to wait or runs another release: the update retries and collects its run again. */
-const mayRetry = (error: unknown): boolean => isTransient(error) || isUpdateRequired(error);
-
 /** Sends the updates queued behind this update in one request; each settles in its turn through its own callbacks. */
 export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
   variables: UpdateVariables<TOps>,
@@ -125,7 +123,8 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
       rejected = new Set(answered.refusedIds);
     }
   } catch (error) {
-    if (mayRetry(error)) throw error;
+    // The update is sent again, and collects its run again.
+    if (isUndecided(error)) throw error;
     // The server refused every row of a batch.
     if (run.length > 1 && error instanceof ApiError && error.status === 403) {
       for (const other of others) handed.set(other, { error });

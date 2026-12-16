@@ -144,7 +144,7 @@ class StreamManager {
       console.debug(`[${streamName}] Not leader, listening to broadcasts only`);
       this.store.getState().setStatus('live');
       // The follower's own catchup reads what it missed before it listened.
-      void this.boundedCatchup().catch((error) => console.warn(`[${streamName}] A follower's catchup failed:`, error));
+      this.settleFollowerCatchup(this.boundedCatchup());
       return;
     }
 
@@ -165,7 +165,7 @@ class StreamManager {
     if (message.type === 'catchup') {
       const response = readFrame(zCatchUpMyStreamResponse, message.response, 'catchup');
       if (!response) return;
-      handleStreamCatchup(response).catch((error) => console.warn(`[${streamName}] Could not process the leader's catchup answer:`, error));
+      this.settleFollowerCatchup(handleStreamCatchup(response));
     } else if (message.type === 'stream-change') {
       const change = readFrame(zStreamChange, message.change, 'change');
       if (change) handleStreamChange(change);
@@ -173,6 +173,17 @@ class StreamManager {
       const frame = readFrame(zStreamSignal, message.signal, 'signal');
       if (frame) handleStreamSignal(frame);
     }
+  }
+
+  /** A round of its own or the leader's answer: after a failure this tab connects again, as a leader does. */
+  private settleFollowerCatchup(catchup: Promise<void>): void {
+    const signal = this.abortController?.signal;
+    catchup.then(
+      () => this.forgetFailures(),
+      (error) => {
+        if (!signal?.aborted) this.handleCatchupFailure(error);
+      },
+    );
   }
 
   private async runCatchupCycle(signal: AbortSignal, eventSource: EventSource) {
@@ -232,12 +243,7 @@ class StreamManager {
   private applyChange(change: StreamChange) {
     // Posted on apply: a buffered change reaches followers after the catchup answer, in the leader's order.
     postToFollowers({ type: 'stream-change', change });
-    // A throw would fail the catchup's drain and close the stream.
-    try {
-      handleStreamChange(change);
-    } catch (error) {
-      console.error(`[${streamName}] stream-change handler failed:`, error);
-    }
+    handleStreamChange(change);
   }
 
   private isPermanentError(error: unknown): boolean {

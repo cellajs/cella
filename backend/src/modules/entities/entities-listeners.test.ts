@@ -8,6 +8,7 @@ import { type ActivityEvent, type ActivityRow, activityBus } from '#/lib/activit
 import { cdcSocket } from '#/lib/cdc-socket';
 import { defineBackendModule } from '#/lib/module';
 import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
+import { log } from '#/utils/logger';
 import { memberRole } from '../../../tests/fixtures';
 import { changeBundleMs, changeBurst, closeChangeBundles, sendHeldChanges } from './stream/change-bundles';
 import { streamSubscriberManager } from './stream/subscriber-manager';
@@ -166,6 +167,21 @@ describe('entities listeners: a product change on open streams', () => {
       expect.objectContaining({ action: 'update', rows: [expect.objectContaining({ subjectId: 'att-kept', seq: 4 })] }),
       expect.objectContaining({ action: 'moveOut', rows: [expect.objectContaining({ subjectId: 'att-lost', seq: 6 })] }),
     ]);
+  });
+});
+
+describe('entities listeners: a change that could not be sent', () => {
+  it("ends the organization's streams with resync: each client catches up on what it missed", async () => {
+    vi.spyOn(log, 'error').mockImplementation(() => {});
+    const broken = adminReader('broken-user');
+    const reader = adminReader('reader-user');
+    vi.spyOn(broken.subscriber.stream, 'writeSSE').mockRejectedValueOnce(new Error('write failed'));
+
+    activityBus.emit(updateEvent([{ seq: 4, rowData: row('att-1') }]));
+    await settle();
+
+    expect([broken.isEnded(), reader.isEnded()]).toEqual([true, true]);
+    expect(reader.sent.at(-1)).toMatchObject({ event: 'error', data: expect.stringContaining('resync') });
   });
 });
 

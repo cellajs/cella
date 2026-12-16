@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { QueryObserver } from '@tanstack/react-query';
-import type { CatchUpMyStreamResponse } from 'sdk';
+import type { CatchUpMyStreamResponse, MembershipBase } from 'sdk';
 import type { ProductEntityType } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubLocalStorage } from '~/query/tests/query-client-env';
@@ -49,7 +49,7 @@ vi.mock('~/query/lists/embedding-hosts', async (importOriginal) => {
 vi.mock('~/modules/entities/channel-caches', () => ({ invalidateChannelDetails: vi.fn() }));
 vi.mock('~/modules/me/memberships-cache', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/modules/me/memberships-cache')>()),
-  fetchMemberships: vi.fn(),
+  refetchMemberships: vi.fn(async () => []),
 }));
 vi.mock('~/modules/memberships/member-refresh', () => ({ invalidateMemberQueries: vi.fn() }));
 
@@ -76,11 +76,14 @@ stubLocalStorage();
 const { createEntityKeys } = await import('~/query/lists/create-query-keys');
 const { registerEntityQueryKeys, rangeChunkSize } = await import('~/query/lists/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
-const { catchupViews, cursorOf, resetSyncRecord, setCursor, setSignalVersion, signalVersionOf, syncStore } = await import('~/query/sync/sync-store');
+const { catchupViews, cursorOf, resetSyncRecord, restoreSyncRecord, setCursor, setSignalVersion, signalVersionOf, syncStore } = await import(
+  '~/query/sync/sync-store'
+);
 const { isRefetchDue, msUntilRefetch } = await import('~/query/sync/sync-cursor');
 const { enqueueRange, flushAllNow, resetFetchPrioritizer } = await import('~/query/sync/fetch-prioritizer');
 const { declareViewsFromMemberships, handleStreamCatchup } = await import('~/query/sync/catchup');
-const { fetchMemberships } = await import('~/modules/me/memberships-cache');
+const { refetchMemberships } = await import('~/modules/me/memberships-cache');
+const { meKeys } = await import('~/modules/me/query');
 const { handleStreamSignal } = await import('~/query/sync/stream-signals');
 const { defineFrontendModule } = await import('~/lib/module');
 
@@ -176,7 +179,7 @@ describe('catchup processor (view-driven)', () => {
     await handleStreamCatchup(okViewResponse(42));
 
     expect(rangeFetch).not.toHaveBeenCalled();
-    expect(fetchMemberships).not.toHaveBeenCalled();
+    expect(refetchMemberships).not.toHaveBeenCalled();
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(42);
     expect(queryClient.getQueryState(keys.list.org('org-1'))?.isInvalidated).toBe(true);
 
@@ -184,7 +187,7 @@ describe('catchup processor (view-driven)', () => {
     await handleStreamCatchup(okViewResponse(43));
 
     expect(rangeFetch).toHaveBeenCalledExactlyOnceWith(rangeRequest(42, 43));
-    expect(fetchMemberships).toHaveBeenCalledOnce();
+    expect(refetchMemberships).toHaveBeenCalledOnce();
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(43);
   });
 
@@ -532,33 +535,52 @@ describe('catchup processor: a new generation', () => {
   });
 });
 
-// A range read misses the rows of a channel joined while away: it names only the rows that changed.
-describe('catchup after a membership was gained while away', () => {
+// A range read names only the rows that changed, none of those a role opened or closed while away.
+describe('catchup after the roles of this user changed while away', () => {
+  const attachments = createEntityKeys<Record<string, never>>('attachment');
+  // Test mock: the fields the catchup reads.
+  const membership = (organizationId: string, channelId: string, role = 'member') => ({ organizationId, channelId, role }) as MembershipBase;
+  const caughtUp = { organizations: {}, views: [], generation: 1 };
+
+  /** A device whose cached rows were read under `roles`, restored and caught up by a later load. */
+  const loadAgain = async (memberships: MembershipBase[]) => {
+    const stored = syncStore.getState();
+    resetSyncRecord();
+    restoreSyncRecord(stored);
+    // The route loader reads the memberships before the catchup.
+    queryClient.setQueryData(meKeys.memberships, { results: memberships, totalSize: memberships.length });
+    vi.mocked(refetchMemberships).mockResolvedValueOnce(memberships);
+    await handleStreamCatchup(caughtUp);
+  };
+  const isInvalidated = (organizationId: string) => queryClient.getQueryState(attachments.list.org(organizationId))?.isInvalidated;
+  const before = [membership('org-1', 'org-1'), membership('org-1', 'project-1'), membership('org-2', 'org-2')];
+
+  beforeEach(async () => {
+    resetSyncRecord();
+    registerEntityQueryKeys(attachments);
+    queryClient.setQueryData(meKeys.memberships, { results: before, totalSize: before.length });
+    declareViewsFromMemberships();
+    await handleStreamCatchup(caughtUp);
+    for (const organizationId of ['org-1', 'org-2']) queryClient.setQueryData(attachments.list.org(organizationId), { results: [], totalSize: 0 });
+  });
+
   afterEach(() => {
     queryClient.clear();
     resetSyncRecord();
     vi.clearAllMocks();
   });
 
-  it('refetches the cached lists of its organization', async () => {
-    const { meKeys } = await import('~/modules/me/query');
-    const keys = createEntityKeys<Record<string, never>>('attachment');
-    registerEntityQueryKeys(keys);
-    const memberships = (...channelIds: string[]) => ({
-      results: channelIds.map((channelId) => ({ organizationId: 'org-1', channelId })),
-      totalSize: channelIds.length,
-    });
-    queryClient.setQueryData(meKeys.memberships, memberships('org-1'));
-    vi.mocked(fetchMemberships).mockImplementationOnce(async () => {
-      queryClient.setQueryData(meKeys.memberships, memberships('org-1', 'project-1'));
-    });
-    const { listFetch, unsubscribe } = observeList(keys.list.org('org-1'));
-    await vi.waitFor(() => expect(listFetch).toHaveBeenCalledOnce());
+  it.each([
+    ['gained', [...before, membership('org-1', 'project-2')]],
+    ['lost', before.filter(({ channelId }) => channelId !== 'project-1')],
+    ['changed', before.map((held) => (held.channelId === 'project-1' ? membership('org-1', 'project-1', 'admin') : held))],
+  ])('invalidates the lists of the organization where a role was %s, and once', async (_change, memberships) => {
+    await loadAgain(memberships);
+    expect([isInvalidated('org-1'), isInvalidated('org-2')]).toEqual([true, false]);
 
-    await handleStreamCatchup({ organizations: {}, views: [], generation: 1 });
-
-    await vi.waitFor(() => expect(listFetch).toHaveBeenCalledTimes(2));
-    unsubscribe();
+    queryClient.setQueryData(attachments.list.org('org-1'), { results: [], totalSize: 0 });
+    await loadAgain(memberships);
+    expect(isInvalidated('org-1')).toBe(false);
   });
 });
 
