@@ -5,7 +5,6 @@ import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
-import { provesAddress } from '#/modules/auth/flows/sso/helpers/address-authority';
 import type { SsoSignInFacts } from '#/modules/auth/flows/sso/operations/complete-sso-sign-in';
 import { insertSsoMembership } from '#/modules/auth/flows/sso/operations/insert-sso-membership';
 import { spendConnectToken } from '#/modules/auth/flows/sso/operations/spend-connect-token';
@@ -38,7 +37,7 @@ export const touchSsoIdentity = async (
  */
 export const connectSsoIdentity = async (
   ctx: RequestContext,
-  { federation, connection, claims, profile, snapshot, identity }: SsoSignInFacts,
+  { federation, connection, claims, profile, provenEmail, snapshot, identity }: SsoSignInFacts,
 ): Promise<UserWithActorTimes> => {
   const user = await spendConnectToken(ctx);
 
@@ -67,9 +66,7 @@ export const connectSsoIdentity = async (
       },
     });
 
-    if (profile.email && profile.email !== user.email && provesAddress(federation, connection, profile.email)) {
-      await addProvenEmail(txCtx, { userId: user.id, email: profile.email, via: federation.key });
-    }
+    if (provenEmail) await addProvenEmail(txCtx, { userId: user.id, email: provenEmail, via: federation.key });
 
     if (connection.jitProvisioning && organization) {
       const [existing] = await findMembershipsByUserIdsAndChannel(txCtx, { userIds: [user.id], channelId: organization.id });

@@ -34,8 +34,3 @@ export const extensionLanguage = (extension: string) => {
   const ext = extension.toLowerCase();
   return findLanguage(ext) ?? Object.entries(codeLanguages).find(([, { extensions }]) => extensions.includes(ext))?.[0] ?? ext;
 };
-
-export const languageName = (language: string) => {
-  const id = findLanguage(language) ?? language;
-  return Object.hasOwn(codeLanguages, id) ? codeLanguages[id].name : undefined;
-};

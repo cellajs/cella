@@ -227,10 +227,11 @@ export function BlockNote({
   // A standalone document has no other writer
   const tenantId = files?.tenantId;
   const organizationId = files?.organizationId;
+  const documentKey = files?.documentKey;
   const presenceLive = collaboration ? !!collaboration.presenceLive : true;
   useEffect(() => {
-    editorPropsStore(editor).setState({ files: { tenantId, organizationId }, editable, presenceLive });
-  }, [editor, tenantId, organizationId, editable, presenceLive]);
+    editorPropsStore(editor).setState({ files: { tenantId, organizationId }, documentKey, editable, presenceLive });
+  }, [editor, tenantId, organizationId, documentKey, editable, presenceLive]);
 
   const checkUntrustedMedia = useUntrustedMediaWarning({ organizationId: files?.organizationId }, collaborative);
 

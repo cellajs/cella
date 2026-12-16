@@ -111,7 +111,7 @@ describe('a paste the editor cannot build, past what the repair reaches', () => 
     uploadAttachmentFiles.mockImplementation(() => new Promise(() => {}));
     const editor = createPastingEditor(1);
     const uncaught = paste(editor, formattedText, formatted);
-    expect([editor.document.filter(isMediaBlock).map((block) => block.props.name), uncaught]).toEqual([['Pasted text.txt'], []]);
+    expect([editor.document.filter(isMediaBlock).map((block) => block.props.name), uncaught]).toEqual([['Results.txt'], []]);
     expect(shown(settledDocument(editor))).toEqual(['Results', 'Per city:', '2022\tLyon\t3', '2023\tParis\t2']);
     // The warning said "it went in as plain text" of a file
     expect(toaster.warning.mock.calls).toEqual([[i18n.t('c:pasted_as_plain_text_file')]]);

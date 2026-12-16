@@ -11,9 +11,9 @@ import { otherHost } from 'shared/utils/url-origin';
 import { getBlockPendingUpload } from '~/modules/attachment/helpers/pending-uploads';
 import { editorPropsExtension } from '~/modules/common/blocknote/custom-elements/media/editor-props-extension';
 import { fileGroupExtension, fileGroupStore } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
-import { isLoadableUrl, type MediaRenderProps, showsPreview } from '~/modules/common/blocknote/custom-elements/media/media-props';
+import { FileRow } from '~/modules/common/blocknote/custom-elements/media/file-row';
+import { isLoadableUrl, isTextFileBlock, type MediaRenderProps, showsPreview } from '~/modules/common/blocknote/custom-elements/media/media-props';
 import {
-  FileRow,
   FilledMedia,
   MediaElement,
   PendingPlaceholder,
@@ -47,7 +47,12 @@ function StaticMedia({ block, editor }: MediaRenderProps) {
           <MediaElement block={block} src={isLoadableUrl(url) ? url : undefined} />
         </div>
       )}
-      {!pending && !previewed && <FileRow block={block} />}
+      {!pending && !previewed && (
+        // `BlockNoteFullHtml` draws the row that opens into this box, after the one drawn here
+        <div className="bn-text-file" data-text-file={isTextFileBlock(block) ? block.id : undefined}>
+          <FileRow block={block} />
+        </div>
+      )}
       {caption && <p className="bn-file-caption">{caption}</p>}
     </div>
   );

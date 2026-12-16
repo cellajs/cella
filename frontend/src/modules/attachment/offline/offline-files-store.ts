@@ -13,7 +13,7 @@ export type OfflineFilesTier = (typeof offlineFilesTiers)[number];
 export interface OfflineFilesRules {
   /** Thumbnail and preview variants. */
   previews: boolean;
-  /** The file in the variant the viewer shows: converted, else original. */
+  /** The file in the variants a viewer shows: converted, else original, and both for a text file. */
   files: boolean;
   /** Bytes the downloads may take on this device; the newest attachments are kept. */
   budget: number;

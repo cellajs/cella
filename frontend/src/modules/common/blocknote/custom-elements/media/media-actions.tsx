@@ -7,6 +7,7 @@ import {
   CodeXmlIcon,
   DownloadIcon,
   EllipsisVerticalIcon,
+  Maximize2Icon,
   PencilIcon,
   ScalingIcon,
   TableIcon,
@@ -16,7 +17,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from 'shared/utils/format-bytes';
 import type { TKey } from '~/lib/i18n-locales';
-import { readTextUpTo } from '~/modules/attachment/helpers/read-text';
+import { loadFileText } from '~/modules/attachment/helpers/read-text';
 import { type RefContext, resolveOriginalFileUrl } from '~/modules/attachment/helpers/resolve-url';
 import { editorPropsExtension } from '~/modules/common/blocknote/custom-elements/media/editor-props-extension';
 import type { MediaBlockShape } from '~/modules/common/blocknote/custom-elements/media/media-props';
@@ -32,9 +33,7 @@ import { useDownloader } from '~/modules/common/use-downloader';
 
 // One undo brings the file back. The download stops at the byte limit even when the block claims a smaller size.
 const putIn = async (editor: CustomBlockNoteEditor, { id, props }: MediaBlockShape, format: TextFormat, media: RefContext) => {
-  const url = await resolveOriginalFileUrl(props, media);
-  const response = url ? await fetch(url).catch(() => null) : null;
-  const text = response?.ok ? await readTextUpTo(response, putInLimits.bytes).catch(() => null) : null;
+  const text = await loadFileText(props, media, putInLimits.bytes);
   if (text === null) return void toaster.error(i18n.t('error:download_failed'));
   if (!editor.getBlock(id)) return;
   const refused = putInBlocks(editor, id, text === undefined ? undefined : blocksForText(editor, format, text, media));
@@ -55,31 +54,43 @@ interface MediaActionsProps {
   onEdit: (field: 'name' | 'caption') => void;
   /** On a tile: adds a download button, out of the Tab order when `grouped` (the menu holds Download too). */
   tile?: 'grouped' | 'lone';
+  /** True on the row of a text file that is open: its actions stay visible, and "Put in" is in the menu alone. */
+  open?: boolean;
 }
 
 /** Actions on the file itself: the selection toolbar is off in some editors and absent on a phone. */
-export function MediaActions({ block, editor, onEdit, tile }: MediaActionsProps) {
+export function MediaActions({ block, editor, onEdit, tile, open = false }: MediaActionsProps) {
   const { t } = useTranslation();
   const { download } = useDownloader();
   const files = useExtensionState(editorPropsExtension, { editor, selector: (state) => state.files });
   const editable = editor.isEditable;
-  const format =
-    editable && block.props.size <= putInLimits.bytes ? textFormatOf(block.props.name, block.props.mimeType, block.props.excerpt) : undefined;
+  const textFormat = textFormatOf(block.props.name, block.props.mimeType, block.props.excerpt);
+  const format = editable && block.props.size <= putInLimits.bytes ? textFormat : undefined;
   const putInAction = format && putInActions[format.type];
 
   const downloadFile = () => download(resolveOriginalFileUrl(block.props, files), block.props.name);
+
+  const openItem = !open && (
+    <DropdownActionItem icon={textFormat ? Maximize2Icon : ScalingIcon} onSelect={() => void openAttachment(editor, block.id)}>
+      {t(textFormat ? 'c:full_screen' : 'c:open')}
+    </DropdownActionItem>
+  );
+  const putInItem = format && putInAction && (
+    <DropdownActionItem icon={putInAction.icon} onSelect={() => void putIn(editor, block, format, files)}>
+      {t(putInAction.label)}
+    </DropdownActionItem>
+  );
 
   const openMenu = (trigger: HTMLButtonElement) => {
     let edit: 'name' | 'caption' | null = null;
     const { name, size } = block.props;
     dropdowner.getState().create(
       <>
-        <DropdownActionItem icon={ScalingIcon} onSelect={() => void openAttachment(editor, block.id)}>
-          {t('c:open')}
-        </DropdownActionItem>
+        {openItem}
         <DropdownActionItem icon={DownloadIcon} onSelect={() => void downloadFile()}>
           {t('c:download')}
         </DropdownActionItem>
+        {putInItem}
         {editable && (
           <>
             <DropdownActionSeparator />
@@ -111,9 +122,15 @@ export function MediaActions({ block, editor, onEdit, tile }: MediaActionsProps)
   };
 
   return (
-    <div className="bn-file-actions" data-pinned={!!format || undefined} contentEditable={false}>
-      {format && putInAction && (
-        <button type="button" className="bn-file-action" aria-label={t(putInAction.label)} onClick={() => void putIn(editor, block, format, files)}>
+    <div className="bn-file-actions" data-pinned={open || undefined} contentEditable={false}>
+      {!open && format && putInAction && (
+        <button
+          type="button"
+          className="bn-file-action"
+          data-put-in
+          aria-label={t(putInAction.label)}
+          onClick={() => void putIn(editor, block, format, files)}
+        >
           <putInAction.icon className="size-4" />
           <span className="bn-file-action-label" data-length="long">
             {t(putInAction.label)}

@@ -16,7 +16,9 @@ import { downloadGroupFiles, type GroupDownloadOptions } from '~/modules/common/
 import { renderWithFileGroups } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
 import { FileGroupFooter } from '~/modules/common/blocknote/custom-elements/media/file-group-footer';
 import { type FileGroup, fileGroupsOf, hiddenFileGroupMembers, markFileGroups } from '~/modules/common/blocknote/custom-elements/media/file-groups';
+import { fileDefaults, type MediaBlockShape } from '~/modules/common/blocknote/custom-elements/media/media-props';
 import { usePlayingInPlace } from '~/modules/common/blocknote/custom-elements/media/play-in-place';
+import { TextFileRow } from '~/modules/common/blocknote/custom-elements/media/text-file-row';
 import { findClickedMediaBlockId, getHeadlessEditor, getParsedContent } from '~/modules/common/blocknote/helpers/blocknote-helpers';
 import { openMediaBlocks } from '~/modules/common/blocknote/helpers/open-attachment';
 import { useStaticToggles } from '~/modules/common/blocknote/helpers/toggle-state';
@@ -62,6 +64,16 @@ interface StoredDocument {
 const storedDocument = (document: string, organizationId?: string): StoredDocument => {
   const blocks = renderableBlocks(getParsedContent(document), { organizationId });
   return { key: firstPassKey(document, organizationId), blocks, groups: fileGroupsIn(blocks) };
+};
+
+/** A file block as stored, at any depth: its props are another client's, and the render replaced its reference with a URL. */
+const storedFile = (blocks: CustomBlock[], blockId: string): MediaBlockShape | undefined => {
+  for (const block of blocks) {
+    if (block.id === blockId && block.type === 'file') return { id: block.id, type: 'file', props: { ...fileDefaults, ...block.props } };
+    const below = storedFile(block.children, blockId);
+    if (below) return below;
+  }
+  return undefined;
 };
 
 /** Null when BlockNote cannot render the blocks: that document shows nothing, and no other document fails with it. */
@@ -267,7 +279,8 @@ export function BlockNoteFullHtml({ id, defaultValue, className, dense = false, 
   // Memoized for its identity, which the render effect depends on: parsed once per document
   const stored = useMemo(() => storedDocument(defaultValue, organizationId), [defaultValue, organizationId]);
   const { key, html, groups, urls } = useDocumentHtml(stored, { tenantId, organizationId });
-  const footers = useFileGroupFooters(containerRef, html);
+  const footers = useElementsByAttribute(containerRef, html, 'data-file-group-footer');
+  const textFileBoxes = useElementsByAttribute(containerRef, html, 'data-text-file');
   const playing = usePlayingInPlace(containerRef, html);
   const toggles = useStaticToggles(containerRef, html, !inline);
 
@@ -292,8 +305,11 @@ export function BlockNoteFullHtml({ id, defaultValue, className, dense = false, 
 
     event.preventDefault();
     // Opened at the click: a host may swap this render for an editor on the same click, or the page may close meanwhile
-    void openMediaBlocks(stored.blocks, { tenantId, organizationId }, { blockId, triggerRef: containerRef, shown: urls });
+    openPreviewAt(blockId);
   };
+
+  const openPreviewAt = (blockId: string) =>
+    void openMediaBlocks(stored.blocks, { tenantId, organizationId }, { blockId, triggerRef: containerRef, shown: urls });
 
   // A group's files as stored: their names and references, never the URLs a pass resolved them to.
   const downloadGroup = (group: FileGroup, run: Pick<GroupDownloadOptions, 'signal' | 'onProgress'>) => {
@@ -323,19 +339,35 @@ export function BlockNoteFullHtml({ id, defaultValue, className, dense = false, 
           createPortal(<FileGroupFooter group={group} documentKey={documentKey} onDownload={(run) => downloadGroup(group, run)} />, element, group.id)
         );
       })}
+      {/* An inline summary is its host's title: its file does not open */}
+      {!inline &&
+        [...textFileBoxes].map(([blockId, element]) => {
+          const block = storedFile(stored.blocks, blockId);
+          return (
+            block &&
+            createPortal(
+              <TextFileRow
+                block={block}
+                files={{ tenantId, organizationId }}
+                documentKey={documentKey}
+                onFullScreen={opensPreview ? () => openPreviewAt(blockId) : undefined}
+              />,
+              element,
+              blockId,
+            )
+          );
+        })}
     </div>
   );
 }
 
-/** The static render's twin of `FileGroupFooters`: the footer elements the HTML holds, by group id. */
-function useFileGroupFooters(containerRef: RefObject<HTMLDivElement | null>, html: string) {
-  const [footers, setFooters] = useState<ReadonlyMap<string, Element>>(new Map());
+/** The elements `html` drew with `attribute`, by its value: React draws a group's footer and a text file's row into them. */
+function useElementsByAttribute(containerRef: RefObject<HTMLDivElement | null>, html: string, attribute: string) {
+  const [elements, setElements] = useState<ReadonlyMap<string, Element>>(new Map());
   useLayoutEffect(() => {
     const found = new Map<string, Element>();
-    for (const element of containerRef.current?.querySelectorAll('[data-file-group-footer]') ?? []) {
-      found.set(element.getAttribute('data-file-group-footer') ?? '', element);
-    }
-    setFooters((current) => (current.size === 0 && found.size === 0 ? current : found));
-  }, [containerRef, html]);
-  return footers;
+    for (const element of containerRef.current?.querySelectorAll(`[${attribute}]`) ?? []) found.set(element.getAttribute(attribute) ?? '', element);
+    setElements((current) => (current.size === 0 && found.size === 0 ? current : found));
+  }, [containerRef, html, attribute]);
+  return elements;
 }

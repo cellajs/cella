@@ -133,8 +133,9 @@ describe('the name content gives its file', () => {
     ['snake case, kept', { type: 'markdown', text: '# my_var_name' }, 'my_var_name'],
     ['a heading that hides its end behind a bidi control', { type: 'markdown', text: '# invoice\u202Egnp.exe' }, 'invoicegnp.exe'],
     ['a heading of leading dots', { type: 'markdown', text: '# ...hidden' }, 'hidden'],
-    ['Markdown without a heading', { type: 'markdown', text: '- a\n- b' }, undefined],
-    ['plain text', { type: 'text', text: '# not read' }, undefined],
+    ['Markdown without a heading, by its first line', { type: 'markdown', text: '```ts\n```\n\n- [ ] call **Ana** today\n- b' }, 'call Ana today'],
+    ['plain text, by its first line', { type: 'text', text: '\n---\n  Notes from the call\nsecond' }, 'Notes from the call'],
+    ['text without words', { type: 'text', text: '---\n...' }, undefined],
   ] as [string, Parameters<typeof nameFromContent>[0], string | undefined][])('%s', (_name, content, name) => {
     expect(nameFromContent(content)).toBe(name);
   });

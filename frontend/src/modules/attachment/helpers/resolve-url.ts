@@ -17,10 +17,13 @@ interface ResolvedUrl {
   url: string;
   isLocal: boolean;
   variant: BlobVariant | null;
+  /** The converted variant's type; null when `url` serves any other variant. */
+  convertedContentType: string | null;
 }
 
 /** Fields that build a URL without a cache lookup. */
-export type AttachmentMeta = Pick<Attachment, 'keys' | 'publicBucket' | 'organizationId' | 'tenantId'> & Partial<Pick<Attachment, 'createdBy'>>;
+export type AttachmentMeta = Pick<Attachment, 'keys' | 'publicBucket' | 'organizationId' | 'tenantId'> &
+  Partial<Pick<Attachment, 'createdBy' | 'convertedContentType'>>;
 
 /**
  * Local blob first, then cloud; throws `PendingUploadError` for a file only on its uploader's device.
@@ -32,7 +35,10 @@ export async function resolveAttachmentUrl(
   preferredVariant: BlobVariant,
 ): Promise<ResolvedUrl | null> {
   const localResult = await attachmentStorage.createBlobUrlWithVariant(attachmentId, preferredVariant, true);
-  if (localResult) return { url: localResult.url, isLocal: true, variant: localResult.actualVariant };
+  if (localResult) {
+    const { url, actualVariant, contentType } = localResult;
+    return { url, isLocal: true, variant: actualVariant, convertedContentType: actualVariant === 'converted' ? contentType : null };
+  }
 
   const meta = attachment ?? findAttachmentInCache(attachmentId);
   if (!meta) return null;
@@ -50,7 +56,8 @@ export async function resolveAttachmentUrl(
   const fullAttachment = findAttachmentInCache(attachmentId);
   if (fullAttachment) void downloadService.queueForDownload([fullAttachment]);
 
-  return { url: fileUrl, isLocal: false, variant: null };
+  const convertedContentType = effectiveVariant === 'converted' ? (meta.convertedContentType ?? null) : null;
+  return { url: fileUrl, isLocal: false, variant: null, convertedContentType };
 }
 
 /** Org context a block reference falls back to when the attachment isn't in cache. */
@@ -66,13 +73,10 @@ const signingScope = (cached: AttachmentMeta | undefined, ctx: RefContext) => {
   return tenantId && organizationId ? { tenantId, organizationId } : null;
 };
 
-// A row without the variant asked is signed as its original, with the original's response type pinned.
-const servesImage = (url: string) => {
-  try {
-    return new URL(url).searchParams.get('response-content-type')?.startsWith('image/') ?? false;
-  } catch {
-    return false;
-  }
+/** The type a signed URL pins for its file; null for a URL without one, and for a type the server signs as a download only. */
+export const signedTypeOf = (url: string): string | null => {
+  const type = URL.canParse(url) && new URL(url).searchParams.get('response-content-type');
+  return type && type !== 'application/octet-stream' ? type : null;
 };
 
 /** Null for a row that is gone, denied, not uploaded yet, or without a preview. */
@@ -86,7 +90,8 @@ export async function resolvePreviewImageUrl(attachmentId: string, ctx: RefConte
   // An uncached row is not read: a visitor may not, and a file group would read one row per file.
   const scope = signingScope(undefined, ctx);
   const signed = scope && (await getPresignedUrlBatched(attachmentId, 'preview', scope.tenantId, scope.organizationId).catch(() => null));
-  return signed && servesImage(signed) ? signed : null;
+  // A row without a preview is signed as its original, with the original's type.
+  return signed && signedTypeOf(signed)?.startsWith('image/') ? signed : null;
 }
 
 /** The URL of the file as uploaded, never a display variant, which holds other bytes; '' when none resolves. */

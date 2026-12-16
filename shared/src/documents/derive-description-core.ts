@@ -13,7 +13,7 @@ import {
 } from './text-from-block.ts';
 
 export interface DescriptionCounts {
-  /** True with more than one top-level block. */
+  /** True when a top-level block beside the summary's holds more than a file or a blank line. */
   expandable: boolean;
   checkboxCount: number;
   checkedCount: number;
@@ -30,10 +30,18 @@ const emptyDescriptionCounts = (): DescriptionCounts => ({
   attachments: [],
 });
 
+const mediaOrBlankLine = (block: DescriptionBlock) =>
+  !block.children?.length &&
+  (mediaBlockTypes.has(block.type) || (block.type !== 'checklistItem' && Array.isArray(block.content) && !inlineTextFromBlock(block)));
+
 /** `attachmentCount` counts every media block with a reference; `attachments` collects only attachment ids. */
 export const countDescriptionBlocks = (blocks: DescriptionBlock[]): DescriptionCounts => {
   const counts = emptyDescriptionCounts();
-  counts.expandable = blocks.length > 1;
+  const source = attempt(
+    () => findSummarySource(blocks).source,
+    () => blocks[0],
+  );
+  counts.expandable = blocks.some((block) => block !== source && isRecord(block) && !mediaOrBlankLine(block));
   const seen = new Set<string>();
 
   const walk = (items: DescriptionBlock[], depth: number) => {

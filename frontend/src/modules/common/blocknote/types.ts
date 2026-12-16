@@ -47,7 +47,7 @@ export interface DocumentFiles {
   tenantId?: string;
   /** A file group's download name, without `.zip`; when absent, the date names it. */
   zipName?: string;
-  /** Separates two documents' file groups that start at the same block id; editor and read-only render share it. */
+  /** Separates the file groups and open text files of two documents that share block ids; editor and read-only render share it. */
   documentKey?: string;
   /** A click on media opens the attachment carousel, default false. */
   opensPreview?: boolean;

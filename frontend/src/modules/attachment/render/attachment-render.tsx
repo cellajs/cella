@@ -94,7 +94,12 @@ export function AttachmentRender({ item, active, className, onBackdropClick }: A
           {kind === 'audio' && <RenderAudio src={url} className="mx-auto -mt-48 h-20 w-[80vw]" />}
           {kind === 'video' && <RenderVideo src={url} className="mx-auto max-h-full max-w-7xl" />}
           {kind === 'pdf' && <RenderPDF file={url} className="m-auto h-full w-[95vw] max-w-280 overflow-auto" />}
-          {!kind && (isTextFile(type) ? <RenderText src={url} className="m-auto max-h-full w-[95vw] max-w-200" /> : downloadPlaceholder)}
+          {!kind &&
+            (isTextFile(type) ? (
+              <RenderText src={url} filename={filename ?? ''} contentType={type} className="m-auto max-h-full w-[95vw] max-w-200" />
+            ) : (
+              downloadPlaceholder
+            ))}
         </Suspense>
       </ErrorBoundary>
     </div>

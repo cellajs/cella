@@ -7,6 +7,8 @@ import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
 interface EditorPropsState {
   /** Where the document's files live, for a file whose attachment row is not cached. */
   files: RefContext;
+  /** Tells this document's open text files from another's. */
+  documentKey?: string;
   /** True in an editable editor, where a hidden tile could still be selected. */
   editable: boolean;
   /** True while presence reaches the editor; a standalone editor's document has no other writer. */
