@@ -397,28 +397,29 @@ describe('the cache as the persister saves it and the bind restores it', () => {
   });
 
   // The list of a closed tab was shown as complete to the cursor of a tab that never held it.
-  it('marks a restored product query that the tab whose sync record is stored did not know', async () => {
+  it('trusts a product query another tab stored only where the tab of the stored record held the same rows unmarked', async () => {
+    const [same, other, marked, member] = [productKey('org-1'), productKey('org-2'), productKey('org-3'), ['member', 'list']];
     const client = await reload();
-    client.setQueryData(productKey('org-1'), [{ id: 'p1' }], { updatedAt: 1000 });
-    client.setQueryData(productKey('org-2'), [{ id: 'p2' }], { updatedAt: 1000 });
-    client.setQueryData(['member', 'list'], [{ id: 'm1' }], { updatedAt: 1000 });
+    for (const queryKey of [same, other, marked, member]) client.setQueryData(queryKey, [{ id: 'r1', name: 'old', seq: 1 }], { updatedAt: 1000 });
+    await client.invalidateQueries({ queryKey: marked, refetchType: 'none' });
     setCursor({ organizationId: 'org-1', productType }, 500);
     await save();
-    // Another tab wrote its own copy of two queries, then this tab stored its record again.
     const db = getLocalUserDb()!;
-    for (const queryKey of [productKey('org-2'), ['member', 'list']]) {
-      const other = await storedQuery(queryKey);
-      if (!other) throw new Error('not stored');
-      await db.queries.put({ ...other, writeId: 'other' });
-    }
-    setCursor({ organizationId: 'org-1', productType }, 501);
+    const record = await db.meta.get('rq');
+    if (!record) throw new Error('not stored');
+
+    // The other tab stores its copies, then this tab its record again. A tab's own edit keeps the `seq` from before it.
+    for (const queryKey of [same, marked]) client.setQueryData(queryKey, [{ id: 'r1', name: 'old', seq: 2 }], { updatedAt: 2000 });
+    for (const queryKey of [other, member]) client.setQueryData(queryKey, [{ id: 'r1', name: 'new', seq: 2 }], { updatedAt: 2000 });
     await save();
+    await db.meta.put(record);
 
     const next = await reload();
-    expect(next.getQueryState(productKey('org-1'))?.isInvalidated).toBe(false);
-    expect(next.getQueryState(productKey('org-2'))?.isInvalidated).toBe(true);
+    expect(next.getQueryState(same)?.isInvalidated).toBe(false);
+    expect(next.getQueryState(other)?.isInvalidated).toBe(true);
+    expect(next.getQueryState(marked)?.isInvalidated).toBe(true);
     // No cursor speaks for a query of no product: marked, it would fail a read when it opens offline.
-    expect(next.getQueryState(['member', 'list'])?.isInvalidated).toBe(false);
+    expect(next.getQueryState(member)?.isInvalidated).toBe(false);
   });
 });
 

@@ -95,7 +95,7 @@ The persister lets every user work offline. It snapshots the query cache into th
 
 A refetch that gets no response or a server error keeps the last data on disk, and the restore marks it for a refetch.
 
-The sync cursors are stored with the queries they speak for. When two tabs stored the same product query, the disk holds one tab's copy and the cursors may be the other's. The restore then puts a [refetch mark](./SYNC_ENGINE.md#freshness) on that query: it shows at once and is read again.
+The sync cursors are stored with the queries they speak for. When two tabs hold different rows of one product query, the disk has one tab's rows and the cursors may be the other's. The restore then puts a [refetch mark](./SYNC_ENGINE.md#freshness) on that query: it shows at once and is read again.
 
 One version stamp guards every restore, `appConfig.clientCacheVersion`. A PR that changes the shape of a cached answer raises it by one, and the breaking-change gate in CI fails a breaking OpenAPI diff without a higher number.
 

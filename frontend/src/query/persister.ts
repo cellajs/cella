@@ -61,6 +61,16 @@ function storedMeta(meta: DehydratedQuery['meta']): DehydratedQuery['meta'] {
 const versionOf = ({ dataUpdatedAt, dataUpdateCount, isInvalidated }: DehydratedQuery['state']) =>
   `${dataUpdatedAt}:${dataUpdateCount}:${isInvalidated}`;
 
+/**
+ * Names the rows a stored query holds: two tabs with the same rows give them the same name. `seq` is left out, because
+ * the tab that made an edit still holds the row's earlier one.
+ */
+async function contentHashOf(data: unknown): Promise<string> {
+  const text = JSON.stringify(data, (key, value) => (key === 'seq' ? undefined : value));
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest, 0, 8), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 function getTabSessionId(): string {
   let id = sessionStorage.getItem(sessionIdStorageKey);
   if (!id) {
@@ -106,7 +116,7 @@ const cacheKey = 'rq';
 const mutationRecordPrefix = `${cacheKey}:mut:`;
 const tabMutationKey = `${mutationRecordPrefix}${tabSessionId}`;
 /** By query hash, the stored copy as this tab last read or wrote it. */
-const lastPersisted = new Map<string, { version: string; writeId: string }>();
+const lastPersisted = new Map<string, { version: string; contentHash?: string }>();
 let lastMutationsSnapshot = '';
 let lastSyncRecord: SyncRecord | null = null;
 /** The client the store is written from, set from a completed restore until `resetPersister`. */
@@ -174,16 +184,22 @@ async function flush(): Promise<void> {
     const queueOnly = isReleaseStale();
 
     const upserts: PersistedQueryRecord[] = [];
-    const writeId = crypto.randomUUID().slice(0, 8);
-    const writeIds: Record<string, string> = {};
-    for (const query of queries) {
-      const state = storedState(query.state);
-      const last = lastPersisted.get(query.queryHash);
-      const unchanged = last?.version === versionOf(state);
-      writeIds[query.queryHash] = unchanged ? last.writeId : writeId;
-      if (!unchanged) upserts.push({ ...query, id: `${cacheKey}:${query.queryHash}`, meta: storedMeta(query.meta), state, writeId });
-    }
-    const removedHashes = [...lastPersisted.keys()].filter((hash) => !(hash in writeIds));
+    const contentHashes: Record<string, string> = {};
+    await Promise.all(
+      queries.map(async (query) => {
+        const state = storedState(query.state);
+        const last = lastPersisted.get(query.queryHash);
+        let contentHash = last?.contentHash;
+        if (last?.version !== versionOf(state)) {
+          contentHash = productTypeOf(query.queryKey) ? await contentHashOf(state.data) : undefined;
+          upserts.push({ ...query, id: `${cacheKey}:${query.queryHash}`, meta: storedMeta(query.meta), state, contentHash });
+        }
+        // A marked query is left out: another tab may have stored the same rows unmarked.
+        if (contentHash && !state.isInvalidated) contentHashes[query.queryHash] = contentHash;
+      }),
+    );
+    const held = new Set(queries.map(({ queryHash }) => queryHash));
+    const removedHashes = [...lastPersisted.keys()].filter((hash) => !held.has(hash));
 
     const mutations = queued.map((mutation) =>
       withVariablesVersion({ ...mutation, meta: storedMeta(mutation.meta), state: storedMutationState(mutation.state) }),
@@ -211,11 +227,11 @@ async function flush(): Promise<void> {
         if (mutations.length === 0) await db.meta.delete(tabMutationKey);
         else await db.meta.put({ key: tabMutationKey, timestamp, mutations });
       }
-      await db.meta.put({ key: cacheKey, timestamp, clientCacheVersion: appConfig.clientCacheVersion, sync, writeIds });
+      await db.meta.put({ key: cacheKey, timestamp, clientCacheVersion: appConfig.clientCacheVersion, sync, contentHashes });
     });
     // The trackers follow a committed write to the database still bound: the next flush retries a failed one.
     if (epoch === startedIn && getLocalUserDb() === db) {
-      for (const { queryHash, state } of upserts) lastPersisted.set(queryHash, { version: versionOf(state), writeId });
+      for (const { queryHash, state, contentHash } of upserts) lastPersisted.set(queryHash, { version: versionOf(state), contentHash });
       for (const hash of removedHashes) lastPersisted.delete(hash);
       lastMutationsSnapshot = mutationsSnapshot;
       lastSyncRecord = sync;
@@ -283,7 +299,7 @@ function startWriting(queryClient: QueryClient): void {
   oweWrite(false);
 }
 
-type StoredCache = Pick<DehydratedState, 'mutations'> & Pick<PersistedMetaRecord, 'sync' | 'writeIds'> & { queries: PersistedQueryRecord[] };
+type StoredCache = Pick<DehydratedState, 'mutations'> & Pick<PersistedMetaRecord, 'sync' | 'contentHashes'> & { queries: PersistedQueryRecord[] };
 
 /** The stored cache with the queues of this tab and closed tabs; null when this release must not write the store. */
 async function readStore(db: LocalUserDatabase): Promise<StoredCache | null> {
@@ -301,7 +317,7 @@ async function readStore(db: LocalUserDatabase): Promise<StoredCache | null> {
     if (storedCacheVersion(meta) < appConfig.clientCacheVersion) await bustQueriesKeepMutations(db);
 
     // Read in one transaction: the record is the one stored with these queries.
-    const [queries, { sync, writeIds } = {}] = await db.transaction('r', db.queries, db.meta, () =>
+    const [queries, { sync, contentHashes } = {}] = await db.transaction('r', db.queries, db.meta, () =>
       Promise.all([db.queries.toArray(), db.meta.get(cacheKey)]),
     );
 
@@ -322,7 +338,7 @@ async function readStore(db: LocalUserDatabase): Promise<StoredCache | null> {
       return absorbed;
     });
 
-    return { queries, mutations: inCurrentShape(tabMutations), sync, writeIds };
+    return { queries, mutations: inCurrentShape(tabMutations), sync, contentHashes };
   } catch (error) {
     console.error('[QueryPersister] Failed to restore client:', error);
     reportHandledError('persister.restore_failed', error);
@@ -341,10 +357,10 @@ export async function restorePersistedCache(queryClient: QueryClient): Promise<v
 
   // The record speaks for the product queries its tab knew, as that tab knew them: any other comes back marked.
   // A query of no product goes stale by age.
-  const known = restoreSyncRecord(stored.sync) ? stored.writeIds : undefined;
-  const queries = stored.queries.map(({ id: _id, writeId = '', ...query }): DehydratedQuery => {
-    lastPersisted.set(query.queryHash, { version: versionOf(query.state), writeId });
-    const isKnown = writeId !== '' && known?.[query.queryHash] === writeId;
+  const known = restoreSyncRecord(stored.sync) ? stored.contentHashes : undefined;
+  const queries = stored.queries.map(({ id: _id, contentHash, ...query }): DehydratedQuery => {
+    lastPersisted.set(query.queryHash, { version: versionOf(query.state), contentHash });
+    const isKnown = contentHash !== undefined && known?.[query.queryHash] === contentHash;
     return isKnown || !productTypeOf(query.queryKey) ? query : { ...query, state: { ...query.state, isInvalidated: true } };
   });
   try {
