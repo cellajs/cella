@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const setDown = vi.hoisted(() => vi.fn());
 
-vi.mock('~/query/connectivity', () => ({ reportNetworkFailure: vi.fn(), reportReachable: vi.fn() }));
+vi.mock('~/lib/connectivity', () => ({ reportNetworkFailure: vi.fn(), reportReachable: vi.fn() }));
 vi.mock('~/lib/server-down-store', () => ({ serverDownStore: { getState: () => ({ setDown }) } }));
 
 const { ApiError } = await import('~/lib/api');

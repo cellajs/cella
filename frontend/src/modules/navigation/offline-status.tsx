@@ -3,13 +3,13 @@
 import { CloudOffIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
+import { recheckNow } from '~/lib/connectivity';
 import { useServerDown } from '~/lib/server-down-store';
 import { alertStore, useAlertStore } from '~/modules/common/alerter/alert-store';
 import { collapseMotion } from '~/modules/common/motion-presets';
 import { useOfflineShown } from '~/modules/navigation/use-offline-shown';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
-import { recheckNow } from '~/query/connectivity';
 import { cn } from '~/utils/cn';
 
 const explainerId = 'offline_mode';

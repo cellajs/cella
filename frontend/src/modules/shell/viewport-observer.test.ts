@@ -2,7 +2,7 @@
 
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { initViewportObserver } from '~/lib/viewport-observer';
+import { initViewportObserver } from '~/modules/shell/viewport-observer';
 
 let frames: FrameRequestCallback[] = [];
 const flushFrames = () => {

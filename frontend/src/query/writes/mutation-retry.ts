@@ -2,7 +2,7 @@
 
 import type { Mutation, QueryClient } from '@tanstack/react-query';
 import { ApiError, isGatewayError, isNetworkError, isRateLimited, isUpdateRequired } from '~/lib/api';
-import { reportNetworkFailure } from '~/query/connectivity';
+import { reportNetworkFailure } from '~/lib/connectivity';
 import { hasStx, isReplayed } from '~/query/writes/mutation-variables';
 
 /** Outlasts the connectivity probe: the mutation pauses offline and is persisted before the retries run out. */

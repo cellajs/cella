@@ -1,16 +1,16 @@
 <!-- review:unreviewed -->
 # Frontend Library Notes
 
-`lib/` holds the app's runtime that no module owns. Its files by group:
+`lib/` holds what works for the whole page underneath `query/` and the modules, and imports from neither. Two exceptions: the module registry, which names modules by design, and `monitoring`, which reads the user's id. Its files by group:
 
-- Boot side effects: `zod-config`, `history-bind`, `embedded-context`, `monitoring` and `i18n`, in the order `main.tsx` imports them, then `init-favicon-badge`, `viewport-observer`, `text-editing-observer` and `input-modality`. A file is imported for its side effect when its work must run before other modules evaluate, and is an `init*()` call in the `main.tsx` body when it needs only the document.
-- The API transport: `api-client`, `api` (its errors), `own-writes`, `rate-limits` and `server-down-store`.
-- Telemetry: `monitoring` and `boundary`.
-- The module registry: `module`, `entity-modules`, `placements` and `channel-route`.
-- i18n: `i18n`, `i18n-locales`, `form-error-message` and `get-error-info`.
-- `memory-boot`: a boot that keeps nothing on the device.
+- Boot side effects: `zod-config`, `history-bind`, `embedded-context`, `monitoring` and `i18n`, in the order `main.tsx` imports them. A file is imported for its side effect when its work must run before other modules evaluate. Work that needs only the document is an `init*()` call in the `main.tsx` body: `input-modality` here, which modules read, and the rest in `modules/shell/`.
+- How the page was loaded: `embedded-context`, in an LTI platform's frame, and `memory-boot`, which keeps nothing on the device.
+- The API transport: `api-client`, `api` (its errors), `get-error-info` (their texts), `connectivity`, `server-down-store`, `rate-limits` and `own-writes`.
 - The release update: `sw`, `sw-messages`, `app-update` and `idle-takeover`.
-- Page state: `nav-transition`.
+- Telemetry: `monitoring`.
+- i18n: `i18n`, `i18n-locales` and `form-error-message`.
+- The module registry: `module`, `entity-modules` and `placements`.
+- Routes: `boundary`, the layout around a failed route.
 
 ## Observability
 

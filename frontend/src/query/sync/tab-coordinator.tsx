@@ -3,9 +3,9 @@
 import { useEffect } from 'react';
 import type { CatchUpMyStreamResponse, StreamChange, StreamSignal } from 'sdk';
 import { appConfig } from 'shared';
+import { setReleaseStale } from '~/lib/app-update';
 import { isEmbedded, sharedNamePrefix } from '~/lib/embedded-context';
 import type { SyncHealth } from '~/query/lists/sync-stale-state';
-import { setReleaseStale } from '~/query/stale-release';
 import { tabCoordinatorStore } from '~/query/sync/tab-coordinator-store';
 
 const channelName = `${sharedNamePrefix}-tab-sync`;
@@ -144,7 +144,7 @@ function handleBroadcastMessage(event: MessageEvent<BroadcastMessage>): void {
   if (message.type === 'tab-announcement') {
     const { cacheVersion } = message;
     if (cacheVersion > appConfig.clientCacheVersion) {
-      // A newer release runs in another tab: save the queue alone and look for its update (stale-release).
+      // A newer release runs in another tab: save the queue alone and look for its update.
       setReleaseStale();
     } else if (cacheVersion < appConfig.clientCacheVersion) {
       // An older tab announced itself after this tab booted: announce again so the older tab learns.

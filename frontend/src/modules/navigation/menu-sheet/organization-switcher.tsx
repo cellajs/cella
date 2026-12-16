@@ -5,7 +5,6 @@ import { ArrowRightIcon, ChevronsUpDownIcon, EyeOffIcon, PlusIcon } from 'lucide
 import { type RefObject, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
-import { getChannelRoute, pageTopHashNav } from '~/lib/channel-route';
 import { getMenuSection } from '~/lib/entity-modules';
 import { CountBadge } from '~/modules/common/count-badge';
 import { DropdownActionItem, DropdownActionSeparator } from '~/modules/common/dropdowner/dropdown-action-item';
@@ -13,6 +12,7 @@ import { DropdownSelectItem } from '~/modules/common/dropdowner/dropdown-select-
 import { dropdowner } from '~/modules/common/dropdowner/dropdowner-store';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { StatusDot } from '~/modules/common/status-dot';
+import { getChannelRoute, pageTopHashNav } from '~/modules/entities/channel-route';
 import { menuOrganizations, openOrganizationLobby } from '~/modules/navigation/menu-sheet/helpers/menu-organizations';
 import { sortAndFilterMenu } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
 import { useMenu } from '~/modules/navigation/menu-sheet/helpers/use-menu';

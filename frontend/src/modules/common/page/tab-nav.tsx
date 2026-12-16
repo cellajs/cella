@@ -5,7 +5,6 @@ import { type ReactNode, useEffect, useEffectEvent, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { settledAfterMountMs, useDelayedFlag } from '~/hooks/use-delayed-flag';
-import { getHasNavigated } from '~/lib/nav-transition';
 import type { PageHeaderContent } from '~/modules/common/page/header';
 import { useTabIndicator } from '~/modules/common/page/tab-indicator';
 import { TabNavItem, TabNavShell } from '~/modules/common/page/tab-nav-shell';
@@ -20,6 +19,7 @@ import {
   useTabLocation,
 } from '~/modules/common/page/tab-routes';
 import { useScrollResetOnNavigate } from '~/modules/common/scroll-reset';
+import { getHasNavigated } from '~/routes/-nav-transition';
 
 interface PageTabNavProps extends NavTabOptions {
   /** The route whose children (`staticData.navTab`) and tabs slot make the tabs. */

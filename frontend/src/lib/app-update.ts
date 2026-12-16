@@ -2,10 +2,10 @@
 
 import { appConfig } from 'shared';
 import { z } from 'zod';
+import { isReachable } from '~/lib/connectivity';
 import { isEmbedded } from '~/lib/embedded-context';
 import { memoryBoot } from '~/lib/memory-boot';
 import { swMessage } from '~/lib/sw-messages';
-import { isReachable } from '~/query/connectivity';
 
 /** Whether this page registers the service worker: the dev server serves none, and an embedded page loses its token on a reload. */
 export const registersWorker = (): boolean => appConfig.has.pwa && !import.meta.env.DEV && !isEmbedded && !memoryBoot;
@@ -109,4 +109,26 @@ export async function checkForUpdate() {
   if (Date.now() - lastUpdateCheck < updateCheckThrottle) return;
   lastUpdateCheck = Date.now();
   await (await getRegistration())?.update().catch(() => {});
+}
+
+/** An answer from an API on another release looks for this page's update; an answer that names no release says nothing. */
+export function noteApiRelease(release: string | null): void {
+  if (release && release !== __APP_VERSION__) void checkForUpdate();
+}
+
+let staleRelease = false;
+
+/** Whether a newer release runs beside this one, which then writes none of the stored queries. */
+export const isReleaseStale = (): boolean => staleRelease;
+
+/** Records that this release is stale after a newer release announces itself in another tab or wrote the store, and looks for the update: a worker it finds raises the reload prompt. */
+export function setReleaseStale(): void {
+  if (staleRelease) return;
+  staleRelease = true;
+  void checkForUpdate();
+}
+
+/** Test-only: clears the sticky stale flag between tests. */
+export function resetReleaseStale(): void {
+  staleRelease = false;
 }

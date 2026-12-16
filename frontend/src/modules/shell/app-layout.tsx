@@ -5,7 +5,6 @@ import { Suspense, useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { appConfig } from 'shared';
 import { type MemoryBoot, memoryBoot } from '~/lib/memory-boot';
-import { getSkipPageEnter } from '~/lib/nav-transition';
 import { Alerter } from '~/modules/common/alerter/alerter';
 import { errorNoticeFallback } from '~/modules/common/error-notice';
 import { AppNav } from '~/modules/navigation/app-nav';
@@ -17,6 +16,7 @@ import { SidebarWrapper } from '~/modules/ui/sidebar';
 import { hasUserProfiles } from '~/modules/user/use-open-user-sheet';
 import { UserSheetHandler } from '~/modules/user/user-sheet-handler';
 import { useUserStore } from '~/modules/user/user-store';
+import { getSkipPageEnter } from '~/routes/-nav-transition';
 import { lazyNamed } from '~/utils/lazy-named';
 
 const DebugCrash = __DEV_TOOLS__ ? lazyNamed(() => import('~/modules/common/devtools/debug-crash'), 'DebugCrash') : () => null;

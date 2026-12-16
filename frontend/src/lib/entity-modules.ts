@@ -1,8 +1,9 @@
 // review:unreviewed
 
+import type { LinkComponentProps } from '@tanstack/react-router';
 import type { ComponentType } from 'react';
 import { appConfig, type ChannelEntityType, isChannel, isProduct, type ProductEntityType } from 'shared';
-import type { ChannelRoute, ProductLocation } from '~/lib/channel-route';
+import type { NotificationLinkSearch } from 'shared/notification-link';
 import type { BundleSection } from '~/modules/bundle/types';
 import type { IconComponent } from '~/modules/common/icons/types';
 import type { MenuSectionOptions } from '~/modules/navigation/types';
@@ -58,6 +59,18 @@ export interface ProductModuleConfig {
 export interface VisitorViewProps {
   tenantId: string;
   shareCode: string;
+}
+
+/** Where a product sits. An inbox row's `contextId` is null when the subject has no grouping context. */
+export interface ProductLocation extends Omit<NotificationLinkSearch, 'nid' | 'contextId'> {
+  contextId?: string | null;
+}
+
+/** The page of a channel, with readable params and search. */
+export interface ChannelRoute {
+  to: LinkComponentProps['to'];
+  params: Record<string, string>;
+  search: Record<string, string>;
 }
 
 /** `hash` names the section a link scrolls to. */

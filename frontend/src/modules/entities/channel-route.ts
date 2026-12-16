@@ -2,9 +2,8 @@
 
 import type { LinkComponentProps } from '@tanstack/react-router';
 import { type ChannelEntityType, hierarchy } from 'shared';
-import type { NotificationLinkSearch } from 'shared/notification-link';
 import { asRecord } from 'shared/utils/as-record';
-import { getChannelModule, getProductDeepLink, getProductModule } from '~/lib/entity-modules';
+import { type ChannelRoute, getChannelModule, getProductDeepLink, getProductModule, type ProductLocation } from '~/lib/entity-modules';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { channelRouteConfig, embeddedChannelRouteConfig } from '~/routes-config.app';
@@ -24,17 +23,11 @@ export const pageTopHashNav: { hash: string; hashScrollIntoView: ScrollIntoViewO
   hashScrollIntoView: { block: 'start', behavior: 'instant' },
 };
 
+/** What a `Link` takes: a `ChannelRoute` whose params and search can no longer be read. */
 export interface EntityRoute {
   to: LinkComponentProps['to'];
   params: LinkComponentProps['params'];
   search: LinkComponentProps['search'];
-}
-
-/** A channel's route with its params and search still readable; `EntityRoute` is what a `Link` takes. */
-export interface ChannelRoute {
-  to: EntityRoute['to'];
-  params: Record<string, string>;
-  search: Record<string, string>;
 }
 
 export const getChannelRoute = (item: EnrichedChannel): EntityRoute => resolveChannelRoute(item);
@@ -62,11 +55,6 @@ export const getNearestAncestorRoute = (channel: EnrichedChannel & { organizatio
   const [nearest] = hierarchy.resolveNonNullAncestors(entityType, asRecord(channel));
   return getChannelPageRoute({ tenantId, organizationId, channelType: nearest.type, channelId: nearest.id });
 };
-
-/** An inbox row's `contextId` is null when the subject has no grouping context. */
-export interface ProductLocation extends Omit<NotificationLinkSearch, 'nid' | 'contextId'> {
-  contextId?: string | null;
-}
 
 /** Sets `param` and `hostParam`: the router strips a search param the target route's `validateSearch` leaves out. */
 function getSubjectSearch({ productType, subjectId, contextId }: ProductLocation): Record<string, string> {

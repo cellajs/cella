@@ -3,9 +3,9 @@
 import { Link } from '@tanstack/react-router';
 import { ChevronRightIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { getChannelRoute } from '~/lib/channel-route';
 import { CountBadge } from '~/modules/common/count-badge';
 import { channelTabsInMenu } from '~/modules/common/page/tab-routes';
+import { getChannelRoute } from '~/modules/entities/channel-route';
 import { useCan } from '~/modules/entities/use-can';
 import { MenuSheetChannelTabs } from '~/modules/navigation/menu-sheet/channel-tabs';
 import { FoldingChevron } from '~/modules/navigation/menu-sheet/folding-chevron';

@@ -8,7 +8,6 @@ import { type MouseEvent, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ListLtiInstallationTabsResponse, LtiInstallation } from 'sdk';
 import { zUpdateLtiInstallationBody } from 'sdk/zod.gen';
-import { type EntityRoute, getChannelPageRoute } from '~/lib/channel-route';
 import { DeleteForm } from '~/modules/common/confirm/delete-form';
 import { openConfirm } from '~/modules/common/confirm/open-confirm';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
@@ -19,6 +18,7 @@ import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { scopeLabel } from '~/modules/common/scope-badges';
 import type { StatusDotVariant } from '~/modules/common/status-dot';
 import { toaster } from '~/modules/common/toaster/toaster';
+import { type EntityRoute, getChannelPageRoute } from '~/modules/entities/channel-route';
 import { LtiToolOrigin } from '~/modules/lti-platform/lti-tool-origin';
 import {
   ltiInstallationTabsQueryOptions,
