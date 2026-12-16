@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 8dbb0614)
 
 import { onlineManager } from '@tanstack/react-query';
 import type { CreateClientConfig } from 'sdk/client.gen';
@@ -57,9 +57,6 @@ onlineManager.subscribe((online) => {
   if (!online) for (const controller of waitingRequests) abortUnreachable(controller);
 });
 
-/** Most resends of a read the read rate limit refused: other tabs and devices count toward it too. */
-const maxReadResends = 2;
-
 const isRead = (request: Request) => request.method === 'GET' || request.method === 'HEAD';
 
 /**
@@ -108,7 +105,7 @@ const send = async (request: Request): Promise<Response> => {
   return response;
 };
 
-/** A read the read rate limit refuses goes again: its caller sees that refusal only after `maxReadResends` resends. */
+/** A read the read rate limit refuses waits and goes again, until it is let through or its signal aborts. */
 export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   // OTel FetchInstrumentation drops the init argument when the input is a Request: credentials go on the Request.
   const request = new Request(input, { ...init, credentials: 'include' });
@@ -118,15 +115,14 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
   if (isEmbedded) request.headers.set(embeddedSessionHeader, embeddedSessionToken());
   setSessionBaggage(request.headers);
 
-  for (let resends = 0; ; ) {
+  for (;;) {
     // The wait runs before the request's own limits start.
-    const asksAgain = isRead(request) && (await waitForReadRateLimit(request.signal));
+    if (isRead(request)) await waitForReadRateLimit(request.signal);
     const response = await send(request);
     if (response.ok) return response;
     // A refusal reports only the limiter that refused: a route's own limiter says nothing of the read rate limit.
     const refusedByReadRateLimit = isRead(request) && response.status === 429 && reportsSpent(response, 'read');
-    // A read that asked again for every held read keeps its resends.
-    if (!refusedByReadRateLimit || (!asksAgain && ++resends > maxReadResends)) throw await failedResponseError(response);
+    if (!refusedByReadRateLimit) throw await failedResponseError(response);
   }
 };
 

@@ -12,7 +12,7 @@ import { LogoMark } from '~/modules/common/logo-art.gen';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
 import { cn } from '~/utils/cn';
 
-// Requests have no client timeout: a hung request, often after a phone wakes, would keep the spinner going.
+// Shorter than the API client's own limits: a hung request, often after a phone wakes, would keep the spinner going.
 const loadingBreakerMs = 15_000;
 
 const popTransition = { opacity: { duration: 0.15 }, scale: { type: 'spring', stiffness: 300, damping: 17 } } as const;

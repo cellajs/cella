@@ -23,7 +23,7 @@ describe('createResourceError', () => {
     handleError('update', new ApiError({ status: 403, type: 'forbidden', entityType: 'attachment', severity: 'warn' }));
     expect(toaster.error).toHaveBeenLastCalledWith(title, { description: "You don't have access to it." });
 
-    const refusal = { status: 409, type: 'label_mode_locked', name: 'Mode is fixed', message: 'A primary label keeps its mode.' } as const;
+    const refusal = { status: 409, type: 'label_mode_locked', title: 'Mode is fixed', detail: 'A primary label keeps its mode.' } as const;
     handleError('update', new ApiError({ ...refusal, severity: 'warn' }));
     expect(toaster.error).toHaveBeenLastCalledWith(title, { description: 'A primary label keeps its mode.' });
   });
