@@ -7,7 +7,7 @@ import { baseDb as db } from '#/db/db';
 import { ltiContextMembershipsTable, ltiContextsTable } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { applyLtiRole } from '#/modules/auth/flows/lti/operations/admit-lti-person';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
-import { endBroughtAlongMemberships } from '#/modules/memberships/operations/end-brought-along-memberships';
+import { endBroughtAlongMemberships } from '#/modules/memberships/memberships-queries';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { getIsoDate } from '#/utils/iso-date';
 import { adminRole, memberRole } from './fixtures';
@@ -64,7 +64,8 @@ describe('endBroughtAlongMemberships', () => {
     return { userId, email, seatId };
   };
 
-  const end = (userIds?: string[], organization = org) => endBroughtAlongMemberships({ organizationId: organization.id, userIds });
+  const end = async (userIds?: string[], organization = org) =>
+    (await endBroughtAlongMemberships({ var: { db } }, { organizationId: organization.id, userIds })).map(({ id }) => id);
 
   const remove = (ids: string[]) => db.delete(membershipsTable).where(inArray(membershipsTable.id, ids));
 
@@ -174,16 +175,25 @@ describe('endBroughtAlongMemberships', () => {
     expect(await isBroughtAlong(direct.seatId)).toBe(false);
   });
 
-  it('ends the row once both of two removals that commit together are in, whichever check runs last', async () => {
+  it('ends the row in the later of two transactions that remove its last two memberships below at once', async () => {
     const { userId, seatId } = await person(true);
-    const below = [
+    const [first, second] = [
       await insertRow(userId, { channelType: 'project', channelId: generateId() }),
       await insertRow(userId, { channelType: 'project', channelId: generateId() }),
     ];
-    await Promise.all(below.map((id) => db.transaction((tx) => tx.delete(membershipsTable).where(eq(membershipsTable.id, id)))));
+    const removeAndEnd = (id: string, meanwhile?: () => void) =>
+      db.transaction(async (tx) => {
+        await tx.delete(membershipsTable).where(eq(membershipsTable.id, id));
+        meanwhile?.();
+        return endBroughtAlongMemberships({ var: { db: tx } }, { organizationId: org.id, userIds: [userId] });
+      });
+    let later: ReturnType<typeof removeAndEnd> | undefined;
 
-    const ended = await Promise.all([end([userId]), end([userId])]);
-    expect(ended.flat()).toEqual([seatId]);
+    const ended = await removeAndEnd(first, () => {
+      later = removeAndEnd(second);
+    });
+    expect(ended).toEqual([]);
+    expect((await later)?.map(({ id }) => id)).toEqual([seatId]);
     expect(await heldIds(userId)).toEqual([]);
   });
 });
