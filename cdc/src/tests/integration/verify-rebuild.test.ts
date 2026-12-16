@@ -20,7 +20,7 @@ import { fence } from '../../lib/fence';
 import { replicationState } from '../../lib/replication-state';
 import { walLevelProblem } from '../../lib/setup-check';
 import { gradeHealth } from '../../network/health';
-import { provisionReplicationSlot, settleLostCases } from '../../pipeline/replication';
+import { createReplicationSlot, findReplicationSlot, settleLostCases } from '../../pipeline/replication';
 import { answerBooksRequests, readSyncState, rebuildBooks, startBooksSchedule, stopBooksSchedule, verifyBooks } from '../../pipeline/verify';
 import { type AttachmentHome, type CdcPipelineHarness, seedAttachmentHome, startCdcPipeline, waitFor } from './pipeline-harness';
 
@@ -492,7 +492,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       const position = await confirmedPosition();
 
       await whileStalled(async () => {
-        expect(await provisionReplicationSlot()).toBe('present');
+        expect(await findReplicationSlot()).toBe('present');
         await settleLostCases(false);
         expect(gradeHealth().status).toBe('unhealthy');
         expect(gradeHealth().reasons).toContain('reading_again');
@@ -508,15 +508,18 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await waitFor(() => replicationState.failure === null, 10_000, 'the failure behind CDC');
     }, 90_000);
 
-    it('drops the slot of a CDC process stuck on a change once the WAL reaches its bound, and rebuilds the books as for a lost slot', async () => {
+    it('drops the slot once the WAL reaches its bound, as of a CDC process stuck on a change, and rebuilds the books as for a lost slot', async () => {
       await readingWithNoFence();
       await stopReading();
       const backlog = await insertAttachments(2);
       const since = await dbNow();
 
       await whileStalled(async () => {
-        metrics.lagBytes = resourceLimits.health.walLagUnhealthyBytes;
-        expect(await provisionReplicationSlot()).toBe('created');
+        const { walLagUnhealthyBytes } = resourceLimits.health;
+        Object.assign(resourceLimits.health, { walLagUnhealthyBytes: 1 });
+        expect(await findReplicationSlot()).toBe('missing');
+        Object.assign(resourceLimits.health, { walLagUnhealthyBytes });
+        await createReplicationSlot();
         await settleLostCases(true);
       });
 
@@ -544,7 +547,8 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await cdcDb.execute(sql`SELECT pg_drop_replication_slot(${env.CDC_SLOT_NAME})`);
 
       // Asked for before the slot exists: a CDC process that dies right after making it finds the request.
-      expect(await provisionReplicationSlot()).toBe('created');
+      expect(await findReplicationSlot()).toBe('missing');
+      await createReplicationSlot();
       expect(await findBooksRequest(cdcDb)).toBe('rebuild');
 
       // The rebuild for the new slot does not commit, and the next attempt finds the slot present.

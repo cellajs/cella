@@ -18,8 +18,6 @@ import { wsClient } from '../network/websocket-client';
 import { collectMessage, flushHasFailed, resetBuffers, scheduleIdleCheck } from './collect-message';
 import { readLostCaseFacts, readSyncStateIfMissing, rebuildBooks, rebuildWasInterrupted } from './verify';
 
-const { walLagUnhealthyBytes } = resourceLimits.health;
-
 /** Verified TLS that matches the query connection's, on a URL that asks for a replication connection. */
 function replicationConnection() {
   const { connectionString, ssl } = verifiedPostgresConnection(env.DATABASE_CDC_URL, sslCa);
@@ -79,46 +77,42 @@ export function createReplicationClient(): LogicalReplicationService {
 }
 
 /**
- * Makes sure a readable slot exists: an invalidated slot or one stuck at the WAL bound is dropped and made anew.
- * @returns `held` while another CDC process reads the slot, `created` for a new slot, `unknown` if the lookup failed.
- * @throws When a slot could not be made: the attempt fails, and nothing is settled while there is no slot.
+ * Looks the slot up, and drops one that Postgres invalidated or that keeps WAL up to the bound, whatever held CDC up.
+ * @returns `held` while another CDC process reads the slot, `missing` when one has to be made.
+ * @throws When the slot could not be looked up or dropped: the attempt fails.
  */
-export async function provisionReplicationSlot(): Promise<'present' | 'held' | 'created' | 'unknown'> {
-  try {
-    const slot = (
-      await cdcDb.execute<{ wal_status: string | null; active: boolean }>(
-        sql`SELECT wal_status, active FROM pg_replication_slots WHERE slot_name = ${env.CDC_SLOT_NAME}`,
-      )
-    ).rows[0];
-    if (slot?.active) return 'held';
-    const { failure, stuck } = replicationState;
-    const atWalBound = stuck && metrics.lagBytes !== null && metrics.lagBytes >= walLagUnhealthyBytes;
-    if (slot && slot.wal_status !== 'lost' && !atWalBound) return 'present';
-    if (!slot) {
-      log.info(`Replication slot '${env.CDC_SLOT_NAME}' not found, creating...`);
-    } else if (slot.wal_status === 'lost') {
-      log.error(`Replication slot '${env.CDC_SLOT_NAME}' was invalidated: Postgres removed WAL it still needed`);
-    } else {
-      log.error(`Replication slot '${env.CDC_SLOT_NAME}' reached the WAL bound while CDC failed: it is dropped`, {
-        ...failure,
-        lagBytes: metrics.lagBytes,
-      });
-    }
-    if (slot) await cdcDb.execute(sql`SELECT pg_drop_replication_slot(${env.CDC_SLOT_NAME})`);
-  } catch (error) {
-    log.warn('Could not look up or create the replication slot', { err: error, slotName: env.CDC_SLOT_NAME });
-    return 'unknown';
-  }
+export async function findReplicationSlot(): Promise<'present' | 'held' | 'missing'> {
+  const { rows } = await cdcDb.execute<{ wal_status: string | null; active: boolean; lag_bytes: string | null }>(
+    sql`SELECT wal_status, active, pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)::text AS lag_bytes
+        FROM pg_replication_slots WHERE slot_name = ${env.CDC_SLOT_NAME}`,
+  );
+  const slot = rows.at(0);
+  if (!slot) return 'missing';
+  if (slot.active) return 'held';
 
+  const lagBytes = Number(slot.lag_bytes);
+  const isLost = slot.wal_status === 'lost';
+  if (!isLost && lagBytes < resourceLimits.health.walLagUnhealthyBytes) return 'present';
+  log.error(
+    `Replication slot '${env.CDC_SLOT_NAME}' ${isLost ? 'was invalidated: Postgres removed WAL it still needed' : 'reached the WAL bound: it is dropped'}`,
+    {
+      ...replicationState.failure,
+      lagBytes,
+    },
+  );
+  await cdcDb.execute(sql`SELECT pg_drop_replication_slot(${env.CDC_SLOT_NAME})`);
+  return 'missing';
+}
+
+export async function createReplicationSlot(): Promise<void> {
   // The rebuild request precedes the slot: if CDC stops before the rebuild commits, its next start finds the request.
-  if ((await readLostCaseFacts()).lastActivityAt) await requestBooks(cdcDb, 'rebuild');
+  await requestBooks(cdcDb, 'rebuild');
   await cdcDb.execute(sql`SELECT pg_create_logical_replication_slot(${env.CDC_SLOT_NAME}, 'pgoutput')`);
-  // The status timer would repeat the old slot's position, and the WAL bound check would read its lag.
+  // The status timer would repeat the old slot's position, and health would report its lag.
   replicationState.lastAckedLsn = null;
   metrics.lagBytes = null;
   await metrics.pollLag();
   log.info(`Replication slot '${env.CDC_SLOT_NAME}' created`);
-  return 'created';
 }
 
 interface SubscriptionSteps {
@@ -131,10 +125,12 @@ interface SubscriptionSteps {
 export async function settleLostCases(slotCreated: boolean): Promise<void> {
   await readSyncStateIfMissing();
   const { lastActivityAt, countersAreLost } = await readLostCaseFacts();
-  if (slotCreated && lastActivityAt) {
+  if (slotCreated) {
     const { failure } = replicationState;
-    const unrecorded = { unrecordedFrom: lastActivityAt, unrecordedUntil: getIsoDate() };
-    return rebuildBooks('lost_slot', failure ? { positionFrom: failure.position, error: failure.error, ...unrecorded } : unrecorded);
+    return rebuildBooks('lost_slot', {
+      ...(failure && { positionFrom: failure.position, error: failure.error }),
+      ...(lastActivityAt && { unrecordedFrom: lastActivityAt, unrecordedUntil: getIsoDate() }),
+    });
   }
   if (countersAreLost) return rebuildBooks('lost_counters');
   if (rebuildWasInterrupted()) return rebuildBooks('interrupted');
@@ -157,18 +153,20 @@ export async function subscribeWithReconnect(
       // A subscription takes the slot: it waits for an API to hand the changes to.
       await wsClient.whenConnected();
 
-      // Checked before the slot: a slot created before its publication exists can never be read.
+      // Before the setup check, which may refuse for days: the WAL the slot keeps meanwhile would fill the disk.
+      const slot = await findReplicationSlot();
+
+      // Before a slot is made: one made before its publication exists can never be read.
       replicationState.setupProblems = await checkSetup();
       if (replicationState.setupProblems.length)
         throw new Error(`Replication setup does not match CDC: ${replicationState.setupProblems.join('; ')}`);
 
-      // Checked every attempt: dropping the database removes its slots, and an unreachable database gets no slot.
-      const slot = await provisionReplicationSlot();
+      if (slot === 'missing') await createReplicationSlot();
 
       // Buffers reset first: a flush still in flight belongs to the ended subscription, and its changes are read again.
       // Only the process that can take the slot settles lost cases: while another holds it, the subscribe below fails.
       await resetBuffers();
-      if (slot !== 'held') await settle(slot === 'created');
+      if (slot !== 'held') await settle(slot === 'missing');
 
       // No client is created after a shutdown: a shutdown during this attempt stopped the previous client.
       if (replicationState.stopping) break;

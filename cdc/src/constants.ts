@@ -59,7 +59,7 @@ export const resourceLimits = {
     /** Slot lag from which CDC logs a warning, once per crossing: health is degraded well before it. */
     walLagWarnBytes: 1 * 1024 * 1024 * 1024,
     /**
-     * Slot lag from which CDC reports unhealthy, and drops its slot once also stuck for `stuckUnhealthyMs`.
+     * Slot lag from which CDC reports unhealthy, and drops its slot at the next attempt to subscribe.
      * Far below the database volume (`general.database` in `cella/infra/description.yml`).
      */
     walLagUnhealthyBytes: 2 * 1024 * 1024 * 1024,

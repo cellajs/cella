@@ -207,7 +207,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
   }, 30_000);
 
   it('records none of a declared bulk transaction: one incident, a new generation, and the slot past its commit', async () => {
-    const generation = replicationState.generation;
+    const generation = replicationState.generation ?? 0;
     const rows = [attachmentRow(), attachmentRow(), attachmentRow()];
 
     // Like the migrate companion, as the tables' owner: the bulk write row first, then the rows, in one transaction.

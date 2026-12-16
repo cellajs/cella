@@ -52,7 +52,7 @@ export function isStampable({ tableMeta, activity: { action }, rowData }: Stampa
   return action === 'create' || action === 'update' || (action === 'delete' && isTombstone(rowData));
 }
 
-function organizationOf({ result: { tableMeta, activity, rowData } }: PendingChange): string {
+export function organizationOf({ result: { tableMeta, activity, rowData } }: Pick<PendingChange, 'result'>): string {
   if (!activity.organizationId) {
     throw new Error(`No organization for ${tableMeta.type} row ${rowData.id}: the hierarchy model requires an organization ancestor`);
   }

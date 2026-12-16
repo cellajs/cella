@@ -39,6 +39,7 @@ export const boundHostTriggers = productBindingTables.map(({ boundTable, hostTab
 
 /**
  * One binding's touch: each statement that writes bound rows moves the bound version of each live host it names.
+ * A draft touches no host: the write that publishes it does, and one that takes a published row back.
  * Hosts lock in id order, the order every other write of product rows takes; a tombstone's removal touches no host.
  * A row keeps its host: an update that changes it fails, except on a draft without a host, which may take one.
  */
@@ -51,7 +52,7 @@ export function boundHostTriggerSql({
   functionName,
   triggers,
 }: ReturnType<typeof boundHostTrigger>) {
-  const hostIds = `SELECT changed.${hostColumn} FROM changed WHERE changed.${hostColumn} IS NOT NULL AND (TG_OP <> 'DELETE' OR changed.deleted_at IS NULL)`;
+  const isPublished = (row: string) => (publishedColumn ? `${row}.${publishedColumn} IS NOT NULL` : 'true');
   const mayBind = publishedColumn ? `previous.${hostColumn} IS NULL AND previous.${publishedColumn} IS NULL` : 'false';
   const createTriggers = triggers.map(
     ({ event, rows, triggerName }) => `DROP TRIGGER IF EXISTS ${triggerName} ON public.${tableName};
@@ -59,6 +60,8 @@ CREATE TRIGGER ${triggerName} AFTER ${event} ON public.${tableName}
   REFERENCING ${rows} FOR EACH STATEMENT EXECUTE FUNCTION public.${functionName}();`,
   );
   return `CREATE OR REPLACE FUNCTION public.${functionName}() RETURNS trigger LANGUAGE plpgsql AS $fn$
+DECLARE
+  host_ids uuid[];
 BEGIN
   IF TG_OP = 'UPDATE' THEN
     IF EXISTS (
@@ -68,13 +71,22 @@ BEGIN
       RAISE EXCEPTION 'A bound row of ${tableName} changed its host: a row takes its host at create or at its publish, once.'
         USING ERRCODE = 'check_violation';
     END IF;
+    host_ids := ARRAY(
+      SELECT changed.${hostColumn} FROM changed JOIN previous ON previous.id = changed.id
+      WHERE ${isPublished('changed')} OR ${isPublished('previous')}
+    );
+  ELSE
+    host_ids := ARRAY(
+      SELECT changed.${hostColumn} FROM changed
+      WHERE ${isPublished('changed')} AND (TG_OP = 'INSERT' OR changed.deleted_at IS NULL)
+    );
   END IF;
   PERFORM 1 FROM public.${hostTableName} host
-  WHERE host.id IN (${hostIds}) AND host.deleted_at IS NULL ORDER BY host.id FOR NO KEY UPDATE;
+  WHERE host.id = ANY (host_ids) AND host.deleted_at IS NULL ORDER BY host.id FOR NO KEY UPDATE;
   UPDATE public.${hostTableName} host
   SET ${boundVersionColumn} = host.${boundVersionColumn} + 1,
     stx = host.stx || jsonb_build_object('mutationId', gen_random_uuid()::text, 'sourceId', 'server')
-  WHERE host.id IN (${hostIds}) AND host.deleted_at IS NULL;
+  WHERE host.id = ANY (host_ids) AND host.deleted_at IS NULL;
   RETURN NULL;
 END $fn$;
 ${createTriggers.join('\n')}`;
