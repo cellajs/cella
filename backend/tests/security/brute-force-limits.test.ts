@@ -133,14 +133,15 @@ describe('brute-force budgets', async () => {
   it('must not keep guessing authenticator codes via /auth/step-up', async () => {
     const user = await createTotpUser(`step-up-limit-${nanoid(8)}@security-test.com`);
     const session = await insertSession(user);
+    const headers = { ...session.headers, 'x-forwarded-for': randomIp() };
 
     for (let attempt = 0; attempt < 5; attempt++) {
-      const { response } = await call(stepUp, { body: { totpCode: wrongTotpCode() }, headers: session.headers });
+      const { response } = await call(stepUp, { body: { totpCode: wrongTotpCode() }, headers });
       expect(response.status).toBe(401);
     }
 
     // Blocked now, even with the right code.
-    const { response } = await call(stepUp, { body: { totpCode: totpCode() }, headers: session.headers });
+    const { response } = await call(stepUp, { body: { totpCode: totpCode() }, headers });
     expect(response.status).toBe(429);
     expect((await sessionRow(session.id)).steppedUpAt).toBeNull();
   });
@@ -148,10 +149,31 @@ describe('brute-force budgets', async () => {
   it('lets the owner through with the right code before the budget runs out (positive control)', async () => {
     const user = await createTotpUser(`step-up-limit-ok-${nanoid(8)}@security-test.com`);
     const session = await insertSession(user);
+    const headers = { ...session.headers, 'x-forwarded-for': randomIp() };
 
-    expect((await call(stepUp, { body: { totpCode: wrongTotpCode() }, headers: session.headers })).response.status).toBe(401);
-    const { response } = await call(stepUp, { body: { totpCode: totpCode() }, headers: session.headers });
+    expect((await call(stepUp, { body: { totpCode: wrongTotpCode() }, headers })).response.status).toBe(401);
+    const { response } = await call(stepUp, { body: { totpCode: totpCode() }, headers });
     expect(response.status).toBe(204);
+  });
+
+  it('must not keep guessing step-up codes from one address by moving from account to account', async () => {
+    const ip = randomIp();
+    const holder = async () => {
+      const user = await createTotpUser(`step-up-address-${nanoid(8)}@security-test.com`);
+      return (await insertSession(user)).headers;
+    };
+    const guess = (headers: Record<string, string>, code: string, from = ip) =>
+      call(stepUp, { body: { totpCode: code }, headers: { ...headers, 'x-forwarded-for': from } });
+
+    // Two accounts, each up to the budget of its own.
+    for (const headers of [await holder(), await holder()]) {
+      for (let attempt = 0; attempt < 5; attempt++) expect((await guess(headers, wrongTotpCode())).response.status).toBe(401);
+    }
+
+    const third = await holder();
+    expect((await guess(third, totpCode())).response.status).toBe(429);
+    // The address is what is blocked: the same account passes from another one (positive control).
+    expect((await guess(third, totpCode(), randomIp())).response.status).toBe(204);
   });
 
   it('must not keep looking up addresses via check-email', async () => {

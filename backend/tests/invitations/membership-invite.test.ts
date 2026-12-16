@@ -45,7 +45,7 @@ describe('Membership Invitation', async () => {
     const organization = await createTestOrganization();
     const user = await createOrganizationAdminUser('admin@example.com', organization.id, adminRole, organization.tenantId);
 
-    const sessionCookie = await createTestSession(user);
+    const sessionCookie = await createTestSession(user, { steppedUpVia: 'email' });
 
     return { organization, sessionCookie };
   };

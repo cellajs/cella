@@ -9,7 +9,7 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { createTestOrganization, expectRefusal, rawJsonRequest } from '../helpers';
 import { createAppClient } from '../test-client';
-import { clearSecurityTestData, createOrgUser, orgMembershipOf } from './helpers';
+import { clearSecurityTestData, createFactorOrgUser, createOrgUser, orgMembershipOf } from './helpers';
 
 const personalView = ['hidden', 'muted', 'displayOrder'];
 
@@ -21,7 +21,7 @@ describe('Membership updates', async () => {
 
   async function orgWithAdminAndMember() {
     const org = await createTestOrganization();
-    const admin = await createOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
+    const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
     const member = await createOrgUser(call, org.tenantId, org.id, `member-${nanoid(8)}`, memberRole);
     const membershipOf = (userId: string) => orgMembershipOf(userId, org.id);
     const update = (as: { sessionCookie: string }, membershipId: string, body: Record<string, unknown>) =>

@@ -44,7 +44,7 @@ export const deleteConnectedIdentities = async (ctx: DbContext, { userId, id }: 
   ctx.var.db
     .delete(identitiesTable)
     .where(and(eq(identitiesTable.userId, userId), eq(identitiesTable.kind, 'sso'), id ? eq(identitiesTable.id, id) : undefined))
-    .returning(pick(identitiesTable, ['id', 'provider']));
+    .returning(pick(identitiesTable, ['id', 'provider', 'connectionId']));
 
 interface InsertIdentityOpts {
   /** `provenAt` is set when an inbox proof in the same flow stands for the identity, or the federation's assertion is the proof. */

@@ -6,6 +6,7 @@ import type { AuthMethod } from '#/modules/auth/core/auth-methods';
 import { authMethodLabels } from '#/modules/auth/core/general/helpers/auth-method-labels';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
 import { deleteMagicTokensTo } from '#/modules/auth/core/tokens/tokens-queries';
+import { findConnectionById } from '#/modules/connections/connections-queries';
 import { deleteConnectedIdentities } from '#/modules/user/identities-queries';
 import { deleteSecondaryEmails } from '#/modules/user/user-queries';
 
@@ -20,8 +21,9 @@ export async function removeMyIdentityOp(ctx: UserContext, identityId: string) {
   if (!removed) return;
 
   await endMyOtherSessions(ctx);
-  // An identity stores the method slug as its provider.
-  const provider = authMethodLabels[removed.provider as AuthMethod] ?? removed.provider;
+  // The institution's name; the federation's once the connection is deleted, from the method slug the identity stores.
+  const connection = removed.connectionId ? await findConnectionById(ctx, { id: removed.connectionId }) : undefined;
+  const provider = connection?.name ?? authMethodLabels[removed.provider as AuthMethod] ?? removed.provider;
   sendAccountSecurityEmail(user, 'provider-disconnected', { provider });
 }
 

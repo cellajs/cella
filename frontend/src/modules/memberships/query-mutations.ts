@@ -6,6 +6,7 @@ import type { InviteMembersResponse, MembershipBase, UpdateMembershipResponse } 
 import { batchDeleteMembers, deleteInvitation, inviteMembers, updateMembership } from 'sdk';
 import { getHideMoveOrder } from 'shared/utils/display-order';
 import type { ApiError } from '~/lib/api';
+import { withStepUp } from '~/modules/auth/step-up';
 import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
 import { invalidateOnMembershipChange } from '~/modules/entities/channel-caches';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
@@ -90,7 +91,9 @@ export const useInviteMemberMutation = () =>
   useMutation<InviteMembersResponse & { unsent: string[] }, ApiError, MembershipInviteVariables, undefined>({
     mutationKey: memberQueryKeys.update,
     mutationFn: async ({ body, path, query }) => {
-      const { results, unsent } = await sendInBatches(body.emails, (emails) => inviteMembers({ body: { ...body, emails }, path, query }));
+      const { results, unsent } = await sendInBatches(body.emails, (emails) =>
+        withStepUp(() => inviteMembers({ body: { ...body, emails }, path, query })),
+      );
       return {
         results: results.flatMap((answer) => answer.results),
         outcomes: results.flatMap(({ outcomes }) => outcomes),
@@ -125,7 +128,7 @@ export const canShowNow = () => {
 export const useMemberUpdateMutation = () =>
   useMutation<UpdateMembershipResponse, ApiError, UpdateMembershipVariables, MemberUpdateContext>({
     mutationKey: memberQueryKeys.update,
-    mutationFn: ({ path, body }) => updateMembership({ body, path }),
+    mutationFn: ({ path, body }) => withStepUp(() => updateMembership({ body, path })),
     onMutate: async (variables) => {
       const { channelId, channelType, path, body } = variables;
       const { tenantId, organizationId, membershipId: id } = path;
@@ -239,17 +242,20 @@ export const useChangeEntityRoleMutation = () =>
       const organizationId = channelOrganizationId(entity);
 
       if (membership) {
-        const updated = await updateMembership({ body: { role }, path: { membershipId: membership.id, tenantId, organizationId } });
+        const path = { membershipId: membership.id, tenantId, organizationId };
+        const updated = await withStepUp(() => updateMembership({ body: { role }, path }));
         return { ...membership, ...updated };
       }
 
       const { email } = getCurrentUser();
       if (!email) throw new Error('An account without an address joins nothing');
-      const result = await inviteMembers({
-        query: { channelId, channelType },
-        path: { tenantId, organizationId },
-        body: { emails: [email], role },
-      });
+      const result = await withStepUp(() =>
+        inviteMembers({
+          query: { channelId, channelType },
+          path: { tenantId, organizationId },
+          body: { emails: [email], role },
+        }),
+      );
 
       const created = result.results?.[0];
       if (!created || !hasPersonalView(created)) throw new Error('Failed to create membership');

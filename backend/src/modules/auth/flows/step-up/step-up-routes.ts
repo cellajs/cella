@@ -2,7 +2,7 @@
 
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { userGuard } from '#/middlewares/guard';
-import { passkeyChallengeLimiter, spamLimiter, stepUpLimiter } from '#/middlewares/rate-limiter/limiters';
+import { passkeyChallengeLimiter, spamLimiter, stepUpLimiter, tokenLimiter } from '#/middlewares/rate-limiter/limiters';
 import { passkeyChallengeSchema } from '#/modules/auth/flows/passkeys/passkeys-schema';
 import { stepUpBodySchema, stepUpQuerySchema, stepUpStateSchema } from '#/modules/auth/flows/step-up/step-up-schema';
 
@@ -33,7 +33,7 @@ export const authStepUpRoutes = createXRoutes(['auth', 'cella'], {
     method: 'post',
     path: '/step-up',
     xGuard: [userGuard],
-    xRateLimiter: [stepUpLimiter],
+    xRateLimiter: [stepUpLimiter, tokenLimiter('step-up', { signsIn: false })],
     summary: 'Step up',
     description:
       'Proves the user is present on this session with a passkey assertion (to a step-up passkey challenge), a TOTP code of a factor they hold, or the code a step-up email carried. The proof counts for ten minutes.',

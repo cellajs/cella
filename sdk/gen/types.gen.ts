@@ -4007,9 +4007,9 @@ export type GetStepUpData = {
   path?: never;
   query?: {
     /**
-     * The kind of action asked about: `factor` hands out lasting access, `account` changes or ends the account, `enroll` sets up a second factor.
+     * The kind of action asked about: `factor` hands out lasting access, `code` connects an institution account or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor.
      */
-    tier?: 'factor' | 'account' | 'enroll';
+    tier?: 'factor' | 'code' | 'account' | 'enroll';
   };
   url: '/auth/step-up';
 };

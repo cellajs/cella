@@ -78,7 +78,7 @@ export const connectSsoIdentity = async (
   });
 
   invalidateCache.user(user.id);
-  sendAccountSecurityEmail(user, 'provider-connected', { provider: federation.name });
+  sendAccountSecurityEmail(user, 'provider-connected', { provider: connection.name });
   log.info('SSO identity connected', { userId: user.id, authMethod: federation.key, connectionId: connection.id });
 
   return user;

@@ -22,7 +22,7 @@ import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtur
 import { createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal } from '../helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, createOrgUser } from './helpers';
+import { clearSecurityTestData, createFactorOrgUser, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 overrideConfig(appConfig.has, { userProfiles: true });
@@ -166,7 +166,7 @@ describe('who sees whom', async () => {
     beforeAll(async () => {
       askers = {
         viewer: await createOrgUser(call, org.tenantId, org.id, `visibility-viewer-${read}`, memberRole),
-        manager: await createOrgUser(call, org.tenantId, org.id, `visibility-manager-${read}`, adminRole),
+        manager: await createFactorOrgUser(call, org.tenantId, org.id, `visibility-manager-${read}`, adminRole),
       };
     });
 

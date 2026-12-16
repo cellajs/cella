@@ -16,6 +16,7 @@ import { emailWithinCaps } from '#/modules/memberships/operations/email-invitati
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { hasFreeSeats } from '#/modules/memberships/operations/organization-seats';
 import { type PlannedAddress, planInvites, toInviteOutcome } from '#/modules/memberships/operations/plan-invites';
+import { requireRoleStepUp } from '#/modules/memberships/operations/require-role-step-up';
 import { sendMemberAddedEmails } from '#/modules/memberships/operations/send-invitation-emails';
 import { refundInvitationEmails, takeInvitationEmails } from '#/modules/memberships/operations/take-invitation-emails';
 import { requireTenantInvites } from '#/modules/tenants/tenant-restrictions';
@@ -38,6 +39,7 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
 
   const { entity, stored } = await requireMemberManagement(ctx, { channelId, channelType }, [role], 'update');
   requireTenantInvites(ctx.var.tenant);
+  await requireRoleStepUp(ctx, channelType, role);
 
   // Held: invites are recorded but emails are held and existing users are not added, all released at publish.
   const held = isHeldInvitation(channelType, entity, role);
