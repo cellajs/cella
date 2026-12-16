@@ -25,7 +25,7 @@ function guardedRoute(
   mode: RateLimitMode,
   status: Answer,
   limits: typeof budget = budget,
-  opts: Pick<BudgetOpts, 'getPointsBudget' | 'countsInProcess' | 'reportsBudget'> = {},
+  opts: Pick<BudgetOpts, 'getPointsBudget' | 'countsInProcess' | 'reportsRateLimit'> = {},
 ) {
   const getConsumePoints = (ctx: Context<Env>) => Number(ctx.req.header('x-cost') ?? 1);
   const key = `burst_${nanoid(8)}`;
@@ -309,7 +309,7 @@ describe('a reported budget', () => {
 
   it('must not report a budget other than the one the limiter refuses at, in process or past it in the database', async () => {
     // The read limiter's shape, scaled down: the first 7 count in process, the rest in the database.
-    const route = guardedRoute('limit', 200, { points: 10, duration: 60 * 5, blockDuration: 0 }, { countsInProcess: true, reportsBudget: true });
+    const route = guardedRoute('limit', 200, { points: 10, duration: 60 * 5, blockDuration: 0 }, { countsInProcess: true, reportsRateLimit: true });
     const ip = randomIp();
 
     const reports: (number | null)[] = [];
@@ -329,7 +329,7 @@ describe('a reported budget', () => {
   it('must not refuse without naming the limiter that refused, one that reports its budget or not, one that counts failures too', async () => {
     const limits = { points: 1, duration: 60, blockDuration: 0 };
     const routes = [
-      guardedRoute('limit', 200, limits, { reportsBudget: true }),
+      guardedRoute('limit', 200, limits, { reportsRateLimit: true }),
       guardedRoute('limit', 200, limits),
       guardedRoute('fail', 401, { ...limits, blockDuration: 60 }),
     ];

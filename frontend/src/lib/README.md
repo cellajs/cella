@@ -4,7 +4,7 @@
 `lib/` holds the app's runtime that no module owns. Its files by group:
 
 - Boot side effects: `zod-config`, `history-bind`, `embedded-context`, `monitoring`, `otel` and `i18n`, in the order `main.tsx` imports them, then `init-favicon-badge`, `viewport-observer`, `text-editing-observer` and `input-modality`. A file is imported for its side effect when its work must run before other modules evaluate, and is an `init*()` call in the `main.tsx` body when it needs only the document.
-- The API transport: `api-client`, `api` (its errors), `own-writes`, `reported-budgets` and `server-down-store`.
+- The API transport: `api-client`, `api` (its errors), `own-writes`, `rate-limits` and `server-down-store`.
 - Telemetry: `monitoring`, `otel`, `tracing` and `boundary`.
 - The module registry: `module`, `entity-modules`, `placements` and `channel-route`.
 - i18n: `i18n`, `i18n-locales`, `form-error-message` and `get-error-info`.

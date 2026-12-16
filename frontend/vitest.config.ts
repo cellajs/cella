@@ -25,6 +25,8 @@ export default defineConfig({
     passWithNoTests: true,
     // Silences console noise in both the root and the standalone runs.
     setupFiles: ['./vitest.setup.ts'],
+    // A developer's `.env` can turn monitoring on: only a test that stubs the flag starts it.
+    env: { VITE_MONITORING: 'false' },
     projects: [
       {
         test: {

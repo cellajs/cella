@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { describe, expect, it } from 'vitest';
+import { hierarchy } from '../../config/hierarchy-config.ts';
 import { policyMatrix } from '../../config/permissions-config.ts';
 import type { ProductBinding } from '../config-builder/types.ts';
 import { checksUnderBindings } from '../testing/policies.ts';
@@ -13,7 +14,10 @@ const bindings: ProductBinding[] = [{ boundProductType: 'attachment', hostProduc
 const { checkAccess, checkAccessPerRow, checkAccessPerActor } = checksUnderBindings(bindings);
 const channelIds = { organization: 'org1' };
 
-const member = (userId: string, role: 'admin' | 'member'): Binding & { organizationId: string; userId: string } => ({
+const memberRole = hierarchy.getDefaultRole('organization');
+type OrganizationRole = 'admin' | typeof memberRole;
+
+const member = (userId: string, role: OrganizationRole): Binding & { organizationId: string; userId: string } => ({
   channelType: 'organization',
   channelId: 'org1',
   organizationId: 'org1',
@@ -21,11 +25,11 @@ const member = (userId: string, role: 'admin' | 'member'): Binding & { organizat
   userId,
 });
 type MemberAccess = Exclude<Access, { visitor: true }>;
-const access = (userId: string, role: 'admin' | 'member'): MemberAccess => ({ actorId: userId, bindings: [member(userId, role)], scopes: null });
+const access = (userId: string, role: OrganizationRole): MemberAccess => ({ actorId: userId, bindings: [member(userId, role)], scopes: null });
 
 const author = access('author', 'admin');
 const otherAdmin = access('other', 'admin');
-const plainMember = access('plain', 'member');
+const plainMember = access('plain', memberRole);
 
 const host = (overrides: Record<string, unknown> = {}): RowToCheck => ({
   entityType: 'bundle',

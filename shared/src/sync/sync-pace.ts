@@ -1,9 +1,9 @@
 // review:unreviewed
 
-/** The `readLimiter` budget of a GET route without a limiter of its own: `points` reads per `duration` seconds. */
-export const readBudget = { points: 1000, duration: 300 };
+/** The `readLimiter` rate limit of a GET route without a limiter of its own: `points` reads per `duration` seconds. */
+export const readRateLimit = { points: 1000, duration: 300 };
 
-/** The share of the read budget the client's warm-up and the views on screen leave to what the user opens. */
+/** The share of the read rate limit the client's warm-up and the views on screen leave to what the user opens. */
 export const userReadShare = 0.3;
 
 /** How long after a change frame the client reads a view on its background tier, in ms. */

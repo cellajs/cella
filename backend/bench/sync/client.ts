@@ -92,7 +92,7 @@ export function createSyncClient(options: SyncClientOptions) {
 
   /**
    * Reads the rows stamped in `(afterSeq, untilSeq]`, a chunk at a time.
-   * @returns true when read, false on a failure, or the milliseconds the server's read budget asks to wait.
+   * @returns true when read, false on a failure, or the milliseconds the server's read rate limit asks to wait.
    */
   async function readRange(afterSeq: number, untilSeq: number): Promise<boolean | number> {
     const started = performance.now();
@@ -106,7 +106,7 @@ export function createSyncClient(options: SyncClientOptions) {
         });
         if (res.ok) lastRangeUrl = url;
         if (res.headers['x-range-answer'] === 'kept') metrics.counter('sync.kept_answers');
-        // A spent read budget is backpressure, like in the frontend: wait the server's `Retry-After`, then read on.
+        // A spent read rate limit is backpressure, like in the frontend: wait the server's `Retry-After`, then read on.
         if (res.status === 429) {
           metrics.counter('sync.read_limited');
           return Number(res.headers['retry-after'] ?? 5) * 1000;

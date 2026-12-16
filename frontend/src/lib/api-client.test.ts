@@ -9,7 +9,7 @@ vi.mock('~/lib/server-down-store', () => ({ serverDownStore: { getState: () => (
 
 const { ApiError } = await import('~/lib/api');
 const { createClientConfig } = await import('~/lib/api-client');
-const { onReadsHeld, recordReportedBudgets } = await import('~/lib/reported-budgets');
+const { onReadsRateLimited, recordRateLimits } = await import('~/lib/rate-limits');
 const { getConsentDetails } = await import('~/modules/auth/oauth-interaction');
 
 const { fetch: clientFetch } = createClientConfig({});
@@ -82,11 +82,11 @@ describe('API client error responses', () => {
   });
 });
 
-// The sync engine, the background fill and the lists handle no refusal by the read budget: this wait is all of it.
-describe('API client read budget', () => {
+// The sync engine, the background fill and the lists handle no refusal by the read rate limit: this wait is all of it.
+describe('API client read rate limit', () => {
   afterEach(() => {
-    onReadsHeld(() => {});
-    recordReportedBudgets(answer(999));
+    onReadsRateLimited(() => {});
+    recordRateLimits(answer(999));
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
@@ -97,14 +97,14 @@ describe('API client read budget', () => {
   const answer = (left: number) => Response.json({}, { headers: { RateLimit: `"read";r=${left};t=300`, ...policy } });
   const sent = (send: ReturnType<typeof vi.fn>) => send.mock.calls.map(([request]) => `${request.method} ${new URL(request.url).pathname}`);
 
-  it('sends a refused GET again once the budget window ends, holds other GETs until then, lets a write through and reports the wait once', async () => {
+  it('sends a refused GET again once the rate limit window ends, holds other GETs until then, lets a write through and reports the wait once', async () => {
     vi.useFakeTimers();
     const held = vi.fn();
-    onReadsHeld(held);
+    onReadsRateLimited(held);
     const send = vi
       .fn()
       .mockResolvedValueOnce(readRefusal(10))
-      // Only a read reports the read budget.
+      // Only a read reports the read rate limit.
       .mockImplementation(async (request: Request) => (request.method === 'GET' ? answer(999) : Response.json({})));
     vi.stubGlobal('fetch', send);
 
@@ -141,7 +141,7 @@ describe('API client read budget', () => {
     expect(send).toHaveBeenCalledTimes(4);
   });
 
-  it('fails a GET that a limiter of its route refused at once, while the read budget is spent', async () => {
+  it('fails a GET that a limiter of its route refused at once, while the read rate limit is spent', async () => {
     vi.useFakeTimers();
     const searchRefusal = Response.json(
       { type: 'too_many_requests', status: 429 },

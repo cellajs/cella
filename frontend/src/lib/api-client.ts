@@ -11,7 +11,7 @@ import { takesUpdates } from '~/lib/app-update';
 import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
 import { setSessionBaggage } from '~/lib/monitoring';
 import { noteOwnWrite } from '~/lib/own-writes';
-import { recordReportedBudgets, reportsSpent, untilReadBudget } from '~/lib/reported-budgets';
+import { recordRateLimits, reportsSpent, waitForReadRateLimit } from '~/lib/rate-limits';
 import { serverDownStore } from '~/lib/server-down-store';
 import { reportNetworkFailure, reportReachable } from '~/query/connectivity';
 import { noteApiRelease } from '~/query/stale-release';
@@ -57,13 +57,13 @@ onlineManager.subscribe((online) => {
   if (!online) for (const controller of waitingRequests) abortUnreachable(controller);
 });
 
-/** Most resends of a read the read budget refused: other tabs and devices spend the budget too. */
+/** Most resends of a read the read rate limit refused: other tabs and devices count toward it too. */
 const maxReadResends = 2;
 
 const isRead = (request: Request) => request.method === 'GET' || request.method === 'HEAD';
 
 /**
- * Sends a request once and reports what its answer says about the service and the budgets.
+ * Sends a request once and reports what its answer says about the service and the rate limits.
  * @throws {NetworkError} Without a response, or a JSON body, within its limit.
  */
 const send = async (request: Request): Promise<Response> => {
@@ -103,12 +103,12 @@ const send = async (request: Request): Promise<Response> => {
   if (!gatewayStatuses.has(response.status)) reportReachable();
   // Below 500 the API itself answered: the service is back.
   if (response.status < 500) serverDownStore.getState().setDown(false);
-  recordReportedBudgets(response);
+  recordRateLimits(response);
   if (takesUpdates()) noteApiRelease(response.headers.get(releaseHeader));
   return response;
 };
 
-/** A read the read budget refuses goes again: its caller sees that refusal only after `maxReadResends` resends. */
+/** A read the read rate limit refuses goes again: its caller sees that refusal only after `maxReadResends` resends. */
 export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   // OTel FetchInstrumentation drops the init argument when the input is a Request: credentials go on the Request.
   const request = new Request(input, { ...init, credentials: 'include' });
@@ -120,13 +120,13 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
 
   for (let resends = 0; ; ) {
     // The wait runs before the request's own limits start.
-    const asksAgain = isRead(request) && (await untilReadBudget(request.signal));
+    const asksAgain = isRead(request) && (await waitForReadRateLimit(request.signal));
     const response = await send(request);
     if (response.ok) return response;
-    // A refusal reports the budget of the limiter that refused: a route's own limiter says nothing of the read budget.
-    const refusedByReadBudget = isRead(request) && response.status === 429 && reportsSpent(response, 'read');
+    // A refusal reports only the limiter that refused: a route's own limiter says nothing of the read rate limit.
+    const refusedByReadRateLimit = isRead(request) && response.status === 429 && reportsSpent(response, 'read');
     // A read that asked again for every held read keeps its resends.
-    if (!refusedByReadBudget || (!asksAgain && ++resends > maxReadResends)) throw await failedResponseError(response);
+    if (!refusedByReadRateLimit || (!asksAgain && ++resends > maxReadResends)) throw await failedResponseError(response);
   }
 };
 

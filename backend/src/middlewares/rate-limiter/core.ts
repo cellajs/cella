@@ -8,7 +8,7 @@ import {
   getRateLimiterInstance,
   keyPartOf,
   refuseRateLimited,
-  reportBudget,
+  reportRateLimit,
   reserveAttempt,
 } from '#/middlewares/rate-limiter/buckets';
 import { adoptDbCount, localCount, maxWindowMs, takeDebt, tryFastConsume, windowSecondsLeft } from '#/middlewares/rate-limiter/points-cache';
@@ -87,7 +87,7 @@ export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs):
       }
 
       if (mode === 'limit') {
-        const { getConsumePoints, getPointsBudget, reportsBudget } = opts ?? {};
+        const { getConsumePoints, getPointsBudget, reportsRateLimit } = opts ?? {};
         // Clamp the tenant budget per request: the store, shared by every limiter with this prefix, stays unchanged.
         const consumePoints = getConsumePoints ? await getConsumePoints(ctx) : 1;
         const tenantBudget = getPointsBudget ? getPointsBudget(ctx) : null;
@@ -98,8 +98,8 @@ export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs):
         if (fastPath && tryFastConsume(fastKey, consumePoints, effectiveBudget, windowMs) === 'allow') {
           await next();
           // Read after the handler: requests that ran alongside it are in the count too.
-          const count = reportsBudget ? localCount(fastKey) : null;
-          if (count) reportBudget(ctx, key, effectiveBudget, config.duration, effectiveBudget - count.consumed, count.msLeft);
+          const count = reportsRateLimit ? localCount(fastKey) : null;
+          if (count) reportRateLimit(ctx, key, effectiveBudget, config.duration, effectiveBudget - count.consumed, count.msLeft);
           return;
         }
 
@@ -111,18 +111,18 @@ export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs):
         if (fastPath) adoptDbCount(fastKey, taken.state.consumedPoints, taken.state.msBeforeNext, windowMs);
         if (!taken.allowed) {
           // Every refusal names its limiter: a client books the wait to that budget alone.
-          reportBudget(ctx, key, effectiveBudget, config.duration, 0, taken.state.msBeforeNext);
+          reportRateLimit(ctx, key, effectiveBudget, config.duration, 0, taken.state.msBeforeNext);
           return refuseRateLimited(taken.state, refusalType);
         }
 
         await next();
         const { consumedPoints, msBeforeNext } = taken.state;
-        if (reportsBudget) reportBudget(ctx, key, effectiveBudget, config.duration, effectiveBudget - consumedPoints, msBeforeNext);
+        if (reportsRateLimit) reportRateLimit(ctx, key, effectiveBudget, config.duration, effectiveBudget - consumedPoints, msBeforeNext);
         return;
       }
 
       const reservation = await reserveTiers(tiers, rateLimitKey, refusalType).catch((error: unknown) => {
-        if (error instanceof AppError) reportBudget(ctx, key, policy.points, policy.duration, 0, Number(error.meta?.retryAfter) * 1000);
+        if (error instanceof AppError) reportRateLimit(ctx, key, policy.points, policy.duration, 0, Number(error.meta?.retryAfter) * 1000);
         throw error;
       });
 

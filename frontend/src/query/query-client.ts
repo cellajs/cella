@@ -3,7 +3,7 @@
 import { MutationCache, onlineManager, QueryCache, QueryClient } from '@tanstack/react-query';
 import { isRecord } from 'shared/utils/as-record';
 import { ApiError, type NetworkError } from '~/lib/api';
-import { onReadsHeld } from '~/lib/reported-budgets';
+import { onReadsRateLimited } from '~/lib/rate-limits';
 import { productTypeOf } from '~/query/lists/create-query-keys';
 import type { QueryMeta } from '~/query/query-meta';
 import { mutationRetry, replayRetry, retryDelayMs } from '~/query/writes/mutation-retry';
@@ -15,14 +15,14 @@ const handleError = (error: ApiError | NetworkError, meta: QueryMeta | undefined
     .then(({ onError }) => onError(error, meta))
     .catch((loadError) => console.error('[QueryClient] Error handler failed:', loadError));
 
-// Reads held for the read budget show their wait in a toast, once per budget window.
-onReadsHeld((heldMs) => {
-  const refusal = new ApiError({ status: 429, type: 'too_many_requests', severity: 'warn', retryAfter: Math.ceil(heldMs / 1000) });
+// While the API's read rate limit is spent, reads wait in the client without failing: this made-up 429 toasts the wait.
+onReadsRateLimited((waitMs) => {
+  const refusal = new ApiError({ status: 429, type: 'too_many_requests', severity: 'warn', retryAfter: Math.ceil(waitMs / 1000) });
   void handleError(refusal, undefined);
 });
 
 export const defaultStaleTime = 30 * 1000;
-/** Not `'static'`: an invalidated query still refetches. */
+/** Cached data never goes stale by age while offline. */
 const offlineStaleTime = Number.POSITIVE_INFINITY;
 const defaultGcTime = 7 * 24 * 60 * 60 * 1000;
 
@@ -100,6 +100,7 @@ if (!import.meta.hot?.data?.listenersAttached) {
   onlineManager.setOnline(navigator.onLine);
 }
 
+// Dev only: Vite passes `hot.data` to the next evaluation of this module, which reads both values above.
 if (import.meta.hot) {
   import.meta.hot.data.queryClient = queryClient;
   import.meta.hot.data.listenersAttached = true;

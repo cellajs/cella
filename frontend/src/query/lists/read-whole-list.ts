@@ -2,7 +2,7 @@
 
 import { userReadShare } from 'shared/sync/sync-pace';
 import { ApiError, gatewayStatuses, isNetworkError, isRateLimited } from '~/lib/api';
-import { msUntilBudget } from '~/lib/reported-budgets';
+import { rateLimitWaitMs } from '~/lib/rate-limits';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import type { ListPage } from '~/query/types';
 import { abortable, pause } from '~/utils/waits';
@@ -46,10 +46,10 @@ const retryAfterMs = (error: unknown) => {
   return seconds > 0 ? seconds * 1000 : fallbackRetryMs;
 };
 
-/** Waits for the user's share of the read budget before each try, and retries a transient failure. */
+/** Waits for the user's share of the read rate limit before each try, and retries a transient failure. */
 export async function readRequest<T>(send: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   for (let failures = 0; ; ) {
-    await pause(msUntilBudget('read', userReadShare), signal);
+    await pause(rateLimitWaitMs('read', userReadShare), signal);
     try {
       return await abortable(send(), signal);
     } catch (error) {

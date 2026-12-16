@@ -208,7 +208,7 @@ export const refuseRateLimited = (limitState: RateLimiterRes, type: ErrorKey = '
 export const getRetryAfter = (ms: number) => Math.max(1, Math.round(ms / 1000));
 
 /** Appends the IETF httpapi draft's `RateLimit-Policy` and `RateLimit` fields: each reporting limiter adds its own. */
-export const reportBudget = (ctx: RequestContext, policy: string, quota: number, windowSeconds: number, remaining: number, msLeft: number) => {
+export const reportRateLimit = (ctx: RequestContext, policy: string, quota: number, windowSeconds: number, remaining: number, msLeft: number) => {
   ctx.header('RateLimit-Policy', `"${policy}";q=${quota};w=${windowSeconds}`, { append: true });
   ctx.header('RateLimit', `"${policy}";r=${Math.max(remaining, 0)};t=${Math.max(0, Math.ceil(msLeft / 1000))}`, { append: true });
 };
