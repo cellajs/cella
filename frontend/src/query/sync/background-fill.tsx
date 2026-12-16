@@ -75,7 +75,7 @@ async function runBackgroundFill(signal: AbortSignal): Promise<void> {
 
 /** Fills one item while the read rate limit leaves the user their share, else once its window ends. */
 async function fillWithinRateLimit(item: UserMenuItem, signal: AbortSignal): Promise<void> {
-  const wait = rateLimitWaitMs('read', userReadShare);
+  const wait = rateLimitWaitMs(userReadShare);
   if (wait) console.debug(`[BackgroundFill] Waiting ${Math.ceil(wait / 1000)}s for the read rate limit`);
   await sleep(wait);
   if (!signal.aborted) await fillMenuItem(item);

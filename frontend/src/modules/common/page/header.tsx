@@ -6,10 +6,10 @@ import { Trans, useTranslation } from 'react-i18next';
 import type { ChannelBase, UserBase } from 'sdk';
 import { appConfig } from 'shared';
 import { useBreakpointAbove, useBreakpointBelow } from '~/hooks/use-breakpoints';
-import { getChannelRoute, pageTopHashNav } from '~/lib/channel-route';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { type CoverEdit, PageCover } from '~/modules/common/page/cover';
+import { getChannelRoute, pageTopHashNav } from '~/modules/entities/channel-route';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { cn } from '~/utils/cn';
 

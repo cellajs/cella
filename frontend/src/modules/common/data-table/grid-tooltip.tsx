@@ -16,8 +16,8 @@ export function GridTooltip({ grid }: { grid: HTMLElement | null }) {
   useEffect(() => {
     if (!grid) return;
     const listeners = new AbortController();
-    // A tap fires compatibility mousemoves: hover counts only for a pointer that can hover (jsdom has no matchMedia).
-    const hoverQuery = window.matchMedia?.('(hover: hover)');
+    // A tap fires compatibility mousemoves: hover counts only for a pointer that can hover.
+    const hoverQuery = window.matchMedia('(hover: hover)');
     let openTimeout: number | undefined;
     let shownCell: HTMLElement | null = null;
     let lastHiddenAt = 0;
@@ -58,7 +58,7 @@ export function GridTooltip({ grid }: { grid: HTMLElement | null }) {
     };
 
     const handleMouseMove = (event: MouseEvent) => {
-      if (hoverQuery && !hoverQuery.matches) return;
+      if (!hoverQuery.matches) return;
       const cell = resolveTooltipCell(event.target);
       if (!cell) return clear();
       if (shownCell === cell) return;

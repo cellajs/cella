@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { userReadShare } from 'shared/sync/sync-pace';
-import { ApiError, gatewayStatuses, isNetworkError, isRateLimited } from '~/lib/api';
+import { ApiError, isTransient } from '~/lib/api';
 import { rateLimitWaitMs } from '~/lib/rate-limits';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import type { ListPage } from '~/query/types';
@@ -38,9 +38,6 @@ const maxFailures = 5;
 /** The wait after a failure that names no `Retry-After`, in ms. */
 const fallbackRetryMs = 5000;
 
-const isTransient = (error: unknown) =>
-  isRateLimited(error) || (error instanceof ApiError && gatewayStatuses.has(error.status)) || isNetworkError(error);
-
 const retryAfterMs = (error: unknown) => {
   const seconds = error instanceof ApiError ? Number(error.retryAfter) : Number.NaN;
   return seconds > 0 ? seconds * 1000 : fallbackRetryMs;
@@ -49,7 +46,7 @@ const retryAfterMs = (error: unknown) => {
 /** Waits for the user's share of the read rate limit before each try, and retries a transient failure. */
 export async function readRequest<T>(send: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   for (let failures = 0; ; ) {
-    await pause(rateLimitWaitMs('read', userReadShare), signal);
+    await pause(rateLimitWaitMs(userReadShare), signal);
     try {
       return await abortable(send(), signal);
     } catch (error) {

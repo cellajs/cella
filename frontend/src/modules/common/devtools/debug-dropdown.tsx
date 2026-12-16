@@ -3,7 +3,7 @@
 import { appConfig } from 'shared';
 import { drizzleStudioPort, storybookPort } from 'shared/tool-ports';
 import { crashAt } from '~/modules/common/devtools/debug-crash';
-import { toggleReactScan, toggleSyncDevtools } from '~/modules/common/devtools/devtools';
+import { toggleReactScan } from '~/modules/common/devtools/devtools';
 import { Button } from '~/modules/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '~/modules/ui/dropdown-menu';
 import { userStorageKey } from '~/modules/user/user-store';
@@ -24,7 +24,6 @@ const debugOptions = [
   { id: 'tanstack-router', icon: '🌴', onSelect: () => clickHidden('.TanStackRouterDevtools > button') },
   { id: 'react-query', icon: '📡', onSelect: () => clickHidden('.tsqd-parent-container .tsqd-open-btn') },
   { id: 'react-scan', icon: '⏱️', onSelect: toggleReactScan },
-  { id: 'sync-devtools', icon: '⚡', onSelect: toggleSyncDevtools },
   { id: 'reset-local', icon: '🧹', onSelect: resetLocal },
   // Throws under a React error boundary, which the monitoring SDK reports like a user's error
   { id: 'crash-content', icon: '💥', onSelect: () => crashAt('content') },

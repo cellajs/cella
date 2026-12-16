@@ -34,7 +34,7 @@ function readableSpanToSpanData(span: ReadableSpan): SpanData {
   };
 }
 
-/** Converts each ended OTel span to `SpanData` for `onSpanEnd`, such as a `SpanStore`'s `addSpan`. */
+/** Converts each ended OTel span to `SpanData` for `onSpanEnd`. */
 export function createSpanStoreProcessor(onSpanEnd: (data: SpanData) => void): SpanProcessor {
   return {
     onStart(): void {},

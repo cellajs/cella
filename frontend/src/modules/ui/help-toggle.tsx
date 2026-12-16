@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 2544ec1d)
 
 import { ChevronUpIcon, CircleQuestionMarkIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';

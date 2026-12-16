@@ -4,7 +4,7 @@ import { SpanStatusCode } from '@opentelemetry/api';
 import type { ReadableSpan } from '@opentelemetry/sdk-trace';
 import { describe, expect, it, vi } from 'vitest';
 import { createSpanStoreProcessor } from './span-store-processor.ts';
-import { createSpanStore } from './tracing.ts';
+import type { SpanData } from './tracing.ts';
 
 function mockReadableSpan(
   overrides: Partial<{
@@ -46,13 +46,13 @@ function mockReadableSpan(
 }
 
 describe('createSpanStoreProcessor', () => {
-  it('pushes converted spans to store on onEnd', () => {
-    const store = createSpanStore();
-    const processor = createSpanStoreProcessor(store.addSpan);
+  it('pushes converted spans on onEnd', () => {
+    const collected: SpanData[] = [];
+    const processor = createSpanStoreProcessor((span) => collected.push(span));
 
     processor.onEnd(mockReadableSpan({ name: 'cdc.message.send' }));
 
-    const spans = store.getSpans();
+    const spans = collected;
     expect(spans).toHaveLength(1);
     expect(spans[0].name).toBe('cdc.message.send');
     expect(spans[0].traceId).toBe('abc123');
@@ -70,61 +70,61 @@ describe('createSpanStoreProcessor', () => {
   });
 
   it('maps parentSpanContext to parentSpanId', () => {
-    const store = createSpanStore();
-    const processor = createSpanStoreProcessor(store.addSpan);
+    const collected: SpanData[] = [];
+    const processor = createSpanStoreProcessor((span) => collected.push(span));
 
     processor.onEnd(mockReadableSpan({ parentSpanId: 'parent-abc' }));
 
-    expect(store.getSpans()[0].parentSpanId).toBe('parent-abc');
+    expect(collected[0].parentSpanId).toBe('parent-abc');
   });
 
   it('omits parentSpanId when no parent context', () => {
-    const store = createSpanStore();
-    const processor = createSpanStoreProcessor(store.addSpan);
+    const collected: SpanData[] = [];
+    const processor = createSpanStoreProcessor((span) => collected.push(span));
 
     processor.onEnd(mockReadableSpan());
 
-    expect(store.getSpans()[0].parentSpanId).toBeUndefined();
+    expect(collected[0].parentSpanId).toBeUndefined();
   });
 
   it('converts HrTime to milliseconds', () => {
-    const store = createSpanStore();
-    const processor = createSpanStoreProcessor(store.addSpan);
+    const collected: SpanData[] = [];
+    const processor = createSpanStoreProcessor((span) => collected.push(span));
 
     processor.onEnd(mockReadableSpan({ startTime: [2, 500_000_000], endTime: [2, 600_000_000] }));
 
-    const span = store.getSpans()[0];
+    const span = collected[0];
     expect(span.startTime).toBe(2500);
     expect(span.endTime).toBe(2600);
     expect(span.duration).toBe(100);
   });
 
   it('maps status codes correctly', () => {
-    const store = createSpanStore();
-    const processor = createSpanStoreProcessor(store.addSpan);
+    const collected: SpanData[] = [];
+    const processor = createSpanStoreProcessor((span) => collected.push(span));
 
     processor.onEnd(mockReadableSpan({ status: { code: SpanStatusCode.UNSET } }));
     processor.onEnd(mockReadableSpan({ status: { code: SpanStatusCode.OK } }));
     processor.onEnd(mockReadableSpan({ status: { code: SpanStatusCode.ERROR } }));
 
-    const spans = store.getSpans();
+    const spans = collected;
     expect(spans[0].status).toBe('unset');
     expect(spans[1].status).toBe('ok');
     expect(spans[2].status).toBe('error');
   });
 
   it('converts attributes, filtering out undefined values', () => {
-    const store = createSpanStore();
-    const processor = createSpanStoreProcessor(store.addSpan);
+    const collected: SpanData[] = [];
+    const processor = createSpanStoreProcessor((span) => collected.push(span));
 
     processor.onEnd(mockReadableSpan({ attributes: { lsn: '0/1234', count: 42, active: true } }));
 
-    expect(store.getSpans()[0].attributes).toEqual({ lsn: '0/1234', count: 42, active: true });
+    expect(collected[0].attributes).toEqual({ lsn: '0/1234', count: 42, active: true });
   });
 
   it('converts span events', () => {
-    const store = createSpanStore();
-    const processor = createSpanStoreProcessor(store.addSpan);
+    const collected: SpanData[] = [];
+    const processor = createSpanStoreProcessor((span) => collected.push(span));
 
     processor.onEnd(
       mockReadableSpan({
@@ -132,7 +132,7 @@ describe('createSpanStoreProcessor', () => {
       }),
     );
 
-    const events = store.getSpans()[0].events;
+    const events = collected[0].events;
     expect(events).toHaveLength(1);
     expect(events[0].name).toBe('exception');
     expect(events[0].time).toBe(1000);

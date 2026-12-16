@@ -7,7 +7,7 @@ import { startYjs } from '~/modules/common/yjs/boot';
 import { initChannelEnrichment } from '~/query/lists/channel-enrichment';
 // Side-effect import: binds the user's database and restores the query cache before any route `beforeLoad` runs.
 import '~/query/local-user-storage';
-import { startConnectivity } from '~/query/connectivity';
+import { startConnectivity } from '~/lib/connectivity';
 import { getLocalUserDb, subscribeLocalUserChange } from '~/query/local-user-db';
 import { queryClient } from '~/query/query-client';
 import { cancelIdle, scheduleIdle } from '~/utils/schedule-idle';

@@ -7,14 +7,13 @@ import { appConfig } from 'shared';
 import { embeddedSessionHeader } from 'shared/embedded-session';
 import { releaseHeader } from 'shared/release-header';
 import { ApiError, gatewayStatuses, NetworkError } from '~/lib/api';
-import { takesUpdates } from '~/lib/app-update';
+import { noteApiRelease, takesUpdates } from '~/lib/app-update';
+import { reportNetworkFailure, reportReachable } from '~/lib/connectivity';
 import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
 import { setSessionBaggage } from '~/lib/monitoring';
 import { noteOwnWrite } from '~/lib/own-writes';
-import { recordRateLimits, reportsSpent, waitForReadRateLimit } from '~/lib/rate-limits';
+import { isReadRefusal, recordRateLimit, waitForReadRateLimit } from '~/lib/rate-limits';
 import { serverDownStore } from '~/lib/server-down-store';
-import { reportNetworkFailure, reportReachable } from '~/query/connectivity';
-import { noteApiRelease } from '~/query/stale-release';
 
 /** A 4xx gets no `type`: its status describes the error. */
 const apiErrorFromStatus = (status: number) => {
@@ -47,16 +46,6 @@ const writeLimitMs = 60_000;
 /** A JSON body still arriving this long after its headers fails as unreachable; other bodies have no limit. */
 const jsonBodyLimitMs = 30_000;
 
-/** Requests still waiting for a response or a JSON body. */
-const waitingRequests = new Set<AbortController>();
-
-/** Aborts with a network error: a write pauses and is stored for replay, a read stops waiting. */
-const abortUnreachable = (controller: AbortController) => controller.abort(new NetworkError('Failed to fetch: the API is unreachable'));
-
-onlineManager.subscribe((online) => {
-  if (!online) for (const controller of waitingRequests) abortUnreachable(controller);
-});
-
 const isRead = (request: Request) => request.method === 'GET' || request.method === 'HEAD';
 
 /**
@@ -65,49 +54,49 @@ const isRead = (request: Request) => request.method === 'GET' || request.method 
  */
 const send = async (request: Request): Promise<Response> => {
   const unreachable = new AbortController();
+  const giveUp = () => unreachable.abort();
+  const stopListening = onlineManager.subscribe((online) => {
+    if (!online) giveUp();
+  });
   const slowResponse = onlineManager.isOnline()
-    ? setTimeout(() => (onlineManager.isOnline() ? void reportNetworkFailure() : abortUnreachable(unreachable)), responseWaitMs)
-    : setTimeout(() => abortUnreachable(unreachable), offlineResponseWaitMs);
-  const noResponse = setTimeout(() => abortUnreachable(unreachable), isRead(request) ? readLimitMs : writeLimitMs);
-  let noBody: ReturnType<typeof setTimeout> | undefined;
-  waitingRequests.add(unreachable);
+    ? setTimeout(() => void reportNetworkFailure(), responseWaitMs)
+    : setTimeout(giveUp, offlineResponseWaitMs);
+  let limit = setTimeout(giveUp, isRead(request) ? readLimitMs : writeLimitMs);
   let response: Response;
 
   try {
     response = await fetch(new Request(request, { signal: AbortSignal.any([request.signal, unreachable.signal]) }));
     if (!isRead(request)) noteOwnWrite(response.headers.get('x-request-id'));
     clearTimeout(slowResponse);
-    clearTimeout(noResponse);
+    clearTimeout(limit);
     // A JSON body is read here to enforce `jsonBodyLimitMs`, and parsed later from memory.
     if (response.body && response.headers.get('content-type')?.includes('json')) {
-      noBody = setTimeout(() => abortUnreachable(unreachable), jsonBodyLimitMs);
+      limit = setTimeout(giveUp, jsonBodyLimitMs);
       const { status, statusText, headers } = response;
       response = new Response(await response.arrayBuffer(), { status, statusText, headers });
     }
   } catch (error) {
-    // An abort by `unreachable` throws its reason, not the body read's error.
-    let failure: unknown = unreachable.signal.aborted ? unreachable.signal.reason : error;
-    if (failure instanceof TypeError) failure = new NetworkError(failure.message, { cause: failure });
-    if (failure instanceof NetworkError) void reportNetworkFailure();
-    throw failure;
+    // The caller's own abort passes through.
+    if (!unreachable.signal.aborted && !(error instanceof TypeError)) throw error;
+    void reportNetworkFailure();
+    // A write then pauses and is stored for replay.
+    throw new NetworkError('Failed to fetch: the API is unreachable', { cause: error });
   } finally {
     clearTimeout(slowResponse);
-    clearTimeout(noResponse);
-    clearTimeout(noBody);
-    waitingRequests.delete(unreachable);
+    clearTimeout(limit);
+    stopListening();
   }
   // A gateway status does not prove the API is reachable; the connectivity probe reads it the same way.
   if (!gatewayStatuses.has(response.status)) reportReachable();
   // Below 500 the API itself answered: the service is back.
   if (response.status < 500) serverDownStore.getState().setDown(false);
-  recordRateLimits(response);
+  recordRateLimit(response);
   if (takesUpdates()) noteApiRelease(response.headers.get(releaseHeader));
   return response;
 };
 
 /** A read the read rate limit refuses waits and goes again, until it is let through or its signal aborts. */
 export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-  // OTel FetchInstrumentation drops the init argument when the input is a Request: credentials go on the Request.
   const request = new Request(input, { ...init, credentials: 'include' });
   // Only a page that hears of its update names its release: the API then answers `update_required` to a request it cannot read.
   if (takesUpdates()) request.headers.set(releaseHeader, __APP_VERSION__);
@@ -120,9 +109,8 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
     if (isRead(request)) await waitForReadRateLimit(request.signal);
     const response = await send(request);
     if (response.ok) return response;
-    // A refusal reports only the limiter that refused: a route's own limiter says nothing of the read rate limit.
-    const refusedByReadRateLimit = isRead(request) && response.status === 429 && reportsSpent(response, 'read');
-    if (!refusedByReadRateLimit) throw await failedResponseError(response);
+    // Only a read waited above: any other refused request would go again at once.
+    if (!isRead(request) || !isReadRefusal(response)) throw await failedResponseError(response);
   }
 };
 

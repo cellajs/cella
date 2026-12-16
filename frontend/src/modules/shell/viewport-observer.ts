@@ -8,7 +8,6 @@ export const initViewportObserver = () => {
   if (!viewport) return;
 
   let rafId = 0;
-  let keyboardOpen = false;
 
   const measure = () => {
     // Pinch zoom also shrinks the visual viewport and would read as a keyboard.
@@ -19,11 +18,8 @@ export const initViewportObserver = () => {
 
   const update = () => {
     rafId = 0;
-    const open = measure();
-    // Writes only on a change: while the iOS keyboard moves, a class write per frame would restyle everything.
-    if (open === keyboardOpen) return;
-    keyboardOpen = open;
-    document.body.classList.toggle('keyboard-open', open);
+    // A toggle to the state the class already has writes nothing: a frame of the moving iOS keyboard restyles nothing.
+    document.body.classList.toggle('keyboard-open', measure());
   };
 
   const schedule = () => {

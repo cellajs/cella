@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, de8bc093)
 
 import { appConfig } from 'shared';
-import { takeOverAndReload } from '~/lib/app-update';
+import { mayTakeOver, takeOverAndReload } from '~/lib/app-update';
 
 /** How long a tab counts as in use after its last input, and after it learned that a release waits. */
 const idleBeforeTakeover = 10 * 60 * 1000;
@@ -21,12 +21,8 @@ let watching = false;
 /** Blocks the idle takeover in every tab until the returned function runs, for work a reload would lose. */
 export function blockIdleTakeover(): () => void {
   unsavedWork += 1;
-  // Work that starts without input, as a write resumed after a reconnect, reaches the other tabs at once.
-  if (watching) holdInUseLock();
-  let blocking = true;
   return () => {
-    if (blocking) unsavedWork -= 1;
-    blocking = false;
+    unsavedWork -= 1;
   };
 }
 
@@ -49,42 +45,40 @@ async function freeInUseLock(): Promise<void> {
   await held?.freed;
 }
 
+/** Set by a takeover in any tab: no worker waits any more, and a plain reload moves this page to the release. */
+let takenOver = false;
+
 /** The exclusive lock is granted only while no tab holds it shared, i.e. while no tab is in use. */
-async function takeOverWhenIdle(): Promise<void> {
-  if (isInUse()) {
-    holdInUseLock();
-    return;
-  }
+async function moveAlone(): Promise<void> {
   await freeInUseLock();
   await navigator.locks.request(inUseLockName, { ifAvailable: true }, async (lock) => {
     // Input may have come while the lock was asked for.
-    if (lock && !isInUse()) await takeOverAndReload();
+    if (!lock || isInUse()) return;
+    if (await takeOverAndReload()) return;
+    // Under the lock too: a reloaded page takes over a still newer release as it boots.
+    if (takenOver && (await mayTakeOver()) && !isInUse()) window.location.reload();
   });
 }
 
-/** Call while a release waits; without Web Locks this is a no-op: no tab could tell the others it is in use. */
-export function watchForIdleTakeover(): () => void {
-  if (!('locks' in navigator)) return () => {};
+/** Call once a release waits. */
+export function watchForIdleTakeover(): void {
+  if (watching) return;
+  watching = true;
 
   const noteInput = () => {
     lastInput = Date.now();
     holdInUseLock();
   };
-  const followTakeover = () => {
-    if (!isInUse()) window.location.reload();
+  const moveWhenIdle = () => {
+    if (isInUse()) holdInUseLock();
+    else void moveAlone();
   };
 
-  watching = true;
   noteInput();
   for (const type of inputEvents) window.addEventListener(type, noteInput, { capture: true, passive: true });
-  navigator.serviceWorker.addEventListener('controllerchange', followTakeover);
-  const timer = setInterval(() => void takeOverWhenIdle(), checkInterval);
-
-  return () => {
-    watching = false;
-    clearInterval(timer);
-    for (const type of inputEvents) window.removeEventListener(type, noteInput, { capture: true });
-    navigator.serviceWorker.removeEventListener('controllerchange', followTakeover);
-    void freeInUseLock();
-  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    takenOver = true;
+    if (!isInUse()) window.location.reload();
+  });
+  setInterval(moveWhenIdle, checkInterval);
 }

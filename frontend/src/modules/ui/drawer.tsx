@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 292cfa86)
 
 import { Drawer as DrawerPrimitive } from '@base-ui/react/drawer';
 import { type ComponentProps, createContext } from 'react';

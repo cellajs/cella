@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 0b40e05b)
 
 import { Slider as SliderPrimitive } from '@base-ui/react/slider';
 import { cn } from '~/utils/cn';

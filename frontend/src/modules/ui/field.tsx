@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 1424896d)
 
 import type { ComponentProps } from 'react';
 import { Label } from '~/modules/ui/label';

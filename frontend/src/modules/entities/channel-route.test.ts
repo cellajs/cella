@@ -2,7 +2,8 @@
 
 import type { ChannelEntityType } from 'shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { type ChannelRoute, getProductRoute, type ProductLocation } from '~/lib/channel-route';
+import type { ChannelRoute, ProductLocation } from '~/lib/entity-modules';
+import { getProductRoute } from '~/modules/entities/channel-route';
 
 const { getProductDeepLink, getChannelModule, getProductModule, findInCache } = vi.hoisted(() => ({
   getProductDeepLink: vi.fn((): { param?: string; hostParam?: string } => ({})),

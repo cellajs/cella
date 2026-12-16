@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 6a70b40a)
 
 import { useRender } from '@base-ui/react/use-render';
 import { ChevronRightIcon } from 'lucide-react';

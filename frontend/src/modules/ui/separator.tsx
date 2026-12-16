@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, a5e0962a)
 
 import { Separator as SeparatorPrimitive } from '@base-ui/react/separator';
 import { cn } from '~/utils/cn';

@@ -7,7 +7,7 @@ export type MorphVariant = 'single' | 'colony' | 'database';
 export type MorphPalette = 'violet' | 'brand';
 
 // The grain look tolerates a low render resolution, so touch devices get a lower cap to save battery
-const maxPixelRatio = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? 1.25 : 1.75;
+const maxPixelRatio = globalThis.matchMedia('(pointer: coarse)').matches ? 1.25 : 1.75;
 // A canvas larger than a full HD screen renders at a lower ratio, so it costs no more than that screen at the cap
 const maxCanvasPixels = 1920 * 1080 * maxPixelRatio ** 2;
 // The shader lays `grid * gridSpan` cells across the canvas's short side

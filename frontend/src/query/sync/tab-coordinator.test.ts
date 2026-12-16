@@ -5,7 +5,7 @@ import { appConfig } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LeaderMessage } from '~/query/sync/tab-coordinator';
 
-vi.mock('~/query/stale-release', () => ({ setReleaseStale: vi.fn() }));
+vi.mock('~/lib/app-update', () => ({ setReleaseStale: vi.fn() }));
 
 /** Web Locks fake: a FIFO waiter queue per lock name, and a lock held until its callback's promise settles. */
 class FakeLocks {

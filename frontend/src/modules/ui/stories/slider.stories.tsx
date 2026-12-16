@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 3c6bdf18)
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Slider } from '~/modules/ui/slider';

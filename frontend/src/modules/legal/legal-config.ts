@@ -1,9 +1,9 @@
 // review:reviewed by:flipvanhaaren (2026-12-16, b0c2daa6)
 
-import { appConfig, isAuthMethodEnabled, nonEmpty } from 'shared';
+import { appConfig, hierarchy, isAuthMethodEnabled, nonEmpty } from 'shared';
 import { objectKeys } from 'shared/utils/object-keys';
-import { appDataTypes, appRetentionRecordLabels, appSubprocessors } from '~/modules/legal/legal-config.app';
-import type { LegalTexts, RetentionRecordLabels, RetentionRowWording, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';
+import { appDataTypes, appRetentionRows, appSubprocessors } from '~/modules/legal/legal-config.app';
+import type { LegalTexts, RetentionRow, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';
 
 export type LegalSubject = keyof typeof legalConfig;
 
@@ -173,59 +173,83 @@ const dataTypeInUse: Partial<Record<string, boolean>> = {
 
 export const sharedDataTypes = [...templateDataTypes.filter(({ slug }) => dataTypeInUse[slug] !== false), ...appDataTypes];
 
-export const retentionRecordLabels: RetentionRecordLabels = {
-  'Demo tenants, with everything in them': 'c:retention.demo',
-  'Activity history': 'c:retention.activities',
-  'Seen marks': 'c:retention.seen_by',
-  Notifications: 'c:retention.notifications',
-  Sessions: 'c:retention.sessions',
-  'Known devices': 'c:retention.devices',
-  'Push subscriptions': 'c:retention.push_subscriptions',
-  'Pending invitations': 'c:retention.pending_invitations',
-  'Declined invitations': 'c:retention.declined_invitations',
-  'Contact messages, waitlist entries and info requests': 'c:retention.requests',
-  'Single-use tokens, such as sign-in links and codes': 'c:retention.tokens',
-  'API keys': 'c:retention.api_keys',
-  'Accounts an LTI member import made for someone who never launched': 'c:retention.unlaunched_accounts',
-  'OAuth server records, such as grants and codes': 'c:retention.oauth_grants',
-  'OAuth server records once used': 'c:retention.used_oauth_grants',
-  'Rate limit counters': 'c:retention.rate_limits',
-  'Passkey challenges': null,
-  'LTI connections a registration left pending': null,
-  'Counters of a removed channel': null,
-  'Counters of a removed product': null,
-  ...appRetentionRecordLabels,
+const { retention } = appConfig;
+
+/** One row per kind of personal data a person would recognize; a rule of `sweepRules` over other data has none. */
+const templateRetentionRows: RetentionRow[] = [
+  { slug: 'account', data: 'c:retention.account', removed: 'c:retention.account_removed', notes: [{ text: 'c:retention.account_note' }] },
+  {
+    slug: 'deleted',
+    data: 'c:retention.deleted',
+    removed: 'c:retention.days_after_delete',
+    count: retention.deletedDays,
+    notes: [
+      { text: 'c:retention.tenant_hold', count: retention.deletedDays },
+      { text: 'c:retention.product_hold', count: retention.deletedDays },
+    ],
+  },
+  { slug: 'channel', data: 'c:retention.channel', removed: 'c:retention.channel_removed' },
+  {
+    slug: 'unreferenced',
+    data: 'c:retention.unreferenced',
+    removed: 'c:retention.days_after_creation',
+    count: retention.unusedDays + retention.deletedDays,
+    notes: [{ text: 'c:retention.unreferenced_hold', count: retention.unusedDays }],
+  },
+  {
+    slug: 'exports',
+    data: 'c:retention.exports',
+    removed: 'c:retention.days_after_completion',
+    count: retention.bundleDaysAfterReady,
+    notes: [{ text: 'c:retention.unfinished_exports_note', count: retention.unfinishedDays }],
+  },
+  {
+    slug: 'history',
+    data: 'c:retention.history_and_notifications',
+    removed: 'c:retention.days_after_creation',
+    count: retention.activityDays,
+  },
+  {
+    slug: 'sign_in_records',
+    data: 'c:retention.sign_in_records',
+    removed: 'c:retention.days_after_end',
+    count: retention.signInRecordDays,
+    notes: [{ text: 'c:retention.app_access_note' }, { text: 'c:retention.used_app_access_note', count: retention.signInRecordDays }],
+  },
+  {
+    slug: 'devices',
+    data: 'c:retention.devices_and_push',
+    removed: 'c:retention.days_after_last_seen',
+    count: retention.deviceDays,
+    notes: [
+      { text: 'c:retention.device_cap_note', count: appConfig.maxDevicesPerUser },
+      { text: 'c:retention.push_cap_note', count: appConfig.maxPushSubscriptionsPerUser },
+    ],
+  },
+  { slug: 'requests', data: 'c:retention.requests', removed: 'c:retention.days_after_creation', count: retention.requestDays },
+  {
+    slug: 'invitations',
+    data: 'c:retention.invitations',
+    removed: 'c:retention.days_after_last_change',
+    count: retention.invitationDays,
+    notes: [{ text: 'c:retention.declined_invitations_note', count: retention.declinedInvitationHoldDays }],
+  },
+  { slug: 'rate_limits', data: 'c:retention.rate_limits', removed: 'c:retention.rate_limits_removed' },
+  {
+    slug: 'unlaunched_accounts',
+    data: 'c:retention.unlaunched_accounts',
+    removed: 'c:retention.days_after_creation',
+    count: retention.unusedDays,
+  },
+  { slug: 'demo', data: 'c:retention.demo', removed: 'c:retention.days_after_creation', count: retention.demoTenantDays },
+];
+
+/** Keyed by slug; a row without an entry always shows. */
+const retentionRowInUse: Partial<Record<string, boolean>> = {
+  channel: hierarchy.channelTypes.some((type) => type !== 'organization'),
+  unreferenced: appConfig.productEmbeddings.some(({ lifecycle }) => lifecycle === 'owned'),
+  unlaunched_accounts: isAuthMethodEnabled('lti'),
+  demo: appConfig.has.demos,
 };
 
-/** Retention rows for several records each; a row forms only while all its `records` share one period. */
-export const retentionRows: RetentionRowWording[] = [
-  { label: 'c:retention.history_and_notifications', records: ['Activity history', 'Seen marks', 'Notifications'] },
-  {
-    label: 'c:retention.exports',
-    records: ['Exports and their zips'],
-    notes: { 'Exports that never became ready': 'c:retention.unfinished_exports_note' },
-  },
-  {
-    label: 'c:retention.sign_in_records',
-    rule: 'c:retention.days_after_end',
-    records: ['Sessions', 'Single-use tokens, such as sign-in links and codes', 'API keys'],
-    notes: {
-      'OAuth server records, such as grants and codes': 'c:retention.app_access_note',
-      'OAuth server records once used': 'c:retention.used_app_access_note',
-    },
-  },
-  {
-    label: 'c:retention.devices_and_push',
-    rule: 'c:retention.days_after_last_seen',
-    records: ['Known devices', 'Push subscriptions'],
-    notes: {
-      'Known devices beyond the cap per user': 'c:retention.device_cap_note',
-      'Push subscriptions beyond the cap per user': 'c:retention.push_cap_note',
-    },
-  },
-  {
-    label: 'c:retention.invitations',
-    records: ['Pending invitations'],
-    notes: { 'Declined invitations': 'c:retention.declined_invitations_note' },
-  },
-];
+export const retentionRows = [...templateRetentionRows.filter(({ slug }) => retentionRowInUse[slug] !== false), ...appRetentionRows];

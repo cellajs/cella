@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 86788729)
 
 import { Progress as ProgressPrimitive } from '@base-ui/react/progress';
 import { cn } from '~/utils/cn';

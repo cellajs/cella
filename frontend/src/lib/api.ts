@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 758efe3c)
 
 import type { zApiError } from 'sdk/zod.gen';
 import type { z } from 'zod';
@@ -35,12 +35,16 @@ export class NetworkError extends Error {
 
 export const isNetworkError = (error: unknown): error is NetworkError => error instanceof NetworkError;
 
-/** True for a 429, also when it is the `cause` of a wrapping error. */
-export const isRateLimited = (error: unknown): boolean =>
-  error instanceof ApiError ? error.status === 429 : error instanceof Error && isRateLimited(error.cause);
+export const isRateLimited = (error: unknown): boolean => error instanceof ApiError && error.status === 429;
 
 /** True for the API's answer to a request it cannot read from a page on another release. */
 export const isUpdateRequired = (error: unknown): boolean => error instanceof ApiError && error.type === 'update_required';
 
 /** Statuses a proxy answers while the API behind it is down or slow, e.g. during a deploy. */
 export const gatewayStatuses: ReadonlySet<number> = new Set([502, 503, 504]);
+
+/** Read from the status: the error body of a proxy names a `type` of its own. */
+export const isGatewayError = (error: unknown): boolean => error instanceof ApiError && gatewayStatuses.has(error.status);
+
+/** True when nothing judged the request itself: the same request can succeed later. */
+export const isTransient = (error: unknown): boolean => isNetworkError(error) || isGatewayError(error) || isRateLimited(error);

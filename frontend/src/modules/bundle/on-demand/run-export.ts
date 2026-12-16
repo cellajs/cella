@@ -7,8 +7,8 @@ import { browserZipLimits, bundleLimits } from 'shared/bundle/limits';
 import type { BundleManifestContent } from 'shared/bundle/manifest';
 import type { BundleVolume } from 'shared/bundle/volumes';
 import { generateId } from 'shared/utils/entity-id';
-import { ApiError, gatewayStatuses, isNetworkError } from '~/lib/api';
-import { reportHandledError } from '~/lib/tracing';
+import { ApiError, isGatewayError, isNetworkError } from '~/lib/api';
+import { captureHandledError } from '~/lib/monitoring';
 import { uploadVolumeTexts } from '~/modules/bundle/on-demand/upload-volume-texts';
 import { ZipRefusedError, zipToDisk } from '~/modules/bundle/on-demand/zip-to-disk';
 import { createBundleOf, discardBundle, startBundleVolumeOf } from '~/modules/bundle/query';
@@ -52,7 +52,7 @@ function serverRefusalOf(error: unknown): ExportRefusal | null {
 const isStartRetryable = (error: unknown) => {
   if (isNetworkError(error)) return true;
   if (!(error instanceof ApiError) || error.type === 'bundle_unavailable') return false;
-  return (error.type === 'bundle_status' && error.reason === 'starting') || gatewayStatuses.has(error.status);
+  return (error.type === 'bundle_status' && error.reason === 'starting') || isGatewayError(error);
 };
 
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError';
@@ -224,7 +224,7 @@ export async function runExport(
     await target?.abort().catch(() => undefined);
     if (!isAbort(error) && !signal.aborted) {
       console.error('[export] the export failed', error);
-      if (!(error instanceof ApiError)) reportHandledError('export', error, { scopeType: definition.scope.entityType, level });
+      if (!(error instanceof ApiError)) captureHandledError('export', error, { scopeType: definition.scope.entityType, level });
     }
     throw error;
   }

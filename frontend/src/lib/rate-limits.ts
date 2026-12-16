@@ -1,73 +1,44 @@
 // review:unreviewed
 
+import { readRateLimit } from 'shared/sync/sync-pace';
 import { pause } from '~/utils/waits';
 
-/** The API's last report of a rate limit; `resetsAt` is its window's end. */
-interface ReportedRateLimit {
-  quota: number;
-  remaining: number;
-  resetsAt: number;
-}
+/** The API's last report of the read rate limit; `resetsAt` is its window's end. */
+let lastReport = { left: readRateLimit.points, resetsAt: 0 };
 
-const rateLimits = new Map<string, ReportedRateLimit>();
-
-/** The numeric parameters of each `"name";key=value` member of a structured-field list, by name. */
-const parseMembers = (field: string | null) => {
-  const members = new Map<string, Record<string, number>>();
-  for (const member of field?.split(',') ?? []) {
-    const [name, ...params] = member.trim().split(';');
-    if (!name?.startsWith('"') || !name.endsWith('"')) continue;
-    const values = params.map((param) => param.split('=')).map(([key, value]) => [key.trim(), Number(value)]);
-    members.set(name.slice(1, -1), Object.fromEntries(values));
-  }
-  return members;
+/** What a response says of the read rate limit in its `RateLimit` field; a refusal names only the limiter that refused. */
+const readReport = ({ headers }: Response) => {
+  const [, left, seconds] = headers.get('ratelimit')?.match(/"read";r=(\d+);t=(\d+)/) ?? [];
+  return left && seconds ? { left: Number(left), resetsAt: Date.now() + Number(seconds) * 1000 } : null;
 };
 
-/** Reads the IETF httpapi draft's rate limit fields; a refusal reports only the refusing limiter, at zero. */
-export const recordRateLimits = (response: Response) => {
-  const { headers } = response;
-  const left = headers.get('ratelimit');
-  if (!left) return;
-  const policies = parseMembers(headers.get('ratelimit-policy'));
-  for (const [name, { r, t }] of parseMembers(left)) {
-    const quota = policies.get(name)?.q;
-    if (!quota || !Number.isFinite(r) || !Number.isFinite(t)) continue;
-    rateLimits.set(name, { quota, remaining: r, resetsAt: Date.now() + t * 1000 });
-    if (name === 'read') wakeHeldReads(r > 0);
-  }
+export const recordRateLimit = (response: Response) => {
+  lastReport = readReport(response) ?? lastReport;
 };
 
-/** Whether the response itself reports `policy` with nothing left, as the refusal of that limiter does. */
-export const reportsSpent = (response: Response, policy: string) => parseMembers(response.headers.get('ratelimit')).get(policy)?.r === 0;
+/** False for a 429 of a route's own limiter. */
+export const isReadRefusal = (response: Response) => response.status === 429 && readReport(response)?.left === 0;
 
-/** Milliseconds until `policy` has more than `share` of its quota left; 0 for an unreported policy. */
-export const rateLimitWaitMs = (policy: string, share: number) => {
-  const rateLimit = rateLimits.get(policy);
-  const msLeft = rateLimit ? rateLimit.resetsAt - Date.now() : 0;
-  if (!rateLimit || msLeft <= 0 || rateLimit.remaining > rateLimit.quota * share) return 0;
-  return msLeft;
+/** Milliseconds until more than `share` of the read rate limit is left; 0 before the first report. */
+export const rateLimitWaitMs = (share: number) => {
+  if (lastReport.left > readRateLimit.points * share) return 0;
+  return Math.max(0, lastReport.resetsAt - Date.now());
 };
 
 let reportHeld: (heldMs: number) => void = () => {};
-/** The end of the hold that was reported; 0 while reads go. */
-let reportedUntil = 0;
-/** Held reads wait this long before one of them asks the API again: the record that holds them can be wrong. */
-const askAgainMs = 15_000;
-let askAgainAt = 0;
-let wake = () => {};
-let reported = new Promise<void>((resolve) => (wake = resolve));
-
-/** Wakes the held reads to read the record again: with reads left (`hasReads`) the next hold is reported anew. */
-function wakeHeldReads(hasReads: boolean) {
-  if (hasReads) reportedUntil = 0;
-  wake();
-  reported = new Promise<void>((resolve) => (wake = resolve));
-}
 
 /** Sets what hears that reads are held: once per hold, with the wait in ms. */
 export const onReadsRateLimited = (listener: (heldMs: number) => void) => {
   reportHeld = listener;
 };
+
+/** Held reads wait this long before one of them asks the API again: the report that holds them can be wrong. */
+const askAgainMs = 15_000;
+/** When the next held read asks; 0 while reads go. */
+let askAgainAt = 0;
+
+/** How often a held read looks at the last report again. */
+const recheckMs = 1000;
 
 /**
  * Waits while the read rate limit is spent, until its window ends or an answer reports reads left.
@@ -75,16 +46,16 @@ export const onReadsRateLimited = (listener: (heldMs: number) => void) => {
  * @throws the signal's reason once it aborts.
  */
 export async function waitForReadRateLimit(signal?: AbortSignal): Promise<void> {
-  for (let heldMs = rateLimitWaitMs('read', 0); heldMs > 0; heldMs = rateLimitWaitMs('read', 0)) {
+  for (let heldMs = rateLimitWaitMs(0); heldMs > 0; heldMs = rateLimitWaitMs(0)) {
     const now = Date.now();
-    if (now >= reportedUntil) {
-      reportedUntil = now + heldMs;
+    if (!askAgainAt) {
       askAgainAt = now + askAgainMs;
       reportHeld(heldMs);
     } else if (now >= askAgainAt) {
       askAgainAt = now + askAgainMs;
       return;
     }
-    await Promise.race([pause(Math.min(heldMs, askAgainAt - now), signal), reported]);
+    await pause(Math.min(heldMs, recheckMs), signal);
   }
+  askAgainAt = 0;
 }

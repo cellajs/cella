@@ -6,7 +6,7 @@ import { safeRedirectPath } from 'shared/utils/safe-redirect-path';
 import { ApiError } from '~/lib/api';
 import { boundaryOf } from '~/lib/boundary';
 import { isEmbedded } from '~/lib/embedded-context';
-import { settleOrReport } from '~/lib/tracing';
+import { settleOrReport } from '~/lib/monitoring';
 import { flushYjsStore } from '~/modules/common/yjs/stored-docs';
 import type { MeUser } from '~/modules/me/types';
 import { disablePushSubscription } from '~/modules/notification/use-push-subscription';

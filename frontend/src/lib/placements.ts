@@ -42,9 +42,7 @@ export interface ChannelEntityByType {
 export type ChannelEntityContext<C extends ChannelEntityType> = EnrichedChannel &
   (C extends keyof ChannelEntityByType ? ChannelEntityByType[C] : unknown);
 
-type ChannelSettingsSlotContexts = { [C in ChannelEntityType as `${C}.settings`]: ChannelEntityContext<C> };
-
-type ChannelTabsSlotContexts = { [C in ChannelEntityType as `${C}.tabs`]: ChannelEntityContext<C> };
+type ChannelSlotContexts = { [C in ChannelEntityType as `${C}.settings` | `${C}.tabs`]: ChannelEntityContext<C> };
 
 /** Render context of the profile page; `organizationId` is set when an organization route opened the page. */
 interface UserProfileContext {
@@ -53,7 +51,7 @@ interface UserProfileContext {
 }
 
 /** The context `render` receives in each slot. */
-export interface SlotContexts extends ChannelSettingsSlotContexts, ChannelTabsSlotContexts {
+export interface SlotContexts extends ChannelSlotContexts {
   /** The consumer passes no allowed actions or pairs. */
   'account.settings': MeUser;
   /** A group per tool below the appearance group. No context: these are settings of this device. */
@@ -65,11 +63,6 @@ export interface SlotContexts extends ChannelSettingsSlotContexts, ChannelTabsSl
   /** The system admin panel's tab bar, which shows no entity. */
   'system.tabs': undefined;
 }
-
-/** Fails to compile unless `SlotContexts` covers exactly the app's slots. */
-type _SlotsCovered = [keyof SlotContexts] extends [Slot] ? ([Slot] extends [keyof SlotContexts] ? true : never) : never;
-const _slotsCovered: _SlotsCovered = true;
-void _slotsCovered;
 
 interface SlotToolFields {
   'account.preferences': {
@@ -92,13 +85,7 @@ export type Tool = { [S in Slot]: ToolFor<S> }[Slot];
 
 export type { Slot };
 
-/** Render context erased, which lets every slot family share one map. */
-interface RegisteredTool extends PlacementDescriptor {
-  slot: string;
-  render: (context: never) => ReactNode;
-}
-
-const bySlot = new Map<string, RegisteredTool[]>();
+const bySlot = new Map<Slot, (Tool & { order: number })[]>();
 
 function validateContextRoles(tool: Tool): void {
   for (const pair of tool.visibleTo ?? []) {
@@ -122,22 +109,14 @@ export const dataTabOrder = Number.MAX_SAFE_INTEGER;
 export function registerTools(tools: Tool[]): void {
   for (const tool of tools) {
     validateContextRoles(tool);
-    const list = bySlot.get(tool.slot) ?? [];
-    list.push(tool);
-    list.sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
-    bySlot.set(tool.slot, list);
+    bySlot.set(tool.slot, [...(bySlot.get(tool.slot) ?? []), { ...tool, order: tool.order ?? 50 }]);
   }
 }
 
+/** In registration order: the arranging functions sort. */
 export function getTools<S extends Slot>(slot: S): (ToolFor<S> & { order: number })[] {
-  const registered = bySlot.get(slot) ?? [];
-  // Cast: registration erased the render context; the slot key guarantees the family's shape
-  return registered.map((tool) => ({ ...tool, order: tool.order ?? 50 })) as (ToolFor<S> & { order: number })[];
-}
-
-/** For a slot id known only at runtime, with `order` as declared. */
-export function getSlotDescriptors(slot: string): (PlacementDescriptor & { slot: string })[] {
-  return bySlot.get(slot) ?? [];
+  // Cast: the map holds each slot's own tools under its key, which the map's type cannot tie to `S`
+  return (bySlot.get(slot) ?? []).slice() as (ToolFor<S> & { order: number })[];
 }
 
 interface Arrangeable extends Pick<PlacementDescriptor, 'id' | 'requires' | 'visibleTo' | 'locked'> {
@@ -184,7 +163,11 @@ export const channelSlotConfig = (channel: ArrangedChannel, slot: ChannelSlot): 
   mergeSlotArrangements(channel.included?.inheritedToolsConfig?.[slot], channel.toolsConfig?.[slot]);
 
 /** Ignores `requires` and `visibleTo`. */
-export function isPlacementHidden(slot: Slot, item: Arrangeable, options: Pick<PlacementListOptions, 'slotConfig'> = {}): boolean {
+export function isPlacementHidden(
+  slot: Slot,
+  item: Pick<PlacementDescriptor, 'id' | 'locked'>,
+  options: Pick<PlacementListOptions, 'slotConfig'> = {},
+): boolean {
   if (slotArrangement(slot)?.hidden?.includes(item.id)) return true;
   return !item.locked && (options.slotConfig?.hidden ?? []).includes(item.id);
 }

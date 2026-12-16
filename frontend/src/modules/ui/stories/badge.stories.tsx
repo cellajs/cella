@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 875011a7)
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Badge } from '~/modules/ui/badge';

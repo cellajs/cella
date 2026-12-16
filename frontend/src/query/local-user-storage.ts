@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { memoryBoot } from '~/lib/memory-boot';
-import { settleOrReport } from '~/lib/tracing';
+import { settleOrReport } from '~/lib/monitoring';
 import { offlineFilesStore } from '~/modules/attachment/offline/offline-files-store';
 import { endSession, sweepForgottenUserDbs } from '~/modules/auth/end-session';
 import { alertStore } from '~/modules/common/alerter/alert-store';

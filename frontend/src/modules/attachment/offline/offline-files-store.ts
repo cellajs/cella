@@ -34,8 +34,7 @@ export const offlineFilesRules = (tier: OfflineFilesTier): OfflineFilesRules => 
 };
 
 /** A touch device keeps previews only until its user picks more: phones have less room and often pay for data. */
-export const defaultOfflineFilesTier = (): OfflineFilesTier =>
-  typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? 'previews' : 'recent';
+export const defaultOfflineFilesTier = (): OfflineFilesTier => (globalThis.matchMedia('(pointer: coarse)').matches ? 'previews' : 'recent');
 
 interface OfflineFilesStoreState {
   /** Null until the user picks a tier on this device; `defaultOfflineFilesTier` applies meanwhile. */

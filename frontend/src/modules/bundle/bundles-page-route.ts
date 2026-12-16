@@ -1,7 +1,7 @@
 // review:unreviewed
 
-import { getChannelPageRoute } from '~/lib/channel-route';
 import type { ProductPageRoute } from '~/lib/entity-modules';
+import { getChannelPageRoute } from '~/modules/entities/channel-route';
 import type { QueryOrgContext } from '~/query/types';
 
 /** The exports card's tool id, also the hash of a link to the card. */

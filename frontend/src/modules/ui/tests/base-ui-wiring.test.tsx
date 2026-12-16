@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 684b992d)
 
 // @vitest-environment jsdom
 import { act, createRef, type MouseEvent, type ReactNode, type Ref } from 'react';

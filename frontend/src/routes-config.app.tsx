@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { ChannelEntityType } from 'shared';
-import type { ChannelRouteEntry } from '~/lib/channel-route';
+import type { ChannelRouteEntry } from '~/modules/entities/channel-route';
 
 /** Route config per channel entity type; `ChannelRouteEntry` describes an entry. */
 export const channelRouteConfig = {

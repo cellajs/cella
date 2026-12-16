@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 6adeffa1)
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Progress } from '~/modules/ui/progress';

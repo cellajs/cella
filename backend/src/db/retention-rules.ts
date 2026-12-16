@@ -40,7 +40,7 @@ export const copyRules = [
   { what: 'Earlier versions of uploaded files', period: 'backupDays', anchor: 'replacement' },
 ] as const satisfies (PeriodOf & { what: string })[];
 
-/** Rows the nightly run deletes, the template's, then the app's. */
+/** Rows the nightly run deletes, the template's, then the app's. The privacy page states a rule over personal data only through a row of the frontend's `retentionRows`. */
 export const sweepRules: SweepRule[] = [
   { table: 'activities', what: 'Activity history', period: 'activityDays', anchor: 'creation', aged: ({ after }) => `created_at < now() - ${after}` },
   { table: 'seen_by', what: 'Seen marks', period: 'activityDays', anchor: 'creation', aged: ({ after }) => `created_at < now() - ${after}` },

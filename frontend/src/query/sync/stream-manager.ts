@@ -12,9 +12,9 @@ import type { z } from 'zod';
 import { devtools } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
 import { isDebugMode } from '~/env';
+import { reportNetworkFailure, reportReachable } from '~/lib/connectivity';
 import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
-import { reportHandledError } from '~/lib/tracing';
-import { reportNetworkFailure, reportReachable } from '~/query/connectivity';
+import { captureHandledError } from '~/lib/monitoring';
 import { getRegisteredProductEntityTypes } from '~/query/lists/entity-query-registry';
 import { setSyncHealth, syncHealthSchema } from '~/query/lists/sync-stale-state';
 import { subscribeLocalUserChange } from '~/query/local-user-db';
@@ -221,7 +221,7 @@ class StreamManager {
   /** The one failure path of a catchup or a tab election; only a refused session ends the stream. */
   private handleCatchupFailure(error: unknown) {
     console.error(`[${streamName}] Catchup failed:`, error);
-    if (!this.catchupFailureReported) reportHandledError('realtime.catchup_failed', error, { stream: streamName });
+    if (!this.catchupFailureReported) captureHandledError('realtime.catchup_failed', error, { stream: streamName });
     this.catchupFailureReported = true;
     this.store.getState().setStatus('error');
 

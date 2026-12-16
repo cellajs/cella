@@ -54,5 +54,5 @@ export function isPathOnScreen(organizationId: string, path: string): boolean {
 /** The one sync priority: rows on screen read live, the others in the background. */
 export function getSyncTier(organizationId: string, path: string): SyncTier {
   if (!isPathOnScreen(organizationId, path)) return tierBackground;
-  return document.hidden || rateLimitWaitMs('read', userReadShare) > 0 ? tierBackground : tierOnScreen;
+  return document.hidden || rateLimitWaitMs(userReadShare) > 0 ? tierBackground : tierOnScreen;
 }

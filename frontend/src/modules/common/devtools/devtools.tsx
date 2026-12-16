@@ -3,8 +3,7 @@
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools';
 import { useEffect } from 'react';
-import { devtoolsStore, useDevtoolsStore } from '~/modules/common/devtools/devtools-store';
-import { SyncDevtools } from '~/modules/common/devtools/sync-devtools';
+import { devtoolsStore } from '~/modules/common/devtools/devtools-store';
 import { queryClient } from '~/query/query-client';
 import { router } from '~/routes/router';
 
@@ -20,15 +19,8 @@ export function toggleReactScan() {
   void runScan(!reactScan);
 }
 
-export function toggleSyncDevtools() {
-  const { syncDevtoolsOpen, setSyncDevtoolsOpen } = devtoolsStore.getState();
-  setSyncDevtoolsOpen(!syncDevtoolsOpen);
-}
-
 /** Mounted at the root: inside a sheet, the drawer's transform would contain the fixed-position panels. */
 export function Devtools() {
-  const syncDevtoolsOpen = useDevtoolsStore((state) => state.syncDevtoolsOpen);
-
   useEffect(() => {
     if (devtoolsStore.getState().reactScan) void runScan(true);
   }, []);
@@ -37,7 +29,6 @@ export function Devtools() {
     <>
       <TanStackRouterDevtools router={router} />
       <ReactQueryDevtools client={queryClient} />
-      {syncDevtoolsOpen && <SyncDevtools onClose={() => devtoolsStore.getState().setSyncDevtoolsOpen(false)} />}
     </>
   );
 }

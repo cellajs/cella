@@ -6,11 +6,11 @@ import { useTranslation } from 'react-i18next';
 import { scrollToSectionOnClick } from '~/hooks/scroll-spy';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { useScrollSpy } from '~/hooks/use-scroll-spy';
-import { getHasNavigated } from '~/lib/nav-transition';
 import type { PlacementDescriptor } from '~/lib/placements';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { type TabLabel, tabText } from '~/modules/common/page/tab-nav-shell';
 import { Button } from '~/modules/ui/button';
+import { getHasNavigated } from '~/routes/-nav-transition';
 import { cn } from '~/utils/cn';
 
 type PageAsideItem = Omit<PlacementDescriptor, 'label' | 'resource'> & TabLabel & { icon?: IconComponent; className?: string };

@@ -126,7 +126,7 @@ export async function flushViewNow(productType: ProductEntityType, organizationI
   const key = groupNow(productType, organizationId);
   const entry = dirty.get(key);
   if (!entry) return 'none';
-  if (rateLimitWaitMs('read', 0)) return 'requeued';
+  if (rateLimitWaitMs(0)) return 'requeued';
   dirty.delete(key);
   return alone(key, () => flushGroup({ ...entry, attempts: maxFlushAttempts - 1 }));
 }

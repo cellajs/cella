@@ -16,11 +16,6 @@ const statusKeys: Partial<Record<number, TKey>> = {
   429: 'error:too_many_requests',
 };
 
-const findKey = (key: string): TKey | undefined => {
-  const namespaced = `error:${key}`;
-  return isTKey(namespaced) ? namespaced : undefined;
-};
-
 /** Keys of the `error` namespace that may describe the error, most specific first. */
 function getErrorLocaleKeys(error?: ErrorNoticeError, errorFromQuery?: string): string[] {
   if (!error) return [errorFromQuery || 'error'];
@@ -49,18 +44,16 @@ export function getErrorMessage(error?: ErrorNoticeError): string {
 
 /** `errorFromQuery` is the error type a redirect put in the `error` search param. */
 export const getErrorInfo = ({ error, errorFromQuery }: { error?: ErrorNoticeError; errorFromQuery?: string }) => {
-  const type = getErrorLocaleKeys(error, errorFromQuery).find(findKey);
-  const key = type && findKey(type);
-  const textKey = type && findKey(`${type}.text`);
+  const key = getErrorLocaleKeys(error, errorFromQuery)
+    .map((type) => `error:${type}`)
+    .find(isTKey);
+  const textKey = key && `${key}.text`;
 
   // Without an entity type, `{{resource}}` fills with nothing, like in `AppError`: no braces reach a reader.
   const options = { resource: error instanceof ApiError && error.entityType ? i18n.t(error.entityType) : '' };
 
   const title = key ? i18n.t(key, options) : getFallbackTitle(error);
-
-  const errorMessage = getErrorMessage(error);
-  const isInfo = error instanceof ApiError && error.severity === 'info';
-  const text = textKey && !isInfo ? i18n.t(textKey, options) : errorMessage;
+  const text = textKey && isTKey(textKey) ? i18n.t(textKey, options) : getErrorMessage(error);
 
   return { title, message: text === title ? '' : text };
 };

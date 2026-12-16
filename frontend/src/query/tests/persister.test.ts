@@ -23,7 +23,7 @@ vi.stubGlobal('sessionStorage', {
 const { flushPersister, resetPersister, restorePersistedCache, shouldPersistQuery } = await import('~/query/persister');
 const { bindLocalUserDb, getLocalUserDb, sweepLocalUserDbs } = await import('~/query/local-user-db');
 const { registerVariablesVersion } = await import('~/query/writes/mutation-variables');
-const { resetReleaseStale } = await import('~/query/stale-release');
+const { resetReleaseStale } = await import('~/lib/app-update');
 const { authHealthQueryOptions, heldMagicLinkQueryOptions, redeemedLinkQueryOptions } = await import('~/modules/auth/query');
 const { yjsTokenQueryOptions } = await import('~/modules/common/yjs/query');
 const { totpKeyQueryOptions } = await import('~/modules/auth/account/query');

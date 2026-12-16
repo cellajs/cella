@@ -18,10 +18,10 @@ const takeHandoffCode = () => {
 
 let handoffCode = isEmbedded ? takeHandoffCode() : null;
 
-/** Memory only: another app frame on the platform's page shares this document's storage and cookies. */
-let sessionToken: string | null = null;
+/** Empty until the handoff. Memory only: another app frame on the platform's page shares this document's storage and cookies. */
+let sessionToken = '';
 
-export const embeddedSessionToken = () => sessionToken ?? '';
+export const embeddedSessionToken = () => sessionToken;
 
 export const takeEmbeddedHandoffCode = () => {
   const code = handoffCode;

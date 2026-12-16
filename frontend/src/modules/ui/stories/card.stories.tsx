@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 9bb8375f)
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BellRingIcon } from 'lucide-react';

@@ -36,7 +36,7 @@ describe('connectivity', () => {
 
   async function load() {
     const { onlineManager } = await import('@tanstack/react-query');
-    return { onlineManager, ...(await import('~/query/connectivity')) };
+    return { onlineManager, ...(await import('~/lib/connectivity')) };
   }
 
   it('takes the app offline only once every probe attempt fails, so a radio waking after resume is no outage', async () => {
