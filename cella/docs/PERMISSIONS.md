@@ -350,7 +350,7 @@ Organization content runs behind `[userGuard, tenantGuard, orgGuard]`. Where an 
 | `tenantGuard` | An actor with a foothold in the URL's tenant, a service account only in its tenant. Applies the tenant's sign-in policy | 403 `forbidden`, `sso_required` |
 | `orgGuard` | The URL's organization in the tenant `tenantGuard` admitted to, for an actor bound to it or to a channel below it | 404 |
 | `stepUpGuard`, `stepUpCodeGuard`, `stepUpEnrollGuard`, `stepUpFactorGuard` | A session that recently proved its user again, as much as the action asks | 403 `step_up_required` |
-| `sysAdminGuard` | A system admin from an allowed IP address, with a second factor proven on a write | 403 `no_sysadmin`, `step_up_required` |
+| `sysAdminGuard` | A system admin from an allowed IP address, on a session that proved a second factor, recently for a write | 403 `no_sysadmin`, `step_up_required` |
 
 ## Refusals
 
@@ -406,7 +406,7 @@ If you change what members see, change the privacy statement too: it tells users
 
 ## System admins
 
-A system admin holds the `admin` system role, which counts only on a request from an allowed address by an account that holds a second factor ([Authentication](./AUTHENTICATION.md)). It opens the system routes: accounts, tenants and their SSO connections, requests and the newsletter. Every write there needs that factor proven on the session within the step-up window. A user's profile lists only the organizations the admin shares with that user.
+A system admin holds the `admin` system role, which counts only on a request from an allowed address, on a session that proved a second factor ([Authentication](./AUTHENTICATION.md)). It opens the system routes: accounts, tenants and their SSO connections, requests and the newsletter. Every write there needs that factor proven on the session within the step-up window. A user's profile lists only the organizations the admin shares with that user.
 
 A system admin never reaches a user's inbox, menu, preferences or exports. Of a user's account security they reach only recovery: signing the person out everywhere or removing a lost factor, each emailed to the person. Recovery and deletion never reach their own account or another system admin's.
 

@@ -14,16 +14,17 @@ import { mergePatchSchema } from '#/schemas/merge-patch-schema';
 export const meSchema = z
   .object({
     user: userSchema,
-    isSystemAdmin: z
-      .boolean()
-      .openapi({ description: 'Whether the user holds the system admin role and the request comes from an allowed IP address.' }),
+    isSystemAdmin: z.boolean().openapi({
+      description:
+        'Whether the user holds the system admin role and the request comes from an allowed IP address. A system route also asks for a second factor proven on the session, so it may answer `step_up_required`.',
+    }),
     session: sessionBaseSchema
       .pick({ id: true, expiresAt: true })
       .openapi({ description: 'The session this request presents: its id, and when it ends unless revoked first.' }),
   })
   .openapi('Me', {
     description:
-      'The signed-in user, with whether they have system admin access on this request and the session it presents. A client reads it to learn who is signed in.',
+      'The signed-in user, with whether they are a system admin and the session the request presents. A client reads it to learn who is signed in.',
     example: mockMeResponse(),
     'x-tags': schemaTags('data', 'me', 'cella'),
   });

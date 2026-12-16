@@ -61,7 +61,7 @@
           },
           "sysAdminGuard": {
             "name": "System admin",
-            "description": "Requires the system admin role, a request from an allowed IP address and an account with a second factor. A write also needs that factor proven on the session in the last 10 minutes."
+            "description": "Requires the system admin role, a request from an allowed IP address and a session that proved a second factor. A write needs that proof from the last 10 minutes."
           },
           "tenantGuard": {
             "name": "Tenant",
@@ -3329,7 +3329,7 @@
           },
           "isSystemAdmin": {
             "type": "boolean",
-            "description": "Whether the user holds the system admin role and the request comes from an allowed IP address."
+            "description": "Whether the user holds the system admin role and the request comes from an allowed IP address. A system route also asks for a second factor proven on the session, so it may answer `step_up_required`."
           },
           "session": {
             "type": "object",
@@ -3347,7 +3347,7 @@
           }
         },
         "required": ["user", "isSystemAdmin", "session"],
-        "description": "The signed-in user, with whether they have system admin access on this request and the session it presents. A client reads it to learn who is signed in.",
+        "description": "The signed-in user, with whether they are a system admin and the session the request presents. A client reads it to learn who is signed in.",
         "example": {
           "user": {
             "id": "b0b37ce7-7136-4b90-8970-aee863ab7334",
@@ -10024,12 +10024,12 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["factor", "code", "account", "enroll"],
+              "enum": ["system", "factor", "code", "account", "enroll"],
               "default": "account",
-              "description": "The kind of action asked about: `factor` hands out lasting access, `code` connects an institution account or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor."
+              "description": "The kind of action asked about: `system` reads system routes, `factor` hands out lasting access, `code` connects an institution account or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor."
             },
             "required": false,
-            "description": "The kind of action asked about: `factor` hands out lasting access, `code` connects an institution account or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor.",
+            "description": "The kind of action asked about: `system` reads system routes, `factor` hands out lasting access, `code` connects an institution account or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor.",
             "name": "tier",
             "in": "query"
           }

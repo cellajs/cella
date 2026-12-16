@@ -44,7 +44,7 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
   const ssoCounts = row.stampedVia === 'sso' && !row.hasSystemRole;
 
   if (factors.length === 0) {
-    if (tier === 'factor') {
+    if (tier === 'factor' || tier === 'system') {
       const steppedUp = ssoCounts;
       // With no factor method on there is nothing to set up: the tier then passes on an institution's MFA alone.
       const canEnroll = countingFactorMethods().length > 0 && row.hasProvenEmail;
@@ -62,6 +62,12 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
     const provenAt = stamped ? row.steppedUpAt : signInCounts ? row.createdAt : null;
     const proof = stamped ? row.stampedVia : null;
     return { steppedUp: provenAt !== null, methods: row.hasProvenEmail ? ['email'] : [], factor: null, proof, provenAt };
+  }
+
+  // The step-up cookie ends with the window: a stamp from any time of this session counts for a system read without it.
+  if (tier === 'system') {
+    const factor = factors.find((method) => method === session.authMethod || method === row.steppedUpVia) ?? null;
+    return { steppedUp: factor !== null, methods: factors, factor, proof: null, provenAt: null };
   }
 
   const stampedWith = factors.find((method) => method === row.stampedVia);

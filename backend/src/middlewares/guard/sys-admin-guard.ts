@@ -6,7 +6,7 @@ import { xMiddleware } from '#/core/x-middleware';
 import { sendSecurityInboxEmail, stepUpRequired } from '#/modules/auth/core';
 import { getIp } from '#/utils/get-ip';
 
-/** Admits only `isSystemAdmin`, which `userGuard` sets only from an allow-listed IP with a second factor. */
+/** Admits only `isSystemAdmin`, which `userGuard` sets only from an allow-listed IP on a session that proved a second factor. */
 export const sysAdminGuard = xMiddleware(
   {
     functionName: 'sysAdminGuard',
@@ -15,7 +15,7 @@ export const sysAdminGuard = xMiddleware(
     requires: ['session'],
     name: 'System admin',
     description:
-      'Requires the system admin role, a request from an allowed IP address and an account with a second factor. A write also needs that factor proven on the session in the last 10 minutes.',
+      'Requires the system admin role, a request from an allowed IP address and a session that proved a second factor. A write needs that proof from the last 10 minutes.',
   },
   async (ctx, next) => {
     const { user, isSystemAdmin, systemRoleStepUpMethods } = ctx.var;

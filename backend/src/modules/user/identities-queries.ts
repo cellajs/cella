@@ -46,6 +46,11 @@ export const deleteConnectedIdentities = async (ctx: DbContext, { userId, id }: 
     .where(and(eq(identitiesTable.userId, userId), eq(identitiesTable.kind, 'sso'), id ? eq(identitiesTable.id, id) : undefined))
     .returning(pick(identitiesTable, ['id', 'provider', 'connectionId']));
 
+/** Deletes the SSO identities that came through a connection; an `lti` identity stays, as its platform may register again. */
+export const deleteConnectionIdentities = async (ctx: DbContext, { connectionId }: { connectionId: string }) => {
+  await ctx.var.db.delete(identitiesTable).where(and(eq(identitiesTable.connectionId, connectionId), eq(identitiesTable.kind, 'sso')));
+};
+
 interface InsertIdentityOpts {
   /** `provenAt` is set when an inbox proof in the same flow stands for the identity, or the federation's assertion is the proof. */
   values: Pick<IdentityModel, 'userId' | 'provider' | 'subject'> &

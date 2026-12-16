@@ -163,6 +163,7 @@ export const findStepUpFacts = async (ctx: DbContext, { sessionId, userId, since
   const rows = await ctx.var.db
     .select({
       stampedVia: sql<StepUpProof | null>`case when ${sessionsTable.steppedUpAt} > ${since} and ${stampHeld} then ${sessionsTable.steppedUpVia} end`,
+      steppedUpVia: sessionsTable.steppedUpVia,
       steppedUpAt: sessionsTable.steppedUpAt,
       signedInRecently: sql<boolean>`${sessionsTable.createdAt} > ${since}`,
       createdAt: sessionsTable.createdAt,

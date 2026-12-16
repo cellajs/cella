@@ -34,6 +34,7 @@ import {
   getUserByEmail,
   insertOrgMembership,
   insertTestSession,
+  type TestSessionOpts,
   totpCode,
 } from '../helpers';
 import { softwarePasskey } from '../software-passkey';
@@ -105,10 +106,32 @@ describe('System admin writes', async () => {
     await db.delete(passkeysTable).where(eq(passkeysTable.userId, admin.id));
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin, { authMethod: 'magic' }) };
 
-    expect((await call(getMe, { headers })).data).toMatchObject({ isSystemAdmin: false });
+    // The client still shows the system panel, whose step-up dialog sets up the factor.
+    expect((await call(getMe, { headers })).data).toMatchObject({ isSystemAdmin: true });
     const read = await call(listTenants, { headers });
     await expectRefusal(read, 403, 'step_up_required');
     expect(read.error).toMatchObject({ methods: ['enroll'] });
+  });
+
+  it('must not read a system route through a session that never proved the factor its admin holds', async () => {
+    const admin = await createSystemAdminUser('mailbox-reads-admin@security-test.com');
+    const read = async (opts: TestSessionOpts) => call(listTenants, { headers: { ...defaultHeaders, Cookie: await createTestSession(admin, opts) } });
+
+    // The mailbox, an institution's login with or without its own MFA, and an emailed code.
+    for (const opts of [
+      { authMethod: 'magic' },
+      { authMethod: 'surfconext' },
+      { authMethod: 'surfconext', steppedUpVia: 'sso' },
+      { authMethod: 'magic', steppedUpVia: 'email' },
+    ] satisfies TestSessionOpts[]) {
+      const refused = await read(opts);
+      await expectRefusal(refused, 403, 'step_up_required', JSON.stringify(opts));
+      expect(refused.error).toMatchObject({ methods: ['passkey'] });
+    }
+
+    // Positive control: a factor proven once, by the sign-in or a step-up, opens reads for the rest of the session.
+    expect((await read({ authMethod: 'passkey', ageMs: staleMs })).response.status).toBe(200);
+    expect((await read({ authMethod: 'magic', steppedUpVia: 'passkey', ageMs: staleMs })).response.status).toBe(200);
   });
 });
 
