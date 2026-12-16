@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: organizationRoles, getOrganizationRole, resolveOrganizationMembershipRole, broughtAlongOrganizationRoles, validateBroughtAlongRolesOpenNothing
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, c4eb69bd) -->
 
 # The organization names the role a channel membership brings along
 

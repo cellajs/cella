@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: useChipPicking, WordEdit, saveWordEdit, applyOption
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, cd1f65c1) -->
 
 # The search chip layouts read one hook, and word edits are gone
 

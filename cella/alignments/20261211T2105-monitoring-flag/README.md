@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: VITE_MONITORING_DSN
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, c92e3359) -->
 
 # A flag turns the browser's local reports on
 

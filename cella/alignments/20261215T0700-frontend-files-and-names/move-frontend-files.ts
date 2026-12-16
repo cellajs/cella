@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, b0c7e2d2)
 
 /**
  * Codemod: frontend files sit in the folder that names their subject, some exports moved to another file, and some

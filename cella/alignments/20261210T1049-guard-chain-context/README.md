@@ -3,7 +3,7 @@ breaking: true
 clientCacheBump: false
 caughtBy: compiler
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 1adf4f6b) -->
 
 # A handler's context holds what its guards set
 

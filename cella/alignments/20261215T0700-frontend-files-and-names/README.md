@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: use-dialoger, use-sheeter, use-dropdowner, use-spotlighter, form-draft, search-chips, wait-for, overlay-store-helpers
 roots: frontend, cella
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, b415be77) -->
 
 # Frontend files moved to the folder of their subject, and some exports and names changed
 

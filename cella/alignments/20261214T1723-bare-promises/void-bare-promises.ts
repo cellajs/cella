@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-16, 9e846681)
 
 /**
  * Codemod: a promise nobody awaits takes `void`.

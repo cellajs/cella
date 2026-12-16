@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: canCreateEntity
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 03e457c9) -->
 
 # The create check is named requireCanCreate
 

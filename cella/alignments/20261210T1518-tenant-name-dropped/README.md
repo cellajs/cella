@@ -5,7 +5,7 @@ caughtBy: tests
 grep: tenantsTable.name, tenant.name, tenantName, selfCreateTenantBodySchema, findConsentTargetNames, oauth_consent_target.tenant, INSERT INTO tenants
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 37df9922) -->
 
 # Tenants lose their name: a tenant is named by its organization
 

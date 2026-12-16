@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: tests
 grep: packageJsonKeys, fileLinkMode, storeOutputs, rampTo
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 122da242) -->
 
 # The deploy description declares one database, not stores
 

@@ -3,7 +3,7 @@ breaking: true
 clientCacheBump: false
 caughtBy: compiler
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 62adda28) -->
 
 # Every package compiles with the same flags
 

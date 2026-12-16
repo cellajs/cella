@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: registerDescriptionDerivation, createDescriptionUpdater, offline-unsynced, useStoredYDoc
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 18315074) -->
 
 # Description columns register in one call, and the Yjs connection reports a phase
 

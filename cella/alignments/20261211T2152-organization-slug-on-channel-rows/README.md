@@ -4,7 +4,7 @@ clientCacheBump: true
 caughtBy: compiler
 grep: ancestorSlugs, AncestorSlugs
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 28a1d18a) -->
 
 # A cached channel row carries its organization's slug alone
 

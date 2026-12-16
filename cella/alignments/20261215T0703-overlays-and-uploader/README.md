@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: keepMounted, getState().sheets, getState().dialogs, FocusTrap, useDropdownerSurface, uploader.getState
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 41455eb1) -->
 
 # Overlays close with `removeAll` and play their exit, and the uploader opens with `openUploader`
 

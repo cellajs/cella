@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, c21fd463) -->
 # Alignments
 
 When an upstream cella change rewrites a pattern across the codebase (a codemod sweep, a schema

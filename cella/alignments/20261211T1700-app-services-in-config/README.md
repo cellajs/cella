@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: backend-services.app, AppBackendService
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, c3a6ee55) -->
 
 # A service's path and an app's own service are declared in `services`
 

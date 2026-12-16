@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: appGateExceptions, appStorageColumns, appNotificationKinds, appTablesWithoutTenant
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 78c28fce) -->
 
 # Four empty extension points removed
 

@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: surfconext
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, f670b2bb) -->
 
 # SURFconext leaves the template's subprocessors
 

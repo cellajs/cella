@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: <ScrollArea, autoResize, horizontalScroll, TextareaProps, use-auto-resize, <Toggle, SidebarMenuButton
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 846e4343) -->
 
 # The content of a scroll area grows, and `autoResize` and `horizontalScroll` go
 

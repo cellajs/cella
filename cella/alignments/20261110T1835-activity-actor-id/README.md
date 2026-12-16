@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: activityId, activitiesTable
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 32b5a884) -->
 
 # An activity's writer is its actorId
 

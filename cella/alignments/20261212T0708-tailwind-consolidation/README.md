@@ -5,7 +5,7 @@ caughtBy: nothing
 grep: faint-foreground, text-2xs, link-decoration-strong, stuck-edge, page-enter, strip-fade, edgeless, resting-avatar, avatar-rest, soft-gradient, soft-bg-strong, soft-bg-stronger, soft-text-strong, soft-text-stronger, soft-border-medium, bg-indicator, panel-edge, background-hover, muted-hover, edge-overlay, glass-edge-hover, animate-skeleton, animate-dot-landed, animate-accordion, animate-collapsible, focus-inner, focus-gap, choice-set, sidebar-accent, sidebar-foreground, text-editing:
 roots: frontend/src
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, c263c273) -->
 
 # tailwind.css drops the classes and tokens another one covers
 

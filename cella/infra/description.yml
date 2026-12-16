@@ -1,4 +1,4 @@
-# review:unreviewed
+# review:reviewed by:flipvanhaaren (2026-12-16, 80b75045)
 # yaml-language-server: $schema=../../node_modules/@cellajs/cli/dist/infra-description.schema.json
 # An app keeps its own lines in description.app.yml beside this file; the engine merges them into this one.
 general:

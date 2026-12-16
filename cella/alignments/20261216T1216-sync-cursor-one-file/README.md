@@ -4,7 +4,7 @@ clientCacheBump: true
 caughtBy: compiler
 grep: fetchRangeAndPatch, invalidateEntityListForOrg, cacheWriteKvStorage, getCursor, moveCursor
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 8cb72977) -->
 
 # One file moves the sync cursor, stored with the queries it speaks for
 

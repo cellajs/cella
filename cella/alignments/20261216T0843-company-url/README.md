@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: c:credits
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, e053c321) -->
 
 # The marketing footer links the company's name to `company.companyUrl`
 

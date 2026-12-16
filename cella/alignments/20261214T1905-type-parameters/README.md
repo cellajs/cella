@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: getAllDecisions
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 424247fd) -->
 
 # Type parameters nobody passed are gone, and `getAllDecisions` is two functions
 

@@ -5,7 +5,7 @@ caughtBy: nothing
 grep: invitationsTable, bindInvitations, stampInvitationsMailed, raiseInvitations, mailHeldInvitations, releaseHeldInvitations, createInvitation, lastMail, retention_anchor.last_mail
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, 977e18d9) -->
 
 # An invitation is checked again when accepted
 

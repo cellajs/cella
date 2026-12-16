@@ -1,4 +1,4 @@
--- review:unreviewed
+-- review:reviewed by:flipvanhaaren (2026-12-16, f186391d)
 -- At the top of the generated schema folder's migration.sql, above Drizzle's statements, which fail on a partitioned table.
 
 -- Partitioned tables leave partitioning: the nightly retention run deletes their aged rows. Drizzle's change of each

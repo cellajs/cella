@@ -1,4 +1,4 @@
--- review:unreviewed
+-- review:reviewed by:flipvanhaaren (2026-12-16, f231d5dd)
 -- A folder after the baseline, such as `<timestamp>_squash_reconcile/migration.sql`: the template's own. Each line renames
 -- what a database migrated before the squash kept, and changes nothing in one built from the baseline. Keep the lines
 -- `compare.sql` shows for the app, and add one for every other difference it shows.

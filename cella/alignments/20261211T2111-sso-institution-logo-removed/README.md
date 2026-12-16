@@ -4,7 +4,7 @@ clientCacheBump: true
 caughtBy: compiler
 grep: logoUrl
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, a32ab733) -->
 
 # SSO institution logo removed
 

@@ -5,7 +5,7 @@ caughtBy: compiler
 generate: true
 grep: placeCtx, deleteReplacedImages, findNamedImageKeys, publicKeyOf, getOrganizationPublishedCount, findLiveAttachmentsIn, readableAttachmentIds
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, f7446bed) -->
 
 # Product modules lose copied lines: shared replay, list total and home checks, and one index per table
 

@@ -3,7 +3,7 @@ breaking: true
 clientCacheBump: false
 caughtBy: compiler
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, da88c2c3) -->
 
 # `JSON.parse` and a fetch body are `unknown`, and the backend checks without browser types
 

@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: tests
 grep: xScope, xTool, actorGuard, serviceGuard, tokenGuard, toOrganizationResponse, included.counts
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-16, c9c83eec) -->
 
 # A route's declared scope is enforced at the route
 
