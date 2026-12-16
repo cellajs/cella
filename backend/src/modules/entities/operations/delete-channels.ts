@@ -8,7 +8,7 @@ import { tenantWrite } from '#/db/tenant-transaction';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { splitByPermission } from '#/permissions/split-by-permission';
-import type { TrackedModel } from '#/tables';
+import type { CapturedModel } from '#/tables';
 import { log } from '#/utils/logger';
 
 /**
@@ -30,7 +30,7 @@ export async function deleteChannelsOp(ctx: OrgContext, channelType: ChannelEnti
       .where(and(inArray(table.id, allowedIds), eq(table.tenantId, tenantId), inOrganization))
       .returning();
     // `table` is the table of `channelType`, a link the signature cannot state.
-    await dispatchMutation(txCtx, `${channelType}.deleted`, { before: deleted as TrackedModel<ChannelEntityType>[] });
+    await dispatchMutation(txCtx, `${channelType}.deleted`, { before: deleted as CapturedModel<ChannelEntityType>[] });
   });
 
   // The caller's next request reads their memberships without the deleted channels'.

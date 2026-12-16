@@ -1,6 +1,6 @@
 // review:unreviewed
 
-/** The publication CDC reads, built over the tracked tables by the CDC migration. */
+/** The publication CDC reads, built over the captured tables by the CDC migration. */
 export const cdcPublicationName = 'cdc_pub';
 
 /** The limits and timings of reading, recording, the books and health. */

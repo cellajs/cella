@@ -19,7 +19,7 @@ export interface DiscardedTransaction {
   /** The marker row's label, or `oversized` for a transaction past the limit. */
   label: string;
   xid: number;
-  /** Its tracked changes per table, those before the discard included. */
+  /** Its captured changes per table, those before the discard included. */
   changes: Record<string, number>;
   /** When it committed: its changes got no activity. */
   committedAt: string;

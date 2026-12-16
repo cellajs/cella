@@ -3,7 +3,7 @@
 import { type ActivityAction, type EntityHierarchy, type EntityType, hierarchy, type ResourceType } from 'shared';
 import type { StreamSignalType } from 'shared/sync/stream-signal-types';
 
-/** A signal whose version moves with the changes of a tracked table. */
+/** A signal whose version moves with the changes of a captured table. */
 export interface VersionedSignal {
   type: StreamSignalType;
   /** Actions that move the version; every action when absent. */

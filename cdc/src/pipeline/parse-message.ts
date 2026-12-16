@@ -39,7 +39,7 @@ function parseWholeRow(tableMeta: TableMeta, row: RowData | null, action: 'creat
 
 /**
  * The change a row message describes, as CDC records it.
- * @returns null for an untracked table, the removal of a tombstone and an update that changed nothing a client holds.
+ * @returns null for an uncaptured table, the removal of a tombstone and an update that changed nothing a client holds.
  */
 export function parseMessage(message: DmlMessage): ParseMessageResult | null {
   const tableMeta = tableRegistry.get(message.relation.name);

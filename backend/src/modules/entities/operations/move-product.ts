@@ -16,7 +16,7 @@ import { type WithActorRefs, withActorRef } from '#/modules/actors/actor-refs';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { resolveRowHome } from '#/permissions/product-home';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
-import { type EntityModel, getEntityTable, type TrackedModel } from '#/tables';
+import { type CapturedModel, type EntityModel, getEntityTable } from '#/tables';
 import { log } from '#/utils/logger';
 
 type UpdatableTable = PgTable & Record<'id' | 'tenantId' | 'organizationId' | 'updatedAt', PgColumn>;
@@ -57,7 +57,7 @@ export async function writeServerUpdate(
     .returning();
   if (!updated) throw new AppError(404, 'not_found', 'warn', { entityType });
   // `table` is the table of `entityType`, a link the generic signature cannot state.
-  const after = updated as TrackedModel<ProductEntityType>;
+  const after = updated as CapturedModel<ProductEntityType>;
   await dispatchMutation(txCtx, `${entityType}.updated`, { before: [entity], after: [after], changedFields: [resolved.acceptedFieldNames] });
   return { row: after, written: true };
 }

@@ -45,7 +45,7 @@ export const syncIncidentsTable = snakeCase.table('sync_incidents', {
   /** For a lost slot: the position CDC read again from, null when the subscription failed, and the error. */
   positionFrom: varchar({ length: maxLength.field }),
   error: text(),
-  /** For a discarded transaction: its id, and how many tracked changes it had per table. */
+  /** For a discarded transaction: its id, and how many captured changes it had per table. */
   xid: bigint({ mode: 'number' }),
   discardedChanges: jsonb().$type<Record<string, number>>(),
   /** Commit times between which changes got no activity; null for a reason that loses counts, not activities. */

@@ -89,6 +89,7 @@ export type {
   ActivityAction,
   ActivityVerb,
   AncestorChannelType,
+  ChangeEventType,
   ChannelEntityType,
   ChannelTypeBelowOrganization,
   EntityActionType,
@@ -111,13 +112,12 @@ export type {
   Severity,
   Theme,
   TokenKind,
-  TrackedEventType,
   UploadTemplateId,
   UserFlags,
   YjsDocKey,
   YjsDocRef,
 } from './types.ts';
-export { actionToVerb, activityActions, isFederationKey, menuSections, severityLevels, trackedEventTypes } from './types.ts';
+export { actionToVerb, activityActions, changeEventTypes, isFederationKey, menuSections, severityLevels } from './types.ts';
 
 // Runs the config checks that need the policy matrix in every program that imports `shared`.
 import './src/config-builder/config-validation.ts';

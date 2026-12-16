@@ -29,7 +29,7 @@ function buildTableSpecs(): TableSpec[] {
 /** CDC creates its replication slot at startup: a logical slot cannot be created in a transaction that has written. */
 async function run(): Promise<SideEffectBlock> {
   const tableSpecs = buildTableSpecs();
-  const trackedTableNames = tableSpecs.map((s) => s.tableName);
+  const capturedTableNames = tableSpecs.map((s) => s.tableName);
   const filteredTables = tableSpecs.filter((s) => s.rowFilter);
 
   // The bulk marker table keeps its key as replica identity: CDC reads only its inserts.
@@ -38,7 +38,7 @@ async function run(): Promise<SideEffectBlock> {
     getTableName(syncBulkMarkersTable),
   ].join(', ');
 
-  const migrationSql = `-- The publication CDC reads, and the full old row of every tracked table.
+  const migrationSql = `-- The publication CDC reads, and the full old row of every captured table.
 -- CDC reads it only on a server with wal_level=logical (see compose.yaml).
 DO $$
 BEGIN
@@ -48,7 +48,7 @@ BEGIN
     CREATE PUBLICATION ${cdcPublicationName} FOR TABLE ${tableList};
   END IF;
 END $$;
-${trackedTableNames.map((table) => `ALTER TABLE ${table} REPLICA IDENTITY FULL;`).join('\n')}
+${capturedTableNames.map((table) => `ALTER TABLE ${table} REPLICA IDENTITY FULL;`).join('\n')}
 `;
 
   return {
@@ -56,7 +56,7 @@ ${trackedTableNames.map((table) => `ALTER TABLE ${table} REPLICA IDENTITY FULL;`
     title: 'CDC publication and replica identity',
     sql: migrationSql,
     notes: [
-      `Tracked tables (${trackedTableNames.length}): ${trackedTableNames.join(', ')}`,
+      `Captured tables (${capturedTableNames.length}): ${capturedTableNames.join(', ')}`,
       `Draft row filters (${filteredTables.length}): ${filteredTables.map((s) => s.tableName).join(', ') || 'none'}`,
     ],
   };

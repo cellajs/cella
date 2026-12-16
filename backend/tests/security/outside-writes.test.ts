@@ -81,7 +81,7 @@ describe('access written outside this process', async () => {
       .update(sessionsTable)
       .set({ revokedAt: new Date().toISOString(), revocationReason: 'sign_out' })
       .where(eq(sessionsTable.userId, member.id));
-    // Sessions are not tracked by CDC: another process's revocation counts here once the 10-second entry is gone.
+    // Sessions are not captured by CDC: another process's revocation counts here once the 10-second entry is gone.
     clearSessionCache();
 
     await expectRefusal(await read(), 401, 'session_revoked');

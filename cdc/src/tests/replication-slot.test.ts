@@ -120,13 +120,13 @@ describe('subscribeWithReconnect: replication slot lifecycle', () => {
   it('must not read from a setup that does not match CDC: it reports the problem and tries again', async () => {
     const client = makeClient(0);
     let checks = 0;
-    const checkSetup = async () => (++checks < 3 ? ["publication 'cdc_pub' lacks tracked tables: attachments"] : []);
+    const checkSetup = async () => (++checks < 3 ? ["publication 'cdc_pub' lacks captured tables: attachments"] : []);
 
     void subscribeWithReconnect(plugin, { createClient: () => client, checkSetup, settle: async () => {} });
     await vi.advanceTimersByTimeAsync(0);
 
     expect(client.subscribe).not.toHaveBeenCalled();
-    expect(replicationState.setupProblems).toEqual(["publication 'cdc_pub' lacks tracked tables: attachments"]);
+    expect(replicationState.setupProblems).toEqual(["publication 'cdc_pub' lacks captured tables: attachments"]);
 
     await vi.advanceTimersByTimeAsync(delaysMs[0] + delaysMs[1] + 10);
     expect(client.subscribe).toHaveBeenCalledTimes(1);
@@ -136,7 +136,7 @@ describe('subscribeWithReconnect: replication slot lifecycle', () => {
   it('must not make a slot ahead of a publication that is missing: such a slot can never be read', async () => {
     postgres.slot = false;
     const client = makeClient(0);
-    const checkSetup = async () => ["publication 'cdc_pub' lacks tracked tables: attachments, tenants"];
+    const checkSetup = async () => ["publication 'cdc_pub' lacks captured tables: attachments, tenants"];
 
     void subscribeWithReconnect(plugin, { createClient: () => client, checkSetup, settle: async () => {} });
     await vi.advanceTimersByTimeAsync(delaysMs[0] + delaysMs[1] + delaysMs[2]);

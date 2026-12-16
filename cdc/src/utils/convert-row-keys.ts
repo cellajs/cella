@@ -5,7 +5,7 @@ import { snakeToCamel } from './snake-to-camel';
 
 /**
  * A row image keyed by its table's camelCase keys; a column the schema lacks is converted from its snake_case name.
- * @throws When the row has no string `id`: every tracked table has one.
+ * @throws When the row has no string `id`: every captured table has one.
  */
 export function convertRowKeys(row: RowData, columnNameMap: Map<string, string>): CdcRowData {
   const result: RowData = {};

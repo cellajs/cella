@@ -107,7 +107,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     wss = null;
   }
 
-  /** Inserts a tracked `tenant` row, which gives one activity and one message. */
+  /** Inserts a captured `tenant` row, which gives one activity and one message. */
   async function insertTenant(): Promise<string> {
     // The `id` default is in the Drizzle schema, not in the database.
     const id = nanoidTenant();
@@ -172,7 +172,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     await cdcDb.execute(sql`DELETE FROM sync_incidents WHERE created_at >= ${startedAt}`);
   }, 60_000);
 
-  it('delivers a tracked change downstream and advances the slot', async () => {
+  it('delivers a captured change downstream and advances the slot', async () => {
     const before = received.length;
     const id = await insertTenant();
 

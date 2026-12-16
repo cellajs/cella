@@ -30,7 +30,7 @@ database work on.
 
 ## How it fits
 
-A committed change of a tracked table takes this path from the WAL to the API:
+A committed change of a captured table takes this path from the WAL to the API:
 
 ```text
 Postgres WAL (`cdc_pub` / `cdc_slot`)
@@ -60,7 +60,7 @@ The API receives the messages on its internal listener and fans them out to clie
 
 ### Read
 
-CDC tracks the tables in the backend's entity and resource table maps and ignores every other table. It reads their changes through one publication and one replication slot.
+CDC captures the tables in the backend's entity and resource table maps and ignores every other table. It reads their changes through one publication and one replication slot.
 
 ### Collect
 
@@ -123,7 +123,7 @@ Each row names its answers per level.
 | The API is away | Nothing is recorded and the stream is held until the socket is back (`whenConnected`) | A send lost as the API left fails its flush, which is read again | |
 | A change is delivered again | An activity's id comes from its commit position, so recording inserts and counts nothing twice (`recordFlush`) | | |
 | A recount races the stream | The fence counts a change that commits during the recount once (`fence`) | | |
-| The books are wrong, as after a `TRUNCATE` of a tracked table, which CDC reads and ignores | | | The daily verify finds it (`verifyBooks`) and a rebuild replaces them (`rebuildBooks`) |
+| The books are wrong, as after a `TRUNCATE` of a captured table, which CDC reads and ignores | | | The daily verify finds it (`verifyBooks`) and a rebuild replaces them (`rebuildBooks`) |
 | The counters are emptied | | | Found before the stream is read, then rebuilt (`settleLostCases`) |
 | Rows were written before a slot existed, as by a seed while CDC starts | | | The seed asks for a rebuild (`requestBooks`) |
 | CDC stops inside a rebuild | | | The fence it stored makes the next start rebuild (`rebuildWasInterrupted`) |
@@ -158,9 +158,9 @@ Say a colleague renames an attachment while CDC is stuck on a failure, and CDC t
 
 ## Operational constraints
 
-These rules apply when you change a tracked table, migrate or run the database:
+These rules apply when you change a captured table, migrate or run the database:
 
-- **New tracked table:** add it to the backend's entity or resource table map, then rerun the CDC migration.
+- **New captured table:** add it to the backend's entity or resource table map, then rerun the CDC migration.
 - **Drafts on a product table:** add its `publishedAt` column, then rerun the CDC migration.
 - **`REPLICA IDENTITY FULL` is mandatory:** changed fields and a deleted row come from the old row.
 - **Large columns:** CDC strips them from the row data. API code that reads a CDC message must tolerate their absence.

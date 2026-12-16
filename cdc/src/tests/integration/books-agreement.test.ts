@@ -30,7 +30,7 @@ vi.mock('shared', async (importOriginal) => {
   };
 });
 
-// The registry audits only the tables this suite tracks.
+// The registry audits only the tables this suite captures.
 vi.mock('#/db/audited-columns', () => ({
   auditedColumns: { memberships: ['role'], invitations: ['role', 'status'] },
   channelAuditedColumns: ['archived'],

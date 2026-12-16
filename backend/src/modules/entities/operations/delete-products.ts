@@ -8,7 +8,7 @@ import { tenantWrite } from '#/db/tenant-transaction';
 import { type TombstoneTable, tombstoneRows } from '#/db/utils/tombstone-rows';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
-import type { TrackedModel } from '#/tables';
+import type { CapturedModel } from '#/tables';
 import { splitDeleteByPermission } from '#/utils/idempotency';
 import { log } from '#/utils/logger';
 
@@ -30,7 +30,7 @@ const tombstoneInOpenTransaction = async <T extends TombstoneTable>(
 ): Promise<InferSelectModel<T>[]> => {
   const deleted = await tombstoneRows(txCtx, table, { ids, actorId: txCtx.var.actor.id, stx });
   // `table` is the table of `entityType`, a link the generic signature cannot state.
-  await dispatchMutation(txCtx, `${entityType}.deleted`, { before: deleted as TrackedModel<ProductEntityType>[] });
+  await dispatchMutation(txCtx, `${entityType}.deleted`, { before: deleted as CapturedModel<ProductEntityType>[] });
   return deleted;
 };
 
