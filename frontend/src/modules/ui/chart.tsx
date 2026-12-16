@@ -11,7 +11,6 @@ import { isRecord } from 'shared/utils/as-record';
 import { objectEntries } from 'shared/utils/object-keys';
 import { cn } from '~/utils/cn';
 
-// Format: { THEME_NAME: CSS_SELECTOR }
 const themes = { light: '', dark: '.dark' } as const;
 
 export type ChartConfig = {
@@ -144,22 +143,16 @@ export function ChartTooltipContent({
     const [item] = payload;
     const key = `${labelKey || item?.dataKey || item?.name || 'value'}`;
     const itemConfig = getPayloadConfigFromPayload(config, item, key);
-    const value = (() => {
-      const v = !labelKey && typeof label === 'string' ? (config[label]?.label ?? label) : itemConfig?.label;
+    const value = !labelKey && typeof label === 'string' ? (config[label]?.label ?? label) : itemConfig?.label;
+    const text = labelFormatter ? labelFormatter(typeof value === 'string' || typeof value === 'number' ? value : undefined, payload) : value;
 
-      return typeof v === 'string' || typeof v === 'number' ? v : undefined;
-    })();
-
-    if (labelFormatter) return <div className={cn('font-medium', labelClassName)}>{labelFormatter(value, payload)}</div>;
-
-    if (!value) return null;
-
-    return <div className={cn('font-medium', labelClassName)}>{value}</div>;
+    return text ? <div className={cn('font-medium', labelClassName)}>{text}</div> : null;
   })();
 
   if (!active || !payload?.length) return null;
 
-  const nestLabel = payload.length === 1 && indicator !== 'dot';
+  const shownItems = payload.filter((item) => item.type !== 'none');
+  const nestLabel = shownItems.length === 1 && indicator !== 'dot';
 
   return (
     <div
@@ -170,7 +163,7 @@ export function ChartTooltipContent({
     >
       {!nestLabel ? tooltipLabel : null}
       <div className="grid gap-1.5">
-        {payload.map((item, index) => {
+        {shownItems.map((item, index) => {
           const key = `${nameKey || item.name || item.dataKey || 'value'}`;
           const itemConfig = getPayloadConfigFromPayload(config, item, key);
           const indicatorColor = color || item.payload.fill || item.color;

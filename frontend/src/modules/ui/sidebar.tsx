@@ -10,7 +10,6 @@ export function SidebarWrapper({ className, ...props }: ComponentProps<'div'>) {
   return <div data-slot="sidebar-wrapper" className={cn('group/sidebar-wrapper flex min-h-svh w-full', className)} {...props} />;
 }
 
-/** Mounts no `TooltipProvider`: the nav tooltips share the app-wide delay group in `root.tsx`. */
 export function Sidebar({ className, ...props }: ComponentProps<'div'>) {
   return <div data-slot="sidebar" className={cn('bg-muted text-foreground flex h-full w-(--sidebar-width) flex-col', className)} {...props} />;
 }
@@ -38,7 +37,7 @@ export function SidebarGroupLabel({ className, render, ...props }: useRender.Com
     props: {
       'data-slot': 'sidebar-group-label',
       className: cn(
-        'group-label ring-ring flex h-8 shrink-0 items-center rounded-md px-2 outline-hidden transition-[margin,opacity] duration-200 ease-linear focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0',
+        'group-label focus-effect flex h-8 shrink-0 items-center rounded-md px-2 transition-[margin,opacity] duration-200 ease-linear [&>svg]:size-4 [&>svg]:shrink-0',
         className,
       ),
       ...props,
@@ -59,7 +58,7 @@ export function SidebarMenuItem({ className, ...props }: ComponentProps<'li'>) {
 }
 
 const sidebarMenuButtonVariants = cva(
-  'peer/menu-button ring-ring hover:bg-background/35 hover:text-foreground active:bg-background/35 active:text-foreground data-[active=true]:bg-background/35 data-[active=true]:text-foreground data-popup-open:hover:bg-background/35 data-popup-open:hover:text-foreground flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-hidden transition-[width,height,padding] focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:font-medium [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0',
+  'peer/menu-button focus-effect hover:bg-background/35 hover:text-foreground active:bg-background/35 active:text-foreground data-[active=true]:bg-background/35 data-[active=true]:text-foreground data-popup-open:hover:bg-background/35 data-popup-open:hover:text-foreground flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm transition-[width,height,padding] disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:font-medium [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0',
   {
     variants: {
       size: { default: 'h-8 text-sm', sm: 'h-7 text-xs', lg: 'h-12 text-sm' },

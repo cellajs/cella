@@ -10,7 +10,7 @@ import { touchInitialFocus } from '~/modules/common/overlay/trigger-focus';
 import { DropdownMenu, DropdownMenuContent } from '~/modules/ui/dropdown-menu';
 import { Popover, PopoverContent } from '~/modules/ui/popover';
 
-// Outlasts positioning and the popup's enter animation; the scroll pin releases after this delay
+// Ms the scroll stays pinned: longer than positioning and the popup's enter.
 const pinReleaseMs = 400;
 
 /** Portaled content can jump the document scroll to the top across async frames while the popup sits at (0,0). */
@@ -65,7 +65,7 @@ export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown })
 
   useSwapFocus({ dropdownKey: dropdown.key, content: dropdown.content, contentRef });
 
-  // A confirmation opened straight from a button starts on its safe option, after Base UI has focused the menu: a menu takes no `initialFocus`
+  // A menu takes no `initialFocus`: focus moves to the safe option a frame after Base UI focuses the menu.
   useEffect(() => {
     if (dropdown.kind !== 'menu') return;
     const frame = requestAnimationFrame(() => contentRef.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true }));
@@ -112,7 +112,7 @@ export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown })
         <DropdownerContent dropdown={dropdown} surface="popup">
           {dropdown.content}
         </DropdownerContent>
-        {/* Base UI asks for a close under a focus trap: a touch screen reader leaves the popup through it */}
+        {/* The way out for a touch screen reader, which the focus trap holds in the popup. */}
         <PopoverPrimitive.Close className="sr-only">{t('c:close')}</PopoverPrimitive.Close>
       </PopoverContent>
     </Popover>

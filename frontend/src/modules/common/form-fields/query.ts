@@ -6,7 +6,6 @@ import { ApiError } from '~/lib/api';
 
 type SlugCheck = CheckSlugData['body'] & { tenantId: string };
 
-/** Answers `'taken'` for the API's 409. Never toasts or persists: it runs while the user types, and the field shows the answer. */
 export const slugAvailabilityQueryOptions = (check?: SlugCheck) =>
   queryOptions({
     queryKey: ['slugAvailability', check],

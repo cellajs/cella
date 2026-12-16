@@ -4,12 +4,12 @@ import { Slider as SliderPrimitive } from '@base-ui/react/slider';
 import { cn } from '~/utils/cn';
 
 interface SliderProps extends SliderPrimitive.Root.Props {
-  /** Spread on every thumb: assistive technology reads the label and spoken value from the thumb. */
+  /** The accessible name and value text go here: assistive technology reads the thumb. */
   thumbProps?: SliderPrimitive.Thumb.Props;
 }
 
 export function Slider({ className, defaultValue, value, min = 0, max = 100, thumbProps, ...props }: SliderProps) {
-  const _values = Array.isArray(value) ? value : Array.isArray(defaultValue) ? defaultValue : [min, max];
+  const thumbCount = [value ?? defaultValue ?? min].flat().length;
 
   return (
     <SliderPrimitive.Root
@@ -31,13 +31,16 @@ export function Slider({ className, defaultValue, value, min = 0, max = 100, thu
         >
           <SliderPrimitive.Indicator data-slot="slider-range" className="bg-primary absolute data-horizontal:h-full data-vertical:w-full" />
         </SliderPrimitive.Track>
-        {Array.from({ length: _values.length }, (_, index) => (
+        {Array.from({ length: thumbCount }, (_, index) => (
           <SliderPrimitive.Thumb
             data-slot="slider-thumb"
             // biome-ignore lint/suspicious/noArrayIndexKey: slider thumbs are positional and never reordered.
             key={index}
             {...thumbProps}
-            className="focus-within-effect border-primary hover:ring-ring/30 block size-4 shrink-0 rounded-full border bg-white shadow-sm transition-[color,box-shadow] hover:ring-4 data-disabled:pointer-events-none data-disabled:opacity-50"
+            className={cn(
+              'focus-within-effect border-primary hover:ring-ring/30 block size-4 shrink-0 rounded-full border bg-white shadow-sm transition-[color,box-shadow] hover:ring-4 data-disabled:pointer-events-none',
+              thumbProps?.className,
+            )}
           />
         ))}
       </SliderPrimitive.Control>

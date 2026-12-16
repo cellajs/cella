@@ -26,17 +26,14 @@ export type PageTab = TabLabel & {
   activeOptions?: LinkComponentProps['activeOptions'];
 };
 
-// Cast: a route's fullPath is a plain string; tab links take the loose LinkComponentProps.
 const tabPath = (route: AnyRoute) => route.fullPath as PageTab['path'];
 
-// Cast: preserve the surface's own params (tenant/org), set only the host's `$tool` id.
 const toolTabParams = (toolId: string) => ((prev: Record<string, string>) => ({ ...prev, tool: toolId })) as PageTab['params'];
 
 export interface NavTabOptions extends PlacementListOptions {
   dataTabs?: readonly DataTab[];
 }
 
-/** The leaf route's path and its `$tool` param. */
 export interface TabLocation {
   toolId: string | undefined;
   leafPath: string | undefined;
@@ -54,12 +51,10 @@ export function getTabsRouteId(slot: Slot): string | undefined {
   return Object.keys(routesById).find((routeId) => routesById[routeId].options?.staticData?.tabsSlot === slot);
 }
 
-/** Whether a channel type's page tabs show in the menu in place of the page header's tab bar. */
 export function channelTabsInMenu(entityType: ChannelEntityType): boolean {
   return appConfig.navigation.pageTabs[entityType] === 'menu';
 }
 
-/** Whether the menu lists the tabs of this route's surface in place of its tab bar. */
 export function showsTabsInMenu(parentRouteId: string): boolean {
   const slot = getTabsSlot(parentRouteId);
   if (!slot) return false;
@@ -99,7 +94,6 @@ export function getNavTabCandidates(parentRouteId: string): NavCandidate[] {
     .map((route): NavCandidate | null => {
       const navTab = route.options?.staticData?.navTab;
       if (!navTab) return null;
-      // `true` inherits the current params.
       return { ...navTab, order: navTab.order ?? 0, path: tabPath(route), params: true };
     })
     .filter((tab) => tab !== null);
@@ -159,11 +153,7 @@ export function resolveChannelTabs(entityType: ChannelEntityType, channelParams:
   }));
 }
 
-/**
- * `beforeLoad` guard: redirects the bare parent and a hidden or not allowed tab to the landing tab.
- * It reads no role pairs: `visibleTo` is a UI condition.
- * @throws A replacing redirect.
- */
+/** `beforeLoad` guard: sends the bare parent and a hidden or refused tab to the landing tab; reads no role pairs. */
 export function guardNavTabs(
   matches: readonly { routeId: string; fullPath: string; params: unknown }[],
   parentRouteId: string,
@@ -188,16 +178,13 @@ export function guardNavTabs(
   const landing = resolveLandingTab(parentRouteId, options);
   if (landing) throw redirect({ to: landing.path, params: landing.params, search: fromBareParent ? true : {}, replace: true, hash: true });
 
-  // No tab left: a refused tab goes to the layout, and the guard lets the bare layout through to avoid a loop.
+  // No tab left: the guard lets the bare layout through, or it would loop.
   const layoutRoute: AnyRoute | undefined = getRoutesById()[parentRouteId];
   const layoutPath = layoutRoute && tabPath(layoutRoute);
   if (!fromBareParent && layoutPath) throw redirect({ to: layoutPath, params: true, search: {}, replace: true, hash: true });
 }
 
-/**
- * The landing tab while an arrangement hides the current tab.
- * It follows arrangements only: allowed actions and pairs read empty while memberships load and would bounce a person off a tab they may open.
- */
+/** The landing tab while an arrangement hides the current one; allowed actions read empty while memberships load and never count. */
 export function navTabRedirectTarget(parentRouteId: string, location: TabLocation, options: NavTabOptions = {}): PageTab | undefined {
   const active = findActiveTab(getNavTabCandidates(parentRouteId), location);
   const slot = getTabsSlot(parentRouteId);
@@ -212,7 +199,6 @@ export function useTabLocation(): TabLocation {
   return { toolId, leafPath };
 }
 
-/** Replace-navigates to the landing tab while `arrangements` or the channel arrangement hides the current tab. */
 export function useNavTabRedirect(parentRouteId: string, location: TabLocation, options: NavTabOptions = {}): void {
   const navigate = useNavigate();
   const target = navTabRedirectTarget(parentRouteId, location, options);

@@ -10,7 +10,6 @@ export interface SheetData {
   triggerRef: TriggerRef;
   side: 'bottom' | 'top' | 'right' | 'left';
   title?: ReactNode;
-  /** Names the sheet for assistive technology alone: the header and its close X stay out of view. */
   titleHidden?: boolean;
   /** After the title, outside the sheet's accessible name. */
   titleAside?: ReactNode;
@@ -44,14 +43,10 @@ interface SheetStoreState {
   create: (content: ReactNode, data: SheetData) => string;
   replace: (content: ReactNode, data: SheetData) => string;
   update: (id: string, updates: Partial<InternalSheet>) => void;
-  /** Closes the sheet: it plays its exit before its entry goes. */
   remove: (id: string, opts?: CloseOptions) => void;
   removeAll: (opts?: CloseOptions) => void;
-  /** Removes, as a cleanup, every sheet that neither is pinned nor keeps itself on a route change to `pathname`. */
   removeOnRouteChange: (pathname: string) => void;
-  /** Deletes the closed entries, of `id` alone when given. */
   drop: (id?: string) => void;
-  /** An open sheet: a closing one is not found. */
   get: (id: string) => InternalSheet | undefined;
 }
 
@@ -70,7 +65,7 @@ export const useSheeter = create<SheetStoreState>()((set, get) => ({
   replace: (content, data) => {
     if (!get().get(data.id)) return get().create(content, data);
 
-    // Merges into the open sheet: an option passed as undefined clears its value or takes its default.
+    // Updates the open sheet with this id in place, else opens it; an option passed as undefined is cleared.
     set((state) => ({ sheets: updateById(state.sheets, data.id, { ...withSheetDefaults(data), content }) }));
     return data.id;
   },

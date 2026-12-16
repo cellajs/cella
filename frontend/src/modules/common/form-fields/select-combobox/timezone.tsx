@@ -15,7 +15,7 @@ interface TimezoneOption extends ComboboxOption {
 }
 
 type TimezoneFormFieldProps<TFieldValues extends FieldValues> = BaseFormFieldProps<TFieldValues> & {
-  /** The picked country code: its zones are suggested, else the device's zone is. */
+  /** Its zones are suggested, else the device's. */
   country?: string | null;
 };
 
@@ -40,7 +40,6 @@ export function TimezoneFormField<TFieldValues extends FieldValues>({ country, .
     detail: entry.offsetLabel,
     keywords: `${entry.zone} ${entry.genericName} ${entry.offsetLabel}`,
     city: entry.city,
-    // Under its country's heading a row names its zone, which tells New York from Chicago
     subtitle: entry.country && !countryZones.includes(entry) ? entry.countryName : entry.genericName,
   }));
 

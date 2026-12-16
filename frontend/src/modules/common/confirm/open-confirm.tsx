@@ -26,7 +26,6 @@ interface DeleteAct extends Act {
 
 interface LabelledAct extends Act {
   label: TKey;
-  /** A confirm that deletes, removes or discards something is `destructive`. */
   variant?: 'default' | 'destructive';
   icon?: IconComponent;
 }
@@ -37,7 +36,6 @@ interface ContentConfirm {
 }
 
 type ConfirmOptions = {
-  /** Names the confirmation. */
   id: string;
   title: ReactNode;
   align?: DropdownData['align'];
@@ -82,14 +80,10 @@ export function openConfirm(trigger: HTMLElement, options: ConfirmOptions) {
 interface DeleteDialogOptions {
   id: string;
   triggerRef: TriggerRef;
-  /** E.g. `c:project`; the title and question count it. */
   resource: TKey;
   count: number;
-  /** A `Delete*` form; it closes the dialog itself. */
   content: ReactNode;
-  /** Replaces "Delete 3 projects". */
   title?: ReactNode;
-  /** Replaces the counted question. */
   description?: ReactNode;
 }
 

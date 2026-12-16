@@ -10,7 +10,6 @@ interface DateTooltipProps {
   className?: string;
 }
 
-/** Shows the exact date and time on hover; the span around `children` is the only box it adds. */
 export function DateTooltip({ date, children, className }: DateTooltipProps) {
   const content = dateFull(date);
   if (!content) return <span className={className}>{children}</span>;

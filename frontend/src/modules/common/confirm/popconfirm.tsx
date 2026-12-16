@@ -11,7 +11,6 @@ import { DropdownMenuGroup, DropdownMenuLabel } from '~/modules/ui/dropdown-menu
 
 interface PopConfirmProps {
   children: ReactNode;
-  /** A `NamedText` when the title names what the action hits. */
   title: ReactNode;
 }
 
@@ -30,7 +29,6 @@ export function PopConfirm({ children, title }: PopConfirmProps) {
 
   if (surface === 'drawer') {
     return (
-      // This lead sits where the menu's lead sits: the swap to the confirmation changes only the lead's sentence
       <div className="flex flex-col gap-2">
         <DrawerLead>{title}</DrawerLead>
         <DrawerRowGroup>{children}</DrawerRowGroup>

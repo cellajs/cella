@@ -27,7 +27,6 @@ export interface ComboboxOption {
   value: string;
   label: string;
   icon?: ReactNode;
-  /** Muted text at the end of the row. */
   detail?: string;
   /** Text the search matches besides the label. */
   keywords?: string;
@@ -44,7 +43,6 @@ export interface ComboboxSelectProps<TOption extends ComboboxOption = ComboboxOp
   onChange: (value: string) => void;
   /** Listed first under `label`, in the given order, and left out of the rest of the list. */
   suggested?: { label: string; values: readonly string[] };
-  /** Row content between icon and detail. */
   renderOption?: (option: TOption) => ReactNode;
   clearable?: boolean;
   disabled?: boolean;
@@ -89,7 +87,6 @@ export function ComboboxSelect<TOption extends ComboboxOption>({
           { label: '', items: options.filter((option) => !suggestedOptions.includes(option)) },
         ]
       : null;
-  // While typing, the picked value's icon and detail would describe an option the query may no longer match
   const showPicked = !!selectedOption && !open;
 
   const renderItem = (option: TOption) => (

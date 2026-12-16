@@ -10,14 +10,12 @@ import { memoryBoot, memoryStorage } from '~/lib/memory-boot';
 
 export type Mode = 'light' | 'dark';
 
-/** `system` follows the browser's `prefers-contrast`. */
 export type Contrast = User['contrast'];
 
 interface UIStoreState {
   mode: Mode;
   setMode: (mode: Mode) => void;
 
-  /** `'none'` keeps the default theme. */
   theme: Theme;
   setTheme: (theme: Theme) => void;
 
@@ -32,12 +30,10 @@ interface UIStoreState {
   hintsSeen: string[];
   setHintSeen: (hintId: string) => void;
 
-  /** Hides non-essential UI; not persisted. */
   focusView: boolean;
   setFocusView: (focusView: boolean) => void;
 }
 
-// Guarded so tests in a node environment can import modules that reach this store
 const browserMode = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 
 const initStore: Pick<UIStoreState, 'mode' | 'theme' | 'contrast' | 'publicAlertsSeen' | 'hintsSeen' | 'focusView'> = {

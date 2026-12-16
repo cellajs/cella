@@ -61,9 +61,7 @@ interface SelectDrawerProps<TValue extends string> extends SelectDrawerRowsProps
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: ReactNode;
-  /** Names the sheet for screen readers only. */
   titleHidden?: boolean;
-  /** Names what the choice applies to, in place of the visible title. */
   lead?: ReactNode;
 }
 
@@ -86,7 +84,6 @@ export function SelectDrawer<TValue extends string>({
         <DrawerHeader className={cn(!headerShown && 'sr-only')}>
           <DrawerTitle>{title}</DrawerTitle>
         </DrawerHeader>
-        {/* Matches the dropdowner drawer's inset: a select sheet and a menu sheet start their rows at one height */}
         <div className="flex flex-col gap-2 p-4 pb-[calc(1rem+var(--bottom-inset))]">
           {lead && <DrawerLead className="line-clamp-2">{lead}</DrawerLead>}
           <SelectDrawerRows options={options} selected={selected} onSelect={onSelect} />

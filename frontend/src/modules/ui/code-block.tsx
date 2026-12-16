@@ -3,7 +3,6 @@
 import type { ComponentProps } from 'react';
 import { cn } from '~/utils/cn';
 
-/** `not-prose` keeps the typography plugin's `pre` styles out of a docs body. */
 export function CodeBlock({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
@@ -27,7 +26,6 @@ export function CodeBlockActions({ className, ...props }: ComponentProps<'div'>)
   );
 }
 
-/** Children bring their own `code`, highlighted with `code-theme.ts`. */
 export function CodeBlockContent({ className, ...props }: ComponentProps<'pre'>) {
   return (
     <pre

@@ -5,9 +5,8 @@ import type { PositionedContentProps } from '~/modules/ui/popover';
 import { useCloseOnEscape } from '~/modules/ui/use-close-on-escape';
 import { cn } from '~/utils/cn';
 
-/** Hover time before a tooltip opens (ms). */
 export const tooltipDelay = 300;
-/** Within this time after a tooltip closes, the next one opens without delay (ms). */
+/** Ms after a close within which the next tooltip opens at once. */
 export const tooltipTimeout = 400;
 
 export function TooltipProvider({ delay = tooltipDelay, timeout = tooltipTimeout, ...props }: TooltipPrimitive.Provider.Props) {
@@ -37,7 +36,6 @@ export function TooltipContent({
 }: TooltipPrimitive.Popup.Props &
   Pick<TooltipPrimitive.Positioner.Props, 'side' | 'align' | 'sideOffset' | 'anchor'> &
   Pick<PositionedContentProps, 'container'> & {
-    /** Hides the tooltip while its trigger is scrolled out of view. */
     hideWhenDetached?: boolean;
   }) {
   return (

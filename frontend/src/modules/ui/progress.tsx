@@ -3,7 +3,7 @@
 import { Progress as ProgressPrimitive } from '@base-ui/react/progress';
 import { cn } from '~/utils/cn';
 
-/** `value` is a percentage; a null `value` shows a moving segment for a run nothing measures yet. */
+/** `value` in percent; null shows a moving segment. */
 export function Progress({ className, value, ...props }: ProgressPrimitive.Root.Props & { value?: number | null }) {
   return (
     <ProgressPrimitive.Root

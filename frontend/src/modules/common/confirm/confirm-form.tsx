@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { ChevronLeftIcon, LoaderCircleIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
+import { ChevronLeftIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOnlineManager } from '~/hooks/use-online-manager';
@@ -12,6 +12,7 @@ import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { Button } from '~/modules/ui/button';
 import { DrawerRowGroup, DrawerRowSeparator } from '~/modules/ui/drawer';
+import { cn } from '~/utils/cn';
 
 export interface ConfirmFormProps {
   /** Translated. */
@@ -88,37 +89,26 @@ export function ConfirmForm({
     onConfirm();
   };
 
-  if (surface === 'drawer') {
-    return (
-      <DrawerRowGroup>
-        <Button
-          variant="row"
-          data-autofocus={!cancelFirst || undefined}
-          aria-busy={pending || undefined}
-          disabled={pending}
-          onClick={confirm}
-          className={cancelFirst ? 'text-destructive' : 'font-medium'}
-        >
-          {pending ? <LoaderCircleIcon className="animate-spin" /> : ActIcon && <ActIcon />}
-          {label}
-        </Button>
-        <DrawerRowSeparator />
-        <Button variant="row" data-autofocus={cancelFirst || undefined} onClick={handleCancel}>
-          <CancelIcon />
-          {t(cancelLabel)}
-        </Button>
-      </DrawerRowGroup>
-    );
-  }
-
-  return (
+  const inDrawer = surface === 'drawer';
+  const rows = (
     <>
-      <DropdownActionItem icon={ActIcon} variant={variant} loading={pending} closeOnSelect={false} initialFocus={!cancelFirst} onSelect={confirm}>
+      <DropdownActionItem
+        icon={ActIcon}
+        variant={variant}
+        loading={pending}
+        closeOnSelect={false}
+        initialFocus={!cancelFirst}
+        onSelect={confirm}
+        className={cn(inDrawer && !cancelFirst && 'font-medium')}
+      >
         {label}
       </DropdownActionItem>
+      {inDrawer && <DrawerRowSeparator />}
       <DropdownActionItem icon={CancelIcon} closeOnSelect={false} initialFocus={cancelFirst} onSelect={handleCancel}>
         {t(cancelLabel)}
       </DropdownActionItem>
     </>
   );
+
+  return inDrawer ? <DrawerRowGroup>{rows}</DrawerRowGroup> : rows;
 }

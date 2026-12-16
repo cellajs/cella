@@ -13,7 +13,6 @@ interface SubmitButtonProps extends Omit<ButtonProps, 'type'> {
   icon?: ReactNode;
 }
 
-/** With `icon`, loading swaps the icon for a spinner; without, the spinner overlays the button. */
 export function SubmitButton({ onClick, children, allowOffline, loading, disabled, icon, ...props }: SubmitButtonProps) {
   const { t } = useTranslation();
   const isOnline = useOnlineManager();

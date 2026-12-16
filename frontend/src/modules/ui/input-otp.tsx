@@ -5,7 +5,6 @@ import { MinusIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { cn } from '~/utils/cn';
 
-/** One input per slot, Field-aware, `autoComplete="one-time-code"` by default. */
 export function InputOTP({ className, ...props }: OTPField.Root.Props) {
   return <OTPField.Root data-slot="input-otp" className={cn('flex items-center gap-2 data-disabled:opacity-50', className)} {...props} />;
 }
@@ -19,7 +18,7 @@ export function InputOTPSlot({ className, ...props }: OTPField.Input.Props) {
     <OTPField.Input
       data-slot="input-otp-slot"
       className={cn(
-        'border-input bg-background focus:border-ring focus:ring-ring data-invalid:border-destructive relative size-9 border-y border-r text-center text-sm outline-hidden transition-all first:rounded-l-md first:border-l last:rounded-r-md focus:z-10 focus:ring-2 disabled:cursor-not-allowed',
+        'border-input bg-background focus:border-ring focus:ring-ring data-invalid:border-destructive relative size-9 border-y border-r text-center text-sm transition-all first:rounded-l-md first:border-l last:rounded-r-md focus:z-10 focus:ring-2 focus:outline-hidden disabled:cursor-not-allowed',
         className,
       )}
       {...props}

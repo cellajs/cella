@@ -20,7 +20,7 @@ import { healthQueryOptions } from '~/modules/navigation/panels/query';
 import { type GradedStatusEntry, gradeStatusEntries, worstEntryStatus } from '~/modules/navigation/panels/status-entries';
 import { Badge } from '~/modules/ui/badge';
 import { Button } from '~/modules/ui/button';
-import { HoverCard, HoverCardContent, HoverCardTrigger } from '~/modules/ui/hover-card';
+import { Popover, PopoverContent, PopoverTrigger } from '~/modules/ui/popover';
 import { Skeleton } from '~/modules/ui/skeleton';
 
 const statusVariant: Record<HealthStatus, StatusDotVariant> = { healthy: 'success', degraded: 'warning', unhealthy: 'destructive' };
@@ -29,12 +29,12 @@ function StatusEntryCard({ graded: { entry, status, component, reason } }: { gra
   const { t } = useTranslation();
 
   return (
-    <HoverCard>
-      <HoverCardTrigger render={<button type="button" />} className="focus-effect flex items-center gap-2 rounded-sm px-1 py-1 text-left text-xs">
+    <Popover>
+      <PopoverTrigger openOnHover closeDelay={150} className="focus-effect flex items-center gap-2 rounded-sm px-1 py-1 text-left text-xs">
         <StatusDot variant={statusVariant[status]} className="mx-1" />
         <span className="min-w-0">{t(entry.label)}</span>
-      </HoverCardTrigger>
-      <HoverCardContent side="top" className="flex w-60 flex-col gap-1 p-3">
+      </PopoverTrigger>
+      <PopoverContent side="top" aria-label={t(entry.label)} className="flex w-60 flex-col gap-1 p-3 text-sm">
         <p className="font-medium">{t(entry.label)}</p>
         <p className="text-muted-foreground text-xs">{t(entry.description)}</p>
         {status !== 'healthy' && (
@@ -44,8 +44,8 @@ function StatusEntryCard({ graded: { entry, status, component, reason } }: { gra
             {component && <span className="text-muted-foreground truncate font-mono">{reason ? `${component}: ${reason}` : component}</span>}
           </p>
         )}
-      </HoverCardContent>
-    </HoverCard>
+      </PopoverContent>
+    </Popover>
   );
 }
 

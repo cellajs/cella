@@ -21,7 +21,6 @@ const { Button } = await import('~/modules/ui/button');
 const { Combobox, ComboboxInput, ComboboxItem, ComboboxList } = await import('~/modules/ui/combobox');
 const { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } = await import('~/modules/ui/select');
 const { Tabs, TabsList, TabsTrigger } = await import('~/modules/ui/tabs');
-const { Textarea } = await import('~/modules/ui/textarea');
 const { FormField, FormItem, FormLabel } = await import('~/modules/ui/form');
 const { SelectRoleRadio } = await import('~/modules/common/form-fields/select-role-radio');
 const { SelectRoles } = await import('~/modules/system/select-roles');
@@ -203,18 +202,6 @@ describe('TabsTrigger', () => {
     expect(embed.hasAttribute('data-active')).toBe(false);
     expect(upload.className).toContain('data-active:bg-background');
     expect(upload.className).toContain('caller-class');
-  });
-});
-
-describe('Textarea', () => {
-  it('hands the node to a caller ref while auto-resize keeps working', async () => {
-    const ref = createRef<HTMLTextAreaElement>();
-    const el = await render(<Textarea ref={ref} autoResize />);
-    const textarea = el.querySelector('textarea') as HTMLTextAreaElement;
-
-    expect(ref.current).toBe(textarea);
-    // Auto-resize writes an explicit height only after it receives the node.
-    expect(textarea.style.height).not.toBe('');
   });
 });
 

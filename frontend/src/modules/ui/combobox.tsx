@@ -7,7 +7,6 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '
 import { popupSideOffset } from '~/modules/ui/popover';
 import { cn } from '~/utils/cn';
 
-/** Highlights the first match while typing, which Enter picks without arrow keys. */
 export function Combobox<Value, Multiple extends boolean | undefined = false>(props: ComboboxPrimitive.Root.Props<Value, Multiple>) {
   return <ComboboxPrimitive.Root autoHighlight {...props} />;
 }
@@ -32,7 +31,6 @@ function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
 interface ComboboxInputProps extends ComboboxPrimitive.Input.Props {
   showTrigger?: boolean;
   showClear?: boolean;
-  /** Muted text ahead of the trigger and clear buttons. */
   detail?: ReactNode;
 }
 
@@ -45,7 +43,6 @@ export function ComboboxInput({
   showClear = false,
   ...props
 }: ComboboxInputProps) {
-  // Base UI's group part anchors the popup: the popup takes the field's full width
   return (
     <ComboboxPrimitive.InputGroup render={<InputGroup className={cn('w-auto', className)} />}>
       <ComboboxPrimitive.Input render={<InputGroupInput disabled={disabled} />} {...props} />
@@ -85,7 +82,7 @@ export function ComboboxContent({
           data-slot="combobox-content"
           className={cn(
             'popup-motion',
-            'group/combobox-content bg-popover text-popover-foreground ring-foreground/10 *:data-[slot=input-group]:border-input/30 *:data-[slot=input-group]:bg-input/30 relative max-h-(--available-height) w-(--anchor-width) overflow-hidden rounded-md shadow-md ring-1 *:data-[slot=input-group]:m-1 *:data-[slot=input-group]:mb-0 *:data-[slot=input-group]:h-8',
+            'group/combobox-content bg-popover text-popover-foreground *:data-[slot=input-group]:border-input/30 *:data-[slot=input-group]:bg-input/30 relative max-h-(--available-height) w-(--anchor-width) overflow-hidden rounded-md border shadow-md *:data-[slot=input-group]:m-1 *:data-[slot=input-group]:mb-0 *:data-[slot=input-group]:h-8',
             className,
           )}
           {...props}
@@ -113,7 +110,7 @@ export function ComboboxItem({ className, children, ...props }: ComboboxPrimitiv
     <ComboboxPrimitive.Item
       data-slot="combobox-item"
       className={cn(
-        "active:bg-accent data-highlighted:bg-accent data-highlighted:text-accent-foreground relative flex w-full cursor-default items-center gap-2 rounded-sm px-3 py-1.5 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "active:bg-accent data-highlighted:bg-accent data-highlighted:text-accent-foreground relative flex w-full cursor-default items-center gap-2 rounded-sm px-3 py-1.5 text-sm select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:outline-hidden [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}
@@ -124,11 +121,9 @@ export function ComboboxItem({ className, children, ...props }: ComboboxPrimitiv
 }
 
 interface ComboboxItemIndicatorProps extends ComboboxPrimitive.ItemIndicator.Props {
-  /** An X in place of the check, on a selected row whose press would deselect it. */
   asRemove?: boolean;
 }
 
-/** Kept mounted so unselected rows reserve the space and trailing content stays column-aligned. */
 export function ComboboxItemIndicator({ className, asRemove, ...props }: ComboboxItemIndicatorProps) {
   const Icon = asRemove ? XIcon : CheckIcon;
   return (
@@ -165,7 +160,7 @@ export function ComboboxGroupLabel({ className, ...props }: ComboboxPrimitive.Gr
   return (
     <ComboboxPrimitive.GroupLabel
       data-slot="combobox-group-label"
-      className={cn('group-label px-2 py-1.5 text-xs pointer-coarse:px-3 pointer-coarse:py-2', className)}
+      className={cn('group-label px-3 py-1.5 text-xs pointer-coarse:py-2', className)}
       {...props}
     />
   );

@@ -1,8 +1,6 @@
 // review:unreviewed
 
-/** Props for motion/react; a component's own transition is a constant in its file, never a number in JSX. */
-
-/** A part that joins, leaves or is swapped by key: a fade on the shortest tier. */
+/** For a part that joins, leaves or is swapped by key. */
 export const fadeMotion = {
   initial: { opacity: 0 },
   animate: { opacity: 1 },
@@ -18,7 +16,7 @@ export const swapMotion = {
   transition: { duration: 0.15 },
 };
 
-/** For a toggle: height lays out every frame, and a block shown at first paint mounts with `initial={false}`. */
+/** For a toggled block; one shown at first paint takes `initial={false}`. */
 export const collapseMotion = {
   initial: { height: 0, opacity: 0 },
   animate: { height: 'auto', opacity: 1 },
@@ -26,7 +24,7 @@ export const collapseMotion = {
   transition: { duration: 0.2, ease: 'easeInOut' as const },
 };
 
-/** For `AnimatePresence mode="popLayout"`; a `MotionConfig` around the panes passes the transition on. */
+/** For `AnimatePresence mode="popLayout"`. */
 export const scaleInMotion = {
   initial: { scale: 0.9, opacity: 0 },
   animate: { scale: 1, opacity: 1 },

@@ -15,6 +15,7 @@ import { CopiedIcon } from '~/modules/common/copied-icon';
 import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
+import { ResponsiveSelect } from '~/modules/common/form-fields/responsive-select';
 import { SelectFormField } from '~/modules/common/form-fields/select-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { Spinner } from '~/modules/common/spinner';
@@ -33,7 +34,6 @@ import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '~/modu
 import { HelpText } from '~/modules/ui/help-toggle';
 import { Input } from '~/modules/ui/input';
 import { Label } from '~/modules/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/modules/ui/select';
 import { Switch } from '~/modules/ui/switch';
 import { Textarea } from '~/modules/ui/textarea';
 import { formResolver } from '~/utils/form-resolver';
@@ -119,22 +119,13 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
                 <Badge variant="outline">
                   {federationItems.find((item) => item.value === connection.federation)?.label ?? connection.federation}
                 </Badge>
-                <Select
+                <ResponsiveSelect
+                  aria-label={t('c:status')}
+                  options={statuses.map((status) => ({ value: status, label: t(`c:${status}`) }))}
                   value={connection.status}
-                  onValueChange={(status) => update({ path: { tenantId: tenant.id, connectionId: connection.id }, body: { status } })}
-                  items={statuses.map((status) => ({ value: status, label: t(`c:${status}`) }))}
-                >
-                  <SelectTrigger className="ml-auto w-36">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {statuses.map((status) => (
-                      <SelectItem key={status} value={status}>
-                        {t(`c:${status}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  onChange={(status) => update({ path: { tenantId: tenant.id, connectionId: connection.id }, body: { status } })}
+                  className="ml-auto w-36"
+                />
               </div>
               <div className="text-muted-foreground grid gap-1">
                 <span className="wrap-anywhere">

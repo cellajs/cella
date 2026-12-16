@@ -3,7 +3,6 @@
 import { onlineManager } from '@tanstack/react-query';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { BuildingIcon, ChevronUpIcon, HouseIcon, MessageCircleQuestionMarkIcon, RefreshCwIcon } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { FallbackProps } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
@@ -16,35 +15,33 @@ import { AppFooter } from '~/modules/common/app-footer';
 import { askForHelp } from '~/modules/common/chat-support/ask-for-help';
 import { Dialoger } from '~/modules/common/dialoger/dialoger';
 import { Dropdowner } from '~/modules/common/dropdowner/dropdowner';
-import { collapseMotion } from '~/modules/common/motion-presets';
 import { Button } from '~/modules/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '~/modules/ui/card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/modules/ui/collapsible';
 import { cn } from '~/utils/cn';
 
 interface ErrorNoticeProps {
   boundary: BoundaryType;
-  /** From the boundary; a value that is not an `Error` counts as no error. */
+  /** A value that is not an `Error` counts as no error. */
   error?: unknown;
   children?: ReactNode;
   resetErrorBoundary?: () => void;
   homePath?: string;
 }
 
-/** A failed route chunk: Chrome and Firefox name a dynamically imported module, Safari a module script. */
+/** Chrome and Firefox report a 'dynamically imported module', Safari a 'module script'. */
 const isChunkLoadFailure = (error: unknown): error is TypeError =>
   error instanceof TypeError && /dynamically imported module|Importing a module script failed/.test(error.message);
 
 const errorDetailRows = (error: ApiError) =>
   [
     ['c:request_id', error.instance],
-    // A server error carries the time it was raised; a browser error shows the time of render.
     ['c:timestamp', new Date(error.timestamp ?? Date.now()).toUTCString()],
     ['c:message', error.message],
     ['c:type', error.type],
     ['c:resource_type', error.entityType],
     ['c:http_status', error.status],
     ['c:severity', error.severity],
-    // A rollout mismatch reads at a glance: both releases cut to the ten characters deploy logs print
     ['c:server_version', error.version?.slice(0, 10)],
     ['c:app_version', __APP_VERSION__.slice(0, 10)],
   ] as const;
@@ -55,42 +52,35 @@ function ErrorDetails({ error }: { error: ApiError }) {
 
   return (
     <CardContent className="text-destructive px-0 py-4 font-mono whitespace-pre-wrap sm:px-0">
-      <Button variant="link" size="sm" onClick={() => setShowDetails((prev) => !prev)} className="text-destructive flex w-full whitespace-pre-wrap">
-        <span>{showDetails ? t('c:hide_details') : t('c:show_details')}</span>
-        <ChevronUpIcon className={cn('transition-transform', !showDetails && 'rotate-180')} />
-      </Button>
-
-      <AnimatePresence>
-        {showDetails && (
-          <motion.div {...collapseMotion} className="overflow-hidden">
-            <div className="mx-auto grid w-fit grid-cols-[auto_1fr] place-items-start gap-1 pb-4 text-sm">
-              {errorDetailRows(error).map(([label, value]) => (
-                <Fragment key={label}>
-                  <div className="justify-self-end pr-4 font-medium">{t(label)}</div>
-                  <div className="wrap-anywhere">{value || '-'}</div>
-                </Fragment>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <Collapsible open={showDetails} onOpenChange={setShowDetails}>
+        <CollapsibleTrigger render={<Button variant="link" size="sm" className="text-destructive flex w-full whitespace-pre-wrap" />}>
+          <span>{showDetails ? t('c:hide_details') : t('c:show_details')}</span>
+          <ChevronUpIcon className={cn('transition-transform', !showDetails && 'rotate-180')} />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="mx-auto grid w-fit grid-cols-[auto_1fr] place-items-start gap-1 pb-4 text-sm">
+            {errorDetailRows(error).map(([label, value]) => (
+              <Fragment key={label}>
+                <div className="justify-self-end pr-4 font-medium">{t(label)}</div>
+                <div className="wrap-anywhere">{value || '-'}</div>
+              </Fragment>
+            ))}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
     </CardContent>
   );
 }
 
-/**
- * `boundary` names the layout still standing around the notice, which decides what the notice renders itself.
- * An embedded page offers no way out of the frame: a reload loses the token, and the footer's links leave the frame.
- */
+/** `boundary` is the layout still standing around the notice; an embedded page gets no link out, which would lose its token. */
 export function ErrorNotice({ error, children, resetErrorBoundary, boundary, homePath = '/' }: ErrorNoticeProps) {
   const { t } = useTranslation();
   const router = useRouter();
-  // The page on screen: while a navigation away is pending, `location` already holds the next page.
+  // `location` already holds the next page while a navigation away is pending.
   const shownLocation = useRouterState({ select: (state) => state.resolvedLocation ?? state.location });
   const contactButtonRef = useRef<HTMLButtonElement>(null);
   const secondaryVariant = boundary === 'auth' ? 'glass' : 'secondary';
 
-  // A route chunk that could not load shows the notice of a request without an answer: both wait for the connection.
   const knownError = isChunkLoadFailure(error) ? new NetworkError(error.message, { cause: error }) : error instanceof Error ? error : undefined;
   const apiError = knownError instanceof ApiError ? knownError : undefined;
   const severity = knownError ? apiError?.severity : shownLocation.search.severity;
@@ -98,7 +88,6 @@ export function ErrorNotice({ error, children, resetErrorBoundary, boundary, hom
 
   const ssoConnectionId = apiError?.type === 'sso_required' ? apiError.connectionId : undefined;
 
-  // Reset before a route change so the error state is not retained
   useEffect(() => router.subscribe('onBeforeRouteMount', () => resetErrorBoundary?.()), [router, resetErrorBoundary]);
 
   // Retries only on the switch to online: a request that fails while online must not loop.
@@ -112,7 +101,7 @@ export function ErrorNotice({ error, children, resetErrorBoundary, boundary, hom
     });
   }, [unreachable, router, resetErrorBoundary]);
 
-  // No boundary reset: the reload can wait on a worker handover, and a reset would rerun the failed route meanwhile
+  // No boundary reset: the failed route would rerun while the reload waits on a worker handover.
   const handleReload = () => void reloadApp();
 
   const handleGoToHome = () => {
@@ -122,7 +111,7 @@ export function ErrorNotice({ error, children, resetErrorBoundary, boundary, hom
 
   return (
     <>
-      {/* At the root no layout is left to host what the notice and its footer open */}
+      {/* At the root no layout hosts the overlays the notice opens. */}
       {boundary === 'root' && (
         <>
           <Dialoger />

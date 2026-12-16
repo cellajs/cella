@@ -9,7 +9,6 @@ interface CancelButtonProps extends ButtonProps {
   dirty: boolean;
 }
 
-/** Slides in and out in a `FormActions` row on a phone. */
 export function CancelButton({ dirty, className, ...props }: CancelButtonProps) {
   const { t } = useTranslation();
 

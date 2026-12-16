@@ -8,7 +8,6 @@ import { useUIStore } from '~/modules/common/ui-store';
 
 const thumbnailRoute = getRouteApi('/_public/thumbnail');
 
-/** The app's link preview, or with `file` a file kind's. */
 export function ThumbnailPage() {
   const file = thumbnailRoute.useSearch({ select: (search) => search.file });
   return file ? <FileKindThumbnail kind={file} /> : <AppThumbnail />;
@@ -21,7 +20,6 @@ function AppThumbnail() {
 
   return (
     <main className="rich-gradient bg-background relative isolate h-[630px] w-[1200px] overflow-hidden">
-      {/* Inside the 60px margin every link preview keeps, at a size Slack's 360px-wide preview still reads */}
       <h1 className="font-heading text-foreground absolute inset-x-15 top-15.5 text-center text-[66px] leading-19 font-extrabold tracking-[-0.025em] text-balance">
         {t('c:tagline.text')}
       </h1>
@@ -32,7 +30,7 @@ function AppThumbnail() {
   );
 }
 
-/** A file share link's preview shows its kind, never the file; `pnpm cella shoot` writes one per kind. */
+/** One per file kind: a share link's preview never shows the file itself. */
 function FileKindThumbnail({ kind }: { kind: FileKindName }) {
   const { t } = useTranslation();
   const { icon: Icon, label } = fileKindView(kind);

@@ -12,18 +12,6 @@ const toggleVariants = cva(
   },
 );
 
-export function Toggle({
-  className,
-  size,
-  value,
-  ...props
-}: Omit<TogglePrimitive.Props, 'value'> & VariantProps<typeof toggleVariants> & { value?: string | number | readonly string[] }) {
-  return (
-    <TogglePrimitive
-      data-slot="toggle"
-      className={cn(toggleVariants({ size, className }))}
-      value={value != null ? String(value) : undefined}
-      {...props}
-    />
-  );
+export function Toggle({ className, size, ...props }: TogglePrimitive.Props & VariantProps<typeof toggleVariants>) {
+  return <TogglePrimitive data-slot="toggle" className={cn(toggleVariants({ size }), className)} {...props} />;
 }

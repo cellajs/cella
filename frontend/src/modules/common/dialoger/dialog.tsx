@@ -17,7 +17,6 @@ import { isHoverContentOpen } from '~/utils/is-hover-content-open';
 export function DialogerDialog({ dialog }: { dialog: InternalDialog }) {
   const { id, open, description, title, layout, className, layer } = dialog;
 
-  // A phone has no room beside the form: below `sm` the dialog ignores its container and fills the screen.
   const isMobile = useBreakpointBelow('sm');
   const container = isMobile ? undefined : dialog.container;
   const containerElement = isMobile ? undefined : dialog.containerElement;
@@ -65,7 +64,6 @@ export function DialogerDialog({ dialog }: { dialog: InternalDialog }) {
         finalFocus={() => finalFocusFor(dialog.triggerRef, String(id))}
       >
         {title && (
-          // Inline, the page has no padding: top-4 keeps the stuck header off the window's edge
           <DialogHeader
             sticky
             closeButton={!isDock}

@@ -12,11 +12,7 @@ export interface DialogData {
   description?: ReactNode;
   /** Below `sm` a bottom drawer; defaults to true unless the layout is `search` or `page`. */
   drawerOnMobile?: boolean;
-  /**
-   * `search` shows no header, and below `sm` pins its content's `SearchDialogBar`, whose X closes it, to the top.
-   * `page` scrolls a tall dialog through the viewport. `dock` docks at the bottom of the sheet holding the trigger,
-   * else of the screen, without a close X.
-   */
+  /** `search`: no header, `SearchDialogBar` closes it; `page`: scrolls in the viewport; `dock`: bottom of the trigger's sheet or the screen. */
   layout?: 'search' | 'page' | 'dock';
   className?: string;
   container?: {
@@ -43,14 +39,12 @@ export interface InternalDialog extends DialogData {
 interface DialogStoreState {
   dialogs: InternalDialog[];
 
+  /** Opens `content`; an open dialog with the same id is replaced, without its `onClose`. */
   create: (content: ReactNode, data: DialogData) => string | number;
   update: (id: number | string, updates: Partial<InternalDialog>) => void;
-  /** Closes the dialog: it plays its exit before its entry goes. */
   remove: (id: number | string, opts?: CloseOptions) => void;
   removeAll: (opts?: CloseOptions) => void;
-  /** Deletes the closed entries, of `id` alone when given. */
   drop: (id?: number | string) => void;
-  /** An open dialog: a closing one is not found. */
   get: (id: number | string) => InternalDialog | undefined;
   scrollToTop: (id: number | string) => void;
 }

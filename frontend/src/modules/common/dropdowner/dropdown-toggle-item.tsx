@@ -12,7 +12,6 @@ interface DropdownToggleItemProps {
   children: ReactNode;
 }
 
-/** Turns one setting on or off and keeps the menu open. */
 export function DropdownToggleItem({ checked, onCheckedChange, children }: DropdownToggleItemProps) {
   const inDrawer = useInDrawer();
 

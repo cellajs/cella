@@ -147,7 +147,7 @@ function PanelBoard({ board }: { board: Board }) {
   return (
     <div data-frame style={{ width, height: 200 }} className={parent === 'clip' ? 'overflow-x-clip' : undefined}>
       {parent === 'scroll' ? (
-        <ScrollArea className="h-[200px]" viewportClassName="overflow-y-hidden! overscroll-x-none overscroll-y-auto" horizontalScroll>
+        <ScrollArea className="h-[200px]" viewportClassName="overflow-y-hidden! overscroll-x-none overscroll-y-auto">
           {group}
         </ScrollArea>
       ) : (

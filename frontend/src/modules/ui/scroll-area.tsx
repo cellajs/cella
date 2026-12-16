@@ -8,8 +8,6 @@ import { cn } from '~/utils/cn';
 interface ScrollAreaProps extends ScrollAreaPrimitive.Root.Props {
   viewportRef?: RefObject<HTMLDivElement | null>;
   viewportClassName?: string;
-  /** Keeps Base UI's `min-width: fit-content` on the content. */
-  horizontalScroll?: boolean;
   autoScrollOnDrag?: boolean | 'vertical' | 'horizontal';
   disableTrackClick?: boolean;
   /** Takes the viewport out of the tab order: only for content whose own tab stops scroll it. */
@@ -22,7 +20,6 @@ export function ScrollArea({
   id,
   viewportRef: externalViewportRef,
   viewportClassName,
-  horizontalScroll,
   autoScrollOnDrag,
   disableTrackClick,
   disableViewportTabStop,
@@ -37,20 +34,17 @@ export function ScrollArea({
     return autoScrollForElements({ element: viewportRef.current, ...(axis && { getAllowedAxis: () => axis }) });
   }, [autoScrollOnDrag, viewportRef]);
 
-  // Base UI's ResizeObserver cannot fire on content pinned to 100% height: a scroll event triggers the recompute
+  // Base UI hears no resize when a row grows only sideways: a scroll event makes it measure the overflow again
   useEffect(() => {
     const viewport = viewportRef.current;
-    if (typeof MutationObserver === 'undefined' || !viewport) return;
+    if (!viewport) return;
     let lastWidth = viewport.scrollWidth;
-    let lastHeight = viewport.scrollHeight;
     let frame = 0;
     const observer = new MutationObserver(() => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const { scrollWidth, scrollHeight } = viewport;
-        if (scrollWidth === lastWidth && scrollHeight === lastHeight) return;
-        lastWidth = scrollWidth;
-        lastHeight = scrollHeight;
+        if (viewport.scrollWidth === lastWidth) return;
+        lastWidth = viewport.scrollWidth;
         viewport.dispatchEvent(new Event('scroll'));
       });
     });
@@ -69,9 +63,10 @@ export function ScrollArea({
         ref={viewportRef}
         // A spread: an undefined `tabIndex` would replace the one Base UI gives a viewport that scrolls
         {...(disableViewportTabStop && { tabIndex: -1 })}
-        className={cn('focus-effect focus-inset size-full touch-manipulation rounded-[inherit] outline-hidden', viewportClassName)}
+        // A grid row grows with its content and fills a taller frame: a sticky header holds, and `h-full` still resolves
+        className={cn('focus-effect focus-inset grid size-full touch-manipulation grid-cols-[100%] rounded-[inherit]', viewportClassName)}
       >
-        <ScrollAreaPrimitive.Content style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: horizontalScroll ? undefined : 0 }}>
+        <ScrollAreaPrimitive.Content className="flex flex-col" style={{ minWidth: 0 }}>
           {children}
         </ScrollAreaPrimitive.Content>
       </ScrollAreaPrimitive.Viewport>

@@ -86,7 +86,7 @@ export function SidebarNavButton({
         aria-current={isCurrent || undefined}
         // Hover scales the icon and adds no fill: a fill means only that the button's sheet is open
         className={cn(
-          'group text-foreground data-[collapsed=true]:w-sidebar-collapsed h-14 justify-center transition-[width] duration-200 ease-linear ring-inset data-[active=false]:hover:bg-transparent [&>svg]:size-5',
+          'group text-foreground data-[collapsed=true]:w-sidebar-collapsed focus-inset h-14 justify-center transition-[width] duration-200 ease-linear data-[active=false]:hover:bg-transparent [&>svg]:size-5',
           className,
         )}
       >

@@ -4,13 +4,12 @@ import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { useMatchRanges } from '~/modules/common/match-highlight/match-terms';
 import { cn } from '~/utils/cn';
 
-// The kept end: 12 characters for an extension or domain, up to 20 to start at a word or an `@`.
+// Characters kept at the end: an extension or a domain, stretched to start at a word or an `@`.
 const keptEndLength = 12;
 const maxKeptEndLength = 20;
 
 interface MiddleCutProps {
   text: string;
-  /** Takes the link underline, which stops at this inline-flex box. */
   className?: string;
 }
 
@@ -19,7 +18,7 @@ export function MiddleCut({ text, className }: MiddleCutProps) {
   const endStart = Math.max(text.length - keptEndLength, Math.ceil(text.length / 2));
   const boundary = Math.max(text.lastIndexOf(' ', endStart) + 1, text.lastIndexOf('@', endStart));
   const naturalSplit = boundary > 0 && text.length - boundary <= maxKeptEndLength ? boundary : endStart;
-  // A match the ellipsis could hide starts the kept end if the kept end stays within twice `maxKeptEndLength`.
+  // A search match the cut would hide starts the kept end, up to twice its usual length.
   const splitAt =
     matchStart !== undefined && matchStart < naturalSplit && text.length - matchStart <= 2 * maxKeptEndLength ? matchStart : naturalSplit;
 

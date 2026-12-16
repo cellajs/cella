@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { isTKey } from '~/lib/i18n-locales';
 import { Badge } from '~/modules/ui/badge';
 
-/** Labels `<entity>:<read|write>` from the entity's plural: an app's own entity types need no keys of their own. */
+/** Reads a `<entity>:<read|write>` scope out in words, from the entity's plural key. */
 export const scopeLabel = (t: TFunction, scope: string) => {
   const [entity, verb] = scope.split(':');
   const plural = `c:${entity}_other`;

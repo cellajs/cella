@@ -2,12 +2,8 @@
 
 import { Select as SelectPrimitive } from '@base-ui/react/select';
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
-import { createContext, use, useState } from 'react';
 import { type PositionedContentProps, popupSideOffset } from '~/modules/ui/popover';
 import { cn } from '~/utils/cn';
-
-// Hands the value to SelectItem for its check mark: Base UI's ItemIndicator can show a stale selection.
-const SelectValueContext = createContext<string | readonly string[] | null | undefined>(undefined);
 
 interface SelectProps<V extends string, Multiple extends boolean | undefined> extends Omit<SelectPrimitive.Root.Props<V, Multiple>, 'onValueChange'> {
   /** Not called when Base UI sets the value to `null`. */
@@ -15,28 +11,15 @@ interface SelectProps<V extends string, Multiple extends boolean | undefined> ex
 }
 
 /** Pass `items` when labels differ from values: SelectValue reads them before the popup has ever mounted. */
-export function Select<V extends string, Multiple extends boolean | undefined = false>({
-  onValueChange,
-  value,
-  defaultValue,
-  ...props
-}: SelectProps<V, Multiple>) {
-  // Mirrors an uncontrolled value for the check mark in SelectItem
-  const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue);
-
+export function Select<V extends string, Multiple extends boolean | undefined = false>({ onValueChange, ...props }: SelectProps<V, Multiple>) {
   return (
-    <SelectValueContext value={value === undefined ? uncontrolledValue : value}>
-      <SelectPrimitive.Root
-        data-slot="select"
-        value={value}
-        defaultValue={defaultValue}
-        onValueChange={(nextValue) => {
-          setUncontrolledValue(nextValue);
-          if (nextValue !== null) onValueChange?.(nextValue);
-        }}
-        {...props}
-      />
-    </SelectValueContext>
+    <SelectPrimitive.Root
+      data-slot="select"
+      onValueChange={(value) => {
+        if (value !== null) onValueChange?.(value);
+      }}
+      {...props}
+    />
   );
 }
 
@@ -103,21 +86,18 @@ export function SelectLabel({ className, ...props }: SelectPrimitive.GroupLabel.
 }
 
 export function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Props) {
-  const selectValue = use(SelectValueContext);
-  const isSelected = Array.isArray(selectValue) ? selectValue.includes(props.value) : selectValue !== undefined && selectValue === props.value;
-
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "active:bg-accent active:text-accent-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "active:bg-accent active:text-accent-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:outline-hidden [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}
     >
-      <span className="absolute right-2 flex size-3.5 items-center justify-center">
-        {isSelected && <CheckIcon className="text-success size-4" />}
-      </span>
+      <SelectPrimitive.ItemIndicator className="absolute right-2 flex size-3.5 items-center justify-center">
+        <CheckIcon className="text-success size-4" />
+      </SelectPrimitive.ItemIndicator>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
     </SelectPrimitive.Item>
   );

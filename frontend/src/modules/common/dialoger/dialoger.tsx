@@ -13,7 +13,6 @@ export function Dialoger() {
 
   useOnPathChange(() => dialoger.getState().removeAll({ isCleanup: true }));
 
-  // Crossing the breakpoint remounts a dialog, which cuts its exit short
   useEffect(() => dialoger.getState().drop(), [isMobile]);
 
   if (!dialogs.length) return null;

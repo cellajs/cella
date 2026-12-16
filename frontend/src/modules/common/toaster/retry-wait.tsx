@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface RetryWaitProps {
-  /** Timestamp (ms) at which the restriction ends. */
+  /** Epoch in ms. */
   until: number;
 }
 

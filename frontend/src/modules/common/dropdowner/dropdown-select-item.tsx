@@ -13,7 +13,6 @@ interface DropdownSelectItemProps {
   children: ReactNode;
 }
 
-/** The check stays in the layout while unselected, to keep the labels aligned in a column. */
 export function DropdownSelectItem({ selected, onSelect, icon, children }: DropdownSelectItemProps) {
   return (
     <DropdownActionItem icon={icon} selected={selected} onSelect={onSelect}>

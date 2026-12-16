@@ -7,7 +7,6 @@ import { cn } from '~/utils/cn';
 
 const sizes = { sm: 'size-4', md: 'size-8', lg: 'size-12' };
 
-/** How long a pending state waits before it shows a spinner: a fast answer shows none. */
 export const spinnerDelayMs = 300;
 
 interface SpinnerProps {
@@ -16,10 +15,7 @@ interface SpinnerProps {
   noDelay?: boolean;
 }
 
-/**
- * Stands for content that loads: a labelled status, shown after `spinnerDelayMs`.
- * A busy control draws `LoaderCircleIcon` in its icon slot without a role, and states that it is busy (`Button` `loading`, `aria-busy`).
- */
+/** Stands for content that loads; a busy control draws `LoaderCircleIcon` in its icon slot and sets `aria-busy`. */
 export function Spinner({ size = 'md', className, noDelay = false }: SpinnerProps) {
   const { t } = useTranslation();
   const held = useDelayedFlag(true, spinnerDelayMs);

@@ -20,7 +20,7 @@ export function SearchHistoryGroup({ searches, onRemove }: { searches: string[];
 
   return (
     <ComboboxGroup className="p-1">
-      <ComboboxGroupLabel className="px-3">{t('c:history')}</ComboboxGroupLabel>
+      <ComboboxGroupLabel>{t('c:history')}</ComboboxGroupLabel>
       {searches.map((search, index) => (
         <ComboboxItem key={search} value={{ type: 'history', value: search } satisfies HistoryEntry} className="group/recent justify-between">
           <div className="flex min-w-0 items-center gap-2">

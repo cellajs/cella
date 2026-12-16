@@ -11,7 +11,7 @@ export function CollapsibleTrigger(props: CollapsiblePrimitive.Trigger.Props) {
   return <CollapsiblePrimitive.Trigger data-slot="collapsible-trigger" {...props} />;
 }
 
-/** Animates from `md` up only: below `md` the height transition drops frames while the panel mounts its content. */
+/** Animates from `md` up only: below it the height transition drops frames while the panel mounts. */
 export function CollapsibleContent({ animated = true, className, ...props }: CollapsiblePrimitive.Panel.Props & { animated?: boolean }) {
   return (
     <CollapsiblePrimitive.Panel

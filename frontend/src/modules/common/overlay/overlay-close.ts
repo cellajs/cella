@@ -8,7 +8,6 @@ export interface OverlayClose {
   back: () => void;
   /** `menu` is the dropdowner's desktop menu, `drawer` a phone's drawer. */
   surface: 'menu' | 'drawer' | 'popup';
-  /** Set by the dropdowner: `back` returns to content that `push` replaced. */
   canGoBack?: boolean;
 }
 

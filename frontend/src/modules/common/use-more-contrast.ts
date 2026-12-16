@@ -6,7 +6,6 @@ import { uiStore, useUIStore } from '~/modules/common/ui-store';
 const deviceQuery = '(prefers-contrast: more)';
 const deviceAsks = () => globalThis.matchMedia(deviceQuery).matches;
 
-/** Chosen under Preferences or asked for by the device, which also covers signed-out pages. */
 export const prefersMoreContrast = () => uiStore.getState().contrast === 'more' || deviceAsks();
 
 function subscribeToDevice(onChange: () => void) {

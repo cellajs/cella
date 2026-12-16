@@ -1,15 +1,13 @@
 // review:unreviewed
 
-import { CalendarCheckIcon, CopyIcon, MailIcon, MapPinIcon, PhoneCallIcon } from 'lucide-react';
+import { CalendarCheckIcon, MailIcon, MapPinIcon, PhoneCallIcon } from 'lucide-react';
 import { type MouseEvent, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type CompanyAddress } from 'shared';
 import type { TKey } from '~/lib/i18n-locales';
-import { CopiedIcon } from '~/modules/common/copied-icon';
+import { CodeCopyButton } from '~/modules/common/code-copy-button';
 import { ExternalArrow } from '~/modules/common/external-arrow';
 import type { IconComponent } from '~/modules/common/icons/types';
-import { useCopyToClipboard } from '~/modules/common/use-copy-to-clipboard';
-import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 import { regionName } from '~/utils/region-name';
 
@@ -44,7 +42,6 @@ export const cancelSelectingClick = (event: MouseEvent) => {
 function ContactMethodRow({ method }: { method: ContactMethod }) {
   const { t, i18n } = useTranslation();
   const titleId = useId();
-  const { copied, copyToClipboard } = useCopyToClipboard();
 
   const webPage = isWebPage(method.link);
   const text = method.textKey ? t(method.textKey) : method.text;
@@ -82,18 +79,7 @@ function ContactMethodRow({ method }: { method: ContactMethod }) {
           </span>
         </a>
       </div>
-      {copyValue && (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="relative shrink-0"
-          aria-label={t('c:copy')}
-          aria-describedby={titleId}
-          onClick={(event) => void copyToClipboard(copyValue, event.currentTarget)}
-        >
-          <CopiedIcon copied={copied} icon={CopyIcon} />
-        </Button>
-      )}
+      {copyValue && <CodeCopyButton value={copyValue} variant="ghost" size="icon" className="relative shrink-0" aria-describedby={titleId} />}
     </li>
   );
 }

@@ -14,7 +14,7 @@ type CarouselOptions = UseCarouselParameters[0];
 type CarouselPlugin = UseCarouselParameters[1];
 
 interface CarouselProps {
-  /** Arrow keys page the slides also without the pointer or focus inside, as in a dialog that holds the carousel alone. */
+  /** Arrow keys page the slides without the pointer or focus inside. */
   arrowKeysAlways?: boolean;
   opts?: CarouselOptions;
   plugins?: CarouselPlugin;
@@ -22,7 +22,7 @@ interface CarouselProps {
   setApi?: (api: CarouselApi) => void;
 }
 
-interface CarouselContextProps extends CarouselProps {
+interface CarouselContextProps extends Required<Pick<CarouselProps, 'orientation'>> {
   carouselRef: ReturnType<typeof useEmblaCarousel>[0];
   api: ReturnType<typeof useEmblaCarousel>[1];
   scrollPrev: () => void;
@@ -68,7 +68,6 @@ export function Carousel({
 
   const scrollNext = () => api?.scrollNext();
 
-  // Once per api: `setApi` registers listeners on the api, and an inline `setApi` changes every render.
   const notifyApi = useEffectEvent((api: CarouselApi) => setApi?.(api));
   useEffect(() => {
     if (api) notifyApi(api);
@@ -114,9 +113,8 @@ export function Carousel({
     <CarouselContext
       value={{
         carouselRef,
-        api: api,
-        opts,
-        orientation: orientation || (opts?.axis === 'y' ? 'vertical' : 'horizontal'),
+        api,
+        orientation,
         scrollPrev,
         scrollNext,
         canScrollPrev,
@@ -167,7 +165,7 @@ export function CarouselItem({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
-export function CarouselPrevious({ className, variant = 'outline', size = 'icon', ...props }: ComponentProps<typeof Button>) {
+export function CarouselPrevious({ className, variant = 'outline', size = 'icon-xs', ...props }: ComponentProps<typeof Button>) {
   const { t } = useTranslation();
   const { orientation, scrollPrev, canScrollPrev } = useCarousel();
 
@@ -177,7 +175,7 @@ export function CarouselPrevious({ className, variant = 'outline', size = 'icon'
       variant={variant}
       size={size}
       className={cn(
-        'absolute size-8 rounded-full',
+        'absolute rounded-full',
         orientation === 'horizontal' ? 'top-1/2 -left-12 -translate-y-1/2' : '-top-12 left-1/2 -translate-x-1/2 rotate-90',
         className,
       )}
@@ -191,7 +189,7 @@ export function CarouselPrevious({ className, variant = 'outline', size = 'icon'
   );
 }
 
-export function CarouselNext({ className, variant = 'outline', size = 'icon', ...props }: ComponentProps<typeof Button>) {
+export function CarouselNext({ className, variant = 'outline', size = 'icon-xs', ...props }: ComponentProps<typeof Button>) {
   const { t } = useTranslation();
   const { orientation, scrollNext, canScrollNext } = useCarousel();
 
@@ -201,7 +199,7 @@ export function CarouselNext({ className, variant = 'outline', size = 'icon', ..
       variant={variant}
       size={size}
       className={cn(
-        'absolute size-8 rounded-full',
+        'absolute rounded-full',
         orientation === 'horizontal' ? 'top-1/2 -right-12 -translate-y-1/2' : '-bottom-12 left-1/2 -translate-x-1/2 rotate-90',
         className,
       )}
@@ -218,22 +216,22 @@ export function CarouselNext({ className, variant = 'outline', size = 'icon', ..
 export function CarouselDots({ className, ...props }: ComponentProps<'div'>) {
   const { t } = useTranslation();
   const { api } = useCarousel();
-  const [current, setCurrent] = useState(0);
-  const length = api?.scrollSnapList().length ?? 1;
+  const [{ current, length }, setSnaps] = useState({ current: 0, length: 1 });
 
   useEffect(() => {
     if (!api) return;
-    const handleSelect = () => setCurrent(api.selectedScrollSnap());
-    handleSelect();
-    api.on('select', handleSelect);
+    const readSnaps = () => setSnaps({ current: api.selectedScrollSnap(), length: api.scrollSnapList().length });
+    readSnaps();
+    api.on('reInit', readSnaps);
+    api.on('select', readSnaps);
 
     return () => {
-      api.off('select', handleSelect);
+      api.off('reInit', readSnaps);
+      api.off('select', readSnaps);
     };
   }, [api]);
 
   return (
-    // ::before widens the hover zone, which `z-10` lifts over a device bezel; positioned buttons paint above ::before
     <div
       role="tablist"
       className={cn(

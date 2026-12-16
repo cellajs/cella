@@ -6,12 +6,11 @@ import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 
 export interface DeleteItemsProps<TItem, TVariables> {
   items: TItem[];
-  /** Created inside the dropdowner or dialog content that renders this form; it toasts its own result. */
+  /** Toasts its own result: the form may close before the delete settles. */
   mutation: { mutate: (variables: TVariables, options?: { onSuccess: () => void }) => void; isPending: boolean };
   toVariables: (items: TItem[]) => TVariables;
   /** After the delete succeeds while the confirm is still open, or right after `mutate` when `optimistic`. */
   onDeleted?: () => void;
-  /** Names the act. */
   resource?: TKey;
   /** Interpolated with `resource`, e.g. `c:remove_resource`. */
   label?: TKey;

@@ -22,6 +22,7 @@ export function FormField<TFieldValues extends FieldValues = FieldValues, TName 
   );
 }
 
+/** Pass `name` when the control renders no input with that name: a refused submit otherwise also toasts its error. */
 export function FormItem({ className, name, ...props }: Omit<ComponentProps<'div'>, 'name'> & { name?: string; disabled?: boolean }) {
   const { invalid, isDirty, isTouched } = useFieldState();
 
@@ -54,7 +55,6 @@ export function FormLabel({ className, nativeLabel = true, help, required, child
     <Field.Label
       data-slot="form-label"
       nativeLabel={nativeLabel}
-      // Base UI expects a non-native label, which names a group control, to be no `<label>`
       render={nativeLabel ? undefined : <div />}
       className={cn('data-invalid:text-destructive w-fit text-sm/4.5 font-medium select-none', className)}
       {...props}
@@ -74,7 +74,7 @@ export function FormControl({ children }: { children: ReactElement }) {
   return <Field.Control render={children} />;
 }
 
-/** `messages` gives plain words per error type, for a rule whose own message is technical. */
+/** `messages` maps an error type to the text shown for it. */
 export function FormMessage({ className, children, messages, ...props }: ComponentProps<'p'> & { messages?: Record<string, string> }) {
   const { t } = useTranslation();
   const { error } = useFieldState();
@@ -84,7 +84,7 @@ export function FormMessage({ className, children, messages, ...props }: Compone
   if (!body) return null;
 
   return (
-    <Field.Error match={!!error} render={<p />} data-slot="form-message" className={cn('text-destructive text-sm', className)} {...props}>
+    <Field.Error match render={<p />} data-slot="form-message" className={cn('text-destructive text-sm', className)} {...props}>
       {body}
     </Field.Error>
   );

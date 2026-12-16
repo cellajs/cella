@@ -2,7 +2,6 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-/** `ease` tracks a critically damped spring; a glide on the compositor needs no delay for the page mount. */
 const glideTiming: KeyframeAnimationOptions = { duration: 400, easing: 'ease' };
 
 interface Geometry {
@@ -17,13 +16,10 @@ function paintedGeometry(bar: HTMLElement): Geometry {
   return { x: e, width: a * bar.offsetWidth };
 }
 
-/**
- * Moves the bar with `transform` only: the glide runs on the compositor while the tab switch mounts the next page.
- * The segmented control's pill animates its width, which keeps its ring and corners from stretching; a side list's bar moves between lists through motion's `layoutId`.
- */
+/** Moves the bar with `transform` only: the glide stays smooth while the tab switch mounts the next page. */
 function createTabIndicator() {
   let bar: HTMLElement | null = null;
-  // Markers of the tabs that mounted an `ActiveTabMarker`, in mount order: the last marker carries the bar
+  // In mount order: the last marker carries the bar.
   let shown: HTMLElement[] = [];
   let placed: Geometry | null = null;
   let glide: Animation | null = null;
@@ -56,7 +52,6 @@ function createTabIndicator() {
     glide = bar.animate([{ transform: start }, { transform: bar.style.transform }], glideTiming);
   };
 
-  // Viewport, font and label changes shift the offsets: follow them without a glide
   const handleResize = () => {
     const marker = shown.at(-1);
     if (!marker || !placed) return;
@@ -79,18 +74,16 @@ function createTabIndicator() {
       shown = [...shown.filter((item) => item !== marker), marker];
       place(true);
     },
-    // A switch hides the old marker before showing the new one in the same commit: the bar glides on
     hide: (marker: HTMLElement) => {
       const carried = shown.at(-1) === marker;
       shown = shown.filter((item) => item !== marker);
       if (carried) place(true);
     },
-    // The first reveal jumps to `nearest`: no glide replays after a skeleton, and a row that fits stays at its start
     reveal: (tab: HTMLElement) => {
       tab.scrollIntoView({ behavior: revealed ? 'smooth' : 'instant', inline: revealed ? 'center' : 'nearest', block: 'nearest' });
       revealed = true;
     },
-    // Scrolls the row alone: scrollIntoView on a tab of a sticky bar can also move the page
+    // `scrollIntoView` on a tab of a sticky bar can also move the page.
     center: (animate: boolean) => {
       const tab = shown.at(-1)?.parentElement;
       const row = bar?.parentElement?.parentElement;
@@ -112,7 +105,7 @@ interface TabIndicatorProps {
   indicator: TabIndicator;
 }
 
-/** The track is the bar's containing block and the tabs' offsetParent. An inset would scale along with `scaleX`. */
+/** Its parent has to be positioned: the bar's containing block and the tabs' `offsetParent`. */
 export function TabIndicatorBar({ indicator }: TabIndicatorProps) {
   const { setBar } = indicator;
   return <span ref={setBar} aria-hidden className="bg-primary pointer-events-none absolute bottom-0 left-0 h-1 origin-left rounded-sm opacity-0" />;

@@ -22,7 +22,6 @@ const tabNavItemClass = tw(
   'focus-effect focus-inset group/tab text-muted-foreground standalone:[-webkit-touch-callout:none] hover:text-foreground focus-visible:text-foreground data-[active=true]:text-foreground relative rounded-sm px-2 py-3 font-medium transition-colors select-none group-data-title-row/sticky:py-5 last:mr-4 lg:px-4',
 );
 
-/** A translation key, or `text` shown as written. */
 export type TabLabel = { label: TKey } | { text: string };
 
 type TabNavLabelProps = TabLabel & { icon?: ReactNode };
@@ -40,7 +39,6 @@ function TabNavLabel({ icon, ...caption }: TabNavLabelProps) {
 }
 
 type TabNavItemProps = TabNavLabelProps & {
-  /** The tab's link or button. */
   render: useRender.RenderProp;
   active: boolean;
   indicator: TabIndicator;
@@ -63,16 +61,13 @@ export function TabNavItem({ render, active, indicator, ...caption }: TabNavItem
 }
 
 interface TabNavShellProps {
-  /** The page's header: a stuck row shows its avatar and name. */
   header?: PageHeaderContent;
   className?: string;
   indicator?: TabIndicator;
-  /** After the tabs, outside the row that scrolls sideways. */
   end?: ReactNode;
   children: ReactNode;
 }
 
-/** Container queries size the left cell: the shell also fits inside a sheet. */
 export function TabNavShell({ header, className, indicator, end, children }: TabNavShellProps) {
   const titleHeader = useTitleInTabRow() ? header : undefined;
 
@@ -95,14 +90,12 @@ export function TabNavShell({ header, className, indicator, end, children }: Tab
           {header && <div className="hidden max-w-42 truncate text-sm leading-5 font-semibold @4xl:block">{header.entity.name}</div>}
         </div>
       )}
-      {/* Each fade is no wider than the row's padding on its side: it shows only on a tab cut off by the edge */}
       <div className="no-scrollbar col-start-2 min-w-0 overflow-x-auto mask-r-from-[calc(100%-1rem)] mask-l-from-[calc(100%-0.75rem)]">
         <div className="relative flex min-w-max justify-center-safe gap-1 px-1">
           {indicator && <TabIndicatorBar indicator={indicator} />}
           {children}
         </div>
       </div>
-      {/* A control that renders nothing takes no width from the tabs */}
       {(end || titleHeader?.panel) && (
         <div className="col-start-3 flex items-center pr-3 empty:hidden">
           {end}

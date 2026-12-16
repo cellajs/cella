@@ -4,13 +4,13 @@ import type { MutationMeta } from '@tanstack/react-query';
 import { draftStore } from '~/modules/common/form/draft-store';
 import { longWaitMs } from '~/utils/waits';
 
-// A form keeps one draft: a refused create waits under a key of its own, stored as drafts are, until that draft is free
+// A refused create waits under a key of its own until its form's draft is free.
 const waitingPrefix = (formId: string) => `${formId}~`;
 
 // Copies of a form between their submit and their unmount: one deletes a draft holding the values it sent as it unmounts
 const closingCopies = new Map<string, number>();
 
-// Told once whether a waiting create landed, at the first try no closing copy holds back
+// Called once, with whether the waiting create landed in its form.
 const onSettle = new Map<string, (landed: boolean) => void>();
 
 // A read of the stored drafts replaces the drafts in memory. A failed one never reports its end.
@@ -25,10 +25,9 @@ draftStore.persist.onFinishHydration(() => {
 /** The mutation meta of a create a form sends: persisted with a paused create, so a replay after a reload finds the form. */
 export const draftFormMeta = (formId: string): MutationMeta => ({ draftFormId: formId });
 
-/** The form whose draft a refused create goes back to; null for a create no form sent. */
 export const draftFormIdOf = (meta: MutationMeta | undefined) => meta?.draftFormId ?? null;
 
-/** Lands a form's oldest waiting refused create in its draft when the draft is empty and no submitted copy of it is closing. */
+/** Moves a form's oldest waiting create into its draft, once that is empty and no submitted copy is closing. */
 export const landRefusedDrafts = (formId: string) => {
   if (closingCopies.has(formId)) return;
   const { forms, resetForm, restoreForm } = draftStore.getState();
@@ -60,10 +59,7 @@ export const holdRefusedDrafts = (formId: string) => {
   };
 };
 
-/**
- * Keeps a refused create's form values to come back in its form; `settle` hears whether they landed or wait behind a draft.
- * A replay after a reload can be refused while the stored drafts are read: the values go in once that read is done.
- */
+/** Keeps a refused create's values for its form; `settle` hears whether they landed or wait behind a draft. */
 export const restoreRefusedDraft = (formId: string, values: { id: string } & Record<string, unknown>, settle: (landed: boolean) => void) => {
   const store = () => {
     const key = `${waitingPrefix(formId)}${values.id}`;

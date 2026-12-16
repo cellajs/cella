@@ -1,6 +1,6 @@
 // review:unreviewed
 
-// A modal dialog hides everything outside it from screen readers, so each dialog gets a region of its own
+// A modal dialog hides the page's region from screen readers: each dialog gets its own.
 const regions = new WeakMap<Element, HTMLElement>();
 
 function regionFor(element: Element) {

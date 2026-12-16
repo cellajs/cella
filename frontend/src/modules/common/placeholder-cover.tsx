@@ -6,11 +6,9 @@ import { placeholderColorClass } from '~/utils/placeholder-color-class';
 
 interface PlaceholderCoverProps {
   id: string;
-  /** Draws for a page-wide strip, where a tile's shape would fill the frame. */
   wide?: boolean;
 }
 
-/** Fills its positioned parent with the default color of an entity and one blob in a shade of it. */
 export function PlaceholderCover({ id, wide = false }: PlaceholderCoverProps) {
   const width = wide ? 760 : 250;
   const { path, lighter } = placeholderBlob(id, width);

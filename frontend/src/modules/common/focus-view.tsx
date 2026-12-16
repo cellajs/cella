@@ -16,7 +16,6 @@ interface FocusViewContainerProps {
   className?: string;
 }
 
-/** Toggles focus view mode, which hides non-essential UI. */
 export function FocusView({ className = '' }: { className?: string }) {
   const { t } = useTranslation();
   const focusView = useUIStore((state) => state.focusView);
@@ -38,10 +37,7 @@ export function FocusView({ className = '' }: { className?: string }) {
   );
 }
 
-/**
- * Focus view hides the rest of its `.focus-view-scope`; chrome outside the scope opts in with `focus-view:hidden`.
- * Carries the page's `container` class: a second `container` inside doubles the side gutter.
- */
+/** Focus view hides the rest of its `.focus-view-scope`; chrome outside the scope opts in with `focus-view:hidden`. */
 export function FocusViewContainer({ children, className = '' }: FocusViewContainerProps) {
   const focusView = useUIStore((state) => state.focusView);
 
