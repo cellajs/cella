@@ -8,7 +8,7 @@ import { tableRegistry } from '../table-registry';
 import { cdcDb, type Executor } from './db';
 import { log } from './pino';
 
-/** The row filter the CDC migration gives a tracked table, as `pg_publication_tables` shows it; null for none. */
+/** The row filter the CDC migration gives a captured table, as `pg_publication_tables` shows it; null for none. */
 function expectedRowFilter(table: string): string | null {
   const meta = tableRegistry.get(table);
   const filter = meta?.kind === 'entity' ? publicationRowFilter(meta.type, meta.table) : undefined;
@@ -38,7 +38,7 @@ export async function walLevelProblem(db: Executor = cdcDb): Promise<string | nu
  */
 export async function checkReplicationSetup(db: Executor = cdcDb): Promise<string[]> {
   const problems: string[] = [];
-  const tracked = [...tableRegistry.keys()].sort();
+  const captured = [...tableRegistry.keys()].sort();
 
   const walProblem = await walLevelProblem(db);
   if (walProblem) problems.push(walProblem);
@@ -51,12 +51,12 @@ export async function checkReplicationSetup(db: Executor = cdcDb): Promise<strin
     ).rows.map((row) => [row.tablename, row.rowfilter]),
   );
   const published = [...publishedFilters.keys()];
-  const expected = [...tracked, getTableName(syncBulkMarkersTable)];
+  const expected = [...captured, getTableName(syncBulkMarkersTable)];
   const missing = expected.filter((table) => !publishedFilters.has(table));
   const extra = published.filter((table) => !expected.includes(table));
-  const misfiltered = tracked.filter((table) => publishedFilters.has(table) && publishedFilters.get(table) !== expectedRowFilter(table));
-  if (missing.length) problems.push(`publication '${cdcPublicationName}' lacks tracked tables: ${missing.join(', ')}. Run the CDC migration`);
-  if (extra.length) problems.push(`publication '${cdcPublicationName}' holds tables CDC does not track: ${extra.sort().join(', ')}`);
+  const misfiltered = captured.filter((table) => publishedFilters.has(table) && publishedFilters.get(table) !== expectedRowFilter(table));
+  if (missing.length) problems.push(`publication '${cdcPublicationName}' lacks captured tables: ${missing.join(', ')}. Run the CDC migration`);
+  if (extra.length) problems.push(`publication '${cdcPublicationName}' holds tables CDC does not capture: ${extra.sort().join(', ')}`);
   if (misfiltered.length) {
     const found = misfiltered.map((table) => `${table} (${publishedFilters.get(table) ?? 'none'}, expected ${expectedRowFilter(table) ?? 'none'})`);
     problems.push(`publication '${cdcPublicationName}' has another row filter on: ${found.join(', ')}. Run the CDC migration`);
@@ -66,13 +66,13 @@ export async function checkReplicationSetup(db: Executor = cdcDb): Promise<strin
     sql`SELECT c.relname FROM pg_class c
         WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') AND c.relreplident <> 'f'
           AND c.relname IN (${sql.join(
-            tracked.map((table) => sql`${table}`),
+            captured.map((table) => sql`${table}`),
             sql`, `,
           )})
         ORDER BY c.relname`,
   );
   if (identities.rows.length) {
-    problems.push(`tracked tables without REPLICA IDENTITY FULL: ${identities.rows.map((row) => row.relname).join(', ')}. Run the CDC migration`);
+    problems.push(`captured tables without REPLICA IDENTITY FULL: ${identities.rows.map((row) => row.relname).join(', ')}. Run the CDC migration`);
   }
 
   // Managed providers refuse BYPASSRLS; Postgres exempts a table's owner from row-level security that is not forced.

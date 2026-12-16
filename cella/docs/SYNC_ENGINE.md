@@ -68,7 +68,7 @@ The stream carries two kinds of frame ('announcements'): `change` or `signal`.
 | | Change | Signal |
 | --- | --- | --- |
 | About | A `product` row | A fact of a registered type, such as `membership.changed` or `channel.deleted` |
-| Made by | CDC, from a committed row | API code after its commit, or CDC from a tracked table |
+| Made by | CDC, from a committed row | API code after its commit, or CDC from a captured table |
 | Sent to | Subscribers who may read the row | One user, or the readers of a row |
 | Missed while away | Catchup fetches the sequence gap | Catchup compares a **versioned** signal's version and runs its handler once. An **ephemeral** one is gone |
 

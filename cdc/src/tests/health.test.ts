@@ -303,7 +303,7 @@ describe('getHealthResponse: the body of the health endpoint', () => {
 
   it('answers 503 when unhealthy, with the same grade the API is pushed', () => {
     replicationState.subscribed = false;
-    replicationState.setupProblems = ["publication 'cdc_pub' lacks tracked tables: attachments"];
+    replicationState.setupProblems = ["publication 'cdc_pub' lacks captured tables: attachments"];
 
     const { response, httpStatus } = getHealthResponse();
 

@@ -137,7 +137,7 @@ describe('Schema verification', () => {
         'ALTER FUNCTION queue_deleted_storage_organizations() SECURITY INVOKER',
         'definer:queue_deleted_storage_organizations',
       ],
-      ['a tracked table without its old rows', 'ALTER TABLE attachments REPLICA IDENTITY DEFAULT', 'replica-identity:attachments'],
+      ['a captured table without its old rows', 'ALTER TABLE attachments REPLICA IDENTITY DEFAULT', 'replica-identity:attachments'],
       ['a partitioned table', 'CREATE TABLE verify_probe (id uuid) PARTITION BY HASH (id)', 'partitioned:verify_probe'],
     ];
 

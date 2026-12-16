@@ -356,7 +356,7 @@ describe('collectMessage: a bulk transaction', () => {
     await markerRow('migrate:20261109_backfill');
     mocked.mockClear();
     for (const id of ['usr-2', 'usr-3', 'usr-4']) await collectMessage('0/D1', mockDmlMessage('update', id));
-    // The marker of the next migration in the same transaction is no tracked change.
+    // The marker of the next migration in the same transaction is no captured change.
     await markerRow('migrate:20261110_backfill');
     await commit('0/D8');
 
@@ -375,7 +375,7 @@ describe('collectMessage: a bulk transaction', () => {
     expect(replicationState.lastAckedLsn).toBe('0/D8');
   });
 
-  it('rebuilds nothing for a declared transaction without a tracked change, and still acknowledges it', async () => {
+  it('rebuilds nothing for a declared transaction without a captured change, and still acknowledges it', async () => {
     const { acknowledge } = serviceWith();
 
     await begin('0/D0');

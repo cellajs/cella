@@ -4,18 +4,18 @@ import type { Table } from 'drizzle-orm';
 import type { ActivityVerb, ChannelEntityType, ProductEntityType } from 'shared';
 import type { ActorContext, OrgContext } from '#/core/context';
 import { type SecretColumnsIn, withoutSecretColumns } from '#/db/utils/served-columns';
-import { entityTables, type TrackedModel, type TrackedTable, type TrackedType } from '#/tables';
+import { type CapturedModel, type CapturedTable, type CapturedType, entityTables } from '#/tables';
 
 /** An event the bus carries: each create, update and delete of a channel or product dispatches its own. */
 type MutationEventType = `${ChannelEntityType | ProductEntityType}.${ActivityVerb}`;
 
-type SubjectOf<E extends MutationEventType> = E extends `${infer T extends TrackedType}.${string}` ? T : never;
+type SubjectOf<E extends MutationEventType> = E extends `${infer T extends CapturedType}.${string}` ? T : never;
 
 /** The context a handler gets: an organization's create runs as its creator inside the new organization. */
 type MutationContext<E extends MutationEventType> = E extends 'organization.created' ? OrgContext : ActorContext;
 
 /** A row of `T` as a handler gets it: without its table's secret columns. */
-type HandedRow<T extends TrackedType> = T extends TrackedType ? Omit<TrackedModel<T>, SecretColumnsIn<TrackedTable<T>>> : never;
+type HandedRow<T extends CapturedType> = T extends CapturedType ? Omit<CapturedModel<T>, SecretColumnsIn<CapturedTable<T>>> : never;
 
 /**
  * An event's batched rows: `before` and `after` index-aligned for updates, `before` alone for deletes.
@@ -39,12 +39,12 @@ export function onMutation<E extends MutationEventType>(event: E, handler: Mutat
   handlers.set(event, [...(handlers.get(event) ?? []), handler as MutationHandler]);
 }
 
-let trackedTables: Map<string, Table> | undefined;
+let capturedTables: Map<string, Table> | undefined;
 
 const tableOf = (event: MutationEventType): Table => {
-  trackedTables ??= new Map(Object.entries(entityTables));
-  const table = trackedTables.get(event.slice(0, event.indexOf('.')));
-  if (!table) throw new Error(`[mutation-bus] ${event} names no tracked table`);
+  capturedTables ??= new Map(Object.entries(entityTables));
+  const table = capturedTables.get(event.slice(0, event.indexOf('.')));
+  if (!table) throw new Error(`[mutation-bus] ${event} names no captured table`);
   return table;
 };
 

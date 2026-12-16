@@ -45,7 +45,7 @@ const definerTriggerFunctions = [
 ];
 
 /** The entity and resource tables, whose changes CDC streams. */
-const cdcTrackedTables = [...Object.values(entityTables), ...Object.values(resourceTables)].map((table) => getTableName(table));
+const cdcCapturedTables = [...Object.values(entityTables), ...Object.values(resourceTables)].map((table) => getTableName(table));
 
 /** A JS array as one `text[]` parameter. */
 const textArray = (items: readonly string[]) => sql`${sql.param(items)}::text[]`;
@@ -264,7 +264,7 @@ async function relationFindings(db: DbOrTx, { rlsTables, runtimeGrants, relayGra
     ...unloggedTables.filter((table) => byName.get(table)?.relpersistence !== 'u').map((table) => `unlogged:${table}`),
     ...relations.filter(({ relkind }) => relkind === 'p').map(({ relname }) => `partitioned:${relname}`),
     // An update or a delete sends CDC the whole old row.
-    ...cdcTrackedTables.filter((table) => byName.get(table)?.relreplident !== 'f').map((table) => `replica-identity:${table}`),
+    ...cdcCapturedTables.filter((table) => byName.get(table)?.relreplident !== 'f').map((table) => `replica-identity:${table}`),
   ];
 }
 
@@ -414,7 +414,7 @@ async function objectFindings(db: DbOrTx): Promise<string[]> {
   ];
 }
 
-/** The CDC publication holds the tracked tables and the bulk marker table, with a row filter on each draft-lifecycle table. */
+/** The CDC publication holds the captured tables and the bulk marker table, with a row filter on each draft-lifecycle table. */
 async function publicationFindings(db: DbOrTx): Promise<string[]> {
   // No row: no publication. One row without a table: a publication of none.
   const published = await db.execute<{ tablename: string | null; filtered: boolean }>(
@@ -424,7 +424,7 @@ async function publicationFindings(db: DbOrTx): Promise<string[]> {
   );
   if (!published.length) return [`publication:${cdcPublicationName}`];
 
-  const expectedTables = [...cdcTrackedTables, getTableName(syncBulkMarkersTable)];
+  const expectedTables = [...cdcCapturedTables, getTableName(syncBulkMarkersTable)];
   const expectedFiltered = Object.entries(entityTables)
     .filter(([entityType, table]) => publicationRowFilter(entityType, table))
     .map(([, table]) => getTableName(table));

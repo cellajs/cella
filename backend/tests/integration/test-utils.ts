@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
-import type { TrackedEventType } from 'shared';
+import type { ChangeEventType } from 'shared';
 import { defaultCdcSlotName } from 'shared/sync/replication';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { baseDb as db } from '#/db/db';
@@ -41,7 +41,7 @@ interface CdcTestHarness {
   stop: () => Promise<void>;
 }
 
-export function waitForEvent<T extends TrackedEventType>(eventType: T, timeoutMs = 10000): Promise<ActivityEventOf<T>> {
+export function waitForEvent<T extends ChangeEventType>(eventType: T, timeoutMs = 10000): Promise<ActivityEventOf<T>> {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
       reject(new Error(`Timeout waiting for event: ${eventType}`));

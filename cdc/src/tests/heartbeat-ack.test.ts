@@ -115,8 +115,8 @@ describe('a keepalive from Postgres', () => {
       replicationState.lastAckedLsn = '0/AB';
       // Two rows of a table outside the registry: the parser drops both, and nothing reaches a flush.
       await collectMessage('0/B0', { tag: 'begin', xid: 9, commitLsn: '0/E0', commitTime: BigInt(0) });
-      await collectMessage('0/C0', dmlMessage('update', 'not_tracked', { id: 'row-1' }));
-      await collectMessage('0/D0', dmlMessage('update', 'not_tracked', { id: 'row-2' }));
+      await collectMessage('0/C0', dmlMessage('update', 'not_captured', { id: 'row-1' }));
+      await collectMessage('0/D0', dmlMessage('update', 'not_captured', { id: 'row-2' }));
       await collectMessage('0/E0', { tag: 'commit', commitEndLsn: '0/E0' } as never);
       await settle();
       expect(acknowledge).not.toHaveBeenCalled();

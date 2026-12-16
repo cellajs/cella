@@ -66,10 +66,10 @@ export const resourceTables = {
 
 export type EntityModel<T extends keyof typeof entityTables> = (typeof entityTables)[T]['$inferSelect'];
 
-type AllTrackedTables = typeof entityTables & typeof resourceTables;
-export type TrackedType = keyof AllTrackedTables;
-export type TrackedTable<T extends TrackedType> = AllTrackedTables[T];
-export type TrackedModel<T extends TrackedType> = AllTrackedTables[T]['$inferSelect'];
+type AllCapturedTables = typeof entityTables & typeof resourceTables;
+export type CapturedType = keyof AllCapturedTables;
+export type CapturedTable<T extends CapturedType> = AllCapturedTables[T];
+export type CapturedModel<T extends CapturedType> = AllCapturedTables[T]['$inferSelect'];
 
 /** The table of an entity type, typed to that type's own table. */
 export function getEntityTable<T extends keyof typeof entityTables>(entityType: T): (typeof entityTables)[T] {

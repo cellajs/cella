@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { index, jsonb, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
-import { activityActions, appConfig, type TrackedEventType } from 'shared';
+import { activityActions, appConfig, type ChangeEventType } from 'shared';
 import { activityChannelColumns } from '#/db/utils/channel-relation-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
 import type { ActorId } from '#/db/utils/ids';
@@ -38,7 +38,7 @@ export const activitiesTable = snakeCase.table(
     /** Null for a security event, like `tableName`. */
     action: varchar({ enum: activityActions }),
     tableName: varchar({ length: maxLength.field }),
-    type: varchar().$type<TrackedEventType | SecurityEventType>().notNull(),
+    type: varchar().$type<ChangeEventType | SecurityEventType>().notNull(),
     subjectId: varchar({ length: maxLength.id }),
     ...activityChannelColumns(),
     createdAt: isoTimestamp().defaultNow().notNull(),

@@ -66,11 +66,11 @@ export type ActivityVerb = (typeof activityVerbs)[ActivityAction];
 
 export const actionToVerb = (action: ActivityAction): ActivityVerb => activityVerbs[action];
 
-/** A tracked change's event type, one namespace for the activity/CDC stream and the synchronous mutation bus. */
-export type TrackedEventType = `${EntityType | ResourceType}.${ActivityVerb}`;
+/** A change event's type, one namespace for the activity/CDC stream and the synchronous mutation bus. */
+export type ChangeEventType = `${EntityType | ResourceType}.${ActivityVerb}`;
 
-export const trackedEventTypes = [...appConfig.entityTypes, ...appConfig.resourceTypes].flatMap((type) =>
-  activityActions.map((action): TrackedEventType => `${type}.${actionToVerb(action)}`),
+export const changeEventTypes = [...appConfig.entityTypes, ...appConfig.resourceTypes].flatMap((type) =>
+  activityActions.map((action): ChangeEventType => `${type}.${actionToVerb(action)}`),
 );
 
 export type TokenKind = (typeof appConfig.tokenKinds)[number];

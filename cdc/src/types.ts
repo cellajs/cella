@@ -12,7 +12,7 @@ export interface CdcRowData extends RowData {
   id: string;
 }
 
-/** A tracked table from the table registry. */
+/** A captured table from the table registry. */
 export type TableMeta = (
   | { kind: 'entity'; table: (typeof entityTables)[keyof typeof entityTables]; type: keyof typeof entityTables }
   | { kind: 'resource'; table: (typeof resourceTables)[keyof typeof resourceTables]; type: keyof typeof resourceTables }

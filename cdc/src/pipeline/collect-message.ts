@@ -20,7 +20,7 @@ function isDmlMessage(msg: Pgoutput.Message): msg is DmlMessage {
   return msg.tag === 'insert' || msg.tag === 'update' || msg.tag === 'delete';
 }
 
-/** Published beside the tracked tables. Only `admin_role` writes it: no other login can declare a transaction bulk. */
+/** Published beside the captured tables. Only `admin_role` writes it: no other login can declare a transaction bulk. */
 const syncBulkMarkersTableName = getTableName(syncBulkMarkersTable);
 
 /**
@@ -53,7 +53,7 @@ flushBuffer.onFailed = (error, position) => {
 const txBuffer = new TransactionBuffer((changes) => flushBuffer.enqueue(changes));
 
 /**
- * Stands in for a discarded transaction's flush: records what came before, rebuilds the books when it changed tracked
+ * Stands in for a discarded transaction's flush: records what came before, rebuilds the books when it changed captured
  * rows, and only then acknowledges its commit. A failed rebuild fails the subscription and runs again when the stream is read again.
  */
 async function replaceDiscardedTransaction({ label, xid, changes, committedAt }: DiscardedTransaction, commitEndLsn: string): Promise<void> {
@@ -175,7 +175,7 @@ async function bufferMessage(lsn: string, msg: Pgoutput.Message): Promise<void> 
     return txBuffer.discard(label);
   }
 
-  // Every other change of a discarded transaction is of a tracked table: it counts, unparsed.
+  // Every other change of a discarded transaction is of a captured table: it counts, unparsed.
   if (txBuffer.isDiscarding) return txBuffer.onDiscardedChange(msg.relation.name);
 
   log.trace('CDC message received', { lsn, tag: msg.tag, table: msg.relation.name });

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { activityActions, appConfig, trackedEventTypes } from 'shared';
+import { activityActions, appConfig, changeEventTypes } from 'shared';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { activitiesTable } from '#/modules/activities/activities-db';
 import { entityTypeSchema } from '#/schemas';
@@ -11,7 +11,7 @@ const activityActionSchema = z.enum(activityActions);
 
 const resourceTypeSchema = z.enum(appConfig.resourceTypes);
 
-const activityEventTypeSchema = z.enum(trackedEventTypes);
+const activityEventTypeSchema = z.enum(changeEventTypes);
 
 /** Columns CDC never sends the API: one activity it sends can cover transactions with different contexts. */
 export const auditOnlyColumns = {

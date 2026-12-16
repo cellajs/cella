@@ -46,13 +46,13 @@ describe.skipIf(!ready)('Replication setup check (integration)', () => {
     expect(await checkReplicationSetup()).toEqual([]);
   });
 
-  it('must not accept a publication that lacks a tracked table: its changes would never arrive', async () => {
+  it('must not accept a publication that lacks a captured table: its changes would never arrive', async () => {
     await cdcDb.execute(sql.raw(`ALTER PUBLICATION ${cdcPublicationName} DROP TABLE tenants`));
 
-    expect(await checkReplicationSetup()).toEqual([expect.stringContaining('lacks tracked tables: tenants')]);
+    expect(await checkReplicationSetup()).toEqual([expect.stringContaining('lacks captured tables: tenants')]);
   });
 
-  it('must not accept a tracked table without replica identity FULL: its updates and deletes would carry no old row', async () => {
+  it('must not accept a captured table without replica identity FULL: its updates and deletes would carry no old row', async () => {
     await cdcDb.execute(sql`ALTER TABLE attachments REPLICA IDENTITY DEFAULT`);
 
     expect(await checkReplicationSetup()).toEqual([expect.stringContaining('without REPLICA IDENTITY FULL: attachments')]);
@@ -78,7 +78,7 @@ describe.skipIf(!ready)('Replication setup check (integration)', () => {
     await cdcDb.execute(sql`CREATE TABLE setup_check_stray (id int PRIMARY KEY)`);
     await cdcDb.execute(sql.raw(`ALTER PUBLICATION ${cdcPublicationName} ADD TABLE setup_check_stray`));
 
-    expect(await checkReplicationSetup()).toEqual([expect.stringContaining('does not track: setup_check_stray')]);
+    expect(await checkReplicationSetup()).toEqual([expect.stringContaining('does not capture: setup_check_stray')]);
   });
 });
 

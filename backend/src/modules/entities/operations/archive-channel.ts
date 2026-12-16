@@ -12,10 +12,10 @@ import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import type { channelArchiveBodySchema } from '#/modules/entities/entities-schema';
 import { accessFrom } from '#/permissions/access';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import type { TrackedModel } from '#/tables';
+import type { CapturedModel } from '#/tables';
 import { log } from '#/utils/logger';
 
-type ChannelRows = TrackedModel<ChannelEntityType>[];
+type ChannelRows = CapturedModel<ChannelEntityType>[];
 
 /**
  * Writes `archived` on rows of one channel type and dispatches their `<type>.updated`.

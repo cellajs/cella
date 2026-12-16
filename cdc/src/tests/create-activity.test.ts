@@ -7,7 +7,7 @@ import type { TableMeta } from '../types';
 
 const metaFor = (tableName: string): TableMeta => {
   const meta = tableRegistry.get(tableName);
-  if (!meta) throw new Error(`${tableName} is not a tracked table`);
+  if (!meta) throw new Error(`${tableName} is not a captured table`);
   return meta;
 };
 
