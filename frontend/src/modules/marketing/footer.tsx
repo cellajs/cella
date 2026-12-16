@@ -1,7 +1,8 @@
 // review:unreviewed
 
 import { Link } from '@tanstack/react-router';
-import { useTranslation } from 'react-i18next';
+import type { ReactNode } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import type { TKey } from '~/lib/i18n-locales';
 import { Logo } from '~/modules/common/logo';
@@ -66,6 +67,18 @@ function FooterLinks() {
   );
 }
 
+/** `Trans` passes the company's name as `children`. */
+function CompanyLink({ children }: { children?: ReactNode }) {
+  const { companyUrl } = appConfig.company;
+  if (!companyUrl) return children;
+
+  return (
+    <a href={companyUrl} target="_blank" rel="noreferrer" className="link-inline">
+      {children}
+    </a>
+  );
+}
+
 export function MarketingFooter() {
   const { t } = useTranslation();
   const isAboutPage = useIsAboutPage();
@@ -105,7 +118,9 @@ export function MarketingFooter() {
           ))}
         </ul>
 
-        <p className="pb-12 text-center text-xs text-white/60">{t('c:credits', { year: currentYear })}</p>
+        <p className="pb-12 text-center text-xs text-white/60">
+          <Trans t={t} i18nKey="c:credits" values={{ year: currentYear }} components={{ company_anchor: <CompanyLink /> }} />
+        </p>
       </div>
     </section>
   );

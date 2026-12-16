@@ -424,13 +424,14 @@ export const config = {
   // Company details
 
   company: {
-    name: 'CellaJS',
-    email: 'info@cellajs.com',
-    phone: '+31 6 12345678',
+    name: 'Shareworks Solutions BV',
+    companyUrl: 'https://www.shareworks.nl',
+    email: 'info@shareworks.nl',
+    phone: '+31 10 261 3226',
     address: {
-      streetAddress: 'Drizzle Road 42',
-      postalCode: '90210 JS',
-      city: 'Hono City',
+      streetAddress: 'Schiekade 105',
+      postalCode: '3033 BH',
+      city: 'Rotterdam',
       regionCode: 'NL',
       directionsUrl: 'https://goo.gl/maps/SQlrh',
       coordinates: { lat: 51.92760809717153, lng: 4.47421039909924 },

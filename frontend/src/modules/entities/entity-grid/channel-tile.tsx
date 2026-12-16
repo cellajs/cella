@@ -11,6 +11,7 @@ import { getProductModule } from '~/lib/entity-modules';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
+import { PlaceholderCover } from '~/modules/common/placeholder-cover';
 import { TooltipButton } from '~/modules/common/tooltip-button';
 import type { ChannelTileEntity, EnrichedChannel } from '~/modules/entities/types';
 import { findMembership } from '~/modules/me/memberships-cache';
@@ -22,7 +23,6 @@ import { MemberAvatarGroup } from '~/modules/user/member-avatar';
 import { cn } from '~/utils/cn';
 import { formatCount } from '~/utils/format-count';
 import { dateFull, dateShort } from '~/utils/format-date';
-import { placeholderCoverClass } from '~/utils/placeholder-color-class';
 
 const ChannelTileContext = createContext<ChannelTileEntity | null>(null);
 
@@ -91,9 +91,10 @@ export function ChannelTileBanner({ overlay, children }: { overlay?: ReactNode; 
       <TileLink className="block">
         <div
           // A min height would transfer through the aspect ratio into a min width wider than a phone's column
-          className={cn('relative flex aspect-9/4 flex-col bg-cover bg-center sm:aspect-5/2', !entity.bannerUrl && placeholderCoverClass(entity.id))}
+          className="relative flex aspect-9/4 flex-col bg-cover bg-center sm:aspect-5/2"
           style={entity.bannerUrl ? { backgroundImage: `url(${entity.bannerUrl})` } : {}}
         >
+          {!entity.bannerUrl && <PlaceholderCover id={entity.id} />}
           <div className="bg-background/50 group-hover/tile-link:bg-background/70 dark:bg-background/75 dark:group-hover/tile-link:bg-background/85 mt-auto flex min-h-14 items-center gap-3 px-4 py-2 backdrop-blur-xs transition-colors">
             {children ?? <ChannelTileHeading />}
           </div>

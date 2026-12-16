@@ -4,10 +4,10 @@ import { ImageUpIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
+import { useBreakpointBelow } from '~/hooks/use-breakpoints';
+import { PlaceholderCover } from '~/modules/common/placeholder-cover';
 import { openImageUpload } from '~/modules/common/uploader/open-image-upload';
 import { Button } from '~/modules/ui/button';
-import { cn } from '~/utils/cn';
-import { placeholderCoverClass } from '~/utils/placeholder-color-class';
 
 /** What an editable cover does with an upload and a delete. */
 export interface CoverEdit {
@@ -25,6 +25,7 @@ interface PageCoverProps {
 
 export function PageCover({ id, url, edit }: PageCoverProps) {
   const { t } = useTranslation();
+  const isMobile = useBreakpointBelow('sm');
   // A fresh upload shows at once and holds until `url` moves off the value the upload replaced
   const [upload, setUpload] = useState<{ url: string; replaces: PageCoverProps['url'] } | null>(null);
   const coverUrl = upload && upload.replaces === url ? upload.url : url;
@@ -53,9 +54,10 @@ export function PageCover({ id, url, edit }: PageCoverProps) {
   return (
     <div
       data-url={!!coverUrl}
-      className={cn('relative flex h-32 min-h-40 bg-cover bg-center data-[url=true]:h-[20vw] sm:min-w-52', !coverUrl && placeholderCoverClass(id))}
+      className="relative flex h-32 min-h-40 bg-cover bg-center data-[url=true]:h-[20vw] sm:min-w-52"
       style={coverUrl ? { backgroundImage: `url(${coverUrl})` } : {}}
     >
+      {!coverUrl && <PlaceholderCover id={id} wide={!isMobile} />}
       {edit && appConfig.has.uploads && (
         <Button
           variant="glass"

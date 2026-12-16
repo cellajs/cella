@@ -11,6 +11,7 @@ import { useOnlineManager } from '~/hooks/use-online-manager';
 import { memoryBoot } from '~/lib/memory-boot';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { lastTriggerRef } from '~/modules/common/overlay/trigger-focus';
+import { PlaceholderCover } from '~/modules/common/placeholder-cover';
 import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { TooltipButton } from '~/modules/common/tooltip-button';
@@ -25,7 +26,6 @@ import { useUpdateUser } from '~/modules/user/query';
 import { hasUserProfiles } from '~/modules/user/use-open-user-sheet';
 import { useCurrentUser, useUserStore } from '~/modules/user/user-store';
 import { cn } from '~/utils/cn';
-import { placeholderCoverClass } from '~/utils/placeholder-color-class';
 
 const isInstalledApp = () => window.matchMedia('(display-mode: standalone)').matches || ('standalone' in navigator && navigator.standalone === true);
 
@@ -79,8 +79,9 @@ export function AccountSheet() {
   };
 
   const profileLabel = t('c:view_resource', { resource: t('c:profile') });
-  const coverClass = cn('block h-40 w-full bg-cover bg-center transition-colors duration-300', !user.bannerUrl && placeholderCoverClass(user.id));
+  const coverClass = 'relative block h-40 w-full bg-cover bg-center';
   const coverStyle = user.bannerUrl ? { backgroundImage: `url(${user.bannerUrl})` } : {};
+  const cover = !user.bannerUrl && <PlaceholderCover id={user.id} />;
   const coverLabel = t(user.bannerUrl ? 'c:change_resource' : 'c:upload_resource', { resource: t('c:cover') });
 
   const uploadCover = () =>
@@ -98,9 +99,13 @@ export function AccountSheet() {
       <h2 className="sr-only">{t('c:account')}</h2>
       <div className="group/cover relative">
         {hasUserProfiles() ? (
-          <button type="button" tabIndex={-1} aria-label={profileLabel} onClick={openProfile} className={coverClass} style={coverStyle} />
+          <button type="button" tabIndex={-1} aria-label={profileLabel} onClick={openProfile} className={coverClass} style={coverStyle}>
+            {cover}
+          </button>
         ) : (
-          <div aria-hidden className={coverClass} style={coverStyle} />
+          <div aria-hidden className={coverClass} style={coverStyle}>
+            {cover}
+          </div>
         )}
         {/* Cover and bar line up with a page header that has no uploaded cover */}
         <div className="bg-background/50 dark:bg-background/75 pointer-events-none absolute inset-x-0 bottom-0 h-16 px-3 pt-7 text-center backdrop-blur-xs">
