@@ -41,6 +41,8 @@ interface ResponsiveSelectProps<V extends string> {
   placeholder?: string;
   /** The id of the label that names the phone's trigger ahead of its choice: Base UI's `Field` names only the select. */
   labelId?: string;
+  /** Names a select without a visible label. */
+  'aria-label'?: string;
   className?: string;
   disabled?: boolean;
 }
@@ -51,6 +53,7 @@ export function ResponsiveSelect<V extends string>({
   onChange,
   placeholder,
   labelId,
+  'aria-label': ariaLabel,
   className,
   disabled = false,
 }: ResponsiveSelectProps<V>) {
@@ -67,6 +70,7 @@ export function ResponsiveSelect<V extends string>({
         <InputTriggerButton
           id={triggerId}
           aria-labelledby={labelId ? `${labelId} ${triggerId}` : undefined}
+          aria-label={ariaLabel && selectedOption ? `${ariaLabel}: ${selectedOption.label}` : ariaLabel}
           disabled={disabled}
           className={className}
           onClick={() => setDrawerOpen(true)}
@@ -78,7 +82,7 @@ export function ResponsiveSelect<V extends string>({
         <SelectDrawer
           open={drawerOpen}
           onOpenChange={setDrawerOpen}
-          title={placeholder}
+          title={ariaLabel ?? placeholder}
           titleHidden
           options={options.map((option) => ({ value: option.value, label: optionRow(option), group: option.group }))}
           selected={value === undefined ? [] : [value]}
@@ -93,7 +97,7 @@ export function ResponsiveSelect<V extends string>({
 
   return (
     <Select value={value ?? null} onValueChange={onChange}>
-      <SelectTrigger disabled={disabled} className={cn('w-auto', className)}>
+      <SelectTrigger disabled={disabled} aria-label={ariaLabel} className={cn('w-auto', className)}>
         {selectedOption?.icon}
         {triggerContent}
       </SelectTrigger>

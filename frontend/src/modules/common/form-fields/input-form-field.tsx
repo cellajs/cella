@@ -5,6 +5,7 @@ import type { BaseFormFieldProps } from '~/modules/common/form-fields/types';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
 import { Input } from '~/modules/ui/input';
 import { Textarea } from '~/modules/ui/textarea';
+import { cn } from '~/utils/cn';
 
 type InputFormFieldProps<TFieldValues extends FieldValues> = BaseFormFieldProps<TFieldValues> & {
   type?: Parameters<typeof Input>[0]['type'] | 'textarea';
@@ -40,10 +41,10 @@ export function InputFormField<TFieldValues extends FieldValues>({
           </FormLabel>
           <FormControl>
             <InputComponent
-              className={inputClassName}
+              className={cn(type === 'textarea' && 'resize-none', inputClassName)}
               {...{ placeholder, autoComplete, autoFocus, disabled }}
               value={formFieldValue || ''}
-              {...(type === 'textarea' ? { autoResize: true } : { type })}
+              {...(type !== 'textarea' && { type })}
               {...rest}
             />
           </FormControl>

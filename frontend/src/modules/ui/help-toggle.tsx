@@ -55,10 +55,12 @@ export function HelpCollapse({ open, children }: HelpCollapseProps) {
       data-slot="help-collapse"
       className={cn(
         'grid transition-[grid-template-rows] duration-200 motion-reduce:transition-none',
-        open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr] *:opacity-0',
+        open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr] *:invisible *:opacity-0',
       )}
     >
-      <div className="text-muted-foreground overflow-hidden text-sm transition-opacity duration-200 motion-reduce:transition-none">{children}</div>
+      <div className="text-muted-foreground overflow-hidden text-sm transition-[opacity,visibility] duration-200 motion-reduce:transition-none">
+        {children}
+      </div>
     </div>
   );
 }

@@ -13,7 +13,7 @@ export function Switch({ className, size = 'default', ...props }: SwitchProps) {
       data-slot="switch"
       data-size={size}
       className={cn(
-        'peer group/switch focus-effect data-checked:bg-primary data-unchecked:bg-input relative inline-flex shrink-0 items-center rounded-full border border-transparent outline-hidden transition-all data-disabled:cursor-not-allowed data-disabled:opacity-50 data-[size=default]:h-[1.15rem] data-[size=default]:w-8 data-[size=sm]:h-4 data-[size=sm]:w-7 data-[size=sm]:after:absolute data-[size=sm]:after:-inset-x-3 data-[size=sm]:after:-inset-y-2',
+        'peer group/switch focus-effect data-checked:bg-primary data-unchecked:bg-input relative inline-flex shrink-0 items-center rounded-full border border-transparent transition-all data-disabled:cursor-not-allowed data-disabled:opacity-50 data-[size=default]:h-[1.15rem] data-[size=default]:w-8 data-[size=sm]:h-4 data-[size=sm]:w-7 data-[size=sm]:after:absolute data-[size=sm]:after:-inset-x-3 data-[size=sm]:after:-inset-y-2',
         className,
       )}
       {...props}

@@ -95,13 +95,7 @@ export function SegmentedMenuGroup({ className, size, children, ...props }: Menu
 }
 
 export function SegmentedMenuItem({ className, ...props }: MenuPrimitive.RadioItem.Props) {
-  return (
-    <MenuPrimitive.RadioItem
-      data-slot="segmented-menu-item"
-      className={cn(segmentClassName, 'focus:bg-hover outline-hidden', className)}
-      {...props}
-    />
-  );
+  return <MenuPrimitive.RadioItem data-slot="segmented-menu-item" className={cn(segmentClassName, 'focus:bg-hover', className)} {...props} />;
 }
 
 /** For routes: each child is a `SegmentedNavItem` that renders a `<Link>`, the active child with `aria-current="page"`. */

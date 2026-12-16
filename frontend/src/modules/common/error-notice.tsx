@@ -3,7 +3,6 @@
 import { onlineManager } from '@tanstack/react-query';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { BuildingIcon, ChevronUpIcon, HouseIcon, MessageCircleQuestionMarkIcon, RefreshCwIcon } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { FallbackProps } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
@@ -16,9 +15,9 @@ import { AppFooter } from '~/modules/common/app-footer';
 import { askForHelp } from '~/modules/common/chat-support/ask-for-help';
 import { Dialoger } from '~/modules/common/dialoger/dialoger';
 import { Dropdowner } from '~/modules/common/dropdowner/dropdowner';
-import { collapseMotion } from '~/modules/common/motion-presets';
 import { Button } from '~/modules/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '~/modules/ui/card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/modules/ui/collapsible';
 import { cn } from '~/utils/cn';
 
 interface ErrorNoticeProps {
@@ -53,25 +52,22 @@ function ErrorDetails({ error }: { error: ApiError }) {
 
   return (
     <CardContent className="text-destructive px-0 py-4 font-mono whitespace-pre-wrap sm:px-0">
-      <Button variant="link" size="sm" onClick={() => setShowDetails((prev) => !prev)} className="text-destructive flex w-full whitespace-pre-wrap">
-        <span>{showDetails ? t('c:hide_details') : t('c:show_details')}</span>
-        <ChevronUpIcon className={cn('transition-transform', !showDetails && 'rotate-180')} />
-      </Button>
-
-      <AnimatePresence>
-        {showDetails && (
-          <motion.div {...collapseMotion} className="overflow-hidden">
-            <div className="mx-auto grid w-fit grid-cols-[auto_1fr] place-items-start gap-1 pb-4 text-sm">
-              {errorDetailRows(error).map(([label, value]) => (
-                <Fragment key={label}>
-                  <div className="justify-self-end pr-4 font-medium">{t(label)}</div>
-                  <div className="wrap-anywhere">{value || '-'}</div>
-                </Fragment>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <Collapsible open={showDetails} onOpenChange={setShowDetails}>
+        <CollapsibleTrigger render={<Button variant="link" size="sm" className="text-destructive flex w-full whitespace-pre-wrap" />}>
+          <span>{showDetails ? t('c:hide_details') : t('c:show_details')}</span>
+          <ChevronUpIcon className={cn('transition-transform', !showDetails && 'rotate-180')} />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="mx-auto grid w-fit grid-cols-[auto_1fr] place-items-start gap-1 pb-4 text-sm">
+            {errorDetailRows(error).map(([label, value]) => (
+              <Fragment key={label}>
+                <div className="justify-self-end pr-4 font-medium">{t(label)}</div>
+                <div className="wrap-anywhere">{value || '-'}</div>
+              </Fragment>
+            ))}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
     </CardContent>
   );
 }

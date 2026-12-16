@@ -2,7 +2,15 @@
 
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { type ComponentProps, useEffect, useRef } from 'react';
-import { type ChevronProps, type DayButton, DayPicker, getDefaultClassNames, type RootProps, type WeekNumberProps } from 'react-day-picker';
+import {
+  type ChevronProps,
+  type DayButton,
+  DayPicker,
+  defaultDateLib,
+  getDefaultClassNames,
+  type RootProps,
+  type WeekNumberProps,
+} from 'react-day-picker';
 import { Button, buttonVariants } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
@@ -11,14 +19,14 @@ function CalendarRoot({ className, rootRef, ...props }: RootProps) {
 }
 
 function CalendarChevron({ className, orientation, ...props }: ChevronProps) {
-  if (orientation === 'left') return <ChevronLeftIcon className={cn('size-4', className)} {...props} />;
+  if (orientation === 'left') return <ChevronLeftIcon className={cn('size-4 rtl:rotate-180', className)} {...props} />;
 
-  if (orientation === 'right') return <ChevronRightIcon className={cn('size-4', className)} {...props} />;
+  if (orientation === 'right') return <ChevronRightIcon className={cn('size-4 rtl:rotate-180', className)} {...props} />;
 
   return <ChevronDownIcon className={cn('size-4', className)} {...props} />;
 }
 
-function CalendarWeekNumber({ children, ...props }: WeekNumberProps) {
+function CalendarWeekNumber({ children, week: _week, ...props }: WeekNumberProps) {
   return (
     <td {...props}>
       <div className="flex size-(--cell-size) items-center justify-center text-center">{children}</div>
@@ -36,8 +44,6 @@ export function Calendar({
   components,
   ...props
 }: ComponentProps<typeof DayPicker> & { buttonVariant?: ComponentProps<typeof Button>['variant'] }) {
-  // Compiler gap: String.raw class names whose cooked value differs from the raw one.
-  'use no memo';
   const defaultClassNames = getDefaultClassNames();
 
   return (
@@ -45,12 +51,10 @@ export function Calendar({
       showOutsideDays={showOutsideDays}
       className={cn(
         'group/calendar bg-background p-3 [--cell-size:--spacing(8)] in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent',
-        String.raw`rtl:**:[.rdp-button\_next>svg]:rotate-180`,
-        String.raw`rtl:**:[.rdp-button\_previous>svg]:rotate-180`,
         className,
       )}
       captionLayout={captionLayout}
-      formatters={{ formatMonthDropdown: (date) => date.toLocaleString('default', { month: 'short' }), ...formatters }}
+      formatters={{ formatMonthDropdown: (date, dateLib = defaultDateLib) => dateLib.format(date, 'LLL'), ...formatters }}
       classNames={{
         root: cn('w-fit', defaultClassNames.root),
         months: cn('relative flex flex-col gap-4 md:flex-row', defaultClassNames.months),

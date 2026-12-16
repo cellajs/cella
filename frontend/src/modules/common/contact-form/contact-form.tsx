@@ -114,7 +114,6 @@ export function ContactForm() {
                 </InputGroupAddon>
                 <FormControl>
                   <InputGroupTextarea
-                    autoResize
                     className="min-h-24 sm:min-h-32 lg:min-h-50"
                     placeholder={t('c:placeholder.your_input', { inputLabel: t('c:message') })}
                     {...field}

@@ -1,9 +1,13 @@
 // review:unreviewed
 
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
+import { useRef, useState } from 'react';
+import { useEventListener } from '~/hooks/use-event-listener';
 import { cn } from '~/utils/cn';
 
-export interface PositionedContentProps {
+/** A popup's place beside its trigger, and the layer it shows in. */
+export interface PositionedContentProps
+  extends Pick<PopoverPrimitive.Positioner.Props, 'side' | 'align' | 'sideOffset' | 'alignOffset' | 'anchor' | 'collisionPadding'> {
   /** `@blocknote/shadcn` passes its portal element here, behind a cast no type check sees. */
   container?: PopoverPrimitive.Portal.Props['container'];
   /** The positioner owns the stacking layer: z-index goes here. */
@@ -13,8 +17,33 @@ export interface PositionedContentProps {
 /** Px between a control and its popup: 4 for the focus ring, 4 clear. */
 export const popupSideOffset = 8;
 
-export function Popover<Payload = unknown>({ ...props }: PopoverPrimitive.Root.Props<Payload>) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />;
+export function Popover<Payload = unknown>({ actionsRef, onOpenChange, ...props }: PopoverPrimitive.Root.Props<Payload>) {
+  const ownActionsRef = useRef<PopoverPrimitive.Root.Actions>(null);
+  const actions = actionsRef ?? ownActionsRef;
+  const [openedByHover, setOpenedByHover] = useState(false);
+
+  // Focus is elsewhere: a sheet or dialog around the popover would take this Escape for itself
+  useEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      actions.current?.close();
+    },
+    { enabled: openedByHover, capture: true },
+  );
+
+  return (
+    <PopoverPrimitive.Root
+      data-slot="popover"
+      actionsRef={actions}
+      onOpenChange={(open, eventDetails) => {
+        setOpenedByHover(open && eventDetails.reason === 'trigger-hover');
+        onOpenChange?.(open, eventDetails);
+      }}
+      {...props}
+    />
+  );
 }
 
 export function PopoverTrigger<Payload = unknown>({ ...props }: PopoverPrimitive.Trigger.Props<Payload>) {
@@ -32,9 +61,7 @@ export function PopoverContent({
   container,
   positionerClassName,
   ...props
-}: PopoverPrimitive.Popup.Props &
-  Pick<PopoverPrimitive.Positioner.Props, 'side' | 'align' | 'sideOffset' | 'alignOffset' | 'anchor' | 'collisionPadding'> &
-  PositionedContentProps) {
+}: PopoverPrimitive.Popup.Props & PositionedContentProps) {
   return (
     <PopoverPrimitive.Portal container={container}>
       <PopoverPrimitive.Positioner

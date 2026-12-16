@@ -69,6 +69,11 @@ export function GridTooltip({ grid }: { grid: HTMLElement | null }) {
       else openTimeout = window.setTimeout(() => show(cell), tooltipDelay);
     };
 
+    // Deferred: this press closes the tooltip alone, the next one the layer below.
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && shownCell) window.setTimeout(clear);
+    };
+
     const handleFocus = (event: FocusEvent) => {
       const cell = resolveTooltipCell(event.target);
       if (cell) show(cell);
@@ -79,6 +84,7 @@ export function GridTooltip({ grid }: { grid: HTMLElement | null }) {
     grid.addEventListener('mouseleave', clear, { signal });
     grid.addEventListener('focusin', handleFocus, { signal });
     grid.addEventListener('focusout', clear, { signal });
+    window.addEventListener('keydown', handleKeyDown, { capture: true, signal });
     // Captured: a scroll does not bubble. A scroll of an ancestor moves the tooltip with its cell.
     grid.addEventListener('scroll', clear, { capture: true, passive: true, signal });
 

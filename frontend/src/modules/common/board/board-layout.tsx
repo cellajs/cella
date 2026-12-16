@@ -176,8 +176,8 @@ export function BoardLayout({ boardId, panels, defaultLayout, onLayoutChanged, c
   return (
     <ScrollArea
       className="isolate transition sm:h-[calc(100dvh-var(--board-offset-sm,4rem))] md:h-[calc(100dvh-var(--board-offset-md,4.88rem))]"
-      viewportClassName="overflow-y-hidden! overscroll-x-none overscroll-y-auto"
-      horizontalScroll
+      // The row stays as high as the frame: the columns scroll inside it
+      viewportClassName="grid-rows-[100%] overflow-y-hidden! overscroll-x-none overscroll-y-auto"
       autoScrollOnDrag="horizontal"
     >
       {panelGroup}

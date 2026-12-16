@@ -84,7 +84,7 @@ export function FormMessage({ className, children, messages, ...props }: Compone
   if (!body) return null;
 
   return (
-    <Field.Error match={!!error} render={<p />} data-slot="form-message" className={cn('text-destructive text-sm', className)} {...props}>
+    <Field.Error match render={<p />} data-slot="form-message" className={cn('text-destructive text-sm', className)} {...props}>
       {body}
     </Field.Error>
   );
