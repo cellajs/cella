@@ -177,8 +177,8 @@ export default defineConfig({
     },
     // The docs sidebar and table read this index and import no page body; the plugin also serves and emits /llms.txt.
     docsFrontmatter({ ...repoLinks, name: appConfig.name, description: appConfig.description, siteUrl: appConfig.frontendUrl }),
-    // Dev only: the pages table edits frontmatter and reparents pages by rewriting and moving the md and mdx files.
-    docsEditor(),
+    // Dev only, and off behind a tunnel: the pages table edits frontmatter and reparents pages by rewriting and moving the md and mdx files.
+    ...(isTunneled ? [] : [docsEditor()]),
     // Must run before `react()`; the template has no `*.svg?react` import, but apps do.
     svgr({ include: '**/*.svg?react' }),
     react({

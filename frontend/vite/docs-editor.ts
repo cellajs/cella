@@ -134,6 +134,11 @@ function readBody(req: IncomingMessage): Promise<string> {
   });
 }
 
+/** Another site can post a plain body to a local server: only the app's own page sends JSON from the same origin. */
+function isFromApp(req: IncomingMessage): boolean {
+  return req.headers['sec-fetch-site'] === 'same-origin' && !!req.headers['content-type']?.startsWith('application/json');
+}
+
 /** Adds the dev-only `/__docs-edit` endpoint for frontmatter updates and page moves. */
 export function docsEditor(): Plugin {
   let contentDir: string;
@@ -148,6 +153,7 @@ export function docsEditor(): Plugin {
       server.middlewares.use('/__docs-edit', async (req: Connect.IncomingMessage, res: ServerResponse, next) => {
         if (req.method !== 'POST') return next();
         try {
+          if (!isFromApp(req)) throw new Error('Docs are edited from the app itself');
           const { slug, ops } = JSON.parse(await readBody(req)) as { slug?: string; ops?: DocEditOps };
           if (!slug || !ops) throw new Error('Missing slug or ops');
           // Guard against path escapes: slugs are content-root relative.
