@@ -6,11 +6,10 @@ import { ArrowLeftIcon, FingerprintPatternIcon, TriangleAlertIcon } from 'lucide
 import { useEffect, useEffectEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, isAuthMethodEnabled } from 'shared';
-import { useShallow } from 'zustand/react/shallow';
 import { useDelayedFlag } from '~/hooks/use-delayed-flag';
 import { ApiError, isNetworkError } from '~/lib/api';
 import { type AuthAlternative, AuthAlternatives } from '~/modules/auth/auth-alternatives';
-import { useAuthStore } from '~/modules/auth/auth-store';
+import { authStore, useAuthStore } from '~/modules/auth/auth-store';
 import { usePasskeySignIn } from '~/modules/auth/passkey-method';
 import { resolvePostAuthRedirect } from '~/modules/auth/post-auth-redirect';
 import { authHealthQueryOptions, redeemedLinkQueryOptions } from '~/modules/auth/query';
@@ -39,15 +38,9 @@ export function AuthenticatePage() {
   const { tokenId, redirect } = useSearch({ from: '/_public/auth/authenticate' });
 
   const lastUser = useUserStore((state) => state.lastUser);
-  const { step, setStep, signedIn, inviteOtherAccount, setInviteOtherAccount } = useAuthStore(
-    useShallow((state) => ({
-      step: state.step,
-      setStep: state.setStep,
-      signedIn: state.signedIn,
-      inviteOtherAccount: state.inviteOtherAccount,
-      setInviteOtherAccount: state.setInviteOtherAccount,
-    })),
-  );
+  const step = useAuthStore((state) => state.step);
+  const signedIn = useAuthStore((state) => state.signedIn);
+  const inviteOtherAccount = useAuthStore((state) => state.inviteOtherAccount);
 
   // Cache-only: the route guard probes the session whenever a tokenId is present.
   const { data: signedInUser } = useQuery({ ...meQueryOptions(), enabled: false });
@@ -86,11 +79,11 @@ export function AuthenticatePage() {
   useEffect(() => {
     if (step === 'magicLinkSent' || step === 'waitlist') return;
 
-    if (lastUser?.email && !tokenId) return setStep('signIn', lastUser.email);
+    if (lastUser?.email && !tokenId) return authStore.getState().setStep('signIn', lastUser.email);
 
     if (!tokenData?.email || inviteOtherAccount) return;
-    setStep('invitation', tokenData.email);
-  }, [tokenData, lastUser, step, inviteOtherAccount, tokenId, setStep]);
+    authStore.getState().setStep('invitation', tokenData.email);
+  }, [tokenData, lastUser, step, inviteOtherAccount, tokenId]);
 
   // Signed in, but the token is spent, expired or no membership invitation: nothing to confirm.
   const nothingToConfirm = !!signedInUser && !!tokenId && !isTokenLoading && !tokenData?.invitationId;
@@ -144,7 +137,7 @@ export function AuthenticatePage() {
         <>
           <AuthAlternatives verb={verb} items={[...passkeyWays, ...ssoWays]} />
           {inviteOtherAccount && (
-            <Button variant="glass" className="self-center" onClick={() => setInviteOtherAccount(false)}>
+            <Button variant="glass" className="self-center" onClick={() => authStore.getState().setInviteOtherAccount(false)}>
               <ArrowLeftIcon />
               {t('c:invite_back')}
             </Button>

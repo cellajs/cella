@@ -69,3 +69,24 @@ export const getErrorInfo = ({ error, errorFromQuery }: { error?: ErrorNoticeErr
 
   return { title, message: text === title ? '' : text };
 };
+
+export const errorDetailRows = (error: ApiError) =>
+  [
+    ['c:request_id', error.instance],
+    ['c:timestamp', new Date(error.timestamp ?? Date.now()).toUTCString()],
+    ['c:message', error.message],
+    ['c:type', error.type],
+    ['c:resource_type', error.entityType],
+    ['c:http_status', error.status],
+    ['c:docs.request', [error.method, error.path].filter(Boolean).join(' ')],
+    ['c:severity', error.severity],
+    ['c:server_version', error.version?.slice(0, 10)],
+    ['c:app_version', __APP_VERSION__.slice(0, 10)],
+  ] as const;
+
+/** The rows that hold a value, one per line. */
+export const errorReportText = (error: ApiError) =>
+  errorDetailRows(error)
+    .filter(([, value]) => value)
+    .map(([label, value]) => `${i18n.t(label)}: ${value}`)
+    .join('\n');

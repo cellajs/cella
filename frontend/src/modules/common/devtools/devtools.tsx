@@ -15,13 +15,14 @@ const runScan = async (enabled: boolean) => {
 };
 
 export function toggleReactScan() {
-  const reactScan = !devtoolsStore.getState().reactScan;
-  devtoolsStore.setState({ reactScan });
-  void runScan(reactScan);
+  const { reactScan, setReactScan } = devtoolsStore.getState();
+  setReactScan(!reactScan);
+  void runScan(!reactScan);
 }
 
 export function toggleSyncDevtools() {
-  devtoolsStore.setState((state) => ({ syncDevtoolsOpen: !state.syncDevtoolsOpen }));
+  const { syncDevtoolsOpen, setSyncDevtoolsOpen } = devtoolsStore.getState();
+  setSyncDevtoolsOpen(!syncDevtoolsOpen);
 }
 
 /** Mounted at the root: inside a sheet, the drawer's transform would contain the fixed-position panels. */
@@ -36,7 +37,7 @@ export function Devtools() {
     <>
       <TanStackRouterDevtools router={router} />
       <ReactQueryDevtools client={queryClient} />
-      {syncDevtoolsOpen && <SyncDevtools onClose={() => devtoolsStore.setState({ syncDevtoolsOpen: false })} />}
+      {syncDevtoolsOpen && <SyncDevtools onClose={() => devtoolsStore.getState().setSyncDevtoolsOpen(false)} />}
     </>
   );
 }

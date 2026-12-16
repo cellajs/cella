@@ -5,7 +5,7 @@ import { ArrowRightIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthEmailButton, AuthHeader } from '~/modules/auth/auth-header';
-import { useAuthStore } from '~/modules/auth/auth-store';
+import { authStore, useAuthStore } from '~/modules/auth/auth-store';
 import { LegalNotice } from '~/modules/auth/legal-notice';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { WaitlistForm } from '~/modules/requests/waitlist-form';
@@ -17,11 +17,10 @@ export function WaitlistStep() {
   const [sent, setSent] = useState(false);
 
   const email = useAuthStore((state) => state.email);
-  const resetAuthStore = useAuthStore((state) => state.reset);
 
   // Drops the URL's waitlist flag too, which would reopen this form on reload.
   const signIn = () => {
-    resetAuthStore();
+    authStore.getState().reset();
     void navigate({ search: (prev) => ({ ...prev, waitlist: undefined }), replace: true });
   };
 

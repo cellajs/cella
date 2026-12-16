@@ -2,14 +2,14 @@
 
 import { createStore } from 'zustand/vanilla';
 
-interface TabCoordinatorState {
+interface TabCoordinatorStoreState {
   isLeader: boolean;
   isReady: boolean;
   setIsLeader: (isLeader: boolean) => void;
   setIsReady: (isReady: boolean) => void;
 }
 
-export const tabCoordinatorStore = createStore<TabCoordinatorState>((set) => ({
+export const tabCoordinatorStore = createStore<TabCoordinatorStoreState>((set) => ({
   isLeader: false,
   isReady: false,
   setIsLeader: (isLeader) => set({ isLeader }),

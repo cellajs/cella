@@ -8,7 +8,7 @@ import { type CheckEmailData, checkEmail } from 'sdk';
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import { ApiError } from '~/lib/api';
 import { AuthHeader, InvitationAvatar } from '~/modules/auth/auth-header';
-import { useAuthStore } from '~/modules/auth/auth-store';
+import { authStore, useAuthStore } from '~/modules/auth/auth-store';
 import { LegalNotice } from '~/modules/auth/legal-notice';
 import { useOtherAccountInvitation, useSendMagicLinkMutation } from '~/modules/auth/query';
 import { SignUpDisabled } from '~/modules/auth/sign-up-disabled';
@@ -34,8 +34,6 @@ export function CheckEmailStep() {
   const { t } = useTranslation();
   const invitation = useOtherAccountInvitation();
 
-  const setStep = useAuthStore((state) => state.setStep);
-  const setRestrictedMode = useAuthStore((state) => state.setRestrictedMode);
   const inviteOtherAccount = useAuthStore((state) => state.inviteOtherAccount);
   const restrictedMode = useRestrictedMode();
 
@@ -57,8 +55,8 @@ export function CheckEmailStep() {
     onSuccess: (recognized, { email }) => {
       if (magicLinkEnabled) return sendLink({ email, mode: recognized ? 'signin' : 'neutral' });
       // Without magic links the sign-in step offers the passkey.
-      if (!recognized) setRestrictedMode(true);
-      setStep('signIn', email);
+      if (!recognized) authStore.getState().setRestrictedMode(true);
+      authStore.getState().setStep('signIn', email);
     },
   });
 
@@ -71,7 +69,9 @@ export function CheckEmailStep() {
         description={
           inviteOtherAccount
             ? t('c:invite_sign_in.text')
-            : !appConfig.has.selfRegistration && <SignUpDisabled onRequest={() => setStep('waitlist', form.getValues('email'))} />
+            : !appConfig.has.selfRegistration && (
+                <SignUpDisabled onRequest={() => authStore.getState().setStep('waitlist', form.getValues('email'))} />
+              )
         }
       />
 

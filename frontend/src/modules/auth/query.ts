@@ -14,7 +14,7 @@ import {
   sendMagicLink,
 } from 'sdk';
 import { ApiError } from '~/lib/api';
-import { type MagicLinkMode, useAuthStore } from '~/modules/auth/auth-store';
+import { authStore, type MagicLinkMode, useAuthStore } from '~/modules/auth/auth-store';
 import { decideConsent, getConsentDetails } from '~/modules/auth/oauth-interaction';
 import { invitationResumePath } from '~/modules/auth/post-auth-redirect';
 import { withStepUp } from '~/modules/auth/step-up';
@@ -104,13 +104,12 @@ export const useDecideConsentMutation = (uid: string) =>
 export const useSendMagicLinkMutation = () => {
   const navigate = useNavigate();
   const { tokenId, redirect } = useSearch({ from: '/_public/auth/authenticate' });
-  const setMagicLinkSent = useAuthStore((state) => state.setMagicLinkSent);
 
   return useMutation({
     // An invitation in hand: the magic link returns here, so it can be confirmed as the account signed in to.
     mutationFn: ({ email }: { email: string; mode: MagicLinkMode }) =>
       sendMagicLink({ body: { email, redirectPath: tokenId ? invitationResumePath(tokenId) : redirect } }),
-    onSuccess: (_, { email, mode }) => setMagicLinkSent(email, mode),
+    onSuccess: (_, { email, mode }) => authStore.getState().setMagicLinkSent(email, mode),
     // An address an institution governs sends no link: its entry page takes over, keeping the redirect.
     onError: (error) => {
       const connectionId = error instanceof ApiError && error.type === 'sso_required' ? error.connectionId : undefined;

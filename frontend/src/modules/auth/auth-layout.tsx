@@ -4,7 +4,7 @@ import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { AuthArt } from '~/auth-art.app';
-import { AppFooterLinks, type FooterLinkProps } from '~/modules/common/app-footer';
+import { AppFooterLinks, type FooterLink } from '~/modules/common/app-footer';
 import { Logo } from '~/modules/common/logo';
 import '~/modules/auth/auth-layout.css';
 
@@ -12,7 +12,7 @@ export function AuthLayout() {
   const { t } = useTranslation();
   const pathname = useRouterState({ select: (state) => (state.resolvedLocation ?? state.location).pathname });
 
-  const authFooterLinks: FooterLinkProps[] = [{ id: 'about', href: appConfig.aboutUrl }];
+  const authFooterLinks: FooterLink[] = [{ id: 'about', href: appConfig.aboutUrl }];
 
   if (pathname !== '/auth/authenticate') authFooterLinks.unshift({ id: 'sign_in', href: '/auth/authenticate' });
 

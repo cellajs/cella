@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { useId } from 'react';
 import { FormProvider } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { User } from 'sdk';
@@ -40,6 +41,7 @@ export function UpdateUserForm({ user }: UpdateUserFormProps) {
   const overlay = useOverlayClose();
   const currentUser = useCurrentUser();
   const isSelf = currentUser.id === user.id;
+  const languageLabelId = useId();
 
   const { mutate: updateUser, isPending } = useUpdateUser(user.id);
 
@@ -85,11 +87,14 @@ export function UpdateUserForm({ user }: UpdateUserFormProps) {
               name="languageCode"
               render={({ field }) => (
                 <FormItem name="languageCode">
-                  <FormLabel required>{t('c:language_code')}</FormLabel>
+                  <FormLabel id={languageLabelId} required>
+                    {t('c:language_code')}
+                  </FormLabel>
                   <SelectLanguage
                     options={[...appConfig.languageCodes]}
                     value={field.value ?? appConfig.defaultLanguageCode}
                     onChange={field.onChange}
+                    labelId={languageLabelId}
                   />
                   <FormMessage />
                 </FormItem>
@@ -111,7 +116,7 @@ export function UpdateUserForm({ user }: UpdateUserFormProps) {
         )}
 
         <FormActions>
-          <SubmitButton disabled={!form.isDirty || Object.keys(form.formState.errors).length > 0} loading={isPending}>
+          <SubmitButton disabled={!form.isDirty} loading={isPending}>
             {t('c:save_changes')}
           </SubmitButton>
           <CancelButton dirty={form.isDirty} onClick={() => form.reset()} />

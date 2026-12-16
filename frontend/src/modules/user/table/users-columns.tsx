@@ -8,7 +8,6 @@ import { checkboxColumn } from '~/modules/common/data-grid/checkbox-column';
 import { dateColumn, ellipsisColumn, emailColumn } from '~/modules/common/data-table/columns';
 import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
-import { dropdowner } from '~/modules/common/dropdowner/dropdowner-store';
 import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
 import { openEditSheet } from '~/modules/common/sheeter/open-edit-sheet';
 import { DeleteUsers } from '~/modules/user/delete-users';
@@ -18,7 +17,7 @@ import { UserCell } from '~/modules/user/user-cell';
 
 export const openUpdateUserSheet = (user: BaseUser, triggerRef: TriggerRef) =>
   openEditSheet({
-    id: 'update-user',
+    id: `update-user-${user.id}`,
     formId: updateUserFormId(user.id),
     resource: 'c:user',
     triggerRef,
@@ -47,10 +46,7 @@ export const useColumns = () => {
       {
         label: t('c:edit'),
         icon: PencilIcon,
-        onSelect: (row, triggerRef) => {
-          dropdowner.getState().remove();
-          openUpdateUserSheet(row, triggerRef);
-        },
+        onSelect: openUpdateUserSheet,
       },
       {
         label: t('c:delete'),

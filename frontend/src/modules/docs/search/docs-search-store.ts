@@ -28,3 +28,5 @@ export const useDocsSearchStore = create<DocsSearchStoreState>()(
     { name: `${appConfig.slug}-docs-search`, storage: createJSONStorage(() => localStorage) },
   ),
 );
+
+export { useDocsSearchStore as docsSearchStore };
