@@ -10,7 +10,6 @@ import { cn } from '~/utils/cn';
 export type ToastPosition = 'top' | 'bottom';
 
 export interface ToastData {
-  /** Without the close X, the action or a swipe ends the toast. */
   hideClose?: boolean;
 }
 
@@ -22,17 +21,16 @@ const toastIcons: Record<string, ReactNode> = {
   loading: <LoaderCircleIcon className="animate-spin" />,
 };
 
-// `--toast-dir` flips every vertical offset below: the viewport sets it to 1 at the bottom and -1 at the top.
+// The viewport sets `--toast-dir`: 1 at the bottom, -1 at the top.
 const toastRootClassName = cn(
   'group/toast focus-effect bg-popover text-popover-foreground shadow-floating pointer-events-auto absolute right-0 bottom-0 z-[calc(1000-var(--toast-index))] w-full origin-bottom rounded-lg will-change-transform select-none',
   'group-data-[position=top]/toast-viewport:top-0 group-data-[position=top]/toast-viewport:bottom-auto group-data-[position=top]/toast-viewport:origin-top',
   '[--gap:0.75rem] [--height:var(--toast-frontmost-height,var(--toast-height))] [--offset-y:calc(var(--toast-dir)*-1*(var(--toast-offset-y)+var(--toast-index)*var(--gap))+var(--toast-swipe-movement-y))] [--peek:0.75rem] [--scale:calc(max(0,1-(var(--toast-index)*0.1)))] [--shrink:calc(1-var(--scale))]',
   'h-(--height) [transform:var(--toast-exit,translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)-var(--toast-dir)*(var(--toast-index)*var(--peek)+var(--shrink)*var(--height))))_scale(var(--scale)))] [transition:transform_500ms_var(--ease-drawer),opacity_500ms,height_150ms]',
-  // Bridges the gap to the next toast so the expanded stack stays hovered
+  // Bridges the gap: the expanded stack stays hovered between two toasts.
   'after:absolute after:top-full after:left-0 after:h-[calc(var(--gap)+1px)] after:w-full group-data-[position=top]/toast-viewport:after:top-auto group-data-[position=top]/toast-viewport:after:bottom-full',
   'data-expanded:h-(--toast-height) data-expanded:[transform:var(--toast-exit,translateX(var(--toast-swipe-movement-x))_translateY(var(--offset-y)))]',
   'data-limited:opacity-0 data-starting-style:[transform:translateY(calc(var(--toast-dir)*150%))]',
-  // An exit sets `--toast-exit`, which the collapsed and the expanded transform both yield to.
   'data-ending-style:not-data-limited:not-data-swipe-direction:[--toast-exit:translateY(calc(var(--toast-dir)*150%))]',
   'data-ending-style:data-[swipe-direction=down]:[--toast-exit:translateY(calc(var(--toast-swipe-movement-y)+150%))]',
   'data-ending-style:data-[swipe-direction=left]:[--toast-exit:translateX(calc(var(--toast-swipe-movement-x)-150%))_translateY(var(--offset-y))]',
@@ -55,7 +53,7 @@ function ToastList({ position }: { position: ToastPosition }) {
             {toastIcons[toast.type]}
           </span>
         )}
-        {/* A mouse drag selects the text, so a message can be copied for support; touch keeps swipe-to-dismiss. */}
+        {/* A mouse drag selects the text here; a touch drag swipes the toast away. */}
         <div
           className="flex min-w-0 flex-1 flex-col gap-1 select-text"
           onPointerDown={(event) => event.pointerType === 'mouse' && event.stopPropagation()}
@@ -76,7 +74,6 @@ function ToastList({ position }: { position: ToastPosition }) {
   ));
 }
 
-/** Stacks the toasts of `toastManager`; ported from the shadcn base toast. */
 export function Toaster({ children, position = 'bottom', ...props }: ToastPrimitive.Provider.Props & { position?: ToastPosition }) {
   return (
     <ToastPrimitive.Provider {...props}>

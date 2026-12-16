@@ -5,12 +5,10 @@ import { z } from 'zod';
 
 export const errorSearchSchema = z.object({ error: z.string().optional(), severity: zApiError.shape.severity.optional() });
 
-/** A list route's generated SDK query. */
 interface ListQuery<E extends z.ZodEnum> {
   shape: { q: z.ZodOptional<z.ZodString>; orderBy: z.ZodDefault<z.ZodOptional<E>> };
 }
 
-/** A list's initial search: an empty `q`, and the API's default `orderBy`. */
 export const listSearchDefaults = <E extends z.ZodEnum>({ shape }: ListQuery<E>) => ({ q: '', orderBy: shape.orderBy.parse(undefined) });
 
 /** An absent or unknown `orderBy` falls back to `defaults.orderBy`; a `q` too long for the API is truncated. */
@@ -28,7 +26,7 @@ export const booleanSearchParam = z
   .optional()
   .transform((value) => (value === undefined ? undefined : value === true || value === 'true'));
 
-/** @public A comma-separated list in one key; values `item` refuses drop out: a stale bookmark still opens. */
+/** @public A comma-separated list in one key; values that `item` refuses drop out. */
 export const csvSearchParam = <T extends string>(item: z.ZodType<T>) =>
   z
     .union([z.string(), z.array(z.string())])

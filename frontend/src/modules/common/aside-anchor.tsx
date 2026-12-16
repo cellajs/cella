@@ -10,6 +10,7 @@ interface AsideAnchorProps {
   children?: ReactNode;
 }
 
+/** Marks section `id` for the scroll spy; the last one leaves room to scroll to the top. */
 export function AsideAnchor({ id, className, children }: AsideAnchorProps) {
   return (
     <div className={cn('last:mb-12 md:last:mb-[70vh]', className)}>

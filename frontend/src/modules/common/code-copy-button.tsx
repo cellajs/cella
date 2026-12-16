@@ -8,7 +8,6 @@ import { Button, type ButtonProps } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
 interface CodeCopyButtonProps extends Pick<ButtonProps, 'tabIndex' | 'className'> {
-  /** A getter for text that exists only once rendered. */
   value: string | (() => string);
   variant?: Extract<ButtonProps['variant'], 'outline' | 'ghost'>;
 }

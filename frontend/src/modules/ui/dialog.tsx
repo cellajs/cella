@@ -7,19 +7,17 @@ import { useStuck } from '~/modules/ui/use-stuck';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
-// Below `sm` a dialog that is neither docked nor inline fills the screen above the keyboard
 const phoneScreenClass = tw(
   'max-sm:m-0 max-sm:h-(--visual-viewport-height,100dvh) max-sm:max-h-none max-sm:w-full max-sm:content-start max-sm:self-start max-sm:overflow-y-auto max-sm:rounded-none max-sm:border-0 max-sm:pt-[calc(1rem+env(safe-area-inset-top))] max-sm:shadow-none max-sm:ring-0',
 );
 
 const phoneMotionClass = tw('max-sm:duration-350 max-sm:data-ending-style:duration-250');
 
-// A caller's inline `--phone-rise` overrides the 144px default
 const phoneRiseClass = tw(
   'max-sm:[--phone-rise:144px] max-sm:motion-safe:data-ending-style:translate-y-(--phone-rise) max-sm:motion-safe:starting:translate-y-(--phone-rise)',
 );
 
-/** Ends a full screen dialog at the keyboard; set on the dialog's viewport, not `:root`, the height restyles only its subtree. */
+/** Ends a full screen dialog at the on-screen keyboard. */
 function followVisualViewport(element: HTMLDivElement) {
   const viewport = window.visualViewport;
   if (!viewport) return;
@@ -78,7 +76,6 @@ const popupPlacementClass = {
   dock: tw(
     'shadow-floating ease-drawer max-h-[calc(100%-2rem)] overflow-y-auto duration-300 motion-safe:data-ending-style:translate-y-full motion-safe:starting:translate-y-full',
   ),
-  // A container owns the scroll: the popup only clips
   inline: tw('mt-4 overflow-y-clip sm:motion-safe:data-ending-style:scale-95 sm:motion-safe:starting:scale-95'),
 };
 
@@ -113,8 +110,7 @@ export function DialogContent({
           data-dock={type === 'dock' || undefined}
           className={cn(
             'bg-background relative mx-auto grid w-[95vw] max-w-full grid-cols-1 gap-4 overflow-x-clip overscroll-none rounded-lg p-4 shadow-lg focus-visible:outline-hidden',
-            // A transition: a close during the enter reverses from where the dialog is.
-            // The dialoger mounts each dialog open, without `data-starting-style`: `starting:` runs the enter.
+            // `starting:` runs the enter: an overlay that mounts open gets no `data-starting-style` from Base UI.
             'transition-[opacity,translate,scale] duration-200 ease-out data-ending-style:opacity-0 starting:opacity-0',
             popupPlacementClass[type],
             fullScreenOnPhone && [phoneScreenClass, phoneMotionClass, phoneRiseClass],
@@ -130,13 +126,11 @@ export function DialogContent({
 }
 
 export interface HeaderBarProps extends Omit<ComponentProps<'div'>, 'ref'> {
-  /** Only this bar sticks: a description renders after it and scrolls away with the content. */
   sticky?: boolean;
   /** On by default; a bottom drawer never shows it. */
   closeButton?: boolean;
 }
 
-/** One row: the title, anything placed after it and a close button. */
 export function DialogHeader({ className, sticky, closeButton = true, children, ...props }: HeaderBarProps) {
   const ref = useStuck(!!sticky);
 
@@ -147,10 +141,8 @@ export function DialogHeader({ className, sticky, closeButton = true, children, 
       className={cn(
         'relative flex shrink-0 items-center gap-2 text-left',
         sticky && [
-          // The popup's gap is the bar's own padding: content ends at its border
           'bg-background data-stuck:border-border sticky top-0 z-10 -mb-4 border-b border-transparent pb-4 transition-colors',
-          // Covers the scroller's padding above the stuck bar. At a fractional pixel ratio content shows through a cover
-          // that ends on an edge: it runs 1px past the padding and on behind the bar
+          // Covers the padding above the stuck bar: the +1px hides the sliver a fractional pixel ratio lets through.
           'data-stuck:before:bg-background before:absolute before:inset-0 before:-top-[calc(1rem+1px)] before:-z-1 max-sm:before:-top-[calc(1rem+1px+env(safe-area-inset-top))]',
         ],
         className,

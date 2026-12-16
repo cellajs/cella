@@ -54,7 +54,6 @@ export function AlertBanner({ id, icon: Icon, children, className, title, action
     return (
       <AnimatePresence initial={false}>
         {showAlert && (
-          // The wrapper's measured height includes the alert's margin, which opens and closes with the block
           <motion.div key={id} {...collapseMotion} className="overflow-hidden">
             {alertContent}
           </motion.div>

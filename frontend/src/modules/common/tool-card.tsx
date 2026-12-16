@@ -8,9 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/mod
 import { cn } from '~/utils/cn';
 
 interface ToolCardProps {
-  /** Without it the card has no header. */
   label?: TKey;
-  /** Interpolated into the title as `resource`. */
   resource?: TKey;
   description?: ReactNode;
   /** The draft id of the form inside: the title shows the form's unsaved badge. */
@@ -19,7 +17,6 @@ interface ToolCardProps {
   children: ReactNode;
 }
 
-/** A settings section; below `sm` it drops the card chrome, like native settings pages. */
 export function ToolCard({ label, resource, description, formId, className, children }: ToolCardProps) {
   const { t } = useTranslation();
   const title = label && t(label, { resource: resource ? t(resource) : '' });

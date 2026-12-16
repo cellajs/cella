@@ -2,14 +2,13 @@
 
 import { useCallback } from 'react';
 
-/** `offsetTop` follows the sticky offset but no transform: an overlay's entrance zoom never sets `data-stuck`. */
+/** Keeps `data-stuck` on a pinned element; `offsetTop` ignores an overlay's entrance transform. */
 export function useStuck(enabled: boolean) {
-  // The compiler skips a hook that calls no other: without useCallback the ref would attach again on every render
+  // The React Compiler skips a hook that calls no hook: without `useCallback` the ref attaches on every render.
   return useCallback(
     (element: HTMLElement | null) => {
       if (!enabled || !element) return;
 
-      // Unpinned for one layout, the element reports its place in the flow at any scroll position
       const measureRest = () => {
         element.style.position = 'relative';
         const top = element.offsetTop;
@@ -28,13 +27,11 @@ export function useStuck(enabled: boolean) {
           element.toggleAttribute('data-stuck', element.offsetTop > restTop);
         });
       };
-      // A resize can cross a breakpoint that changes the root font size, and with it the padding above the element
       const onResize = () => {
         remeasure = true;
         update();
       };
 
-      // Scroll events do not bubble; a capture listener on the window hears the overlay's scroller and the page alike
       window.addEventListener('scroll', update, { capture: true, passive: true });
       window.addEventListener('resize', onResize);
       return () => {

@@ -11,14 +11,12 @@ import { FormField, FormItem, FormLabel } from '~/modules/ui/form';
 
 interface AvatarFormFieldProps<TFieldValues extends FieldValues> {
   control: Control<TFieldValues>;
-  /** The field that holds the image URL, null without an image. */
   name: Path<TFieldValues>;
   entity: AvatarEntity & { entityType: EntityType };
   /** Stores a logo under the organization's prefix, removed with the organization. Absent for a profile picture. */
   organizationId?: string;
 }
 
-/** A profile picture for a user, a logo for any other entity. */
 export function AvatarFormField<TFieldValues extends FieldValues>({ control, name, entity, organizationId }: AvatarFormFieldProps<TFieldValues>) {
   const { t } = useTranslation();
   const label = entity.entityType === 'user' ? t('c:profile_picture') : t('c:resource_logo', { resource: t(entity.entityType) });

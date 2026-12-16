@@ -10,7 +10,6 @@ const LtiTabHost = lazyNamed(() => import('~/modules/lti-platform/lti-tab-host')
 
 interface SlotTabHostProps<S extends Slot> {
   slot: S;
-  /** The `$tool` route param. */
   toolId: string;
   context: SlotContexts[S];
 }

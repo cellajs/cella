@@ -16,7 +16,6 @@ interface ExpandableListProps<T extends { id: string }> {
 
 export function ExpandableList<T extends { id: string }>({ items, renderItem, initialDisplayCount, alwaysShowAll = false }: ExpandableListProps<T>) {
   const { t } = useTranslation();
-  // Holds only the Show more click: `alwaysShowAll` can change after mount, at a breakpoint
   const [expanded, setExpanded] = useState(false);
   const showAll = expanded || alwaysShowAll;
 

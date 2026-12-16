@@ -19,10 +19,9 @@ interface LocalTabNavProps {
 /** `PageTabNav` for a view without URL state. */
 export function LocalTabNav({ tabs, activeId, onTabChange, header, className }: LocalTabNavProps) {
   const indicator = useTabIndicator();
-  // Scroll-back target above the bar: a view in a sheet sits in no `ScrollReset`
+  // Its own sentinel: a view in a sheet sits in no `ScrollReset`.
   const sentinelRef = useRef<HTMLDivElement>(null);
 
-  // The new tab's `ActiveTabMarker` scrolls the tab into view
   const select = (id: string) => {
     onTabChange(id);
     if (sentinelRef.current) scrollBackTo(sentinelRef.current);

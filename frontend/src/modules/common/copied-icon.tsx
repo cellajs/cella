@@ -4,7 +4,6 @@ import { CheckIcon } from 'lucide-react';
 import type { IconComponent } from '~/modules/common/icons/types';
 
 interface CopiedIconProps {
-  /** From `useCopyToClipboard`. */
   copied: boolean;
   icon: IconComponent;
 }

@@ -8,10 +8,9 @@ type DropdownKind = 'menu' | 'panel';
 
 export type DropdownData = {
   id: string;
-  /** Pressing this trigger again closes the dropdown. */
   triggerRef: TriggerRef;
   align?: 'start' | 'center' | 'end';
-  /** Bypasses the 300ms guard against a reopen from the same trigger, for openers with no click to debounce. */
+  /** Skips the 300 ms guard against the click that just closed it, for an opener without a click. */
   programmatic?: boolean;
   /** Names what the dropdown acts on, above its rows in the mobile drawer; the desktop popup shows none. */
   lead?: ReactNode;
@@ -28,29 +27,24 @@ export type DropdownData = {
 
 export type InternalDropdown = DropdownData & {
   key: number;
-  /** Read from `triggerRef` once, at open time. */
   trigger: HTMLElement;
   content: ReactNode;
-  /** Contents `push` replaced, newest last; `back` returns to the newest. */
   history: ReactNode[];
-  /** The trigger's accessible name, read at open time. */
   triggerLabel?: string;
   align: 'start' | 'center' | 'end';
   kind: DropdownKind;
 };
 
-/** How long a trigger shows its done mark, in ms. */
 const doneDuration = 1400;
 
 interface DropdownStoreState {
   dropdown: InternalDropdown | null;
   lastRemovedTrigger: HTMLElement | null;
   lastRemovedAt: number;
-  /** The trigger and confirmation label of a dropdown action that worked, e.g. a copy. */
   done: { trigger: HTMLElement; label: string; open: boolean; key: number } | null;
 
+  /** Opens `content` in place of the open dropdown; a second open from the same trigger closes it. */
   create: (content: ReactNode, data: DropdownData) => string;
-  /** `kind` decides `popupClassName`: an update changes neither. */
   update: (updates: Partial<Omit<InternalDropdown, 'kind' | 'popupClassName'>>) => void;
   /** Shows `content` in the open dropdown; `back` returns to the content it replaced. */
   push: (content: ReactNode) => void;
@@ -63,7 +57,6 @@ interface DropdownStoreState {
 
 let doneTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** Keeps `done` with `open: false`: the tip animates out from its trigger. */
 function endDone() {
   clearTimeout(doneTimer);
   const { done } = useDropdowner.getState();
@@ -98,7 +91,6 @@ export const useDropdowner = create<DropdownStoreState>((set, get) => ({
       return data.id;
     }
 
-    // Suppress click-trigger reopen races immediately after dismissal
     if (!data.programmatic) {
       const { lastRemovedTrigger, lastRemovedAt } = get();
       if (lastRemovedTrigger === trigger && Date.now() - lastRemovedAt < 300) {

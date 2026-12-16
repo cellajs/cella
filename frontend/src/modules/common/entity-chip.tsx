@@ -8,7 +8,6 @@ import { cn } from '~/utils/cn';
 
 interface EntityChipProps {
   entity: AvatarEntity & { entityType: EntityType; name: string };
-  /** Shown in place of the image or initials. */
   icon?: IconComponent;
   className?: string;
 }

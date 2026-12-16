@@ -41,7 +41,6 @@ export interface AvatarGroupProps extends ComponentProps<'span'> {
 
 export function AvatarGroup({ children, className, limit, overflowClassName, ...props }: AvatarGroupProps) {
   const items = Children.toArray(children);
-  // The pill takes the last place
   const hidden = limit && items.length > limit ? items.length - limit + 1 : 0;
 
   return (

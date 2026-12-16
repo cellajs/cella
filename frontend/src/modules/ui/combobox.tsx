@@ -7,7 +7,6 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '
 import { popupSideOffset } from '~/modules/ui/popover';
 import { cn } from '~/utils/cn';
 
-/** Highlights the first match while typing, which Enter picks without arrow keys. */
 export function Combobox<Value, Multiple extends boolean | undefined = false>(props: ComboboxPrimitive.Root.Props<Value, Multiple>) {
   return <ComboboxPrimitive.Root autoHighlight {...props} />;
 }
@@ -32,7 +31,6 @@ function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
 interface ComboboxInputProps extends ComboboxPrimitive.Input.Props {
   showTrigger?: boolean;
   showClear?: boolean;
-  /** Muted text ahead of the trigger and clear buttons. */
   detail?: ReactNode;
 }
 
@@ -45,7 +43,6 @@ export function ComboboxInput({
   showClear = false,
   ...props
 }: ComboboxInputProps) {
-  // Base UI's group part anchors the popup: the popup takes the field's full width
   return (
     <ComboboxPrimitive.InputGroup render={<InputGroup className={cn('w-auto', className)} />}>
       <ComboboxPrimitive.Input render={<InputGroupInput disabled={disabled} />} {...props} />
@@ -124,11 +121,9 @@ export function ComboboxItem({ className, children, ...props }: ComboboxPrimitiv
 }
 
 interface ComboboxItemIndicatorProps extends ComboboxPrimitive.ItemIndicator.Props {
-  /** An X in place of the check, on a selected row whose press would deselect it. */
   asRemove?: boolean;
 }
 
-/** Kept mounted so unselected rows reserve the space and trailing content stays column-aligned. */
 export function ComboboxItemIndicator({ className, asRemove, ...props }: ComboboxItemIndicatorProps) {
   const Icon = asRemove ? XIcon : CheckIcon;
   return (

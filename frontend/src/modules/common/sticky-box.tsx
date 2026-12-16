@@ -6,19 +6,18 @@ import { cn } from '~/utils/cn';
 import { getScrollParent, viewportTopOf } from '~/utils/scroll-parent';
 
 interface StickyBoxProps extends Omit<ComponentProps<'div'>, 'ref'> {
-  /** In px, from the top of the scroll container. */
+  /** In px, added to the sticky stack above. */
   offsetTop?: number;
-  /** Scrolls away on the way down and slides in at the pin line on scroll up, while its own place is off screen. */
+  /** Scrolls away on the way down and slides back in on scroll up. */
   hideWhenOutOfView?: boolean;
   /** CSS custom property the bar publishes its height to on the parent, e.g. `--sticky-stack-nav`. */
   publishVar?: string;
 }
 
+// Heights that bars above publish on a shared parent; the larger one counts.
 const stackVars = ['--sticky-stack-nav', '--sticky-stack-top'] as const;
-// Published by `useStackedPin`: the pinned bar's height
 const stackPinVar = '--sticky-stack-pin';
 
-/** Offset in px that the stack variables add to the bar's pin line. */
 export function stackOffset(bar: HTMLElement, publishVar?: string) {
   const barStyles = getComputedStyle(bar);
   const read = (stackVar: string) => Number.parseFloat(barStyles.getPropertyValue(stackVar)) || 0;
@@ -39,7 +38,6 @@ export function scrollToPinLine(node: HTMLElement) {
   if (distance > 0) scrollParent.scrollBy({ top: distance });
 }
 
-/** Keeps `name` on `host` at the bar's height; returns the stop. */
 function publishHeight(bar: HTMLElement, host: HTMLElement, name: string) {
   const publish = () => host.style.setProperty(name, `${bar.offsetHeight}px`);
   publish();
@@ -48,14 +46,10 @@ function publishHeight(bar: HTMLElement, host: HTMLElement, name: string) {
   return () => observer.disconnect();
 }
 
-/**
- * Pins the element in `ref` below the sticky stack while `enabled`; later bars in its parent pin below the element.
- * The parent keeps a viewport of height: a list that narrows under the element cannot pull the element down the page.
- */
+/** Pins the element in `ref` below the sticky stack; its parent keeps a viewport of height, or a narrowing list would pull it down. */
 export function useStackedPin(ref: RefObject<HTMLElement | null>, enabled: boolean): CSSProperties | undefined {
   useEffect(() => {
     const bar = ref.current;
-    // A `display: contents` wrapper has no box, and the bars after it sit outside it
     let host = bar?.parentElement;
     while (host && getComputedStyle(host).display === 'contents') host = host.parentElement;
     if (!enabled || !bar || !host) return;
@@ -65,32 +59,26 @@ export function useStackedPin(ref: RefObject<HTMLElement | null>, enabled: boole
       minHeight: host.style.getPropertyValue('min-height'),
       overflowAnchor: host.style.getPropertyValue('overflow-anchor'),
     };
-    // Through setProperty: the React Compiler refuses a property assignment on a value read from a hook argument
     host.style.setProperty('min-height', '100dvh');
-    // Chrome otherwise moves the page when rows above the visible one leave, sliding the list under the element
+    // Scroll anchoring would slide the list under the pinned element when rows above it leave.
     host.style.setProperty('overflow-anchor', 'none');
 
     const stopPublishing = publishHeight(bar, host, stackPinVar);
     return () => {
       stopPublishing();
-      // An empty value removes the property
       host.style.setProperty(stackPinVar, previous.pin);
       host.style.setProperty('min-height', previous.minHeight);
       host.style.setProperty('overflow-anchor', previous.overflowAnchor);
     };
   }, [ref, enabled]);
 
-  // Reads the stack in CSS: the page tabs can change height after the element pins
   return enabled ? { position: 'sticky', top: stackOffsetCss(stackPinVar) } : undefined;
 }
 
-/** A `parked` bar sits just above the pin line, put there without a slide because its place was off screen. */
+/** `parked` hides the bar just above the pin line without a slide: the slide in starts there. */
 type HidePhase = 'flow' | 'parked' | 'pinned' | 'hidden';
 
-/**
- * Pins at the larger stack variable, plus `offsetTop`: `--sticky-stack-top` already folds in the nav offset.
- * A bar never reads its own `publishVar`: the bar would inherit its own height back from the parent.
- */
+/** Pins below the bars that publish a stack variable; its own `publishVar` never counts, or it would inherit its own height. */
 export function StickyBox({ offsetTop = 0, hideWhenOutOfView, publishVar, children, className, style, ...rest }: StickyBoxProps) {
   const barRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -98,7 +86,6 @@ export function StickyBox({ offsetTop = 0, hideWhenOutOfView, publishVar, childr
   const [phase, setPhase] = useState<HidePhase>('flow');
   if (!hideWhenOutOfView && phase !== 'flow') setPhase('flow');
 
-  // The bar takes `data-stuck` once the sentinel scrolls past the pin line, without a render
   useEffect(() => {
     const sentinel = sentinelRef.current;
     const bar = barRef.current;
@@ -115,7 +102,6 @@ export function StickyBox({ offsetTop = 0, hideWhenOutOfView, publishVar, childr
     return () => observer.disconnect();
   }, [offsetTop]);
 
-  // While its place is off screen, a `hideWhenOutOfView` bar slides in or out at the pin line by scroll direction
   useEffect(() => {
     const sentinel = sentinelRef.current;
     const bar = barRef.current;
@@ -123,20 +109,17 @@ export function StickyBox({ offsetTop = 0, hideWhenOutOfView, publishVar, childr
     const scrollParent = getScrollParent(sentinel);
     let scrollingUp = false;
     return watchScrollTravel(scrollParent, (travel) => {
-      // A direction counts after 10px of travel; a travel started over, as by a programmatic scroll, never reveals the bar
+      // Travel 0 is a restart, as by a programmatic scroll: it never reveals the bar.
       if (travel === 0) scrollingUp = false;
       else if (Math.abs(travel) > 10) scrollingUp = travel < 0;
 
-      // The sentinel marks the top of the bar's place, also while the bar is drawn elsewhere
       const placeTop = sentinel.getBoundingClientRect().top - viewportTopOf(scrollParent) - offsetTop - stackOffset(bar, publishVar);
       const placeOffScreen = placeTop + bar.offsetHeight <= 0;
 
       setPhase((prev) => {
         if (placeTop >= 0) return 'flow';
-        // A pinned bar stays while its place scrolls back beneath the bar, and hides on a scroll down
         if (prev === 'pinned') return placeOffScreen && !scrollingUp ? 'hidden' : 'pinned';
         if (!placeOffScreen) return 'flow';
-        // From `flow` the bar parks for a frame first: the slide in needs a position to start from
         if (prev === 'flow') return 'parked';
         return scrollingUp ? 'pinned' : prev;
       });
@@ -161,7 +144,6 @@ export function StickyBox({ offsetTop = 0, hideWhenOutOfView, publishVar, childr
       barStyle.position = 'relative';
       barStyle.top = undefined;
     } else {
-      // No transition into `parked`: animating the move off screen would flash the bar at the pin line
       if (phase !== 'parked') barStyle.transition = 'transform 300ms ease, opacity 300ms ease';
       if (phase !== 'pinned') {
         barStyle.transform = 'translateY(-100%)';
@@ -171,17 +153,15 @@ export function StickyBox({ offsetTop = 0, hideWhenOutOfView, publishVar, childr
     }
   }
 
-  // Only the sentinel precedes the bar, so its sticky containing block is the caller's parent
   return (
     <>
       <div ref={sentinelRef} aria-hidden className="pointer-events-none -mb-px h-px" />
       <div
         ref={barRef}
-        // Unstuck through CSS while editing: a second render tree would remount the bar's content on every focus change
+        // Unstuck through CSS while editing: a second render tree would remount the content on every focus change.
         className={cn(className, 'in-[.text-editing]:static!')}
         style={barStyle}
         {...rest}
-        // A keyboard reader who tabs into a bar that is slid out gets it slid in
         onFocus={(event) => {
           rest.onFocus?.(event);
           if (phase === 'parked' || phase === 'hidden') setPhase('pinned');

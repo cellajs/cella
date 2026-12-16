@@ -22,11 +22,9 @@ const trackVariants = cva(
   },
 );
 
-/** One weight in both states: a heavier active label would resize its segment and shift the others. */
 const segmentClassName =
   'focus-effect active:press relative inline-flex min-w-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-sm px-(--segment-px) font-medium text-muted-foreground transition-colors hover:text-foreground not-data-checked:not-aria-[current=page]:hover:bg-hover data-disabled:pointer-events-none data-disabled:opacity-50 data-checked:text-foreground aria-[current=page]:text-foreground';
 
-/** Finds the active segment in the DOM: a caller's selection state never has to reach the pill. */
 function SegmentedPill() {
   const ref = useRef<HTMLSpanElement>(null);
 
@@ -68,7 +66,6 @@ function SegmentedPill() {
   );
 }
 
-/** One exclusive choice that cannot be cleared; arrow keys move the selection. */
 export function SegmentedControl<Value>({
   className,
   size,
@@ -87,7 +84,7 @@ export function SegmentedControlItem({ className, ...props }: Radio.Root.Props) 
   return <Radio.Root data-slot="segmented-control-item" className={cn(segmentClassName, className)} {...props} />;
 }
 
-/** In a dropdown menu, arrow keys move between the menu's rows and only Enter changes the choice. */
+/** For a dropdown menu: arrow keys walk the menu's rows, and only Enter changes the choice. */
 export function SegmentedMenuGroup({ className, size, children, ...props }: MenuPrimitive.RadioGroup.Props & VariantProps<typeof trackVariants>) {
   return (
     <MenuPrimitive.RadioGroup data-slot="segmented-menu-group" className={cn(trackVariants({ size }), className)} {...props}>

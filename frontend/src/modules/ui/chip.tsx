@@ -5,14 +5,12 @@ import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-/** `lg` for a chip pressed by touch in a row of its own. */
 export type ChipSize = 'default' | 'lg';
 
 export type Removable =
   | { onRemove?: never; removeLabel?: never }
   | {
       onRemove: () => void;
-      /** Accessible name of the remove button. */
       removeLabel: string;
     };
 
@@ -20,11 +18,9 @@ type ChipProps = Omit<ComponentProps<'span'>, 'children'> & {
   children: ReactNode;
   /** Media as tall as the chip, drawn over the chip's start edge. */
   start?: ReactNode;
-  /** Keeps its width while the text truncates. */
   end?: ReactNode;
-  /** Makes the value a button beside the remove button; a mouse press on either leaves focus where it is. */
+  /** Makes the value a button; a mouse press on it leaves focus where it is. */
   onPress?: () => void;
-  /** Accessible name of the value's button, when its text alone does not say what a press does. */
   pressLabel?: string;
   isExpanded?: boolean;
   size?: ChipSize;
@@ -32,7 +28,7 @@ type ChipProps = Omit<ComponentProps<'span'>, 'children'> & {
 
 const keepFocus = (event: MouseEvent) => event.preventDefault();
 
-/** Buttons cannot nest: a picker's trigger sits behind a `pointer-events-none` row that chip buttons opt out of. */
+/** `pointer-events-auto` on the buttons: a picker lays its chips in a `pointer-events-none` row over the trigger. */
 export function Chip({ className, children, start, end, onRemove, removeLabel, onPress, pressLabel, isExpanded, size, ...props }: ChipProps) {
   const value = <span className="truncate">{children}</span>;
   const media = start && <span className="-my-px mr-1.5 -ml-px flex shrink-0">{start}</span>;
@@ -64,7 +60,6 @@ export function Chip({ className, children, start, end, onRemove, removeLabel, o
             size === 'lg' ? 'pr-1.5' : 'pr-2.5',
           )}
         >
-          {/* Inside the button: a press on the media acts on the value too */}
           {media}
           {value}
         </button>

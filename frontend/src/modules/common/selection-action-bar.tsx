@@ -21,13 +21,12 @@ const barHidden = { opacity: 0, y: 16 };
 const barTransition = { duration: 0.2, ease: 'easeOut' } as const;
 
 interface SelectionActionBarProps {
-  /** The bar hides while zero. */
   count: number;
   onClear: () => void;
   children: ReactNode;
 }
 
-/** Portaled to the body or the sheet's layer: a sticky or transformed ancestor would trap the floating bar. */
+/** Portaled: a sticky or transformed ancestor would trap the floating bar. */
 export function SelectionActionBar({ count, onClear, children }: SelectionActionBarProps) {
   const { t } = useTranslation();
   const confirming = useDialoger((state) => state.dialogs.some((dialog) => dialog.layout === 'dock' && dialog.open));
@@ -43,7 +42,6 @@ export function SelectionActionBar({ count, onClear, children }: SelectionAction
     if (anchorRef.current) announce(anchorRef.current, t('c:success.clear_selection'));
   };
 
-  // Escape clears the selection unless a layer above, the confirmation or an edited field handles the key
   useEventListener(
     'keydown',
     (event) => {

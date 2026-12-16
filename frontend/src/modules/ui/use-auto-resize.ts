@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 
-/** A new `value` re-measures after a change made from code. */
+/** A new `value` measures again: a change from code fires no `input` event. */
 export const useAutoResize = (autoResize: boolean, value: unknown) => {
   const areaRef = useRef<HTMLTextAreaElement>(null);
 

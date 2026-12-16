@@ -9,7 +9,6 @@ type UrlSheetOptions = Omit<SheetData, 'id' | 'triggerRef' | 'onClose'>;
 
 interface UseUrlSheetConfig {
   searchParamKey: string;
-  /** Receives the search param value and, inside an organization route, its organization id. */
   renderContent: (id: string, organizationId: string | undefined) => ReactNode;
   /** Called on close, not when an effect cleanup removes the sheet. */
   onAfterClose?: (id: string) => void;
@@ -17,9 +16,8 @@ interface UseUrlSheetConfig {
   options: UrlSheetOptions | ((id: string) => UrlSheetOptions);
 }
 
-/** @public The value of the search param `searchParamKey`, or null while the param is absent. */
+/** @public Null while the param is absent. */
 export const useUrlSheetValue = (searchParamKey: string) =>
-  // Selects a primitive: a write to another search key does not re-render the host.
   useSearch({ strict: false, select: (search) => (search as Record<string, string | undefined>)[searchParamKey] ?? null });
 
 /** Opens a sheet while the search param `searchParamKey` is present, and returns the param's value or null. */
@@ -34,7 +32,6 @@ export function useUrlSheet(config: UseUrlSheetConfig) {
   });
   const navigate = useNavigate();
 
-  // Reads the config as the sheet opens: a new `renderContent` or `options` on a render never reopens it
   const openSheet = useEffectEvent((id: string, value: string) => {
     const handleClose = (isCleanup?: boolean) => {
       if (isCleanup) return;
@@ -52,6 +49,7 @@ export function useUrlSheet(config: UseUrlSheetConfig) {
     if (sheeter.getState().get(id)) return;
 
     let cancelled = false;
+    // A cleanup in the same tick cancels the open, as StrictMode's simulated remount does.
     queueMicrotask(() => {
       if (!cancelled) openSheet(id, value);
     });

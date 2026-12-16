@@ -21,7 +21,7 @@ import {
 import { useScrollResetOnNavigate } from '~/modules/common/scroll-reset';
 
 interface PageTabNavProps extends NavTabOptions {
-  /** Derives the tabs from this route's children (`staticData.navTab`) and its tabs slot. */
+  /** The route whose children (`staticData.navTab`) and tabs slot make the tabs. */
   parentRouteId: string;
   header?: PageHeaderContent;
   /** At the end of the bar, only where the route hosts data tabs. */
@@ -29,12 +29,10 @@ interface PageTabNavProps extends NavTabOptions {
   className?: string;
 }
 
-/** The tab bar of a page whose tabs are its route's children. */
 export function PageTabNav({ parentRouteId, header, end, className, ...placementOptions }: PageTabNavProps) {
   const location = useTabLocation();
   useNavTabRedirect(parentRouteId, location, placementOptions);
 
-  // The menu lists these tabs; the redirect above still keeps the page off a disabled tab
   if (showsTabsInMenu(parentRouteId)) return null;
 
   const tabs = resolveNavTabs(parentRouteId, placementOptions);
@@ -52,7 +50,7 @@ export function PageTabNav({ parentRouteId, header, end, className, ...placement
 
 interface LinkTabNavProps {
   tabs: PageTab[];
-  /** The tab drawn as active, which the links' own match cannot tell on a search holding a list: the URL reads the list back as text. */
+  /** The links' own match misses a tab whose search holds a list: the URL reads the list back as text. */
   activeId: string | undefined;
   header?: PageHeaderContent;
   /** While set, each change of its value centers the active tab in the row. */
@@ -61,7 +59,6 @@ interface LinkTabNavProps {
   className?: string;
 }
 
-/** A tab bar of links the caller lists. */
 export function LinkTabNav({ tabs, activeId, header, centerKey, end, className }: LinkTabNavProps) {
   const isMobile = useBreakpointBelow('sm', false);
   const hasStarted = useDelayedFlag(true, settledAfterMountMs);
@@ -76,7 +73,6 @@ export function LinkTabNav({ tabs, activeId, header, centerKey, end, className }
     if (hasStarted) focusFirstTab();
   }, [hasStarted]);
 
-  // Child effects run first: the active tab has revealed itself. On mount the row jumps, like a reveal.
   const hasCenteredRef = useRef(false);
   useEffect(() => {
     if (centerKey === undefined) return;

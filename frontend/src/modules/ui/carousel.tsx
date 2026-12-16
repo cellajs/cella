@@ -14,7 +14,7 @@ type CarouselOptions = UseCarouselParameters[0];
 type CarouselPlugin = UseCarouselParameters[1];
 
 interface CarouselProps {
-  /** Arrow keys page the slides also without the pointer or focus inside, as in a dialog that holds the carousel alone. */
+  /** Arrow keys page the slides without the pointer or focus inside. */
   arrowKeysAlways?: boolean;
   opts?: CarouselOptions;
   plugins?: CarouselPlugin;
@@ -68,7 +68,6 @@ export function Carousel({
 
   const scrollNext = () => api?.scrollNext();
 
-  // Once per api: `setApi` registers listeners on the api, and an inline `setApi` changes every render.
   const notifyApi = useEffectEvent((api: CarouselApi) => setApi?.(api));
   useEffect(() => {
     if (api) notifyApi(api);
@@ -233,7 +232,6 @@ export function CarouselDots({ className, ...props }: ComponentProps<'div'>) {
   }, [api]);
 
   return (
-    // ::before widens the hover zone, which `z-10` lifts over a device bezel; positioned buttons paint above ::before
     <div
       role="tablist"
       className={cn(

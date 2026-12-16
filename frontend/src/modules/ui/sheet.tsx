@@ -30,7 +30,6 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
       data-slot="sheet-overlay"
       className={cn(
         'bg-overlay fixed inset-0 z-113 transition-opacity transition-discrete duration-300',
-        // `starting:` animates the enter of a kept-mounted sheet, which gets no data-starting-style from Base UI
         'data-closed:opacity-0 data-ending-style:opacity-0 data-starting-style:opacity-0 starting:opacity-0',
         className,
       )}
@@ -66,14 +65,12 @@ export function SheetContent({ className, children, side = 'right', overlay = tr
         data-slot="sheet-content"
         data-sheet-layer
         className={cn(
-          // Color a sheet through `--sheet-bg`: a bounce of the scroll area reveals the popup behind the content.
           'flex flex-col bg-(--sheet-bg) shadow-lg [--sheet-bg:var(--background)] focus-visible:outline-hidden',
           sheetSideVariants({ side }),
           className,
         )}
         {...props}
       >
-        {/* A drag near the top or bottom edge, such as a reorder, scrolls the sheet */}
         <ScrollArea className="size-full" viewportClassName="touch-pan-y overscroll-none" autoScrollOnDrag="vertical">
           {children}
         </ScrollArea>

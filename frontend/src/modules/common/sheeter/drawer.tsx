@@ -31,10 +31,8 @@ export function SheeterDrawer({ sheet }: { sheet: InternalSheet }) {
         className={sheet.className}
         finalFocus={() => isTouchInteraction() || finalFocusFor(sheet.triggerRef, String(id))}
       >
-        {/* p-3 and px-3 match the `container` inset of the content below */}
         {title && (
           <DrawerHeader sticky className={sheet.titleHidden ? 'hidden' : undefined}>
-            {/* Matches the sheet title: a tile taller than the line shows whole, and a long title clips at the side */}
             <DrawerTitle className="h-6 min-w-0 overflow-x-clip leading-6 text-ellipsis whitespace-nowrap">{title}</DrawerTitle>
             {sheet.titleAside}
           </DrawerHeader>

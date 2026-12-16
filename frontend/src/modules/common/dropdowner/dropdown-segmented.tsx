@@ -10,7 +10,6 @@ interface DropdownSegmentedProps<Value extends string> {
   options: readonly { value: Value; label: string }[];
 }
 
-/** Picks one of a few short options on one line, and keeps the menu open. */
 export function DropdownSegmented<Value extends string>({ label, value, onChange, options }: DropdownSegmentedProps<Value>) {
   const inDrawer = useInDrawer();
 

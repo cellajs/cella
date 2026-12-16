@@ -18,7 +18,6 @@ export interface PageHeaderContent {
   entity: ChannelBase | UserBase;
   panel?: ReactNode;
   subline?: ReactNode;
-  /** Right after the name in the `line` header, as a project's address. */
   nameEnd?: ReactNode;
   avatarBadge?: ReactNode;
   /** Root first. */
@@ -26,7 +25,6 @@ export interface PageHeaderContent {
 }
 
 interface PageHeaderProps extends PageHeaderContent {
-  /** Absent for a read-only cover. */
   cover?: CoverEdit;
   /** The page's tab row takes this content as its `header`. */
   hasTabRow?: boolean;
@@ -36,7 +34,6 @@ export const useTitleInTabRow = () => useBreakpointAbove('xl') && appConfig.them
 
 export function PageHeader({ cover, hasTabRow, ...header }: PageHeaderProps) {
   const titleInTabRow = useTitleInTabRow();
-  // The anchor stays for the links that scroll to the page's top
   if (hasTabRow && titleInTabRow) return <div id={pageTopHashNav.hash} />;
 
   if (appConfig.theme.pageHeader === 'line') {
@@ -59,7 +56,6 @@ export function PageHeader({ cover, hasTabRow, ...header }: PageHeaderProps) {
     <div className="relative w-full">
       <PageCover id={entity.id} url={entity.bannerUrl} edit={cover} />
 
-      {/* At the viewport's top, this bar lines up with the nav rail and the nav sheet headers */}
       <div className="bg-background/50 dark:bg-background/75 absolute bottom-0 flex min-h-16 w-full p-1 backdrop-blur-xs" id={pageTopHashNav.hash}>
         <div className={cn('relative shrink-0', isUser ? 'mx-3 -mt-12 size-20 sm:-mt-15 sm:size-26' : 'mx-2 my-1 size-12')}>
           <EntityAvatar entity={entity} className={cn('size-full', isUser && 'ring-4 ring-black/10')} />
@@ -81,15 +77,12 @@ export function PageHeader({ cover, hasTabRow, ...header }: PageHeaderProps) {
   );
 }
 
-/** The avatar, the name with `nameEnd`, and the context line under them. */
 export function PageTitle(header: PageHeaderContent) {
   const { entity, subline, parents = [], nameEnd, avatarBadge } = header;
-  // Without parents the context line only repeats the type: a top channel shows its name alone
   const hasContext = subline != null || parents.length > 0;
 
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2.5">
-      {/* A profile is known by its picture: a user's avatar is one step larger, its badge the smallest target size */}
       <div className={cn('relative shrink-0', entity.entityType === 'user' ? 'size-12 *:data-[slot=button]:size-6' : 'size-8')}>
         <EntityAvatar entity={entity} className="size-full" />
         {avatarBadge}
@@ -120,7 +113,7 @@ function PageContext({ entity, subline, parents = [] }: PageHeaderContent) {
   );
 }
 
-/** Reads like "Project in Course (Class, Group) by Organization"; a phone keeps the top channel only. */
+/** Reads like "Project in Course (Class, Group) by Organization". */
 function ContextLine({ type, ancestors }: { type: (ChannelBase | UserBase)['entityType']; ancestors: EnrichedChannel[] }) {
   const { t } = useTranslation();
   const isMobile = useBreakpointBelow('sm');

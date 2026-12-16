@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useDraftStore } from '~/modules/common/form/draft-store';
 import { Badge } from '~/modules/ui/badge';
 
-/** Shows the badge while the form with this draft id holds a draft, a restored one before its form mounts too. */
+/** Shows while the form with this draft id has a draft, also before that form mounts. */
 export function UnsavedBadge({ title, formId }: { title?: ReactNode; formId: string }) {
   const { t } = useTranslation();
   const unsaved = useDraftStore((state) => !!state.forms[formId]);

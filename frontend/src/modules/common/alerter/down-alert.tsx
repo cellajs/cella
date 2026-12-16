@@ -12,7 +12,6 @@ export function DownAlert() {
   const isServerDown = useServerDown();
   const [isDismissed, setIsDismissed] = useState(false);
 
-  // Reset during render, so the next outage shows from its first frame.
   if (!isServerDown && isDismissed) setIsDismissed(false);
 
   if (!isServerDown || isDismissed) return null;

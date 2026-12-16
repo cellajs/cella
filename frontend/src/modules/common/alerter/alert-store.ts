@@ -8,7 +8,6 @@ import { isDebugMode } from '~/env';
 import { idbKvStorage } from '~/query/idb-kv-storage';
 
 interface AlertStoreState {
-  /** Ids of the banners and explainers the user dismissed. */
   alertsSeen: string[];
 
   setAlertSeen: (alertId: string) => void;
@@ -30,7 +29,6 @@ export const useAlertStore = create<AlertStoreState>()(
           reset: () => set((state) => ({ ...state, ...initStore }), true),
         }),
         {
-          // Version 2 stores no down alert: a reload never shows an outage that has ended.
           version: 2,
           migrate: (persisted) => ({
             alertsSeen: isRecord(persisted) && Array.isArray(persisted.alertsSeen) ? persisted.alertsSeen.filter((id) => typeof id === 'string') : [],

@@ -27,7 +27,6 @@ export function ViewToggle<T extends string>({ modes, className }: ViewTogglePro
   const active = modes.find((mode) => mode.value === view) ?? modes[0];
 
   const handleValueChange = (value: T) => {
-    // Each route types its own `view` values, which this generic toggle cannot name
     const update: Record<string, string> = { view: value };
     void navigate({ to: '.', resetScroll: false, search: (prev) => ({ ...prev, ...update }) });
   };

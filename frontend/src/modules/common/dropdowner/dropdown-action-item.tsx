@@ -17,7 +17,6 @@ interface DropdownActionItemProps {
   children: ReactNode;
   variant?: 'default' | 'destructive';
   className?: string;
-  /** Has no effect when selecting swaps in another dropdown, e.g. through `openPopConfirm`. */
   closeOnSelect?: boolean;
   selected?: boolean;
   /** Selecting turns the menu into this confirmation, whose Cancel steps back. */
@@ -93,7 +92,6 @@ export function DropdownActionGroup({ label, children }: { label: string; childr
   if (inDrawer) {
     return (
       <div className="flex flex-col">
-        {/* Lines up with the rows' text */}
         <p className="group-label px-4.5 pt-2 pb-1 text-xs">{label}</p>
         {children}
       </div>

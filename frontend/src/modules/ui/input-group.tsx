@@ -36,7 +36,6 @@ const inputGroupAddonVariants = cva(
   },
 );
 
-/** `divided` draws an edge between a block addon and the control. */
 export function InputGroupAddon({
   className,
   align = 'inline-start',

@@ -53,7 +53,6 @@ export function FieldLabel({
         'group/field-label peer/field-label flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50',
         card && [
           'border-input hover:border-input-hover w-full cursor-pointer flex-col rounded-md border *:data-[slot=field]:p-4',
-          // The padding is room for a description: an option without a description is no taller than a button
           '[&:not(:has([data-slot=field-description]))>[data-slot=field]]:py-2',
           'has-data-checked:border-primary has-data-checked:bg-primary/5 dark:has-data-checked:bg-primary/10',
           'has-data-disabled:hover:border-input has-data-disabled:cursor-not-allowed',

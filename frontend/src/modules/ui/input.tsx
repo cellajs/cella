@@ -3,7 +3,7 @@
 import type { ComponentProps } from 'react';
 import { cn } from '~/utils/cn';
 
-/** Keeps password managers from adding an icon or markup to a search field or a field for someone else's address. */
+/** For a search field, or an address that is not the user's own. */
 export const skipPasswordManagers = { 'data-1p-ignore': true, 'data-lpignore': 'true', 'data-np-skip': true } as const;
 
 export function Input({ className, type, ...props }: ComponentProps<'input'>) {

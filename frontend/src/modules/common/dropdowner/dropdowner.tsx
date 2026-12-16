@@ -6,7 +6,6 @@ import { DropdownerDropdown } from '~/modules/common/dropdowner/dropdown';
 import { useDropdowner } from '~/modules/common/dropdowner/dropdowner-store';
 import { Tooltip, TooltipContent } from '~/modules/ui/tooltip';
 
-/** A phone shows no tooltip: Android reports a copy itself, and the trigger's check stays. */
 function DropdownerDoneTip() {
   const done = useDropdowner((state) => state.done);
 

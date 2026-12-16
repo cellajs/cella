@@ -16,7 +16,7 @@ import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '~/modu
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '~/modules/ui/input-group';
 import { cn } from '~/utils/cn';
 
-// The shape of a stored slug: the input lowercases typing, like the API does with an upper-case slug.
+// The API's slug pattern, lower case only: the input lowercases what is typed.
 const slugPattern = /^[a-z0-9]+(-{1,3}[a-z0-9]+)*$/;
 
 interface SlugFormFieldProps {
@@ -40,13 +40,12 @@ export function SlugFormField({ label, required = true, disabled, description, n
   const storedSlug = useFormState({ control: form.control }).defaultValues?.slug;
 
   const [isDeviating, setIsDeviating] = useState(false);
-  // Appended to a derived slug that is too short or taken: the user never fixes a field they did not type in.
+  // Appended to a derived slug that is too short or taken.
   const [suffix] = useState(() => Math.random().toString(36).slice(2, 6));
   const isDerived = !storedSlug && !isDeviating;
 
   const slug = useWatch({ control: form.control, name: name });
   const typedSlug = useDebounce(slug, typingPause);
-  // An answer counts only for the slug in the input.
   const isSettled = slug === typedSlug;
   const isCheckable = typedSlug.length >= 2 && typedSlug !== storedSlug;
   const isWellFormed = slugPattern.test(typedSlug);
@@ -56,14 +55,12 @@ export function SlugFormField({ label, required = true, disabled, description, n
   const isAvailable = isSettled && answer === 'available';
   const isTaken = isSettled && isCheckable && (!isWellFormed || answer === 'taken');
 
-  // Repeated for the focus state: the group's focus ring color would hide the answer while the user types.
   const availabilityRingClass = cn(
     isAvailable && 'ring-success focus-ring:has-[[data-slot=input-group-control]:focus-visible]:ring-success ring-2',
     isTaken && 'ring-destructive focus-ring:has-[[data-slot=input-group-control]:focus-visible]:ring-destructive ring-2',
   );
 
   const applyAnswer = useEffectEvent((answer: 'available' | 'taken', typedSlug: string) => {
-    // Clears only the manual availability error; resolver errors on the value stay.
     if (answer === 'available') {
       if (form.getFieldState(name).error?.type === 'manual') form.clearErrors(name);
       return;
@@ -78,7 +75,7 @@ export function SlugFormField({ label, required = true, disabled, description, n
   const deriveSlug = useEffectEvent((nameValue: string | undefined) => {
     if (!isDerived) return;
     const derived = slugify(nameValue || '', { lower: true, strict: true });
-    // A name of one letter, or of letters slugify cannot spell, still gets a valid slug.
+    // A one-letter name, or one slugify cannot spell, takes the suffix.
     const fallback = derived ? `${derived}-${suffix}` : suffix;
     form.setValue(name, derived.length >= 2 || !nameValue?.trim() ? derived : fallback);
   });

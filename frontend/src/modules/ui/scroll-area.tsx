@@ -8,7 +8,6 @@ import { cn } from '~/utils/cn';
 interface ScrollAreaProps extends ScrollAreaPrimitive.Root.Props {
   viewportRef?: RefObject<HTMLDivElement | null>;
   viewportClassName?: string;
-  /** Keeps Base UI's `min-width: fit-content` on the content. */
   horizontalScroll?: boolean;
   autoScrollOnDrag?: boolean | 'vertical' | 'horizontal';
   disableTrackClick?: boolean;

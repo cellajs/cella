@@ -13,7 +13,6 @@ interface HelpToggleProps {
   tabIndex?: number;
 }
 
-/** The question mark and the chevron crossfade in place: the row never reflows. */
 export function HelpToggle({ open, onToggle, className, tabIndex }: HelpToggleProps) {
   const { t } = useTranslation();
 
@@ -34,7 +33,6 @@ export function HelpToggle({ open, onToggle, className, tabIndex }: HelpTogglePr
   );
 }
 
-/** The question mark that turns into a chevron, for a control larger than `HelpToggle`. */
 export function HelpToggleIcon({ open, className }: { open: boolean; className?: string }) {
   return (
     <span data-slot="help-toggle-icon" className={cn('relative size-4 shrink-0', className)}>
@@ -51,7 +49,6 @@ interface HelpCollapseProps {
   children: ReactNode;
 }
 
-/** A grid row animates from `0fr` to `1fr`, which `height: auto` cannot. */
 export function HelpCollapse({ open, children }: HelpCollapseProps) {
   return (
     <div
@@ -71,11 +68,9 @@ interface HelpTextProps {
   content: ReactNode;
   className?: string;
   action?: ReactNode;
-  /** Passed to the help toggle. */
   tabIndex?: number;
 }
 
-/** The toggle overhangs the row, which keeps its label's height. */
 export function HelpText({ content, children, className, action, tabIndex }: HelpTextProps) {
   const [open, setOpen] = useState(false);
 

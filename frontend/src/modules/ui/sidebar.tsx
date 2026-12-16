@@ -10,7 +10,6 @@ export function SidebarWrapper({ className, ...props }: ComponentProps<'div'>) {
   return <div data-slot="sidebar-wrapper" className={cn('group/sidebar-wrapper flex min-h-svh w-full', className)} {...props} />;
 }
 
-/** Mounts no `TooltipProvider`: the nav tooltips share the app-wide delay group in `root.tsx`. */
 export function Sidebar({ className, ...props }: ComponentProps<'div'>) {
   return <div data-slot="sidebar" className={cn('bg-muted text-foreground flex h-full w-(--sidebar-width) flex-col', className)} {...props} />;
 }

@@ -11,7 +11,6 @@ import { isRecord } from 'shared/utils/as-record';
 import { objectEntries } from 'shared/utils/object-keys';
 import { cn } from '~/utils/cn';
 
-// Format: { THEME_NAME: CSS_SELECTOR }
 const themes = { light: '', dark: '.dark' } as const;
 
 export type ChartConfig = {

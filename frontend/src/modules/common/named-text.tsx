@@ -8,7 +8,6 @@ import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { DrawerLeadContext } from '~/modules/ui/drawer';
 
-// Names past this many are counted: a large selection keeps its question short
 const maxListedNames = 3;
 
 /** Takes `t` and `language` from the render: the React Compiler's memo cannot see the i18n singleton's language. */
@@ -22,12 +21,10 @@ function listParts(names: string[], t: TFunction, language: string | undefined) 
 type ListParts = ReturnType<typeof listParts>;
 
 function CutName({ text }: { text: string }) {
-  // A box that cannot wrap moves to the next line whole when the words before it leave too little room
   if (use(DrawerLeadContext)) return <strong className="text-foreground font-semibold wrap-break-word">{text}</strong>;
 
   return (
     <strong className="text-foreground font-semibold">
-      {/* 1ch less than the line keeps the sentence's closing "?" on a cut name's line */}
       <MiddleCut text={text} className="max-w-[calc(100%-1ch)]" />
     </strong>
   );
@@ -40,7 +37,6 @@ interface StrongProps {
   children?: ReactNode;
 }
 
-/** A list of names marks each name apart: the list wraps between names. */
 function Strong({ lists, name, children }: StrongProps) {
   const nodes = Children.toArray(children);
   const text = nodes.every((node) => typeof node === 'string') ? nodes.join('') : undefined;
@@ -58,7 +54,6 @@ function Strong({ lists, name, children }: StrongProps) {
 interface NamedTextProps {
   /** A sentence whose translation wraps what it names in `<strong>`. */
   i18nKey: TKey;
-  /** Interpolated as `{{name}}`. */
   name?: string;
   /** A list of names shows the first three and counts the rest. */
   values?: Record<string, string | number | string[]>;

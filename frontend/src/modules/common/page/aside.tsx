@@ -18,7 +18,7 @@ type PageAsideItem = Omit<PlacementDescriptor, 'label'> & TabLabel & { icon?: Ic
 interface PageAsideProps {
   tabs: readonly PageAsideItem[];
   className?: string;
-  /** Focuses the first row after a navigation, from sm up. */
+  /** Only after a navigation, and from `sm` up. */
   autoFocus?: boolean;
 }
 
@@ -50,7 +50,6 @@ export function PageAside({ tabs, className, autoFocus }: PageAsideProps) {
             data-spy-link={id}
             className={cn(
               'w-full justify-start',
-              // The ghost hover swaps the text color: a destructive row restates its own
               destructive
                 ? 'text-destructive hover:text-destructive'
                 : 'text-muted-foreground focus-visible:text-foreground data-spy-active:text-foreground',

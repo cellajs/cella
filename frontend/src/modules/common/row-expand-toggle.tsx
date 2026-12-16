@@ -6,15 +6,13 @@ import type { ComponentProps, KeyboardEvent, ReactElement } from 'react';
 import { buttonVariants } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-// The hover fill follows the whole row, chevron included
 const linkLook = cn(buttonVariants({ variant: null }), 'group-hover/expand-row:bg-hover group-hover/expand-row:text-foreground');
 
 interface ExpandRowProps extends ComponentProps<'div'> {
   isExpanded: boolean;
   onToggle: () => void;
-  /** False leaves out the chevron, `aria-expanded` and the arrow keys */
   expandable?: boolean;
-  /** The row's link or button; `children` is its content and the other props go to the row's wrapper */
+  /** The row's link or button; the other props go to its wrapper. */
   render: ReactElement<{ className?: string }>;
 }
 
@@ -46,7 +44,7 @@ export function ExpandRow({ isExpanded, onToggle, expandable = true, render, cla
           tabIndex={-1}
           aria-hidden="true"
           className="group/expand-toggle no-focus-ring:h-full absolute inset-y-0 right-1 my-auto flex size-8 items-center justify-center"
-          // Chrome focuses a clicked button; focus stays where it was
+          // A press would focus this `aria-hidden` button.
           onMouseDown={(event) => event.preventDefault()}
           onClick={onToggle}
         >

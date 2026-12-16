@@ -13,7 +13,7 @@ interface ResponsiveSelectOption<V extends string = string> {
   icon?: ReactNode;
   /** The label's language, when it differs from the page's. */
   lang?: string;
-  /** The number of items choosing the option would show. */
+  /** Items the option would show. */
   count?: number;
   group?: string;
 }
@@ -28,7 +28,6 @@ const optionRow = (option: ResponsiveSelectOption) => (
   </span>
 );
 
-// `label` keys typeahead: the count in the row never matches.
 const selectItem = (option: ResponsiveSelectOption) => (
   <SelectItem key={option.value} value={option.value} label={option.label}>
     {optionRow(option)}
@@ -37,7 +36,6 @@ const selectItem = (option: ResponsiveSelectOption) => (
 
 interface ResponsiveSelectProps<V extends string> {
   options: ResponsiveSelectOption<V>[];
-  /** Undefined selects nothing: the trigger shows the placeholder. */
   value?: V;
   onChange: (value: V) => void;
   placeholder?: string;

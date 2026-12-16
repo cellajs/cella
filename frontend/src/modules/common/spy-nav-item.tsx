@@ -9,14 +9,13 @@ import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
 interface IndicatorBarProps {
-  /** Shared by the bars of one list, so the bar springs from row to row. */
+  /** One id per list: the bar springs between the rows that share it. */
   layoutId: string;
   animate?: boolean;
   className?: string;
   style?: CSSProperties;
 }
 
-// Settles without a bounce
 const barSpring = { type: 'spring', stiffness: 300, damping: 30, mass: 0.8 } as const;
 
 export function IndicatorBar({ layoutId, animate = true, className, style }: IndicatorBarProps) {

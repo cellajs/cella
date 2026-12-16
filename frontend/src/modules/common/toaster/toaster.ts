@@ -7,13 +7,10 @@ import type { TKey } from '~/lib/i18n-locales';
 import { prefersMoreContrast } from '~/modules/common/use-more-contrast';
 import type { ToastData } from '~/modules/ui/toast';
 
-/** Toast variants with their own icon. */
 type ToastSeverity = 'success' | 'error' | 'info' | 'warning';
 
-/** Base UI toast options; the message and severity come from the call. */
 type ToastOptions = Omit<ToastManagerAddOptions<ToastData>, 'title' | 'type'>;
 
-// Errors and toasts with a description carry more to read, so they stay longer
 const timeout = 4_000;
 const longTimeout = 10_000;
 
@@ -48,7 +45,7 @@ function close(id?: string) {
   held = id === undefined ? [] : held.filter((options) => options.id !== id);
 }
 
-/** More contrast keeps every toast open: a reader who needs stronger edges likely needs more time as well. */
+/** 0 never closes: a reader who asks for more contrast likely needs more time. */
 function timeoutFor(type: ToastSeverity | undefined, options: ToastOptions) {
   if (prefersMoreContrast()) return 0;
   return options.timeout ?? (type === 'error' || options.description ? longTimeout : timeout);
@@ -64,14 +61,12 @@ function show(type?: ToastSeverity) {
   };
 }
 
-/** Shows a toast and returns its id: `toaster(message)` plain, `toaster.<severity>(message)` with an icon. */
 export const toaster = Object.assign(show(), { success: show('success'), info: show('info'), warning: show('warning'), error: show('error'), close });
 
 export const toastOffline = (): void => {
   toaster.warning(i18n.t('c:action.offline.text'));
 };
 
-/** Toasts how many of `total` rows a delete removed and how many it refused. */
 export const toastDeleteResult = (resource: TKey, total: number, refused = 0) => {
   const count = total - refused;
   if (count === 1) toaster.success(i18n.t('c:success.delete_resource', { resource: i18n.t(resource) }));

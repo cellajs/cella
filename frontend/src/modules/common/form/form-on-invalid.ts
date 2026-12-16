@@ -48,7 +48,6 @@ const collectMessages = (errors: FieldErrors, form: HTMLFormElement | undefined,
   return messages;
 };
 
-/** True when the form renders an input or the `FormItem` of the field with a box, not `display: none`. */
 const showsInline = (form: HTMLFormElement | undefined, fieldName: string) =>
   !!form &&
   Array.from(form.querySelectorAll(`[name="${CSS.escape(fieldName)}"], #${CSS.escape(`${fieldName.toLowerCase()}-form-item-container`)}`)).some(

@@ -21,7 +21,6 @@ export function Select<V extends string, Multiple extends boolean | undefined = 
   defaultValue,
   ...props
 }: SelectProps<V, Multiple>) {
-  // Mirrors an uncontrolled value for the check mark in SelectItem
   const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue);
 
   return (

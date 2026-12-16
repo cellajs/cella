@@ -12,7 +12,6 @@ import { UserTheme } from '~/modules/me/user-theme';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-/** A key of the common namespace, without its `c:` prefix (a type parameter: the condition runs per key). */
 type CommonKeyOf<K> = K extends `c:${infer Key}` ? Key : never;
 type CommonKey = CommonKeyOf<TKey>;
 

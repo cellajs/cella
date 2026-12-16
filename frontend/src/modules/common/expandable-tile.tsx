@@ -19,7 +19,6 @@ export const tileTones: Record<StatusDotVariant, string> = {
   muted: 'text-muted-foreground',
 };
 
-/** A small icon on a tile icon's corner, where a status dot sits; the `bg-card` fill cuts it out of the icon. */
 export function TileIconBadge({ icon: Icon }: { icon: IconComponent }) {
   return (
     <span className="bg-card absolute -right-1.25 -bottom-0.25 flex size-4 items-center justify-center rounded-full">
@@ -29,7 +28,7 @@ export function TileIconBadge({ icon: Icon }: { icon: IconComponent }) {
 }
 
 interface TileHeadProps {
-  /** Sized by the tile, and decorative: a `TileIconBadge` beside it sits on its corner. */
+  /** Sized by the tile and hidden from assistive technology. */
   icon: ReactNode;
   title: ReactNode;
   badges?: ReactNode;
@@ -46,7 +45,6 @@ function TileHead({ icon, title, badges, status, meta, wrapMeta }: TileHeadProps
         {icon}
         {status && (
           <StatusDot variant={status.tone} pulse={false} className="ring-card absolute -right-0.5 bottom-0.5 size-2.5 ring-2">
-            {/* Inside the dot: the ripple leaves the dot's ring in place */}
             {status.pulse !== undefined && (
               <span
                 key={status.pulse}
@@ -76,7 +74,6 @@ function TileHead({ icon, title, badges, status, meta, wrapMeta }: TileHeadProps
 }
 
 export interface ExpandableTileProps extends TileHeadProps {
-  /** Unique among the tiles of its `Accordion`. */
   value: string;
   lead?: ReactNode;
   /** `ExpandableTileDetail`s. */
@@ -86,7 +83,7 @@ export interface ExpandableTileProps extends TileHeadProps {
   panelClassName?: string;
 }
 
-/** An `Accordion` holds the tiles. */
+/** Goes inside an `Accordion`, each tile with a `value` of its own. */
 export function ExpandableTile({ value, lead, details, actions, className, panelClassName, ...head }: ExpandableTileProps) {
   return (
     <AccordionPrimitive.Item
@@ -104,7 +101,6 @@ export function ExpandableTile({ value, lead, details, actions, className, panel
         <TileHead {...head} />
         <ChevronDownIcon className="text-muted-foreground size-4 shrink-0 transition-transform duration-200 group-data-panel-open/expandable-tile:rotate-180" />
       </AccordionPrimitive.Trigger>
-      {/* pl-12 lines up with the title: px-3, the size-6 icon and gap-3 */}
       <AccordionContent className={cn('flex flex-col gap-3 pr-3 pb-3 pl-12', panelClassName)}>
         {lead}
         {details && <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">{details}</dl>}
@@ -116,7 +112,6 @@ export function ExpandableTile({ value, lead, details, actions, className, panel
 
 interface ExpandableTileDetailProps {
   label: string;
-  /** Full width, and wraps. */
   wide?: boolean;
   children: ReactNode;
 }
@@ -134,7 +129,6 @@ interface TileListHeadingProps {
   title: string;
   count: number;
   className?: string;
-  /** An action for the whole list. */
   children?: ReactNode;
 }
 

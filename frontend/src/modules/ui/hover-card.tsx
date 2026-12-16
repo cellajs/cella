@@ -5,14 +5,12 @@ import type { PositionedContentProps } from '~/modules/ui/popover';
 import { useCloseOnEscape } from '~/modules/ui/use-close-on-escape';
 import { cn } from '~/utils/cn';
 
-/** Escape closes the card from anywhere. */
 export function HoverCard({ open, defaultOpen, onOpenChange, ...props }: PreviewCardPrimitive.Root.Props) {
   const openState = useCloseOnEscape({ open, defaultOpen, onOpenChange });
 
   return <PreviewCardPrimitive.Root data-slot="hover-card" {...openState} {...props} />;
 }
 
-/** Renders a link by default; `delay` and `closeDelay` set the open and close timing. */
 export function HoverCardTrigger({ ...props }: PreviewCardPrimitive.Trigger.Props) {
   return <PreviewCardPrimitive.Trigger data-slot="hover-card-trigger" {...props} />;
 }

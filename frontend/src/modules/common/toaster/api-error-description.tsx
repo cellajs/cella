@@ -12,7 +12,6 @@ interface ApiErrorDescriptionProps {
   message?: string;
   /** The server's message for a 5xx; only a development server sends it. */
   cause?: string;
-  /** Set for a failure worth reporting. */
   report?: ApiError;
 }
 

@@ -30,7 +30,6 @@ export function SelectFormField<TFieldValues extends FieldValues>({
           <FormLabel id={labelId} help={description} required={required}>
             {label}
           </FormLabel>
-          {/* The label names the phone's drawer */}
           <ResponsiveSelect
             options={options}
             value={field.value}

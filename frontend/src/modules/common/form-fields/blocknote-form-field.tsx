@@ -12,12 +12,11 @@ import { cn } from '~/utils/cn';
 export type BlockNoteContentFormFieldProps<TFieldValues extends FieldValues> = BaseFormFieldProps<TFieldValues> & {
   baseBlockNoteProps: Omit<EditorProps, 'defaultValue'>;
   autoFocus?: boolean;
-  /** False drops the input frame, for a host whose own chrome frames the editor. */
   framed?: boolean;
   contentApiRef?: RefObject<BlockNoteContentApi | null>;
 };
 
-// A contenteditable is no `htmlFor` target: this handler focuses the editor on a label click.
+// A contenteditable is no `htmlFor` target.
 const focusEditor = (event: MouseEvent<HTMLLabelElement>) =>
   event.currentTarget.closest('[data-slot=form-item]')?.querySelector<HTMLElement>('[contenteditable=true]')?.focus();
 
@@ -38,7 +37,7 @@ export function BlockNoteContentFormField<TFieldValues extends FieldValues>({
       control={control}
       name={name}
       render={({ field: { onChange, value }, fieldState: { invalid }, formState: { defaultValues } }) => {
-        // An emptied document gives back the blank default, which reads clean; a default with content empties to ''.
+        // An emptied document takes the blank default back, or the form would stay dirty.
         const blank = get(defaultValues, name);
         const emptyValue = typeof blank === 'string' && blocknoteHasContent(blank) ? '' : blank;
 
@@ -58,7 +57,6 @@ export function BlockNoteContentFormField<TFieldValues extends FieldValues>({
               ariaLabel={label}
               contentApiRef={contentApiRef}
               {...baseBlockNoteProps}
-              // A form sets the side-menu gutter with `--bn-field-inset`.
               className={cn(
                 'text-sm',
                 framed && 'bn-field focus-within-effect border-input bg-background rounded-md border',

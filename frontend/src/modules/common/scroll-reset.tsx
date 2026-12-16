@@ -6,7 +6,6 @@ import { getScrollParent, scrollTopOf, viewportTopOf } from '~/utils/scroll-pare
 
 const ScrollResetContext = createContext<(() => void) | null>(null);
 
-/** Scrolls the sentinel's scroller back to the sentinel once the sentinel has passed the scroller's top. */
 export function scrollBackTo(sentinel: HTMLElement) {
   const scroller = getScrollParent(sentinel);
   const passed = viewportTopOf(scroller) - sentinel.getBoundingClientRect().top;
@@ -23,7 +22,7 @@ export function ScrollReset({ children }: { children: ReactNode }) {
 
   return (
     <ScrollResetContext value={scrollToReset}>
-      {/* One element for a parent's flex gap to space, with the sentinel inside it */}
+      {/* A viewport of height: a short tab can still scroll back to the sentinel */}
       <div className="min-h-svh">
         <div ref={sentinelRef} className="h-0" aria-hidden />
         {children}
@@ -40,7 +39,7 @@ export function useScrollResetOnNavigate() {
   const router = useRouter();
 
   return () => {
-    // The link navigates within this click: a load that starts before the click ends is its own
+    // The click's own load starts before the microtask below; a later load is another navigation.
     let key: string | undefined;
     const stopWatching = router.subscribe('onBeforeLoad', ({ toLocation }) => {
       key = toLocation.state.__TSR_key;

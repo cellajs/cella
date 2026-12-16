@@ -10,11 +10,10 @@ interface DraftStoreState {
   forms: Record<string, Record<string, unknown>>;
 
   setForm: (key: string, values: Record<string, unknown>) => void;
-  /** Stores values from outside the form, e.g. a refused create's, only when the form has no draft. */
+  /** Stores values only when the form has no draft. */
   restoreForm: (key: string, values: Record<string, unknown>) => void;
   resetForm: (key: string) => void;
   getForm: (key: string) => Record<string, unknown> | undefined;
-  /** Clears the drafts in memory. */
   reset: () => void;
 }
 

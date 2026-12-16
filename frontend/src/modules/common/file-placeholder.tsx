@@ -34,14 +34,12 @@ const fileKinds: Record<FileKindName, FileKind> = {
   file: { icon: FileIcon, label: 'c:file' },
 };
 
-/** Uses `name` for a text format; an unknown or absent content type gives a plain file. */
 export const getFileKind = (contentType?: string, name?: string): FileKind => fileKinds[fileKindOf(contentType, name)];
 
 export const fileKindView = (kind: FileKindName): FileKind => fileKinds[kind];
 
 export const getFileIcon = (contentType?: string) => getFileKind(contentType).icon;
 
-/** Whether a file's content reads as text: plain text, Markdown, CSV, JSON or code. */
 export const isTextFile = (contentType?: string, name?: string) => {
   const type = textFileTypeOf(name) ?? contentType;
   return !!type && (type.startsWith('text/') || type.includes('json'));

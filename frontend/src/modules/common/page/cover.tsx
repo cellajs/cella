@@ -9,7 +9,6 @@ import { PlaceholderCover } from '~/modules/common/placeholder-cover';
 import { openImageUpload } from '~/modules/common/uploader/open-image-upload';
 import { Button } from '~/modules/ui/button';
 
-/** What an editable cover does with an upload and a delete. */
 export interface CoverEdit {
   onUpdate: (bannerUrl: string) => void;
   onDelete: () => void;
@@ -26,7 +25,7 @@ interface PageCoverProps {
 export function PageCover({ id, url, edit }: PageCoverProps) {
   const { t } = useTranslation();
   const isMobile = useBreakpointBelow('sm');
-  // A fresh upload shows at once and holds until `url` moves off the value the upload replaced
+  // Shown until `url` moves off the value this upload replaced.
   const [upload, setUpload] = useState<{ url: string; replaces: PageCoverProps['url'] } | null>(null);
   const coverUrl = upload && upload.replaces === url ? upload.url : url;
 
@@ -43,7 +42,7 @@ export function PageCover({ id, url, edit }: PageCoverProps) {
       },
       onDelete: coverUrl
         ? () => {
-            // Without this, a cover uploaded over no cover shows again once `url` is back to null
+            // An upload over no cover would show again once `url` is back to null.
             setUpload(null);
             edit.onDelete();
           }

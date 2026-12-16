@@ -12,11 +12,9 @@ import { listRows } from '~/query/lists/list-data';
 
 type SelectParentFormFieldProps<TFieldValues extends FieldValues> = BaseFormFieldProps<TFieldValues> & {
   parentType: ChannelEntityType;
-  /** Offers only this organization's parents */
   organizationId?: string;
   options?: ComboboxSelectProps['options'];
   onSelect?: (item: ChannelBase) => void;
-  /** Clearing sets an empty string */
   clearable?: boolean;
 };
 

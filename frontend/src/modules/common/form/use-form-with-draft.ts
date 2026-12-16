@@ -47,7 +47,6 @@ export function useFormWithDraft<TFieldValues extends FieldValues = FieldValues>
   const isResettingRef = useRef(false);
   const draftTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  // Subscribes to `isDirty` alone: the form re-renders only when the flag flips.
   const { isDirty } = useFormState({ control: form.control });
   useBeforeUnload(isDirty);
 
@@ -56,23 +55,20 @@ export function useFormWithDraft<TFieldValues extends FieldValues = FieldValues>
     if (isDirty) {
       const values = form.getValues();
       const keys = changedKeys(values, form.formState.defaultValues).filter((key) => values[key] !== undefined);
-      // A copy: the draft store freezes what it keeps, and the form cannot edit a frozen array.
       if (keys.length > 0) setDraftForm(formId, structuredClone(Object.fromEntries(keys.map((key) => [key, values[key]]))));
     } else {
       resetDraftForm(formId);
     }
-    // Skips the storage debounce: this hook already waits 300 ms, and a reload loses a write the debounce still holds.
+    // Skips the storage debounce: a reload would lose the write it still holds.
     flushKvWrites();
   });
 
-  // Subscribe directly to form changes so the delayed save does not rerender the form tree.
   useEffect(() => {
     const unsubscribe = form.subscribe({
       formState: { values: true },
       callback: () => {
         if (isResettingRef.current) return;
 
-        // The save runs 300 ms after the first unsaved edit: later edits never postpone it.
         if (draftTimeoutRef.current !== undefined) return;
         draftTimeoutRef.current = setTimeout(() => {
           draftTimeoutRef.current = undefined;
@@ -81,7 +77,6 @@ export function useFormWithDraft<TFieldValues extends FieldValues = FieldValues>
       },
     });
 
-    // With no timer armed, the draft store is already current.
     const flushPendingDraft = () => {
       if (draftTimeoutRef.current === undefined) return;
       clearTimeout(draftTimeoutRef.current);
@@ -89,7 +84,6 @@ export function useFormWithDraft<TFieldValues extends FieldValues = FieldValues>
       saveDraft();
     };
 
-    // A write issued during unload never commits: a reload loses at most the last 300 ms of edits.
     const stopHideFlush = onPageHide(flushPendingDraft);
 
     return () => {
@@ -100,13 +94,11 @@ export function useFormWithDraft<TFieldValues extends FieldValues = FieldValues>
   }, [form]);
 
   useEffect(() => {
-    // At once: a reload inside the 300 ms wait keeps the first edit, and `UnsavedBadge` reads the entry.
-    // Only when dirty: a clean mount must not clear the stored draft before the restore below reads it.
+    // Only when dirty: a clean mount would clear the stored draft before the restore below reads it.
     if (isDirty) saveDraft();
   }, [isDirty]);
 
   const loadDraft = (draftData: Record<string, unknown>) => {
-    // The store keeps drafts untyped; their values were taken from this form's fields.
     for (const [key, value] of Object.entries(draftData))
       form.setValue(key as FieldPath<TFieldValues>, value as FieldPathValue<TFieldValues, FieldPath<TFieldValues>>, { shouldDirty: true });
   };
@@ -156,7 +148,6 @@ export function useFormWithDraft<TFieldValues extends FieldValues = FieldValues>
       resetDraftForm(formId);
       flushKvWrites();
       form.reset(values, keepStateOptions);
-      // reset() has notified its watchers synchronously; re-arm so later edits persist again.
       isResettingRef.current = false;
     },
   };

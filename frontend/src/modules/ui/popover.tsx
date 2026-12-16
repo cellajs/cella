@@ -3,15 +3,14 @@
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import { cn } from '~/utils/cn';
 
-/** Props the positioned popups add to Base UI's; the select and the tooltip take `container` only. */
 export interface PositionedContentProps {
-  /** Part of @blocknote/shadcn's contract: BlockNote portals popups into the element `usePortalElement()` returns. */
+  /** `@blocknote/shadcn` passes its portal element here, behind a cast no type check sees. */
   container?: PopoverPrimitive.Portal.Props['container'];
-  /** Classes for the positioner, which owns the stacking layer: put z-index overrides here. */
+  /** The positioner owns the stacking layer: z-index goes here. */
   positionerClassName?: string;
 }
 
-/** Gap in px between a control and its popup: the focus ring takes 4 (2 offset plus 2 ring), leaving 4 clear. */
+/** Px between a control and its popup: 4 for the focus ring, 4 clear. */
 export const popupSideOffset = 8;
 
 export function Popover<Payload = unknown>({ ...props }: PopoverPrimitive.Root.Props<Payload>) {

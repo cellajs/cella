@@ -13,7 +13,6 @@ const alertVariants = cva(
         default: 'bg-card text-card-foreground',
         destructive: 'intent-destructive soft-bg soft-border soft-text',
         success: 'intent-success soft-bg soft-border soft-text',
-        // Info tints only its surface and icon: its copy reads as body text.
         info: 'intent-info soft-bg soft-border text-foreground *:data-[slot=alert-description]:text-foreground-soft [&>svg]:text-info',
         plain: 'border-primary/20 bg-background/80 text-primary',
         warning: 'intent-warning soft-bg soft-border soft-text',
@@ -74,7 +73,6 @@ export function AlertAction({ className, children, ...props }: ComponentProps<'d
   return (
     <div
       data-slot="alert-action"
-      // A grid gives the close button's `aspect-square` its width, from the row height
       className={cn(
         'col-start-2 mt-2 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:ml-3 sm:grid sm:grid-flow-col sm:gap-2 sm:group-has-[>[data-slot=alert-title]]/alert:self-center',
         className,

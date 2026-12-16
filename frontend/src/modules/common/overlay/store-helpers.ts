@@ -13,7 +13,7 @@ export interface CloseOptions {
   isCleanup?: boolean;
 }
 
-/** `onOpenChange` details of a store overlay, which has no Base UI trigger: Base UI reports only its closes. */
+/** What `onOpenChange` passes; a store overlay has no Base UI trigger and only ever reports a close. */
 export interface OverlayCloseDetails {
   reason: string;
   event?: Event;
@@ -24,7 +24,7 @@ export interface OverlayCloseDetails {
 export const updateById = <T extends { id: unknown }>(items: T[], id: T['id'], updates: Partial<T>): T[] =>
   items.map((item) => (item.id === id ? { ...item, ...updates } : item));
 
-/** Marks the open entries of `toClose` closed, then runs their `onClose`: a callback that navigates inside set() would render a stale frame. */
+/** Marks the open entries of `toClose` closed, then runs their `onClose` on the committed state. */
 export function closeAndNotify<T extends Closable>(commit: (items: T[]) => void, items: T[], toClose: T[], opts?: CloseOptions) {
   const closing = toClose.filter((item) => item.open);
   if (!closing.length) return;
@@ -32,7 +32,7 @@ export function closeAndNotify<T extends Closable>(commit: (items: T[]) => void,
   for (const item of closing) item.onClose?.(opts?.isCleanup);
 }
 
-/** Deletes the closed entries, of `id` alone when given: a renderer calls it once the exit ends. */
+/** Deletes the closed entries, of `id` alone when given: the exit ended, or a breakpoint change cut it short. */
 export const dropClosed = <T extends Closable & { id: unknown }>(items: T[], id?: T['id']) =>
   items.filter((item) => item.open || (id !== undefined && item.id !== id));
 
