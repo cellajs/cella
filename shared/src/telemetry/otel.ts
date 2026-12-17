@@ -304,7 +304,10 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
       // 0 is ExportResultCode.SUCCESS, inlined like the severity.
       if (result.code !== 0) throw result.error ?? new Error('export rejected');
     } catch (err) {
-      console.error(`[otel] ${serviceName}: Failed to export to ingest:`, errorText(err));
+      // On a developer's machine a refused connection is a monitor that is not running.
+      const notRunning = appConfig.isLocal && err instanceof Error && 'code' in err && err.code === 'ECONNREFUSED';
+      if (notRunning) console.info(`[otel] ${serviceName}: nothing listens at the OTLP endpoint, telemetry is dropped`);
+      else console.error(`[otel] ${serviceName}: Failed to export to ingest:`, errorText(err));
     }
   }
 
