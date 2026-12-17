@@ -136,8 +136,8 @@ describe('the Yjs log', () => {
       seedId,
       base,
       rows: [
-        { id: first.id, payload: a, userId },
-        { id: second.id, payload: b, userId: null },
+        { id: first.id, payload: a, userId, createdAt: expect.any(String) },
+        { id: second.id, payload: b, userId: null, createdAt: expect.any(String) },
       ],
     });
   });

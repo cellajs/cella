@@ -2,7 +2,7 @@
 
 import pc from 'picocolors';
 import { getMaintenanceDb } from '#/db/db';
-import { describeMigrateTimeout, describeOpenTransactions } from '#/db/migrate-timeouts';
+import { describeOpenTransactions } from '#/db/migrate-timeouts';
 import { timestamp } from '#/utils/console';
 import { migrateDatabase } from './migrate-database';
 
@@ -12,7 +12,7 @@ const reportFailure = (line: string) => console.error(pc.red(`${timestamp()} [mi
 
 /**
  * Brings the database to this release and gives an empty one its system admin, with each step on the console.
- * @throws The failed step's error, after its cause and the sessions behind a timeout are printed.
+ * @throws The failed step's error, after its cause and the open transactions, which a lock timeout waited for, are printed.
  */
 export async function migrateWithReport(): Promise<void> {
   try {
@@ -32,13 +32,8 @@ export async function migrateWithReport(): Promise<void> {
       const causeMsg = cause instanceof Error ? `${cause.message}${cause.stack ? `\n${cause.stack}` : ''}` : String(cause);
       reportFailure(`  cause: ${causeMsg}`);
     }
-    // A session timeout means another session held what this run needed: name the wait and the open transactions.
-    const timeoutHint = describeMigrateTimeout(error);
-    if (timeoutHint) {
-      reportFailure(`  ${timeoutHint}`);
-      const sessions = await describeOpenTransactions(getMaintenanceDb('migrate diagnostics')).catch(() => []);
-      for (const session of sessions) console.error(`${timestamp()} [migrate]   open transaction: ${session}`);
-    }
+    const sessions = await describeOpenTransactions(getMaintenanceDb('migrate diagnostics')).catch(() => []);
+    for (const session of sessions) console.error(`${timestamp()} [migrate]   open transaction: ${session}`);
     throw error;
   }
 }

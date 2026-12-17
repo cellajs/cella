@@ -21,7 +21,7 @@ export const logWhere = ({ entityType, entityId, tenantId }: YjsDocKey) =>
 /** The document's log, oldest first. */
 export const findYjsLog = async (ctx: DbContext, { doc }: { doc: YjsDocKey }): Promise<LogRow[]> => {
   const rows = await ctx.var.db
-    .select({ id: yjsUpdatesTable.id, payload: yjsUpdatesTable.payload, userId: yjsUpdatesTable.userId })
+    .select({ id: yjsUpdatesTable.id, payload: yjsUpdatesTable.payload, userId: yjsUpdatesTable.userId, createdAt: yjsUpdatesTable.createdAt })
     .from(yjsUpdatesTable)
     .where(logWhere(doc))
     .orderBy(asc(yjsUpdatesTable.id));

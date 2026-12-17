@@ -218,6 +218,7 @@ interface FakeRow {
   id: number;
   payload: Uint8Array;
   userId: string | null;
+  createdAt: string;
 }
 
 /**
@@ -284,7 +285,7 @@ export function fakeStorage(delay?: (call: string) => Promise<void> | undefined)
         }
         const list = logs.get(key(doc)) ?? [];
         const id = nextId++;
-        list.push({ id, payload, userId: userId || null });
+        list.push({ id, payload, userId: userId || null, createdAt: new Date().toISOString() });
         logs.set(key(doc), list);
         onLogged?.(id);
         return { status: 'appended', id };

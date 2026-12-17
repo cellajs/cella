@@ -93,7 +93,7 @@ The description driver's experiments, by their `ONLY` name:
 | `viewer` | a user without update rights gets the static only: no token request, no socket | `canEdit` in `collaborative-blocknote.tsx` |
 | `offline` | a stored document opens editable offline, keeps its edit across a reopen, and syncs once online with no notice | `stored-docs.ts` and `store-writer.ts`, and the load before connect in `connection-document.ts` |
 | `outage` | the limited-sync status after about 5s, edits crossing over HTTP both ways, the socket back with no reload | `http-transport.ts` and the transport switch in `connection.ts` |
-| `signout` | the sign-out page lists the unsynced document, "keep editing" stays signed in, the edit is materialized once a server is in reach | `modules/auth/unsaved-edits-dialog.tsx`, the resume of stored documents |
+| `signout` | the sign-out page asks and counts the unsynced document, "keep editing" stays signed in, the edit is materialized once a server is in reach | `modules/auth/unsaved-count.ts`, the resume of stored documents |
 | `tabs` | two offline tabs of one user show each other's edits, and both reach the server row | `tab-channel.ts` |
 | `delete` | a row deleted under unsaved edits brings the copy-or-discard notice and the deleted status | `parked-edits.tsx`, the relay's 4410 close and the routes' 404 |
 
@@ -109,7 +109,6 @@ The description driver's experiments, by their `ONLY` name:
 - Cursors: typing moves no cursor, which sticks to its neighbouring character; clicks, arrow keys and selections do. A peer's view trails a move by up to half a second: poll for it. The relay rate-limits awareness (`resourceLimits.awareness.framesPerSecond`).
 - Relay outage: DevTools "Block request URL" and CDP `Network.setBlockedURLs` do not stop WebSocket handshakes. Route the socket with playwright (`context.routeWebSocket(/\/yjs\//, …)`: `connectToServer()` passes it through, closing the routed sockets drops it) or stop the relay process. A routed socket that is bridged by hand, with no `connectToServer()`, shows in no `page.on('websocket')` event: count sockets in the route handler. `setBlockedURLs` does block the HTTP pull and push. `context.setOffline(true)` leaves an open socket open; the app's own online handler disconnects the editor.
 - Two users (cursors, a member who may only read): one browser context per user, each with its own minted cookie, as `description-driver.mjs` does. The two tabs of `two-tab-driver.mjs` share one session.
-- A description written through the API (an outside write) needs an HLC in `stx.fieldTimestamps.description`, else 400: `description-driver.mjs` builds one.
 - Offline console noise: S3 thumbnail CORS failures + `[DownloadService] … marked as failed` are harmless. Thumbnail fetches in a large org also use up the presigned URL rate limit.
 - Backend request logging is off for the xbench tenant (bench identity); use DB probes there.
 - Leftovers: the two-tab driver renames one row, soft-deletes one pre-seeded row, leaves a probe row tombstoned and a probe line in one description. The description driver leaves probe lines in the description of `ROW` and soft-deletes `DELETE_ROW` (the second row by default; `ONLY` without `delete` keeps it). `pnpm --filter backend bench:seed` restores xbench; faker orgs are throwaway.

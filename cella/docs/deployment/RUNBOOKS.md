@@ -194,7 +194,11 @@ ADMIN_EMAIL=you@example.com DATABASE_ADMIN_URL='<printed connection string>' SER
 
 ## Restore a backup
 
-A backup holds the accounts deleted after it was taken. A deletion someone asked for must hold on the restored database too. The deployed database lists each account a person deleted: its `actors` row stays. Before restoring, save that list:
+**Restore during a planned stop of the services: a hard outage.** What the app writes while a restore runs is lost.
+
+After a restore nobody is signed in, and no API key or OAuth authorization works. A backup holds every session, key and authorization that was ended after it was taken, and no list tells them apart. People sign in again, and each integration gets a new key.
+
+A backup also holds the accounts deleted after it was taken. A deletion someone asked for must hold on the restored database too. The deployed database lists each account a person deleted: its `actors` row stays. Before restoring, save that list:
 
 ```sql
 SELECT a.id FROM actors a LEFT JOIN users u ON u.id = a.id WHERE a.kind = 'user' AND u.id IS NULL;
@@ -213,10 +217,18 @@ Set the level of each app login again the same way, as `database.logins` states 
 
 Run `pnpm migrate` right after, with the connection string [open the database](#open-the-database) prints as `DATABASE_ADMIN_URL`. It gives `runtime_role` and `yjs_role` their own privileges, as every release does. An app's migrations take back its logins' table rights in the same step. Until it runs, the app reads but writes nothing.
 
-Then delete those accounts again. Their sessions go with the `users` rows:
+Then end every session, API key and OAuth authorization, and the push subscriptions with them:
 
 ```sql
-DELETE FROM oidc_payloads WHERE account_id = ANY($1);
+UPDATE sessions SET revoked_at = now(), revocation_reason = 'admin_revoke' WHERE revoked_at IS NULL;
+UPDATE api_keys SET revoked_at = now() WHERE revoked_at IS NULL;
+DELETE FROM oidc_payloads;
+UPDATE devices SET push_subscription = NULL WHERE push_subscription IS NOT NULL;
+```
+
+Then delete those accounts again:
+
+```sql
 DELETE FROM users WHERE id = ANY($1);
 UPDATE actors SET last_seen_at = NULL, last_sign_in_at = NULL WHERE id = ANY($1);
 ```

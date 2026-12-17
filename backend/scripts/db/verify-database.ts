@@ -11,6 +11,7 @@ import {
   immutableKeysTriggerName,
 } from '#/db/immutability-triggers';
 import { membershipRuleTriggers } from '#/db/membership-rules';
+import { appUnloggedTables } from '#/db/product-tables.app';
 import { tenantPolicyName } from '#/db/rls-helpers';
 import { publicationRowFilter } from '#/db/utils/publication-filter';
 import { shareColumns } from '#/db/utils/share-columns';
@@ -20,9 +21,8 @@ import { entityTables, type RuntimePrivilege, resourceTables } from '#/tables';
 import { cdcPublicationName } from '../../../cdc/src/constants';
 import { boundHostTriggers } from '../migrations/10-bound-hosts.migration';
 import { deletionQueueTriggers } from '../migrations/10-deletion-queue.migration';
-import { classifyRlsTables, runtimeFunctions } from '../migrations/10-rls.migration';
-import { unloggedTables } from '../migrations/10-unlogged.migration';
 import { assignNumberFunctionName } from '../migrations/20-product-numbering.migration';
+import { classifyRlsTables, runtimeFunctions } from './runtime-privileges';
 
 type TableClasses = ReturnType<typeof classifyRlsTables>;
 
@@ -46,6 +46,24 @@ const definerTriggerFunctions = [
 
 /** The entity and resource tables, whose changes CDC streams. */
 const cdcCapturedTables = [...Object.values(entityTables), ...Object.values(resourceTables)].map((table) => getTableName(table));
+
+/** Regenerable tables, which skip the WAL. */
+const unloggedTables = ['rate_limits', ...appUnloggedTables];
+
+/** The statement that sets a table right, per kind of finding that has one: `fixableFindings` runs it on the tables that differ. */
+const relationFixes: Record<string, (table: string) => string> = {
+  // As the owner, admin_role passes the policies of a table whose RLS is enabled, not forced, and the admin-only write guard.
+  owner: (table) => `ALTER TABLE public.${table} OWNER TO admin_role`,
+  unlogged: (table) => `ALTER TABLE public.${table} SET UNLOGGED`,
+  'replica-identity': (table) => `ALTER TABLE public.${table} REPLICA IDENTITY FULL`,
+};
+
+/** The statements that set right the findings a release repairs itself: owner, persistence and replica identity of a table. */
+export const relationFixSql = (findings: readonly string[]): string[] =>
+  findings.flatMap((finding) => {
+    const [kind, table] = finding.split(':');
+    return relationFixes[kind] ? [relationFixes[kind](table)] : [];
+  });
 
 /** A JS array as one `text[]` parameter. */
 const textArray = (items: readonly string[]) => sql`${sql.param(items)}::text[]`;

@@ -51,7 +51,7 @@ export async function runReplay(vu: ReplayVu, product: BenchProduct, { sizes }: 
       const queue: Queued[] = Array.from({ length: size }, (_, k) => {
         const row = k % product.total;
         const value = `bench-replay-${nanoid(8)}`;
-        return { row, value, ...product.edit(row, value, { sourceId, intentMs, counter: k, replayed: true }) };
+        return { row, value, ...product.edit(row, value, { sourceId, intentMs, counter: k }) };
       });
 
       const expected = new Map<string, string>();

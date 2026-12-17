@@ -11,6 +11,7 @@ import { env } from '#/env';
 import { signedUploadParams } from '#/lib/transloadit';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { requireStepUp } from '#/modules/auth/core';
+import { scheduleUnusedUploads } from '#/modules/entities/operations/delete-unused-uploads';
 import type { uploadTokenQuerySchema } from '#/modules/me/me-schema';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { accessFrom } from '#/permissions/access';
@@ -86,9 +87,10 @@ const attachmentsLeft = async (ctx: UserContext, organizationId?: string) => {
  * @throws AppError 404 `not_found` for an organization the user is no member of.
  */
 export async function getUploadTokenOp(ctx: UserContext, { organizationId, templateId }: z.infer<typeof uploadTokenQuerySchema>) {
-  const { publicBucket } = uploadStorage(templateId);
+  const { publicBucket, bucketName } = uploadStorage(templateId);
 
-  const sub = isSystemUploadTemplate(templateId) ? await systemUploadSub(ctx) : organizationUploadSub(ctx, organizationId);
+  const isSystemUpload = isSystemUploadTemplate(templateId);
+  const sub = isSystemUpload ? await systemUploadSub(ctx) : organizationUploadSub(ctx, organizationId);
   let maxFiles = appConfig.uploads.maxFilesPerUpload;
   if (!publicBucket) {
     requireUploadAllowed(ctx, organizationId);
@@ -96,5 +98,7 @@ export async function getUploadTokenOp(ctx: UserContext, { organizationId, templ
   }
 
   const signed = signedUploadParams(templateId, sub, maxFiles);
+  // No row names a system upload: a sent newsletter does.
+  if (signed && !isSystemUpload) await scheduleUnusedUploads({ bucketName, sub, organizationId: organizationId ?? null });
   return { sub, publicBucket, s3: !!env.S3_ACCESS_KEY_ID, params: signed?.params ?? null, signature: signed?.signature ?? null };
 }

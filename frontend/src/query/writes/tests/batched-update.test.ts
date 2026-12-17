@@ -56,20 +56,17 @@ describe('sendQueuedUpdates', () => {
         .mutate(variables)
         .catch(() => {});
 
-    // The rest wait behind the first while it is under way, and a second edit of row b starts a run of its own.
+    // The rest wait behind the first while it is under way, and the second edit of row b joins its first.
     const first = issue(update('row-a', 'A'));
     await vi.waitFor(() => expect(single).toHaveBeenCalledOnce());
     const rest = [update('row-b', 'B'), update('row-c', 'C'), update('row-b', 'D'), update('row-e', 'E')].map(issue);
     releaseFirst();
     await Promise.all([first, ...rest]);
 
-    expect(many.mock.calls.map(([{ items }]) => items.map(({ id, ops }) => `${id}:${ops.name}`))).toEqual([
-      ['row-b:B', 'row-c:C'],
-      ['row-b:D', 'row-e:E'],
-    ]);
+    expect(many.mock.calls.map(([{ items }]) => items.map(({ id, ops }) => `${id}:${ops.name}`))).toEqual([['row-b:D', 'row-c:C', 'row-e:E']]);
     expect(settled).toEqual([
       { name: 'A', data: { id: 'row-a', name: 'A' } },
-      { name: 'B', data: { id: 'row-b', name: 'B' } },
+      { name: 'B', data: { id: 'row-b', name: 'D' } },
       { name: 'C', data: { id: 'row-c', name: 'C' } },
       { name: 'D', data: { id: 'row-b', name: 'D' } },
       { name: 'E', status: 403 },
@@ -84,8 +81,8 @@ interface FoldOps {
 }
 type FoldRow = { id: string } & Record<string, unknown>;
 
-/** An update that paused offline: the client flags it `replayed`, and its HLC timestamps decide each field on the server. */
-const replay = (id: string, ops: FoldOps, millis: number): UpdateVariables<FoldOps> => ({
+/** An update made at `millis`: its HLC timestamps decide each field on the server. */
+const editAt = (id: string, ops: FoldOps, millis: number): UpdateVariables<FoldOps> => ({
   tenantId: 'ten-1',
   organizationId: 'org-1',
   id,
@@ -93,7 +90,6 @@ const replay = (id: string, ops: FoldOps, millis: number): UpdateVariables<FoldO
   stx: {
     mutationId: `m-${millis}`,
     sourceId: 'tab-1',
-    replayed: true,
     fieldTimestamps: Object.fromEntries(Object.keys(ops).flatMap((key) => (key === 'labels' ? [] : [[key, `${millis}:0000:abcde`]]))),
   },
 });
@@ -125,7 +121,7 @@ async function runQueue(
       .mutate(variables)
       .catch(() => {});
 
-  const first = issue(replay('row-first', { name: 'first' }, 1));
+  const first = issue(editAt('row-first', { name: 'first' }, 1));
   await vi.waitFor(() => expect(single).toHaveBeenCalledOnce());
   const rest = updates.map(issue);
   releaseFirst();
@@ -133,7 +129,7 @@ async function runQueue(
   return { sent, settled: settled.slice(1) };
 }
 
-describe('sendQueuedUpdates, a row edited more than once while offline', () => {
+describe('sendQueuedUpdates, a row edited more than once while its edits wait', () => {
   it('folds the edits of each row into one item, every field under the HLC timestamp of the edit that wrote it last', async () => {
     const many = vi.fn(async ({ items }: { items: QueuedUpdateItem[] }) => ({
       results: items.map(({ id, ops }) => ({ id, ...ops })),
@@ -141,9 +137,9 @@ describe('sendQueuedUpdates, a row edited more than once while offline', () => {
     }));
     const { sent, settled } = await runQueue(
       [
-        replay('row-a', { name: 'A1', labels: { add: ['x', 'y'], remove: [] } }, 10),
-        replay('row-b', { name: 'B1' }, 11),
-        replay('row-a', { name: 'A2', labels: { add: [], remove: ['x'] } }, 12),
+        editAt('row-a', { name: 'A1', labels: { add: ['x', 'y'], remove: [] } }, 10),
+        editAt('row-b', { name: 'B1' }, 11),
+        editAt('row-a', { name: 'A2', labels: { add: [], remove: ['x'] } }, 12),
       ],
       many,
     );
@@ -154,7 +150,7 @@ describe('sendQueuedUpdates, a row edited more than once while offline', () => {
         {
           id: 'row-a',
           ops: { name: 'A2', labels: { add: ['y'], remove: ['x'] } },
-          stx: { mutationId: 'm-12', sourceId: 'tab-1', replayed: true, fieldTimestamps: { name: '12:0000:abcde' } },
+          stx: { mutationId: 'm-12', sourceId: 'tab-1', fieldTimestamps: { name: '12:0000:abcde' } },
         },
         { id: 'row-b', ops: { name: 'B1' }, stx: expect.objectContaining({ mutationId: 'm-11' }) },
       ],
@@ -171,7 +167,7 @@ describe('sendQueuedUpdates, a row edited more than once while offline', () => {
   it('sends the folded edits of one row as a single update, a field no batch takes included', async () => {
     const many = vi.fn(async () => ({ results: [], refusedIds: [] }));
     const { sent, settled } = await runQueue(
-      [replay('row-a', { note: 'N1' }, 10), replay('row-a', { name: 'A2' }, 11), replay('row-b', { name: 'B1' }, 12)],
+      [editAt('row-a', { note: 'N1' }, 10), editAt('row-a', { name: 'A2' }, 11), editAt('row-b', { name: 'B1' }, 12)],
       many,
     );
 
@@ -190,7 +186,7 @@ describe('sendQueuedUpdates, a row edited more than once while offline', () => {
   it('sends each edit on its own after the server refuses the folded request, so one invalid edit fails alone', async () => {
     const many = vi.fn(async () => ({ results: [], refusedIds: [] }));
     const invalid = new ApiError({ status: 422, type: 'invalid_request' });
-    const { sent, settled } = await runQueue([replay('row-a', { name: 'A1' }, 10), replay('row-a', { name: '' }, 11)], many, (variables) => {
+    const { sent, settled } = await runQueue([editAt('row-a', { name: 'A1' }, 10), editAt('row-a', { name: '' }, 11)], many, (variables) => {
       if (variables.ops.name !== 'A1') throw invalid;
       return { id: variables.id, ...variables.ops };
     });
@@ -205,7 +201,7 @@ describe('sendQueuedUpdates, a row edited more than once while offline', () => {
   it('reports an edit another writer replaced, also when a later edit of the same field is refused', async () => {
     const many = vi.fn(async () => ({ results: [], refusedIds: [] }));
     const stx = { mutationId: 'm-remote', sourceId: 'tab-2', fieldTimestamps: { name: '99:0000:other' } };
-    const { settled } = await runQueue([replay('row-a', { name: 'A1' }, 10), replay('row-a', { name: '' }, 11)], many, ({ id, ops }) => {
+    const { settled } = await runQueue([editAt('row-a', { name: 'A1' }, 10), editAt('row-a', { name: '' }, 11)], many, ({ id, ops }) => {
       if (ops.name === '') throw new ApiError({ status: 422, type: 'invalid_request' });
       return id === 'row-a' ? { id, name: 'Remote', stx } : { id, ...ops };
     });
@@ -229,7 +225,7 @@ describe('sendQueuedUpdates, a row edited more than once while offline', () => {
         mutationFn: (vars: UpdateVariables<FoldOps>, context) => sendQueuedUpdates(vars, context, { single, many, batchable: () => true }),
       }).mutate(variables);
 
-    const results = await Promise.all([replay('row-a', { name: 'A1' }, 10), replay('row-a', { name: 'A2' }, 11)].map(issue));
+    const results = await Promise.all([editAt('row-a', { name: 'A1' }, 10), editAt('row-a', { name: 'A2' }, 11)].map(issue));
 
     expect(single.mock.calls.map(([{ ops }]) => ops.name)).toEqual(['A2', 'A2']);
     expect(results).toEqual([

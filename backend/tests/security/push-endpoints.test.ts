@@ -4,14 +4,25 @@ import { createECDH, randomBytes } from 'node:crypto';
 import { parse } from 'node:url';
 import { eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { createPushSubscription } from 'sdk';
+import { createPushSubscription, getPushVapid, removePushSubscription, revokeMySessions, revokeUserSessions, signOut, toggleMfa } from 'sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
+import { mockPastIsoDate } from '#/mocks';
+import { devicesTable } from '#/modules/auth/core/devices/devices-db';
+import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { isPushServiceEndpoint } from '#/modules/push/helpers/push-service-endpoint';
-import { pushSubscriptionsTable } from '#/modules/push/push-subscription-db';
+import { usersTable } from '#/modules/user/user-db';
 import { defaultHeaders } from '../fixtures';
-import { createTestSession, createTestUser, expectRefusal } from '../helpers';
-import { createAppClient } from '../test-client';
+import {
+  createSystemAdminUser,
+  createTestUser,
+  createTotpUser,
+  expectRefusal,
+  insertPasskey,
+  insertTestSession,
+  type TestSessionOpts,
+} from '../helpers';
+import { createAppClient, dataOf } from '../test-client';
 import { clearSecurityTestData } from './helpers';
 
 // The registration limiter is under test: each test signs in its own user, whose budget starts empty.
@@ -29,10 +40,17 @@ const realEndpoints = [
   'https://wns2-par02p.notify.windows.com/w/?token=test%2bwns%2ftoken%3d%3d',
 ];
 
+/** Where the server pushes to the user, one endpoint per browser. */
 const endpointsOf = async (userId: string) =>
-  (await db.select({ endpoint: pushSubscriptionsTable.endpoint }).from(pushSubscriptionsTable).where(eq(pushSubscriptionsTable.userId, userId))).map(
-    ({ endpoint }) => endpoint,
+  (await db.select({ subscription: devicesTable.pushSubscription }).from(devicesTable).where(eq(devicesTable.userId, userId))).flatMap(
+    ({ subscription }) => subscription?.endpoint ?? [],
   );
+
+/** A browser the user signed in on: its session's headers. */
+async function browserOf(user: { id: string }, opts: TestSessionOpts = {}) {
+  const { id, cookie } = await insertTestSession(user, { deviceIdHash: nanoid(32), ...opts });
+  return { id, headers: { ...defaultHeaders, Cookie: cookie } };
+}
 
 /**
  * The server POSTs each push to the registered endpoint: a user must not choose which host the server calls.
@@ -45,8 +63,7 @@ describe('Push subscription endpoints', async () => {
 
   async function userWithSession() {
     const user = await createTestUser(`push-${nanoid(8)}@security-test.com`);
-    const sessionCookie = await createTestSession(user);
-    return { user, headers: { ...defaultHeaders, Cookie: sessionCookie } };
+    return { user, headers: (await browserOf(user)).headers };
   }
 
   it.each([
@@ -91,42 +108,93 @@ describe('Push subscription endpoints', async () => {
     const register = (n: number) =>
       call(createPushSubscription, { body: { endpoint: `https://fcm.googleapis.com/fcm/send/paced-${n}`, keys }, headers });
 
-    for (let n = 0; n < 30; n++) expect((await register(n)).response.status).toBe(201);
+    for (let n = 0; n < 30; n++) expect((await register(n)).response.status).toBe(204);
     await expectRefusal(await register(30), 429, 'too_many_requests');
 
     // Another user's budget is their own (positive control).
     const other = await userWithSession();
     const { response } = await call(createPushSubscription, { body: { endpoint: realEndpoints[0], keys }, headers: other.headers });
-    expect(response.status).toBe(201);
+    expect(response.status).toBe(204);
   });
 
-  it("must not take over another user's push subscription via its endpoint alone", async () => {
+  it("must not take over another user's push subscription via its endpoint", async () => {
     const owner = await userWithSession();
     const other = await userWithSession();
     const [endpoint] = realEndpoints;
-    const ownerKeys = subscriptionKeys();
-    expect((await call(createPushSubscription, { body: { endpoint, keys: ownerKeys }, headers: owner.headers })).response.status).toBe(201);
+    expect((await call(createPushSubscription, { body: { endpoint, keys }, headers: owner.headers })).response.status).toBe(204);
 
-    // Knowing the endpoint is not enough: the other user lacks the subscription's auth secret.
-    const taken = await call(createPushSubscription, { body: { endpoint, keys: subscriptionKeys() }, headers: other.headers });
-    await expectRefusal(taken, 403, 'forbidden');
+    // The other user stores it on their own browser and removes it again; the owner's stays through both.
+    expect((await call(createPushSubscription, { body: { endpoint, keys: subscriptionKeys() }, headers: other.headers })).response.status).toBe(204);
     expect(await endpointsOf(owner.user.id)).toEqual([endpoint]);
+    expect((await call(removePushSubscription, { headers: other.headers })).response.status).toBe(204);
     expect(await endpointsOf(other.user.id)).toEqual([]);
-
-    // Positive control: the subscription's own keys move it to the user now signed in.
-    const moved = await call(createPushSubscription, { body: { endpoint, keys: ownerKeys }, headers: other.headers });
-    expect(moved.response.status).toBe(201);
-    expect(await endpointsOf(owner.user.id)).toEqual([]);
-    expect(await endpointsOf(other.user.id)).toEqual([endpoint]);
+    expect(await endpointsOf(owner.user.id)).toEqual([endpoint]);
   });
 
-  it('registers subscriptions on known push services (positive control)', async () => {
+  it('registers a subscription of each known push service, one per browser (positive control)', async () => {
     const { user, headers } = await userWithSession();
 
     for (const endpoint of realEndpoints) {
-      const { response } = await call(createPushSubscription, { body: { endpoint, keys }, headers });
-      expect(response.status, endpoint).toBe(201);
+      expect((await call(createPushSubscription, { body: { endpoint, keys }, headers })).response.status, endpoint).toBe(204);
+      expect(await endpointsOf(user.id)).toEqual([endpoint]);
     }
-    expect((await endpointsOf(user.id)).sort()).toEqual([...realEndpoints].sort());
+  });
+
+  it('must not register pushes for an embedded session, which no sign-out from another browser names', async () => {
+    const user = await createTestUser(`push-${nanoid(8)}@security-test.com`);
+    const { headers } = await browserOf(user, { deviceIdHash: undefined });
+    await expectRefusal(await call(createPushSubscription, { body: { endpoint: realEndpoints[0], keys }, headers }), 403, 'forbidden');
+  });
+});
+
+/** A lost or shared browser shows notification titles to whoever holds it: pushes end with the access they announce. */
+describe('Pushes to a browser the user left', async () => {
+  const call = await createAppClient();
+
+  afterEach(async () => await clearSecurityTestData());
+
+  /** The user's current browser, another one signed in and one whose session expired, each with push on; names those still pushed to. */
+  async function threeBrowsers(user: { id: string }, opts: TestSessionOpts = {}) {
+    const current = await browserOf(user, opts);
+    const other = await browserOf(user);
+    const expired = await browserOf(user);
+    const endpointOf = (name: string) => `https://fcm.googleapis.com/fcm/send/${name}`;
+    for (const [name, { headers }] of Object.entries({ current, other, expired })) {
+      const { response } = await call(createPushSubscription, { body: { endpoint: endpointOf(name), keys }, headers });
+      expect(response.status).toBe(204);
+    }
+    await db.update(sessionsTable).set({ expiresAt: mockPastIsoDate() }).where(eq(sessionsTable.id, expired.id));
+    const pushedTo = async () => (await endpointsOf(user.id)).map((endpoint) => endpoint.split('/').at(-1)).sort();
+    return { current, other, pushedTo };
+  }
+
+  it('must not outlast a sign-out, and an expired session keeps its pushes', async () => {
+    const { current, pushedTo } = await threeBrowsers(await createTestUser('push-sign-out@security-test.com'));
+    expect((await call(signOut, { headers: current.headers })).response.status).toBe(204);
+    expect(await pushedTo()).toEqual(['expired', 'other']);
+  });
+
+  it('must not outlast a session ended from another browser, nor reach a browser whose session had expired', async () => {
+    const { current, other, pushedTo } = await threeBrowsers(await createTestUser('push-revoke@security-test.com'));
+    expect((await call(revokeMySessions, { body: { ids: [other.id] }, headers: current.headers })).response.status).toBe(200);
+    expect(await pushedTo()).toEqual(['current']);
+    expect(dataOf(await call(getPushVapid, { headers: current.headers })).subscribed).toBe(true);
+  });
+
+  it('must not outlast the sessions MFA ends, and the browser that turned it on keeps its pushes', async () => {
+    const user = await createTotpUser('push-mfa@security-test.com');
+    await db.update(usersTable).set({ mfaRequired: false }).where(eq(usersTable.id, user.id));
+    await insertPasskey(user);
+    const { current, pushedTo } = await threeBrowsers(user, { steppedUpVia: 'totp' });
+    expect((await call(toggleMfa, { body: { mfaRequired: true }, headers: current.headers })).response.status).toBe(200);
+    expect(await pushedTo()).toEqual(['current']);
+  });
+
+  it('must not outlast the sessions a system admin ends', async () => {
+    const user = await createTestUser('push-admin@security-test.com');
+    const { pushedTo } = await threeBrowsers(user);
+    const { headers } = await browserOf(await createSystemAdminUser('push-sysadmin@security-test.com'));
+    expect((await call(revokeUserSessions, { path: { userId: user.id }, headers })).response.status).toBe(200);
+    expect(await pushedTo()).toEqual([]);
   });
 });

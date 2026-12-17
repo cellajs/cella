@@ -1,10 +1,16 @@
 // review:unreviewed
 
-import type { MutationFilters, QueryClient, QueryKey } from '@tanstack/react-query';
+import type { MutationFilters, MutationScope, QueryClient, QueryKey } from '@tanstack/react-query';
 import type { ProductEntityType } from 'shared';
 import { isUpdateRequired } from '~/lib/api';
 import { queryClient } from '~/query/query-client';
 import { queuedUpdateOf, rowIdsOf } from '~/query/writes/mutation-variables';
+
+/**
+ * Every sync write of a browser tab goes in this one queue, in the order the writes were made: a row a write names is stored before it.
+ * A `mutationFn` in it never waits for another sync write, which would wait behind it.
+ */
+export const syncWriteScope: MutationScope = { id: 'sync-writes' };
 
 /** Avoids depending on the generic `Mutation` type. */
 interface MutationLike {
@@ -41,10 +47,6 @@ export function rowIdsOfMutations(
   return new Set(mutations.flatMap((mutation) => idsOf(mutation.state.variables)));
 }
 
-/** Whether a mutation of the entity type, under any key it starts, holds this row and matches `filters`. */
-export const hasMutationOfRow = (client: QueryClient, entityType: ProductEntityType, entityId: string, filters: MutationFilters): boolean =>
-  rowIdsOfMutations(client, entityType, filters).has(entityId);
-
 /** Queued updates of deleted rows cannot replay after the delete; an update in flight stays and runs first. */
 export function removeQueuedUpdates(updateKey: QueryKey, ids: string[]): void {
   const idSet = new Set(ids);
@@ -55,23 +57,21 @@ export function removeQueuedUpdates(updateKey: QueryKey, ids: string[]): void {
   }
 }
 
-/** Invalidates queries under `queryKey`; refetches active ones after the settling mutation unless a sibling is pending. */
+/**
+ * Invalidates queries under `queryKey` and refetches the active ones once no mutation under `mutationKey` is pending.
+ * A list fetch keeps the cached rows of a pending mutation (`keepPendingRows`), and the settling one counts as pending in `onSettled`.
+ */
 export function invalidateIfLastMutation(mutationKey: QueryKey, queryKey: QueryKey): void {
   const mutationCache = queryClient.getMutationCache();
-  // In `onSettled` the settling mutation still counts as pending: a second pending mutation is a sibling.
-  const [settling, sibling] = mutationCache.findAll({ mutationKey, status: 'pending' });
   void queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
-  if (sibling) return;
-  const refetch = () => queryClient.refetchQueries({ queryKey, type: 'active' });
-  if (!settling) {
-    void refetch();
-    return;
-  }
-
-  // A list fetch started while the settling mutation counts as pending keeps the cached rows (`keepPendingRows`).
-  const unsubscribe = mutationCache.subscribe(({ type, mutation }) => {
-    if (mutation !== settling || (type !== 'removed' && settling.state.status === 'pending')) return;
-    unsubscribe();
-    void refetch();
+  const refetchOnceIdle = () => {
+    if (mutationCache.find({ mutationKey, exact: false, status: 'pending' })) return false;
+    // Several mutations may have waited for this moment: a fetch one of them started answers the others.
+    void queryClient.refetchQueries({ queryKey, type: 'active', predicate: ({ state }) => state.isInvalidated }, { cancelRefetch: false });
+    return true;
+  };
+  if (refetchOnceIdle()) return;
+  const unsubscribe = mutationCache.subscribe(() => {
+    if (refetchOnceIdle()) unsubscribe();
   });
 }

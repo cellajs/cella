@@ -10,6 +10,7 @@ import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
 import { oidcPayloadsTable } from '#/modules/oauth-server/oidc-payloads-db';
 import type { ResourceRef } from '#/modules/oauth-server/resources';
 import { organizationsTable } from '#/modules/organization/organization-db';
+import { creationOrder } from '#/utils/order-column';
 
 /**
  * The organization a consent page names: for the tenant's API its organization, for an MCP endpoint the organization
@@ -47,7 +48,7 @@ export async function findGrantsByUser(ctx: DbContext, { userId }: { userId: str
     .from(oidcPayloadsTable)
     .leftJoin(oauthClientsTable, eq(oauthClientsTable.id, sql`${oidcPayloadsTable.payload}->>'clientId'`))
     .where(and(eq(oidcPayloadsTable.type, 'Grant'), eq(oidcPayloadsTable.accountId, userId)))
-    .orderBy(oidcPayloadsTable.createdAt);
+    .orderBy(...creationOrder(oidcPayloadsTable, 'asc'));
 }
 
 /** The grant's id while the grant exists and belongs to the user; undefined otherwise. */

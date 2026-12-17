@@ -1,11 +1,10 @@
 // review:unreviewed
 
-import { sql } from 'drizzle-orm';
 import type { PoolClient } from 'pg';
 import { appConfig } from 'shared';
 import { resolvePostgresSslCa } from 'shared/service/postgres-tls';
 import { isPool } from 'shared/telemetry/pool-metrics';
-import { createPgConnection, type DB, type SessionTimeouts } from '#/db/create-connection';
+import { createPgConnection, type DB, type SessionTimeouts, validateLogin } from '#/db/create-connection';
 import { migrateSessionTimeouts } from '#/db/migrate-timeouts';
 import { env } from '#/env';
 import { ambientRequest } from '#/utils/logger';
@@ -18,11 +17,14 @@ export const migrateConfig = { migrationsFolder: 'drizzle', migrationsSchema: 'd
 /** The CA every connection to PostgreSQL verifies; a deployed mode requires verified TLS. */
 export const sslCa = resolvePostgresSslCa(env.DATABASE_SSL_CA, appConfig.isDeployed && !env.NODB);
 
-const connect = (connectionString: string, max: number, limits: { sessionTimeouts?: SessionTimeouts; clientDeadlineMs?: number } = {}): DB =>
-  createPgConnection(connectionString, { max, sslCa, debug: env.DEBUG, ...limits });
+const connect = (connectionString: string, max: number, sessionTimeouts?: SessionTimeouts): DB =>
+  createPgConnection(connectionString, { max, sslCa, debug: env.DEBUG, sessionTimeouts });
 
-/** The runtime pool's deadline; the migrate companion, which takes the API's env, waits as long as the server. */
-const clientDeadlineMs = env.SERVICE === 'migrate' ? undefined : env.DATABASE_CLIENT_DEADLINE_MS;
+/** One value bounds a runtime statement, its wait for a lock and a transaction left idle. Work that runs longer goes through the maintenance pool. */
+const runtimeTimeoutMs = env.DATABASE_STATEMENT_TIMEOUT_MS;
+const runtimeTimeouts: SessionTimeouts | undefined = runtimeTimeoutMs
+  ? { lockMs: runtimeTimeoutMs, statementMs: runtimeTimeoutMs, idleInTransactionMs: runtimeTimeoutMs }
+  : undefined;
 
 /** Probes exempt from the NODB throw: `prepared.ts` reads `select`, the pool probe reads `$client`. */
 const noDbProbeKeys: ReadonlySet<string | symbol> = new Set(['select', '$client']);
@@ -36,17 +38,10 @@ const createNoDbStub = (): DB =>
   });
 
 /** The runtime pool (RLS-subject `runtime_role`): every request handler and service query goes through this. */
-export const baseDb: DB = env.NODB ? createNoDbStub() : connect(env.DATABASE_URL, env.DATABASE_POOL_MAX, { clientDeadlineMs });
+export const baseDb: DB = env.NODB ? createNoDbStub() : connect(env.DATABASE_URL, env.DATABASE_POOL_MAX, runtimeTimeouts);
 
-/** @throws When the database answers no query, naming the usual cause on a developer's machine. */
-export const pingDatabase = async (db: DB): Promise<void> => {
-  try {
-    await db.execute(sql`SELECT 1`);
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
-    throw new Error(`Could not connect to PostgreSQL. Is Docker running? Try: pnpm docker\n  Original error: ${msg}`);
-  }
-};
+/** @throws When the database does not answer, or the runtime pool signs in as another login than the one RLS binds. */
+export const validateRuntimeLogin = () => validateLogin(baseDb, 'runtime_role');
 
 /** Waiting clients relative to pool size (0 = idle, 1 or more = queueing). */
 export const dbPoolPressure = (): number => {
@@ -84,7 +79,7 @@ export const getMaintenanceDb = (purpose: string, sessionTimeouts = env.SERVICE 
     throw new Error(`Maintenance database access (${purpose}) refused: a request reads through the runtime pool, never the table owner.`);
   if (env.NODB) throw new Error(`Maintenance database access (${purpose}) attempted while NODB is set.`);
   if (!env.DATABASE_ADMIN_URL) throw new Error(`DATABASE_ADMIN_URL is required for ${purpose}`);
-  maintenanceConnection ??= connect(env.DATABASE_ADMIN_URL, 5, { sessionTimeouts });
+  maintenanceConnection ??= connect(env.DATABASE_ADMIN_URL, 5, sessionTimeouts);
   return maintenanceConnection;
 };
 

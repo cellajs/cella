@@ -89,16 +89,6 @@ describe('mcp-server', () => {
     ).rejects.toMatchObject(new InsufficientScopeError('attachment:write', 6));
   });
 
-  it('rejects arguments the route schema refuses, before executing', async () => {
-    const res = await handle(null, {
-      jsonrpc: '2.0',
-      id: 7,
-      method: 'tools/call',
-      params: { name: 'updateAttachment', arguments: { attachmentId: 'x', ops: {} } },
-    });
-    expect(res?.error?.code).toBe(-32602);
-  });
-
   // A product in `switchedOffProductTypes` is out of reach for every token and system role.
   it('serves no tool of a product that is switched off, and its routes answer 404 ahead of their guards', async () => {
     const switchedOff = appConfig.switchedOffProductTypes;
@@ -140,7 +130,7 @@ describe('mcp-server', () => {
         method: 'get',
         path: '/broken',
         xGuard: [publicGuard],
-        xMcpTool: { description: 'Fails', approvalRequired: false, entity: 'attachment' },
+        xMcpTool: { entity: 'attachment' },
         summary: 'Broken query',
         responses: { 200: json('ok', z.any()) },
       }),
@@ -148,9 +138,18 @@ describe('mcp-server', () => {
         method: 'get',
         path: '/missing',
         xGuard: [publicGuard],
-        xMcpTool: { description: 'Fails', approvalRequired: false, entity: 'attachment' },
+        xMcpTool: { entity: 'attachment' },
         summary: 'Missing thing',
         responses: { 200: json('ok', z.any()), ...errors(404) },
+      }),
+      numberedThingTool: xRoute({
+        method: 'get',
+        path: '/numbered',
+        xGuard: [publicGuard],
+        xMcpTool: { entity: 'attachment' },
+        summary: 'Numbered thing',
+        request: { query: z.object({ number: z.coerce.number() }) },
+        responses: { 200: json('ok', z.any()) },
       }),
     });
     const failing = new OpenAPIHono<Env>({ defaultHook });
@@ -160,12 +159,19 @@ describe('mcp-server', () => {
     failing.openapi(failRoutes.missingThingTool, () => {
       throw new AppError(404, 'not_found', 'warn', { entityType: 'attachment' });
     });
+    failing.openapi(failRoutes.numberedThingTool, (ctx) => ctx.json(ctx.req.valid('query'), 200));
     const app = createBaseApp();
     app.route('/:tenantId/:organizationId/things', failing);
     const failingTools = buildMcpTools(app);
 
-    const call = (name: string) =>
-      answerMcpMessage(contextWith(null), { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name } }, failingTools);
+    const call = (name: string, args = {}) =>
+      answerMcpMessage(contextWith(null), { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } }, failingTools);
+
+    it('answers an argument the route refuses as a result the model can act on', async () => {
+      const refused = await call('numberedThingTool', { number: 'seven' });
+      expect(refused?.result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('number: ') }] });
+      expect((await call('numberedThingTool', { number: '7' }))?.result).toMatchObject({ structuredContent: { number: 7 } });
+    });
 
     it('must not leak SQL or query parameters to the model via a failing query', async () => {
       const res = await call('brokenQueryTool');

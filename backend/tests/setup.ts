@@ -51,6 +51,7 @@ vi.mock('#/lib/object-storage', async (importOriginal) => {
     storedObjectSize: vi.fn(async () => 1),
     deleteStoredObjects: vi.fn(async () => {}),
     deleteStoredPrefix: vi.fn(async () => 0),
+    listStoredPrefix: vi.fn(async function* () {}),
   };
 });
 

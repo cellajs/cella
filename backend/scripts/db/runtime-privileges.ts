@@ -2,13 +2,11 @@
 
 import { getTableName } from 'drizzle-orm';
 import { appConfig } from 'shared';
-import { allAdminOnlyWriteTables } from '#/db/immutability-triggers';
 import { appRlsTables, appRuntimePrivileges, appTenantTablesOutsideRls, productTables } from '#/db/product-tables.app';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { entityTables, type RuntimePrivilege } from '#/tables';
-import type { SideEffectBlock, SideEffectProducer } from '../types';
 
 /** Classifies tables for ownership, RLS and privileges; the policies live in the Drizzle schema files (`pgPolicy()`). */
 export function classifyRlsTables(): {
@@ -61,7 +59,6 @@ export function classifyRlsTables(): {
     emails: crud,
     rate_limits: crud,
     notification_preferences: crud,
-    push_subscriptions: crud,
     active_days: crud,
     connections: crud,
     // The API inserts seen marks, view counts and notifications; CDC, seeds and retention write the rest as the owner.
@@ -205,29 +202,3 @@ ${relayLockedTables.map((table) => `  GRANT UPDATE (id) ON ${table} TO yjs_role;
 END $$;
 `;
 }
-
-async function run(): Promise<SideEffectBlock> {
-  const { rlsTables } = classifyRlsTables();
-
-  const migrationSql = `-- Ownership and enabled, never forced RLS; the policies live in the Drizzle schema files (pgPolicy()).
--- As the owner, admin_role bypasses the policies (migrations, seeds, maintenance, CDC's sequence stamps) without
--- BYPASSRLS, which managed providers such as Scaleway do not grant. runtime_role stays subject to RLS.
--- RLS isolates tenants only; orgGuard isolates organizations in the application.
-${rlsTables.map((t) => `ALTER TABLE ${t} OWNER TO admin_role;`).join('\n')}
--- The admin-only write guard admits the owner of these.
-${allAdminOnlyWriteTables.map(({ tableName }) => `ALTER TABLE ${tableName} OWNER TO admin_role;`).join('\n')}
-${rlsTables.map((t) => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`).join('\n')}
-`;
-
-  return {
-    tag: 'rls_setup',
-    title: 'RLS, ownership, enabled RLS',
-    sql: migrationSql,
-    notes: [`RLS tables: ${rlsTables.join(', ')}`],
-  };
-}
-
-export const sideEffect: SideEffectProducer = {
-  name: 'RLS',
-  produce: run,
-};

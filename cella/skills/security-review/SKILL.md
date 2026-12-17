@@ -6,7 +6,7 @@ description: Review the app one vector class at a time (who acts, what they may 
 
 # Security review by vector class
 
-The unit of a review is a **vector class**, never an advisory or a file: every advisory, OWASP item and spec rule that names the same shape of attack joins one iteration, and the iteration ends in a version minimum, a rule in AGENTS.md where the shape repeats, and a test in `backend/tests/security/` that reproduces the attack. [classes.md](./classes.md) holds the 33 classes with their files, holding tests and questions; [roles.md](./roles.md) the prompts, file formats and final-message contracts of the three agents; [intake.md](./intake.md) the three lists that feed the classes. The template ran every class once in October 2026 (cella#1604, 32 PRs); this skill is the distilled method, sized so a class costs about a third less than that run did.
+The unit of a review is a **vector class**, never an advisory or a file: every advisory, OWASP item and spec rule that names the same shape of attack joins one iteration, and the iteration ends in a version minimum, a rule in AGENTS.md where the shape repeats, and a test in `backend/tests/security/` that reproduces the attack. [classes.md](./classes.md) holds the 33 classes with their searches, holding tests and questions; [roles.md](./roles.md) the prompts, file formats and final-message contracts of the three agents; [intake.md](./intake.md) the three lists that feed the classes. The template ran every class once in October 2026 (cella#1604, 32 PRs); this skill is the distilled method, sized so a class costs about a third less than that run did.
 
 **One run, one PR.** Every class a run fixes becomes one commit on the run's branch, and the run opens a single PR. A reviewer who wants a class on its own cherry-picks that commit onto a branch of its own before the merge. The first run opened 24 PRs for 28 classes, each with its own body, size table and full check, and then combined them into one; a run that builds toward one branch skips the 24 bodies and runs the full suite once.
 
@@ -14,7 +14,7 @@ The unit of a review is a **vector class**, never an advisory or a file: every a
 
 - **A new advisory.** The [classifier rules](./classes.md#classifier-rules) file it into a class. Rerun that class only when the advisory names a sub-vector the class's last brief lacks; otherwise the version minimum and the existing test cover it.
 - **An intake.** [intake.md](./intake.md) gives every OWASP cheat sheet and every advisory of the listed peer projects one row: `n/a`, `holds` or `lead`. The classes with the most `lead` rows run first.
-- **A periodic pass.** Rank classes by commits since their last reviewed commit touched their files (`git log --since` over each class's file list) and run the top batch.
+- **A periodic pass.** Rank classes by commits since their last reviewed commit touched their folders (`git log --since` over the folders of each class's Search line) and run the top batch.
 - **An app after a new entity or module.** Run B1, B2, B3, E2 and H1 over the app's own entities, and G1 and G2 over the tables and privileges it adds: the briefs are the template's, the attacks are against the app's hierarchy, roles and registrations.
 - **A new boundary.** Code that parses, signs, fetches, renders or stores for the first time gets its class before it ships.
 - **Before a release.** `pnpm cella pentest` runs the cross-tenant access probe, Nuclei and ZAP against a throwaway testbed of the app and zizmor on its GitHub Actions workflows, and `pnpm cella pentest report --json` hands the last run's findings to a scout ([CLI README](https://github.com/cellajs/cella-cli#pentest)). A probe finding is a B1 lead and a zizmor finding an F1 lead; any other scanner finding files into its class by the same rules as an advisory, by its CWE.
@@ -45,7 +45,7 @@ Each class goes through up to three agents, each writing one file into the untra
 5. **Route each fix.** Read the report's `## 9. Fix brief` header line (the fixer tier the judge proposes) and start the fixer in a worktree of its own (`.claude/worktrees/sec-<class>`, branch `security/<run>-<class>` from the pinned commit), with the fixer template plus the class and the worktree. The fixer reads the fix brief itself, commits once and pushes nothing. A fix that builds on another class's fix branches from that class's branch and says so in its final message. Zero confirmed gaps and no untested hold: no fixer, the row says "holds".
 6. **Verify in the right order.** A fixer writes each new test before its fix and sees it fail on the attack's assertion. It runs the tests its fix brief names while iterating, then the whole `backend/tests/security` folder once, then `pnpm check` once. At most two whole-suite runs at a time on one machine; three concurrent runs made every suite, `main` included, time out at 30 seconds in the first run.
 7. **Combine once.** When every fixer has reported, one combiner agent ([roles.md](./roles.md#combiner)) makes the run's branch `fix/security-review-<run>` from the pinned commit and merges the class branches: stacked ones after their base, sweeps over shared request schemas last. It replaces the branches' migrations with one generated migration, runs the whole backend core suite and `pnpm check` once, and opens the run's PR. The core suite runs here because a cap that answers 400 before a guard that answered 401 breaks an expectation outside the security folder, and only the combined branch shows every such interaction.
-8. **Record.** One ledger row per class (commit, confirmed gaps, refuted, the run's PR with the class commit, tests, the TESTING.md sentence), one issue comment per run, and the measurements only a deployed host can answer listed for a person.
+8. **Record.** One ledger row per class (commit, confirmed gaps, refuted, the run's PR with the class commit, tests, the TESTING.md sentence), a commit on the run's branch that corrects each Search name a scout found without a hit, one issue comment per run, and the measurements only a deployed host can answer listed for a person.
 9. **One orchestrator session per run.** State lives in the ledger, not in the conversation: the orchestrator reads final messages, never the briefs or reports, and starts a fresh session for the next run. The first run's orchestrator held a median context of 385k tokens over 568 turns and wrote 500k characters of prompts; templated prompts and a session per batch halve that.
 
 ## Rules for every agent
@@ -81,7 +81,7 @@ A class ran at about 465k output tokens with the pair and a large fix; the shape
 
 ## Gotchas from the first run
 
-- **Paths move.** The class catalog's paths are verified at the commit it names; a scout that trusts them without `ls` writes a brief the judge has to correct.
+- **Paths move.** A class names folders and names to grep, never files: a scout that trusts a listed path without `ls` writes a brief the judge has to correct.
 - **A brief can be wrong.** The B6 scout read a schema as refusing `..` that accepted it; the judge checked the premise before building on it. Every lead's premise is re-read, not inherited.
 - **Only the files you list are what you test.** A fixer that ran the files its brief named missed a boundary test two folders over (#1644); another that ran the security folder missed a sign-in expectation (#1630). Steps 6 and 7 above are the order.
 - **A cut-off fixer leaves its state on disk.** Commit early in the worktree: another agent can then finish after a usage limit ends the first.
@@ -96,7 +96,7 @@ A class ran at about 465k output tokens with the pair and a large fix; the shape
 ```
 cella/skills/security-review/
   SKILL.md                 this file: when, the pipeline, the batch steps, the rules
-  classes.md               the 33 classes: gain, merges, advisories, sheets, files, holds, asks
+  classes.md               the 33 classes: gain, merges, advisories, sheets, search, holds, asks
   roles.md                 prompt templates, file formats and final messages per agent, the combiner included
   intake.md                the three lists, the row and its three verdicts, the peers
 .todos/security-review/    untracked: briefs/, reports/, intake/, ledger.md

@@ -7,7 +7,7 @@ import { isRecord } from 'shared/utils/as-record';
 import { ApiError } from '~/lib/api';
 import type { QueryOrgContext } from '~/query/types';
 import { isUndecided } from '~/query/writes/mutation-retry';
-import { isReplayed, queuedUpdateOf, type UpdateVariables } from '~/query/writes/mutation-variables';
+import { queuedUpdateOf, type UpdateVariables } from '~/query/writes/mutation-variables';
 import { reportReplacedFields } from '~/query/writes/replaced-fields';
 
 type Row = Record<string, unknown>;
@@ -33,7 +33,7 @@ const sendAlone = new WeakSet<object>();
 
 export interface UpdateSenders<TOps, TRow> {
   single: (variables: UpdateVariables<TOps>) => Promise<TRow>;
-  /** The batch route; without one, each row's updates go alone, a row's replayed edits still folded into one. */
+  /** The batch route; without one, each row's updates go alone, its queued edits folded into one. */
   many?: (run: QueryOrgContext & { items: QueuedUpdateItem[] }) => Promise<{ results: TRow[]; refusedIds: string[] }>;
   /** Whether ops may go in a batch, which takes no block field; every ops may when omitted. */
   batchable?: (ops: Row) => boolean;
@@ -70,7 +70,6 @@ function collectRun(
       continue;
     }
 
-    if (!entry.item.stx.replayed || !isReplayed(queued)) break;
     const folded = foldUpdates({ ops: entry.item.ops, fieldTimestamps: entry.fieldTimestamps }, update);
     const fits = !exceedsDeltaBound(folded.ops) && (run.size === 1 || batchable(folded.ops));
     if (!fits) break;

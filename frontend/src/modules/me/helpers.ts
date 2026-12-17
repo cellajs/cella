@@ -2,16 +2,22 @@
 
 import { getMe } from 'sdk';
 import { endSession } from '~/modules/auth/end-session';
+import { dropPushSubscription } from '~/modules/notification/use-push-subscription';
 import { userStore } from '~/modules/user/user-store';
 
 /** Fetches `/me` into the user store; a different user than the current one ends this tab's session as `replaced`. */
 export const getAndSetMe = async () => {
   const me = await getMe();
-  const current = userStore.getState().user;
+  const { user: current, lastUser } = userStore.getState();
 
   // The cache and queued writes are the current user's: kept under a new session, they would reach another account.
-  if (current && current.id !== me.user.id) void endSession('replaced');
-  else userStore.getState().setMe(me);
+  if (current && current.id !== me.user.id) {
+    void endSession('replaced');
+    return me.user;
+  }
 
+  // A session that expired leaves its push subscription: the next user of this browser would see the last user's notifications.
+  if (lastUser && lastUser.id !== me.user.id) void dropPushSubscription().catch(() => {});
+  userStore.getState().setMe(me);
   return me.user;
 };

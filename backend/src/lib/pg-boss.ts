@@ -36,23 +36,35 @@ export function jobsOptions(role: JobsRole, overrides: Partial<ConstructorOption
   };
 }
 
-let boss: PgBoss | undefined;
+const instances = new Map<JobsRole, Promise<PgBoss>>();
 
-/** The process-wide pg-boss instance, started on first use in the first caller's role. */
-export async function getPgBoss(role: JobsRole): Promise<PgBoss> {
-  if (boss) return boss;
+async function startPgBoss(role: JobsRole): Promise<PgBoss> {
   const instance = new PgBoss(jobsOptions(role));
   instance.on('error', (err) => baseLog.error('pg-boss error', { err }));
   instance.on('warning', (warning) => baseLog.warn(`pg-boss warning: ${warning.message}`, { data: warning.data }));
   await instance.start();
-  boss = instance;
   return instance;
 }
 
-/** Stops the pg-boss instance; handlers finish their current jobs first. */
+/**
+ * The process's pg-boss instance for a role, started on first use; a failed start is tried again at the next call.
+ * A producer shares a supervisor or consumer this process runs, and never stands in for one: it runs no cron and no handler.
+ */
+export function getPgBoss(role: JobsRole): Promise<PgBoss> {
+  const shared = role === 'producer' ? (instances.get('supervisor') ?? instances.get('consumer')) : undefined;
+  const running = instances.get(role) ?? shared;
+  if (running) return running;
+  const started = startPgBoss(role).catch((err) => {
+    instances.delete(role);
+    throw err;
+  });
+  instances.set(role, started);
+  return started;
+}
+
+/** Stops the process's pg-boss instances; handlers finish their current jobs first. */
 export async function stopPgBoss(): Promise<void> {
-  if (!boss) return;
-  const instance = boss;
-  boss = undefined;
-  await instance.stop({ graceful: true, timeout: 8_000 });
+  const running = [...instances.values()];
+  instances.clear();
+  await Promise.all(running.map(async (instance) => (await instance).stop({ graceful: true, timeout: 8_000 })));
 }

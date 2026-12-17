@@ -182,15 +182,16 @@ export interface RetentionConfig {
    */
   deletedDays: number;
   /**
-   * A row made ahead of its use that nothing used, from its creation: an owned embedded row no existing host names, which
-   * counts toward the quota meanwhile, and an account an LTI member import made, until its holder signs in. At least 1.
+   * What was made ahead of its use and nothing used, from its creation: an owned embedded row no existing host names, which
+   * counts toward the quota meanwhile, an uploaded file no row names, and an account an LTI member import made, until its
+   * holder signs in. At least 1.
    */
   unusedDays: number;
   /** A demo tenant, with its contents and account, from its creation. */
   demoTenantDays: number;
   /** Sessions, single-use tokens, API keys and OAuth server records, from their end or use; an API key that never ends stays. */
   signInRecordDays: number;
-  /** Known devices, from their last sign-in, and push subscriptions, from when they were last seen. */
+  /** Known devices with their push subscription, from their last sign-in. */
   deviceDays: number;
   /** Contact messages, waitlist entries and info requests. */
   submissionDays: number;
@@ -449,7 +450,6 @@ export interface RequiredConfig {
   maxSessionsPerUser: number;
   maxEmbeddedSessionsPerUser: number;
   maxDevicesPerUser: number;
-  maxPushSubscriptionsPerUser: number;
 
   apiVersion: string;
   cookieVersion: string;

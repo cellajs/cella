@@ -2,7 +2,7 @@
 
 import { count, eq } from 'drizzle-orm';
 import { appConfig } from 'shared';
-import { baseDb } from '#/db/db';
+import { baseDb, getMaintenanceDb } from '#/db/db';
 import { productTables } from '#/db/product-tables.app';
 import { tenantReadById } from '#/db/tenant-transaction';
 import { sendToSystemRoom } from '#/lib/system-room';
@@ -51,7 +51,8 @@ export async function removeDueTenants(): Promise<number> {
     try {
       const counts = operatorEmails ? await countTenantRows(tenant.id) : [];
       const memberIds = await findMemberUserIdsByTenant(dbCtx, { tenantId: tenant.id });
-      const deleted = await removeDueTenant(dbCtx, { tenantId: tenant.id });
+      // A tenant's rows can take longer to delete than the runtime pool lets a statement run.
+      const deleted = await removeDueTenant({ var: { db: getMaintenanceDb('tenant removal') } }, { tenantId: tenant.id });
       // Restored, deleted again or given more time since the listing: kept, and no email.
       if (!deleted) continue;
       removed += 1;

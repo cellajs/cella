@@ -18,7 +18,7 @@ export interface UpdateVariables<TOps> extends QueryOrgContext {
   stx: StxBase;
 }
 
-/** A delete of rows, each as the cache held it, so a refusal can put it back. */
+/** A delete of rows, each as the cache held it: their channel columns name the lists they leave. */
 export interface DeleteVariables<TRow> extends QueryOrgContext {
   rows: TRow[];
   stx: StxBase;
@@ -92,9 +92,6 @@ export const withVariablesVersion = (mutation: DehydratedMutation): DehydratedMu
 
 /** Only a sync write carries an stx: the server arbitrates the write when it is sent again. */
 export const hasStx = (variables: unknown): boolean => isRecord(variables) && isRecord(variables.stx);
-
-/** Reads the `replayed` stx flag, which the query client sets when the mutation pauses. */
-export const isReplayed = (variables: unknown): boolean => isRecord(variables) && isRecord(variables.stx) && variables.stx.replayed === true;
 
 /**
  * Brings one mutation of a restored queue to the shape this release reads, before it is hydrated. One the upgrade does not know or throws

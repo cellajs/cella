@@ -23,7 +23,7 @@ import type { OrderDirection } from '#/schemas/common-schemas';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { type EntityModel, getEntityTable } from '#/tables';
 import { getIsoDate } from '#/utils/iso-date';
-import { getOrderColumns } from '#/utils/order-column';
+import { creationOrder } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
 
 interface LtiContextKey {
@@ -240,17 +240,11 @@ export async function findOrganizationLtiContexts(
   if (!byId.size) return { items: [], total: 0 };
 
   const where = and(mappedWhere, inArray(ltiContextsTable.channelId, [...byId.keys()]));
-  const orderBy = getOrderColumns({
-    field: 'createdAt',
-    direction,
-    columns: { createdAt: ltiContextsTable.createdAt },
-    tieBreaker: ltiContextsTable.id,
-  });
   const itemsQuery = ctx.var.db
     .select()
     .from(ltiContextsTable)
     .where(where)
-    .orderBy(...orderBy)
+    .orderBy(...creationOrder(ltiContextsTable, direction))
     .limit(limit)
     .offset(offset);
   const { items: contexts, total } = await resolveListTotal(

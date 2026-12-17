@@ -66,7 +66,7 @@ const routesWithoutLimiter: Record<string, string> = {
   signOut: "ends only the caller's own session",
   markNotificationsRead: "one update of at most 200 of the caller's own rows, idempotent",
   updateNotificationPreferences: "one row of the caller's own",
-  removePushSubscription: "deletes the caller's own row only",
+  removePushSubscription: "clears one column of the caller's own device row",
 };
 
 /** A route whose config switch is off is refused before any guard runs (`x-enabled-by`). */

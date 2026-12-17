@@ -265,7 +265,7 @@ export const config = {
   apiVersion: 'v1',
   // Session cookies use the host-locked __Host- prefix; changing this version invalidates them.
   cookieVersion: 'v3',
-  clientCacheVersion: 77,
+  clientCacheVersion: 78,
 
   // Authentication
 
@@ -325,8 +325,6 @@ export const config = {
   maxEmbeddedSessionsPerUser: 50,
   /** Known devices kept per user; the nightly retention job removes the least recently seen beyond it. */
   maxDevicesPerUser: 50,
-  /** Push subscriptions kept per user, a notification fan-out loads them all; the nightly retention job removes the least recently seen beyond it. */
-  maxPushSubscriptionsPerUser: 20,
 
   // A code verifies one step either side of now (RFC 6238 §5.2): each step more is one more code a guess can hit.
   // Google Authenticator reads neither the period nor the digits of the key URI, so other values lock its users out.

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { DehydratedState } from '@tanstack/react-query';
-import { Dexie, type EntityTable } from 'dexie';
+import { Dexie, type EntityTable, liveQuery } from 'dexie';
 import type { ProductEntityType, YjsDocKey, YjsDocRef } from 'shared';
 import { sharedNamePrefix } from '~/lib/embedded-context';
 import type { AttachmentBlob, DownloadQueueEntry } from '~/modules/attachment/offline/attachments-db';
@@ -96,6 +96,28 @@ export function subscribeLocalUserChange(listener: (userId: string | null) => vo
 
 export function notifyLocalUserChange(userId: string | null): void {
   for (const listener of localUserListeners) listener(userId);
+}
+
+/** A live query on the bound user's database, resubscribed when another user binds; `empty` while no user is bound. */
+export function watchLocalUserDb<T>(query: (db: LocalUserDatabase) => Promise<T>, empty: T, onChange: (value: T) => void): () => void {
+  let subscription: { unsubscribe: () => void } | null = null;
+  const subscribe = () => {
+    subscription?.unsubscribe();
+    subscription = null;
+    const db = getLocalUserDb();
+    if (!db) return onChange(empty);
+    subscription = liveQuery(() => query(db)).subscribe({
+      next: onChange,
+      error: (error) => console.error('[localUserDb] Live query failed', error),
+    });
+  };
+  subscribe();
+  // liveQuery tracks only the database it first resolved.
+  const stopLocalUserChange = subscribeLocalUserChange(subscribe);
+  return () => {
+    subscription?.unsubscribe();
+    stopLocalUserChange();
+  };
 }
 
 /** All tables share one `version(n)`: concurrent PRs that change it must serialize. */

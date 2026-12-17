@@ -289,7 +289,13 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
 
       // The materialization queues on the row first; the write reads the old description and queues second.
       const holder = await holdAttachmentRow(attachment.id);
-      const materialized = materializeDescriptionOp({ ...doc, description: typed, editors: [tenant.user.id], outsideWriteIds: [] });
+      const materialized = materializeDescriptionOp({
+        ...doc,
+        description: typed,
+        editors: [tenant.user.id],
+        editedAt: new Date().toISOString(),
+        outsideWriteIds: [],
+      });
       await lockWaiters(1);
       const write = putName(attachment.id, renamed ? `${name} renamed` : name);
       await lockWaiters(2);
@@ -329,6 +335,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
       ...doc,
       description: description(block('a', 'written by the relay')),
       editors: [tenant.user.id],
+      editedAt: new Date().toISOString(),
       outsideWriteIds: [],
     });
     expect((await attachment.read())?.description).toContain('written by the relay');

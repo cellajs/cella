@@ -4,7 +4,7 @@ import type { ProductEntityType } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { getYjsOwnedFields, guardYjsOwnedFields } from '~/modules/common/description/description-columns';
 import { queryClient } from '~/query/query-client';
-import { hasMutationOfRow, isQueued } from '~/query/writes/mutation-queue';
+import { isQueued, rowIdsOfMutations } from '~/query/writes/mutation-queue';
 
 /** What a settled mutation's answer brings over the cached row besides the HLC timestamps. */
 export interface AnswerFields {
@@ -27,7 +27,7 @@ export function mergeAnsweredRow<T extends { id: string; entityType: ProductEnti
   const skipped = Object.fromEntries(skipKeys.filter((key) => key in cached).map((key) => [key, asRecord(cached)[key]]));
 
   // The settling mutation is running, so a queued one is another mutation of the row.
-  if (!hasMutationOfRow(queryClient, answered.entityType, answered.id, { predicate: isQueued })) {
+  if (!rowIdsOfMutations(queryClient, answered.entityType, { predicate: isQueued }).has(answered.id)) {
     return { ...cached, ...guardYjsOwnedFields(answered.entityType, answered, cached), ...skipped };
   }
 

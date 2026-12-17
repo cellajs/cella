@@ -10,4 +10,5 @@ const result = spawnSync('docker', ['compose', ...process.argv.slice(2)], {
   env: { ...process.env, ...composeEnv() },
   stdio: 'inherit',
 });
+if (result.error) console.error(`Docker did not start: ${result.error.message}. Is it installed?`);
 process.exit(result.status ?? 1);

@@ -11,6 +11,7 @@ const seedState = (description: string | null) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
 const ctx = mockDocRef();
+const editedAt = '2026-12-01T10:00:00.000Z';
 
 const description = JSON.stringify([
   { id: 'b1', type: 'paragraph', props: {}, content: [{ type: 'text', text: 'hello', styles: {} }], children: [] },
@@ -32,7 +33,7 @@ describe('postMaterialize', () => {
   it("sends the relay secret only to the backend's internal listener, never the public API", async () => {
     fetchMock.mockResolvedValueOnce({ ok: true, status: 200 });
 
-    const result = await postMaterialize(ctx, ['user-1'], '[]', [41]);
+    const result = await postMaterialize(ctx, ['user-1'], '[]', [41], editedAt);
 
     expect(result).toBe('ok');
     const [url, init] = fetchMock.mock.calls[0];
@@ -46,6 +47,7 @@ describe('postMaterialize', () => {
       tenantId: ctx.tenantId,
       editors: ['user-1'],
       outsideWriteIds: [41],
+      editedAt,
     });
   });
 
@@ -67,18 +69,18 @@ describe('postMaterialize', () => {
     ];
     for (const [status, body, result] of answers) {
       fetchMock.mockResolvedValueOnce({ ok: false, status, json: async () => body ?? Promise.reject(new SyntaxError('not JSON')) });
-      expect(await postMaterialize(ctx, ['user-1'], '[]', []), `${status} ${JSON.stringify(body)}`).toBe(result);
+      expect(await postMaterialize(ctx, ['user-1'], '[]', [], editedAt), `${status} ${JSON.stringify(body)}`).toBe(result);
     }
   });
 
   it('classifies 410 as gone: the entity no longer exists, so its log has nowhere to go', async () => {
     fetchMock.mockResolvedValueOnce({ ok: false, status: 410 });
-    expect(await postMaterialize(ctx, ['user-1'], '[]', [])).toBe('gone');
+    expect(await postMaterialize(ctx, ['user-1'], '[]', [], editedAt)).toBe('gone');
   });
 
   it('classifies network errors as retry', async () => {
     fetchMock.mockRejectedValueOnce(new Error('ECONNREFUSED'));
-    expect(await postMaterialize(ctx, ['user-1'], '[]', [])).toBe('retry');
+    expect(await postMaterialize(ctx, ['user-1'], '[]', [], editedAt)).toBe('retry');
   });
 });
 

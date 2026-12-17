@@ -7,17 +7,10 @@ import { isArrayDelta } from '#/core/stx/array-delta';
 import { translatedError, validUuidSchema } from '#/schemas/common-schemas';
 import { type StxBase, stxBaseSchema } from '#/schemas/sync-transaction-schemas';
 
-/** At least one op, and an HLC timestamp for exactly the scalar ops. */
+/** At least one op, and no HLC timestamp but a scalar op's. */
 const checkOps = (val: { ops: Record<string, unknown>; stx: StxBase }, ctx: z.RefinementCtx) => {
-  const opEntries = Object.entries(val.ops);
-  if (opEntries.length === 0) {
+  if (Object.keys(val.ops).length === 0) {
     ctx.addIssue({ code: 'custom', message: 'At least one op must be provided', path: ['ops'] });
-  }
-
-  for (const [field, value] of opEntries) {
-    if (!isArrayDelta(value) && !(field in val.stx.fieldTimestamps)) {
-      ctx.addIssue({ code: 'custom', message: `Missing HLC timestamp for scalar op "${field}"`, path: ['stx', 'fieldTimestamps', field] });
-    }
   }
 
   for (const field of Object.keys(val.stx.fieldTimestamps)) {
@@ -27,7 +20,7 @@ const checkOps = (val: { ops: Record<string, unknown>; stx: StxBase }, ctx: z.Re
   }
 };
 
-/** Update schema for `{ ops, stx }`: an op is an AWSet delta (`{ add, remove }`) or an LWW scalar with an HLC. */
+/** Update schema for `{ ops, stx }`: an op is an AWSet delta (`{ add, remove }`) or an LWW scalar, ordered by its HLC timestamp. */
 export function createUpdateSchema<T extends z.ZodRawShape>(opsShape: T) {
   const partialOps = z.object(opsShape).partial();
   return registerFieldOperations(z.object({ ops: partialOps, stx: stxBaseSchema }).superRefine(checkOps));

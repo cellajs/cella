@@ -15,6 +15,7 @@ import type { InviteCheck } from '~/modules/user/invite/use-invite-check';
 import type { InviteList } from '~/modules/user/invite/use-invite-list';
 import { UserCombobox } from '~/modules/user/invite/user-combobox';
 import { cn } from '~/utils/cn';
+import { isComposingKey } from '~/utils/is-composing-key';
 
 export interface InviteFieldProps {
   channel?: EnrichedChannel;
@@ -115,7 +116,7 @@ export function InviteEmailField({ check, list, autoFocus }: InviteFieldProps) {
           value={list.typed}
           onChange={({ target }) => handleChange(target.value)}
           onKeyDown={(event) => {
-            if (event.key !== 'Enter') return;
+            if (event.key !== 'Enter' || isComposingKey(event.nativeEvent)) return;
             // Also on an empty input, so Enter never submits the surrounding form
             event.preventDefault();
             list.commitTyped();

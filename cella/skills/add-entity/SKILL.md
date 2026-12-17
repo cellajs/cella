@@ -79,7 +79,7 @@ and the renderers.
   ancestor column), adds an index for the list's default order, and ends with `organizationForeignKey(table)` and
   `tenantPolicy('<name>s', table)`. A secret column (a hash, a token) goes in
   `backend/src/db/secret-columns.app.ts` (pinned). Stored files take an attachment's `bucketName` and `keys`,
-  the one shape the delete trigger queues.
+  the one shape the delete trigger queues; a file named in any other column is deleted as an unused upload.
 - A lazy getter in `backend/src/db/product-tables.app.ts`, which feeds `entityTables`: RLS privileges, the
   CDC publication, triggers and activity tracking follow from it.
 - `<name>-schema.ts` from `attachment-schema.ts`: the response schema (the select schema with
@@ -149,7 +149,7 @@ and the renderers.
 
 ### Migrations and seed
 
-- `pnpm generate`, read what it wrote under `backend/drizzle/` (the schema diff, then the folder with
+- `pnpm generate`, read what it wrote under `backend/drizzle/` (the schema diff, and `side-effects.sql` with the
   triggers and the publication), then `pnpm --filter backend migrate`. CDC reads
   nothing until the publication matches its registry, so migrate before starting it.
 - A type change of an array column with a default (`text[]` to `uuid[]`) needs a `DROP DEFAULT`
@@ -189,20 +189,22 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     the create builds with `createStxForCreate()`.
   - The create shows placeholders from `createOptimisticRow` through `writeRows`, settles with
     `writeCreatedRows` and rolls back with `removeCreatedRows` (`~/query/writes/product-create`). Its
-    options name `scope: { id: '<name>' }`, as the update's and the delete's do: an edit queued behind an
-    unsent create is then sent after it. They set `meta: { suppressGlobalErrorToast: true }` and toast
+    options name `scope: syncWriteScope` (`~/query/writes/mutation-queue`), as the update's and the
+    delete's do: every sync write of a browser tab goes in that one queue, and a `mutationFn` never
+    waits for another sync write. They set `meta: { suppressGlobalErrorToast: true }` and toast
     through `createEntityError('<name>')`.
   - The update's options come from `productUpdateOptions` and its variables from `productUpdateVariables`
     (`~/query/writes/product-update`). The options take the single request and, where the product has a
-    batch route, the batch request: updates queued behind one go as one batch, a row's offline edits as
+    batch route, the batch request: updates queued behind one go as one batch, a row's queued edits as
     one update, and `batchable` sends ops with a block field alone. A column the server derives when
     another one is written goes in `derivedKeys` (a description's columns come from
-    `registerDescriptionColumns`). An update with needs of its own composes the same steps: `patchRow`,
-    `putBackRow` and `writeAnsweredRow`, and its `mutationFn` sends through `sendQueuedUpdates`
+    `registerDescriptionColumns`). An update with needs of its own composes the same steps: `patchRow`
+    and `writeAnsweredRow`, and its `mutationFn` sends through `sendQueuedUpdates`
     (`~/query/writes/batched-update`), which also tells the person when a newer edit replaced theirs.
   - The delete's options come from `productDeleteOptions` and its variables from `productDeleteVariables`
-    (`~/query/writes/product-delete`). A delete with needs of its own composes `removeDeletedRows` and
-    `putBackDeletedRows`.
+    (`~/query/writes/product-delete`). A delete with needs of its own composes `removeDeletedRows`.
+  - A refused update or delete keeps no copy to put back: its `onSettled` calls
+    `invalidateEmbeddingHosts` and `invalidateIfLastMutation`, which fetch the rows again.
   - These steps keep the copies in step that host rows embed (`appConfig.productEmbeddings`): a module
     calls no propagation of its own.
   - At the end of the file, `queryClient.setMutationDefaults(keys.create, …)` for all three and

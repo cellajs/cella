@@ -1,8 +1,9 @@
 // review:unreviewed
 
-import { index, primaryKey, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, jsonb, primaryKey, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
 import type { UserId } from '#/db/utils/ids';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
+import type { PushSubscription } from '#/modules/push/push-schema';
 import { usersTable } from '#/modules/user/user-db';
 
 /**
@@ -22,6 +23,8 @@ export const devicesTable = snakeCase.table(
     lastSignInAt: isoTimestamp().notNull(),
     /** When the last new sign-in email for this row went out; the per-user daily budget counts these. */
     emailedAt: isoTimestamp(),
+    /** Where the user's pushes to this browser go; null while push is off. It outlasts an expired session and goes with a revoked one. */
+    pushSubscription: jsonb().$type<PushSubscription>(),
   },
   (table) => [
     primaryKey({ columns: [table.userId, table.deviceIdHash] }),

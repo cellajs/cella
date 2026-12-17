@@ -17,7 +17,7 @@ import {
 import type { ActorContext, DbContext, OrgContext } from '#/core/context';
 import { channelTables } from '#/db/channel-tables.app';
 import { executeNamed } from '#/db/prepared';
-import { imageColumns } from '#/db/storage-columns';
+import { fileTables, imageColumns } from '#/db/storage-columns';
 import { tenantRead } from '#/db/tenant-transaction';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
 import { jsonbIntRaw } from '#/db/utils/jsonb-counters';
@@ -300,11 +300,28 @@ export const findRangeIds = async (ctx: DbContext, { entityType, afterSeq, readW
   return { updatedIds, deletedIds, untilSeq };
 };
 
+interface FindNamedFileKeysOpts {
+  tenantId: string;
+  /** Storage keys to look for among the files' variants. */
+  keys: string[];
+}
+
+/** The keys among `keys` that a product row of the tenant names, a tombstone only in an `includeDeleted` transaction. */
+export const findNamedFileKeys = async (ctx: DbContext, { tenantId, keys }: FindNamedFileKeysOpts): Promise<Set<string>> => {
+  if (keys.length === 0) return new Set();
+  const files = fileTables().map((table) => sql`SELECT keys FROM ${sql.identifier(table)} WHERE tenant_id = ${tenantId}`);
+  const { rows } = await ctx.var.db.execute<{ key: string }>(sql`
+    SELECT DISTINCT variant.value AS key
+    FROM (${sql.join(files, sql` UNION ALL `)}) AS file, jsonb_each_text(file.keys) AS variant
+    WHERE variant.value IN ${keys}`);
+  return new Set(rows.map((row) => row.key));
+};
+
 interface FindNamedImageKeysOpts {
   /** Storage keys to look for among the image URLs. */
   keys: string[];
-  /** Whose rows can still name a key: the user's own row, or the organization's and its channels' rows. */
-  holder: { userId: string } | { organizationId: string };
+  /** Whose rows can still name a key: the user's own row, the organization's and its channels' rows, or any row. */
+  holder: { userId: string } | { organizationId: string } | 'any';
 }
 
 /**
@@ -314,19 +331,16 @@ interface FindNamedImageKeysOpts {
 export const findNamedImageKeys = async (ctx: DbContext, { keys, holder }: FindNamedImageKeysOpts): Promise<Set<string>> => {
   if (keys.length === 0) return new Set();
   const base = `${appConfig.s3.publicCDNUrl}/`;
-  const scopes =
-    'userId' in holder
-      ? [{ table: getTableName(usersTable), column: 'id', id: holder.userId }]
-      : Object.entries(channelTables).map(([type, table]) => ({
-          table: getTableName(table()),
-          column: type === 'organization' ? 'id' : entityIdColumnName('organization'),
-          id: holder.organizationId,
-        }));
-  const urls = scopes.flatMap(({ table, column, id }) =>
-    imageColumns.map(
-      (imageColumn) => sql`SELECT ${sql.identifier(imageColumn)} AS url FROM ${sql.identifier(table)} WHERE ${sql.identifier(column)} = ${id}`,
-    ),
-  );
+  const users = { table: getTableName(usersTable), column: 'id' };
+  const channels = Object.entries(channelTables).map(([type, table]) => ({
+    table: getTableName(table()),
+    column: type === 'organization' ? 'id' : entityIdColumnName('organization'),
+  }));
+  const [tables, id] = holder === 'any' ? [[users, ...channels]] : 'userId' in holder ? [[users], holder.userId] : [channels, holder.organizationId];
+  const urls = tables.flatMap(({ table, column }) => {
+    const heldWhere = id === undefined ? sql`true` : sql`${sql.identifier(column)} = ${id}`;
+    return imageColumns.map((imageColumn) => sql`SELECT ${sql.identifier(imageColumn)} AS url FROM ${sql.identifier(table)} WHERE ${heldWhere}`);
+  });
   const keyOfUrl = sql`ltrim(substr(image.url, ${base.length + 1}::int), '/')`;
   const { rows } = await ctx.var.db.execute<{ key: string }>(sql`
     SELECT DISTINCT ${keyOfUrl} AS key

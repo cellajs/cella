@@ -57,6 +57,7 @@ END;
 $$;
 --> statement-breakpoint
 
+-- PostgreSQL replaces no constraint trigger in place.
 DROP TRIGGER IF EXISTS ${name} ON memberships;
 --> statement-breakpoint
 
@@ -88,10 +89,7 @@ END;
 $$;
 --> statement-breakpoint
 
-DROP TRIGGER IF EXISTS ${name} ON memberships;
---> statement-breakpoint
-
-CREATE TRIGGER ${name}
+CREATE OR REPLACE TRIGGER ${name}
   AFTER INSERT OR UPDATE OR DELETE ON memberships
   FOR EACH ROW EXECUTE FUNCTION ${name}();
 `;

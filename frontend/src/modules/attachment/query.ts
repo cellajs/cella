@@ -14,7 +14,7 @@ import {
 } from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
 import { appConfig, hierarchy } from 'shared';
-import type { ApiError } from '~/lib/api';
+import { ApiError } from '~/lib/api';
 import type { VisitorViewProps } from '~/lib/entity-modules';
 import { clearStoredUploads, hasPendingUploads, isPendingUpload } from '~/modules/attachment/helpers/pending-uploads';
 import { removeStoredFiles } from '~/modules/attachment/offline/storage-service';
@@ -50,7 +50,7 @@ import { queryClient } from '~/query/query-client';
 import type { ListFilters, QueryOrgContext } from '~/query/types';
 import { createOptimisticRow } from '~/query/writes/create-optimistic';
 import { createEntityError } from '~/query/writes/entity-error';
-import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
+import { invalidateIfLastMutation, syncWriteScope } from '~/query/writes/mutation-queue';
 import { registerVariablesVersion } from '~/query/writes/mutation-variables';
 import { withVariablesFrom } from '~/query/writes/prepared-mutation';
 import { removeCreatedRows, writeCreatedRows } from '~/query/writes/product-create';
@@ -148,7 +148,10 @@ export const fetchAttachment = (tenantId: string, organizationId: string, id: st
       staleTime: 'static',
       meta: { suppressGlobalErrorToast: ({ status }) => status === 403 || status === 404 },
     })
-    .catch(() => null);
+    .catch((error) => {
+      if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return null;
+      throw error;
+    });
 
 export const useGroupAttachments = (tenantId: string | undefined, organizationId: string | undefined, groupId: string | undefined) => {
   const canonical = attachmentsCanonicalOptions({ organizationId: organizationId ?? '', tenantId: tenantId ?? '' });
@@ -171,7 +174,7 @@ type ShareData = Awaited<ReturnType<typeof shareAttachmentMutationFn>>;
 /** Callbacks read the organization from the variables: `onMutate` does not run again on an offline replay. */
 export const attachmentCreateOptions: UseMutationOptions<CreateData, ApiError, CreateAttachmentVars, { optimisticAttachments: OrgRow[] }> = {
   mutationKey: keys.create,
-  scope: { id: 'attachment' },
+  scope: syncWriteScope,
   mutationFn: createAttachmentsMutationFn,
   meta: { suppressGlobalErrorToast: true },
   onMutate: ({ tenantId, organizationId, data }) => {
@@ -201,7 +204,7 @@ const attachmentUpdateOptions = productUpdateOptions({
   batchable: (ops) => !('description' in ops),
 });
 
-export const attachmentDeleteOptions = productDeleteOptions({ keys, send: deleteAttachmentsMutationFn, spanningList: canonicalListKey });
+export const attachmentDeleteOptions = productDeleteOptions({ keys, send: deleteAttachmentsMutationFn });
 
 export const useAttachmentCreateMutation = (tenantId: string, organizationId: string) => {
   const mutation = useMutation(attachmentCreateOptions);

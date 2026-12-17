@@ -18,6 +18,7 @@ import { Combobox, ComboboxList } from '~/modules/ui/combobox';
 import { skipPasswordManagers } from '~/modules/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '~/modules/ui/input-group';
 import { cn } from '~/utils/cn';
+import { isComposingKey } from '~/utils/is-composing-key';
 import { tw } from '~/utils/tw';
 
 interface PickedOption {
@@ -132,6 +133,7 @@ export function InlineSearchChips({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement> & { preventBaseUIHandler: () => void }) => {
+    if (isComposingKey(event.nativeEvent)) return;
     if (event.key === 'Escape' && (typedText || isConnected)) {
       // Inline options let Escape bubble, which would close a sheet around the field
       event.preventBaseUIHandler();

@@ -5,16 +5,17 @@ import { type AccessScope, type AccessScopedEntityType, accessScopes, type Confi
 import { isRecord } from 'shared/utils/as-record';
 import type { Env, OrgContext, RequestContext } from '#/core/context';
 import { toolAction, type XMcpTool } from '#/core/openapi-extensions';
-import { createServerStx, createServerStxWithTimestamps } from '#/core/stx/create-server-stx';
+import { createServerStx } from '#/core/stx/create-server-stx';
 
 /** A tool as `tools/list` returns it. */
 export interface McpToolDescriptor {
   name: string;
-  description: string;
+  title?: string;
+  description?: string;
   inputSchema: Record<string, unknown>;
-  annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean };
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: false };
   /** Beyond the MCP schema: the scope a token needs, so a client can ask for it up front. */
-  _meta: { scope: string; approvalRequired: boolean };
+  _meta: { scope: string };
 }
 
 /** The route's JSON body, or the type and detail of the error the route answered with. */
@@ -30,7 +31,7 @@ export interface McpTool {
   /** The route's config switch (`x-enabled-by`): while it is off the server lists no such tool. */
   enabledBy?: ConfigSwitch;
   descriptor: McpToolDescriptor;
-  /** Runs the route as the caller, through its guards, limiters and cache; bad arguments throw a `ZodError`. */
+  /** Runs the route as the caller, through its guards, limiters, validation and cache. */
   call: (ctx: RequestContext & OrgContext, args: unknown) => Promise<McpToolOutcome>;
 }
 
@@ -44,9 +45,6 @@ const isZodObject = (schema: unknown): schema is z.ZodObject<z.ZodRawShape> => s
 /** Path param values `new URL` resolves or collapses: the call would run another route than its tool's. */
 const unroutableSegments = new Set(['', '.', '..']);
 
-/** A batch custom method's tool takes its hints from the standard method it runs per item. */
-const batchedMethods: Record<string, string> = { 'batch-create': 'POST', 'batch-update': 'PATCH', 'batch-delete': 'DELETE' };
-
 /** `stx` is never model input: the server builds one before the route's schema validates the body. */
 function splitStx(schema: z.ZodType): { mcpInputSchema: z.ZodType; withServerStx: (value: unknown) => unknown } {
   if (isZodObject(schema) && 'stx' in schema.shape) {
@@ -54,11 +52,7 @@ function splitStx(schema: z.ZodType): { mcpInputSchema: z.ZodType; withServerStx
     const { stx: _stx, ...shape } = schema.shape;
     return {
       mcpInputSchema: z.object(shape),
-      withServerStx: (value) => {
-        const record: Record<string, unknown> = isRecord(value) ? value : {};
-        const stx = isRecord(record.ops) ? createServerStxWithTimestamps(record.ops) : createServerStx();
-        return { ...record, stx };
-      },
+      withServerStx: (value) => ({ ...(isRecord(value) && value), stx: createServerStx() }),
     };
   }
   if (schema instanceof z.ZodArray) {
@@ -80,13 +74,18 @@ function toInputSchema(schema: z.ZodType): Record<string, unknown> {
   return json;
 }
 
-/** The route's answer as a tool outcome; the model never sees a server error's internals, in any mode. */
+/**
+ * The route's answer as a tool outcome: a refused argument is named by its path, its `field` in the error body.
+ * The model never sees a server error's internals, in any mode.
+ */
 async function toOutcome(response: Response): Promise<McpToolOutcome> {
   const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (response.ok) return { ok: true, output: body };
-  const type = isRecord(body) && typeof body.type === 'string' ? body.type : undefined;
+  const problem = isRecord(body) ? body : {};
+  const type = typeof problem.type === 'string' ? problem.type : undefined;
   if (response.status >= 500) return { ok: false, type: type ?? 'server_error', detail: 'Internal server error' };
-  return { ok: false, type: type ?? 'error', detail: isRecord(body) && typeof body.detail === 'string' ? body.detail : response.statusText };
+  const detail = typeof problem.detail === 'string' ? problem.detail : response.statusText;
+  return { ok: false, type: type ?? 'error', detail: typeof problem.field === 'string' ? `${problem.field}: ${detail}` : detail };
 }
 
 function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?: ConfigSwitch }, spec: XMcpTool): McpTool {
@@ -116,7 +115,6 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
   const paramKeys = Object.keys(params.shape);
   const queryKeys = Object.keys(query.shape);
   const method = route.method.toUpperCase();
-  const hintMethod = batchedMethods[/\/~([^/]+)$/.exec(route.path)?.[1] ?? ''] ?? method;
   const action = toolAction(method);
   const isRead = action === 'read';
   const scope = accessScopes.required(spec.entity, action);
@@ -129,10 +127,12 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
     enabledBy: route['x-enabled-by'],
     descriptor: {
       name,
-      description: spec.description,
+      title: route.summary,
+      description: route.description,
       inputSchema: toInputSchema(inputSchema),
-      annotations: { readOnlyHint: isRead, destructiveHint: !isRead && hintMethod !== 'POST', idempotentHint: hintMethod !== 'POST' },
-      _meta: { scope, approvalRequired: spec.approvalRequired },
+      // A client asks its user before a destructive call: every write counts as one.
+      annotations: { readOnlyHint: isRead, destructiveHint: !isRead, idempotentHint: method !== 'POST', openWorldHint: false },
+      _meta: { scope },
     },
     call: async (ctx, args) => {
       const record: Record<string, unknown> = isRecord(args) ? args : {};
@@ -142,15 +142,9 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
       const rawQuery = pick(queryKeys);
       const rawBody = mcpBody ? mcpBody.withServerStx(bodyKey ? rest[bodyKey] : rest) : undefined;
 
-      // Each part validates against the route's own schema before the request is sent: the model gets every issue.
-      params.parse(rawParams);
-      query.parse(rawQuery);
-      if (body) body.parse(rawBody);
       const unroutable = paramKeys.find((key) => unroutableSegments.has(String(rawParams[key] ?? '')));
-      if (unroutable)
-        throw new z.ZodError([{ code: 'custom', path: [unroutable], message: 'Not an id: empty, "." or ".."', input: rawParams[unroutable] }]);
+      if (unroutable) return { ok: false, type: 'invalid_request', detail: `${unroutable}: not an id` };
 
-      // The route parses the raw values again, like any client's.
       const values: Record<string, unknown> = { ...rawParams, tenantId: ctx.var.tenantId, organizationId: ctx.var.organizationId };
       const path = route.path.replace(/\{(\w+)\}/g, (_, key: string) => encodeURIComponent(String(values[key] ?? '')));
       const search = new URLSearchParams();

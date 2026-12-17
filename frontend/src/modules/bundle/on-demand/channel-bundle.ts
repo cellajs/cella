@@ -10,8 +10,7 @@ import { isSignableFile } from 'shared/storage-key';
 import { asRecord, isRecord } from 'shared/utils/as-record';
 import { ApiError } from '~/lib/api';
 import { getChannelListQuery, getChannelModule } from '~/lib/entity-modules';
-import { fetchAttachment } from '~/modules/attachment/query';
-import { isGone, readAllRows } from '~/modules/bundle/on-demand/read-all-rows';
+import { readAllRows } from '~/modules/bundle/on-demand/read-all-rows';
 import { defaultBundleSection, defaultChannelBundleSection, fileIdsOf, getBundleSection, getChannelBundleSection } from '~/modules/bundle/sections';
 import type {
   BundleManifestChannel,
@@ -160,22 +159,14 @@ async function manifestChannels(
   return [...channels.values()];
 }
 
-/** Up to this many attachment ids read one by one; more read the organization's list once. */
-const filesByIdLimit = 10;
-
-/** The existing attachment rows among `ids` that the caller may read, homed anywhere in the organization. */
+/** The existing attachment rows among `ids` that the caller may read, homed anywhere in the organization; one that is not there counts as left out. */
 async function readAttachmentRows({ tenantId, organizationId }: ChannelBundleScope, ids: string[], signal: AbortSignal): Promise<RowBase[]> {
   const wanted = new Set(ids);
-  if (wanted.size > filesByIdLimit)
-    return (await readAllRows('attachment', { tenantId, organizationId }, { signal })).filter(({ id }) => wanted.has(id));
-  const rows: RowBase[] = [];
-  for (const attachmentId of wanted) {
-    signal.throwIfAborted();
-    // Null when it is gone, denied or the read failed: the export counts it as left out
-    const row = await fetchAttachment(tenantId, organizationId, attachmentId);
-    if (row && !isGone(row)) rows.push(row);
-  }
-  return rows;
+  const rows = await readAllRows('attachment', { tenantId, organizationId }, { signal }).catch((error) => {
+    if (isForbidden(error)) return [];
+    throw error;
+  });
+  return rows.filter(({ id }) => wanted.has(id));
 }
 
 /** Yields the JSON Lines, documents and files of the scope's channels and readable product types. */

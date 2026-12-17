@@ -55,8 +55,7 @@ export function boundHostTriggerSql({
   const isPublished = (row: string) => (publishedColumn ? `${row}.${publishedColumn} IS NOT NULL` : 'true');
   const mayBind = publishedColumn ? `previous.${boundHostColumn} IS NULL AND previous.${publishedColumn} IS NULL` : 'false';
   const createTriggers = triggers.map(
-    ({ event, rows, triggerName }) => `DROP TRIGGER IF EXISTS ${triggerName} ON public.${tableName};
-CREATE TRIGGER ${triggerName} AFTER ${event} ON public.${tableName}
+    ({ event, rows, triggerName }) => `CREATE OR REPLACE TRIGGER ${triggerName} AFTER ${event} ON public.${tableName}
   REFERENCING ${rows} FOR EACH STATEMENT EXECUTE FUNCTION public.${functionName}();`,
   );
   return `CREATE OR REPLACE FUNCTION public.${functionName}() RETURNS trigger LANGUAGE plpgsql AS $fn$

@@ -1,6 +1,5 @@
 // review:unreviewed
 
-import process from 'node:process';
 import { appConfig } from 'shared';
 import { runAsService } from 'shared/service/service-lifecycle';
 import { waitForApi } from 'shared/service/wait-for-api';
@@ -24,9 +23,4 @@ async function run() {
   });
 }
 
-void run().catch((error) => {
-  // Write directly to stderr: the crash may be the logger's own init failing.
-  const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
-  process.stderr.write(`[cdc] failed to start: ${message}\n`);
-  process.exitCode = 1;
-});
+await run();

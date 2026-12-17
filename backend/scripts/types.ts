@@ -1,6 +1,6 @@
 // review:unreviewed
 
-/** Raw SQL that Drizzle Kit cannot derive from the schema diff, combined with every other block into one migration. */
+/** Raw SQL that Drizzle Kit cannot derive from the schema diff, combined with every other block into the side-effects file. */
 export interface SideEffectBlock {
   /** Stable id such as `rls_setup`, unique across producers: the collector rejects a duplicate. */
   tag: string;
@@ -18,7 +18,7 @@ export interface SideEffectBlock {
 /** Exported as `sideEffect` from `scripts/migrations/*.migration.ts`; the migration orders blocks by filename. */
 export interface SideEffectProducer {
   name: string;
-  /** Pure and deterministic: the same schema must give byte-identical SQL, or an unchanged run writes a new folder. */
+  /** Pure and deterministic: the same schema must give byte-identical SQL, or an unchanged run rewrites the file. */
   produce: () => SideEffectBlock | Promise<SideEffectBlock>;
 }
 

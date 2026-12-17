@@ -172,6 +172,12 @@ async function putQueue(db: LocalUserDatabase, timestamp: number, queued: Dehydr
   else await db.meta.put({ key: tabMutationKey, timestamp, mutations });
 }
 
+/** The writes every browser tab of this user still has to send. */
+export async function countStoredWrites(db: LocalUserDatabase): Promise<number> {
+  const entries = await db.meta.where('key').startsWith(mutationEntryPrefix).toArray();
+  return entries.reduce((count, { mutations = [] }) => count + mutations.length, 0);
+}
+
 /** Writes the cache as it stands, when a change waits for a write. */
 async function flush(): Promise<void> {
   // This write takes the newest cache: no throttled write is due.

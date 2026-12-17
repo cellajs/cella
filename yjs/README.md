@@ -90,7 +90,7 @@ Each update is appended to the log before it is sent to the other editors. Peers
 
 Materializing writes the open document to the entity row, where the rest of the app reads it. After a pause in typing, and periodically while typing goes on, the relay merges base and log. It sends the result to the API with the editors since the last materialization.
 
-The API hands it to the entity's materializer, which runs the normal update operation and its permission check as the newest of those editors who may still update the entity. From there the written row reaches everyone else like any other change ([Sync engine](../cella/docs/SYNC_ENGINE.md)).
+The API hands it to the entity's materializer, which runs the normal update operation and its permission check as the newest of those editors who may still update the entity. The written description counts as edited when the last of their typing arrived: a direct write made after that wins, whichever is stored first. From there the written row reaches everyone else like any other change ([Sync engine](../cella/docs/SYNC_ENGINE.md)).
 
 To make a product's description collaborative, you declare a materializer for it as `yjsMaterializer` in the `product` block of its `defineBackendModule`. Only a product with a materializer persists collaborative content. The template declares the attachment update operation as its materializer.
 

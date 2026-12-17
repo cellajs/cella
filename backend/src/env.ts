@@ -79,8 +79,8 @@ const envSchema = z
     DATABASE_ADMIN_URL: appConfig.isLocal ? z.url().default(localDatabaseUrl('dev', 'postgres')) : z.url().optional(),
     // Runtime pool ceiling; each deployed service sets its own in cella/infra/description.yml against max_connections.
     DATABASE_POOL_MAX: z.coerce.number().default(20),
-    // Milliseconds a runtime statement may go unanswered before the client asks after its backend; unset, no deadline.
-    DATABASE_CLIENT_DEADLINE_MS: z.coerce.number().int().positive().optional(),
+    // Milliseconds after which the server ends a statement, a lock wait or an idle transaction of the runtime pool; 0 sets no limit.
+    DATABASE_STATEMENT_TIMEOUT_MS: z.coerce.number().int().nonnegative().default(30_000),
     // PEM CA cert for the managed Postgres TLS connection; in production the DB client fails fast without it.
     DATABASE_SSL_CA: z.string().optional(),
 

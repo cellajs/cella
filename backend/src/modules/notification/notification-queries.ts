@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { and, asc, count, desc, eq, getColumns, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, eq, getColumns, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
 import { type Access, appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
@@ -25,6 +25,7 @@ import { findExistingUserIds } from '#/modules/user/user-queries';
 import { type ChannelMinimalBase, minimalBaseColumns, toMinimalBase, type UserMinimalBase } from '#/schemas/minimal-base';
 import { getEntityTable } from '#/tables';
 import { getIsoDate } from '#/utils/iso-date';
+import { creationOrder } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
 
 /**
@@ -64,7 +65,7 @@ export async function findNotificationsByUser(ctx: DbContext, { unreadOnly, offs
     .select(notificationRowColumns)
     .from(notificationsTable)
     .where(where)
-    .orderBy(desc(notificationsTable.createdAt), desc(notificationsTable.id))
+    .orderBy(...creationOrder(notificationsTable, 'desc'))
     .limit(limit)
     .offset(offset);
 

@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { onlineManager } from '@tanstack/react-query';
 import { isEmbedded } from '~/lib/embedded-context';
 import { memoryBoot } from '~/lib/memory-boot';
 import { settleOrReport } from '~/lib/monitoring';
@@ -60,12 +61,18 @@ function bindFrame(userId: string): void {
   resumeQueue();
 }
 
+/** Offline, this device may hold the only copy of an edit: the browser is asked to spare the database when it clears space. */
+function keepDatabaseOffline(): void {
+  if (!onlineManager.isOnline() && getLocalUserDb()) void navigator.storage?.persist?.();
+}
+
 function bindLocalUser(userId: string): void {
   boundUserId = userId;
   const previous = getLocalUserDb();
   const db = bindLocalUserDb(userId);
   // On a second evaluation of this module, e.g. an HMR update, the database is bound and its cache in memory.
   if (db === previous) return;
+  keepDatabaseOffline();
   resetPersister();
   const rehydrations = localUserStores.map((store) => store.persist.rehydrate());
   readyPromise = settleOrReport('local_user_db.bind', longWaitMs, Promise.all([...rehydrations, restoreQueryCache()])).then((answered) => {
@@ -104,6 +111,7 @@ export const localUserStorageReady = (): Promise<void> => readyPromise;
 const stored = userStore.getState();
 if (stored.user?.isAnonymous && stored.session && Date.parse(stored.session.expiresAt) <= Date.now()) void endSession('expired');
 
+onlineManager.subscribe(keepDatabaseOffline);
 userStore.subscribe(reconcileLocalUser);
 reconcileLocalUser();
 

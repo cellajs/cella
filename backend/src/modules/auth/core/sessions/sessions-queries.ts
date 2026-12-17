@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
 import { executeNamed } from '#/db/prepared';
 import type { ActorId } from '#/db/utils/ids';
@@ -119,7 +119,7 @@ export const insertSession = async (ctx: DbContext, { values }: { values: Insert
 };
 
 interface UpdateSessionsRevokedOpts {
-  match: { userId: string; ids?: string[]; kind?: SessionKind } | { connectionId: string };
+  match: { userId: string; ids?: string[]; kind?: SessionKind; except?: string } | { connectionId: string };
   revokedBy: ActorId | null;
   revocationReason: SessionRevocationReason;
 }
@@ -136,6 +136,7 @@ export const updateSessionsRevoked = async (ctx: DbContext, { match, revokedBy, 
           eq(sessionsTable.userId, match.userId),
           match.ids ? inArray(sessionsTable.id, match.ids) : undefined,
           match.kind ? eq(sessionsTable.kind, match.kind) : undefined,
+          match.except ? ne(sessionsTable.id, match.except) : undefined,
         );
 
   const now = getIsoDate();

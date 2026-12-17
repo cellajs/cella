@@ -15,16 +15,16 @@ Cheap model. Reads one batch of a list in full and writes one row per item ([int
 
 ## Scout
 
-Cheap model. Reads the class section, verifies every path at the checkout, inventories what holds, and ranks what an attacker should try. Five minutes and about 45k output tokens in the first run.
+Cheap model. Reads the class section, finds the class's files at the checkout from its Search line, inventories what holds, and ranks what an attacker should try. Five minutes and about 45k output tokens in the first run.
 
-**Prompt.** "You are the SCOUT for security class `<id> <name>` in the cella repo. Read `cella/skills/security-review/classes.md` section `<id>` and `cella/skills/security-review/roles.md` section Scout. Read and cite code in `<checkout>` (main at `<commit>`, node_modules installed); write `<main checkout>/.todos/security-review/briefs/<id>.md`. Earlier reports settled: `<list>`; cite them, do not redo. When `<main checkout>/.todos/security-review/intake/` exists, list your class's `lead` rows under Vectors. For a class with a spec checklist (A3, A4, A5, B6, C5), read the spec page once and make the checklist your table. Reply with under 200 words: the lead count, the three strongest leads, and every catalog path that moved or is gone."
+**Prompt.** "You are the SCOUT for security class `<id> <name>` in the cella repo. Read `cella/skills/security-review/classes.md` section `<id>` and `cella/skills/security-review/roles.md` section Scout. Read and cite code in `<checkout>` (main at `<commit>`, node_modules installed); write `<main checkout>/.todos/security-review/briefs/<id>.md`. Earlier reports settled: `<list>`; cite them, do not redo. When `<main checkout>/.todos/security-review/intake/` exists, list your class's `lead` rows under Vectors. For a class with a spec checklist (A3, A4, A5, B6, C5), read the spec page once and make the checklist your table. Reply with under 200 words: the lead count, the three strongest leads, and every Search name or folder that hits nothing."
 
 **The brief.**
 
 ```
 # <id> <name>: brief (<commit>)
 ## Vectors          one bullet per vector: the shape, the advisory ids and CWEs that name it, where it lands in this repo
-## Files            every catalog path with "exists", "moved to <path>" or "gone", plus call sites found by grep, one line each
+## Files            every file the Search line leads to, call sites included, one line each; a Search name or folder that hits nothing, with where it went
 ## Holds            tests and lines that refuse an attack today, each with the attack it refuses
 ## Open from history what earlier reports or plans leave open for this class; else "none found"
 ## Questions        the catalog's Asks, made concrete against the verified files, with what the code says so far
@@ -84,7 +84,7 @@ Model by the fix brief's tier. Works only in its worktree, reads the report's §
 
 **Test isolation.** A branch with a migration starts a throwaway database (SKILL.md, Test isolation) and passes `DATABASE_TEST_PORT`; a branch without one uses the shared test database. Never root `pnpm test`, `pnpm docker:test` or `docker compose` from a worktree; never a leading `cd`.
 
-**The commit.** A conventional subject that names the behaviour and ends with the class id, `!` when the change is breaking: `fix(auth)!: one step-up code per session (A1)`. The body takes one paragraph per gap: the cause with its line, what it allowed, the fix. A breaking change carries its alignment folder in the same commit. The attribution lines the session names close it. This message is what the changelog prints and what a reviewer reads when they split the class off, so it stands on its own.
+**The commit.** A conventional subject with the scope `security`, which the changelog and an app's upgrade PR show. It names the behaviour and ends with the class id, `!` when the change is breaking: `fix(security)!: one step-up code per session (A1)`. The body takes one paragraph per gap: the cause with its line, what it allowed, the fix. A breaking change carries its alignment folder in the same commit. The attribution lines the session names close it. This message stands on its own: the changelog prints it, and a reviewer reads it when they split the class off.
 
 **The TESTING.md sentence.** When no bullet in the "attacks we test against" list covers the attack, one bullet in the same style, bold lead words, one sentence.
 
@@ -104,6 +104,6 @@ Strongest model, one per run, after every fixer has reported. It turns the class
 
 ## Final messages and the ledger
 
-A final message is the only thing the orchestrator reads. It carries what the ledger row needs and nothing else: the scout's lead count and moved paths, the judge's confirmed lines with tiers and counts, the fixer's branch, commit and test results, the combiner's PR URL. The ledger row is `| class | reviewed at | date | confirmed gaps | refuted | PR and commit | tests added | TESTING.md sentence |`; the orchestrator fills it from those messages without opening a file.
+A final message is the only thing the orchestrator reads. It carries what the ledger row needs and nothing else: the scout's lead count and Search names that hit nothing, the judge's confirmed lines with tiers and counts, the fixer's branch, commit and test results, the combiner's PR URL. The ledger row is `| class | reviewed at | date | confirmed gaps | refuted | PR and commit | tests added | TESTING.md sentence |`; the orchestrator fills it from those messages without opening a file.
 
 An intake's row is `| list | read at | date | items | n/a | holds | leads | new |`, summed over its readers' messages.

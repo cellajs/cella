@@ -77,7 +77,6 @@ function primeMemberLists() {
 }
 
 describe('useMembershipsDeleteMutation', () => {
-  type Context = [readonly unknown[], unknown][];
   const variablesFor = (...ids: string[]) => ({
     members: ids.map((id) => member(id)),
     query: { channelId: 'org-1', channelType: 'organization' as const },
@@ -85,12 +84,12 @@ describe('useMembershipsDeleteMutation', () => {
     body: { ids: ids.map((id) => `m-${id}`) },
   });
   type Variables = ReturnType<typeof variablesFor>;
-  const options = () => optionsOf<Options<Variables, Context>>(useMembershipsDeleteMutation);
+  const options = () => optionsOf<Options<Variables, void>>(useMembershipsDeleteMutation);
 
   it('onMutate: drops the members from every list of the channel and lowers each total by the members it held', async () => {
     const before = primeMemberLists();
 
-    const context = await options().onMutate(variablesFor('u2'));
+    await options().onMutate(variablesFor('u2'));
 
     expect(listItems(readList(pagedKey))?.map((row) => row.id)).toEqual(['u1', 'u3']);
     expect(new Set(pageTotals(readList(pagedKey)))).toEqual(new Set([2]));
@@ -100,9 +99,6 @@ describe('useMembershipsDeleteMutation', () => {
     // A list that did not hold the deleted member keeps its total.
     expect(readList(searchKey)).toEqual({ results: [member('u1')], totalSize: 1 });
     expect(readList(otherChannelKey)).toBe(before.get(otherChannelKey));
-
-    expect(context).toHaveLength(3);
-    for (const [key, previous] of context) expect(previous).toBe(before.get(key));
   });
 });
 
@@ -119,7 +115,6 @@ describe('useMemberUpdateMutation', () => {
     channelType: 'organization' as const,
   };
   interface Context {
-    previousLists: unknown[];
     toastMessage: string;
   }
   interface UpdateOptions extends Options<typeof variables, Context> {

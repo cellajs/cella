@@ -3,32 +3,28 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
-import { maxLength } from '#/db/utils/constraints';
-import { deletePushSubscription, upsertPushSubscription } from '#/modules/push/push-queries';
+import { hasPushSubscription, updatePushSubscription } from '#/modules/auth/core';
 import { pushRoutes } from '#/modules/push/push-routes';
 import { getVapidPublicKey } from '#/modules/push/push-sender';
 
 const app = new OpenAPIHono<Env>();
 
-app.openapi(pushRoutes.getPushVapid, async (ctx) => ctx.json({ publicKey: getVapidPublicKey() }, 200));
+app.openapi(pushRoutes.getPushVapid, async (ctx) => {
+  const { user, session } = ctx.var;
+  const subscribed = await hasPushSubscription(ctx, { userId: user.id, sessionId: session.id });
+  return ctx.json({ publicKey: getVapidPublicKey(), subscribed }, 200);
+});
 
 app.openapi(pushRoutes.createPushSubscription, async (ctx) => {
-  const body = ctx.req.valid('json');
-  const row = await upsertPushSubscription(ctx, {
-    values: {
-      userId: ctx.var.user.id,
-      endpoint: body.endpoint,
-      ...body.keys,
-      userAgent: ctx.req.header('user-agent')?.slice(0, maxLength.field) ?? null,
-    },
-  });
-  if (!row) throw new AppError(403, 'forbidden', 'warn');
-  return ctx.json(row, 201);
+  const { user, session } = ctx.var;
+  const stored = await updatePushSubscription(ctx, { userId: user.id, sessionId: session.id, subscription: ctx.req.valid('json') });
+  if (!stored) throw new AppError(403, 'forbidden', 'warn');
+  return ctx.body(null, 204);
 });
 
 app.openapi(pushRoutes.removePushSubscription, async (ctx) => {
-  const { endpoint } = ctx.req.valid('json');
-  await deletePushSubscription(ctx, { userId: ctx.var.user.id, endpoint });
+  const { user, session } = ctx.var;
+  await updatePushSubscription(ctx, { userId: user.id, sessionId: session.id, subscription: null });
   return ctx.body(null, 204);
 });
 

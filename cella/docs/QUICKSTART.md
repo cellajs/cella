@@ -16,9 +16,7 @@ pnpm create @cellajs/cella my-app
 
 ```bash
 pnpm install
-pnpm generate   # writes first db migration
-pnpm docker     # start postgres
-pnpm seed       # seed test data
+pnpm seed       # start postgres, migrate, seed test data
 pnpm dev
 ```
 
@@ -26,7 +24,7 @@ The app opens at http://localhost:3000. A git worktree gets ports of its own. Si
 
 The system panel opens for the admin once it holds a passkey or an authenticator app. Set them up once in account settings, then keep them through every reseed: `pnpm --filter backend admin-factors:export` prints the two `DEV_ADMIN_*` lines for `.env`. The same lines serve every app you run on localhost.
 
-Commit the migrations `pnpm generate` wrote and the SDK files the first `pnpm check` regenerates.
+Commit the SDK files the first `pnpm check` regenerates. Your app starts from the template's migrations: `pnpm generate` writes the next one when your schema changes.
 
 Seeded attachments render from a shared public development bucket. S3 and Transloadit keys are only needed to upload files. `pnpm dev` starts every service `appConfig.services` enables.
 

@@ -22,11 +22,8 @@ describe('syncWriteRetry', () => {
     new ApiError({ status: 409, type: 'write_conflict' }),
   ];
 
-  it.each([
-    ['live', { mutationId: 'm-1' }],
-    ['replayed', { mutationId: 'm-1', replayed: true }],
-  ])('sends a %s sync write past any count until the server decides it, and takes any other answer as final', (_kind, stx) => {
-    const retry = syncWriteRetry(() => ({ id: 'task-1', stx }));
+  it('sends a sync write past any count until the server decides it, and takes any other answer as final', () => {
+    const retry = syncWriteRetry(() => ({ id: 'task-1', stx: { mutationId: 'm-1' } }));
     for (const error of undecided) expect([0, 3, 50].map((failureCount) => retry(failureCount, error))).toEqual([true, true, true]);
     for (const status of [403, 404, 409, 422, 500]) expect(retry(0, new ApiError({ status }))).toBe(false);
   });

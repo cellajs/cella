@@ -32,12 +32,10 @@ export function parseHLC(value: string): ParsedHLC | null {
 /** Whether `value` is an HLC in the `millis:counter:sourceHash` form. */
 export const isValidHLC = (value: string): boolean => parseHLC(value) !== null;
 
-const beyondClockSkew = ({ timestamp }: ParsedHLC) => timestamp > BigInt(Date.now() + maxClockSkewMs);
-
-/** Whether `value` is an HLC whose millis lie more than `maxClockSkewMs` ahead of the wall clock. */
-export function isBeyondClockSkew(value: string): boolean {
+/** Whether `value` is an HLC whose millis lie more than `ms` ahead of the wall clock. */
+export function isAheadOfClock(value: string, ms: number): boolean {
   const parsed = parseHLC(value);
-  return parsed !== null && beyondClockSkew(parsed);
+  return parsed !== null && parsed.timestamp > BigInt(Date.now() + ms);
 }
 
 function requireHLC(value: string): ParsedHLC {
@@ -76,7 +74,7 @@ export function compareHLC(a: string, b: string): -1 | 0 | 1 {
 /** Keeps server-initiated timestamps causally later than the client writes that trigger them. */
 export function advanceClock(receivedHLC: string): void {
   const parsed = parseHLC(receivedHLC);
-  if (!parsed || beyondClockSkew(parsed)) return;
+  if (!parsed || isAheadOfClock(receivedHLC, maxClockSkewMs)) return;
   const { timestamp, counter } = parsed;
   if (timestamp > lastTimestamp) {
     lastTimestamp = timestamp;
@@ -88,6 +86,14 @@ export function advanceClock(receivedHLC: string): void {
 
 /** Generates a server HLC. */
 export const generateServerHLC = (sourceId = 'server'): string => createHLC(Date.now(), sourceId);
+
+/** The HLC timestamp of an edit made at `millis` that holds the value stored under `storedHLC`, which it therefore always follows. */
+export function hlcAfter(storedHLC: string | undefined, millis: number, sourceId: string): string {
+  const stored = storedHLC ? parseHLC(storedHLC) : null;
+  if (!stored || BigInt(millis) > stored.timestamp) return formatHlc(millis, 0, sourceId);
+  if (stored.counter >= maxCounter) return formatHlc(stored.timestamp + 1n, 0, sourceId);
+  return formatHlc(stored.timestamp, stored.counter + 1n, sourceId);
+}
 
 /** Reset HLC state (for testing only). */
 export function _resetHLC(): void {

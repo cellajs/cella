@@ -15,8 +15,8 @@ afterEach(() => _resetHLC());
 describe('createUpdateSchema timestamps', () => {
   const schema = createUpdateSchema({ title: z.string() });
 
-  it('rejects scalar ops without a matching HLC', () => {
-    expect(() => schema.parse({ ops: { title: 'x' }, stx: stx({}) })).toThrow(/Missing HLC.*title/);
+  it('accepts a scalar op without an HLC, which counts as edited on arrival', () => {
+    expect(schema.parse({ ops: { title: 'x' }, stx: stx({}) }).ops).toEqual({ title: 'x' });
   });
 
   it('rejects malformed and unrelated HLC entries', () => {

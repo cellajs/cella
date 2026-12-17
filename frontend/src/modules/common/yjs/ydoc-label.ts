@@ -2,7 +2,6 @@
 
 import i18n from 'i18next';
 import type { ProductEntityType } from 'shared';
-import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import * as Y from 'yjs';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 
@@ -27,17 +26,7 @@ export function firstLineOf(node: Y.XmlFragment | Y.XmlElement): string | null {
   return null;
 }
 
-export function firstLineOfUpdates(updates: Uint8Array[]): string | null {
-  const doc = new Y.Doc();
-  try {
-    for (const update of updates) Y.applyUpdate(doc, update);
-    return firstLineOf(doc.getXmlFragment(yjsFragmentName));
-  } finally {
-    doc.destroy();
-  }
-}
-
-export function cachedEntityName(entityId: string, entityType: ProductEntityType): string | null {
+function cachedEntityName(entityId: string, entityType: ProductEntityType): string | null {
   const name = findInCache<{ id: string; name?: unknown }>(entityType, entityId)?.name;
   return typeof name === 'string' && name.trim() ? name.trim() : null;
 }

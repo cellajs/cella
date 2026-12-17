@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { isDeepStrictEqual } from 'node:util';
-import { compareHLC, isBeyondClockSkew, isValidHLC } from '#/core/stx/hlc';
+import { compareHLC, isAheadOfClock, isValidHLC, maxClockSkewMs } from '#/core/stx/hlc';
 
 /** The fields whose value differs from the stored one: an equal array or object, in any key order, is no change. */
 export function filterNoOpFields<T extends Record<string, unknown>>(stored: Record<string, unknown>, incoming: T): Partial<T> {
@@ -25,7 +25,7 @@ export function resolveFieldConflicts<T extends Record<string, unknown>>(
     const storedHLC = storedTimestamps[field];
 
     if (!incomingHLC) throw new Error(`Missing HLC timestamp for scalar field "${field}"`);
-    if (!storedHLC || !isValidHLC(storedHLC) || isBeyondClockSkew(storedHLC) || compareHLC(incomingHLC, storedHLC) > 0) {
+    if (!storedHLC || !isValidHLC(storedHLC) || isAheadOfClock(storedHLC, maxClockSkewMs) || compareHLC(incomingHLC, storedHLC) > 0) {
       acceptedFields[field] = incomingFields[field];
     }
   }

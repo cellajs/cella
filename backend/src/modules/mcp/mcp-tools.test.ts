@@ -10,8 +10,6 @@ import { createBaseApp } from '#/server';
 import { defaultHook } from '#/utils/default-hook';
 import { buildMcpTools, type McpTool } from './mcp-tools';
 
-const tool = (entity: 'attachment') => ({ description: 'A test tool', approvalRequired: false, entity });
-
 const itemSchema = z.object({ name: z.string(), stx: z.object({ mutationId: z.string(), sourceId: z.string() }) });
 
 const thingRoutes = createXRoutes(['things'], {
@@ -19,7 +17,7 @@ const thingRoutes = createXRoutes(['things'], {
     method: 'get',
     path: '/{id}',
     xGuard: [publicGuard],
-    xMcpTool: tool('attachment'),
+    xMcpTool: { entity: 'attachment' },
     summary: 'List things',
     request: {
       params: z.object({ tenantId: z.string(), organizationId: z.string(), id: z.string() }),
@@ -31,7 +29,7 @@ const thingRoutes = createXRoutes(['things'], {
     method: 'post',
     path: '/',
     xGuard: [publicGuard],
-    xMcpTool: tool('attachment'),
+    xMcpTool: { entity: 'attachment' },
     summary: 'Create things',
     request: { params: z.object({ tenantId: z.string(), organizationId: z.string() }), body: jsonBody(z.array(itemSchema)) },
     responses: { 201: json('Created', z.any()) },
@@ -40,7 +38,7 @@ const thingRoutes = createXRoutes(['things'], {
     method: 'delete',
     path: '/{id}',
     xGuard: [publicGuard],
-    xMcpTool: tool('attachment'),
+    xMcpTool: { entity: 'attachment' },
     summary: 'Refuse thing',
     request: { params: z.object({ tenantId: z.string(), organizationId: z.string(), id: z.string() }) },
     responses: { 200: json('Deleted', z.any()), ...errors(404) },
@@ -87,18 +85,20 @@ describe('buildMcpTools', () => {
       ok: true,
       output: { params: { tenantId: 'tenant-1', organizationId: 'org-1', id: 'a/b' }, query: { q: 'hi', limit: 5 }, ip: '203.0.113.7' },
     });
-    await expect(list.call(ctx, { id: 'thing-1', limit: 'five' })).rejects.toBeInstanceOf(z.ZodError);
+    // A refused argument answers with the route's own validation, which names it.
+    expect(await list.call(ctx, { id: 'thing-1', limit: 'five' })).toMatchObject({ ok: false, detail: expect.stringMatching(/^limit: /) });
   });
 
   it('must not run another route via a path param that is a dot segment or empty', async () => {
     const refuse = named('refuseThing');
-    for (const id of ['..', '.', '']) await expect(refuse.call(ctx, { id }), JSON.stringify(id)).rejects.toBeInstanceOf(z.ZodError);
+    const refused = { ok: false, type: 'invalid_request', detail: 'id: not an id' };
+    for (const id of ['..', '.', '']) expect(await refuse.call(ctx, { id }), JSON.stringify(id)).toEqual(refused);
   });
 
   it('nests an array body under items and rebuilds the sync transaction per item', async () => {
     const create = named('createThings');
     expect(create.scope).toBe('attachment:write');
-    expect(create.descriptor.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: false });
+    expect(create.descriptor.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: false });
     expect(Object.keys((create.descriptor.inputSchema as { properties: object }).properties)).toEqual(['items']);
 
     // A sync transaction the model sends is replaced by the server's own, item by item.

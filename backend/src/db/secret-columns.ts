@@ -13,12 +13,12 @@ export const secretColumnsByTable = {
   // An Assembly's status URL shows every signed file link of its volume, and its callback token.
   bundles: ['assemblies'],
   connections: ['privateJwk'],
+  // Its keys open every push to the browser, and only the push sender reads it.
+  devices: ['pushSubscription'],
   oauth_clients: ['secretHash'],
   // A Session's or an Interaction's payload stores the id its cookie carries in `jti`.
   oidc_payloads: ['payload'],
   passkey_challenges: ['challengeHash'],
-  // The Web Push auth secret, which the pattern below cannot tell by name.
-  push_subscriptions: ['auth'],
   sessions: ['secretHash', 'steppedUpSecretHash', 'browserKeyHash'],
   signing_keys: ['privateJwk'],
   tokens: ['secretHash', 'singleUseToken'],

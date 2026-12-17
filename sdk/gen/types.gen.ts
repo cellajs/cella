@@ -213,15 +213,11 @@ export type StxBase = {
    */
   sourceId: string;
   /**
-   * Per-field HLC timestamps for scalar fields being changed
+   * When each changed scalar field was edited, as an HLC timestamp: a later edit of the field wins. A field left out counts as edited on arrival.
    */
   fieldTimestamps: {
     [key: string]: string;
   };
-  /**
-   * Set on a paused offline mutation being replayed: its field timestamps then arbitrate as intent time
-   */
-  replayed?: boolean;
 };
 
 /**
@@ -8730,6 +8726,7 @@ export type GetPushVapidResponses = {
    */
   200: {
     publicKey: string | null;
+    subscribed: boolean;
   };
 };
 
@@ -8779,30 +8776,21 @@ export type CreatePushSubscriptionError = CreatePushSubscriptionErrors[keyof Cre
 
 export type CreatePushSubscriptionResponses = {
   /**
-   * Stored subscription
+   * Subscription stored
    */
-  201: {
-    id: string;
-    endpoint: string;
-  };
+  204: void;
 };
 
 export type CreatePushSubscriptionResponse = CreatePushSubscriptionResponses[keyof CreatePushSubscriptionResponses];
 
 export type RemovePushSubscriptionData = {
-  body: {
-    endpoint: string;
-  };
+  body?: never;
   path?: never;
   query?: never;
   url: '/push/subscriptions:remove';
 };
 
 export type RemovePushSubscriptionErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
   /**
    * Unauthorized
    */
@@ -8811,14 +8799,6 @@ export type RemovePushSubscriptionErrors = {
    * Forbidden
    */
   403: ForbiddenError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
 };
 
 export type RemovePushSubscriptionError = RemovePushSubscriptionErrors[keyof RemovePushSubscriptionErrors];

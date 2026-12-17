@@ -12,7 +12,7 @@ export const stxBaseSchema = stxSchema
   .extend({
     // More keys than any product has scalar fields.
     fieldTimestamps: boundedRecord(z.string().max(hlcMaxLength).refine(isValidHLC, 'Invalid HLC timestamp'), 100).describe(
-      'Per-field HLC timestamps for scalar fields being changed',
+      'When each changed scalar field was edited, as an HLC timestamp: a later edit of the field wins. A field left out counts as edited on arrival.',
     ),
   })
   .openapi('StxBase', {

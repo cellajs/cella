@@ -49,7 +49,10 @@ const jobsUnreadable: HealthComponent = { status: 'degraded', checkedVia: 'local
 
 async function gradeJobStore(): Promise<HealthComponent> {
   try {
-    return gradeJobs(await readJobsHealth(), getBackendJobs().length > 0);
+    return gradeJobs(
+      await readJobsHealth(),
+      getBackendJobs().map(({ name }) => name),
+    );
   } catch (err) {
     // The diagnostics are public, and a failed query's message can carry its SQL: the log keeps it, redacted.
     log.error('Reading the job store for health failed', { err });

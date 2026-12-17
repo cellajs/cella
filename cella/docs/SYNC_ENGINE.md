@@ -211,18 +211,18 @@ A row that already names a host in that column is readable only when the host is
 
 A product mutation patches the cache optimistically and reconciles with the stored row. Offline, an edit pauses in the persisted replay queue.
 
-A write is sent again until the server decides it: a network failure, a gateway error or a rate limit decides nothing, and later writes of its type wait behind it. Any other answer settles it at once. A queue restored after a reload or a sign-in replays once the cache is restored.
+A write is sent again until the server decides it: a network failure, a gateway error or a rate limit decides nothing, and later writes wait behind it. Any other answer settles it at once. A queue restored after a reload or a sign-in replays once the cache is restored.
 
-The attachment module sends a browser tab's writes in order. Updates queued one behind another go as one batch, and an online write waits behind a queued one. A row edited more than once offline goes as one update. A row the server refuses fails its own update alone.
+A browser tab sends its writes one at a time, in the order they were made, whatever their product type: a row that a write names is stored before it. Updates of one type queued one behind another go as one batch, and a row edited more than once meanwhile goes as one update. A row the server refuses fails its own update alone.
 
 ### Merge metadata
 
 Synced tables store the latest `stx` and a hybrid logical clock (HLC) timestamp per scalar field. The merge is deterministic last-writer-wins. Array fields merge `{ add, remove }` deltas.
 
-- **Online write:** a device clock that runs behind cannot lose an edit, since the server gives it a fresh HLC timestamp.
-- **Replayed write:** keeps its intent time by its device's clock, and loses to an edit with a later HLC timestamp.
+- **Time of the edit:** an edit carries the moment it was made, by the server's clock as its device last heard it. It loses to a later edit of the field, whichever arrives first.
+- **No timestamp:** a field sent without one counts as edited on arrival. The server's own writes do this, and so can an API client whose clock is not right.
 - **No conflict response:** losing fields are skipped. A write that loses every field writes nothing.
-- **Future timestamp:** one too far ahead of the server's clock loses to the next write of its field.
+- **Future timestamp:** one the server's clock has not reached counts as edited on arrival.
 
 ### Paused writes
 
@@ -230,18 +230,18 @@ Paused mutations persist to IndexedDB as they queue and survive a reload or a cr
 
 The queue can reason about pending work, since a product's create, update and delete each carry one fixed shape:
 
-- **Fold:** a row's replayed edits fold into one update when sent. Each field keeps the timestamp of the edit that wrote it last.
+- **Fold:** a row's queued edits fold into one update when sent. Each field keeps the timestamp of the edit that wrote it last.
 - **Cancel:** an offline delete of every row of a create never sent cancels that create.
 - **Hold:** while a row has a pending mutation, remote edits and list fetches leave it alone.
 - **Settle:** when a row's last pending mutation settles, the stored row replaces the cached one.
-- **Put back:** a refused delete puts its rows back.
+- **Refusal:** the rows of a refused edit or delete are fetched again once no write of their type is pending. Until then the refused change shows.
 - **Order:** edits and deletes of a row wait for its attempted create, which may have committed.
 
 A paused mutation can outlive the release that queued it. A release that changes a mutation's own shape declares a version and an upgrade. A mutation no upgrade can handle is dropped.
 
-A replay the server refuses with a 4xx rolls back and toasts, as an online write does. A replay that meets a lost session stays queued for the same user's next sign-in. A write refused with `update_required`, the answer to a page on another release, is held and sent again until the releases match ([A new release](./CLIENT.md#a-new-release)).
+A replay the server refuses with a 4xx toasts, as an online write does. A replay that meets a lost session stays queued for the same user's next sign-in. A write refused with `update_required`, the answer to a page on another release, is held and sent again until the releases match ([A new release](./CLIENT.md#a-new-release)).
 
-A create sent again is idempotent by its row ids, and a delete by its mutation id. Rows an earlier attempt deleted count as deleted, not refused. An update has no such check.
+A create and a delete sent again are idempotent by their row ids. A deleted row counts as deleted, not refused, for whoever deleted it or could read it. An update sent again loses to an edit made after it.
 
 ## Resilience
 

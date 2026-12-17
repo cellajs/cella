@@ -66,19 +66,34 @@ export async function deleteStoredObjects(bucketName: string, keys: string[]): P
   }
 }
 
+interface StoredObject {
+  key: string;
+  /** When the object was last written, in milliseconds. */
+  storedAt: number;
+}
+
+/** Every object whose key starts with `prefix`, in pages of at most 1,000. */
+export async function* listStoredPrefix(bucketName: string, prefix: string): AsyncGenerator<StoredObject[]> {
+  let ContinuationToken: string | undefined;
+  do {
+    const page = await getS3Client().send(new ListObjectsV2Command({ Bucket: bucketName, Prefix: prefix, ContinuationToken }));
+    yield (page.Contents ?? []).flatMap(({ Key, LastModified }) => (Key && LastModified ? [{ key: Key, storedAt: LastModified.getTime() }] : []));
+    ContinuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (ContinuationToken);
+}
+
 /**
  * Deletes every object whose key starts with `prefix`.
  * @returns The number of objects deleted; 0 when nothing is stored under the prefix.
  */
 export async function deleteStoredPrefix(bucketName: string, prefix: string): Promise<number> {
   let deleted = 0;
-  let ContinuationToken: string | undefined;
-  do {
-    const page = await getS3Client().send(new ListObjectsV2Command({ Bucket: bucketName, Prefix: prefix, ContinuationToken }));
-    const keys = (page.Contents ?? []).flatMap(({ Key }) => (Key ? [Key] : []));
-    await deleteStoredObjects(bucketName, keys);
-    deleted += keys.length;
-    ContinuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
-  } while (ContinuationToken);
+  for await (const objects of listStoredPrefix(bucketName, prefix)) {
+    await deleteStoredObjects(
+      bucketName,
+      objects.map(({ key }) => key),
+    );
+    deleted += objects.length;
+  }
   return deleted;
 }

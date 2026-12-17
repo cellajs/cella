@@ -8,7 +8,7 @@ import { testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as maintenanceDb } from '#/db/db';
 import { allAdminOnlyWriteTables } from '#/db/immutability-triggers';
-import { runtimePrivilegesSql } from '../../scripts/migrations/10-rls.migration';
+import { runtimePrivilegesSql } from '../../scripts/db/runtime-privileges';
 
 const testUserId = '00000000-0000-4000-b000-0000000000f1';
 const testRoleRowId = '00000000-0000-4000-b000-0000000000f2';

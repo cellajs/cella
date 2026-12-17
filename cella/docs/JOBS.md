@@ -85,7 +85,7 @@ Only the installer migrates the job store: every other process connects as `runt
 
 The `jobs` component of `/health?depth=full` grades the scheduler and the queues, on the API and on the jobs service.
 
-The component degrades when the scheduler stalls, a queue backs up or dead letters wait, and its reason names which. It never fails: jobs can wait minutes, and a deploy's switch must not wait on them.
+The component degrades when the scheduler stalls, a queue backs up or the last run of a cron job failed, and its reason names which. It never fails: jobs can wait minutes, and a deploy's switch must not wait on them.
 
 You run index rebuilds, since the supervisor runs as `runtime_role`. For those and for recent failures, query the job store schema over the maintenance connection.
 

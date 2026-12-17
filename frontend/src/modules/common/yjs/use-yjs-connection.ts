@@ -14,9 +14,8 @@ import {
   type YjsConnection,
 } from '~/modules/common/yjs/connection-state';
 import { holdConnection } from '~/modules/common/yjs/document-hold';
-import { watchLocalUserDb } from '~/modules/common/yjs/stored-docs';
 import { yDocKeyString } from '~/modules/common/yjs/tab-channel';
-import type { YDocKey } from '~/query/local-user-db';
+import { watchLocalUserDb, type YDocKey } from '~/query/local-user-db';
 
 /** The connection stays for a grace period after the last unmount, and while it holds unsaved edits. */
 export function useYjsConnection({

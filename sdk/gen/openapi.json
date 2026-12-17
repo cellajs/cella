@@ -719,7 +719,7 @@
       },
       {
         "table": "devices",
-        "what": "Known devices",
+        "what": "Known devices, with their push subscription",
         "period": "deviceDays",
         "days": 400,
         "anchor": "lastSignIn",
@@ -816,26 +816,6 @@
         "days": 30,
         "anchor": "creation",
         "job": "retention"
-      },
-      {
-        "table": "push_subscriptions",
-        "what": "Push subscriptions",
-        "period": "deviceDays",
-        "days": 400,
-        "anchor": "lastSeen",
-        "job": "retention"
-      },
-      {
-        "table": "push_subscriptions",
-        "what": "Push subscriptions beyond the cap per user",
-        "period": null,
-        "days": 0,
-        "anchor": "cap",
-        "job": "retention",
-        "cap": {
-          "key": "maxPushSubscriptionsPerUser",
-          "count": 20
-        }
       },
       {
         "table": "sync_bulk_writes",
@@ -2002,11 +1982,7 @@
               "maxLength": 33
             },
             "maxProperties": 100,
-            "description": "Per-field HLC timestamps for scalar fields being changed"
-          },
-          "replayed": {
-            "type": "boolean",
-            "description": "Set on a paused offline mutation being replayed: its field timestamps then arbitrate as intent time"
+            "description": "When each changed scalar field was edited, as an HLC timestamp: a later edit of the field wins. A field left out counts as edited on arrival."
           }
         },
         "required": ["mutationId", "sourceId", "fieldTimestamps"],
@@ -4813,13 +4789,11 @@
         "operationId": "listAttachments",
         "tags": ["attachments", "cella", "product"],
         "summary": "Get attachments",
-        "description": "Returns a paginated list of attachments for the organization.",
+        "description": "Lists the attachments of the organization, with optional search, sorting and paging. Returns metadata and the description as text.",
         "x-enabled-by": {
           "product": "attachment"
         },
         "x-mcp-tool": {
-          "description": "List attachments of the organization with optional search, sorting and paging. Returns metadata and the description as text.",
-          "approvalRequired": false,
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
@@ -5327,7 +5301,7 @@
         "operationId": "getAttachment",
         "tags": ["attachments", "cella", "product"],
         "summary": "Get attachment",
-        "description": "Returns a single attachment by ID.",
+        "description": "Returns one attachment: its metadata and the description as text.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -5379,8 +5353,6 @@
           "product": "attachment"
         },
         "x-mcp-tool": {
-          "description": "Read one attachment: its metadata and the description as text.",
-          "approvalRequired": false,
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
@@ -5493,8 +5465,6 @@
           "product": "attachment"
         },
         "x-mcp-tool": {
-          "description": "Rename an attachment or replace its description.",
-          "approvalRequired": true,
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
@@ -6030,13 +6000,11 @@
         "operationId": "batchUpdateAttachments",
         "tags": ["attachments", "cella", "product"],
         "summary": "Update attachments",
-        "description": "Updates up to 50 attachments in one transaction. A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.",
+        "description": "Renames up to 50 attachments or replaces their descriptions, each with its own ops, in one transaction. A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.",
         "x-enabled-by": {
           "product": "attachment"
         },
         "x-mcp-tool": {
-          "description": "Rename several attachments in one call, each with its own ops.",
-          "approvalRequired": true,
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
@@ -6436,8 +6404,6 @@
           "product": "attachment"
         },
         "x-mcp-tool": {
-          "description": "Delete attachments by id. Their stored files are kept for the deleted-items period, then deleted with the rows.",
-          "approvalRequired": true,
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
@@ -19510,7 +19476,7 @@
         "operationId": "getPushVapid",
         "tags": ["push", "cella"],
         "summary": "Get the Web Push application server key",
-        "description": "Returns the VAPID public key `PushManager.subscribe()` needs, or null while push sending is off (push turned off, VAPID keys missing, or keys or subject refused); the client then offers no push toggle.",
+        "description": "Returns the VAPID public key `PushManager.subscribe()` needs, or null while push sending is off (push turned off, VAPID keys missing, or keys or subject refused); the client then offers no push toggle. `subscribed` tells whether the current user's notifications are pushed to this browser.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
         "responses": {
@@ -19523,9 +19489,12 @@
                   "properties": {
                     "publicKey": {
                       "type": ["string", "null"]
+                    },
+                    "subscribed": {
+                      "type": "boolean"
                     }
                   },
-                  "required": ["publicKey"]
+                  "required": ["publicKey", "subscribed"]
                 }
               }
             }
@@ -19555,7 +19524,7 @@
         "operationId": "createPushSubscription",
         "tags": ["push", "cella"],
         "summary": "Register a Web Push subscription",
-        "description": "Stores the browser push subscription for the current user. Upserts by endpoint, so re-subscribing after key rotation reclaims the row. An endpoint another user registered moves to the caller only with that subscription's auth secret, as the browser holding it sends. The endpoint must be an https URL of a known browser push service. Past the per-user cap, the least recently seen subscriptions are removed.",
+        "description": "Stores the push subscription of this browser for the current user, in place of the browser's earlier one. The endpoint must be an https URL of a known browser push service. An embedded session, which belongs to no known browser, is refused. The subscription goes when the user signs out of this browser, from here or from another one; it outlasts a session that expires.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["pushSubscriptionLimiter"],
         "requestBody": {
@@ -19591,24 +19560,8 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Stored subscription",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "endpoint": {
-                      "type": "string"
-                    }
-                  },
-                  "required": ["id", "endpoint"]
-                }
-              }
-            }
+          "204": {
+            "description": "Subscription stored"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -19640,45 +19593,18 @@
         ],
         "operationId": "removePushSubscription",
         "tags": ["push", "cella"],
-        "summary": "Remove a Web Push subscription",
-        "description": "Deletes the given endpoint for the current user; an unknown endpoint, or another user's, is a no-op.",
+        "summary": "Remove the Web Push subscription",
+        "description": "Stops pushing the current user's notifications to this browser; without a subscription it changes nothing.",
         "x-guard": ["userGuard"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "endpoint": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "format": "uri"
-                  }
-                },
-                "required": ["endpoint"]
-              }
-            }
-          }
-        },
         "responses": {
           "204": {
             "description": "Subscription removed"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
           },
           "403": {
             "$ref": "#/components/responses/ForbiddenError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
           }
         }
       }

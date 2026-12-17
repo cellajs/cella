@@ -13,7 +13,7 @@ const server = vi.hoisted(() => ({ signOut: vi.fn(async () => {}) }));
 const page = vi.hoisted(() => ({ boundary: 'app' }));
 
 vi.mock('sdk', async (importOriginal) => ({ ...(await importOriginal<object>()), signOut: server.signOut }));
-vi.mock('~/modules/notification/use-push-subscription', () => ({ disablePushSubscription: async () => {} }));
+vi.mock('~/modules/notification/use-push-subscription', () => ({ dropPushSubscription: async () => {} }));
 vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ state: { matches: [{ staticData: { boundary: page.boundary } }] } }) }));
 
 stubLocalStorage();

@@ -403,7 +403,7 @@ describe('applyFrame: sync update', () => {
       await gate.promise;
       gates.delete('appendUpdate');
       const list = storage.logs.get(key) ?? [];
-      list.push({ id: 1000, payload, userId });
+      list.push({ id: 1000, payload, userId, createdAt: new Date().toISOString() });
       storage.logs.set(key, list);
       return { status: 'appended' as const, id: 1000 };
     });
@@ -1014,7 +1014,7 @@ describe('compaction', () => {
 
     expect(postMaterialize).toHaveBeenCalledTimes(1);
     // Posted by the system in the document's tenant: no joiner's context rides along.
-    expect(postMaterialize).toHaveBeenCalledWith(doc, ['user-2', 'user-1'], '[]', []);
+    expect(postMaterialize).toHaveBeenCalledWith(doc, ['user-2', 'user-1'], '[]', [], expect.any(String));
     const [, merged, ids] = storage.foldLog.mock.calls[0] as [never, Uint8Array, number[]];
     expect(readMap(merged)).toEqual({ a: 1, b: 2 });
     expect(ids).toHaveLength(2);
@@ -1225,7 +1225,7 @@ describe('catch-up: log rows the session has not relayed', () => {
     storage.appendUpdate.mockImplementationOnce(async (_doc, userId, payload, _seedId, _maxHeldBytes, onLogged) => {
       const list = storage.logs.get(key) ?? [];
       logged = 5000 + list.length;
-      list.push({ id: logged, payload, userId });
+      list.push({ id: logged, payload, userId, createdAt: new Date().toISOString() });
       storage.logs.set(key, list);
       // Counted before the commit: the notice may come first.
       onLogged?.(logged);

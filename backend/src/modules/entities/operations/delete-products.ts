@@ -19,7 +19,7 @@ interface TombstoneProductsInput<T extends TombstoneTable> {
   table: T;
   /** Ids the caller may delete: `splitDeleteByPermission`'s `allowedIds`, or fewer. */
   ids: string[];
-  /** The delete's ids, the same `splitDeleteByPermission` was given. */
+  /** The delete's ids, stored on each row it removes. */
   stx: DeleteStx;
 }
 
@@ -64,7 +64,7 @@ export async function deleteProductsOp<T extends TombstoneTable, R = undefined>(
     ctx,
     async (txCtx) => {
       // The split locks the rows and their bound hosts until the tombstone commits.
-      const split = await splitDeleteByPermission(txCtx, table, entityType, ids, stx, { forUpdate: true });
+      const split = await splitDeleteByPermission(txCtx, table, entityType, ids, { forUpdate: true });
       if (!split.allowedIds.length) return { ...split, onDeleteResult: undefined };
       const deleted = await tombstoneInOpenTransaction(txCtx, { entityType, table, ids: split.allowedIds, stx });
       return { ...split, onDeleteResult: await onDelete?.(txCtx, deleted) };

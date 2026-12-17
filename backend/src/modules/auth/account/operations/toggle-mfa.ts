@@ -35,8 +35,9 @@ export async function toggleMfaOp(ctx: RequestContext & UserContext, mfaRequired
     // The account was deleted while this request ran, and its sessions with it.
     if (!updated) throw new AppError(401, 'no_session', 'warn');
     if (updated.mfaRequired) {
-      await revokeSessions(txCtx, { userId: user.id, sessionIds: [ctx.var.session.id], reason: 'replaced', by: user.id });
-      await revokeSessions(txCtx, { userId: user.id, all: true, kind: 'regular', reason: 'mfa_enabled', by: user.id });
+      // The other sessions first: this browser keeps its pushes while its own session is active.
+      await revokeSessions(txCtx, { userId: user.id, all: true, kind: 'regular', except: session.id, reason: 'mfa_enabled', by: user.id });
+      await revokeSessions(txCtx, { userId: user.id, sessionIds: [session.id], reason: 'replaced', by: user.id });
     }
     return { updatedUser: updated, changed };
   });

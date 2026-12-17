@@ -6,11 +6,11 @@ import { hlcSourceOf } from 'shared/sync/hlc';
 import { stxSchema } from 'shared/sync/stx';
 import { asRecord } from 'shared/utils/as-record';
 import { toaster } from '~/modules/common/toaster/toaster';
-import { isReplayed, queuedUpdateOf } from '~/query/writes/mutation-variables';
+import { queuedUpdateOf } from '~/query/writes/mutation-variables';
 
 /** The value is compared beside the HLC timestamp: a field set to what the row already holds keeps the other writer's HLC timestamp. */
 function replacedFieldsOf(sent: object, answered: object): string[] {
-  const update = isReplayed(sent) ? queuedUpdateOf(sent) : null;
+  const update = queuedUpdateOf(sent);
   const row = asRecord(answered);
   const stored = stxSchema.safeParse(row.stx).data?.fieldTimestamps;
   if (!update || !stored) return [];
@@ -24,7 +24,7 @@ function replacedFieldsOf(sent: object, answered: object): string[] {
     .map(([field]) => field);
 }
 
-/** Tells the person another writer replaced a field a replayed update sent; the toaster shows a repeat once. */
+/** Tells the person that another writer's later edit replaced theirs; the toaster shows a repeat once. */
 export function reportReplacedFields(sent: object, answered: object): void {
-  if (replacedFieldsOf(sent, answered).length > 0) toaster.info(i18n.t('c:offline_edits_replaced.text'));
+  if (replacedFieldsOf(sent, answered).length > 0) toaster.info(i18n.t('c:edits_replaced.text'));
 }

@@ -3,6 +3,7 @@
 import { SuggestionMenu } from '@blocknote/core/extensions';
 import type { KeyboardEvent } from 'react';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
+import { isComposingKey } from '~/utils/is-composing-key';
 
 const wrappingChars: Record<string, string> = { '[': ']', '{': '}', '(': ')', '`': '`', '"': '"', "'": "'" };
 
@@ -19,6 +20,7 @@ interface EditorKeysOptions {
  * an open "/", "@" or ":" menu closes the menu alone: the menu shuts from a document listener, after this handler.
  */
 export function handleEditorKeys(event: KeyboardEvent, { editor, onEscape, onCmdEnter, commit }: EditorKeysOptions) {
+  if (isComposingKey(event.nativeEvent)) return;
   const { metaKey, ctrlKey, key } = event;
   const isEscape = key === 'Escape';
   const isCmdEnter = key === 'Enter' && (metaKey || ctrlKey);

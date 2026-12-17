@@ -1,29 +1,32 @@
 // review:unreviewed
 
-import { isPool } from 'shared/telemetry/pool-metrics';
 import { testDatabaseUrl } from 'shared/testing/test-db';
-import { afterAll, describe, expect, it } from 'vitest';
-import { createPgConnection } from '#/db/create-connection';
+import { describe, expect, it } from 'vitest';
+import { DriverClient } from '#/db/driver-client';
 
-/** Pins the node-postgres behavior `DriverClient`'s deadline relies on: `end()` destroys a busy client's socket. */
-describe('a pool client ended while its statement runs', () => {
-  const db = createPgConnection(testDatabaseUrl, { max: 1 });
-  const pool = db.$client;
-  afterAll(() => (isPool(pool) ? pool.end() : undefined));
-
-  it('fails the statement and the rollback queued behind it at once', async () => {
-    if (!isPool(pool)) throw new Error('the test needs a pg pool');
-    const client = await pool.connect();
+/** A server that never answers stands in as one whose statement outlasts the client's deadline. */
+describe('a statement unanswered past the client deadline', () => {
+  it('fails at the deadline, with the rollback queued behind it, and leaves the client unusable', async () => {
+    const client = new DriverClient({ connectionString: testDatabaseUrl, clientDeadlineMs: 300 });
     client.on('error', () => undefined);
+    await client.connect();
     const outcome = (error: Error) => error.message;
+    const startedAt = Date.now();
     const active = client.query('select pg_sleep(10)').then(() => 'answered', outcome);
     const queued = client.query('rollback').then(() => 'answered', outcome);
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    const endedAt = Date.now();
-    await client.end();
     expect(await active).toMatch(/^Connection terminated/);
     expect(await queued).toMatch(/^Connection terminated/);
-    expect(Date.now() - endedAt).toBeLessThan(2_000);
-    client.release(true);
+    expect(Date.now() - startedAt).toBeLessThan(2_000);
+    // pg-pool drops a client in this state at release.
+    await expect(client.query('select 1')).rejects.toThrow(/not queryable/);
+  });
+
+  it('leaves a statement answered in time alone', async () => {
+    const client = new DriverClient({ connectionString: testDatabaseUrl, clientDeadlineMs: 300 });
+    await client.connect();
+    expect((await client.query('select 1 as one')).rows).toEqual([{ one: 1 }]);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect((await client.query('select 2 as two')).rows).toEqual([{ two: 2 }]);
+    await client.end();
   });
 });

@@ -416,7 +416,7 @@ describe('parseOpenApiSpec, golden fixture', () => {
   });
 
   it('carries the MCP tool an operation is exposed as', () => {
-    const tool = { description: 'Read one attachment.', approvalRequired: false, entity: 'attachment' };
+    const tool = { entity: 'attachment' };
     const spec = {
       openapi: '3.1.0',
       info: { title: 'Tool API', version: '1.0.0' },

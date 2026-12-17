@@ -142,7 +142,7 @@ describe('Product batch parts', async () => {
     const stx = createServerStx();
     dispatched.deleted.length = 0;
 
-    const { allowedIds } = await splitDeleteByPermission(ctx, attachmentsTable, 'attachment', [deleted, kept], stx);
+    const { allowedIds } = await splitDeleteByPermission(ctx, attachmentsTable, 'attachment', [deleted, kept]);
     // Opened without `includeDeleted`: the tombstone must not depend on how its caller opened the transaction.
     const tombstoned = await tenantWrite(ctx, (txCtx) =>
       tombstoneProducts(txCtx, { entityType: 'attachment', table: attachmentsTable, ids: allowedIds.filter((id) => id !== kept), stx }),

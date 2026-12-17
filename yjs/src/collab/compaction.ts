@@ -61,7 +61,8 @@ export async function compactDocument(doc: YjsDocRef, seedId: string | null, obs
   const ids = rows.map((row) => row.id);
 
   const outsideWrites = rows.filter((row) => row.userId === null);
-  if (outsideWrites.length < rows.length) {
+  const newestTyped = rows.findLast((row) => row.userId !== null);
+  if (newestTyped) {
     if (outsideWrites.length > yjsMaxOutsideWriteIds) {
       // Merges commute: the oldest outside writes may fold unmaterialized before the rest of the window is posted.
       log.error(`Compaction: ${outsideWrites.length} outside writes in one window of ${docKey(doc)}, folding them first`);
@@ -80,7 +81,7 @@ export async function compactDocument(doc: YjsDocRef, seedId: string | null, obs
     if (json === null) return 'retry';
     // The backend credits the newest of the window's editors who may still update the entity.
     const outsideWriteIds = outsideWrites.map((row) => row.id);
-    const result = await postMaterialize(doc, editorsNewestFirst(rows), json, outsideWriteIds);
+    const result = await postMaterialize(doc, editorsNewestFirst(rows), json, outsideWriteIds, newestTyped.createdAt);
     if (result !== 'ok') return result;
     observer?.materialized?.();
   }

@@ -5,6 +5,7 @@ import { type KeyboardEvent, useRef, useState } from 'react';
 import { searchComboboxProps } from '~/modules/common/search/search-options';
 import type { SearchChip, SearchChipsFieldProps, SearchSelection } from '~/modules/common/search/types';
 import { useSearchWords } from '~/modules/common/search/use-search-words';
+import { isComposingKey } from '~/utils/is-composing-key';
 
 type SearchChipsOptions = Pick<SearchChipsFieldProps, 'value' | 'onSearch' | 'onReset' | 'onSearchEnd' | 'chips' | 'groups' | 'syntax'>;
 
@@ -54,6 +55,7 @@ export function useSearchChips({ value, onSearch, onReset, onSearchEnd, chips, g
 
   /** Enter with no highlighted row calls `onEnter`; Backspace in an empty input takes back the last word or removes the last chip. */
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>, onEnter: () => void) => {
+    if (isComposingKey(event.nativeEvent)) return;
     if (event.key === 'Enter' && !highlightedRef.current) {
       event.preventDefault();
       onEnter();

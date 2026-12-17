@@ -32,10 +32,6 @@ export interface GenExtensionDefinition {
 
 /** The MCP tool a route is exposed as (`x-mcp-tool`); the tool's name is the operation id. */
 export interface GenOperationTool {
-  /** What the tool does, written for a model */
-  description: string;
-  /** Whether the tool is marked for the client to ask its user first; a hint, nothing enforces it */
-  approvalRequired: boolean;
   /** The entity the tool acts on: the entity and the HTTP method name the access scope a token needs */
   entity: AccessScopedEntityType;
 }

@@ -11,6 +11,10 @@ Read more about security in the docs:
 
 Report security issues to [security@cellajs.com](mailto:security@cellajs.com).
 
+## Security fixes
+
+A security fix carries the scope `security` in its commit subject: `fix(security): ...`. An app receives it through `pnpm cella upgrade`, and the changelog and the upgrade PR both show that scope.
+
 ## Security monitoring
 
 - `pnpm cella audit`: reports outdated packages, known CVEs, and unneeded `pnpm.overrides`; `pnpm cella audit fix` asks which to take and writes them

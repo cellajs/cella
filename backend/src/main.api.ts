@@ -6,7 +6,7 @@ import { type AppServiceConfig, appConfig, isAuthMethodEnabled } from 'shared';
 import { setupGracefulShutdown } from 'shared/service/service-lifecycle';
 import { registerOpenApiDocs, writeOpenApiCache } from '#/core/openapi-registration';
 import { checksAuthoringRules } from '#/core/openapi-validation';
-import { baseDb, pingDatabase } from '#/db/db';
+import { validateRuntimeLogin } from '#/db/db';
 import { env } from '#/env';
 import '#/lib/i18n';
 import process from 'node:process';
@@ -47,7 +47,7 @@ const main = async () => {
 
   // A deployed API never migrates: the migrate companion ran before it.
   if (env.NODE_ENV === 'development') await (await import('../scripts/db/migrate-on-dev-start')).migrateOnDevStart();
-  await pingDatabase(baseDb);
+  await validateRuntimeLogin();
 
   stops.push(startGeoipRefresh(), sendHeldChangesOnStop, await startDaemons('api'));
   // Detached: a slow homeserver never holds the boot.
@@ -126,7 +126,4 @@ setupGracefulShutdown({
   log: (msg) => process.stderr.write(`[api] ${msg}\n`),
 });
 
-main().catch((error) => {
-  process.stderr.write(`[boot] Failed to start server: ${error instanceof Error ? error.stack : error}\n`);
-  setTimeout(() => process.exit(1), 500);
-});
+await main();

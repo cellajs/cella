@@ -41,14 +41,16 @@ describe('compactDocument', () => {
     await storage.appendUpdate(doc, 'user-a', mapUpdate('a', 1));
     await storage.appendUpdate(doc, 'user-b', mapUpdate('b', 2));
     await storage.appendUpdate(doc, null, mapUpdate('server', 3));
-    const server = storage.logs.get(key)!.at(-1)!;
+    const [, typed, server] = storage.logs.get(key)!;
+    typed.createdAt = '2026-12-01T10:00:00.000Z';
 
     expect(await compactDocument(doc, null)).toBe('ok');
 
     expect(stateToBlocksJsonOrNull).toHaveBeenCalledTimes(1);
     // Senders newest first: the backend credits the first who may still update the entity.
     // The outside write credits no one; its id tells the backend the merge holds it.
-    expect(postMaterialize).toHaveBeenCalledWith(doc, ['user-b', 'user-a'], '[{"type":"paragraph"}]', [server.id]);
+    // The merge counts as edited when its newest typing arrived, whatever the outside write's time.
+    expect(postMaterialize).toHaveBeenCalledWith(doc, ['user-b', 'user-a'], '[{"type":"paragraph"}]', [server.id], typed.createdAt);
     expect(readMap(storage.bases.get(key)!)).toEqual({ seed: true, a: 1, b: 2, server: 3 });
     expect(storage.logs.get(key)).toHaveLength(0);
   });
@@ -60,7 +62,7 @@ describe('compactDocument', () => {
 
     expect(await compactDocument(doc, null)).toBe('ok');
     // The row's sender wrote nothing, so it is not credited.
-    expect(postMaterialize).toHaveBeenCalledWith(doc, ['user-b', 'user-a'], '[{"type":"paragraph"}]', []);
+    expect(postMaterialize).toHaveBeenCalledWith(doc, ['user-b', 'user-a'], '[{"type":"paragraph"}]', [], expect.any(String));
     expect(readMap(storage.bases.get(key)!)).toEqual({ seed: true, a: 1, b: 2 });
     expect(storage.logs.get(key)).toHaveLength(0);
 

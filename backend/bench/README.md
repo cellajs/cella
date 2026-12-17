@@ -9,7 +9,7 @@ Bench load-tests your running development app with repeatable scenarios and reus
 
 ## Prerequisites
 
-A run measures the stack this checkout runs. Start Postgres with `pnpm docker`, seed it with `pnpm seed` and start the services with `pnpm dev`.
+A run measures the stack this checkout runs. Seed its database with `pnpm seed` and start the services with `pnpm dev`.
 
 With `--isolated` you need none of them. The run then starts a testbed and stops it after: a copy of the app on a database and ports of its own. Its API leaves out the checks development runs on every answer, which production never runs. To hold a testbed for several runs, start it with `SKIP_AUTHORING_CHECKS=true pnpm testbed`: a run refuses one that still checks.
 

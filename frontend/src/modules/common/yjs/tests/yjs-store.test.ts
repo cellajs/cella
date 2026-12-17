@@ -25,7 +25,7 @@ vi.mock('~/query/local-user-db', async (importOriginal) => {
 const { bindLocalUserDb, closeLocalUserDb, getLocalUserDb, LocalUserDatabase } = await import('~/query/local-user-db');
 const { createYDocWriter } = await import('~/modules/common/yjs/store-writer');
 const store = await import('~/modules/common/yjs/stored-docs');
-const { evictYDocs, flushYjsStore, loadYDoc, parkStoredYDoc, trimYDoc, watchUnsavedYDocs } = store;
+const { evictYDocs, flushYjsStore, loadYDoc, parkStoredYDoc, trimYDoc } = store;
 
 type Db = InstanceType<typeof LocalUserDatabase>;
 type Writer = NonNullable<ReturnType<typeof createYDocWriter>>;
@@ -420,23 +420,6 @@ describe('yjs store: parking', () => {
     await writer.prove({ type: 'clean' });
     expect(await parkStoredYDoc(key, 'gen-0', 'denied')).toBeNull();
     expect(await entry()).toMatchObject({ seedId: 'gen-1', unsynced: 0 });
-  });
-
-  it('lists stored documents with unsynced edits and parked ones, live', async () => {
-    const lists: string[][] = [];
-    const stop = watchUnsavedYDocs((docs) => lists.push(docs.map((d) => `${d.entityId}:${d.parkReason ?? 'stored'}`)));
-    const doc = new Y.Doc();
-    const writer = startWriter(doc);
-    editLocally(doc, writer, 'x');
-    await flushYjsStore();
-    await vi.waitFor(() => expect(lists.at(-1)).toEqual(['doc-1:stored']));
-
-    await writer.prove({ type: 'clean' });
-    await vi.waitFor(() => expect(lists.at(-1)).toEqual([]));
-
-    await db.unsaveableYDocs.add({ entityType: 'attachment', entityId: 'doc-2', ...tenant, reason: 'deleted', state: new Uint8Array([0, 0]), at: 0 });
-    await vi.waitFor(() => expect(lists.at(-1)).toEqual(['doc-2:deleted']));
-    stop();
   });
 });
 

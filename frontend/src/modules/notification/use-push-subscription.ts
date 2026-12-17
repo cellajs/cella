@@ -17,16 +17,14 @@ const isPushSupported = () =>
   appConfig.has.push && typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 /**
- * Unsubscribes in the browser first: if the server request fails, no push arrives and the sender prunes the row.
+ * Ends this browser's subscription, whoever it was made for: no push arrives after it, whatever the server still holds.
  * `ready` never resolves without a registered worker (dev), hence `getRegistration`.
  */
-export async function disablePushSubscription(): Promise<void> {
+export async function dropPushSubscription(): Promise<void> {
   if (!isPushSupported()) return;
   const registration = await navigator.serviceWorker.getRegistration();
   const subscription = await registration?.pushManager.getSubscription();
-  if (!subscription) return;
-  await subscription.unsubscribe();
-  await unregisterPushSubscription(subscription.endpoint).catch(() => {});
+  await subscription?.unsubscribe();
 }
 
 /** Call `enable` from a user gesture only: it runs the permission prompt. */
@@ -42,11 +40,11 @@ export function usePushSubscription() {
     let cancelled = false;
     void (async () => {
       try {
-        const [{ publicKey }, registration] = await Promise.all([fetchPushVapid(), navigator.serviceWorker.ready]);
+        const [{ publicKey, subscribed }, registration] = await Promise.all([fetchPushVapid(), navigator.serviceWorker.ready]);
         if (cancelled || !publicKey) return;
         setSupported(true);
         const existing = await registration.pushManager.getSubscription();
-        if (!cancelled) setEnabled(Boolean(existing) && Notification.permission === 'granted');
+        if (!cancelled) setEnabled(subscribed && Boolean(existing) && Notification.permission === 'granted');
       } catch {
         // Offline or a failed key request: the toggle stays hidden.
       }
@@ -66,16 +64,14 @@ export function usePushSubscription() {
       const [{ publicKey }, registration] = await Promise.all([fetchPushVapid(), navigator.serviceWorker.ready]);
       if (!publicKey) return;
 
+      // A subscription left by another user of this browser, or one the server dropped, would be returned as it is.
+      await dropPushSubscription();
       const subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(publicKey),
       });
       const body = subscription.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
-      // A subscription the server has no row for would read as enabled after a reload, so the browser drops it too.
-      await registerPushSubscription(body).catch(async (error) => {
-        await subscription.unsubscribe().catch(() => {});
-        throw error;
-      });
+      await registerPushSubscription(body);
       setEnabled(true);
     } catch {
       // A refused subscribe or a failed request leaves the switch off.
@@ -88,10 +84,11 @@ export function usePushSubscription() {
     if (!onlineManager.isOnline()) return toastOffline();
     setBusy(true);
     try {
-      await disablePushSubscription();
+      await dropPushSubscription();
       setEnabled(false);
+      await unregisterPushSubscription();
     } catch {
-      // A failed unsubscribe leaves the switch on.
+      // A failed unsubscribe leaves the switch on; after a failed request the next push finds the endpoint gone.
     } finally {
       setBusy(false);
     }

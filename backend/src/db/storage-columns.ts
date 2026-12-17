@@ -26,3 +26,9 @@ export const storageColumnsOf = (tableName: string): readonly string[] => {
   const columns = product ? Object.values(getColumns(product)).map((column) => column.name) : [];
   return fileColumns.every((column) => columns.includes(column)) ? fileColumns : [];
 };
+
+/** The product tables whose rows name stored files. */
+export const fileTables = (): string[] =>
+  Object.values(productTables)
+    .map((table) => getTableName(table()))
+    .filter((table) => storageColumnsOf(table) === fileColumns);

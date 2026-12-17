@@ -1,7 +1,6 @@
 // review:unreviewed
 
 import { MutationCache, onlineManager, QueryCache, QueryClient } from '@tanstack/react-query';
-import { isRecord } from 'shared/utils/as-record';
 import { ApiError, type NetworkError } from '~/lib/api';
 import { onReadsRateLimited } from '~/lib/rate-limits';
 import { productTypeOf } from '~/query/lists/create-query-keys';
@@ -24,21 +23,6 @@ export const defaultStaleTime = 30 * 1000;
 /** Cached data never goes stale by age while offline. */
 const offlineStaleTime = Number.POSITIVE_INFINITY;
 const defaultGcTime = 7 * 24 * 60 * 60 * 1000;
-
-function flagReplay(variables: unknown): void {
-  if (isRecord(variables) && isRecord(variables.stx)) variables.stx.replayed = true;
-}
-
-/**
- * A replay is arbitrated by intent time and retried through a gateway's outage.
- * An edit that waits online behind another of its scope stays unflagged: the server orders it by arrival.
- */
-function flagReplays(client: QueryClient): void {
-  client.getMutationCache().subscribe((event) => {
-    if (event.type !== 'added' && event.type !== 'updated') return;
-    if (event.mutation.state.isPaused && (event.type === 'added' || !onlineManager.isOnline())) flagReplay(event.mutation.state.variables);
-  });
-}
 
 /** Swaps the default retry for `syncWriteRetry`, which reads the variables query-core never passes to `retry`. */
 function retrySyncWrites(client: QueryClient): void {
@@ -82,16 +66,11 @@ export const queryClient: QueryClient =
 /** Back online, product lists are left to the sync engine: its catchup fetches what a dropped stream missed. */
 function applyOnlineState(online: boolean): void {
   console.info(`[Offline] Network: ${online ? 'online' : 'offline'}`);
-  if (online) {
-    void queryClient.invalidateQueries({ refetchType: 'active', predicate: ({ queryKey }) => !productTypeOf(queryKey) });
-    return;
-  }
-  for (const { state } of queryClient.getMutationCache().getAll()) if (state.isPaused) flagReplay(state.variables);
+  if (online) void queryClient.invalidateQueries({ refetchType: 'active', predicate: ({ queryKey }) => !productTypeOf(queryKey) });
 }
 
 // Subscribed once per page load; the HMR-preserved client keeps its subscription.
 if (!import.meta.hot?.data?.listenersAttached) {
-  flagReplays(queryClient);
   retrySyncWrites(queryClient);
   onlineManager.subscribe(applyOnlineState);
   // `onlineManager` starts online before any browser event: prime it with what the browser reports now.

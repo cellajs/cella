@@ -4,7 +4,7 @@ import type { UseMutationOptions } from '@tanstack/react-query';
 import type { ProductEntityType } from 'shared';
 import { applyArrayDelta, isArrayDelta } from 'shared/sync/array-delta';
 import { asRecord } from 'shared/utils/as-record';
-import type { ApiError } from '~/lib/api';
+import { ApiError } from '~/lib/api';
 import { cancelKeepingInvalidated } from '~/query/lists/cache-mutations';
 import type { EntityKeys } from '~/query/lists/create-query-keys';
 import { invalidateEmbeddingHosts, patchEmbeddingHostsOf } from '~/query/lists/embedding-hosts';
@@ -16,7 +16,7 @@ import type { QueryOrgContext } from '~/query/types';
 import { type AnswerFields, mergeAnsweredRow } from '~/query/writes/answered-row';
 import { sendQueuedUpdates, type UpdateSenders } from '~/query/writes/batched-update';
 import { createEntityError } from '~/query/writes/entity-error';
-import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
+import { invalidateIfLastMutation, syncWriteScope } from '~/query/writes/mutation-queue';
 import { queuedUpdateOf, type UpdateVariables } from '~/query/writes/mutation-variables';
 import { createStxForUpdate } from '~/query/writes/stx';
 
@@ -51,22 +51,13 @@ export function withQueuedEdits<TRow extends RowBase>(updateKey: readonly unknow
   }, row);
 }
 
-export function patchRow(entityType: ProductEntityType, id: string, ops: object): ProductRow | undefined {
-  const previous = findInCache<ProductRow>(entityType, id);
-  if (!previous) return previous;
-  const patched = { ...withOps(previous, ops), updatedAt: new Date().toISOString() };
+/** Writes an edit into the cached row and its embedded copies; a refusal has both fetched again. */
+export function patchRow(entityType: ProductEntityType, id: string, ops: object): void {
+  const cached = findInCache<ProductRow>(entityType, id);
+  if (!cached) return;
+  const patched = { ...withOps(cached, ops), updatedAt: new Date().toISOString() };
   overwriteRows([patched]);
   patchEmbeddingHostsOf(entityType, [id], 'update');
-  return previous;
-}
-
-/** Puts back the row an edit replaced; false when the row left the cache meanwhile, which a rollback must not undo. */
-export function putBackRow(previous: ProductRow): boolean {
-  if (!findInCache(previous.entityType, previous.id)) return false;
-  overwriteRows([previous]);
-  // Embedded copies hold the edit under a newer HLC timestamp than the row put back: the hosts refetch.
-  invalidateEmbeddingHosts(previous.entityType, previous.organizationId);
-  return true;
 }
 
 /** Merges the answered row over the cached one and its embedded copies; an uncached row stays out of the cache. */
@@ -77,37 +68,38 @@ export function writeAnsweredRow(answered: ProductRow, fields: AnswerFields): vo
   patchEmbeddingHostsOf(answered.entityType, [answered.id], 'update');
 }
 
-/** A product's update mutation for its hook and its offline-replay defaults, composed of the three steps above. */
+/** A product's update mutation for its hook and its offline-replay defaults, composed of the two steps above. */
 export function productUpdateOptions<TRow extends ProductRow, TOps extends object>({
   keys,
   derivedKeys,
   single,
   many,
   batchable,
-}: ProductUpdateConfig<TOps, TRow>): UseMutationOptions<TRow, ApiError, UpdateVariables<TOps>, { previous: ProductRow | undefined }> {
+}: ProductUpdateConfig<TOps, TRow>): UseMutationOptions<TRow, ApiError, UpdateVariables<TOps>> {
   const [entityType] = keys.all;
   const handleError = createEntityError(entityType);
 
   return {
     mutationKey: keys.update,
-    scope: { id: entityType },
+    scope: syncWriteScope,
     mutationFn: (variables, context) => sendQueuedUpdates(variables, context, { single, many, batchable }),
     meta: { suppressGlobalErrorToast: true },
     onMutate: async ({ id, ops }) => {
       // A list fetch under way keeps the rows of pending mutations as cached; a detail fetch would replace the edit.
       await cancelKeepingInvalidated(keys.detail.byId(id));
-      return { previous: patchRow(entityType, id, ops) };
+      patchRow(entityType, id, ops);
     },
-    onError: (error, _variables, context) => {
+    onError: (error, { id }) => {
       // Deleted while the update was under way: nothing to report.
-      if (context?.previous && !putBackRow(context.previous)) return;
+      if (error instanceof ApiError && error.status === 404 && !findInCache(entityType, id)) return;
       handleError('update', error);
     },
     onSuccess: (updated, { ops }) => writeAnsweredRow(updated, { mutatedKeys: ops ? Object.keys(ops) : [], derivedKeys }),
     // Reads the org key from the variables: onMutate does not run again on a replay
     onSettled: (_data, error, { id, organizationId }) => {
       if (!error) return;
-      // The row put back is as the edit found it: remote changes did not reach the cache while the edit was pending.
+      // The refused value shows until the row is fetched: a row kept from before the edit may be older than the server's.
+      invalidateEmbeddingHosts(entityType, organizationId);
       for (const queryKey of [keys.list.org(organizationId), keys.detail.byId(id)]) invalidateIfLastMutation(keys.all, queryKey);
     },
   };

@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useEventListener } from '~/hooks/use-event-listener';
 import { spotlighter, useSpotlighter } from '~/modules/common/spotlighter/spotlighter-store';
 import { cn } from '~/utils/cn';
+import { isComposingKey } from '~/utils/is-composing-key';
 import { isHoverContentOpen } from '~/utils/is-hover-content-open';
 
 const dismissTop = () => spotlighter.getState().stack.at(-1)?.onDismiss();
@@ -21,6 +22,7 @@ export function Spotlighter() {
   useEventListener(
     'keydown',
     (event) => {
+      if (isComposingKey(event)) return;
       // Leave Esc to a layer on top: a handler that prevented it, or an open tooltip or hover card
       if (event.key === 'Escape' && !event.defaultPrevented && !isHoverContentOpen()) dismissTop();
     },

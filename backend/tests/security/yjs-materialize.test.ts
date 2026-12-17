@@ -55,7 +55,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     text: string,
     editors: string[] = [owner.user.id],
     entityId = attachment.id,
-  ) => ({ entityType: 'attachment', entityId, ...scope, editors, description: paragraph(text) });
+  ) => ({ entityType: 'attachment', entityId, ...scope, editors, editedAt: new Date().toISOString(), description: paragraph(text) });
 
   const ownScope = () => ({ tenantId: owner.tenantId, organizationId: owner.organization.id });
 
@@ -214,13 +214,15 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
 
   it('writes a merge whose window holds every outside write of the document (13, positive control)', async () => {
     const live = await withDocument();
+    // Typed before the write: a merge that holds the write never loses to it.
+    const merged = bodyFor(ownScope(), 'merged with the write', [owner.user.id], live.id);
     expect((await writeOutside(live.id, 'written outside')).response.status).toBe(200);
     const outsideWriteIds = await serverRowsOf(live.id);
     expect(outsideWriteIds).toHaveLength(1);
 
     // At the cap: the ids the window merged, and ids of rows long folded.
     const atCap = [...outsideWriteIds, ...Array.from({ length: 10_000 - outsideWriteIds.length }, (_, i) => Number.MAX_SAFE_INTEGER - i)];
-    const { status } = await materialize({ ...bodyFor(ownScope(), 'merged with the write', [owner.user.id], live.id), outsideWriteIds: atCap });
+    const { status } = await materialize({ ...merged, outsideWriteIds: atCap });
     expect(status).toBe(200);
     expect((await live.read())?.description).toContain('merged with the write');
     // The relay's own write records nothing.
