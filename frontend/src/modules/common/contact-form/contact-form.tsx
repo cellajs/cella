@@ -4,18 +4,18 @@ import { MailIcon, MessageSquareIcon, SendIcon } from 'lucide-react';
 import { Suspense } from 'react';
 import { FormProvider, type SubmitHandler, type UseFormProps } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { zCreateRequestBody } from 'sdk/zod.gen';
+import { zCreateSubmissionBody } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import type { z } from 'zod';
 import { useBreakpointAbove } from '~/hooks/use-breakpoints';
-import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
+import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { useUIStore } from '~/modules/common/ui-store';
-import { useCreateRequestMutation } from '~/modules/requests/query';
+import { useCreateSubmissionMutation } from '~/modules/submissions/query';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupTextarea } from '~/modules/ui/input-group';
 import { useUserStore } from '~/modules/user/user-store';
@@ -24,11 +24,11 @@ import { lazyNamed } from '~/utils/lazy-named';
 
 const ContactFormMap = lazyNamed(() => import('~/modules/common/contact-form/contact-form-map'), 'ContactFormMap');
 
-/** The draft's id and its dialog's: the dialog marks the draft's unsaved changes by it. */
+/** The form's id and its dialog's: the dialog marks the form's unsaved values by it. */
 export const contactFormDialogId = 'contact-form';
 
-// A contact request without a message says nothing
-const formSchema = zCreateRequestBody.extend({ message: zCreateRequestBody.shape.message.unwrap().trim().min(1) });
+// A contact submission without a message says nothing
+const formSchema = zCreateSubmissionBody.extend({ message: zCreateSubmissionBody.shape.message.unwrap().trim().min(1) });
 
 type FormValues = z.infer<typeof formSchema>;
 
@@ -47,7 +47,7 @@ export function ContactMap() {
   );
 }
 
-/** Sends a contact request, then closes the overlay that holds the form. */
+/** Sends a contact message, then closes the overlay that holds the form. */
 export function ContactForm() {
   const { t } = useTranslation();
   const user = useUserStore((state) => state.user);
@@ -58,12 +58,12 @@ export function ContactForm() {
     defaultValues: { email: user?.email ?? '', message: '', kind: 'contact' },
   };
 
-  const form = useFormWithDraft<FormValues>(contactFormDialogId, { formOptions });
+  const form = useFormWithUnsaved<FormValues>(contactFormDialogId, { formOptions });
 
-  const { mutate: createRequest, isPending } = useCreateRequestMutation();
+  const { mutate: createSubmission, isPending } = useCreateSubmissionMutation();
 
   const onSubmit: SubmitHandler<FormValues> = (body) =>
-    createRequest(body, {
+    createSubmission(body, {
       onSuccess: () => {
         toaster.success(t('c:success.send_message'));
 

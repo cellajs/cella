@@ -8,13 +8,13 @@ import { stubLocalStorage } from '~/query/tests/query-client-env';
 
 vi.mock('~/lib/embedded-context', async () => {
   const { appConfig } = await import('shared');
-  return { isEmbedded: true, sharedNamePrefix: `embedded-${appConfig.slug}`, embeddedSessionToken: () => 'token' };
+  return { isEmbedded: true, sharedNamePrefix: `embedded-${appConfig.slug}`, embeddedSessionSecret: () => 'token' };
 });
 vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ state: { matches: [] } }) }));
 stubLocalStorage();
 Object.assign(window, { location: { reload: vi.fn() } });
 
-// The records are the storage's own keys, as in a browser.
+// The entries are the storage's own keys, as in a browser.
 class TabStorage {
   getItem(key: string) {
     return Object.hasOwn(this, key) ? Reflect.get(this, key) : null;
@@ -33,7 +33,7 @@ vi.stubGlobal('sessionStorage', tab);
 async function launch(userId: string) {
   vi.resetModules();
   const { queryClient } = await import('~/query/query-client');
-  const { draftStore } = await import('~/modules/common/form/draft-store');
+  const { unsavedStore } = await import('~/modules/common/form/unsaved-store');
   const { getLocalUserDb } = await import('~/query/local-user-db');
   const { userStore } = await import('~/modules/user/user-store');
   const { endSession } = await import('~/modules/auth/end-session');
@@ -46,7 +46,7 @@ async function launch(userId: string) {
       .getMutationCache()
       .getAll()
       .map(({ state }) => state.variables);
-  return { queryClient, draftStore, getLocalUserDb, endSession, queued };
+  return { queryClient, unsavedStore, getLocalUserDb, endSession, queued };
 }
 
 const stored = () => Object.entries(tab).map(([key, value]) => `${key} ${value}`);
@@ -57,19 +57,19 @@ describe('what a platform frame keeps of its person', () => {
   beforeEach(async () => {
     for (const key of Object.keys(tab)) tab.removeItem(key);
     onlineManager.setOnline(true);
-    const { queryClient, draftStore } = await launch('person-1');
+    const { queryClient, unsavedStore } = await launch('person-1');
     queryClient.setQueryData(['thing', 'list'], { results: [{ id: 'row-1', name: 'Read' }] });
-    draftStore.getState().setForm('form-1', { name: 'Draft' });
+    unsavedStore.getState().setForm('form-1', { name: 'Unsaved' });
     new MutationObserver<unknown, Error, typeof edit>(queryClient, { mutationKey: ['thing', 'update'] }).mutate(edit).catch(() => {});
   });
 
-  it('gives the unsent edit and the draft back to the same person, and stores nothing that was read', async () => {
+  it('gives the unsent edit and the unsaved values back to the same person, and stores nothing that was read', async () => {
     expect(stored().join()).not.toContain('Read');
 
-    const { draftStore, getLocalUserDb, queued } = await launch('person-1');
+    const { unsavedStore, getLocalUserDb, queued } = await launch('person-1');
 
     expect(queued()).toEqual([expect.objectContaining({ id: 'row-1', ops: { name: 'Unsent' } })]);
-    expect(draftStore.getState().forms).toEqual({ 'form-1': { name: 'Draft' } });
+    expect(unsavedStore.getState().forms).toEqual({ 'form-1': { name: 'Unsaved' } });
     expect(getLocalUserDb()).toBeNull();
     expect((await indexedDB.databases()).filter(({ name }) => name?.includes(appConfig.slug))).toEqual([]);
   });
@@ -82,10 +82,10 @@ describe('what a platform frame keeps of its person', () => {
   });
 
   it("must not show or send the last person's work under the next one's session, and deletes it", async () => {
-    const { draftStore, queued } = await launch('person-2');
+    const { unsavedStore, queued } = await launch('person-2');
 
     expect(queued()).toEqual([]);
-    expect(draftStore.getState().forms).toEqual({});
-    expect(stored().join()).not.toMatch(/Unsent|Draft|person-1/);
+    expect(unsavedStore.getState().forms).toEqual({});
+    expect(stored().join()).not.toMatch(/Unsent|Unsaved|person-1/);
   });
 });

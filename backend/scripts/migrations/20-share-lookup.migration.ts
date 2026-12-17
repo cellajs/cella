@@ -16,7 +16,7 @@ function run(): SideEffectBlock {
   const probes = shareable.map(
     (type) => `SELECT tenant_id::varchar, '${type}'::varchar, id FROM public.${getTableName(entityTables[type])} WHERE share_code = p_code`,
   );
-  // An app without a shareable type keeps a function that finds nothing: its grant and the verify name it.
+  // An app without a shareable type keeps a function that finds nothing: its GRANT statement and the verify name it.
   const body = probes.length > 0 ? probes.join('\n  UNION ALL ') : 'SELECT NULL::varchar, NULL::varchar, NULL::uuid WHERE false';
 
   const migrationSql = `-- Share lookup: find_shared_row(code), as the owner of the shareable product tables

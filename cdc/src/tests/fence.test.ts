@@ -111,7 +111,7 @@ describe('fence', () => {
 });
 
 describe('plainCounts and addCounts', () => {
-  it('keeps the counts and leaves out the stamps, the frontiers and the signal', () => {
+  it('keeps the counts and leaves out the activity times, the frontiers and the signal', () => {
     const deltas = counters({
       org: {
         'e:c:attachment': 2,

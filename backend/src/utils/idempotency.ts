@@ -20,7 +20,7 @@ interface ReplayTable extends PgTable {
 
 /**
  * The rows an earlier attempt of this create wrote, read by client id: the answer does not wait for CDC.
- * Only the caller's own live rows in the request's tenant and organization count: an id another actor learned finds nothing.
+ * Only the caller's own existing rows in the request's tenant and organization count: an id another actor learned finds nothing.
  * So does the id of a row deleted since, whose insert then writes nothing.
  * @returns The rows found, empty for a new create; a create inserts only the items not among them.
  */

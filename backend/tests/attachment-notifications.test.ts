@@ -28,7 +28,7 @@ import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant
 import { createAppClient, dataOf } from './test-client';
 import { setTestConfig } from './test-utils';
 
-// Seeding and inspection run as admin: the runtime role sees attachments only inside a tenant transaction.
+// Seeding and inspection run on the maintenance connection: `runtime_role` sees attachments only inside a tenant transaction.
 const db = getSeedDb();
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
@@ -53,8 +53,8 @@ const heard = () => ({
   emailed: sentEmails().map(({ recipient }) => recipient.email),
 });
 
-/** The context id of a notification link, from the query parameter the `/n` route reads. */
-const linkedContextId = (link: unknown) => new URL(String(link)).searchParams.get('contextId');
+/** The thread id of a notification link, from the query parameter the `/n` route reads. */
+const linkedThreadId = (link: unknown) => new URL(String(link)).searchParams.get('threadId');
 
 const attachmentId = generateId();
 
@@ -169,7 +169,7 @@ describe('Attachment mentions (template notification source)', async () => {
 
   beforeAll(async () => {
     tenant = await createTestTenant(call, 'attachment-mentions');
-    // The admin role reads every attachment under any app's permission matrix.
+    // The organization admin role reads every attachment under any app's permission matrix.
     member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'attachment-mentions-member', adminRole);
     stranger = await createTestUser('attachment-mentions-stranger@security-test.com');
 
@@ -251,25 +251,25 @@ describe('Attachment mentions (template notification source)', async () => {
     const emails = emailsTo(member.email);
     expect(emails).toHaveLength(1);
     expect(emails[0]?.recipient).toMatchObject({ subjectName: name, excerpt: expect.stringContaining('please sign the contract') });
-    // The push link opens the notification's context, which defaults to the row itself.
+    // The push link opens the notification's thread, which defaults to the row itself.
     const [, payload] = vi.mocked(sendNotificationPush).mock.calls.at(-1) ?? [];
-    expect(linkedContextId(payload?.url)).toBe(attachmentId);
+    expect(linkedThreadId(payload?.url)).toBe(attachmentId);
   });
 
-  it('links and titles the mention email by the notification context, the item hosting the subject', async () => {
+  it('links and titles the mention email by the notification thread, the item hosting the subject', async () => {
     const hostId = generateId();
     const source = attachmentSource();
-    source.declaration.resolveContextId = () => hostId;
-    source.declaration.loadContextNames = async (_tx, ids) => new Map(ids.map((id) => [id, id === hostId ? 'Host item' : '']));
+    source.declaration.resolveThreadId = () => hostId;
+    source.declaration.loadThreadNames = async (_tx, ids) => new Map(ids.map((id) => [id, id === hostId ? 'Host item' : '']));
     onTestFinished(() => {
-      delete source.declaration.resolveContextId;
-      delete source.declaration.loadContextNames;
+      delete source.declaration.resolveThreadId;
+      delete source.declaration.loadThreadNames;
     });
     const subjectId = await newSubject(mentionsOf([member.id]));
 
     await fanOutNotifications(createdEvent(subjectId));
     const [email] = emailsTo(member.email);
-    expect(linkedContextId(email?.recipient.link)).toBe(hostId);
+    expect(linkedThreadId(email?.recipient.link)).toBe(hostId);
     expect(email?.recipient.subjectName).toBe('Host item');
   });
 
@@ -312,7 +312,7 @@ describe('Attachment mentions (template notification source)', async () => {
       productType: 'attachment' as const,
       // A recipient holds one row per subject.
       subjectId: generateId(),
-      contextId: attachmentId,
+      threadId: attachmentId,
       channelId: tenant.organization.id,
       channelType: 'organization' as const,
       organizationId: tenant.organization.id,
@@ -342,7 +342,7 @@ describe('Attachment mentions (template notification source)', async () => {
           kind: 'mention' as const,
           productType: 'attachment' as const,
           subjectId: generateId(),
-          contextId: attachmentId,
+          threadId: attachmentId,
           channelId: tenant.organization.id,
           channelType: 'organization' as const,
           organizationId: tenant.organization.id,
@@ -357,7 +357,7 @@ describe('Attachment mentions (template notification source)', async () => {
 
     await fanOutNotifications(createdEvent(subjectId));
 
-    expect(emailsTo(member.email).map(({ recipient }) => linkedContextId(recipient.link))).toEqual([subjectId]);
+    expect(emailsTo(member.email).map(({ recipient }) => linkedThreadId(recipient.link))).toEqual([subjectId]);
     const stamped = await db
       .select({ id: notificationsTable.id })
       .from(notificationsTable)
@@ -387,7 +387,7 @@ describe('Attachment mentions (template notification source)', async () => {
     });
 
     it('mentions each user a description change adds, once, and signals, pushes and emails nobody told before', async () => {
-      // Stored without the update op: the fan-out reads the body the row holds.
+      // Stored without the update operation: the fan-out reads the body the row holds.
       const subjectId = await newSubject(mentionsOf([member.id]));
       await fanOutNotifications(createdEvent(subjectId));
       expect(await inboxOf(member.id, subjectId)).toEqual([{ kind: 'mention' }]);

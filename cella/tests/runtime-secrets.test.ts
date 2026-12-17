@@ -11,7 +11,7 @@ import { serviceSecrets } from '../../backend/src/env-service-secrets';
 const readSource = (path: string) => readFileSync(resolve(__dirname, '../..', path), 'utf-8');
 const workerEnvBaseSource = readSource('shared/src/service/service-env.ts');
 
-// Keyed by the service that builds the image, with every file its env schema extends or spreads.
+// By the service that builds the image, with every file its env schema extends or spreads.
 const envSources: Readonly<Record<string, string>> = {
   backend: `${readSource('backend/src/env.ts')}\n${readSource('backend/src/env.app.ts')}`,
   cdc: `${workerEnvBaseSource}\n${readSource('cdc/src/env.ts')}`,

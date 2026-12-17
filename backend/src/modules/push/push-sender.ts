@@ -103,7 +103,7 @@ const defaultDeps: PushSendDeps = {
   },
   findSubscriptions: (userIds) => findSubscriptionsByUserIds(dbCtx, { userIds }),
   deleteGoneEndpoints: (endpoints) => deleteSubscriptionsByEndpoints(dbCtx, { endpoints }),
-  // A live SSE connection keeps the inbox current: a push would only spend the browser's silent-push budget.
+  // An active SSE connection keeps the inbox current: a push would only spend the browser's silent-push budget.
   hasOpenStream: (userId) => streamSubscriberManager.getByTopic(userTopic(userId)).length > 0,
   throttledServices: new Map(),
 };

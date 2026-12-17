@@ -11,7 +11,7 @@ export interface CreateVariables<TRow> extends QueryOrgContext {
   stx: StxBase;
 }
 
-/** An update of one row: `ops` holds the changed fields, `stx` their stamps. */
+/** An update of one row: `ops` holds the changed fields, `stx` their HLC timestamps. */
 export interface UpdateVariables<TOps> extends QueryOrgContext {
   id: string;
   ops: TOps;

@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { confirmMagicLink, getHeldMagicLink, getRedeemedLink, openLinkToken, revokeMySessions, signOut } from 'sdk';
+import { confirmMagicLink, getPendingMagicLink, getRedeemedLink, openLinkToken, revokeMySessions, signOut } from 'sdk';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it } from 'vitest';
 import { authCookieName } from '#/modules/auth/core/general/helpers/cookie';
@@ -105,7 +105,7 @@ describe('Sign-out after a magic-link sign-in', async () => {
     expect(held.response.status).toBe(302);
     expect(held.response.headers.get('location')).toContain('/auth/confirm-sign-in');
     const heldCookie = cookiesAfter('', held.response);
-    const pending = () => call(getHeldMagicLink, { headers: { ...defaultHeaders, Cookie: heldCookie } });
+    const pending = () => call(getPendingMagicLink, { headers: { ...defaultHeaders, Cookie: heldCookie } });
     expect((await pending()).response.status).toBe(200);
 
     // The owner signs in another way in this browser, and later signs out.

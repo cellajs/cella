@@ -4,7 +4,7 @@ import { entityIdColumnKey, entityIdColumnName } from './entity-id-column.ts';
 
 type RoleRegistry<T extends readonly string[]> = { readonly all: T } & { readonly [K in T[number]]: K };
 
-/** A frozen registry of the app's role names: each role keyed by its own name, and `all` in the given order. */
+/** A frozen registry of the app's role names: each role under its own name, and `all` in the given order. */
 export function createRoleRegistry<const T extends readonly string[]>(roleNames: T): RoleRegistry<T> {
   return Object.freeze({ all: roleNames, ...Object.fromEntries(roleNames.map((role) => [role, role])) }) as RoleRegistry<T>;
 }
@@ -12,7 +12,7 @@ export function createRoleRegistry<const T extends readonly string[]>(roleNames:
 export type RoleFromRegistry<R extends { all: readonly string[] }> = R['all'][number];
 
 /** The roles a channel declared, or every registry role for a type the map does not name. */
-export type ChannelRole<TRoleMap, TRoles extends { all: readonly string[] }, T extends string> = T extends keyof TRoleMap
+export type DeclaredChannelRole<TRoleMap, TRoles extends { all: readonly string[] }, T extends string> = T extends keyof TRoleMap
   ? TRoleMap[T]
   : RoleFromRegistry<TRoles>;
 
@@ -371,7 +371,7 @@ export class EntityHierarchy<
   /** `${channelType}:${role}` of each elevated role; empty means every product grant is home-scoped. */
   readonly elevatedRoles: ReadonlySet<string>;
   /** The organization role a membership in a channel below brings along; undefined only with no channel below. */
-  readonly broughtAlongRole: ChannelRole<TRoleMap, TRoles, 'organization'> | undefined;
+  readonly broughtAlongRole: DeclaredChannelRole<TRoleMap, TRoles, 'organization'> | undefined;
 
   constructor(roles: TRoles, entities: Map<string, EntityEntry>) {
     this.roles = roles;
@@ -395,7 +395,9 @@ export class EntityHierarchy<
     this.elevatedRoles = Object.freeze(elevatedRoles);
     const organization = entities.get('organization');
     this.broughtAlongRole =
-      organization?.kind === 'channel' ? (organization.broughtAlongRole as ChannelRole<TRoleMap, TRoles, 'organization'> | undefined) : undefined;
+      organization?.kind === 'channel'
+        ? (organization.broughtAlongRole as DeclaredChannelRole<TRoleMap, TRoles, 'organization'> | undefined)
+        : undefined;
 
     this.channelTypes = Object.freeze(channels);
     this.productTypes = Object.freeze(products);
@@ -419,16 +421,16 @@ export class EntityHierarchy<
   };
 
   /** Empty for non-channel types. */
-  readonly getRoles = <T extends string>(channelType: T): readonly ChannelRole<TRoleMap, TRoles, T>[] => {
+  readonly getRoles = <T extends string>(channelType: T): readonly DeclaredChannelRole<TRoleMap, TRoles, T>[] => {
     const entry = this.entities.get(channelType);
-    return entry?.kind === 'channel' ? (entry.roles as readonly ChannelRole<TRoleMap, TRoles, T>[]) : [];
+    return entry?.kind === 'channel' ? (entry.roles as readonly DeclaredChannelRole<TRoleMap, TRoles, T>[]) : [];
   };
 
   /**
    * Roles are declared most to least privileged: the last declared role is the one every inviter may assign.
    * @throws Error for a type that is not a channel.
    */
-  readonly getLeastPrivilegedRole = <T extends string>(channelType: T): ChannelRole<TRoleMap, TRoles, T> => {
+  readonly getLeastPrivilegedRole = <T extends string>(channelType: T): DeclaredChannelRole<TRoleMap, TRoles, T> => {
     const roles = this.getRoles(channelType);
     const role = roles[roles.length - 1];
     if (!role) throw new Error(`Entity type '${channelType}' is not a channel or declares no roles`);
@@ -439,14 +441,14 @@ export class EntityHierarchy<
    * The role a form preselects: the channel's `defaultRole`, else its least privileged role; only forms read it.
    * @throws Error for a type that is not a channel.
    */
-  readonly getDefaultRole = <T extends string>(channelType: T): ChannelRole<TRoleMap, TRoles, T> => {
+  readonly getDefaultRole = <T extends string>(channelType: T): DeclaredChannelRole<TRoleMap, TRoles, T> => {
     const entry = this.entities.get(channelType);
     const declared = entry?.kind === 'channel' ? entry.defaultRole : undefined;
-    return declared === undefined ? this.getLeastPrivilegedRole(channelType) : (declared as ChannelRole<TRoleMap, TRoles, T>);
+    return declared === undefined ? this.getLeastPrivilegedRole(channelType) : (declared as DeclaredChannelRole<TRoleMap, TRoles, T>);
   };
 
   /** The first declared role of a channel; see {@link getLeastPrivilegedRole} for the ordering rule. */
-  readonly getMostPrivilegedRole = <T extends string>(channelType: T): ChannelRole<TRoleMap, TRoles, T> => {
+  readonly getMostPrivilegedRole = <T extends string>(channelType: T): DeclaredChannelRole<TRoleMap, TRoles, T> => {
     const role = this.getRoles(channelType)[0];
     if (!role) throw new Error(`Entity type '${channelType}' is not a channel or declares no roles`);
     return role;
@@ -465,9 +467,9 @@ export class EntityHierarchy<
   };
 
   /** Roles invited at once while the channel is a draft; empty when it declares no `drafts`. */
-  readonly getPrepareRoles = <T extends string>(channelType: T): readonly ChannelRole<TRoleMap, TRoles, T>[] => {
+  readonly getPrepareRoles = <T extends string>(channelType: T): readonly DeclaredChannelRole<TRoleMap, TRoles, T>[] => {
     const entry = this.entities.get(channelType);
-    return entry?.kind === 'channel' ? ((entry.drafts?.prepareRoles ?? []) as readonly ChannelRole<TRoleMap, TRoles, T>[]) : [];
+    return entry?.kind === 'channel' ? ((entry.drafts?.prepareRoles ?? []) as readonly DeclaredChannelRole<TRoleMap, TRoles, T>[]) : [];
   };
 
   /** Always a channel; null for the organization and for user. */

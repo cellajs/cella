@@ -10,10 +10,10 @@ const suffix = () => nanoid(6).toLowerCase();
 import {
   acceptInvitation,
   catchUpMyStream,
-  getAuthHealth,
   getMyAuth,
   getOrganization,
   getRedeemedLink,
+  getSignInOffer,
   listMyMemberships,
   listUsers,
   openLinkToken,
@@ -67,7 +67,7 @@ afterEach(async () => {
   await clearDatabase();
 });
 
-/** A tenant, its organization and an institution connection; `authMethods` is the tenant's sign-in policy. */
+/** A tenant, its organization and an institution connection; `authMethods` holds the tenant's sign-in methods. */
 const seed = async (overrides: Partial<InsertConnectionModel> = {}, authMethods: string[] = []) => {
   const organization = await createTestOrganization();
   const [connection] = await db
@@ -95,7 +95,7 @@ const setPolicy = async (tenantId: string, authMethods: string[]) => {
   invalidateCache.tenant(tenantId);
 };
 
-describe("the tenant's sign-in policy", async () => {
+describe("the tenant's sign-in methods", async () => {
   const call = await createAppClient();
 
   it('binds a member who holds an identity through the connection, in whatever way they signed in; leaves externals alone', async () => {
@@ -184,7 +184,7 @@ describe("the tenant's sign-in policy", async () => {
       const session = asSession(id, cookie);
       await openStream(student.id, session);
       const registered = streamSubscriberManager.getByTopic(organizationTopic(organization.id)).some((s) => s.sessionId === id);
-      const data = dataOf(await call(catchUpMyStream, { body: { views: [] }, headers: session.headers }));
+      const data = dataOf(await call(catchUpMyStream, { body: { lanes: [] }, headers: session.headers }));
       return { registered, inCatchup: organization.id in data.organizations };
     };
 
@@ -240,11 +240,11 @@ describe("the tenant's sign-in policy", async () => {
     const email = `invitee-${suffix()}@hu.nl`;
     const invitee = await createTestUser(email);
     await linkIdentity(invitee, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
-    const { inactiveMembership } = await createInvitation({ organization, email, userId: invitee.id });
+    const { invitation } = await createInvitation({ organization, email, userId: invitee.id });
 
     const accept = async (session: TestSessionOpts) =>
       call(acceptInvitation, {
-        path: { invitationId: inactiveMembership.id },
+        path: { invitationId: invitation.id },
         headers: { ...defaultHeaders, Cookie: await createTestSession(invitee, session) },
       });
 
@@ -286,7 +286,7 @@ describe("the tenant's sign-in policy", async () => {
     expect((await call(sendMagicLink, { body: { email }, headers: defaultHeaders })).response.status).toBe(204);
   });
 
-  // Bug: a suspended tenant's policy still refused the magic link, which kept the person from their other tenants.
+  // Bug: a suspended tenant's sign-in methods still refused the magic link, which kept the person from their other tenants.
   it("lets an address governed by a suspended tenant sign in by magic link to the person's other tenants", async () => {
     const { organization: governing, connection } = await seed({}, ['surfconext']);
     const other = await createTestOrganization();
@@ -329,7 +329,7 @@ describe('what the sign-in surfaces read', async () => {
 
   it('lists the federations with a connected institution for the generic entrance', async () => {
     await seed();
-    const data = dataOf(await call(getAuthHealth, { headers: defaultHeaders }));
+    const data = dataOf(await call(getSignInOffer, { headers: defaultHeaders }));
     expect(data.federations).toContainEqual({ key: 'surfconext', name: 'SURFconext' });
   });
 
@@ -362,7 +362,7 @@ describe('what the sign-in surfaces read', async () => {
       { connectionId: connection.id, name: 'Hogeschool Utrecht', federation: { key: 'surfconext', name: 'SURFconext' }, identities: [] },
     ]);
 
-    // A second account at the same institution is listed too: one somebody else connected stays visible to the holder.
+    // A second account at the same institution is listed too: one somebody else added stays visible to the holder.
     const own = await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
     const second = await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
     const after = await call(getMyAuth, { headers });

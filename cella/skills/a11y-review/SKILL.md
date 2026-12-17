@@ -6,7 +6,7 @@ description: Run the WCAG audit, fix what it finds, check each fix in the runnin
 
 # The accessibility audit loop
 
-`pnpm cella a11y` decides what tools can prove and writes the ledger, `cella/a11y-ledger.json`. The rest it leaves open, with a packet per page for a reviewer. This skill is the procedure around it: run, fix, check the fix, rerun, review, record. The [CLI README](https://github.com/cellajs/cella-cli#a11y) owns the audit: its jobs and flags, partial runs, failed visits, how a row is decided and what publishing refuses. Agents also report failures that are not there, so the rules below lean toward leaving a row open.
+`pnpm cella a11y` decides what tools can prove and writes the ledger, `cella/a11y-ledger.json`. The rest it leaves open, with a packet per page for a reviewer. This skill is the procedure around it: run, fix, check the fix, rerun, review, record. The [CLI README](https://github.com/cellajs/cella-cli#a11y) owns the accessibility audit: its jobs and flags, partial runs, failed visits, how a row is decided and what publishing refuses. Agents also report failures that are not there. The rules below lean toward leaving a row open.
 
 Passing automated checks shows that no failure was found, not that a criterion is met. Treat Supports from the audit as strong evidence, and spot-check it during the manual pass.
 

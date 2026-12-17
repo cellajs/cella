@@ -16,7 +16,7 @@ import { insertUsers } from '#/modules/user/user-queries';
 import { startSpinner, succeedSpinner, warnSpinner } from '#/utils/console';
 import { defaultAdminUser } from '../fixtures';
 import type { SeedScript } from '../types';
-import { textDocument } from './description-document';
+import { textDescription } from './description-document';
 import { membersPerOrganization, tenantCount } from './organization.app';
 import { toBatches } from './seed-volume';
 
@@ -47,8 +47,8 @@ export const organizationsSeed = async () => {
     ...org,
     tenantId: tenants[i].id,
     createdBy: defaultAdminUser.id,
-    // The details editor reads only a block document: the mock's plain text opens as an empty editor
-    welcomeText: textDocument(`Welcome to ${org.name}!`),
+    // The details editor reads only blocks: the mock's plain text opens as an empty editor
+    welcomeText: textDescription(`Welcome to ${org.name}!`),
   }));
   const organizations = await db.insert(organizationsTable).values(organizationRecords).returning().onConflictDoNothing();
 

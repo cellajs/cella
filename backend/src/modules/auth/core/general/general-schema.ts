@@ -7,7 +7,7 @@ import { validEmailSchema } from '#/schemas';
 
 export const emailBodySchema = z.object({ email: validEmailSchema });
 
-export const authHealthSchema = z.object({
+export const signInOfferSchema = z.object({
   restrictedMode: z.boolean(),
   retryAfter: z.number().optional(),
   federations: z.array(federationRefSchema).describe('Federations with a connected institution, for the "sign in with your institution" entrance'),

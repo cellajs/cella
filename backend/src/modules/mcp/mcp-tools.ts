@@ -5,7 +5,7 @@ import { type AccessScope, type AccessScopedEntityType, accessScopes, type Confi
 import { isRecord } from 'shared/utils/as-record';
 import type { Env, OrgContext, RequestContext } from '#/core/context';
 import { toolAction, type XMcpTool } from '#/core/openapi-extensions';
-import { createServerStx, createServerStxStamping } from '#/core/stx/create-server-stx';
+import { createServerStx, createServerStxWithTimestamps } from '#/core/stx/create-server-stx';
 
 /** A tool as `tools/list` returns it. */
 export interface McpToolDescriptor {
@@ -48,29 +48,29 @@ const unroutableSegments = new Set(['', '.', '..']);
 const batchedMethods: Record<string, string> = { 'batch-create': 'POST', 'batch-update': 'PATCH', 'batch-delete': 'DELETE' };
 
 /** `stx` is never model input: the server builds one before the route's schema validates the body. */
-function splitStx(schema: z.ZodType): { modelSchema: z.ZodType; withServerStx: (value: unknown) => unknown } {
+function splitStx(schema: z.ZodType): { mcpInputSchema: z.ZodType; withServerStx: (value: unknown) => unknown } {
   if (isZodObject(schema) && 'stx' in schema.shape) {
     // Rebuilt from the shape (`.omit()` refuses refined objects); the route's own schema still validates the call.
     const { stx: _stx, ...shape } = schema.shape;
     return {
-      modelSchema: z.object(shape),
+      mcpInputSchema: z.object(shape),
       withServerStx: (value) => {
         const record: Record<string, unknown> = isRecord(value) ? value : {};
-        const stx = isRecord(record.ops) ? createServerStxStamping(record.ops) : createServerStx();
+        const stx = isRecord(record.ops) ? createServerStxWithTimestamps(record.ops) : createServerStx();
         return { ...record, stx };
       },
     };
   }
   if (schema instanceof z.ZodArray) {
     const inner = splitStx(schema.element as z.ZodType);
-    if (inner.modelSchema !== schema.element) {
+    if (inner.mcpInputSchema !== schema.element) {
       return {
-        modelSchema: z.array(inner.modelSchema),
+        mcpInputSchema: z.array(inner.mcpInputSchema),
         withServerStx: (value) => (Array.isArray(value) ? value.map(inner.withServerStx) : value),
       };
     }
   }
-  return { modelSchema: schema, withServerStx: (value) => value };
+  return { mcpInputSchema: schema, withServerStx: (value) => value };
 }
 
 /** JSON Schema for `tools/list` from the route's input schemas; an object sets `additionalProperties: false`. */
@@ -102,16 +102,16 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
   const media = route.request?.body?.content?.['application/json'];
   const jsonBody = media && 'schema' in media ? media.schema : undefined;
   const body = jsonBody instanceof z.ZodType ? jsonBody : undefined;
-  const modelBody = body ? splitStx(body) : undefined;
-  const bodyIsObject = isZodObject(modelBody?.modelSchema);
+  const mcpBody = body ? splitStx(body) : undefined;
+  const bodyIsObject = isZodObject(mcpBody?.mcpInputSchema);
   // A non-object body (a batch of items) nests under one key so it cannot collide with params or query.
-  const bodyKey = modelBody && !bodyIsObject ? (modelBody.modelSchema instanceof z.ZodArray ? 'items' : 'body') : undefined;
+  const bodyKey = mcpBody && !bodyIsObject ? (mcpBody.mcpInputSchema instanceof z.ZodArray ? 'items' : 'body') : undefined;
 
   const inputSchema = z.object({
     ...params.shape,
     ...query.shape,
-    ...(bodyIsObject && isZodObject(modelBody?.modelSchema) ? modelBody.modelSchema.shape : {}),
-    ...(bodyKey && modelBody ? { [bodyKey]: modelBody.modelSchema } : {}),
+    ...(bodyIsObject && isZodObject(mcpBody?.mcpInputSchema) ? mcpBody.mcpInputSchema.shape : {}),
+    ...(bodyKey && mcpBody ? { [bodyKey]: mcpBody.mcpInputSchema } : {}),
   });
   const paramKeys = Object.keys(params.shape);
   const queryKeys = Object.keys(query.shape);
@@ -140,7 +140,7 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
       const rest = Object.fromEntries(Object.entries(record).filter(([key]) => !paramKeys.includes(key) && !queryKeys.includes(key)));
       const rawParams = pick(paramKeys);
       const rawQuery = pick(queryKeys);
-      const rawBody = modelBody ? modelBody.withServerStx(bodyKey ? rest[bodyKey] : rest) : undefined;
+      const rawBody = mcpBody ? mcpBody.withServerStx(bodyKey ? rest[bodyKey] : rest) : undefined;
 
       // Each part validates against the route's own schema before the request is sent: the model gets every issue.
       params.parse(rawParams);

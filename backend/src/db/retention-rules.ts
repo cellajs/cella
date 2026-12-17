@@ -33,7 +33,7 @@ export const tenantPeriods = {
   demo: { period: 'demoTenantDays', anchor: 'creation' },
 } as const satisfies Record<string, PeriodOf>;
 
-/** Copies outside the live data, which the deploy engine expires after `appConfig.retention.backupDays`. */
+/** Copies outside the database, which the deploy engine expires after `appConfig.retention.backupDays`. */
 export const copyRules = [
   { what: 'Database backups', period: 'backupDays', anchor: 'creation' },
   { what: 'The backup and dump taken before a database reset or a teardown', period: 'backupDays', anchor: 'creation' },
@@ -99,14 +99,14 @@ export const sweepRules: SweepRule[] = [
     aged: ({ after }) => `consumed_at < now() - ${after}`,
   },
   {
-    table: 'requests',
+    table: 'submissions',
     what: 'Contact messages, waitlist entries and info requests',
-    period: 'requestDays',
+    period: 'submissionDays',
     anchor: 'creation',
     aged: ({ after }) => `created_at < now() - ${after}`,
   },
   // A manager's resend extends a pending invitation (`updated_at`); a resend from its invitation link does not.
-  // A held invitation never ages: it goes with its draft channel.
+  // A draft invitation never ages: it goes with its draft channel.
   {
     table: 'invitations',
     what: 'Pending invitations',
@@ -218,7 +218,7 @@ export const expiryTableOf = ({ entityType }: ExpiryRule) => getTableName(produc
 /** A sweep rule's condition, rendered from the period and the cap it names. */
 export const agedSql = ({ period, cap, aged }: SweepRule): string => aged({ after: intervalOf(period), cap: cap ? appConfig[cap] : 0 });
 
-/** A host column through which a live host row keeps an embedded row: an id array, or a hydrated reference's id. */
+/** A host column through which an existing host row keeps an embedded row: an id array, or a hydrated reference's id. */
 export interface HostReference {
   table: string;
   column: string;
@@ -253,5 +253,5 @@ function resolveUnreferencedRules(): UnreferencedRule[] {
 
 export const unreferencedRules = resolveUnreferencedRules();
 
-/** A row of an owned embedding that no live host names is soft-deleted this long after its creation. */
+/** A row of an owned embedding that no existing host names is soft-deleted this long after its creation. */
 export const unreferencedPeriod = { period: 'unusedDays', anchor: 'creation' } as const satisfies PeriodOf;

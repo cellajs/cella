@@ -11,7 +11,7 @@ import { channelBaseSchema } from '#/schemas/entity-base';
 /** What a platform opens the registration link with. */
 export const ltiRegisterQuerySchema = z.object({
   link: z.string().max(maxLength.field).describe('The one-use registration link an organization admin created'),
-  openid_configuration: z.string().max(maxLength.url).describe("The address of the platform's OpenID configuration"),
+  openid_configuration: z.string().max(maxLength.url).describe("The URL of the platform's OpenID configuration"),
   registration_token: z.string().max(maxLength.url).optional().describe("The platform's token for the registration request"),
 });
 
@@ -73,7 +73,7 @@ export const ltiLoginParamsSchema = z.object({
   lti_storage_target: z.string().max(maxLength.field).optional().describe('The frame that answers platform storage messages'),
 });
 
-/** What a platform posts to the launch address (Security Framework 1.1, 5.1.1.3): an ID token, or an error. */
+/** What a platform posts to the launch URL (Security Framework 1.1, 5.1.1.3): an ID token, or an error. */
 export const ltiLaunchFormSchema = z.object({
   id_token: idTokenSchema.describe('The signed launch'),
   state: z.string().max(maxLength.url).optional().describe('The state the login sent'),
@@ -129,12 +129,12 @@ export const ltiContextSchema = z.object({
     .nullable()
     .describe("Where the platform lists the context's members (NRPS), from the last launch that named it; null when none did"),
   importRanAt: z.string().nullable().describe('When the last member import ran; null before the first'),
-  importReadCount: z.int().nullable().describe('How many people the last member import read from the platform'),
+  importFoundCount: z.int().nullable().describe('How many people the last member import found on the platform'),
   importIssue: z
     .enum(ltiImportIssues)
     .nullable()
     .describe(
-      "Why the last member import stopped short: the connection must be registered again, the app refused an address the platform names, the platform refused the scope, the token or the member list, the import failed and is tried again or was tried for the last time, the platform listed more people than one import reads, the member limit left people out, or the connection, the organization or the context's channel is not active. Null when it read and wrote everyone.",
+      "Why the last member import stopped short: the connection must be registered again, the app refused a URL the platform names, the platform refused the scope, the access token or the member list, the import failed and is tried again or was tried for the last time, the platform listed more people than one import reads, the member limit left people out, or the connection, the organization or the context's channel is not active. Null when it read and wrote everyone.",
     ),
   createdAt: z.string().describe('When the first launch recorded it'),
 });

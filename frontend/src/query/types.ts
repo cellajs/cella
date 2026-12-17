@@ -7,7 +7,7 @@ import type { EnrichedChannel } from '~/modules/entities/types';
 /** Mutation variables of a generated `*Data` type. */
 export type MutationData<T> = Omit<T, 'url'>;
 
-/** A list page from the API, or a whole list read page by page; the whole list has no `nextPageToken`. */
+/** A list page from the API, or a whole list fetched page by page; the whole list has no `nextPageToken`. */
 export interface ListPage<TItem> {
   results: TItem[];
   totalSize: number;

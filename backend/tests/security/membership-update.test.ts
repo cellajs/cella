@@ -11,7 +11,7 @@ import { createTestOrganization, expectRefusal, rawJsonRequest } from '../helper
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser, createOrgUser, orgMembershipOf } from './helpers';
 
-const personalView = ['hidden', 'muted', 'displayOrder'];
+const memberSettings = ['hidden', 'muted', 'displayOrder'];
 
 /** Nobody sets or reads another member's hide, mute and order, and a role change needs `update` on the channel. */
 describe('Membership updates', async () => {
@@ -78,7 +78,7 @@ describe('Membership updates', async () => {
 
     const { status, body } = await updateRaw(admin, target.id, { role: adminRole });
     expect(status).toBe(200);
-    for (const field of personalView) expect(body).not.toHaveProperty(field);
+    for (const field of memberSettings) expect(body).not.toHaveProperty(field);
     expect(body).toMatchObject({ id: target.id, userId: member.id, role: adminRole });
     expect((await membershipOf(member.id)).role).toBe(adminRole);
   });
@@ -101,7 +101,7 @@ describe('Membership updates', async () => {
     expect(await membershipOf(admin.id)).toMatchObject({ muted: false, hidden: false });
   });
 
-  it("must not set another member's personal view even as an admin", async () => {
+  it("must not set another member's settings even as an admin", async () => {
     const { admin, member, membershipOf, update } = await orgWithAdminAndMember();
     const target = await membershipOf(member.id);
 

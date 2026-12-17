@@ -15,8 +15,8 @@ export const notificationLinkSearchSchema = z.object({
   channelType: z.enum(appConfig.channelEntityTypes),
   productType: z.enum(appConfig.productEntityTypes).optional(),
   subjectId: z.string().optional(),
-  /** The subject's grouping context (a comment's host row), which the link opens. */
-  contextId: z.string().optional(),
+  /** The subject's thread (a comment's host row), which the link opens. */
+  threadId: z.string().optional(),
   nid: z.string().optional(),
 });
 

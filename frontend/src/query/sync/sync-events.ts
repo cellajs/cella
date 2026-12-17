@@ -31,7 +31,7 @@ function createEmitter<T>(name: string) {
   const handlers = new Set<Handler<T>>();
 
   /** A throwing handler is logged and skipped: one bad subscriber cannot break the sync flow. */
-  const publish = (event: T): void => {
+  const emit = (event: T): void => {
     for (const handler of handlers) {
       try {
         handler(event);
@@ -48,7 +48,7 @@ function createEmitter<T>(name: string) {
     };
   };
 
-  return { publish, subscribe };
+  return { emit, subscribe };
 }
 
 const rowsRemoved = createEmitter<RemovedRows>('RemovedRows');
@@ -57,12 +57,12 @@ const rowsMissed = createEmitter<MissedRows>('MissedRows');
 
 /** Subscribe to removals as the stream announces them, to drop what a module keeps beside the cache. */
 export const onRowsRemoved = rowsRemoved.subscribe;
-export const publishRowsRemoved = rowsRemoved.publish;
+export const emitRowsRemoved = rowsRemoved.emit;
 
 /** Subscribe to recount what a module derives from synced rows, once rows changed that no event named. */
 export const onRowsMissed = rowsMissed.subscribe;
-export const publishRowsMissed = rowsMissed.publish;
+export const emitRowsMissed = rowsMissed.emit;
 
 /** Subscribe to the rows of each fetched range to derive state from them. */
 export const onSyncedRows = syncedRows.subscribe;
-export const publishSyncedRows = syncedRows.publish;
+export const emitSyncedRows = syncedRows.emit;

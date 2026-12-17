@@ -5,14 +5,14 @@ import { z } from '@hono/zod-openapi';
 import { isRecord } from 'shared/utils/as-record';
 import { parseJson } from 'shared/utils/parse-json';
 import { AppError } from '#/core/error';
-import { requireReadThroughView } from '#/core/list-read-check';
+import { requireReadableRows } from '#/core/list-read-check';
 import { checksAuthoringRules } from '#/core/openapi-validation';
-import type { WindowRows } from '#/db/utils/list-total';
+import type { SliceRows } from '#/db/utils/list-total';
 import { decryptData, encryptData } from '#/utils/data-encryption';
 import { seqRangeOf } from '#/utils/seq-range';
 
 /** Where a page starts in its list, and how many rows to read from there. */
-export interface PageWindow {
+export interface PageSlice {
   offset: number;
   limit: number;
 }
@@ -74,23 +74,23 @@ const openPageToken = (token: string, purpose: string): PagePosition => {
 };
 
 /**
- * One page of a list (AEP-158); a range read (`afterSeq`, `untilSeq`) is a sync chunk and returns no token.
+ * One page of a list (AEP-158); a range fetch (`afterSeq`, `untilSeq`) is a sync chunk and returns no token.
  * Read by token without a skip, a page sets `positionLost` unless the previous page's last rows sit together in order:
- * live rows may have been skipped.
+ * existing rows may have been skipped.
  * @param ctx the request, whose path a token is bound to
  * @throws AppError 400 `invalid_page_token`
- * @throws AppError 500 in development and tests for entity rows read through no view (`requireReadThroughView`)
+ * @throws AppError 500 in development and tests for entity rows read through no readable-rows filter (`requireReadableRows`)
  */
 export async function readListPage<T, E extends object = object>(
   ctx: { req: { path: string } },
   query: PageQuery,
-  read: (window: PageWindow) => Promise<WindowRows<T> & E>,
+  read: (slice: PageSlice) => Promise<SliceRows<T> & E>,
 ) {
   const { pageToken, maxPageSize, skip, include: _include, ...params } = query;
 
   if (seqRangeOf(query)) {
     const { items, total, ...rest } = await read({ offset: 0, limit: maxPageSize });
-    if (checksAuthoringRules) requireReadThroughView(items);
+    if (checksAuthoringRules) requireReadableRows(items);
     return { ...rest, results: items, totalSize: total };
   }
 
@@ -99,7 +99,7 @@ export async function readListPage<T, E extends object = object>(
   const reach = skip || !position.anchors.length ? 0 : Math.min(anchorReach, position.offset);
   const start = position.offset + skip - reach;
   const { items, total, ...rest } = await read({ offset: start, limit: reach + maxPageSize + 1 });
-  if (checksAuthoringRules) requireReadThroughView(items);
+  if (checksAuthoringRules) requireReadableRows(items);
 
   const isAnchor = (row: unknown) => {
     const id = idOf(row);
@@ -124,8 +124,8 @@ export async function readListPage<T, E extends object = object>(
   };
 }
 
-/** A window of a list held in memory, for a list too small to page through in the database. */
-export const windowOf = <T>(rows: T[], { offset, limit }: PageWindow): WindowRows<T> => ({
+/** A slice of a list held in memory, for a list too small to page through in the database. */
+export const sliceOf = <T>(rows: T[], { offset, limit }: PageSlice): SliceRows<T> => ({
   items: rows.slice(offset, offset + limit),
   total: rows.length,
 });

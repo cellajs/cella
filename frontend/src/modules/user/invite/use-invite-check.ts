@@ -31,13 +31,13 @@ const day = (date?: string | number) => dateShort(date, 'day') ?? '';
 
 interface OutcomeViewOptions {
   /** Only addresses not emailed yet get an email, on publish. */
-  held?: boolean;
+  draft?: boolean;
   /** The channel invited to, whose menu parent `outside_parent` names. */
   channelType?: string;
 }
 
 /** View of a checked address. */
-export const outcomeView = (outcome: InviteOutcome | undefined, t: TFunction, { held, channelType }: OutcomeViewOptions = {}): InviteView => {
+export const outcomeView = (outcome: InviteOutcome | undefined, t: TFunction, { draft, channelType }: OutcomeViewOptions = {}): InviteView => {
   if (outcome?.outcome === 'member') {
     // A role's own wording is the key's `context` entry in the locale
     const word = outcome.role ? t('c:invite_state_already_role', { role: t(`c:${outcome.role}`), context: outcome.role }) : t('c:already_member');
@@ -55,13 +55,13 @@ export const outcomeView = (outcome: InviteOutcome | undefined, t: TFunction, { 
     return { group: 'out', variant: 'warning', word, note: lowercaseLabel(t('c:invite_group_out')), fact: lowercaseLabel(word) };
   }
   if (outcome?.outcome !== 'resend') {
-    const note = lowercaseLabel(t(held ? 'c:invite_state_on_publish' : 'c:invite_state_gets_invitation'));
+    const note = lowercaseLabel(t(draft ? 'c:invite_state_on_publish' : 'c:invite_state_gets_invitation'));
     return { group: 'new', variant: 'success', word: t('c:invite_state_new'), note };
   }
 
   const word = t('c:invite_state_invited', { date: day(outcome.invitedAt) }).trim();
-  const note = lowercaseLabel(t(held ? 'c:invite_state_no_email_before_publish' : 'c:invite_state_gets_email_again'));
-  return { group: held ? 'out' : 'again', variant: 'info', word, note, fact: held ? note : lowercaseLabel(word) };
+  const note = lowercaseLabel(t(draft ? 'c:invite_state_no_email_before_publish' : 'c:invite_state_gets_email_again'));
+  return { group: draft ? 'out' : 'again', variant: 'info', word, note, fact: draft ? note : lowercaseLabel(word) };
 };
 
 const unparsedView = (text: string, t: TFunction): InviteView => {
@@ -77,7 +77,7 @@ export function useInviteCheck(
   channel: EnrichedChannel | undefined,
   emails: string[],
   unparsed: string[],
-  held: boolean,
+  draft: boolean,
   people: Map<string, InvitePerson>,
   role?: string,
 ) {
@@ -99,7 +99,7 @@ export function useInviteCheck(
   for (const email of emails) {
     const outcome = byEmail.get(email.toLowerCase()) ?? people.get(email.toLowerCase())?.outcome;
     if (outcome || !channel) {
-      const view = outcomeView(outcome, t, { held, channelType: channel?.entityType });
+      const view = outcomeView(outcome, t, { draft, channelType: channel?.entityType });
       // An invite never changes a member's role: the chip names the role they keep
       if (outcome?.outcome === 'member' && outcome.role && channel && role && hierarchy.outranks(channel.entityType, role, outcome.role)) {
         view.fact = lowercaseLabel(t('c:invite_state_keeps_role', { role: t(`c:${outcome.role}`) }));

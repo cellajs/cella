@@ -6,7 +6,7 @@ export type PasskeyChallengeBody = GeneratePasskeyChallengeData['body'];
 
 export type PasskeyVerifyPurpose = Exclude<PasskeyChallengeBody['purpose'], 'registration'>;
 
-/** A passkey a challenge names, with the transports its registration reported. */
+/** A passkey listed with a passkey challenge, with the transports its registration reported. */
 export type PasskeyCredential = GeneratePasskeyChallengeResponse['credentials'][number];
 
 export type RedeemedLink = GetRedeemedLinkResponse;

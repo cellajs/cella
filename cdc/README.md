@@ -1,11 +1,11 @@
 <!-- review:unreviewed -->
 # CDC
 
-This document covers the pipeline, failures and rebuilds of CDC, the service that reads committed Postgres changes through [logical replication](https://www.postgresql.org/docs/current/logical-replication.html) and turns them into what the sync engine serves.
+This page covers the pipeline, failures and rebuilds of CDC, the service that reads committed Postgres changes through [logical replication](https://www.postgresql.org/docs/current/logical-replication.html) and turns them into what the sync engine serves.
 
 ### TL;DR
 
-**Change Data Capture** (CDC) turns committed database changes into audit history, counts
+**Change Data Capture** (CDC) turns committed database changes into activity history, counts
 and the changes the live stream announces. It keeps changes in commit order, gives each product change its order
 number and sends nearby changes together per product type and channel. When CDC stops, the REST API and the
 database work on.
@@ -19,7 +19,7 @@ database work on.
 | **Position** | A place in the WAL, its log sequence number (LSN). |
 | **Slot** | The replication slot CDC reads through. Postgres keeps the WAL that CDC has not acknowledged yet. |
 | **Flush** | CDC's unit of work: the changes of one or more whole source transactions, recorded together, handed to the API, then acknowledged. |
-| **Record** | Write what a change leaves in the database: its activity as the audit row, its sequence value, the counters and the stamp on its row. |
+| **Record** | Write what a change leaves in the database: its activity row, its sequence value, which sequences its row, and the counters. |
 | **Acknowledge** | Tell the slot that everything up to a position is recorded. |
 | **Read again** | Stop reading without acknowledging and start again from the last acknowledged position. What is recorded already is not recorded twice. |
 | **Books** | The counts, the sequence counter and the frontiers CDC keeps in `channel_counters`. |
@@ -43,7 +43,7 @@ collect whole source transactions into a flush, in commit order
         ▼
 wait for the API: without it nothing is recorded
         ▼
-record the flush in one transaction: activities, sequence values, counters, row stamps
+record the flush in one transaction: activities, sequence values, counters, sequenced rows
         ▼
 hand to the API → acknowledge the commit of the last source transaction of the flush
 ```
@@ -67,19 +67,19 @@ Collecting lets CDC record many small commits in one database transaction. CDC h
 
 ### Record
 
-Recording gives each change its audit row and each product change its place in its organization's sequence. A flush is recorded in one transaction, once per change, however often the change arrives.
+Recording gives each change its activity row and each product change its place in its organization's sequence. A flush is recorded in one transaction, once per change, however often the change arrives.
 
 ### Hand over
 
-After the commit CDC hands the changes to the API. Product rows go as one message per type, action and channel. Say one request creates 30 attachments in an organization: CDC sends the API one message for all 30. The API turns the messages into change frames. When your app declares product embeddings, CDC also takes a deleted row's id out of the hosts that referenced it. Then CDC acknowledges the flush.
+After the commit CDC hands the changes to the API. Product rows go as one message per type, change kind and channel. Say one request creates 30 attachments in an organization: CDC sends the API one message for all 30. The API turns the messages into change frames. When your app declares product embeddings, CDC also takes a deleted row's id out of the hosts that referenced it. Then CDC acknowledges the flush.
 
 ## Who wrote a change
 
-The API opens each write transaction with a context message: the actor, the proof it acted with, the request and its trace, and its origin, the IP only hashed. CDC records that context with each change of the transaction. A change without one records `source: none`, as a write from a console, a migration or the retention job does.
+The API opens each write transaction with a provenance message: the actor, the proof it acted with, the request and its trace, and its source details, the IP only hashed. CDC records that provenance with each change of the transaction. A change without one records `source: none`, as a write from a console, a migration or the retention job does.
 
 A security event, such as a sign-in or a refused request, is a message of its own outside any transaction. CDC records it once, however often it is delivered, and it outlives the rollback of the request it refused.
 
-A context message or a security event is as trustworthy as SQL the runtime role runs: any login can emit one. An activity names the actor its transaction claimed.
+A provenance message or a security event is as trustworthy as SQL `runtime_role` runs: any login can emit one. An activity names the actor its transaction claimed.
 
 ## Internal API socket
 
@@ -103,7 +103,7 @@ It answers each failure at three levels, as the sync engine does on the whole wa
 
 A failure reports degraded at first, as it can pass by itself: the API comes back, a deploy hands the slot over. A wrong setup reports unhealthy at once. A degraded CDC only warns in a deploy's smoke step: a deploy that brings a change CDC can never process stays deployed.
 
-When CDC is stuck on a failure for a while, it reports unhealthy. Its log names the position and the error. Live updates pause meanwhile, and the REST API goes on.
+When CDC is stuck on a failure for a while, it reports unhealthy. Its log names the position and the error. Live changes pause meanwhile, and the REST API goes on.
 
 You end a failure with a fix or by dropping the slot. CDC drops the slot itself at the WAL bound. Only the WAL lag turns a CDC process that crash-loops unhealthy.
 
@@ -128,7 +128,7 @@ Each row names its answers per level.
 | CDC stops inside a rebuild | | | The fence it stored makes the next start rebuild (`rebuildWasInterrupted`) |
 | Clients hold cursors from before a rebuild | | | A new generation: the API ends every stream and clients refetch once (`noteGeneration`) |
 | A stream state protocol 1 never sends: a change outside a transaction, a BEGIN or COMMIT without its position | | Refused (`TransactionBuffer`), then read again | |
-| A logical message CDC cannot read: a context outside a transaction, a security event inside one or naming an organization outside its tenant, a body that is no JSON or does not parse | Dropped with a warning and counted in the health answer; the next change is recorded (`dropMessage`) | | |
+| A logical message CDC cannot read: a provenance message outside a transaction, a security event inside one or naming an organization outside its tenant, a body that is no JSON or does not parse | Dropped with a warning and counted in the health answer; the next change is recorded (`dropMessage`) | | |
 | A product row names no organization | | Its flush fails (`organizationOf`, `buildProductMessage`) | |
 | A channel delete cascades to its rows | The cascaded deletes are suppressed and counted on the channel's delete (`isCascadedDelete`); clients hear `channel.deleted` | | |
 | CDC's own write comes back through the WAL, or an update changes no field | Changed fields come from the WAL without `stx`, `seq` and `path`, and an update of only `updatedAt` records nothing (`parseUpdate`). The embedding strip is recognized (`isReferenceStripWrite`) | | |
@@ -136,8 +136,8 @@ Each row names its answers per level.
 | A column a migration just added reaches a CDC process of the previous release | Its key is converted without the schema (`convertRowKeys`) | | |
 | The WAL moves on while CDC has nothing to record | CDC acknowledges the keepalive position (`acknowledgeIdlePosition`) | | |
 | A flush outlasts the server's `wal_sender_timeout` | The status timer repeats the last acknowledgement (`createReplicationClient`) | | |
-| The API cannot read a CDC message, as during a deploy | | | The API drops and counts it (`cdcMessageSchema`): clients read it at their view's next frame or catchup |
-| The sync state cannot be read when CDC starts | | Read again before the lost cases, and health names no generation until then (`readSyncStateIfMissing`) | |
+| The API cannot parse a CDC message, as during a deploy | | | The API drops and counts it (`cdcMessageSchema`): clients fetch its rows at their lane's next frame or catchup |
+| The sync state cannot be loaded when CDC starts | | Loaded again before the lost cases, and health names no generation until then (`readSyncStateIfMissing`) | |
 | CDC stops reading for a minute | | The API's pings tell clients `cdc_away` (`isCdcAway`) | |
 
 ## Verify and rebuild
@@ -165,5 +165,5 @@ These rules apply when you change a captured table, migrate or run the database:
 - **Large columns:** CDC strips a `varchar` of 10,000 or more. API code that reads a CDC message must tolerate their absence.
 - **Transaction size:** a migration's writes count as bulk whatever their number: every migration first writes a bulk write row. A backfill you run by hand writes the same row first in its transaction, as the table owner (`INSERT INTO sync_bulk_writes (label) VALUES ('<label>')`), or stays under CDC's size limit.
 - **WAL retention is the recovery margin:** the slot keeps WAL while CDC is down or waits for the API. Unbounded, that WAL grows until the disk is full ([Deployment](../cella/docs/DEPLOYMENT.md#overview)).
-- **Database role:** needs `REPLICATION` and a row-level security (RLS) bypass ([Database roles](../cella/docs/MULTI_TENANCY.md#database-roles)).
+- **Database login:** needs `REPLICATION` and a row-level security (RLS) bypass ([Database logins](../cella/docs/MULTI_TENANCY.md#database-logins)).
 - **A hung CDC process cannot hold API writes for long:** server-side timeouts take back its flush's row locks.

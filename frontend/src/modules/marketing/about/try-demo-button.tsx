@@ -5,7 +5,7 @@ import { useCreateDemoMutation } from '~/modules/tenants/query';
 import { Button } from '~/modules/ui/button';
 import { useUserStore } from '~/modules/user/user-store';
 
-/** Takes a demo and opens it; the mutation's error toasts through the global handler. A stored user is live, so they are offered none. */
+/** Takes a demo and opens it; the mutation's error toasts through the global handler. A stored user is signed in, so they are offered none. */
 export function TryDemoButton({ className }: { className?: string }) {
   const { t } = useTranslation();
   const { mutate, isPending } = useCreateDemoMutation();

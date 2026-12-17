@@ -45,7 +45,7 @@ const bundle = rowToCheck('bundle', {
 });
 
 describe('the create of a row of a bound type', () => {
-  it('is a create of an unbound row when the insert leaves the host column out, as the insert writes it null', () => {
+  it('is a create of an unbound row when the insert leaves the bound host column out, as the insert writes it null', () => {
     expect(() => requireCanCreate(ctx, insert({}))).not.toThrow();
   });
 

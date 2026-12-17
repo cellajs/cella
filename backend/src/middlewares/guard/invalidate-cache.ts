@@ -29,7 +29,7 @@ const tenant = (tenantId: string): void => {
   dropCachedTokenGrantsInTenant(tenantId);
 };
 
-/** After a service account's status or keys change. */
+/** After a service account's status or API keys change. */
 const serviceAccount = ({ id, tenantId, oauthClientId }: Pick<ServiceAccountModel, 'id' | 'tenantId' | 'oauthClientId'>): void => {
   dropCachedApiKeys(id);
   dropCachedActorRef(id);

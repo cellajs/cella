@@ -7,7 +7,7 @@ import { baseLog } from '#/lib/pino';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { log, runWithLogContext } from '#/utils/logger';
-import { adminDb } from '../../tests/helpers';
+import { maintenanceDb } from '../../tests/helpers';
 import { clearDatabase } from '../../tests/test-utils';
 
 afterEach(async () => {
@@ -18,7 +18,7 @@ afterEach(async () => {
 // A monitor that counts named log records leaves demo and test tenants out by the kind a record names.
 describe('log', () => {
   it("names the request tenant's kind beside its id alone", async () => {
-    const [{ id }] = await adminDb.insert(tenantsTable).values({ kind: 'test' }).returning({ id: tenantsTable.id });
+    const [{ id }] = await maintenanceDb.insert(tenantsTable).values({ kind: 'test' }).returning({ id: tenantsTable.id });
     const tenant = await loadTenant(id);
     if (!tenant) throw new Error('The tenant row did not load');
     const lines: Record<string, unknown>[] = [];

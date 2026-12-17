@@ -42,7 +42,7 @@ function renderPermissionsTable(): string {
     '',
     ...table('Policy cells', ['Entity', 'Channel', 'Role', 'Action', 'Value'], cells),
     ...table(
-      'Role order',
+      'Role rank',
       ['Channel', 'Roles, most privileged first'],
       channels.map((channelType) => [channelType, hierarchy.getRoles(channelType).join(', ')]),
     ),

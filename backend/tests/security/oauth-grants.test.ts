@@ -7,10 +7,10 @@ import {
   batchDeleteUsers,
   createApiKey,
   createServiceAccount,
-  deleteConnectedApp,
+  deleteAuthorizedApp,
   deleteMe,
   listAttachments,
-  listConnectedApps,
+  listAuthorizedApps,
   revokeApiKey,
   signOut,
   updateOrganization,
@@ -18,7 +18,7 @@ import {
 } from 'sdk';
 import { appConfig } from 'shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { baseDb as db, getAdminDb } from '#/db/db';
+import { baseDb as db, getMaintenanceDb } from '#/db/db';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
 import type { SessionRevocationReason } from '#/modules/auth/core/sessions/sessions-db';
@@ -323,19 +323,19 @@ describe('OAuth grants', async () => {
       expect((await refresh(String(tokens.body.refresh_token))).status).toBe(200);
     });
 
-    it('must not act via an access token after the person revokes the connected app, which nobody else can', async () => {
+    it('must not act via an access token after the person revokes the authorized app, which nobody else can', async () => {
       const ctx = await tenantWithApp();
       const grant = await consent(ctx);
       const memberHeaders = { ...defaultHeaders, Cookie: ctx.member.sessionCookie };
       expect((await readAttachments(ctx, grant.access)).response.status).toBe(200);
 
-      const [app] = dataOf(await call(listConnectedApps, { headers: memberHeaders })).results;
-      // Someone else who knows the grant's id, here the organization's admin, finds no connected app of their own.
-      const notTheirs = await call(deleteConnectedApp, { path: { connectedAppId: app.id }, headers: ctx.adminHeaders });
+      const [app] = dataOf(await call(listAuthorizedApps, { headers: memberHeaders })).results;
+      // Someone else who knows the grant's id, here the organization's admin, finds no authorized app of their own.
+      const notTheirs = await call(deleteAuthorizedApp, { path: { authorizedAppId: app.id }, headers: ctx.adminHeaders });
       expect(notTheirs.response.status).toBe(404);
       expect((await readAttachments(ctx, grant.access)).response.status).toBe(200);
 
-      const revoked = await call(deleteConnectedApp, { path: { connectedAppId: app.id }, headers: memberHeaders });
+      const revoked = await call(deleteAuthorizedApp, { path: { authorizedAppId: app.id }, headers: memberHeaders });
       expect(revoked.response.status).toBe(204);
 
       const read = await readAttachments(ctx, grant.access);
@@ -393,7 +393,7 @@ describe('OAuth grants', async () => {
   });
 
   describe('a service token follows its API key and its account', () => {
-    /** An admin service account with one live key, and what the key does at the token endpoint and at the API. */
+    /** An admin service account with one active key, and what the key does at the token endpoint and at the API. */
     async function botWithKey() {
       const org = await createTestOrganization();
       const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
@@ -953,7 +953,7 @@ describe('OAuth grants', async () => {
       const ctx = await tenantWithApp();
       // A system admin who is an ordinary member of the organization: only an admin's role would let them rename it.
       const admin = await createFactorOrgUser(call, ctx.org.tenantId, ctx.org.id, `sysadmin-${nanoid(8)}`);
-      await getAdminDb('test arrange')
+      await getMaintenanceDb('test arrange')
         .insert(systemRolesTable)
         .values({ id: admin.id, userId: admin.id, role: 'admin', createdAt: new Date().toISOString() });
       const rename = (headers: Record<string, string>) =>

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type { UserBase } from 'sdk';
 import { type ChannelEntityType, type EntityActionType, hierarchy, type ProductEntityType } from 'shared';
 import { type ChannelSlot, type Slot, slotArrangement } from 'shared/placements';
-import { type ContextRole, mergeSlotArrangements, type SlotToolsConfig, type ToolsConfig } from 'shared/tools-config';
+import { type ChannelRole, mergeSlotArrangements, type SlotToolsConfig, type ToolsConfig } from 'shared/tools-config';
 import type { TKey } from '~/lib/i18n-locales';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import type { MeUser } from '~/modules/me/types';
@@ -26,8 +26,8 @@ export interface PlacementDescriptor {
   order?: number;
   /** Hidden unless the consumer allows this action. */
   requires?: PlacementAction;
-  /** Context-role pairs that may see this placement. A UI condition, never data authorization. */
-  visibleTo?: ContextRole[];
+  /** Channel-role pairs that may see this placement. A UI condition, never data authorization. */
+  visibleTo?: ChannelRole[];
   /** Channel-stored config cannot hide a locked placement; the app's `arrangements` entry still can. */
   locked?: boolean;
   /** Lists draw the row in the destructive color. */
@@ -87,13 +87,13 @@ export type { Slot };
 
 const bySlot = new Map<Slot, (Tool & { order: number })[]>();
 
-function validateContextRoles(tool: Tool): void {
+function validateChannelRoles(tool: Tool): void {
   for (const pair of tool.visibleTo ?? []) {
     const dot = pair.indexOf('.');
     const channelType = pair.slice(0, dot);
     const role = pair.slice(dot + 1);
     const roles: readonly string[] = hierarchy.getRoles(channelType);
-    if (!roles.includes(role)) throw new Error(`Tool '${tool.id}' declares invalid context-role pair '${pair}' (slot '${tool.slot}')`);
+    if (!roles.includes(role)) throw new Error(`Tool '${tool.id}' declares invalid channel-role pair '${pair}' (slot '${tool.slot}')`);
   }
 }
 
@@ -108,7 +108,7 @@ export const dataTabOrder = Number.MAX_SAFE_INTEGER;
 
 export function registerTools(tools: Tool[]): void {
   for (const tool of tools) {
-    validateContextRoles(tool);
+    validateChannelRoles(tool);
     bySlot.set(tool.slot, [...(bySlot.get(tool.slot) ?? []), { ...tool, order: tool.order ?? 50 }]);
   }
 }
@@ -146,8 +146,8 @@ function orderByIds<T extends Arrangeable>(items: T[], order: readonly string[])
 export interface PlacementListOptions {
   /** Actions the viewer may take; placements declaring `requires` hide without a match. */
   allowedActions?: readonly PlacementAction[];
-  /** Context-role pairs the actor holds; placements declaring `visibleTo` hide without a match. */
-  pairs?: readonly ContextRole[];
+  /** Channel-role pairs the actor holds; placements declaring `visibleTo` hide without a match. */
+  pairs?: readonly ChannelRole[];
   slotConfig?: SlotToolsConfig;
 }
 

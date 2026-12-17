@@ -2,13 +2,13 @@
 
 import { sql } from 'drizzle-orm';
 import pc from 'picocolors';
-import { getAdminDb } from '#/db/db';
+import { getMaintenanceDb } from '#/db/db';
 import { env } from '#/env';
 import { durationSuffix, timestamp } from '#/utils/console';
 
 /**
- * Idempotent role setup for development: a deployed database's logins are the provider's users, made by the deploy engine.
- * @param runtimePassword The runtime role's, from `DATABASE_URL`; `yjs_role` and `admin_role` take it too.
+ * Idempotent login setup for development: a deployed database's logins are the provider's users, made by the deploy engine.
+ * @param runtimePassword The password of `runtime_role`, from `DATABASE_URL`; `yjs_role` and `admin_role` take it too.
  */
 function buildCreateRolesSql(runtimePassword: string): string {
   const escSql = (s: string) => s.replace(/'/g, "''");
@@ -24,7 +24,7 @@ ELSE
   ALTER ROLE runtime_role WITH PASSWORD '${escSql(runtimePassword)}';
 END IF;
 
--- yjs_role: the Yjs relay, subject to RLS on the tables the migrations grant it.
+-- yjs_role: the Yjs relay, subject to RLS on the tables the migrations give it privileges on.
 IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'yjs_role') THEN
   CREATE ROLE yjs_role WITH LOGIN PASSWORD '${escSql(runtimePassword)}';
   RAISE NOTICE 'Created role yjs_role';
@@ -33,7 +33,7 @@ END IF;
 -- admin_role: Migrations, seeds, system admin, CDC.
 -- Needs REPLICATION (for the CDC slot). It bypasses RLS as the owner of every RLS table (RLS is
 -- enabled, never forced), so BYPASSRLS is deliberately not requested: managed providers such as
--- Scaleway cannot grant it and dev should mirror that shape.
+-- Scaleway cannot give it and dev should mirror that shape.
 IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'admin_role') THEN
   CREATE ROLE admin_role WITH LOGIN REPLICATION PASSWORD '${escSql(runtimePassword)}';
   RAISE NOTICE 'Created role admin_role';
@@ -57,7 +57,7 @@ END $$;
 `;
 }
 
-/** Schema grants and role memberships in a database whose server holds the roles: the provider's users, or local ones. */
+/** Schema privileges and login memberships in a database whose server holds the logins: the provider's users, or local ones. */
 function buildEnsureGrantsSql(): string {
   return `
 DO $$
@@ -80,17 +80,17 @@ END $$;
 
 const requiredRoles = ['runtime_role', 'admin_role', 'yjs_role'] as const;
 
-/** The required roles the database lacks. */
+/** The required logins the database lacks. */
 async function missingRoles(): Promise<string[]> {
-  const { rows } = await getAdminDb('role setup').execute<{ rolname: string }>(
+  const { rows } = await getMaintenanceDb('login setup').execute<{ rolname: string }>(
     sql.raw(`SELECT rolname FROM pg_roles WHERE rolname IN ('${requiredRoles.join("','")}')`),
   );
   return requiredRoles.filter((role) => !rows.some((row) => row.rolname === role));
 }
 
-/** True when the admin connection logs in as an application role, which means the roles are the provider's users. */
+/** True when the maintenance connection logs in as an application login, which means the logins are the provider's users. */
 async function isRoleManagedExternally(): Promise<boolean> {
-  const result = await getAdminDb('role setup').execute<{ cu: string }>(sql.raw('SELECT CURRENT_USER AS cu'));
+  const result = await getMaintenanceDb('login setup').execute<{ cu: string }>(sql.raw('SELECT CURRENT_USER AS cu'));
   const currentUser = result.rows[0].cu;
   return requiredRoles.includes(currentUser as (typeof requiredRoles)[number]);
 }
@@ -102,21 +102,21 @@ async function isRoleManagedExternally(): Promise<boolean> {
  */
 export async function createDbRoles() {
   const startedAt = performance.now();
-  const migrationDb = getAdminDb('role setup');
+  const migrationDb = getMaintenanceDb('login setup');
   const missing = await missingRoles();
 
   if (await isRoleManagedExternally()) {
     if (missing.length > 0)
       throw new Error(`${pc.red('✖')} The database has no ${missing.join(', ')}: \`infra apply\` makes the logins, then deploy again`);
-    console.info(`${timestamp()} ${pc.green('✔')} All roles exist (externally managed), ensuring grants`);
+    console.info(`${timestamp()} ${pc.green('✔')} All logins exist (externally managed), ensuring privileges`);
     await migrationDb.execute(sql.raw(buildEnsureGrantsSql()));
     return;
   }
 
-  // The roles belong to the server and the schema grants to each database: another database of the server needs them too.
+  // The logins belong to the server and the schema privileges to each database: another database of the server needs them too.
   if (missing.length === 0) {
     await migrationDb.execute(sql.raw(buildEnsureGrantsSql()));
-    console.info(`${timestamp()} ${pc.green('✔')} All roles exist, grants ensured`);
+    console.info(`${timestamp()} ${pc.green('✔')} All logins exist, privileges ensured`);
     return;
   }
 
@@ -124,8 +124,8 @@ export async function createDbRoles() {
 
   try {
     await migrationDb.execute(sql.raw(createRolesSql));
-    console.info(`${pc.green('✔')} Database roles configured${durationSuffix(startedAt)}`);
+    console.info(`${pc.green('✔')} Database logins configured${durationSuffix(startedAt)}`);
   } catch (error) {
-    throw new Error(`${pc.red('✖')} Failed to setup roles: ${error}`);
+    throw new Error(`${pc.red('✖')} Failed to set up logins: ${error}`);
   }
 }

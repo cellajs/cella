@@ -76,7 +76,7 @@ export async function checkReplicationSetup(db: Executor = cdcDb): Promise<strin
   }
 
   // Managed providers refuse BYPASSRLS; Postgres exempts a table's owner from row-level security that is not forced.
-  // Without either bypass a seq stamp changes zero rows and reports no error.
+  // Without either bypass a write of `seq` changes zero rows and reports no error.
   const role = (
     await db.execute<{ role: string; superuser: boolean; bypass_rls: boolean; replication: boolean; rls_blocked_tables: string[] }>(
       sql`SELECT r.rolname AS role, r.rolsuper AS superuser, r.rolbypassrls AS bypass_rls, r.rolreplication AS replication,

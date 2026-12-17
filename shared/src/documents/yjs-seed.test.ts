@@ -21,23 +21,23 @@ const docOf = (...updates: Uint8Array[]) => {
 const clientsOf = (state: Uint8Array) => [...Y.decodeStateVector(Y.encodeStateVectorFromUpdate(state)).keys()];
 
 describe('buildYjsSeed', () => {
-  it('builds the same bytes and generation for the same entity and description, as the server and an offline client must', () => {
+  it('builds the same bytes and seed id for the same entity and description, as the server and an offline client must', () => {
     const a = buildYjsSeed(task, description('Hello', 'World'));
     const b = buildYjsSeed(task, description('Hello', 'World'));
     expect(Buffer.from(a.state).equals(Buffer.from(b.state))).toBe(true);
-    expect(a.generation).toBe(b.generation);
+    expect(a.seedId).toBe(b.seedId);
   });
 
-  it('names a seed with a UUID the generation column and its schemas take', () => {
-    expect(z.uuid().safeParse(buildYjsSeed(task, description('Hello')).generation).success).toBe(true);
-    expect(z.uuid().safeParse(buildYjsSeed(task, null).generation).success).toBe(true);
+  it('names a seed with a UUID the seed id column and its schemas take', () => {
+    expect(z.uuid().safeParse(buildYjsSeed(task, description('Hello')).seedId).success).toBe(true);
+    expect(z.uuid().safeParse(buildYjsSeed(task, null).seedId).success).toBe(true);
   });
 
-  it('must not give two entities or two descriptions one generation, nor one Yjs client id', () => {
+  it('must not give two entities or two descriptions one seed id, nor one Yjs client id', () => {
     const seed = buildYjsSeed(task, description('Hello'));
     const otherEntity = buildYjsSeed(otherTask, description('Hello'));
     const otherText = buildYjsSeed(task, description('Hello!'));
-    expect(new Set([seed.generation, otherEntity.generation, otherText.generation]).size).toBe(3);
+    expect(new Set([seed.seedId, otherEntity.seedId, otherText.seedId]).size).toBe(3);
     // A shared client id with other content would make Yjs take one history's items for the other's.
     expect(new Set([...clientsOf(seed.state), ...clientsOf(otherEntity.state), ...clientsOf(otherText.state)]).size).toBe(3);
   });
@@ -49,12 +49,12 @@ describe('buildYjsSeed', () => {
   });
 
   it('seeds no description, an empty one and [] alike, as one empty paragraph', () => {
-    const generations = [null, '', '[]'].map((none) => buildYjsSeed(task, none).generation);
-    expect(new Set(generations).size).toBe(1);
+    const seedIds = [null, '', '[]'].map((none) => buildYjsSeed(task, none).seedId);
+    expect(new Set(seedIds).size).toBe(1);
     expect(docOf(buildYjsSeed(task, null).state).getXmlFragment(yjsFragmentName).length).toBe(1);
   });
 
-  it('merges two seeds of one generation as one history: one block group, and edits on either side both kept', () => {
+  it('merges two seeds with one seed id as one history: one block group, and edits on either side both kept', () => {
     const server = docOf(buildYjsSeed(task, description('Server text', 'Second')).state);
     const client = docOf(buildYjsSeed(task, description('Server text', 'Second')).state);
     const textOf = (doc: Y.Doc, block: number) => {
@@ -130,7 +130,7 @@ describe('rebaseSeedEdits', () => {
     const cached = descriptionOf(server);
     const local = offlineEdit(cached, appendTo(1, ' offline'));
 
-    expect(buildYjsSeed(task, cached).generation).not.toBe(buildYjsSeed(task, description('Original', 'Second')).generation);
+    expect(buildYjsSeed(task, cached).seedId).not.toBe(buildYjsSeed(task, description('Original', 'Second')).seedId);
     expect(rebaseSeedEdits(cached, local, server)).toBe(true);
     expect(textsOf(server)).toEqual(['Edited', 'Second offline']);
   });

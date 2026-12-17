@@ -61,13 +61,13 @@ describe('Resend an invitation', async () => {
   const expiredInvitation = async () => {
     const organization = await createTestOrganization();
     const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole, organization.tenantId);
-    const invitation = await createInvitation({ organization, email: invitedEmail, createdBy: inviter.id });
+    const created = await createInvitation({ organization, email: invitedEmail, createdBy: inviter.id });
     const [token] = await db
       .update(tokensTable)
       .set({ expiresAt: new Date(Date.now() - 60_000).toISOString() })
-      .where(eq(tokensTable.id, invitation.token.id))
+      .where(eq(tokensTable.id, created.token.id))
       .returning();
-    return { organization, inviter, ...invitation, token };
+    return { organization, inviter, ...created, token };
   };
 
   const resend = (body: { tokenId: string }) => call(resendInvitationWithToken, { body, headers: defaultHeaders });
@@ -75,7 +75,7 @@ describe('Resend an invitation', async () => {
   const invoke = (token: string) => call(openLinkToken, { path: { kind: 'invitation', token }, headers: defaultHeaders });
 
   it('re-sends a pending invitation with one fresh link that works, and retires the old link', async () => {
-    const { token, rawToken, inactiveMembership } = await expiredInvitation();
+    const { token, rawToken, invitation } = await expiredInvitation();
 
     const { response } = await resend({ tokenId: token.id });
     expect(response.status).toBe(204);
@@ -88,7 +88,7 @@ describe('Resend an invitation', async () => {
     expect(tokens).toHaveLength(1);
     const [fresh] = tokens;
     expect(fresh.id).not.toBe(token.id);
-    expect(fresh).toMatchObject({ invitationId: inactiveMembership.id, redeemedAt: null, singleUseToken: null });
+    expect(fresh).toMatchObject({ invitationId: invitation.id, redeemedAt: null, singleUseToken: null });
     expect(new Date(fresh.expiresAt).getTime()).toBeGreaterThan(Date.now() + 6 * 24 * 60 * 60 * 1000);
     const rawFresh = emailedRawToken();
     expect(fresh.secretHash).toBe(hashToken(rawFresh));
@@ -142,8 +142,8 @@ describe('Resend an invitation', async () => {
   });
 
   it('must not re-mint a declined invitation via resend-invitation', async () => {
-    const { token, inactiveMembership } = await expiredInvitation();
-    await db.update(invitationsTable).set({ status: 'declined', declinedAt: getIsoDate() }).where(eq(invitationsTable.id, inactiveMembership.id));
+    const { token, invitation } = await expiredInvitation();
+    await db.update(invitationsTable).set({ status: 'declined', declinedAt: getIsoDate() }).where(eq(invitationsTable.id, invitation.id));
 
     const { response } = await resend({ tokenId: token.id });
 
@@ -153,9 +153,9 @@ describe('Resend an invitation', async () => {
   });
 
   it('must not re-mint an accepted or revoked invitation via resend-invitation', async () => {
-    const { token, inactiveMembership } = await expiredInvitation();
+    const { token, invitation } = await expiredInvitation();
     // Accepting the invitation or deleting its channel deletes the row, and its tokens with it.
-    await db.delete(invitationsTable).where(eq(invitationsTable.id, inactiveMembership.id));
+    await db.delete(invitationsTable).where(eq(invitationsTable.id, invitation.id));
     expect(await invitationTokensOf(invitedEmail)).toHaveLength(0);
 
     const { response } = await resend({ tokenId: token.id });
@@ -190,10 +190,10 @@ describe('Resend an invitation', async () => {
     expect(await invitationTokensOf('second-invitee@example.com')).toEqual([second.token]);
   });
 
-  it('must not leave a live link to an invitation answered while it is emailed again', async () => {
+  it('must not leave an active link to an invitation answered while it is emailed again', async () => {
     const organization = await createTestOrganization();
     const admin = await createOrganizationAdminUser('org-admin@example.com', organization.id, adminRole, organization.tenantId);
-    const { inactiveMembership } = await createInvitation({ organization, email: invitedEmail, createdBy: admin.id });
+    const { invitation } = await createInvitation({ organization, email: invitedEmail, createdBy: admin.id });
 
     // `answer` deletes the row and holds its transaction open until the reminder waits on the row's lock.
     let release = () => {};
@@ -205,7 +205,7 @@ describe('Resend an invitation', async () => {
       rowDeleted = resolve;
     });
     const answer = db.transaction(async (tx) => {
-      await tx.delete(invitationsTable).where(eq(invitationsTable.id, inactiveMembership.id));
+      await tx.delete(invitationsTable).where(eq(invitationsTable.id, invitation.id));
       rowDeleted();
       await released;
     });
@@ -277,10 +277,10 @@ describe('Resend a pending invitation from the pending list', async () => {
   const setup = async () => {
     const organization = await createTestOrganization();
     const admin = await createOrganizationAdminUser('org-admin@example.com', organization.id, adminRole, organization.tenantId);
-    const invitation = await createInvitation({ organization, email: invitedEmail, createdBy: admin.id });
+    const created = await createInvitation({ organization, email: invitedEmail, createdBy: admin.id });
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };
-    const path = { tenantId: organization.tenantId, organizationId: organization.id, invitationId: invitation.inactiveMembership.id };
-    return { organization, headers, path, ...invitation };
+    const path = { tenantId: organization.tenantId, organizationId: organization.id, invitationId: created.invitation.id };
+    return { organization, headers, path, ...created };
   };
 
   it('re-sends the invitation with one fresh link', async () => {
@@ -314,8 +314,8 @@ describe('Resend a pending invitation from the pending list', async () => {
   });
 
   it('must not re-mint a declined invitation via the pending list', async () => {
-    const { headers, path, token, inactiveMembership } = await setup();
-    await db.update(invitationsTable).set({ status: 'declined', declinedAt: getIsoDate() }).where(eq(invitationsTable.id, inactiveMembership.id));
+    const { headers, path, token, invitation } = await setup();
+    await db.update(invitationsTable).set({ status: 'declined', declinedAt: getIsoDate() }).where(eq(invitationsTable.id, invitation.id));
 
     const { response, error } = await call(resendInvitation, { path, headers });
 

@@ -23,7 +23,7 @@ interface TombstoneRowsOpts {
 }
 
 /**
- * Soft-deletes the live rows among `ids` in the request's tenant and organization.
+ * Soft-deletes the existing rows among `ids` in the request's tenant and organization.
  * @returns The rows tombstoned; an id that is unknown, outside the tenant or organization, already deleted or refused by `where` is absent.
  */
 export const tombstoneRows = async <T extends TombstoneTable>(

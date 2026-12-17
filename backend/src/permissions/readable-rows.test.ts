@@ -18,7 +18,7 @@ import { AppError } from '#/core/error';
 import { baseDb, getSeedDb } from '#/db/db';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { type OrganizationModel, organizationsTable } from '#/modules/organization/organization-db';
-import { adminDb, createTestOrganization } from '../../tests/helpers';
+import { createTestOrganization, maintenanceDb } from '../../tests/helpers';
 import { clearSecurityTestData } from '../../tests/security/helpers';
 import { getValidChannel } from './get-valid-channel';
 import { channelGrantsWhere } from './read-grants';
@@ -205,7 +205,7 @@ describe('organization list ≍ single read', () => {
     const tenantId = tenantOf && organizations[tenantOf].tenantId;
     const keptIds = keep?.map((key) => organizations[key].id);
 
-    const listed = await adminDb
+    const listed = await maintenanceDb
       .select({ id: organizationsTable.id })
       .from(organizationsTable)
       .where(
@@ -217,7 +217,7 @@ describe('organization list ≍ single read', () => {
       )
       .orderBy(asc(organizationsTable.name), asc(organizationsTable.id));
 
-    const rows = await adminDb
+    const rows = await maintenanceDb
       .select({ id: organizationsTable.id, tenantId: organizationsTable.tenantId, archived: organizationsTable.archived })
       .from(organizationsTable)
       .orderBy(asc(organizationsTable.name), asc(organizationsTable.id));

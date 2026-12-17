@@ -38,7 +38,7 @@ afterEach(async () => {
 });
 
 /**
- * A failed sign-out keeps the cookie: the browser needs the cookie to end the still live session.
+ * A failed sign-out keeps the cookie: the browser needs the cookie to end the still active session.
  * Every sign-out write runs before any cookie is deleted.
  */
 describe('A sign-out that fails', async () => {

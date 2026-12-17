@@ -1,11 +1,11 @@
 <!-- review:unreviewed -->
 # MCP
 
-This document covers the MCP service: one [Model Context Protocol](https://modelcontextprotocol.io) endpoint per organization, exposing opted-in routes as MCP tools to clients with an [OAuth 2.1](https://oauth.net/2.1/) access token.
+This page covers the MCP service: one [Model Context Protocol](https://modelcontextprotocol.io) endpoint per organization, exposing opted-in routes as MCP tools to clients with an [OAuth 2.1](https://oauth.net/2.1/) access token.
 
 ### TL;DR
 
-An AI client connects to `<mcpUrl>/tenants/<tenant>/organizations/<org>/mcp` with an access token from the OAuth service and nothing else. You turn an ordinary route into an MCP tool with `xMcpTool`, and it runs as the person or service account behind the token. A call outside the token's scopes gets an answer naming the scope to step up to.
+An AI client connects to `<mcpUrl>/tenants/<tenant>/organizations/<org>/mcp` with an access token from the OAuth service and nothing else. You turn an ordinary route into an MCP tool with `xMcpTool`, and it runs as the person or service account behind the access token. A call outside the access token's scopes gets an answer naming the scope to step up to.
 
 ## How it fits
 
@@ -31,12 +31,12 @@ The MCP endpoint takes only access tokens. Sessions and API keys are refused on 
 | Request | Response |
 | --- | --- |
 | The protected-resource metadata (`…/mcp/.well-known/oauth-protected-resource`, or the RFC 9728 location under the origin root) | The resource identifier, the authorization server and the read scopes a client starts with (RFC 9728) |
-| A call without a token | 401 with a challenge that says where the metadata lives |
-| An invalid token, or an API key | 401 with the same challenge, naming `invalid_token` and why |
-| A token for another tenant or another organization's endpoint | 401: the audience must be this endpoint or the tenant's REST API |
-| `tools/call` outside the token's scopes | 403 with a challenge and a JSON-RPC error, both naming the scope to step up to |
+| A call without an access token | 401 with a `WWW-Authenticate` challenge that says where the metadata lives |
+| An invalid access token, or an API key | 401 with the same challenge, naming `invalid_token` and why |
+| An access token for another tenant or another organization's endpoint | 401: the audience must be this endpoint or the tenant's REST API |
+| `tools/call` outside the access token's scopes | 403 with a `WWW-Authenticate` challenge and a JSON-RPC error, both naming the scope to step up to |
 
-A client follows the challenge to the OAuth service and retries with a token bound to this organization's resource. A 403 challenge names only the scope the call lacks, never the scopes the token holds. A client asks for both when it consents again.
+A client follows the challenge to the OAuth service and retries with an access token bound to this organization's API resource. A 403 challenge names only the scope the call lacks, never the scopes the access token holds. A client asks for both when it consents again.
 
 ## MCP tools are routes
 
@@ -61,7 +61,7 @@ The OpenAPI spec shows it under `x-mcp-tool`. The rest of a tool is derived from
 | Scope, also in `_meta.scope` | `entity` with the method: `GET` needs `<entity>:read`, anything else `<entity>:write` |
 | `annotations` | Read-only, destructive and idempotent hints from the method |
 
-- **Every tool listed.** `tools/list` includes tools the token may not call. A client sees what to step up to.
+- **Every tool listed.** `tools/list` includes tools the access token may not call. A client sees what to step up to.
 - **JSON result.** The route's JSON answer is the tool result.
 - **Errors as results.** A permission or domain error from the route is a tool result a model can act on.
 - **Invalid params.** Refused arguments or an unknown MCP tool answer a JSON-RPC invalid-params error.
@@ -82,7 +82,7 @@ JSON-RPC 2.0 over Streamable HTTP, with JSON responses:
 
 ## Operational constraints
 
-- **Needs the OAuth service.** Turn on `services.oauth`: without it every call is a 401, since no token can exist.
+- **Needs the OAuth service.** Turn on `services.oauth`: without it every call is a 401, since no access token can exist.
 - **Limits.** A tool call spends the route's limits, plus the endpoint's own limit per account.
 - **No internals.** A server error reaches the model without its message.
 - **Tool descriptions are model-facing English.** They are not translated.

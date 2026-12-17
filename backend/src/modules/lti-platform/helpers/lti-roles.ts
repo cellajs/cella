@@ -15,7 +15,7 @@ const everyCan = Array.from(
 );
 
 /**
- * Checks every input of the app-owned role functions at load: a non-empty list needs a LIS role (LTI Core 1.3, 5.3.7).
+ * Checks every input of the app-owned role functions at boot: a non-empty list needs a LIS role (LTI Core 1.3, 5.3.7).
  * @throws Error naming the function and the input it answered wrongly.
  */
 const validateLisRoles = () => {

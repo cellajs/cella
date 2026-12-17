@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 
 describe('materializeOrphanedLogs', () => {
-  it('must not delete the document rows it writes: every unsaved log goes through the shared routine, and the rows stay', async () => {
+  it('must not delete the document rows it writes: every log not materialized goes through the shared routine, and the rows stay', async () => {
     vi.mocked(findOrphanedLogs).mockResolvedValueOnce([staleRow(), staleRow({ entityId: 'entity-2', organizationId: 'org-2' })]);
 
     await materializeOrphanedLogs();
@@ -48,17 +48,17 @@ describe('materializeOrphanedLogs', () => {
     expect(retireDocument).toHaveBeenCalledWith(staleRow());
   });
 
-  it('keeps the log when it was not saved or compaction throws', async () => {
+  it('keeps the log when it was not materialized or compaction throws', async () => {
     vi.mocked(findOrphanedLogs).mockResolvedValueOnce([staleRow(), staleRow({ entityId: 'entity-2' })]);
     vi.mocked(compactDocument).mockResolvedValueOnce('retry').mockRejectedValueOnce(new Error('db down'));
     await materializeOrphanedLogs();
     expect(retireDocument).not.toHaveBeenCalled();
   });
 
-  it('skips a document that has a live session in this process', async () => {
-    const live = mockDocRef({ entityId: 'entity-live' });
-    joinCollab(live, mockWebSocket());
-    vi.mocked(findOrphanedLogs).mockResolvedValueOnce([staleRow({ entityId: 'entity-live' })]);
+  it('skips a document that has an open session in this process', async () => {
+    const openDoc = mockDocRef({ entityId: 'entity-open' });
+    joinCollab(openDoc, mockWebSocket());
+    vi.mocked(findOrphanedLogs).mockResolvedValueOnce([staleRow({ entityId: 'entity-open' })]);
     await materializeOrphanedLogs();
     expect(compactDocument).not.toHaveBeenCalled();
     expect(retireDocument).not.toHaveBeenCalled();

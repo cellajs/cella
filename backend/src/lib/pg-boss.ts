@@ -17,7 +17,7 @@ export const jobsSchema = appConfig.mode === 'test' ? 'pgboss_test' : 'pgboss';
 const poolMax: Record<JobsRole, number> = { producer: 2, consumer: 5, supervisor: 5 };
 
 /**
- * pg-boss options on the runtime DSN; the migrate companion installs and upgrades the job store on the admin DSN.
+ * pg-boss options on the runtime DSN; the migrate companion installs and upgrades the job store on the maintenance DSN.
  * `reindex` is off because index rebuilds need the table owner.
  */
 export function jobsOptions(role: JobsRole, overrides: Partial<ConstructorOptions> = {}): ConstructorOptions {

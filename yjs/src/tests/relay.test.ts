@@ -15,7 +15,7 @@ import {
   buildSyncStep1,
   buildSyncStep2,
   buildSyncUpdate,
-  decodeGeneration,
+  decodeSeedId,
   decodeSyncStep1,
   decodeSyncStep2,
   deferred,
@@ -103,39 +103,39 @@ describe('applyFrame: sync step 1', () => {
     expect(storage.seedDocument).toHaveBeenCalledWith(doc, expect.any(Function));
     // From an empty fragment, two first writers would create two block groups, of which the editor shows one.
     expect(blocksOf(decodeSyncStep2(ws.sent[2]))?.map((block) => block.type)).toEqual(['paragraph']);
-    // The generation comes first: a client of another generation drops its document before it merges the state.
-    expect(decodeGeneration(ws.sent[0])).toBe(storage.generations.get(storageKey(doc)));
+    // The seed id comes first: a client of another seed id drops its document before it merges the state.
+    expect(decodeSeedId(ws.sent[0])).toBe(storage.seedIds.get(storageKey(doc)));
     const frames = decodeFrames(ws.sent);
     expect(frames.map((f) => f.sync)).toEqual([1, 0]);
   });
 
-  it('announces the same generation at every handshake of a document, and a new one once it was retired and reseeded', async () => {
+  it('announces the same seed id at every handshake of a document, and a new one once it was retired and reseeded', async () => {
     const { ctx: c, doc, key, ws } = session();
     await applyFrame(c, ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
     await applyFrame(c, ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
-    const [first, , , , second] = ws.sent.map(decodeGeneration);
+    const [first, , , , second] = ws.sent.map(decodeSeedId);
     expect(first).toBe(second);
 
     storage.bases.delete(key);
-    storage.generations.delete(key);
+    storage.seedIds.delete(key);
     await applyFrame(c, ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
     expect(ws.closed?.code).toBe(1013);
     const next = session({ entityId: doc.entityId });
     await applyFrame(next.ctx, next.ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
-    expect(decodeGeneration(next.ws.sent[0])).not.toBe(first);
+    expect(decodeSeedId(next.ws.sent[0])).not.toBe(first);
     expect(storage.seedDocument).toHaveBeenCalledTimes(2);
   });
 
-  it('must not seed a new generation under a session that loaded another: the session ends with 1013 and a fresh one reseeds', async () => {
+  it('must not seed under a new seed id in a session that loaded another: the session ends with 1013 and a fresh one reseeds', async () => {
     const { ctx: c, doc, key, ws, collab } = session();
     const peer = mockWebSocket();
     joinCollab(doc, peer);
     await applyFrame(c, ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
-    expect(collab.generation).toBe(storage.generations.get(key));
+    expect(collab.seedId).toBe(storage.seedIds.get(key));
 
-    // The document was retired; a socket handshakes before the notice or the live stamp ends the session.
+    // The document was retired; a socket handshakes before the notice or the active stamp ends the session.
     storage.bases.delete(key);
-    storage.generations.delete(key);
+    storage.seedIds.delete(key);
     await applyFrame(c, peer, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
 
     expect(storage.seedDocument).toHaveBeenCalledTimes(1);
@@ -148,7 +148,7 @@ describe('applyFrame: sync step 1', () => {
     const next = session({ entityId: doc.entityId });
     await applyFrame(next.ctx, next.ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
     expect(storage.seedDocument).toHaveBeenCalledTimes(2);
-    expect(decodeGeneration(next.ws.sent[0])).toBe(storage.generations.get(key));
+    expect(decodeSeedId(next.ws.sent[0])).toBe(storage.seedIds.get(key));
   });
 
   it('must not seed a document for an entity deleted since its socket was authorized: the session ends with 1013', async () => {
@@ -235,7 +235,7 @@ describe('applyFrame: sync step 1', () => {
     committing.release();
     await handshake;
 
-    // A client drops every sync frame before the `Generation`: the update follows the answer, which lacks the update.
+    // A client drops every sync frame before the `SeedId`: the update follows the answer, which lacks the update.
     expect(joiner.sent.map(peekMessageType)).toEqual([4, 6, 0, 0, 0]);
     expect(joiner.sent.slice(2).map((frame) => frame[1])).toEqual([1, 0, 2]);
     expect(readMap(decodeSyncStep2(joiner.sent[2]))).toEqual({});
@@ -467,7 +467,7 @@ describe('applyFrame: Saved', () => {
     expect(ws.sent.slice(4)).toEqual([savedFrame, savedFrame]);
   });
 
-  it('must not answer a Step1: the handshake answer is the generation, the refusal, a Step2 and a Step1', async () => {
+  it('must not answer a Step1: the handshake answer is the seed id, the refusal, a Step2 and a Step1', async () => {
     const { ctx: c, ws } = session();
     await applyFrame(c, ws, step1());
     await applyFrame(c, ws, step1());
@@ -498,9 +498,9 @@ describe('applyFrame: Saved', () => {
     await applyFrame(c, ws, buildSyncStep2());
     ws.sent.length = 0;
 
-    // The entity was deleted, which retired the document: the append finds no row of its generation.
+    // The entity was deleted, which retired the document: the append finds no row of its seed id.
     storage.bases.delete(key);
-    storage.generations.delete(key);
+    storage.seedIds.delete(key);
     await applyFrame(c, ws, buildSyncUpdate(mapUpdate('k', 1)));
 
     expect(storage.logs.get(key)).toBeUndefined();
@@ -510,7 +510,7 @@ describe('applyFrame: Saved', () => {
     expect(getCollab(collab.doc)).toBeUndefined();
   });
 
-  it('must not answer an update logged while its session ended: that generation is void', async () => {
+  it('must not answer an update logged while its session ended: that seed id is void', async () => {
     const { ctx: c, key, ws, collab } = session();
     await applyFrame(c, ws, step1());
     await applyFrame(c, ws, buildSyncStep2());
@@ -1141,7 +1141,7 @@ describe('compaction', () => {
     await applyFrame(c, ws, buildSyncStep2(mapUpdate('a', 1)));
     // The entity was deleted before the window closed, and its retirement took the document row and its log.
     storage.bases.delete(key);
-    storage.generations.delete(key);
+    storage.seedIds.delete(key);
     storage.logs.delete(key);
 
     await vi.advanceTimersByTimeAsync(3000);
@@ -1167,7 +1167,7 @@ describe('catch-up: log rows the session has not relayed', () => {
     return appended.id;
   }
   /** A session whose two sockets both completed their handshake, with what they received so far cleared. */
-  async function liveSession() {
+  async function openSession() {
     const opened = seededSession();
     const peer = mockWebSocket();
     joinCollab(opened.doc, peer);
@@ -1185,7 +1185,7 @@ describe('catch-up: log rows the session has not relayed', () => {
   }
 
   it('relays a row a notice announces to every socket of the session, once, and schedules compaction', async () => {
-    const { doc, key, ws, peer, collab } = await liveSession();
+    const { doc, key, ws, peer, collab } = await openSession();
     const logId = await outsideWrite(doc, key, 1);
 
     onLogNotice({ ...doc, logIds: [logId] });
@@ -1219,10 +1219,10 @@ describe('catch-up: log rows the session has not relayed', () => {
   });
 
   it("must not relay a socket's own update back through its notice, even one that arrives before the append returns", async () => {
-    const { ctx: c, doc, key, ws, peer } = await liveSession();
+    const { ctx: c, doc, key, ws, peer } = await openSession();
     const gate = deferred();
     let logged: number | undefined;
-    storage.appendUpdate.mockImplementationOnce(async (_doc, userId, payload, _generation, _maxHeldBytes, onLogged) => {
+    storage.appendUpdate.mockImplementationOnce(async (_doc, userId, payload, _seedId, _maxHeldBytes, onLogged) => {
       const list = storage.logs.get(key) ?? [];
       logged = 5000 + list.length;
       list.push({ id: logged, payload, userId });
@@ -1248,7 +1248,7 @@ describe('catch-up: log rows the session has not relayed', () => {
   });
 
   it('catches up a batched notice whose newest row it relayed already, for an older row that committed after it', async () => {
-    const { doc, key, ws, peer, collab } = await liveSession();
+    const { doc, key, ws, peer, collab } = await openSession();
     const older = await outsideWrite(doc, key, 1);
     const newer = await outsideWrite(doc, key, 2);
     // An earlier read relayed the newer row while the older one was still uncommitted.
@@ -1264,7 +1264,7 @@ describe('catch-up: log rows the session has not relayed', () => {
   });
 
   it('must not read for a batched notice of its own appends: each row was counted seen before it committed', async () => {
-    const { ctx: c, doc, ws, peer } = await liveSession();
+    const { ctx: c, doc, ws, peer } = await openSession();
     await applyFrame(c, ws, buildSyncUpdate(mapUpdate('one', 1)));
     await applyFrame(c, ws, buildSyncUpdate(mapUpdate('two', 2)));
     const ids = [...getCollab(doc)!.seen];
@@ -1279,7 +1279,7 @@ describe('catch-up: log rows the session has not relayed', () => {
   });
 
   it('ends the session with 1013 at a retired notice, deleting nothing: the reconnect is told the entity is gone', async () => {
-    const { ctx: c, doc, key, ws, peer } = await liveSession();
+    const { ctx: c, doc, key, ws, peer } = await openSession();
     await applyFrame(c, ws, buildSyncUpdate(mapUpdate('k', 1)));
 
     onLogNotice({ ...doc, retired: true });
@@ -1292,7 +1292,7 @@ describe('catch-up: log rows the session has not relayed', () => {
   });
 
   it('catches up a missed notice at the next handshake: the other sockets get the row, the handshaking one its answer', async () => {
-    const { doc, key, ws, peer, peerCtx } = await liveSession();
+    const { doc, key, ws, peer, peerCtx } = await openSession();
     await outsideWrite(doc, key, 2);
 
     await applyFrame(peerCtx, peer, step1());
@@ -1303,8 +1303,8 @@ describe('catch-up: log rows the session has not relayed', () => {
     leaveCollab(doc, peer);
   });
 
-  it('catches up a missed notice at the live stamp, a minute later at most', async () => {
-    const { doc, key, ws, peer } = await liveSession();
+  it('catches up a missed notice at the active stamp, a minute later at most', async () => {
+    const { doc, key, ws, peer } = await openSession();
     await outsideWrite(doc, key, 3);
 
     await vi.advanceTimersByTimeAsync(59_000);
@@ -1317,7 +1317,7 @@ describe('catch-up: log rows the session has not relayed', () => {
   });
 
   it('relays a missed row before compaction folds it, and forgets the rows it folded', async () => {
-    const { ctx: c, doc, key, ws, peer, collab } = await liveSession();
+    const { ctx: c, doc, key, ws, peer, collab } = await openSession();
     await applyFrame(c, ws, buildSyncUpdate(mapUpdate('typed', 1)));
     await outsideWrite(doc, key, 4);
     const gate = deferred();
@@ -1340,7 +1340,7 @@ describe('catch-up: log rows the session has not relayed', () => {
   });
 
   it('must not read once per notice in a burst: one read runs and one waits for the rest', async () => {
-    const { doc, key, ws, peer } = await liveSession();
+    const { doc, key, ws, peer } = await openSession();
     const gate = deferred();
     gates.set('findLog', gate.promise);
     const ids: number[] = [];
@@ -1364,12 +1364,12 @@ describe('catch-up: log rows the session has not relayed', () => {
   });
 
   it('catches every session up after the listener reconnects, and ends one whose document is gone', async () => {
-    const first = await liveSession();
-    const second = await liveSession();
+    const first = await openSession();
+    const second = await openSession();
     await outsideWrite(first.doc, first.key, 5);
     await outsideWrite(second.doc, second.key, 6);
     // Deleted while no notice could arrive: the retirement took its rows.
-    const gone = await liveSession();
+    const gone = await openSession();
     storage.bases.delete(gone.key);
     storage.logs.delete(gone.key);
 

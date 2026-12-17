@@ -5,7 +5,7 @@ import { i18n, plainText } from '../../../../emails/i18n';
 import { defineEmailTemplate, plainParam } from '../../../../emails/types';
 
 interface MentionStatic {
-  /** Empty string when the actor is gone; the copy falls back to a generic subject. */
+  /** Empty string when the actor is gone; the copy falls back to a generic name. */
   actorName: string;
   channelName: string;
 }

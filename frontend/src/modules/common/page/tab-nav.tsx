@@ -25,7 +25,7 @@ interface PageTabNavProps extends NavTabOptions {
   /** The route whose children (`staticData.navTab`) and tabs slot make the tabs. */
   parentRouteId: string;
   header?: PageHeaderContent;
-  /** At the end of the bar, only where the route hosts data tabs. */
+  /** At the end of the bar, only where the route shows data tabs. */
   end?: ReactNode;
   className?: string;
 }

@@ -9,7 +9,7 @@ import { findInviteeAccounts } from '#/modules/memberships/memberships-queries';
 import type { inviteOutcomeSchema, membershipCheckBodySchema } from '#/modules/memberships/memberships-schema';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { requirePeopleRead } from '#/permissions/visible-people';
+import { requirePeopleRead } from '#/permissions/readable-people';
 import type { channelRefSchema } from '#/schemas';
 
 type InviteOutcome = z.infer<typeof inviteOutcomeSchema>;
@@ -34,14 +34,14 @@ interface PlanInvitesInput {
   entity: { id: string } & Record<string, unknown>;
   channelType: ChannelEntityType;
   /** Invitations to this draft wait for its publish: nobody joins it at once. */
-  held: boolean;
+  draft: boolean;
 }
 
 /**
  * What an invite does with each address.
  * The outcome rests only on what the inviter already sees: anyone may invite any address.
  */
-export async function planInvites(ctx: PlanContext, { emails, entity, channelType, held }: PlanInvitesInput): Promise<PlannedAddress[]> {
+export async function planInvites(ctx: PlanContext, { emails, entity, channelType, draft }: PlanInvitesInput): Promise<PlannedAddress[]> {
   const uniqueEmails = [...new Set(emails)];
   const parent = menuParentOf({ ...entity, entityType: channelType });
 
@@ -69,7 +69,7 @@ export async function planInvites(ctx: PlanContext, { emails, entity, channelTyp
       return { email, outcome: 'member', userId: account.userId, role: account.membershipRole };
 
     // An organization member the inviter cannot see gets an invitation like an outsider.
-    const joinsDirectly = channelType !== 'organization' && !!account.orgMembershipId && account.visible && isListedAddress && !held;
+    const joinsDirectly = channelType !== 'organization' && !!account.orgMembershipId && account.visible && isListedAddress && !draft;
     if (joinsDirectly) return { email, outcome: 'add', userId: account.userId };
 
     return { email, outcome: 'invite', userId: account.userId };
@@ -91,6 +91,6 @@ export async function checkInvitesOp(ctx: UserContext & OrgContext, { emails, ch
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'update');
   requirePeopleRead(ctx, channelType, entity);
 
-  const plan = await planInvites(ctx, { emails, entity, channelType, held: true });
+  const plan = await planInvites(ctx, { emails, entity, channelType, draft: true });
   return { outcomes: plan.map((item) => toInviteOutcome(item.outcome === 'add' ? { ...item, outcome: 'invite' } : item)) };
 }

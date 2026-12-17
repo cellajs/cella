@@ -3,7 +3,7 @@
 import { sql, TransactionRollbackError } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { boundHostTrigger, boundHostTriggerSql } from '../scripts/migrations/10-bound-hosts.migration';
-import { adminDb } from './helpers';
+import { maintenanceDb } from './helpers';
 
 const host = '0193e8b2-0000-7000-8000-000000000001';
 const otherHost = '0193e8b2-0000-7000-8000-000000000002';
@@ -13,26 +13,26 @@ const boundDraft = '0193e8b2-0000-7000-8000-000000000004';
 
 interface HostRow {
   id: string;
-  bound_version: number;
+  bound_counter: number;
   stx: Record<string, unknown>;
 }
-type Tx = Parameters<Parameters<typeof adminDb.transaction>[0]>[0];
+type Tx = Parameters<Parameters<typeof maintenanceDb.transaction>[0]>[0];
 
 /** The template declares no product binding: the touch runs on two test tables that the rollback drops. */
 describe('the touch of a bound host', () => {
-  it('moves each live host once per statement, keeps purges and drafts silent and refuses a row that changes its host', async () => {
-    const versions: number[][] = [];
+  it('moves each existing host once per statement, keeps purges and drafts silent and refuses a row that changes its host', async () => {
+    const counters: number[][] = [];
     let touchedStx: Record<string, unknown> = {};
     const readHosts = async (tx: Tx) => {
-      const { rows } = await tx.execute<HostRow>(sql`SELECT id, bound_version, stx FROM bound_test_hosts ORDER BY id`);
-      versions.push(rows.map(({ bound_version }) => bound_version));
+      const { rows } = await tx.execute<HostRow>(sql`SELECT id, bound_counter, stx FROM bound_test_hosts ORDER BY id`);
+      counters.push(rows.map(({ bound_counter }) => bound_counter));
       return rows;
     };
 
     await expect(
-      adminDb.transaction(async (tx) => {
+      maintenanceDb.transaction(async (tx) => {
         await tx.execute(
-          sql`CREATE TABLE public.bound_test_hosts (id uuid PRIMARY KEY, bound_version integer NOT NULL DEFAULT 0, stx jsonb NOT NULL, deleted_at timestamptz)`,
+          sql`CREATE TABLE public.bound_test_hosts (id uuid PRIMARY KEY, bound_counter integer NOT NULL DEFAULT 0, stx jsonb NOT NULL, deleted_at timestamptz)`,
         );
         await tx.execute(
           sql`CREATE TABLE public.bound_test_rows (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), host_id uuid, published_at timestamptz DEFAULT now(), deleted_at timestamptz)`,
@@ -40,8 +40,8 @@ describe('the touch of a bound host', () => {
         const touch = boundHostTrigger({
           tableName: 'bound_test_rows',
           hostTableName: 'bound_test_hosts',
-          hostColumn: 'host_id',
-          boundVersionColumn: 'bound_version',
+          boundHostColumn: 'host_id',
+          boundCounterColumn: 'bound_counter',
           publishedColumn: 'published_at',
         });
         await tx.execute(sql.raw(boundHostTriggerSql(touch)));
@@ -82,7 +82,7 @@ describe('the touch of a bound host', () => {
       }),
     ).rejects.toThrow(TransactionRollbackError);
 
-    expect(versions).toEqual([
+    expect(counters).toEqual([
       [1, 0],
       [2, 0],
       [2, 1],

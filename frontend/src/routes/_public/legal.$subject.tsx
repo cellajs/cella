@@ -3,14 +3,14 @@
 import { createFileRoute } from '@tanstack/react-router';
 import i18n from 'i18next';
 import { z } from 'zod';
-import { defaultLegalSubject, legalConfig, legalSubjects } from '~/modules/legal/legal-config';
+import { defaultLegalPageId, legalConfig, legalPageIds } from '~/modules/legal/legal-config';
 import { LegalPage } from '~/modules/legal/legal-page';
 import { legalTextComponents } from '~/modules/legal/legal-text-components';
 import { pageHead } from '~/utils/app-title';
 
 export const Route = createFileRoute('/_public/legal/$subject')({
   params: {
-    parse: (params) => ({ subject: z.enum(legalSubjects).catch(defaultLegalSubject).parse(params.subject) }),
+    parse: (params) => ({ subject: z.enum(legalPageIds).catch(defaultLegalPageId).parse(params.subject) }),
     stringify: (params) => ({ subject: params.subject }),
   },
   // The text and a language outside the bundle load before the first paint: a lazy text that suspends shows a bare title

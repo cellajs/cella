@@ -43,7 +43,7 @@ export interface LtiRoleFacts {
 }
 
 /**
- * The channel type an LTI context becomes, or null for a launch that counts as one without a context, which admits
+ * The channel type an LTI context becomes, or null for a launch that counts as one without a context, which provisions
  * nobody new. The app fills this pinned file: a channel below the organization, one type per kind of context (a
  * course, a group), or the organization itself. The template's answer: the organization for a LIS course or group type,
  * or for no type, which some platforms send; null for any other, such as Canvas's `Account` and `User` navigation.

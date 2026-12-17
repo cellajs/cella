@@ -1,11 +1,11 @@
 <!-- review:unreviewed -->
 # Jobs
 
-This document covers the jobs service on [pg-boss](https://github.com/timgit/pg-boss): declaring cron jobs, queues and daemons, the job store and operating it.
+This page covers the jobs service on [pg-boss](https://github.com/timgit/pg-boss): declaring cron jobs, queues and daemons, the job store and operating it.
 
 ### TL;DR
 
-Modules declare cron jobs and queues the way they declare routes. One jobs service per deployment runs the schedule and the template's queues, and the API only enqueues. The job store is a schema in the app's PostgreSQL database: no broker to run.
+Modules declare cron jobs and queues the way they declare routes. One jobs service per deployment runs the schedule and the template's queues, and the API only enqueues. The job store is a Postgres schema in the app's database: no broker to run.
 
 ## How it fits
 
@@ -72,14 +72,14 @@ A start that throws fails the service's boot. Every service loads every module, 
 
 ## Roles and the store
 
-Only the installer migrates the job store: every other process connects as the database's runtime role.
+Only the installer migrates the job store: every other process connects as `runtime_role`.
 
-- **Installer**: the migrate companion. It installs or upgrades the schema and creates every declared queue over the admin connection. It refuses to start over a background migration that never completed or a queue table name pg-boss would not derive, and names each.
+- **Installer**: the migrate companion. It installs or upgrades the schema and creates every declared queue over the maintenance connection. It refuses to start over a background migration that never completed or a queue table name pg-boss would not derive, and names each.
 - **Producer**: the API. It only enqueues.
 - **Consumer**: a process that works the queues declared without a handler.
 - **Supervisor**: the jobs service, one per deployment: supervision, cron and the template's handlers.
 
-The runtime role cannot delete or empty a queue. A queue is declared on its module, and the release creates it.
+`runtime_role` cannot delete or empty a queue. A queue is declared on its module, and the release creates it.
 
 ## Operating
 
@@ -87,8 +87,8 @@ The `jobs` component of `/health?depth=full` grades the scheduler and the queues
 
 The component degrades when the scheduler stalls, a queue backs up or dead letters wait, and its reason names which. It never fails: jobs can wait minutes, and a deploy's switch must not wait on them.
 
-You run index rebuilds, since the supervisor runs as the runtime role. For those and for recent failures, query the job store schema over the admin connection.
+You run index rebuilds, since the supervisor runs as `runtime_role`. For those and for recent failures, query the job store schema over the maintenance connection.
 
-### Connection budget
+### Database connections
 
-Every pool of every process draws on the database's one `max_connections`, the job store's included. Pool maxima are ceilings, not footprints. The managed database's metrics show the real count. Shrink pools before raising the limit: raising it restarts an instance that has no standby. You set a deployed service's pool size in its `env` in [description.yml](../infra/description.yml).
+Every database pool of every process draws on the database's one `max_connections`, the job store's included. Pool maxima are ceilings, not footprints. The managed database's metrics show the real count. Shrink database pools before raising the limit: raising it restarts an instance that has no standby. You set a deployed service's pool size in its `env` in [description.yml](../infra/description.yml).

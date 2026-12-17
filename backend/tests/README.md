@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Tests
 
-All backend tests. See [Testing](../../cella/docs/TESTING.md) for modes, placement rules, and the test database.
+All backend tests. See [Testing](../../cella/docs/TESTING.md) for test suites, placement rules, and the test database.
 
 ## Structure
 

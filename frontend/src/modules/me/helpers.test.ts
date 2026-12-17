@@ -28,7 +28,7 @@ describe('who this browser is, as /me answers it', () => {
     endSession.mockClear();
   });
 
-  it("must not hand one account's caches to another: /me naming another user than the live one ends the session as replaced", async () => {
+  it("must not hand one account's caches to another: /me naming another user than the current one ends the session as replaced", async () => {
     server.me = { user: first, isSystemAdmin: false };
     await getAndSetMe();
     expect(state()).toMatchObject({ user: first, lastUser: lastUserOf(first) });

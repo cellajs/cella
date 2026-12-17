@@ -2,7 +2,7 @@
 
 import type { StreamSignal } from 'sdk';
 import { invalidateChannelList, invalidateChannelsInside } from '~/modules/entities/channel-caches';
-import { spreadSlot } from '~/query/sync/fetch-prioritizer';
+import { spreadMoment } from '~/query/sync/fetch-prioritizer';
 
 /** How long a refresh waits for more signals: an archive sends a signal per changed channel, in one burst. */
 const burstMs = 100;
@@ -34,5 +34,5 @@ export function handleChannelUpdated({ organizationId, subjectId, spreadWindow }
   const pending = windowMs > 0 ? atSlot : afterBurst;
   if (subjectId && subjectId !== organizationId) pending.channelIds.add(subjectId);
   else pending.organizationIds.add(organizationId);
-  pending.timer ??= setTimeout(() => refresh(pending), Math.max(burstMs, spreadSlot(`channel.updated:${organizationId}`, windowMs)));
+  pending.timer ??= setTimeout(() => refresh(pending), Math.max(burstMs, spreadMoment(`channel.updated:${organizationId}`, windowMs)));
 }

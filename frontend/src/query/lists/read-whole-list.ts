@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { userReadShare } from 'shared/sync/sync-pace';
+import { userReadFraction } from 'shared/sync/sync-pace';
 import { ApiError, isTransient } from '~/lib/api';
 import { rateLimitWaitMs } from '~/lib/rate-limits';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
@@ -46,7 +46,7 @@ const retryAfterMs = (error: unknown) => {
 /** Waits for the user's share of the read rate limit before each try, and retries a transient failure. */
 export async function readRequest<T>(send: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   for (let failures = 0; ; ) {
-    await pause(rateLimitWaitMs(userReadShare), signal);
+    await pause(rateLimitWaitMs(userReadFraction), signal);
     try {
       return await abortable(send(), signal);
     } catch (error) {
@@ -97,7 +97,7 @@ interface ReadWholeListOptions {
 }
 
 /**
- * Every row, each `id` once; paged by `readListPage` in an order no edit changes, it misses no row live throughout.
+ * Every row, each `id` once; paged by `readListPage` in an order no edit changes, it misses no row that exists throughout.
  * @throws IncompleteReadError or ShiftedReadError when the last pass fails; the signal's reason once it aborts.
  */
 export async function readWholeList<T>(fetchPage: FetchPage<T>, { list, signal, onProgress }: ReadWholeListOptions): Promise<T[]> {

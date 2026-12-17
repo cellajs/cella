@@ -4,7 +4,7 @@ import { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
 import { schemaTags } from '#/core/openapi-helpers';
 import { sessionBaseSchema } from '#/modules/auth/core';
-import { mockConnectedApp, mockMeResponse, mockUploadTokenResponse } from '#/modules/me/me-mocks';
+import { mockAuthorizedApp, mockMeResponse, mockUploadTokenResponse } from '#/modules/me/me-mocks';
 import { inviteeInvitationSchema } from '#/modules/memberships/memberships-schema';
 import { userFlagsSchema, userSchema, userUpdateBodySchema } from '#/modules/user/user-schema';
 import { validIdSchema, validUuidSchema } from '#/schemas';
@@ -71,10 +71,10 @@ export const mePendingInvitationSchema = z.object({
     .openapi({ description: 'The name of the organization the channel is in; null for an invitation to an organization.' }),
 });
 
-/** The path of one connected app. */
-export const connectedAppParamSchema = z.object({ connectedAppId: validIdSchema });
+/** The path of one authorized app. */
+export const authorizedAppParamSchema = z.object({ authorizedAppId: validIdSchema });
 
-export const connectedAppSchema = z
+export const authorizedAppSchema = z
   .object({
     id: z.string(),
     clientId: z.string(),
@@ -86,8 +86,8 @@ export const connectedAppSchema = z
   })
   .openapi({
     description:
-      'An app the signed-in user consented to: its OAuth client, the scopes it may use and when the consent expires. Listed under Connected apps in account settings, where the user can revoke it.',
-    example: mockConnectedApp(),
+      'An app the signed-in user consented to: its OAuth client, the scopes it may use and when the consent expires. Listed under Authorized apps in account settings, where the user can revoke it.',
+    example: mockAuthorizedApp(),
   });
 
-export type ConnectedApp = z.infer<typeof connectedAppSchema>;
+export type AuthorizedApp = z.infer<typeof authorizedAppSchema>;

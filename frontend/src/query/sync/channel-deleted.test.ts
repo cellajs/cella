@@ -61,7 +61,7 @@ const { queryClient } = await import('~/query/query-client');
 const { onRowsMissed, onRowsRemoved } = await import('~/query/sync/sync-events');
 const { handleChannelDeleted } = await import('~/query/sync/channel-deleted');
 const { startOver } = await import('~/query/sync/sync-cursor');
-const { resetSyncRecord } = await import('~/query/sync/sync-store');
+const { resetSyncCheckpoint } = await import('~/query/sync/sync-store');
 
 // The synthetic types exist only in this file's shared mock, hence the casts.
 const taskType = 'task' as ProductEntityType;
@@ -93,7 +93,7 @@ const sections: QueryKey = sectionKeys.list.org('org-1');
 const steps: QueryKey = stepKeys.list.org('org-1');
 
 /** The caller's cache: p1's rows in lists and details, p2's beside them, and a membership in p1. */
-function seedCache() {
+function primeCache() {
   queryClient.setQueryData(homeOfP1, list([task('t1', 'p1'), task('t2', 'p1')]));
   queryClient.setQueryData(homeOfP2, list([task('t3', 'p2')]));
   queryClient.setQueryData(acrossProjects, list([task('t1', 'p1'), task('t3', 'p2')]));
@@ -126,12 +126,12 @@ afterEach(() => {
   vi.useRealTimers();
   queryClient.clear();
   vi.clearAllMocks();
-  resetSyncRecord();
+  resetSyncCheckpoint();
 });
 
 describe('channel.deleted', () => {
   it('drops the cached rows a deleted project took by cascade, the project itself, and invalidates the lists of what lived below it', () => {
-    seedCache();
+    primeCache();
     const removed: string[] = [];
     const missed: string[] = [];
     const stop = onRowsRemoved(({ channelId, ids }) => removed.push(...ids.map((id) => `${channelId}:${id}`)));
@@ -161,7 +161,7 @@ describe('channel.deleted', () => {
   });
 
   it('drops the channels inside the deleted one and their rows in one pass: a cascade sends one signal, for its root', () => {
-    seedCache();
+    primeCache();
 
     handleChannelDeleted(signal());
 
@@ -172,7 +172,7 @@ describe('channel.deleted', () => {
   });
 
   it('missed while away, it names no channel: the lists of every type below a channel are invalidated, and no row is dropped', () => {
-    seedCache();
+    primeCache();
 
     handleChannelDeleted(signal({ subjectId: null }));
 
@@ -183,9 +183,9 @@ describe('channel.deleted', () => {
   });
 
   it('missed while away, must not refetch a list when a start-over refetch is due', () => {
-    seedCache();
+    primeCache();
     const invalidated = vi.spyOn(queryClient, 'invalidateQueries');
-    // A new generation runs every versioned signal once and makes the start-over refetch due.
+    // A new generation runs every counted signal once and makes the start-over refetch due.
     startOver(10_000);
     invalidated.mockClear();
 

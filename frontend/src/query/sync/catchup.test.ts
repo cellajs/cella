@@ -76,12 +76,12 @@ stubLocalStorage();
 const { createEntityKeys } = await import('~/query/lists/create-query-keys');
 const { registerEntityQueryKeys, rangeChunkSize } = await import('~/query/lists/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
-const { catchupViews, cursorOf, resetSyncRecord, restoreSyncRecord, setCursor, setSignalVersion, signalVersionOf, syncStore } = await import(
+const { catchupLanes, cursorOf, resetSyncCheckpoint, restoreSyncCheckpoint, setCursor, setSignalCounter, signalCounterOf, syncStore } = await import(
   '~/query/sync/sync-store'
 );
 const { isRefetchDue, msUntilRefetch } = await import('~/query/sync/sync-cursor');
 const { enqueueRange, flushAllNow, resetFetchPrioritizer } = await import('~/query/sync/fetch-prioritizer');
-const { declareViewsFromMemberships, handleStreamCatchup } = await import('~/query/sync/catchup');
+const { declareLanesFromMemberships, handleStreamCatchup } = await import('~/query/sync/catchup');
 const { refetchMemberships } = await import('~/modules/me/memberships-cache');
 const { meKeys } = await import('~/modules/me/query');
 const { handleStreamSignal } = await import('~/query/sync/stream-signals');
@@ -98,7 +98,7 @@ defineFrontendModule({
 
 // The fetch prioritizer holds module state, cleared between tests.
 afterEach(() => resetFetchPrioritizer());
-// A device that caught up before, unless a case starts from a fresh store.
+// A device that caught up before, unless a case starts from a new store.
 beforeEach(() => syncStore.setState({ caughtUpAt: Date.now() }));
 
 const rangeRequest = (afterSeq: number, untilSeq: number) => ({
@@ -107,9 +107,9 @@ const rangeRequest = (afterSeq: number, untilSeq: number) => ({
   query: { afterSeq, untilSeq, maxPageSize: rangeChunkSize },
 });
 
-const okViewResponse = (frontier: number): CatchUpMyStreamResponse => ({
+const okLaneResponse = (frontier: number): CatchUpMyStreamResponse => ({
   organizations: {},
-  views: [{ organizationId: 'org-1', productType: 'attachment', status: 'ok', frontier }],
+  lanes: [{ organizationId: 'org-1', productType: 'attachment', status: 'ok', frontier }],
   generation: 1,
 });
 
@@ -119,10 +119,10 @@ const observeList = (queryKey: readonly unknown[]) => {
   return { listFetch, unsubscribe };
 };
 
-describe('catchup processor (view-driven)', () => {
+describe('catchup processor (lane-driven)', () => {
   afterEach(() => {
     queryClient.clear();
-    resetSyncRecord();
+    resetSyncCheckpoint();
     vi.clearAllMocks();
   });
 
@@ -134,7 +134,7 @@ describe('catchup processor (view-driven)', () => {
     }));
     registerEntityQueryKeys(keys, rangeFetch);
     const staleList = { results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'stale' }], totalSize: 1 };
-    const answer = okViewResponse(6);
+    const answer = okLaneResponse(6);
 
     // The leader was at 5 when it sent the request this answers.
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 5);
@@ -152,7 +152,7 @@ describe('catchup processor (view-driven)', () => {
     expect(queryClient.getQueryData(keys.list.org('org-1'))).toMatchObject({ results: [{ id: 'attachment-1', name: 'fresh' }] });
   });
 
-  // A cascaded delete stamps no seq: a range read never reaches a frontier row that left with its channel.
+  // A cascaded delete gets no seq: a range fetch never reaches a frontier row that left with its channel.
   it('must not hold the cursor at a frontier no fetch can deliver: the next catchup fetches nothing', async () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [{ id: 'attachment-6', organizationId: 'org-1', seq: 6 }], totalSize: 1 }));
@@ -160,8 +160,8 @@ describe('catchup processor (view-driven)', () => {
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 4);
     queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
 
-    await handleStreamCatchup(okViewResponse(9));
-    await handleStreamCatchup(okViewResponse(9));
+    await handleStreamCatchup(okLaneResponse(9));
+    await handleStreamCatchup(okLaneResponse(9));
 
     expect(rangeFetch).toHaveBeenCalledExactlyOnceWith(rangeRequest(4, 9));
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(9);
@@ -172,11 +172,11 @@ describe('catchup processor (view-driven)', () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'renamed', seq: 43 }], totalSize: 1 }));
     registerEntityQueryKeys(keys, rangeFetch);
-    // A fresh profile whose route loader read before the subscription: the frontier cannot vouch for its rows.
-    resetSyncRecord();
+    // A new profile whose route loader read before the subscription: the frontier cannot vouch for its rows.
+    resetSyncCheckpoint();
     queryClient.setQueryData(keys.list.org('org-1'), { results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'loaded' }], totalSize: 1 });
 
-    await handleStreamCatchup(okViewResponse(42));
+    await handleStreamCatchup(okLaneResponse(42));
 
     expect(rangeFetch).not.toHaveBeenCalled();
     expect(refetchMemberships).not.toHaveBeenCalled();
@@ -184,14 +184,14 @@ describe('catchup processor (view-driven)', () => {
     expect(queryClient.getQueryState(keys.list.org('org-1'))?.isInvalidated).toBe(true);
 
     // The reload's catchup.
-    await handleStreamCatchup(okViewResponse(43));
+    await handleStreamCatchup(okLaneResponse(43));
 
     expect(rangeFetch).toHaveBeenCalledExactlyOnceWith(rangeRequest(42, 43));
     expect(refetchMemberships).toHaveBeenCalledOnce();
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(43);
   });
 
-  it('an opaque view falls back to invalidation of cached lists, no numbers consumed', async () => {
+  it('an opaque lane falls back to invalidation of cached lists, no numbers consumed', async () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [], totalSize: 0 }));
     registerEntityQueryKeys(keys, rangeFetch);
@@ -202,7 +202,7 @@ describe('catchup processor (view-driven)', () => {
 
     await handleStreamCatchup({
       organizations: {},
-      views: [{ organizationId: 'org-1', productType: 'attachment', status: 'opaque' }],
+      lanes: [{ organizationId: 'org-1', productType: 'attachment', status: 'opaque' }],
       generation: 1,
     });
 
@@ -212,7 +212,7 @@ describe('catchup processor (view-driven)', () => {
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(4);
   });
 
-  it("moves an opaque view's cursor to the highest position its embedding hint read, and refetches the hosts of the rows it names", async () => {
+  it("moves an opaque lane's cursor to the highest position its embedding hint read, and refetches the hosts of the rows it names", async () => {
     // Labels exist only in the mocked config's embeddings, hence the cast.
     const label = 'label' as ProductEntityType;
     const labelKeys = createEntityKeys<Record<string, never>>(label);
@@ -229,7 +229,7 @@ describe('catchup processor (view-driven)', () => {
 
     await handleStreamCatchup({
       organizations: { 'org-1': { signals: {}, propagation: [{ embeddedProductType: label, update: ['label-1'], remove: [], untilSeq: 9 }] } },
-      views: [{ organizationId: 'org-1', productType: label, status: 'opaque' }],
+      lanes: [{ organizationId: 'org-1', productType: label, status: 'opaque' }],
       generation: 1,
     });
 
@@ -245,7 +245,7 @@ describe('catchup after the server rebuilt its sync books', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     queryClient.clear();
-    resetSyncRecord();
+    resetSyncCheckpoint();
     vi.clearAllMocks();
   });
 
@@ -275,7 +275,7 @@ describe('catchup after the server rebuilt its sync books', () => {
       hasCreates: false,
     });
 
-    await handleStreamCatchup({ ...okViewResponse(12), organizations: { 'org-1': { signals: {}, spreadWindow: 10_000 } }, generation: 2 });
+    await handleStreamCatchup({ ...okLaneResponse(12), organizations: { 'org-1': { signals: {}, spreadWindow: 10_000 } }, generation: 2 });
     // Every client hears of the rebuild at once: none refetches before its share of the spread.
     await vi.advanceTimersByTimeAsync(4_999);
     expect(listFetch).not.toHaveBeenCalled();
@@ -291,7 +291,7 @@ describe('catchup after the server rebuilt its sync books', () => {
 
   it('refetches once: the next catchup of the same books repeats nothing', async () => {
     const { listFetch, unsubscribe } = startOnOldBooks();
-    const answer = { ...okViewResponse(12), organizations: { 'org-1': { signals: {}, spreadWindow: 10_000 } }, generation: 2 };
+    const answer = { ...okLaneResponse(12), organizations: { 'org-1': { signals: {}, spreadWindow: 10_000 } }, generation: 2 };
 
     await handleStreamCatchup(answer);
     await vi.advanceTimersByTimeAsync(10_000);
@@ -308,7 +308,7 @@ describe('catchup after the device was away longer than the activity window', ()
   afterEach(() => {
     vi.useRealTimers();
     queryClient.clear();
-    resetSyncRecord();
+    resetSyncCheckpoint();
     vi.clearAllMocks();
   });
 
@@ -325,7 +325,7 @@ describe('catchup after the device was away longer than the activity window', ()
     const { listFetch, unsubscribe } = observeList(keys.list.org('org-1'));
 
     vi.setSystemTime(Date.now() + 91 * 24 * 60 * 60 * 1000);
-    await handleStreamCatchup({ ...okViewResponse(52), generation: 1 });
+    await handleStreamCatchup({ ...okLaneResponse(52), generation: 1 });
     await vi.advanceTimersByTimeAsync(0);
     expect(listFetch).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(10_000);
@@ -340,7 +340,7 @@ describe('catchup after the device was away longer than the activity window', ()
 describe('catchup → fetch prioritizer fold', () => {
   afterEach(() => {
     queryClient.clear();
-    resetSyncRecord();
+    resetSyncCheckpoint();
     vi.clearAllMocks();
   });
 
@@ -356,7 +356,7 @@ describe('catchup → fetch prioritizer fold', () => {
     queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
 
     const hint = { embeddedProductType: 'attachment', update: ['host-1'], remove: [], untilSeq: 9 };
-    const response = { ...okViewResponse(9), organizations: { 'org-1': { signals: {}, propagation: [hint] } } } as CatchUpMyStreamResponse;
+    const response = { ...okLaneResponse(9), organizations: { 'org-1': { signals: {}, propagation: [hint] } } } as CatchUpMyStreamResponse;
     await handleStreamCatchup(response);
 
     // The hint waits for the range that carries the fresh embedded rows, and the cursor for their ingestion.
@@ -382,7 +382,7 @@ describe('catchup → fetch prioritizer fold', () => {
     queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
 
     const hint = { embeddedProductType: 'attachment', update: ['host-1'], remove: [], untilSeq: 9 };
-    const response = { ...okViewResponse(9), organizations: { 'org-1': { signals: {}, propagation: [hint] } } } as CatchUpMyStreamResponse;
+    const response = { ...okLaneResponse(9), organizations: { 'org-1': { signals: {}, propagation: [hint] } } } as CatchUpMyStreamResponse;
     await handleStreamCatchup(response);
 
     expect(rangeFetch).toHaveBeenCalledTimes(1);
@@ -390,22 +390,22 @@ describe('catchup → fetch prioritizer fold', () => {
   });
 });
 
-describe('a versioned signal heard live', () => {
+describe('a counted signal heard live', () => {
   afterEach(() => {
     queryClient.clear();
-    resetSyncRecord();
+    resetSyncCheckpoint();
     vi.clearAllMocks();
   });
 
-  const signalsAnswer = (version: number): CatchUpMyStreamResponse => ({
-    organizations: { 'org-1': { signals: { 'channel.deleted': version } } },
-    views: [],
+  const signalsAnswer = (counter: number): CatchUpMyStreamResponse => ({
+    organizations: { 'org-1': { signals: { 'channel.deleted': counter } } },
+    lanes: [],
     generation: 1,
   });
-  const deleted = (version: number) => ({ type: 'channel.deleted', organizationId: 'org-1', subjectId: `project-${version}`, version });
+  const deleted = (counter: number) => ({ type: 'channel.deleted', organizationId: 'org-1', subjectId: `project-${counter}`, counter });
 
   it('is not run again at the next catchup', async () => {
-    setSignalVersion('org-1', 'channel.deleted', 3);
+    setSignalCounter('org-1', 'channel.deleted', 3);
 
     handleStreamSignal(deleted(4));
     await handleStreamCatchup(signalsAnswer(4));
@@ -414,9 +414,9 @@ describe('a versioned signal heard live', () => {
   });
 
   it('must not hide one missed across a stream break: the next catchup still runs it', async () => {
-    setSignalVersion('org-1', 'channel.deleted', 3);
+    setSignalCounter('org-1', 'channel.deleted', 3);
 
-    // Version 4 went out while the stream was down; 5 arrives on the new stream.
+    // Counter 4 went out while the stream was down; 5 arrives on the new stream.
     handleStreamSignal(deleted(5));
     await handleStreamCatchup(signalsAnswer(5));
 
@@ -424,12 +424,12 @@ describe('a versioned signal heard live', () => {
       [deleted(5), { missed: false }],
       [{ type: 'channel.deleted', organizationId: 'org-1', subjectId: null }, { missed: true }],
     ]);
-    expect(signalVersionOf('org-1', 'channel.deleted')).toBe(5);
+    expect(signalCounterOf('org-1', 'channel.deleted')).toBe(5);
   });
 
-  it('must not take the version of one whose live handler threw: the next catchup runs it again', async () => {
+  it('must not take the counter of one whose live handler threw: the next catchup runs it again', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    setSignalVersion('org-1', 'channel.deleted', 3);
+    setSignalCounter('org-1', 'channel.deleted', 3);
     channelDeleted.mockImplementationOnce(() => {
       throw new Error('handler failed');
     });
@@ -441,10 +441,10 @@ describe('a versioned signal heard live', () => {
     vi.mocked(console.error).mockRestore();
   });
 
-  it('must not hide one after the books were rebuilt, whose new count reaches the stored version by coincidence', async () => {
+  it('must not hide one after the books were rebuilt, whose new count reaches the stored counter by coincidence', async () => {
     vi.useFakeTimers();
     syncStore.setState({ generation: 1 });
-    setSignalVersion('org-1', 'channel.deleted', 5);
+    setSignalCounter('org-1', 'channel.deleted', 5);
 
     await handleStreamCatchup({ ...signalsAnswer(5), generation: 2 });
     vi.useRealTimers();
@@ -454,7 +454,7 @@ describe('a versioned signal heard live', () => {
 });
 
 describe('catchup processor: a new generation', () => {
-  /** The node environment has no document: a stand-in reports the tab's `document.hidden`. */
+  /** The node environment has no document: a stand-in reports the browser tab's `document.hidden`. */
   const tab = (() => {
     const listeners = new Set<() => void>();
     const doc = {
@@ -482,12 +482,12 @@ describe('catchup processor: a new generation', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     queryClient.clear();
-    resetSyncRecord();
+    resetSyncCheckpoint();
   });
 
   const generationAnswer = (generation: number, spreadWindow: number): CatchUpMyStreamResponse => ({
     organizations: { 'org-1': { signals: {}, spreadWindow }, 'org-2': { signals: {}, spreadWindow } },
-    views: [],
+    lanes: [],
     generation,
   });
 
@@ -535,18 +535,18 @@ describe('catchup processor: a new generation', () => {
   });
 });
 
-// A range read names only the rows that changed, none of those a role opened or closed while away.
+// A range fetch names only the rows that changed, none of those a role opened or closed while away.
 describe('catchup after the roles of this user changed while away', () => {
   const attachments = createEntityKeys<Record<string, never>>('attachment');
   // Test mock: the fields the catchup reads.
   const membership = (organizationId: string, channelId: string, role = 'member') => ({ organizationId, channelId, role }) as MembershipBase;
-  const caughtUp = { organizations: {}, views: [], generation: 1 };
+  const caughtUp = { organizations: {}, lanes: [], generation: 1 };
 
   /** A device whose cached rows were read under `roles`, restored and caught up by a later load. */
   const loadAgain = async (memberships: MembershipBase[]) => {
     const stored = syncStore.getState();
-    resetSyncRecord();
-    restoreSyncRecord(stored);
+    resetSyncCheckpoint();
+    restoreSyncCheckpoint(stored);
     // The route loader reads the memberships before the catchup.
     queryClient.setQueryData(meKeys.memberships, { results: memberships, totalSize: memberships.length });
     vi.mocked(refetchMemberships).mockResolvedValueOnce(memberships);
@@ -556,17 +556,17 @@ describe('catchup after the roles of this user changed while away', () => {
   const before = [membership('org-1', 'org-1'), membership('org-1', 'project-1'), membership('org-2', 'org-2')];
 
   beforeEach(async () => {
-    resetSyncRecord();
+    resetSyncCheckpoint();
     registerEntityQueryKeys(attachments);
     queryClient.setQueryData(meKeys.memberships, { results: before, totalSize: before.length });
-    declareViewsFromMemberships();
+    declareLanesFromMemberships();
     await handleStreamCatchup(caughtUp);
     for (const organizationId of ['org-1', 'org-2']) queryClient.setQueryData(attachments.list.org(organizationId), { results: [], totalSize: 0 });
   });
 
   afterEach(() => {
     queryClient.clear();
-    resetSyncRecord();
+    resetSyncCheckpoint();
     vi.clearAllMocks();
   });
 
@@ -584,11 +584,11 @@ describe('catchup after the roles of this user changed while away', () => {
   });
 });
 
-// The cached memberships decide the organization views of a first catchup.
-describe('declareViewsFromMemberships', () => {
+// The cached memberships decide the organization lanes of a first catchup.
+describe('declareLanesFromMemberships', () => {
   afterEach(() => {
     queryClient.clear();
-    resetSyncRecord();
+    resetSyncCheckpoint();
   });
 
   const orgMemberships = (...organizationIds: string[]) => ({
@@ -596,15 +596,15 @@ describe('declareViewsFromMemberships', () => {
     totalSize: organizationIds.length,
   });
 
-  it('gives an organization the store has not seen its entry, so a first catchup declares its view', () => {
+  it('gives an organization the store has not seen its entry, so a first catchup declares its lane', () => {
     registerEntityQueryKeys(createEntityKeys('attachment'));
     queryClient.setQueryData(['me', 'memberships'], orgMemberships('org-1', 'org-2'));
-    // A fresh client: nothing stored, so a request built now would declare no view at all.
-    expect(catchupViews(['attachment'])).toEqual([]);
+    // A new client: nothing stored, so a request built now would declare no lane at all.
+    expect(catchupLanes(['attachment'])).toEqual([]);
 
-    declareViewsFromMemberships();
+    declareLanesFromMemberships();
 
-    expect(catchupViews(['attachment'])).toEqual([
+    expect(catchupLanes(['attachment'])).toEqual([
       { organizationId: 'org-1', productType: 'attachment', cursor: 0 },
       { organizationId: 'org-2', productType: 'attachment', cursor: 0 },
     ]);
@@ -615,7 +615,7 @@ describe('declareViewsFromMemberships', () => {
     queryClient.setQueryData(['me', 'memberships'], orgMemberships('org-1'));
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 7);
 
-    declareViewsFromMemberships();
+    declareLanesFromMemberships();
 
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(7);
   });

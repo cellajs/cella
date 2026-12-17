@@ -28,7 +28,7 @@ vi.mock('../pipeline/parse-message', () => ({
   })),
 }));
 
-import { activityContextPrefix, securityEventPrefix } from 'shared/sync/replication';
+import { provenancePrefix, securityEventPrefix } from 'shared/sync/replication';
 import { resourceLimits } from '../constants';
 import { metrics } from '../lib/cdc-metrics';
 import { fence } from '../lib/fence';
@@ -425,14 +425,14 @@ describe('collectMessage: a message of the API that does not hold', () => {
   const apiMessage = (prefix: string, body: string, transactional: boolean) =>
     collectMessage('0/C0', { tag: 'message', prefix, transactional, messageLsn: '0/C0', content: new TextEncoder().encode(body) } as never);
 
-  const context = {
+  const provenance = {
     source: 'request',
     actorId: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b',
     proofType: 'session',
     proofId: 'session-1',
     requestId: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c',
     traceId: null,
-    context: null,
+    sourceDetails: null,
   };
 
   beforeEach(() => {
@@ -448,20 +448,20 @@ describe('collectMessage: a message of the API that does not hold', () => {
     const warn = vi.spyOn(log, 'warn');
     const refusedBefore = metrics.droppedMessages;
 
-    // Anyone with the API's SQL role can emit these: a context outside a transaction, one that is no JSON,
+    // Anyone with the API's SQL role can emit these: a provenance message outside a transaction, one that is no JSON,
     // and a security event without its moment.
-    await apiMessage(activityContextPrefix, JSON.stringify(context), false);
+    await apiMessage(provenancePrefix, JSON.stringify(provenance), false);
     await begin('0/D0');
-    await apiMessage(activityContextPrefix, '{"source": "request",', true);
+    await apiMessage(provenancePrefix, '{"source": "request",', true);
     await collectMessage('0/D1', mockDmlMessage('update', 'usr-1'));
     await commit('0/D8');
-    await apiMessage(securityEventPrefix, JSON.stringify({ ...context, type: 'auth.sign_in', kind: 'auth', outcome: 'failed' }), false);
+    await apiMessage(securityEventPrefix, JSON.stringify({ ...provenance, type: 'auth.sign_in', kind: 'auth', outcome: 'failed' }), false);
     await vi.runAllTimersAsync();
 
     expect(metrics.droppedMessages - refusedBefore).toBe(3);
     expect(warn.mock.calls.map(([, details]) => (details as { prefix: string }).prefix)).toEqual([
-      activityContextPrefix,
-      activityContextPrefix,
+      provenancePrefix,
+      provenancePrefix,
       securityEventPrefix,
     ]);
     expect(flushHasFailed()).toBe(false);

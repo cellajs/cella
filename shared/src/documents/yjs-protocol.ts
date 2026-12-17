@@ -1,10 +1,10 @@
 // review:unreviewed
 
-/** Relay message types: `Sync` and `Awareness` are y-websocket's; `Generation` precedes each handshake answer. */
+/** Relay message types: `Sync` and `Awareness` are y-websocket's; `SeedId` precedes each handshake answer. */
 export const yjsMessageTypes = {
   Sync: 0,
   Awareness: 1,
-  Generation: 4,
+  SeedId: 4,
   /**
    * Empty body to the sender alone, after each of its Step2 or Update messages the relay logs, finds empty or drops
    * as covered by a pending reply.
@@ -12,7 +12,7 @@ export const yjsMessageTypes = {
   Saved: 5,
   /**
    * One varUint of `yjsRefusals`, to every socket of the session when the entity's refusal of the document changes.
-   * Also sent right after the `Generation` of each handshake answer.
+   * Also sent right after the `SeedId` of each handshake answer.
    */
   Refusal: 6,
   /**
@@ -25,7 +25,7 @@ export const yjsMessageTypes = {
 /** Lifetime of a Yjs token; the relay closes a socket at its token's expiry unless the client renews the token. */
 export const yjsTokenTtlMs = 90 * 1000;
 
-/** Age at which a client renews its token: a hidden tab, whose timers wake once a minute, still renews in time. */
+/** Age at which a client renews its token: a hidden browser tab, whose timers wake once a minute, still renews in time. */
 export const yjsTokenRenewMs = 40 * 1000;
 
 /** Why the entity refuses the document as it stands; `None` once a later window was saved. */

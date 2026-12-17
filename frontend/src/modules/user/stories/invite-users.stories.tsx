@@ -5,7 +5,7 @@ import i18n from 'i18next';
 import { useState } from 'react';
 import { hierarchy } from 'shared';
 import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
-import { draftStore } from '~/modules/common/form/draft-store';
+import { unsavedStore } from '~/modules/common/form/unsaved-store';
 import { toaster } from '~/modules/common/toaster/toaster';
 import type { EnrichedChannel } from '~/modules/entities/types';
 // Registers the organization query keys that a membership invite updates; the app does this at boot.
@@ -45,7 +45,7 @@ const meta = {
   beforeEach: ({ parameters }) => {
     requests.length = 0;
     inviteAnswered = Promise.resolve();
-    draftStore.getState().reset();
+    unsavedStore.getState().reset();
     // Story tests run without the app's translations; these are the texts the plays read.
     i18n.addResourceBundle('en', 'c', {
       invite_add_to_list: 'Add to list',
@@ -74,7 +74,7 @@ const meta = {
       requests.push({ path: url.pathname, search: url.search, body });
       await inviteAnswered;
       if (url.pathname.endsWith('/users:invite')) return json({ results: [], refusedIds: [], invitationCount: body.emails.length });
-      return json({ results: [], outcomes, refusedEmails: [], held: false });
+      return json({ results: [], outcomes, refusedEmails: [], draft: false });
     });
     const success = spyOn(toaster, 'success');
 
@@ -323,7 +323,7 @@ function ClosableInviteUsers(props: Parameters<typeof InviteUsers>[0]) {
 }
 
 export const ShouldReportAfterClose: Story = {
-  name: 'when the form closes before a send answers, should still toast the result and clear the draft',
+  name: 'when the form closes before a send answers, should still toast the result and clear the unsaved values',
   tags: playTags,
   render: (args) => <ClosableInviteUsers {...args} />,
   play: async ({ canvasElement }) => {
@@ -336,10 +336,10 @@ export const ShouldReportAfterClose: Story = {
     await userEvent.click(canvas.getByRole('button', { name: /^invite/i }));
     await waitFor(() => expect(requests).toHaveLength(1));
     await userEvent.click(canvas.getByRole('button', { name: 'Close' }));
-    await expect(draftStore.getState().getForm(inviteFormId())).toMatchObject({ emails: ['a@x.com'] });
+    await expect(unsavedStore.getState().getForm(inviteFormId())).toMatchObject({ emails: ['a@x.com'] });
 
     answer();
     await waitFor(() => expect(toaster.success).toHaveBeenCalledWith(i18n.t('c:invite_result_invited', { count: 1 }), undefined), { timeout: 5000 });
-    await expect(draftStore.getState().getForm(inviteFormId())).toBeUndefined();
+    await expect(unsavedStore.getState().getForm(inviteFormId())).toBeUndefined();
   },
 };

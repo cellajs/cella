@@ -5,7 +5,7 @@ import { suppressTracing } from '@opentelemetry/core';
 import { appConfig } from '../config-builder/app-config.ts';
 import { sleep } from '../utils/sleep.ts';
 
-const probeIntervalMs = 2000;
+const probeIntervalMs = 100;
 
 /** Probing this long without an answer throws. */
 const waitTimeoutMs = 60_000;

@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { type AppCountsBody, budgetedText } from '#/modules/metrics/operations/app-counts-record';
 import { adminRole, collectingLogExporter, defaultHeaders, memberRole } from './fixtures';
-import { adminDb, createOrganizationAdminUser, createTestOrganization, createTestUser } from './helpers';
+import { createOrganizationAdminUser, createTestOrganization, createTestUser, maintenanceDb } from './helpers';
 import { clearSecurityTestData } from './security/helpers';
 import { createAppClient } from './test-client';
 import { emptyTables } from './test-utils';
@@ -62,7 +62,7 @@ describe('app counts', async () => {
     await createOrganizationAdminUser('counts-demo@example.com', demo.id, adminRole, demo.tenantId);
     await createTestUser('counts-loose@example.com');
 
-    await adminDb.insert(channelCountersTable).values([
+    await maintenanceDb.insert(channelCountersTable).values([
       {
         channelKey: first.id,
         counts: {

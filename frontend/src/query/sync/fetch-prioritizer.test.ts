@@ -5,16 +5,16 @@ import { QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEntityKeys } from '~/query/lists/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
-import { catchupViews, cursorOf, keepOrgs, resetSyncRecord, setCursor } from '~/query/sync/sync-store';
+import { catchupLanes, cursorOf, keepOrgs, resetSyncCheckpoint, setCursor } from '~/query/sync/sync-store';
 
-// Mock the boundaries: the range read, tiers, propagation, router.
+// Mock the boundaries: the range fetch, tiers, propagation, router.
 const fetchRange = vi.fn();
 vi.mock('~/query/sync/cache-ops', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/query/sync/cache-ops')>()),
   fetchRange: (...a: unknown[]) => fetchRange(...a),
 }));
 /** The ranges read, in order. */
-const rangesRead = () => fetchRange.mock.calls.map(([{ afterSeq, untilSeq }]) => ({ afterSeq, untilSeq }));
+const rangesFetched = () => fetchRange.mock.calls.map(([{ afterSeq, untilSeq }]) => ({ afterSeq, untilSeq }));
 const getSyncTier = vi.fn();
 vi.mock('~/query/sync/on-screen', () => ({ getSyncTier: (...a: unknown[]) => getSyncTier(...a), isPathOnScreen: () => false }));
 const patchEmbeddingHosts = vi.fn();
@@ -41,7 +41,7 @@ const onScreen = { min: 0, max: 0 };
 const base = { productType: 'attachment' as const, organizationId: 'org-1', tenantId: 'tenant-1', path: 'org-1', hasCreates: false };
 const cursor = () => cursorOf({ organizationId: 'org-1', productType: 'attachment' });
 const listKey = ['attachment', 'list', 'org-1'];
-/** Caches a list read just now, which is fresh. */
+/** Caches a list fetched just now, which is fresh. */
 const cacheList = () => queryClient.setQueryData(listKey, { results: [], totalSize: 0 });
 const isListInvalidated = () => queryClient.getQueryState(listKey)?.isInvalidated;
 
@@ -49,7 +49,7 @@ describe('fetch-prioritizer', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     registerEntityQueryKeys(createEntityKeys('attachment'));
-    resetSyncRecord();
+    resetSyncCheckpoint();
     keepOrgs(new Set(['org-1']));
     fetchRange.mockResolvedValue({ status: 'ok', rows: [], complete: true });
     getSyncTier.mockReturnValue(background);
@@ -76,7 +76,7 @@ describe('fetch-prioritizer', () => {
     await flushAllNow();
     off();
 
-    expect(rangesRead()[0]).toEqual({ afterSeq: 3, untilSeq: 7 });
+    expect(rangesFetched()[0]).toEqual({ afterSeq: 3, untilSeq: 7 });
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(7);
     expect(isListInvalidated()).toBe(true);
     expect(syncedRows).toHaveBeenCalledExactlyOnceWith({ productType: 'attachment', organizationId: 'org-1', rows });
@@ -87,24 +87,24 @@ describe('fetch-prioritizer', () => {
     enqueueRange({ ...base, afterSeq: 8, untilSeq: 9 });
     await flushAllNow();
 
-    expect(rangesRead()[1]).toEqual({ afterSeq: 7, untilSeq: 9 });
+    expect(rangesFetched()[1]).toEqual({ afterSeq: 7, untilSeq: 9 });
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(9);
     expect(isListInvalidated()).toBe(false);
   });
 
   // A live read of a row homed in a channel moved only its channel's cursor: reconnects read the changes again.
-  it('moves the cursor catchup sends with a live range read of a row homed below the organization', async () => {
+  it('moves the cursor catchup sends with a live range fetch of a row homed below the organization', async () => {
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 5);
 
     enqueueRange({ ...base, path: 'org-1/project-9', afterSeq: 6, untilSeq: 7 });
     await flushAllNow();
 
-    expect(rangesRead()[0]).toEqual({ afterSeq: 5, untilSeq: 7 });
-    expect(catchupViews(['attachment'])).toEqual([{ organizationId: 'org-1', productType: 'attachment', cursor: 7 }]);
+    expect(rangesFetched()[0]).toEqual({ afterSeq: 5, untilSeq: 7 });
+    expect(catchupLanes(['attachment'])).toEqual([{ organizationId: 'org-1', productType: 'attachment', cursor: 7 }]);
   });
 
   it.each(['overflow', 'error'] as const)(
-    'ends a range whose fetch reports %s in invalidated lists, one recount request and a cursor moved on, and publishes no rows',
+    'ends a range whose fetch reports %s in invalidated lists, one recount request and a cursor moved on, and emits no rows',
     async (status) => {
       const syncedRows = vi.fn();
       const undelivered = vi.fn();
@@ -128,7 +128,7 @@ describe('fetch-prioritizer', () => {
     },
   );
 
-  it('keeps one range read in flight per product type and organization: changes announced during it join one read from the cursor it moved to', async () => {
+  it('keeps one range fetch in flight per product type and organization: changes announced during it join one fetch from the cursor it moved to', async () => {
     getSyncTier.mockReturnValue(onScreen);
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 3);
     fetchRange.mockImplementation(async () => {
@@ -143,15 +143,15 @@ describe('fetch-prioritizer', () => {
     enqueueRange({ ...base, afterSeq: 5, untilSeq: 6 });
     await vi.advanceTimersByTimeAsync(300);
 
-    expect(rangesRead()).toEqual([
+    expect(rangesFetched()).toEqual([
       { afterSeq: 3, untilSeq: 4 },
       { afterSeq: 4, untilSeq: 6 },
     ]);
     expect(cursor()).toBe(6);
   });
 
-  it('reads a view on screen in a hidden tab on the background tier, and at once when the tab is shown', async () => {
-    // A hidden tab gives its views on screen the background tier.
+  it('reads a lane on screen in a hidden tab on the background tier, and at once when the tab is shown', async () => {
+    // A hidden browser tab gives its lanes on screen the background tier.
     enqueueRange({ ...base, afterSeq: 3, untilSeq: 5 });
     await vi.advanceTimersByTimeAsync(1_999);
     expect(fetchRange).not.toHaveBeenCalled();
@@ -163,7 +163,7 @@ describe('fetch-prioritizer', () => {
     expect(fetchRange).toHaveBeenCalledOnce();
   });
 
-  it('publishes fetched rows once per merged flush (no endpoint recount)', async () => {
+  it('emits fetched rows once per merged flush (no endpoint recount)', async () => {
     const syncedRows = vi.fn();
     const undelivered = vi.fn();
     const offSynced = onSyncedRows(syncedRows);
@@ -200,8 +200,8 @@ describe('fetch-prioritizer', () => {
     expect(fetchRange).not.toHaveBeenCalled();
   });
 
-  it('flushes a pending channel view when its channel gains an observer (catch-up-on-open without navigation)', async () => {
-    enqueueRange({ ...base, afterSeq: 4, untilSeq: 8 }); // background tier: waits for the spread slot
+  it('flushes a pending lane when its channel gains an observer (catch-up-on-open without navigation)', async () => {
+    enqueueRange({ ...base, afterSeq: 4, untilSeq: 8 }); // background tier: waits for the spread moment
     expect(fetchRange).not.toHaveBeenCalled();
 
     // The channel view mounts: its list query gains an observer and the tier turns live.
@@ -212,7 +212,7 @@ describe('fetch-prioritizer', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(fetchRange).toHaveBeenCalledTimes(1);
-    expect(rangesRead()[0]).toEqual({ afterSeq: 4, untilSeq: 8 });
+    expect(rangesFetched()[0]).toEqual({ afterSeq: 4, untilSeq: 8 });
 
     unsubscribe();
     queryClient.clear();

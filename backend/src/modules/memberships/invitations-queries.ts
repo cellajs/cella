@@ -70,14 +70,14 @@ export const findInvitationsByEmails = async (ctx: DbContext, { emails, channelI
 /** One invitation as {@link findInvitationsByEmails} reads it. */
 export type StoredInvitation = Awaited<ReturnType<typeof findInvitationsByEmails>>[number];
 
-/** Moves these channels' held invitations to pending and returns them; each keeps its sender and `updatedAt`. */
-export const releaseHeldInvitations = async (ctx: DbContext, { channelIds }: { channelIds: string[] }) => {
+/** Moves these channels' draft invitations to pending and returns them; each keeps its sender and `updatedAt`. */
+export const releaseDraftInvitations = async (ctx: DbContext, { channelIds }: { channelIds: string[] }) => {
   if (!channelIds.length) return [];
   return writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(invitationsTable)
       .set(statusValues('pending', getIsoDate()))
-      .where(and(inArray(invitationsTable.channelId, channelIds), eq(invitationsTable.status, 'held')))
+      .where(and(inArray(invitationsTable.channelId, channelIds), eq(invitationsTable.status, 'draft')))
       .returning({ id: invitationsTable.id, email: invitationsTable.email }),
   );
 };
@@ -121,7 +121,7 @@ export const lockPendingInvitations = async (ctx: DbContext, { ids }: { ids: str
     .for('update');
 };
 
-/** A held or pending invitation to the address; undefined when none stands. */
+/** A draft or pending invitation to the address; undefined when none stands. */
 export const findOpenInvitationByEmail = async (ctx: DbContext, { email }: { email: string }) => {
   const rows = await ctx.var.db
     .select({ id: invitationsTable.id })
@@ -131,7 +131,7 @@ export const findOpenInvitationByEmail = async (ctx: DbContext, { email }: { ema
   return rows.at(0);
 };
 
-/** A held or pending invitation to the address into the organization itself: a sign-in must not pre-empt its role. */
+/** A draft or pending invitation to the address into the organization itself: a sign-in must not pre-empt its role. */
 export const findOpenOrganizationInvitation = async (ctx: DbContext, { email, organizationId }: { email: string; organizationId: string }) => {
   const rows = await ctx.var.db
     .select({ id: invitationsTable.id })
@@ -166,7 +166,7 @@ export const findInvitationById = async (ctx: DbContext, { id }: { id: string })
   return rows.at(0);
 };
 
-/** An invitation of the request's organization by id, in any status; one of another organization reads as missing. */
+/** An invitation of the request's organization by id, in any status; one of another organization counts as missing. */
 export const findInvitationInOrg = async (ctx: OrgContext, { id }: { id: string }) => {
   const { db, organizationId } = ctx.var;
   const rows = await db
@@ -180,44 +180,44 @@ interface FindInvitationForUserOpts extends FindPendingInvitationOpts {
   userId: string;
 }
 
-/** Id path: a pending invitation bound to this user; a held one waits for its publish, a declined one is answered. */
+/** Id path: a pending invitation bound to this user; a draft one waits for its publish, a declined one is answered. */
 export const findPendingInvitationForUser = (ctx: DbContext, { userId, ...opts }: FindInvitationForUserOpts) =>
   findPendingInvitation(ctx, opts, eq(invitationsTable.userId, userId));
 
 /**
- * Every invitation bind goes through this: a row bound to another user is never re-bound (GHSA-fmh4-wcc4-5jm3),
+ * Every invitation collect goes through this: a row bound to another user is never re-bound (GHSA-fmh4-wcc4-5jm3),
  * and a declined one is never revived.
  */
-const claimableBy = (userId: string) =>
+const collectableBy = (userId: string) =>
   and(ne(invitationsTable.status, 'declined'), or(isNull(invitationsTable.userId), eq(invitationsTable.userId, userId)));
 
-/** Token path: a pending invitation this user may claim. */
-export const findClaimableInvitation = (ctx: DbContext, { userId, ...opts }: FindInvitationForUserOpts) =>
-  findPendingInvitation(ctx, opts, claimableBy(userId));
+/** Token path: a pending invitation this user may collect. */
+export const findCollectableInvitation = (ctx: DbContext, { userId, ...opts }: FindInvitationForUserOpts) =>
+  findPendingInvitation(ctx, opts, collectableBy(userId));
 
-/** Binds claimable invitations to the user and returns the bound ids; each keeps its sender. */
-export const bindInvitations = async (ctx: DbContext, { ids, userId }: { ids: string[]; userId: UserId }) => {
+/** Collects the invitations the user may collect and returns their ids; each keeps its sender. */
+export const collectInvitations = async (ctx: DbContext, { ids, userId }: { ids: string[]; userId: UserId }) => {
   if (!ids.length) return [];
   const bound = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(invitationsTable)
       .set({ userId })
-      .where(and(inArray(invitationsTable.id, ids), claimableBy(userId)))
+      .where(and(inArray(invitationsTable.id, ids), collectableBy(userId)))
       .returning({ id: invitationsTable.id }),
   );
   return bound.map((row) => row.id);
 };
 
 /**
- * Binds the unbound, claimable invitations addressed to `email` to the user, each keeping its sender.
+ * Collects the unbound, collectable invitations addressed to `email` for the user, each keeping its sender.
  * The caller must have proven that inbox; one already bound to the user is left out, and its link flow keeps its token.
  */
-export const bindInvitationsByEmail = async (ctx: DbContext, { email, userId }: { email: string; userId: UserId }) => {
+export const collectInvitationsByEmail = async (ctx: DbContext, { email, userId }: { email: string; userId: UserId }) => {
   const bound = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(invitationsTable)
       .set({ userId })
-      .where(and(eq(invitationsTable.email, email), isNull(invitationsTable.userId), claimableBy(userId)))
+      .where(and(eq(invitationsTable.email, email), isNull(invitationsTable.userId), collectableBy(userId)))
       .returning({ id: invitationsTable.id }),
   );
   return bound.map((row) => row.id);
@@ -230,13 +230,13 @@ interface FindInvitationsPageOpts extends OrderBy<typeof invitationListQuerySche
   limit: number;
 }
 
-/** A channel's held and pending invitations; a row names the invited address, never an account that may hold it. */
+/** A channel's draft and pending invitations; a row names the invited address, never an account that may hold it. */
 export const findInvitationsPage = async (ctx: DbContext, opts: FindInvitationsPageOpts) => {
   const { db } = ctx.var;
-  const { organizationId, channelId, sort, order, offset, limit } = opts;
+  const { organizationId, channelId, field, direction, offset, limit } = opts;
 
   const table = invitationsTable;
-  const orderBy = getOrderColumns({ sort, order, columns: { createdAt: table.createdAt }, tieBreaker: table.id });
+  const orderBy = getOrderColumns({ field, direction, columns: { createdAt: table.createdAt }, tieBreaker: table.id });
 
   const where = and(eq(table.channelId, channelId), eq(table.organizationId, organizationId), ne(table.status, 'declined'));
 
@@ -254,9 +254,9 @@ export const findInvitationsPage = async (ctx: DbContext, opts: FindInvitationsP
 interface ReissueInvitationsOpts {
   /** Each with the role the caller read it at. */
   invitations: { id: string; role: EntityRole }[];
-  /** The role and status a fresh invite by `by` would give: `held` while the channel's draft holds the role. */
+  /** The role and status a fresh invite by `by` would give: `draft` while the channel is a draft and the role waits for its publish. */
   role: EntityRole;
-  status: 'held' | 'pending';
+  status: 'draft' | 'pending';
   by: UserId;
 }
 

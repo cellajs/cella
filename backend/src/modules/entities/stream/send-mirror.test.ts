@@ -3,7 +3,7 @@
 import type { SSEStreamingApi } from 'hono/streaming';
 import { appConfig, type EntityRole } from 'shared';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
-import { liveRowColumns } from 'shared/testing/unbound-columns';
+import { existingRowColumns } from 'shared/testing/unbound-columns';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { sendChange } from '#/modules/entities/helpers/send-to-stream';
@@ -45,7 +45,7 @@ const attachmentRow = (id: string, organizationId: string, extra: Record<string,
   id,
   organizationId,
   ...nullAncestorScopes,
-  ...liveRowColumns('attachment'),
+  ...existingRowColumns('attachment'),
   createdBy: 'author-user',
   ...extra,
 });
@@ -126,7 +126,7 @@ describe('send mirror: org membership, live snapshots, events of several rows', 
 
     await sendChange(attachmentEvent(orgA, [{ seq: 7, stx, actorId: 'writer-user', rowData: attachmentRow('attachment-1', orgA) }]));
 
-    // The tab that wrote the row recognises its own write by the stx and fetches nothing.
+    // The browser tab that wrote the row recognises its own write by the stx and fetches nothing.
     expect(member.received).toEqual([
       expect.objectContaining({
         rows: [{ subjectId: 'attachment-1', seq: 7, stx: { mutationId: 'mut-1', sourceId: 'tab-a' }, actorId: 'writer-user' }],

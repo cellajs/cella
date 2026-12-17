@@ -38,7 +38,7 @@ const errorPageMiddleware: MiddlewareHandler<Env> = async (ctx, next) => {
   await next();
 };
 
-/** Runs first: the error handler reads `operationId` to check the documented statuses and to key refusals. */
+/** Runs first: the error handler reads `operationId` to check the documented statuses and to label refusals by operation. */
 const operationMiddleware =
   (operationId: string): MiddlewareHandler<Env> =>
   async (ctx, next) => {
@@ -65,7 +65,7 @@ type RouteOpts = Parameters<typeof createRoute>[0] & XRouteProps & { operationId
 const scopedSchemes = new Set(['apiKey', 'oauth2']);
 const takesKeyOrToken = (requirement: SecurityRequirement) => Object.keys(requirement).some((scheme) => scopedSchemes.has(scheme));
 
-/** Repeats a key's or token's requirement once per scope: OpenAPI reads a list of requirements as alternatives. */
+/** Repeats an API key's or access token's requirement once per scope: OpenAPI reads a list of requirements as alternatives. */
 const withScopes = (requirement: SecurityRequirement, scopes: AccessScope[]): SecurityRequirement[] =>
   takesKeyOrToken(requirement)
     ? scopes.map((scope) =>
@@ -77,7 +77,7 @@ const withScopes = (requirement: SecurityRequirement, scopes: AccessScope[]): Se
  * Typed with every shared error status for `ctx.json(body, status)`; the document lists only the answered ones.
  * It never reads `createRoute`'s return: a route that breaks that constraint fails at its own `.openapi()` call.
  */
-type XRoute<R extends Draft> = Omit<R, ExtensionPropId | 'middleware'> & {
+type XRoute<R extends Definition> = Omit<R, ExtensionPropId | 'middleware'> & {
   responses: Omit<typeof sharedErrorResponses, keyof R['responses']>;
   middleware: [MiddlewareHandler<GuardChainEnv<R['xGuard']>>];
 };
@@ -86,7 +86,7 @@ type XRoute<R extends Draft> = Omit<R, ExtensionPropId | 'middleware'> & {
 type GuardChainEnv<G extends readonly XMiddlewareHandler[]> = GuardEnv<ProvidedBy<G[number]>>;
 type ProvidedBy<H> = H extends { __provides?: infer P extends readonly GuardContext[] } ? P[number] : never;
 
-/** Refuses a route at load where a middleware reads context (`requires`) that no earlier guard provides. */
+/** Refuses a route at boot where a middleware reads context (`requires`) that no earlier guard provides. */
 const validateGuardOrder = (route: string, chain: XMiddlewareHandler[]) => {
   const provided = new Set<GuardContext>();
   for (const mw of chain) {
@@ -129,7 +129,7 @@ const namesVerb = (operationId: string, verb: string) => {
   );
 };
 
-/** Refuses at load a route that breaks the API's resource conventions (aep.dev). */
+/** Refuses at boot a route that breaks the API's resource conventions (aep.dev). */
 const validateRouteShape = (route: string, { method, path, operationId, request }: RouteOpts) => {
   const refuse = (problem: string): never => {
     throw new Error(`[routes] ${route}: ${problem}`);
@@ -148,7 +148,7 @@ const validateRouteShape = (route: string, { method, path, operationId, request 
       if (method !== 'post' && method !== 'get') refuse(`the custom method ${segment} is a ${method}. Make it a post, or a get when it is safe.`);
       if (!namesVerb(operationId, verb)) {
         refuse(
-          `the operationId does not lead with the verb of ${segment}. Rename the route key to start with "${verb.split('-')[0]}" and hold the verb's other words in order, as ~batch-delete takes batchDeleteOrganizations.`,
+          `the operationId does not lead with the verb of ${segment}. Rename the route to start with "${verb.split('-')[0]}" and hold the verb's other words in order, as ~batch-delete takes batchDeleteOrganizations.`,
         );
       }
       continue;
@@ -162,7 +162,7 @@ const validateRouteShape = (route: string, { method, path, operationId, request 
 const firstSegment = (path: string) => path.split('/').find(Boolean) ?? '';
 
 /**
- * Refuses at load a mount that lets a param shadow the modules mounted after it, or whose path is not kebab-case.
+ * Refuses at boot a mount that lets a param shadow the modules mounted after it, or whose path is not kebab-case.
  * @param routePaths - The mounted app's own route paths, in Hono syntax (`/:id`).
  */
 export const validateMountPath = (path: string, routePaths: string[]) => {
@@ -228,7 +228,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
   if (patchMedia && 'schema' in patchMedia && target?.answersEntity && hierarchy.isChannel(target.entityType)) {
     const { schema } = patchMedia;
     if (!(schema instanceof z.ZodObject))
-      throw new Error(`[routes] ${route}: a channel's update body is a z.object, whose fields are checked at load.`);
+      throw new Error(`[routes] ${route}: a channel's update body is a z.object, whose fields are checked at boot.`);
     requireNoAncestorColumns(target.entityType, 'update body', Object.keys(schema.shape));
   }
   if (config.xCache?.length && (existing.length > 0 || target)) {
@@ -257,7 +257,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
     );
   }
 
-  // Ahead of the listed guards: an anonymous session, or a key or token outside the scopes, is refused for that reason.
+  // Ahead of the listed guards: an anonymous session, or an API key or access token outside the scopes, is refused for that reason.
   const provided = new Set(config.xGuard.flatMap((guard) => guard.__provides ?? []));
   const derived = [
     ...(keepsAnonymousOut(route, provided, config.xAnonymous === true) ? [anonymousGuard] : []),
@@ -355,20 +355,22 @@ export const jsonBody = <S extends z.ZodType>(schema: S, example?: z.input<S>): 
   return { required: true, content: { 'application/json': { schema, example } } };
 };
 
-/** Route options before `createXRoutes` adds the module's `tags`; `operationId` defaults to the route's key. */
-interface DraftOpts extends Omit<RouteOpts, 'path' | 'operationId' | 'tags'> {
+/** Route options before `createXRoutes` adds the module's `tags`; `operationId` defaults to the route name. */
+interface DefinitionOpts extends Omit<RouteOpts, 'path' | 'operationId' | 'tags'> {
   operationId?: string;
 }
 
-interface Draft extends DraftOpts {
+interface Definition extends DefinitionOpts {
   path: string;
 }
 
-type XRoutes<T extends Record<string, Draft>> = { [K in keyof T]: XRoute<T[K] & { tags: string[] }> };
+type XRoutes<T extends Record<string, Definition>> = { [K in keyof T]: XRoute<T[K] & { tags: string[] }> };
 
 /** One route of a `createXRoutes` module: keeps its literal types. */
-export const xRoute = <P extends string, R extends DraftOpts & { path: P }>(config: R) => config;
+export const xRoute = <P extends string, R extends DefinitionOpts & { path: P }>(config: R) => config;
 
-/** Gives every route the module's `tags`, and an `operationId` of its key unless the draft names one. */
-export const createXRoutes = <T extends Record<string, Draft>>(tags: string[], drafts: T): XRoutes<T> =>
-  Object.fromEntries(Object.entries(drafts).map(([key, draft]) => [key, createXRoute({ operationId: key, tags, ...draft })])) as XRoutes<T>;
+/** Gives every route the module's `tags`, and an `operationId` of its route name unless the definition names one. */
+export const createXRoutes = <T extends Record<string, Definition>>(tags: string[], definitions: T): XRoutes<T> =>
+  Object.fromEntries(
+    Object.entries(definitions).map(([key, definition]) => [key, createXRoute({ operationId: key, tags, ...definition })]),
+  ) as XRoutes<T>;

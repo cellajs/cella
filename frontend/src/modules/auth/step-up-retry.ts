@@ -23,12 +23,12 @@ const methodsOf = (error: ApiError): StepUpMethod[] => {
   return Array.isArray(methods) ? methods.filter((method): method is StepUpMethod => stepUpMethod.safeParse(method).success) : [];
 };
 
-export const retryAfterStepUp = async <T>(action: () => Promise<T>, stepUp: (methods: StepUpMethod[]) => Promise<void>): Promise<T> => {
+export const retryAfterStepUp = async <T>(request: () => Promise<T>, stepUp: (methods: StepUpMethod[]) => Promise<void>): Promise<T> => {
   try {
-    return await action();
+    return await request();
   } catch (error) {
     if (!isStepUpRequired(error)) throw error;
     await stepUp(methodsOf(error));
-    return action();
+    return request();
   }
 };

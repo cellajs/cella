@@ -29,7 +29,7 @@ const authImportsOf = (file: string) =>
 const heldFactorsRead = 'src/modules/auth/core/sessions/sessions-queries.ts: #/modules/auth/flows/mfa/mfa-queries';
 
 /** `main.api.ts` imports this one flow to refuse at boot an `lti` role map opening more than the launched channel. */
-const ltiBootCheck = 'src/main.api.ts: #/modules/auth/flows/lti/operations/admit-lti-person';
+const ltiBootCheck = 'src/main.api.ts: #/modules/auth/flows/lti/operations/provision-lti-person';
 
 describe('auth module boundary', () => {
   const files = [...collect(join(backendRoot, 'src')), ...collect(join(backendRoot, 'emails'))];

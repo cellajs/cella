@@ -9,7 +9,7 @@ import { findPendingInvitation } from '#/modules/memberships/invitations-queries
 import { dropLapsedInvitations } from '#/modules/memberships/operations/drop-lapsed-invitations';
 import { emailWithinCaps } from '#/modules/memberships/operations/email-invitations';
 import { sendSystemInviteEmails } from '#/modules/memberships/operations/send-invitation-emails';
-import { stampWaitlistRequestEmailed } from '#/modules/requests/requests-queries';
+import { stampWaitlistSubmissionEmailed } from '#/modules/submissions/submissions-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 import { findUserByEmail, findUserById } from '#/modules/user/user-queries';
@@ -49,7 +49,7 @@ async function resendSystemInvitation(ctx: DbContext, oldToken: TokenModel) {
     if (!(await lockInvitationToken(txCtx, { id: oldToken.id }))) return null;
 
     const issued = await issueToken(txCtx, { kind: 'invitation', email, createdBy });
-    await stampWaitlistRequestEmailed(txCtx, { email });
+    await stampWaitlistSubmissionEmailed(txCtx, { email });
     return issued;
   });
   if (!reissued) return;

@@ -8,12 +8,12 @@ vi.mock('../data/storage', () => storageMock());
 vi.mock('../collab/compaction', () => ({ compactDocument: vi.fn().mockResolvedValue('ok') }));
 
 const { getCollab, joinCollab, leaveCollab, broadcastToCollab, setCatchUpHandler, withDocumentLock } = await import('../collab/sessions');
-const { retireDocument, stampDocumentLive } = await import('../data/storage');
+const { retireDocument, stampDocumentActive } = await import('../data/storage');
 const { compactDocument } = await import('../collab/compaction');
 
 const grace = 5 * 60 * 1000;
-/** How often a session stamps its row live: well inside grace, the startup sweep's cutoff. */
-const liveStamp = 60 * 1000;
+/** How often a session stamps its row active: well inside grace, the startup sweep's cutoff. */
+const activeStamp = 60 * 1000;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -157,7 +157,7 @@ describe('joinCollab / leaveCollab', () => {
     await vi.advanceTimersByTimeAsync(grace);
     expect(compactDocument).toHaveBeenCalledTimes(1);
 
-    // A socket joins after cleanup checked for sockets, while its compaction is still saving.
+    // A socket joins after cleanup checked for sockets, while its compaction is still materializing.
     const joiner = mockWebSocket();
     expect(joinCollab(ctx, joiner)).toBe(collab);
     compaction.release();
@@ -174,7 +174,7 @@ describe('joinCollab / leaveCollab', () => {
     expect(getCollab(ctx)).toBeUndefined();
   });
 
-  it('must not remove a newer live session via a cleanup a passing socket armed', async () => {
+  it('must not remove a newer open session via a cleanup a passing socket armed', async () => {
     const ctx = uniqueCtx();
     const compaction = deferred();
     vi.mocked(compactDocument).mockImplementationOnce(async () => {
@@ -194,13 +194,13 @@ describe('joinCollab / leaveCollab', () => {
     compaction.release();
     await vi.advanceTimersByTimeAsync(0);
 
-    const live = mockWebSocket();
-    const session = joinCollab(ctx, live);
+    const newerSocket = mockWebSocket();
+    const session = joinCollab(ctx, newerSocket);
     await vi.advanceTimersByTimeAsync(grace * 2);
 
     expect(getCollab(ctx)).toBe(session);
-    expect(session.sockets.has(live)).toBe(true);
-    expect(live.closed).toBeNull();
+    expect(session.sockets.has(newerSocket)).toBe(true);
+    expect(newerSocket.closed).toBeNull();
   });
 
   it('must not forget the session of a socket that joined and left while cleanup compacted before its log is compacted', async () => {
@@ -282,34 +282,34 @@ describe('joinCollab / leaveCollab', () => {
   });
 });
 
-describe('live stamps', () => {
-  it('must not let a session look orphaned: it stamps its row live when it opens and every minute until it is forgotten', async () => {
+describe('active stamps', () => {
+  it('must not let a session look orphaned: it stamps its row active when it opens and every minute until it is forgotten', async () => {
     const ctx = uniqueCtx();
     const ws = mockWebSocket();
     // A failed stamp neither fails the join nor stops the next one.
-    vi.mocked(stampDocumentLive).mockRejectedValueOnce(new Error('db down'));
+    vi.mocked(stampDocumentActive).mockRejectedValueOnce(new Error('db down'));
     const collab = joinCollab(ctx, ws);
-    expect(stampDocumentLive).toHaveBeenCalledTimes(1);
-    expect(stampDocumentLive).toHaveBeenCalledWith(ctx);
+    expect(stampDocumentActive).toHaveBeenCalledTimes(1);
+    expect(stampDocumentActive).toHaveBeenCalledWith(ctx);
     // A socket joining the open session stamps nothing more.
     const peer = mockWebSocket();
     joinCollab(ctx, peer);
-    expect(stampDocumentLive).toHaveBeenCalledTimes(1);
+    expect(stampDocumentActive).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(liveStamp);
-    expect(stampDocumentLive).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(activeStamp);
+    expect(stampDocumentActive).toHaveBeenCalledTimes(2);
 
-    // Idle through its grace period, the session stays live until cleanup forgets it.
-    await vi.advanceTimersByTimeAsync(liveStamp / 2);
+    // Idle through its grace period, the session stays open until cleanup forgets it.
+    await vi.advanceTimersByTimeAsync(activeStamp / 2);
     leaveCollab(ctx, ws);
     leaveCollab(ctx, peer);
     await vi.advanceTimersByTimeAsync(grace);
     expect(getCollab(ctx)).toBeUndefined();
-    expect(stampDocumentLive).toHaveBeenCalledTimes(2 + grace / liveStamp);
-    expect(stampDocumentLive).toHaveBeenLastCalledWith(collab.doc);
+    expect(stampDocumentActive).toHaveBeenCalledTimes(2 + grace / activeStamp);
+    expect(stampDocumentActive).toHaveBeenLastCalledWith(collab.doc);
 
-    await vi.advanceTimersByTimeAsync(liveStamp * 3);
-    expect(stampDocumentLive).toHaveBeenCalledTimes(2 + grace / liveStamp);
+    await vi.advanceTimersByTimeAsync(activeStamp * 3);
+    expect(stampDocumentActive).toHaveBeenCalledTimes(2 + grace / activeStamp);
   });
 
   it('catches up when the newest log row is one the session never relayed: a notice was missed', async () => {
@@ -317,13 +317,13 @@ describe('live stamps', () => {
     setCatchUpHandler(caughtUp);
     try {
       const collab = joinCollab(uniqueCtx(), mockWebSocket());
-      collab.generation = 'gen-1';
+      collab.seedId = 'gen-1';
       collab.seen.add(7);
-      vi.mocked(stampDocumentLive).mockResolvedValueOnce({ exists: true, lastLogId: 7 }).mockResolvedValueOnce({ exists: true, lastLogId: 8 });
+      vi.mocked(stampDocumentActive).mockResolvedValueOnce({ exists: true, lastLogId: 7 }).mockResolvedValueOnce({ exists: true, lastLogId: 8 });
 
-      await vi.advanceTimersByTimeAsync(liveStamp);
+      await vi.advanceTimersByTimeAsync(activeStamp);
       expect(caughtUp).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(liveStamp);
+      await vi.advanceTimersByTimeAsync(activeStamp);
       expect(caughtUp).toHaveBeenCalledExactlyOnceWith(collab);
     } finally {
       setCatchUpHandler(() => undefined);
@@ -334,46 +334,48 @@ describe('live stamps', () => {
     const caughtUp = vi.fn();
     setCatchUpHandler(caughtUp);
     try {
-      vi.mocked(stampDocumentLive).mockResolvedValue({ exists: true, lastLogId: 9 });
+      vi.mocked(stampDocumentActive).mockResolvedValue({ exists: true, lastLogId: 9 });
       joinCollab(uniqueCtx(), mockWebSocket());
-      await vi.advanceTimersByTimeAsync(liveStamp);
+      await vi.advanceTimersByTimeAsync(activeStamp);
       expect(caughtUp).not.toHaveBeenCalled();
     } finally {
-      vi.mocked(stampDocumentLive).mockResolvedValue({ exists: true, lastLogId: null });
+      vi.mocked(stampDocumentActive).mockResolvedValue({ exists: true, lastLogId: null });
       setCatchUpHandler(() => undefined);
     }
   });
 });
 
 describe('a retired document', () => {
-  it('must not keep serving a document whose row is gone: a live stamp that finds none ends the session with 1013', async () => {
+  it('must not keep serving a document whose row is gone: an active stamp that finds none ends the session with 1013', async () => {
     const ctx = uniqueCtx();
     const ws = mockWebSocket();
     const peer = mockWebSocket();
     const collab = joinCollab(ctx, ws);
     joinCollab(ctx, peer);
     // The first handshake loaded the row; then its entity was deleted, and its notice never arrived.
-    collab.generation = 'gen-1';
-    vi.mocked(stampDocumentLive).mockResolvedValueOnce({ exists: false, lastLogId: null });
+    collab.seedId = 'gen-1';
+    vi.mocked(stampDocumentActive).mockResolvedValueOnce({ exists: false, lastLogId: null });
 
-    await vi.advanceTimersByTimeAsync(liveStamp);
+    await vi.advanceTimersByTimeAsync(activeStamp);
 
     expect(ws.closed).toEqual({ code: 1013, reason: 'Document retired' });
     expect(peer.closed).toEqual({ code: 1013, reason: 'Document retired' });
     expect(getCollab(ctx)).toBeUndefined();
     // No timer is left on the ended session: the sockets' reconnects open a session of their own.
     await vi.advanceTimersByTimeAsync(grace * 2);
-    expect(stampDocumentLive).toHaveBeenCalledTimes(2);
+    expect(stampDocumentActive).toHaveBeenCalledTimes(2);
     expect(compactDocument).not.toHaveBeenCalled();
   });
 
   it('must not end a session whose document is not seeded yet: a stamp that finds no row before the first handshake is no verdict', async () => {
     const ctx = uniqueCtx();
     const ws = mockWebSocket();
-    vi.mocked(stampDocumentLive).mockResolvedValueOnce({ exists: false, lastLogId: null }).mockResolvedValueOnce({ exists: false, lastLogId: null });
+    vi.mocked(stampDocumentActive)
+      .mockResolvedValueOnce({ exists: false, lastLogId: null })
+      .mockResolvedValueOnce({ exists: false, lastLogId: null });
     const collab = joinCollab(ctx, ws);
-    await vi.advanceTimersByTimeAsync(liveStamp);
-    expect(stampDocumentLive).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(activeStamp);
+    expect(stampDocumentActive).toHaveBeenCalledTimes(2);
     expect(getCollab(ctx)).toBe(collab);
     expect(ws.closed).toBeNull();
   });

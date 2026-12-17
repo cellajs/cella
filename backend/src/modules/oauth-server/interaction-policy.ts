@@ -7,7 +7,7 @@ import { appConfig } from 'shared';
 import { findSession } from '#/modules/auth/core';
 
 /**
- * The user of the live app session the request presents, or null without one.
+ * The user of the active app session the request presents, or null without one.
  * @param res - The request's response, which this function never writes.
  */
 async function appSessionUserId(req: IncomingMessage, res: ServerResponse): Promise<string | null> {

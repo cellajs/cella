@@ -24,9 +24,9 @@ import { getIsoDate } from '#/utils/iso-date';
 import { pick } from '#/utils/pick';
 
 /** A session neither revoked nor expired at `now`, an ISO timestamp. */
-export const liveSessionWhere = (now: string) => and(isNull(sessionsTable.revokedAt), gt(sessionsTable.expiresAt, now));
+export const activeSessionWhere = (now: string) => and(isNull(sessionsTable.revokedAt), gt(sessionsTable.expiresAt, now));
 
-interface FindLiveSessionsHeldByUserOpts {
+interface FindActiveSessionsHeldByUserOpts {
   userId: string;
   /** True: embedded sessions only; false: ordinary sessions only. */
   embedded: boolean;
@@ -36,15 +36,18 @@ interface FindLiveSessionsHeldByUserOpts {
   offset?: number;
 }
 
-/** The user's live embedded or ordinary sessions, newest first. */
-export const findLiveSessionsHeldByUser = async (ctx: DbContext, { userId, embedded, deviceIdHash, offset = 0 }: FindLiveSessionsHeldByUserOpts) =>
+/** The user's active embedded or ordinary sessions, newest first. */
+export const findActiveSessionsHeldByUser = async (
+  ctx: DbContext,
+  { userId, embedded, deviceIdHash, offset = 0 }: FindActiveSessionsHeldByUserOpts,
+) =>
   ctx.var.db
     .select({ id: sessionsTable.id })
     .from(sessionsTable)
     .where(
       and(
         eq(sessionsTable.userId, userId),
-        liveSessionWhere(getIsoDate()),
+        activeSessionWhere(getIsoDate()),
         embedded ? isNotNull(sessionsTable.browserKeyHash) : isNull(sessionsTable.browserKeyHash),
         deviceIdHash ? eq(sessionsTable.deviceIdHash, deviceIdHash) : undefined,
       ),
@@ -100,12 +103,12 @@ export const findSessionStates = async (ctx: DbContext, { ids }: { ids: string[]
 /** One session as {@link findSessionStates} reads it. */
 export type SessionState = Awaited<ReturnType<typeof findSessionStates>>[number];
 
-/** The session while it is live; undefined otherwise. */
-export const findLiveSession = async (ctx: DbContext, { id }: { id: string }) => {
+/** The session while it is active; undefined otherwise. */
+export const findActiveSession = async (ctx: DbContext, { id }: { id: string }) => {
   const rows = await ctx.var.db
     .select({ id: sessionsTable.id })
     .from(sessionsTable)
-    .where(and(eq(sessionsTable.id, id), liveSessionWhere(getIsoDate())))
+    .where(and(eq(sessionsTable.id, id), activeSessionWhere(getIsoDate())))
     .limit(1);
   return rows.at(0);
 };
@@ -122,7 +125,7 @@ interface UpdateSessionsRevokedOpts {
 }
 
 /**
- * Stamps the matched live sessions as revoked now; a session already revoked or expired keeps its state.
+ * Stamps the matched active sessions as revoked now; a session already revoked or expired keeps its state.
  * @returns The stamped sessions, secret stripped.
  */
 export const updateSessionsRevoked = async (ctx: DbContext, { match, revokedBy, revocationReason }: UpdateSessionsRevokedOpts) => {
@@ -139,7 +142,7 @@ export const updateSessionsRevoked = async (ctx: DbContext, { match, revokedBy, 
   return ctx.var.db
     .update(sessionsTable)
     .set({ revokedAt: now, revokedBy, revocationReason })
-    .where(and(liveSessionWhere(now), matched))
+    .where(and(activeSessionWhere(now), matched))
     .returning(servedSessionColumns);
 };
 
@@ -186,13 +189,13 @@ interface UpdateSessionSteppedUpOpts {
   secretHash: string;
 }
 
-/** Stamps the user's live session as stepped up now; undefined when the session ended or belongs to another user. */
+/** Stamps the user's active session as stepped up now; undefined when the session ended or belongs to another user. */
 export const updateSessionSteppedUp = async (ctx: DbContext, { id, userId, via, secretHash }: UpdateSessionSteppedUpOpts) => {
   const now = getIsoDate();
   const rows = await ctx.var.db
     .update(sessionsTable)
     .set({ steppedUpAt: now, steppedUpVia: via, steppedUpSecretHash: secretHash })
-    .where(and(eq(sessionsTable.id, id), eq(sessionsTable.userId, userId), liveSessionWhere(now)))
+    .where(and(eq(sessionsTable.id, id), eq(sessionsTable.userId, userId), activeSessionWhere(now)))
     .returning({ id: sessionsTable.id });
   return rows.at(0);
 };

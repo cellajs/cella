@@ -8,7 +8,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import type { YDocWriter } from '~/modules/common/yjs/store-writer';
-import type { ParkedYDocRecord } from '~/query/local-user-db';
+import type { ParkedYDocEntry } from '~/query/local-user-db';
 
 const toasts = vi.hoisted(() => ({ shown: [] as { title: string; id: string; timeout?: number; description: ReactNode }[], closed: [] as string[] }));
 const copyBlocksToClipboard = vi.hoisted(() => vi.fn(async (_blocks: string | null) => true));
@@ -47,7 +47,7 @@ function documentWith(text: string) {
   return blocksToYDoc(getHeadlessEditor(), [{ type: 'paragraph', content: text }] as never, 'document-store');
 }
 
-const recordOf = (doc: Y.Doc, extra: Partial<ParkedYDocRecord> = {}): ParkedYDocRecord => ({
+const entryOf = (doc: Y.Doc, extra: Partial<ParkedYDocEntry> = {}): ParkedYDocEntry => ({
   ...scope,
   reason: 'deleted',
   state: Y.encodeStateAsUpdate(doc),
@@ -60,7 +60,7 @@ function fakeWriter(overrides: Partial<YDocWriter> = {}): YDocWriter {
     append: vi.fn(),
     prove: vi.fn(async () => {}),
     park: vi.fn(async (reason) => {
-      const parked = recordOf(new Y.Doc(), { reason, at: 2_000 });
+      const parked = entryOf(new Y.Doc(), { reason, at: 2_000 });
       return { ...parked, id: await db.unsaveableYDocs.add(parked) };
     }),
     drop: vi.fn(async () => {}),
@@ -107,10 +107,10 @@ afterEach(async () => {
 describe('the notice for edits that can never be saved', () => {
   it('Discard deletes the parked row and refetches the entity, whose cache holds the unsaved text', async () => {
     const doc = documentWith('Unsaved');
-    const id = await db.unsaveableYDocs.add(recordOf(doc));
+    const id = await db.unsaveableYDocs.add(entryOf(doc));
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
-    await showParkedNotice({ ...recordOf(doc), id });
+    await showParkedNotice({ ...entryOf(doc), id });
     const container = await renderActions();
     await act(async () => button(container, 'c:discard').click());
 

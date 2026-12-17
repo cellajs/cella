@@ -16,7 +16,7 @@ import { log } from './pino';
 export const nullChannelIdColumns = recordFromKeys(channelIdColumnKeys, () => null);
 
 /**
- * The writer the row's columns name, or null; the write's context, applied at its commit, overrides it.
+ * The writer the row's columns name, or null; the write's provenance, applied at its commit, overrides it.
  * @param row - The new row, or the old one for a hard delete.
  */
 function actorOf(row: Record<string, unknown>, action: ActivityAction): string | null {
@@ -96,13 +96,13 @@ export function createActivity(
     stx: stxOf(row),
     kind: activityKindOf(tableMeta, h),
     outcome: 'success',
-    // The context message of the write, applied at its commit, replaces these.
+    // The provenance message of the write, applied at its commit, replaces these.
     source: 'none',
     proofType: null,
     proofId: null,
     requestId: null,
     traceId: null,
-    context: null,
+    sourceDetails: null,
     changes: null,
     details: null,
   };

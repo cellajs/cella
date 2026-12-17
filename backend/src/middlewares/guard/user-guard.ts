@@ -16,15 +16,15 @@ import {
   type SessionFacts,
   type StepUpMethod,
 } from '#/modules/auth/core';
-import { isSystemAccessAllowed } from '#/utils/system-access';
+import { isSystemAdminAddress } from '#/utils/system-admin-address';
 
 /**
  * The system role needs a second factor this session proved, within the step-up window for a non-`GET` request.
  * @returns What the user can offer to step up (`enroll` alone without a factor), or null when the role counts.
  */
 const systemRoleStepUpMethods = async (ctx: RequestContext, session: SessionFacts): Promise<StepUpMethod[] | null> => {
-  const tier = ctx.req.method === 'GET' ? 'system' : 'factor';
-  const { steppedUp, methods } = await readStepUp({ var: { session, stepUpCookie: ctx.var.stepUpCookie } }, tier);
+  const kind = ctx.req.method === 'GET' ? 'system' : 'factor';
+  const { steppedUp, methods } = await readStepUp({ var: { session, stepUpCookie: ctx.var.stepUpCookie } }, kind);
   return steppedUp ? null : methods;
 };
 
@@ -52,7 +52,7 @@ export const userGuard = xMiddleware(
     ctx.set('session', session);
     ctx.set('proof', { type: 'session', id: session.id });
     ctx.set('stepUpCookie', getAuthCookie(ctx, 'session-step-up'));
-    const stepUpMethods = !embedded && hasSystemRole && isSystemAccessAllowed(ctx) ? await systemRoleStepUpMethods(ctx, session) : undefined;
+    const stepUpMethods = !embedded && hasSystemRole && isSystemAdminAddress(ctx) ? await systemRoleStepUpMethods(ctx, session) : undefined;
     ctx.set('isSystemAdmin', stepUpMethods === null);
     if (stepUpMethods) ctx.set('systemRoleStepUpMethods', stepUpMethods);
     ctx.set('db', baseDb);

@@ -122,11 +122,11 @@ describe.skipIf(!ready)('Replication setup check: the role of CDC (integration)'
     expect(await checkAs('admin_role')).toEqual([]);
   });
 
-  it('must not read as a role that lacks REPLICATION, or one that row-level security filters: a seq stamp would change no row', async () => {
+  it('must not read as a role that lacks REPLICATION, or one that row-level security filters: a write of seq would change no row', async () => {
     const problems = await checkAs('runtime_role');
 
     expect(problems).toContain('role runtime_role lacks REPLICATION');
-    // The problem names the tables: the log says where the stamps would go missing.
+    // The problem names the tables: the log says where the sequence values would go missing.
     expect(problems).toContainEqual(expect.stringMatching(/^role runtime_role does not bypass row-level security on: .*\battachments\b/));
     expect(problems).toHaveLength(2);
   });
@@ -152,7 +152,7 @@ describe.skipIf(!ready)('Replication setup check: the role of CDC (integration)'
   });
 });
 
-/** CDC locks the product rows it stamps: Postgres must take those locks back from a CDC process that hangs. */
+/** CDC locks the product rows it sequences: Postgres must take those locks back from a CDC process that hangs. */
 describe.skipIf(!ready)("CDC's database sessions (integration)", () => {
   it('carries the lock, statement and idle-in-transaction limits on every session', async () => {
     const settings = await cdcDb.execute<{ lock: string; statement: string; idle: string }>(sql`

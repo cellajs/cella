@@ -4,17 +4,17 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { deleteAuthCookie } from '#/modules/auth/core';
 import { meRoutes } from '#/modules/me/me-routes';
-import { getConnectedAppsOp } from '#/modules/me/operations/get-connected-apps';
+import { getAuthorizedAppsOp } from '#/modules/me/operations/get-authorized-apps';
 import { getMeOp } from '#/modules/me/operations/get-me';
 import { getMyInvitationsOp } from '#/modules/me/operations/get-my-invitations';
 import { getUploadTokenOp } from '#/modules/me/operations/get-upload-token';
 import { leaveMembershipOp } from '#/modules/me/operations/leave-membership';
-import { revokeConnectedAppOp } from '#/modules/me/operations/revoke-connected-app';
+import { revokeAuthorizedAppOp } from '#/modules/me/operations/revoke-authorized-app';
 import { updateMeOp } from '#/modules/me/operations/update-me';
 import { toMembershipBase } from '#/modules/memberships/helpers/select';
 import { acceptInvitationOp, declineInvitationOp } from '#/modules/memberships/operations/answer-invitation';
 import { deleteAccounts } from '#/modules/user/operations/delete-accounts';
-import { readListPage, windowOf } from '#/utils/list-page';
+import { readListPage, sliceOf } from '#/utils/list-page';
 import { log } from '#/utils/logger';
 
 const app = new OpenAPIHono<Env>();
@@ -23,7 +23,7 @@ app.openapi(meRoutes.getMe, async (ctx) => ctx.json(await getMeOp(ctx), 200));
 
 app.openapi(meRoutes.listMyInvitations, async (ctx) => {
   const invitations = await getMyInvitationsOp(ctx);
-  return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => windowOf(invitations, page)), 200);
+  return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => sliceOf(invitations, page)), 200);
 });
 
 app.openapi(meRoutes.acceptInvitation, async (ctx) => {
@@ -58,16 +58,16 @@ app.openapi(meRoutes.getUploadToken, async (ctx) => {
 
 app.openapi(meRoutes.listMyMemberships, async (ctx) => {
   const memberships = ctx.var.memberships.map(toMembershipBase);
-  return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => windowOf(memberships, page)), 200);
+  return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => sliceOf(memberships, page)), 200);
 });
 
-app.openapi(meRoutes.listConnectedApps, async (ctx) => {
-  const connectedApps = await getConnectedAppsOp(ctx);
-  return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => windowOf(connectedApps, page)), 200);
+app.openapi(meRoutes.listAuthorizedApps, async (ctx) => {
+  const authorizedApps = await getAuthorizedAppsOp(ctx);
+  return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => sliceOf(authorizedApps, page)), 200);
 });
 
-app.openapi(meRoutes.deleteConnectedApp, async (ctx) => {
-  await revokeConnectedAppOp(ctx, ctx.req.valid('param').connectedAppId);
+app.openapi(meRoutes.deleteAuthorizedApp, async (ctx) => {
+  await revokeAuthorizedAppOp(ctx, ctx.req.valid('param').authorizedAppId);
   return ctx.body(null, 204);
 });
 

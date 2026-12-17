@@ -6,7 +6,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { baseDb as db } from '#/db/db';
 import { authCookieName, sealAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
-import { liveSessionWhere } from '#/modules/auth/core/sessions/sessions-queries';
+import { activeSessionWhere } from '#/modules/auth/core/sessions/sessions-queries';
 import { countingFactorMethods } from '#/modules/auth/core/step-up/helpers/step-up';
 import { findHeldFactors } from '#/modules/auth/flows/mfa/mfa-queries';
 import { emailsTable } from '#/modules/user/emails-db';
@@ -41,10 +41,10 @@ const now = getIsoDate();
 // Ended mints of earlier runs would otherwise fill the user's sessions list for the retention period
 await db
   .delete(sessionsTable)
-  .where(and(eq(sessionsTable.userId, owner.userId), eq(sessionsTable.deviceName, deviceName), not(liveSessionWhere(now))));
+  .where(and(eq(sessionsTable.userId, owner.userId), eq(sessionsTable.deviceName, deviceName), not(activeSessionWhere(now))));
 
 const hours = Number(hoursArg ?? 24);
-const { raw: sessionToken, hash: secretHash } = newHashedToken();
+const { raw: sessionSecret, hash: secretHash } = newHashedToken();
 const held = await findHeldFactors({ var: { db } }, { userId: owner.userId });
 
 await db.insert(sessionsTable).values({
@@ -58,7 +58,7 @@ await db.insert(sessionsTable).values({
   expiresAt: new Date(Date.now() + hours * 60 * 60 * 1000).toISOString(),
 });
 
-const value = encodeURIComponent(sealAuthCookie('session', sessionToken, hours * 60 * 60));
+const value = encodeURIComponent(sealAuthCookie('session', sessionSecret, hours * 60 * 60));
 console.info(`${authCookieName('session')}=${value}`);
 console.info(`\ncurl ${appConfig.apiUrl}/me -H 'cookie: ${authCookieName('session')}=${value}'`);
 process.exit(0);

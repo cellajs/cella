@@ -70,19 +70,19 @@ export async function recheckStreamSessions(): Promise<void> {
   const sessionsById = new Map(sessions.map((session) => [session.id, session]));
 
   const stale: { subscriber: StreamSubscriber; reason: EndingReason }[] = [];
-  const live: { subscriber: StreamSubscriber; session: SessionState }[] = [];
+  const active: { subscriber: StreamSubscriber; session: SessionState }[] = [];
   for (const subscriber of subscribers) {
     const session = sessionsById.get(subscriber.sessionId);
     const reason = staleSessionReason(session);
     if (reason) stale.push({ subscriber, reason });
-    else if (session) live.push({ subscriber, session });
+    else if (session) active.push({ subscriber, session });
   }
 
-  if (live.length > 0) {
-    const userIds = [...new Set(live.map(({ subscriber }) => subscriber.userId))];
+  if (active.length > 0) {
+    const userIds = [...new Set(active.map(({ subscriber }) => subscriber.userId))];
     const heldByUser = Map.groupBy(await findMembershipsByUserIds(dbCtx, { userIds }), ({ userId }) => userId);
     const admissions = await Promise.all(
-      live.map(async ({ subscriber, session }) => ({
+      active.map(async ({ subscriber, session }) => ({
         subscriber,
         admitted: await admittedMemberships(subscriber, session, heldByUser.get(subscriber.userId) ?? []),
       })),

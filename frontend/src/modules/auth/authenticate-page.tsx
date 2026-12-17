@@ -12,7 +12,7 @@ import { type AuthAlternative, AuthAlternatives } from '~/modules/auth/auth-alte
 import { authStore, useAuthStore } from '~/modules/auth/auth-store';
 import { usePasskeySignIn } from '~/modules/auth/passkey-method';
 import { resolvePostAuthRedirect } from '~/modules/auth/post-auth-redirect';
-import { authHealthQueryOptions, redeemedLinkQueryOptions } from '~/modules/auth/query';
+import { redeemedLinkQueryOptions, signInOfferQueryOptions } from '~/modules/auth/query';
 import { ServerUnavailableAlert } from '~/modules/auth/server-unavailable-alert';
 import { useSsoAlternatives } from '~/modules/auth/sso-method';
 import { AcceptInvitationStep } from '~/modules/auth/steps/accept-invitation';
@@ -29,7 +29,7 @@ import { Button } from '~/modules/ui/button';
 import { userStore, useUserStore } from '~/modules/user/user-store';
 import { queryClient } from '~/query/query-client';
 
-const healthSlowMs = 5000;
+const offerSlowMs = 5000;
 
 export function AuthenticatePage() {
   const { t } = useTranslation();
@@ -45,7 +45,7 @@ export function AuthenticatePage() {
   // Cache-only: the route guard probes the session whenever a tokenId is present.
   const { data: signedInUser } = useQuery({ ...meQueryOptions(), enabled: false });
 
-  // A signed-in visitor gets this page's own notice for a spent token, so the global toast stays quiet for them.
+  // A signed-in user gets this page's own notice for a spent token. The global toast stays quiet for them.
   const tokenQuery = redeemedLinkQueryOptions('invitation', tokenId);
   const {
     data: tokenData,
@@ -53,12 +53,12 @@ export function AuthenticatePage() {
     error: tokenError,
   } = useQuery({ ...tokenQuery, meta: { ...tokenQuery.meta, suppressGlobalErrorToast: (error) => !!signedInUser && error.status === 401 } });
 
-  const { data: healthData, isLoading: isHealthLoading, isError: isHealthError } = useQuery(authHealthQueryOptions);
+  const { data: signInOffer, isLoading: isOfferLoading, isError: isOfferError } = useQuery(signInOfferQueryOptions);
 
-  const showSlowWarning = useDelayedFlag(isHealthLoading, healthSlowMs);
+  const showSlowWarning = useDelayedFlag(isOfferLoading, offerSlowMs);
 
   const passkeySignIn = usePasskeySignIn('authentication');
-  const sso = useSsoAlternatives(tokenData?.ssoConnectionId, healthData?.federations);
+  const sso = useSsoAlternatives(tokenData?.ssoConnectionId, signInOffer?.federations);
   // With sign-up closed the email step only signs in, and the other ways in say so.
   const verb = step === 'signIn' || (step === 'checkEmail' && !appConfig.has.selfRegistration) ? 'sign_in' : 'continue';
 
@@ -95,7 +95,7 @@ export function AuthenticatePage() {
     if (nothingToConfirm) leaveSpentLink();
   }, [nothingToConfirm]);
 
-  if (isTokenLoading || isHealthLoading || signedIn || nothingToConfirm) {
+  if (isTokenLoading || isOfferLoading || signedIn || nothingToConfirm) {
     return (
       <>
         <Spinner size="lg" />
@@ -124,14 +124,14 @@ export function AuthenticatePage() {
 
   return (
     <>
-      {step === 'invitation' && tokenData && <InvitationStep tokenData={tokenData} federations={healthData?.federations} />}
+      {step === 'invitation' && tokenData && <InvitationStep tokenData={tokenData} federations={signInOffer?.federations} />}
 
       {step === 'checkEmail' && <CheckEmailStep />}
 
       {step === 'signIn' && <SignInStep />}
 
       {step === 'waitlist' && <WaitlistStep />}
-      {step === 'magicLinkSent' && <MagicLinkSentStep emailEnabled={healthData?.emailEnabled} />}
+      {step === 'magicLinkSent' && <MagicLinkSentStep emailEnabled={signInOffer?.emailEnabled} />}
 
       {isSigningIn && (
         <>
@@ -145,7 +145,7 @@ export function AuthenticatePage() {
         </>
       )}
 
-      {isHealthError && <ServerUnavailableAlert />}
+      {isOfferError && <ServerUnavailableAlert />}
     </>
   );
 }

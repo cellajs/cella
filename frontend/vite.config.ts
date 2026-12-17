@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { createRequire } from 'node:module';
+import { connect } from 'node:net';
 import path from 'node:path';
 import mdx from '@mdx-js/rollup';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
@@ -8,7 +9,6 @@ import { serwist } from '@serwist/vite';
 import rehypeShiki from '@shikijs/rehype';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
-import basicSsl from '@vitejs/plugin-basic-ssl';
 import react from '@vitejs/plugin-react';
 import rehypeSlug from 'rehype-slug';
 import remarkFrontmatter from 'remark-frontmatter';
@@ -22,6 +22,7 @@ import { checkoutRelease } from '../shared/src/service/checkout-release.ts';
 import { shareLinkPath } from '../shared/src/share-link.ts';
 import { frontendDevPort } from '../shared/src/tool-ports.ts';
 import { objectKeys } from '../shared/src/utils/object-keys.ts';
+import { sleep } from '../shared/src/utils/sleep.ts';
 import { codeTheme } from './src/utils/code-theme.ts';
 import { changelogReleases } from './vite/changelog-releases.ts';
 import { codeSplitting } from './vite/code-splitting.ts';
@@ -37,6 +38,8 @@ import { webManifest } from './vite/web-manifest.ts';
 const isStorybook = process.env.STORYBOOK === 'true';
 // Set by `pnpm deps:bundle:analyze`.
 const isAnalyze = process.env.ANALYZE === 'true';
+// Set by the deploy build: the inline import map runs only under a policy with its hash, which the host's proxy sends.
+const writesImportMap = process.env.CHUNK_IMPORT_MAP === 'true';
 const isDev = appConfig.mode === 'development';
 
 const frontendUrl = new URL(appConfig.frontendUrl);
@@ -66,6 +69,25 @@ const appServiceProxies = Object.fromEntries(
   }),
 );
 
+/** Milliseconds a proxied request waits for the API's port. Past them the proxy forwards it, and Vite logs the refusal. */
+const apiWaitMs = 20_000;
+
+/** Resolves once `port` accepts a connection, or after `apiWaitMs`. */
+async function waitForPort(port: number): Promise<void> {
+  const deadline = Date.now() + apiWaitMs;
+  while (Date.now() < deadline) {
+    const open = await new Promise<boolean>((resolve) => {
+      const socket = connect({ port }, () => {
+        socket.destroy();
+        resolve(true);
+      });
+      socket.once('error', () => resolve(false));
+    });
+    if (open) return;
+    await sleep(200);
+  }
+}
+
 export default defineConfig({
   logLevel: isDev ? 'info' : 'warn',
   // Vite refuses a second dev server on a live cache folder: a stack at a `DEV_PORT_OFFSET` gets a folder per offset.
@@ -78,6 +100,8 @@ export default defineConfig({
     proxy: {
       [servicePaths.backend]: {
         target: `http://localhost:${appConfig.services.backend.port}`,
+        // A page open while the API starts or restarts waits for it: a refused request shows the page its down alert.
+        bypass: () => waitForPort(appConfig.services.backend.port),
         // A stream cut off by a stopping API closes without ending, and the proxy would keep its browser side open.
         configure: (proxy) => {
           proxy.on('proxyRes', (proxyRes, _req, res) => {
@@ -99,31 +123,33 @@ export default defineConfig({
     },
     // Behind a tunnel, browser errors come from any visitor: Vite forwards none to the terminal.
     ...(isTunneled
-      ? { allowedHosts: [frontendUrl.hostname], hmr: { protocol: 'wss', host: frontendUrl.hostname, clientPort: 443 }, forwardConsole: false }
+      ? { allowedHosts: [frontendUrl.hostname], ws: { protocol: 'wss', host: frontendUrl.hostname, clientPort: 443 }, forwardConsole: false }
       : {}),
     // The SDK generator churns temp files in `sdk/src`, and `.claude` holds agent worktrees the watcher would stall on.
     watch: { ignored: ['**/backend/**', '**/sdk/src/**', `${repoRoot}/.claude/**`] },
     warmup: { clientFiles: ['./src/main.tsx'] },
-    // Vite's default, the workspace root, serves any checkout file to whoever reaches the server, a tunnel included.
-    fs: { allow: [import.meta.dirname, ...['shared', 'sdk', 'node_modules'].map((dir) => path.join(repoRoot, dir))] },
+    // Serves only the files the app imports: no other file of the checkout reaches a visitor, one behind a tunnel included.
+    fs: { strict: 'extended', allow: [] },
   },
   preview: { port: devPort },
   build: {
     rolldownOptions: {
       // The minifier drops console.debug calls along with other unused pure code.
       treeshake: { manualPureFunctions: ['console.debug'] },
-      // Rolldown ignores `manualChunks` beside `codeSplitting`: every chunk rule lives in `vite/code-splitting.ts`.
+      // Names the start-up chunks and the two the service worker leaves out of its precache; Rolldown splits the rest.
       output: { codeSplitting },
     },
     // Source maps are public by choice for an open-source frontend; a closed-source app sets 'hidden'.
     sourcemap: !isDev,
-    manifest: true,
     minify: !isDev,
+    chunkImportMap: writesImportMap,
   },
   // Excluding `sdk` picks up a regenerated SDK without a restart; `react-scan` loads only on demand.
   // The scan cannot follow `virtual:serwist`: unlisted, `@serwist/window` is found mid-load and Vite reloads the page.
   optimizeDeps: { include: ['@serwist/window'], exclude: ['sdk', 'react-scan'] },
   clearScreen: false,
+  // `BUNDLED_DEV=true pnpm dev` serves the app bundled as a build does, in Vite's experimental mode.
+  experimental: { bundledDev: process.env.BUNDLED_DEV === 'true' },
   plugins: [
     // The app works only at `frontendUrl`: the loopback address Vite binds is another origin to the API's URLs.
     {
@@ -216,7 +242,8 @@ export default defineConfig({
         })
       : []),
     ...(isAnalyze ? [visualizer({ filename: 'stats/bundle.html', template: 'treemap', gzipSize: true, brotliSize: true })] : []),
-    ...(!isStorybook ? [precompress()] : []),
+    // Only a deployed build ships the Brotli copies.
+    ...(!isDev && !isAnalyze && !isStorybook ? [precompress()] : []),
     ...(appConfig.has.pwa && !isStorybook
       ? [
           webManifest(),
@@ -234,8 +261,6 @@ export default defineConfig({
           }),
         ]
       : []),
-    // In tunnel mode ngrok terminates TLS and forwards plain HTTP: Vite serves HTTPS only on localhost.
-    ...(frontendUrl.protocol === 'https:' && !isTunneled ? [basicSsl()] : []),
   ],
   resolve: {
     // Repo docs outside this package resolve their JSX runtime and MDX provider to the frontend's copies.

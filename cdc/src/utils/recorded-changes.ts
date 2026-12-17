@@ -1,0 +1,18 @@
+// review:unreviewed
+
+import type { RowData, TableMeta } from '../types';
+
+/**
+ * The old and new value of each recorded column a change moved; the rows need camelCase keys (`convertRowKeys`).
+ * @param before - The row as it was; null for a create.
+ * @param after - The row as it is; null for a delete.
+ * @returns null when the change moved no recorded column.
+ */
+export function changesOf(tableMeta: TableMeta, before: RowData | null, after: RowData | null): Record<string, [unknown, unknown]> | null {
+  const changes: Record<string, [unknown, unknown]> = {};
+  for (const column of tableMeta.recordedColumns) {
+    const pair: [unknown, unknown] = [before?.[column] ?? null, after?.[column] ?? null];
+    if (JSON.stringify(pair[0]) !== JSON.stringify(pair[1])) changes[column] = pair;
+  }
+  return Object.keys(changes).length > 0 ? changes : null;
+}

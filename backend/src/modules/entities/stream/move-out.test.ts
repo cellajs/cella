@@ -3,7 +3,7 @@
 import type { SSEStreamingApi } from 'hono/streaming';
 import { appConfig } from 'shared';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
-import { liveRowColumns } from 'shared/testing/unbound-columns';
+import { existingRowColumns } from 'shared/testing/unbound-columns';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { sendMoveOuts } from '#/modules/entities/helpers/send-to-stream';
@@ -39,7 +39,7 @@ const row = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
   organizationId: org,
   ...nullAncestorScopes,
-  ...liveRowColumns('attachment'),
+  ...existingRowColumns('attachment'),
   createdBy: 'author-user',
   ...extra,
 });
@@ -95,7 +95,7 @@ describe('sendMoveOuts', () => {
       productType: 'attachment',
       // Computed from movedFrom's ancestor ids; org-homed attachments resolve to the org id.
       channelId: org,
-      // No tab takes the frame for its echo: it carries no stx or writer, although the row has them.
+      // No browser tab takes the frame for its echo: it carries no stx or writer, although the row has them.
       rows: [{ subjectId: 'att-1', seq: 7, stx: null, actorId: null }],
     });
   });

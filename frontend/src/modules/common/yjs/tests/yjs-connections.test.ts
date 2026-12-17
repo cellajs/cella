@@ -50,7 +50,7 @@ class MockProvider {
   ) => FakeSocket;
   /** y-websocket's own sync handler, which applies a sync frame to the document. */
   readSync = vi.fn();
-  /** Handlers by message type: sync is 0, the relay's generation frame 4, `Saved` 5. */
+  /** Handlers by message type: sync is 0, the relay's seed id frame 4, `Saved` 5. */
   messageHandlers: ((encoder: unknown, decoder: unknown, provider: unknown, emitSynced: boolean, type: number) => void)[] = [this.readSync];
   private readonly listeners = new Map<string, Set<(...args: unknown[]) => void>>();
 
@@ -144,7 +144,7 @@ class MockDoc {
 vi.mock('y-websocket', () => ({ WebsocketProvider: MockProvider }));
 vi.mock('y-protocols/awareness', () => ({ Awareness: MockAwareness }));
 vi.mock('yjs', () => ({ Doc: MockDoc, default: { Doc: MockDoc } }));
-// The generation frame's decoder stands in for the string it carries.
+// The seed id frame's decoder stands in for the string it carries.
 vi.mock('lib0/decoding', async (importOriginal) => ({
   ...(await importOriginal<typeof import('lib0/decoding')>()),
   readVarString: (decoder: unknown) => decoder,
@@ -249,9 +249,9 @@ const close = async (provider: MockProvider, code: number) => {
   await act(async () => provider.emit('connection-close', { code, reason: '' }, provider));
 };
 
-/** The relay announces the document's generation, as it does before every handshake answer. */
-const announce = async (provider: MockProvider, generation: string) => {
-  await act(async () => provider.messageHandlers[4]?.(undefined, generation, provider, true, 4));
+/** The relay announces the document's seed id, as it does before every handshake answer. */
+const announce = async (provider: MockProvider, seedId: string) => {
+  await act(async () => provider.messageHandlers[4]?.(undefined, seedId, provider, true, 4));
 };
 
 /** A local edit: y-websocket sends it at once while connected, then the document reports it. */
@@ -288,7 +288,7 @@ afterEach(async () => {
 });
 
 describe('yjs connection: opening', () => {
-  it("must not open y-websocket's own tab channel, which merges documents of two generations: the connection owns the Awareness and connects the provider itself", async () => {
+  it("must not open y-websocket's own tab channel, which merges documents of two seed ids: the connection owns the Awareness and connects the provider itself", async () => {
     const { provider, state } = await mountConnection();
 
     expect(provider.opts).toMatchObject({ disableBc: true, connect: false });
@@ -318,11 +318,11 @@ describe('yjs connection: opening', () => {
   });
 });
 
-describe('yjs connection: sync frames before the generation', () => {
+describe('yjs connection: sync frames before the seed id', () => {
   /** A sync frame from the relay: a peer's update, or the handshake's answer. */
   const receiveSync = (provider: MockProvider) => act(async () => provider.messageHandlers[0]?.(undefined, undefined, provider, true, 0));
 
-  it('must not apply a sync frame a socket receives before its own Generation: on the first socket, after a reconnect, and on a rebuilt document', async () => {
+  it('must not apply a sync frame a socket receives before its own SeedId: on the first socket, after a reconnect, and on a rebuilt document', async () => {
     const { provider } = await mountConnection();
     await act(async () => provider.openSocket());
 
@@ -333,7 +333,7 @@ describe('yjs connection: sync frames before the generation', () => {
     await receiveSync(provider);
     expect(provider.readSync).toHaveBeenCalledOnce();
 
-    // A new socket waits for a Generation of its own.
+    // A new socket waits for a SeedId of its own.
     await act(async () => provider.dropSocket());
     await act(async () => provider.openSocket());
     await receiveSync(provider);
@@ -342,7 +342,7 @@ describe('yjs connection: sync frames before the generation', () => {
     await receiveSync(provider);
     expect(provider.readSync).toHaveBeenCalledTimes(2);
 
-    // The next socket finds the document reseeded: the rebuilt document waits for its own Generation.
+    // The next socket finds the document reseeded: the rebuilt document waits for its own SeedId.
     await act(async () => provider.dropSocket());
     await act(async () => provider.openSocket());
     await announce(provider, 'gen-2');
@@ -378,13 +378,13 @@ describe('yjs connection: transient closes', () => {
 });
 
 describe('yjs connection: a reseeded document', () => {
-  it('must not merge a surviving document into a reseeded one: another generation rebuilds the connection and reports the discarded edits', async () => {
+  it('must not merge a surviving document into a reseeded one: another seed id rebuilds the connection and reports the discarded edits', async () => {
     const { provider, state } = await mountConnection();
     await announce(provider, 'gen-1');
     await act(async () => provider.emit('sync', true));
     expect(state()).toMatchObject({ phase: 'ready', transport: 'ws' });
 
-    // A local edit; a reconnect announces the same generation, and nothing happens.
+    // A local edit; a reconnect announces the same seed id, and nothing happens.
     provider.doc.onUpdate?.(new Uint8Array(), 'editor');
     await announce(provider, 'gen-1');
     expect(provider.destroy).not.toHaveBeenCalled();
@@ -396,7 +396,7 @@ describe('yjs connection: a reseeded document', () => {
     expect(provider.doc.destroy).toHaveBeenCalledTimes(1);
     expect(providers).toHaveLength(opened + 1);
     const next = providers.at(-1)!;
-    // The editor binds the fresh document's Awareness; the dropped one went with its document.
+    // The editor binds the new document's Awareness; the dropped one went with its document.
     expect(state()?.awareness).toBe(next.awareness);
     expect(next.awareness).not.toBe(provider.awareness);
     expect(provider.awareness?.destroy).toHaveBeenCalledTimes(1);
@@ -408,7 +408,7 @@ describe('yjs connection: a reseeded document', () => {
     expect(parked).toMatchObject([{ reason: 'replaced', unsaved: true, doc: provider.doc }]);
     expect(warning).not.toHaveBeenCalled();
 
-    // The fresh document takes the new generation as its own and syncs.
+    // The new document takes the new seed id as its own and syncs.
     await announce(next, 'gen-2');
     await act(async () => next.emit('sync', true));
     expect(next.destroy).not.toHaveBeenCalled();
@@ -434,14 +434,14 @@ describe('yjs connection: token refusals', () => {
     await act(async () => provider.dropSocket());
     await editLocally(provider);
 
-    // No refetch reaches the API: the provider waits for a fresh token, and one token refused again counts once.
+    // No refetch reaches the API: the provider waits for a new token, and one token refused again counts once.
     for (let i = 0; i < 20; i++) await refuseToken(provider);
     expect(provider.shouldConnect).toBe(false);
     expect(provider.disconnect).not.toHaveBeenCalled();
-    // Each refusal asks for a fresh token.
+    // Each refusal asks for a new token.
     expect(invalidateQueries).toHaveBeenCalledTimes(20);
 
-    // A fresh token connects the waiting provider, and a sync resets the count: routine expiry closes never add up.
+    // A new token connects the waiting provider, and a sync resets the count: routine expiry closes never add up.
     for (let i = 2; i < 10; i++) {
       await refuseToken(provider);
       await fetchToken(entityId, `token-v${i}`);
@@ -450,7 +450,7 @@ describe('yjs connection: token refusals', () => {
     }
     expect(provider.disconnect).not.toHaveBeenCalled();
 
-    // Five fresh tokens refused in a row, the last included, stop the connection for good.
+    // Five new tokens refused in a row, the last included, stop the connection for good.
     for (let i = 10; i < 14; i++) {
       await refuseToken(provider);
       await fetchToken(entityId, `token-v${i}`);
@@ -626,7 +626,7 @@ describe('yjs connection: a document the entity refuses as it stands', () => {
   /** The relay's `Refusal` frame: 0 once a window was written, 1 too large, 2 too deep. */
   const tell = (provider: MockProvider, code: number) =>
     act(async () => provider.messageHandlers[6]?.(undefined, createDecoder(Uint8Array.of(code)), provider, true, 6));
-  /** A new socket of the provider, up to its `Generation`. */
+  /** A new socket of the provider, up to its `SeedId`. */
   const reconnect = async (provider: MockProvider) => {
     await act(async () => provider.dropSocket());
     await act(async () => provider.openSocket());
@@ -636,7 +636,7 @@ describe('yjs connection: a document the entity refuses as it stands', () => {
   it('reports the refusal the relay tells the current socket, while the edits keep going to the relay, until a window is written or a handshake tells none', async () => {
     const { provider, state } = await mountConnection();
     await act(async () => provider.openSocket());
-    // Told before the socket's Generation, like a peer's broadcast: the handshake answer tells it again.
+    // Told before the socket's SeedId, like a peer's broadcast: the handshake answer tells it again.
     await tell(provider, 1);
     expect(state()?.refusal).toBeNull();
     await announce(provider, 'gen-1');

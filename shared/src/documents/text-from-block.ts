@@ -147,7 +147,7 @@ export const searchableTextFromBlock = (block: DescriptionBlock): string => {
 export const searchableTextFromBlocks = (blocks: DescriptionBlock[]): string => blocks.map(searchableTextFromBlock).filter(Boolean).join(' ').trim();
 
 /**
- * Blocks of a stored document; null for an absent, HTML or malformed body.
+ * Blocks of a stored description; null for an absent, HTML or malformed body.
  * Its entries are cast unchecked: the media check has to walk a node of any shape, and each reader tolerates one.
  */
 export const parseBlocks = (description: string | null | undefined): DescriptionBlock[] | null => {
@@ -163,7 +163,7 @@ export const rekeyBlock = (block: DescriptionBlock): DescriptionBlock & { id: st
   ...(Array.isArray(block.children) && { children: block.children.map(rekeyBlock) }),
 });
 
-/** Plain text of a stored block document; null when the input is not a block document. */
+/** Plain text of a stored description; null when the input holds no blocks. */
 export const textFromDocument = (description: string | null | undefined): string | null => {
   const blocks = parseBlocks(description);
   return blocks ? blocks.map(textFromBlock).filter(Boolean).join(' ') : null;
@@ -173,5 +173,5 @@ export const textFromDocument = (description: string | null | undefined): string
 export const inlineTextFromBlock = (block: { content?: unknown } | undefined): string =>
   block && Array.isArray(block.content) ? block.content.map(inlineText).join('').trim() : '';
 
-/** Block 0's inline text, of any block type; empty when block 0 has none or the input is not a block document. */
+/** Block 0's inline text, of any block type; empty when block 0 has none or the input holds no blocks. */
 export const titleFromDocument = (description: string | null | undefined): string => inlineTextFromBlock(parseBlocks(description)?.[0]);

@@ -18,8 +18,8 @@ describe('createActivity actor', () => {
     expect(activity).toMatchObject({ resourceType: 'api_key', type: 'api_key.created', tenantId: 't1', actorId: 'p-owner' });
   });
 
-  it('names no actor for a system role grant without context, not the grantee', () => {
-    const row = { id: 'r1', userId: 'u-grantee', role: 'admin' };
+  it('names no actor for a system role assignment without context, not the assignee', () => {
+    const row = { id: 'r1', userId: 'u-assignee', role: 'admin' };
     const activity = createActivity(metaFor('system_roles'), row, 'create');
     expect(activity).toMatchObject({ resourceType: 'system_role', kind: 'access', source: 'none', actorId: null });
   });
@@ -33,7 +33,7 @@ describe('createActivity actor', () => {
   it('names no actor for a server-driven update, not the row creator', () => {
     const row = { id: 's1', tenantId: 't1', createdBy: 'p-owner', updatedAt: '2026-11-27T10:00:00.000Z', updatedBy: null };
     const activity = createActivity(metaFor('service_accounts'), row, 'update');
-    // Naming the creator makes the server's write an own echo to the creator's tab whose stx the row still holds.
+    // Naming the creator makes the server's write an own echo to the creator's browser tab whose stx the row still holds.
     expect(activity.actorId).toBeNull();
   });
 

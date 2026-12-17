@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Observability
 
-This document explains where the services send [OpenTelemetry](https://opentelemetry.io/docs/) traces, metrics and logs, how to instrument a service, and what the health endpoints answer.
+This page explains where the services send [OpenTelemetry](https://opentelemetry.io/docs/) traces, metrics and logs, how to instrument a service, and what the health endpoints answer.
 
 ### TL;DR
 
@@ -28,14 +28,14 @@ Every Node service shares one OpenTelemetry setup and sends traces, metrics and 
 Every span, metric and log record says where it came from:
 
 - **Service:** `{slug}-<name>`, such as `{slug}-api` or `{slug}-cdc`. A process of the backend image takes its `SERVICE` as the name.
-- **Release:** `RELEASE_SHA`, or a checkout's commit. The browser bundle reports the same one.
+- **Release:** `RELEASE_SHA`, or a checkout's commit. The browser build reports the same one.
 - **Environment:** the mode it runs in.
 
 Spans and metrics also carry `service.instance.id`, one id per process, which tells two machines of one service apart.
 
 ## Destination
 
-A process exports when the mode's config names `monitoring.otlpEndpoint` and `OTEL_EXPORTER_OTLP_HEADERS` holds the destination's key. Traces, metrics and logs go to this OTLP base URL, as JSON over HTTP, gzipped unless `OTEL_EXPORTER_OTLP_COMPRESSION` says otherwise. Without the endpoint or the key, telemetry stays in the process. No service serves a Prometheus scrape target: `/public/metrics` holds only the public counts the website shows.
+A process exports when the mode's config names `monitoring.otlpEndpoint` and `OTEL_EXPORTER_OTLP_HEADERS` holds the destination's ingest key. Traces, metrics and logs go to this OTLP base URL, as JSON over HTTP, gzipped unless `OTEL_EXPORTER_OTLP_COMPRESSION` says otherwise. Without the endpoint or the ingest key, telemetry stays in the process. No service serves a Prometheus scrape target: `/public/metrics` holds only the public counts the website shows.
 
 ```ts
 // shared/config/config.production.ts: the monitor's OTLP endpoint
@@ -172,12 +172,12 @@ When you add a token route, add its template to `secretPathTemplates` in redact-
 
 ## Trace correlation
 
-An edit leaves two traces on its way from one tab to another, and its activity joins them:
+An edit leaves two traces on its way from one browser tab to another, and its activity joins them:
 
 - **Request:** the request's server span starts it. Where the app names a DSN, the browser sends `traceparent` on API calls and the server span continues that trace.
 - **Change:** CDC starts one per change and sends its context as `_trace` with the message. The backend's `sync.activitybus.receive` span continues it. The change's activity keeps the trace id of the request that wrote it.
 
-A stream frame carries no trace context: what another tab does with the change is in neither trace.
+A stream frame carries no trace context: what another browser tab does with the change is in neither trace.
 
 A request span records the page's session as `session.id`, from the request's `baggage`, and who acted and where, as the guards resolve them:
 

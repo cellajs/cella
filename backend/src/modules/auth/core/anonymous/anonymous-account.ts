@@ -16,7 +16,7 @@ interface InsertAnonymousUserOpts {
   familyName?: string;
 }
 
-/** Inserts an account without an identity; only its anonymous session signs it in, and it claims no invitation. */
+/** Inserts an unproven account; only its anonymous session signs it in, and it collects no invitation. */
 export const insertAnonymousUser = async (ctx: DbContext, { id, name, slug, givenName, familyName }: InsertAnonymousUserOpts) => {
   const [user] = await insertUsers(ctx, {
     users: [{ id, name, givenName, familyName, slug, email: `${id}@${anonymousAddressDomain}` }],

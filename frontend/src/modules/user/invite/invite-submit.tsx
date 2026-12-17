@@ -7,7 +7,7 @@ import { zInviteMembersBody } from 'sdk/zod.gen';
 import { type ChannelEntityType, hierarchy } from 'shared';
 import { z } from 'zod';
 import { withStepUp } from '~/modules/auth/step-up';
-import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
+import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { sendInBatches } from '~/modules/memberships/query';
@@ -19,7 +19,7 @@ import { formResolver } from '~/utils/form-resolver';
 
 export const inviteDialogId = 'invite-users';
 
-/** Drops the body's limit on addresses, which go out in batches, and adds the list's fields for a restored draft. */
+/** Drops the body's limit on addresses, which go out in batches, and adds the list's fields for restored unsaved values. */
 const inviteFormSchema = zInviteMembersBody.extend({
   emails: z.array(zInviteMembersBody.shape.emails.element).min(1),
   unparsed: z.array(z.string()),
@@ -35,15 +35,15 @@ export type InviteRole = InviteFormValues['role'];
 const defaultInviteRole = (entityType?: ChannelEntityType): InviteFormValues['role'] => hierarchy.getDefaultRole(entityType ?? 'organization');
 
 /** One form for every invite mode of a channel: switching mode keeps the addresses. */
-export const useInviteFormDraft = (entityId?: string, entityType?: ChannelEntityType) =>
-  useFormWithDraft<InviteFormValues>(inviteFormId(entityId), {
+export const useInviteForm = (entityId?: string, entityType?: ChannelEntityType) =>
+  useFormWithUnsaved<InviteFormValues>(inviteFormId(entityId), {
     formOptions: {
       resolver: formResolver(inviteFormSchema),
       defaultValues: { emails: [], unparsed: [], typed: '', pasted: '', people: [], role: defaultInviteRole(entityType) },
     },
   });
 
-export type InviteForm = ReturnType<typeof useInviteFormDraft>;
+export type InviteForm = ReturnType<typeof useInviteForm>;
 
 interface UseInviteSubmitOptions {
   /** Without a channel, the form sends a system invite. */
@@ -67,7 +67,7 @@ export function useInviteSubmit({ channel, shownOut, onSent }: UseInviteSubmitOp
       const outcomes = emails
         .filter((email) => !rejected.includes(email) && !unsent.includes(email))
         .map((email) => ({ email, outcome: 'invite' as const }));
-      reportInviteSend({ outcomes, rejected, unsent, held: false }, shownOut);
+      reportInviteSend({ outcomes, rejected, unsent, draft: false }, shownOut);
       return queryClient.invalidateQueries({ queryKey: pendingSystemInvitesQueryOptions().queryKey });
     },
   });

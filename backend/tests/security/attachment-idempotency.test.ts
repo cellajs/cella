@@ -11,7 +11,7 @@ import { dropCachedTenant } from '#/middlewares/guard/tenant-cache';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders, memberRole } from '../fixtures';
-import { adminDb, createTestOrganization, expectRefusal, insertOrgMembership } from '../helpers';
+import { createTestOrganization, expectRefusal, insertOrgMembership, maintenanceDb } from '../helpers';
 import { attachmentBody, cleanupEntityHierarchy, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -62,10 +62,10 @@ describe('Idempotent attachment creates and deletes', async () => {
     return { status: response.status, refusedIds: data?.refusedIds };
   };
 
-  const storedRow = async (id: string) => (await adminDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0];
+  const storedRow = async (id: string) => (await maintenanceDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0];
 
-  const liveAttachments = async () => {
-    const [{ total }] = await adminDb
+  const existingAttachments = async () => {
+    const [{ total }] = await maintenanceDb
       .select({ total: count() })
       .from(attachmentsTable)
       .where(and(eq(attachmentsTable.tenantId, organization.tenantId), isNull(attachmentsTable.deletedAt)));
@@ -74,9 +74,9 @@ describe('Idempotent attachment creates and deletes', async () => {
 
   const limitAttachments = async (quota: number) => {
     const { tenantId } = organization;
-    const [tenant] = await adminDb.select().from(tenantsTable).where(eq(tenantsTable.id, tenantId));
+    const [tenant] = await maintenanceDb.select().from(tenantsTable).where(eq(tenantsTable.id, tenantId));
     const setRestrictions = async (restrictions: typeof tenant.restrictions) => {
-      await adminDb.update(tenantsTable).set({ restrictions }).where(eq(tenantsTable.id, tenantId));
+      await maintenanceDb.update(tenantsTable).set({ restrictions }).where(eq(tenantsTable.id, tenantId));
       dropCachedTenant(tenantId);
     };
     onTestFinished(() => setRestrictions(tenant.restrictions));
@@ -98,9 +98,9 @@ describe('Idempotent attachment creates and deletes', async () => {
 
   afterAll(async () => {
     for (const { tenantId } of [organization, elsewhere]) {
-      await adminDb.delete(attachmentsTable).where(eq(attachmentsTable.tenantId, tenantId));
+      await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.tenantId, tenantId));
     }
-    await cleanupEntityHierarchy(adminDb, plan, planElsewhere);
+    await cleanupEntityHierarchy(maintenanceDb, plan, planElsewhere);
     await clearSecurityTestData();
   });
 
@@ -176,7 +176,7 @@ describe('Idempotent attachment creates and deletes', async () => {
     const body = bodyFor(id, generateId());
     expect((await create(owner, body)).status).toBe(201);
     // An edit stamps the row with its own mutation id, so a lookup by the create's mutation id would miss the row.
-    await adminDb
+    await maintenanceDb
       .update(attachmentsTable)
       .set({ name: 'Edited', stx: { mutationId: generateId(), sourceId: 'idempotency-test', fieldTimestamps: {} } })
       .where(eq(attachmentsTable.id, id));
@@ -190,7 +190,7 @@ describe('Idempotent attachment creates and deletes', async () => {
     const id = generateId();
     const body = bodyFor(id, generateId());
     expect((await create(owner, body)).status).toBe(201);
-    await adminDb.update(attachmentsTable).set({ deletedAt: new Date().toISOString(), deletedBy: owner.id }).where(eq(attachmentsTable.id, id));
+    await maintenanceDb.update(attachmentsTable).set({ deletedAt: new Date().toISOString(), deletedBy: owner.id }).where(eq(attachmentsTable.id, id));
 
     const { status, data, refusedIds } = await create(owner, body);
     expect(status).toBe(200);
@@ -217,18 +217,18 @@ describe('Idempotent attachment creates and deletes', async () => {
   });
 
   it('must not let concurrent creates exceed the tenant quota', async () => {
-    const held = await liveAttachments();
+    const held = await existingAttachments();
     await limitAttachments(held + 1);
 
     // One member's ten creates race for the one free slot: each counts the rows the others committed.
     const answers = await Promise.all(Array.from({ length: 10 }, () => create(owner, bodyFor(generateId(), generateId()))));
     expect(answers.filter(({ status }) => status === 201)).toHaveLength(1);
     for (const answer of answers.filter(({ status }) => status !== 201)) await expectRefusal(answer, 403, 'restrict_by_app');
-    expect(await liveAttachments()).toBe(held + 1);
+    expect(await existingAttachments()).toBe(held + 1);
   });
 
   it('answers two attempts of one create at the last free slot with its row (positive control)', async () => {
-    await limitAttachments((await liveAttachments()) + 1);
+    await limitAttachments((await existingAttachments()) + 1);
     const id = generateId();
     const body = bodyFor(id, generateId());
 

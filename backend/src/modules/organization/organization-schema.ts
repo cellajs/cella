@@ -93,7 +93,7 @@ export const organizationUpdateBodySchema = z
 
 export const organizationPublishResponseSchema = z.object({
   organization: organizationSchema,
-  invitationCount: z.number().int().min(0).openapi({ description: 'Invitations held while it was a draft and sent now.' }),
+  invitationCount: z.number().int().min(0).openapi({ description: 'Invitations saved while it was a draft and sent now.' }),
 });
 
 export const organizationListQuerySchema = channelListQuerySchema;

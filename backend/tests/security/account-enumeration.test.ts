@@ -6,10 +6,10 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { recordDevice } from '#/modules/auth/core/devices/operations/record-device';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
-import { requestsTable } from '#/modules/requests/requests-db';
-import { accountExistsEmail, magicLinkEmail, requestResponseEmail } from '../../emails';
+import { submissionsTable } from '#/modules/submissions/submissions-db';
+import { accountExistsEmail, magicLinkEmail, submissionResponseEmail } from '../../emails';
 import { defaultHeaders } from '../fixtures';
-import { adminDb, authCookie, createTestUser, emailsTo, insertPasskey, waitForEmail } from '../helpers';
+import { authCookie, createTestUser, emailsTo, insertPasskey, maintenanceDb, waitForEmail } from '../helpers';
 import { softwarePasskey } from '../software-passkey';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, passkeyChallenge } from './helpers';
@@ -22,7 +22,7 @@ const setSelfRegistration = (open: boolean) => {
 };
 
 const waitingWrites = async (table: string) => {
-  const { rows } = await adminDb.execute<{ waiting: number }>(
+  const { rows } = await maintenanceDb.execute<{ waiting: number }>(
     sql`select count(*)::int as waiting from pg_locks join pg_stat_activity using (pid) where not granted and datname = current_database() and relation = to_regclass(${table})`,
   );
   return rows[0].waiting;
@@ -32,7 +32,7 @@ const waitingWrites = async (table: string) => {
  * Sends `request` while every write to `table` waits on a lock this test holds; reads go on.
  * @returns The status answered before the request's write passed the lock, or undefined when the answer waited for it.
  */
-async function answerWhileWriteWaits(table: 'tokens' | 'requests', request: () => Response | Promise<Response>) {
+async function answerWhileWriteWaits(table: 'tokens' | 'submissions', request: () => Response | Promise<Response>) {
   let release = () => {};
   const released = new Promise<void>((resolve) => {
     release = resolve;
@@ -41,7 +41,7 @@ async function answerWhileWriteWaits(table: 'tokens' | 'requests', request: () =
   const isLocked = new Promise<void>((resolve) => {
     locked = resolve;
   });
-  const hold = adminDb.transaction(async (tx) => {
+  const hold = maintenanceDb.transaction(async (tx) => {
     await tx.execute(sql.raw(`LOCK TABLE ${table} IN SHARE MODE`));
     locked();
     await released;
@@ -157,7 +157,7 @@ describe('Account enumeration', async () => {
   it('must not learn whether an address has an account via the waitlist form', async () => {
     const { account, stranger } = await accountAndStranger();
     const join = async (email: string) => {
-      const res = await post('/requests', { email, kind: 'waitlist', message: null });
+      const res = await post('/submissions', { email, kind: 'waitlist', message: null });
       return { status: res.status, body: await res.text() };
     };
 
@@ -169,25 +169,25 @@ describe('Account enumeration', async () => {
     expect(forStranger).toEqual({ status: 204, body: '' });
 
     // The difference reaches only the inboxes, after the answer.
-    await waitForEmail(() => expect(emailsTo(stranger).map(({ template }) => template)).toEqual([requestResponseEmail]));
+    await waitForEmail(() => expect(emailsTo(stranger).map(({ template }) => template)).toEqual([submissionResponseEmail]));
     await waitForEmail(() => expect(emailsTo(account.email).map(({ template }) => template)).toEqual([accountExistsEmail]));
     const waitlisted = await db
-      .select({ email: requestsTable.email })
-      .from(requestsTable)
-      .where(inArray(requestsTable.email, [account.email, stranger]));
+      .select({ email: submissionsTable.email })
+      .from(submissionsTable)
+      .where(inArray(submissionsTable.email, [account.email, stranger]));
     expect(waitlisted).toEqual([{ email: stranger }]);
   });
 
-  it('must not wait for the request row before answering the waitlist form', async () => {
+  it('must not wait for the submission row before answering the waitlist form', async () => {
     const stranger = `nobody-${nanoid(8)}@security-test.com`.toLowerCase();
 
     // An address with an account stores no row, so an answer that waited for the row would come later for a stranger.
-    const answered = await answerWhileWriteWaits('requests', () => post('/requests', { email: stranger, kind: 'waitlist', message: null }));
+    const answered = await answerWhileWriteWaits('submissions', () => post('/submissions', { email: stranger, kind: 'waitlist', message: null }));
     expect(answered).toBe(204);
 
     // Stored once the write gets through (positive control).
-    await waitForEmail(() => expect(emailsTo(stranger).map(({ template }) => template)).toEqual([requestResponseEmail]));
-    expect(await db.select({ email: requestsTable.email }).from(requestsTable).where(eq(requestsTable.email, stranger))).toEqual([
+    await waitForEmail(() => expect(emailsTo(stranger).map(({ template }) => template)).toEqual([submissionResponseEmail]));
+    expect(await db.select({ email: submissionsTable.email }).from(submissionsTable).where(eq(submissionsTable.email, stranger))).toEqual([
       { email: stranger },
     ]);
   });

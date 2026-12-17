@@ -3,7 +3,7 @@
 import { eq } from 'drizzle-orm';
 import { decodeJwt } from 'jose';
 import { nanoid } from 'nanoid';
-import { deleteConnectedApp, listAttachments, listConnectedApps, updateOrganization } from 'sdk';
+import { deleteAuthorizedApp, listAttachments, listAuthorizedApps, updateOrganization } from 'sdk';
 import { appConfig } from 'shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -134,7 +134,7 @@ describe('OAuth authorization server', async () => {
     // No proof: where to get a token, with no error, since nothing was refused.
     const tenantId = client.org.tenantId;
     expect(await challenge(tenantId, { 'Content-Type': 'application/json' })).toBe(`Bearer resource_metadata="${metadata(tenantId)}"`);
-    // A refused key or token: `invalid_token` and why, so the client knows to get a new one.
+    // A refused API key or access token: `invalid_token` and why, so the client knows to get a new one.
     expect(await challenge(tenantId, bearerHeaders(`${client.clientSecret}x`))).toBe(
       `Bearer error="invalid_token", error_description="invalid_api_key", resource_metadata="${metadata(tenantId)}"`,
     );
@@ -179,7 +179,7 @@ describe('OAuth authorization server', async () => {
       expect(claims.amr).toEqual(expect.arrayContaining(['mfa']));
       expect(claims.auth_time).toBeLessThanOrEqual(Math.floor(Date.now() / 1000));
 
-      // A session stepped up by an institution's asserted MFA also meets the factor tier, and its tokens say so.
+      // A session stepped up by an institution's asserted MFA also meets the `factor` step-up kind, and its tokens say so.
       const { cookie } = await insertTestSession(user, { authMethod: 'surfconext', steppedUpVia: 'sso' });
       const federated = await authorizationCodeToken(oauth.issuer, {
         clientId,
@@ -195,7 +195,7 @@ describe('OAuth authorization server', async () => {
     }
   });
 
-  it('lists a consent as a connected app and revokes it with its tokens', async () => {
+  it('lists a consent as an authorized app and revokes it with its tokens', async () => {
     const { org, user, headers } = await orgWithAdmin();
     const resource = resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id });
     const grant = new oauth.provider.Grant({ accountId: user.id, clientId: 'https://client.example/metadata.json' });
@@ -211,14 +211,14 @@ describe('OAuth authorization server', async () => {
     });
     await refresh.save();
 
-    const listed = await call(listConnectedApps, { headers });
+    const listed = await call(listAuthorizedApps, { headers });
     expect(listed.response.status).toBe(200);
     const { results: items } = dataOf(listed);
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ id: grantId, resources: [resource] });
     expect(items[0].scopes.sort()).toEqual(['attachment:read', 'attachment:write']);
 
-    const revoked = await call(deleteConnectedApp, { path: { connectedAppId: grantId }, headers });
+    const revoked = await call(deleteAuthorizedApp, { path: { authorizedAppId: grantId }, headers });
     expect(revoked.response.status).toBe(204);
 
     const rows = await db.select().from(oidcPayloadsTable).where(eq(oidcPayloadsTable.grantId, grantId));

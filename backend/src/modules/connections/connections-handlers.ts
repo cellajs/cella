@@ -10,13 +10,13 @@ import { deleteLtiConnectionOp } from '#/modules/connections/operations/delete-l
 import { getConnectionsOp } from '#/modules/connections/operations/get-connections';
 import { getLtiConnectionsOp } from '#/modules/connections/operations/get-lti-connections';
 import { updateConnectionOp } from '#/modules/connections/operations/update-connection';
-import { readListPage, windowOf } from '#/utils/list-page';
+import { readListPage, sliceOf } from '#/utils/list-page';
 
 const app = new OpenAPIHono<Env>();
 
 app.openapi(connectionRoutes.listConnections, async (ctx) => {
   const connections = await getConnectionsOp(ctx, ctx.req.valid('param').tenantId);
-  return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => windowOf(connections, page)), 200);
+  return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => sliceOf(connections, page)), 200);
 });
 
 app.openapi(connectionRoutes.createConnection, async (ctx) =>
@@ -40,7 +40,7 @@ const organizationApp = new OpenAPIHono<Env>();
 
 organizationApp.openapi(organizationConnectionRoutes.listLtiConnections, async (ctx) => {
   const connections = await getLtiConnectionsOp(ctx);
-  return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => windowOf(connections, page)), 200);
+  return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => sliceOf(connections, page)), 200);
 });
 
 organizationApp.openapi(organizationConnectionRoutes.createLtiRegistrationLink, async (ctx) => ctx.json(await createLtiRegistrationLinkOp(ctx), 200));

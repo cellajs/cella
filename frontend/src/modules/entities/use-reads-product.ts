@@ -14,5 +14,5 @@ export function useReadsProductOf(productType: ProductEntityType): (channel: Can
   return (channel) => (!!user && !myMemberships) || can('read', productType, channel);
 }
 
-/** @public Whether the viewer reads the `productType` rows homed in `channel`; true while the memberships load. */
+/** @public Whether the user reads the `productType` rows homed in `channel`; true while the memberships load. */
 export const useReadsProduct = (channel: CanRow, productType: ProductEntityType): boolean => useReadsProductOf(productType)(channel);

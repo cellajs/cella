@@ -110,7 +110,7 @@ const subject = { strong: <strong /> };
 
 export function RetentionSummary() {
   const { t } = useTranslation();
-  const { activityDays, backupDays, deletedDays, deviceDays, requestDays, signInRecordDays } = appConfig.retention;
+  const { activityDays, backupDays, deletedDays, deviceDays, signInRecordDays, submissionDays } = appConfig.retention;
 
   return (
     <ul>
@@ -127,7 +127,7 @@ export function RetentionSummary() {
         <Trans t={t} i18nKey="c:retention.summary_history" values={{ days: activityDays }} components={subject} />
       </li>
       <li>
-        <Trans t={t} i18nKey="c:retention.summary_requests" count={requestDays} components={subject} />
+        <Trans t={t} i18nKey="c:retention.summary_submissions" count={submissionDays} components={subject} />
       </li>
       {subprocessors.map(
         ({ slug, name, retention }) =>

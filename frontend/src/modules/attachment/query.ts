@@ -39,8 +39,8 @@ import { useVisitorQueryOptions } from '~/modules/share/visitor-reads';
 import { createProductKeys } from '~/query/lists/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { fetchAllPages } from '~/query/lists/fetch-all-pages';
-import { detailSeed, findInCache } from '~/query/lists/find-in-list-cache';
-import { liveRows, tokenPaging } from '~/query/lists/infinite-query-options';
+import { findInCache, primedDetail } from '~/query/lists/find-in-list-cache';
+import { existingRows, tokenPaging } from '~/query/lists/infinite-query-options';
 import { resolveQueryOrgTenantIds } from '~/query/lists/org-tenant-ids';
 import { syncStaleTime } from '~/query/lists/sync-stale-state';
 import { syncedListOptions } from '~/query/lists/synced-list-options';
@@ -49,13 +49,13 @@ import { writeRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { ListFilters, QueryOrgContext } from '~/query/types';
 import { createOptimisticRow } from '~/query/writes/create-optimistic';
+import { createEntityError } from '~/query/writes/entity-error';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 import { registerVariablesVersion } from '~/query/writes/mutation-variables';
 import { withVariablesFrom } from '~/query/writes/prepared-mutation';
 import { removeCreatedRows, writeCreatedRows } from '~/query/writes/product-create';
 import { productDeleteOptions, productDeleteVariables } from '~/query/writes/product-delete';
 import { productUpdateOptions, productUpdateVariables, writeAnsweredRow } from '~/query/writes/product-update';
-import { createResourceError } from '~/query/writes/resource-error';
 import { createStxForCreate } from '~/query/writes/stx';
 
 type AttachmentFilters = ListFilters<NonNullable<ListAttachmentsData['query']>>;
@@ -66,7 +66,7 @@ registerEntityQueryKeys(keys, ({ organizationId, tenantId, channelId, query }) =
 );
 export const attachmentQueryKeys = keys;
 
-const handleError = createResourceError('attachment');
+const handleError = createEntityError('attachment');
 
 /** Invalidates the org lists; active ones refetch only when no other attachment mutation is pending. */
 const invalidateOrgLists = (organizationId: string) => invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
@@ -89,7 +89,7 @@ export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
   const filters = { q, orderBy };
 
   const paging = tokenPaging(limit, (page, signal) =>
-    listAttachments({ path: { tenantId, organizationId }, query: { ...filters, ...page }, signal }).then(liveRows),
+    listAttachments({ path: { tenantId, organizationId }, query: { ...filters, ...page }, signal }).then(existingRows),
   );
   return syncedListOptions(
     infiniteQueryOptions({
@@ -111,7 +111,7 @@ export const attachmentsCanonicalOptions = ({ organizationId, tenantId }: { orga
   syncedListOptions(
     queryOptions({
       queryKey: canonicalListKey(organizationId),
-      queryFn: async () => fetchAllPages((page) => listAttachments({ path: { tenantId, organizationId }, query: page }).then(liveRows)),
+      queryFn: async () => fetchAllPages((page) => listAttachments({ path: { tenantId, organizationId }, query: page }).then(existingRows)),
     }),
     { organizationId, tenantId },
   );
@@ -120,7 +120,7 @@ export const attachmentQueryOptions = (tenantId: string, organizationId: string,
   queryOptions({
     queryKey: keys.detail.byId(id),
     queryFn: ({ signal }) => getAttachment({ path: { tenantId, organizationId, attachmentId: id }, signal }),
-    ...detailSeed<Attachment>('attachment', id),
+    ...primedDetail<Attachment>('attachment', id),
     staleTime: syncStaleTime,
   });
 

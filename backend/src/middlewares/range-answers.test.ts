@@ -6,8 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
 import { createXRoute, json } from '#/core/x-routes';
-import { readClassOf } from '#/permissions/read-class';
-import { clearRangeAnswers, sharedRangeAnswers } from './range-answers';
+import { readerClassOf } from '#/permissions/reader-class';
+import { clearRangeAnswers, keptRangeAnswers } from './range-answers';
 
 // Each case asks what another reader, or a request the guards refuse, gets from an answer kept for one reader.
 const state = vi.hoisted(() => ({ writes: 0 }));
@@ -53,7 +53,7 @@ const app = new OpenAPIHono<Env>().openapi(
     operationId: 'listRows',
     method: 'get',
     path: '/{tenantId}/{organizationId}/rows',
-    xCache: [sharedRangeAnswers('attachment')],
+    xCache: [keptRangeAnswers('attachment')],
     xGuard: [standInGuard],
     tags: ['things'],
     summary: 'List rows',
@@ -69,7 +69,7 @@ const app = new OpenAPIHono<Env>().openapi(
 const range = '/tenant-1/org-1/rows?afterSeq=6&untilSeq=7';
 const get = (userId: string, url = range) => app.request(url, { headers: { 'x-test-user': userId } });
 
-describe('sharedRangeAnswers', () => {
+describe('keptRangeAnswers', () => {
   beforeEach(() => {
     clearRangeAnswers();
     state.writes = 0;
@@ -77,7 +77,7 @@ describe('sharedRangeAnswers', () => {
     gate = undefined;
   });
 
-  it('serves the answer one reader was given to another reader of its read class', async () => {
+  it('serves the answer one reader was given to another reader of its class', async () => {
     await get('admin1');
 
     const second = await get('admin2');
@@ -157,19 +157,21 @@ describe('sharedRangeAnswers', () => {
   });
 });
 
-describe('readClassOf', () => {
+describe('readerClassOf', () => {
   const access = (actorId: string, scopes: string[] | null = null) => ({ actorId, bindings: bindingsOf(actorId), scopes }) as never;
 
   it('puts readers of the same rows and roles in one class, and a reader of another role in another', () => {
-    expect(readClassOf(access('admin1'), 'attachment', 'org-1')).toBe(readClassOf(access('admin2'), 'attachment', 'org-1'));
-    expect(readClassOf(access('member'), 'attachment', 'org-1')).not.toBe(readClassOf(access('admin1'), 'attachment', 'org-1'));
+    expect(readerClassOf(access('admin1'), 'attachment', 'org-1')).toBe(readerClassOf(access('admin2'), 'attachment', 'org-1'));
+    expect(readerClassOf(access('member'), 'attachment', 'org-1')).not.toBe(readerClassOf(access('admin1'), 'attachment', 'org-1'));
   });
 
-  it('gives an API key or a token with a scope mask a class apart from the session of its actor', () => {
-    expect(readClassOf(access('admin1', ['attachment:read']), 'attachment', 'org-1')).not.toBe(readClassOf(access('admin1'), 'attachment', 'org-1'));
+  it('gives an API key or an access token with a scope mask a class apart from the session of its actor', () => {
+    expect(readerClassOf(access('admin1', ['attachment:read']), 'attachment', 'org-1')).not.toBe(
+      readerClassOf(access('admin1'), 'attachment', 'org-1'),
+    );
   });
 
   it('gives a reader of its own rows no class to share', () => {
-    expect(readClassOf(access('author'), 'attachment', 'org-1')).toBeNull();
+    expect(readerClassOf(access('author'), 'attachment', 'org-1')).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 ---
 name: two-tab-sync-test
-description: Drive two signed-in browser tabs or two users with playwright to verify or diagnose realtime sync at runtime, for entity changes (CDC → SSE → fetch prioritizer → cache patch) and for collaborative descriptions (Yjs relay → saved row, outside writes, offline, a relay outage).
+description: Drive two signed-in browser tabs or two users with playwright to verify or diagnose realtime sync at runtime, for entity changes (CDC → SSE → fetch prioritizer → cache patch) and for collaborative descriptions (Yjs relay → materialized row, outside writes, offline, a relay outage).
 ---
 <!-- review:reviewed by:flipvanhaaren (2026-12-12, 17da7ecb) -->
 
@@ -8,8 +8,8 @@ description: Drive two signed-in browser tabs or two users with playwright to ve
 
 Use when a live-sync symptom needs runtime evidence ("create doesn't show up in the other tab", "typing doesn't reach the other editor", "offline edits are gone") or to verify sync changes end-to-end. Two drivers, each a fixed matrix with per-tab console, network evidence and screenshots:
 
-- `two-tab-driver.mjs`: one user in two tabs. Rename control, create, delete-fresh, delete-preseeded, description typing and save, reload truth-check.
-- `description-driver.mjs`: two users (and a third who may only read) on one description. Cursors, saves while typing, an outside write, offline from storage, a relay outage, sign-out with unsynced edits, two offline tabs, a delete under unsaved edits.
+- `two-tab-driver.mjs`: one user in two tabs. Rename control, create, delete-fresh, delete-preseeded, description typing and materialization, reload truth-check.
+- `description-driver.mjs`: two users (and a third who may only read) on one description. Cursors, materialization while typing, an outside write, offline from storage, a relay outage, sign-out with unsynced edits, two offline tabs, a delete under unsaved edits.
 
 ## Preconditions
 
@@ -58,7 +58,7 @@ A relay change in a worktree runs beside the main stack, with no stack of its ow
 | `[handleProductChange] attachment:<action> rows=<n>` in tab B console | the change crossed SSE + BroadcastChannel |
 | `Echo: skipped data fetch` in tab A | acting tab suppressed its own event (correct; `sourceId` is per-tab, uuidv7 at page load) |
 | `[CacheOps] Range fetch: <type> after a until b answered N entities` + network `GET …?afterSeq=a&untilSeq=b` | prioritizer flushed and fetched |
-| range response `results` (id, name, `deletedAt`, seq) | payload truth; a range read includes soft-deleted rows, as tombstones without a name |
+| range response `results` (id, name, `deletedAt`, seq) | payload truth; a range fetch includes soft-deleted rows, as tombstones without a name |
 | `[Catchup] Away longer than tombstones live → synced data refetched` | the device was away longer than `appConfig.retention.deletedDays` less 30 days (`caughtUpAt` in `syncStore`). To test it, move `sync.caughtUpAt` back in the `rq` row of the per-user database's `meta` table and reload |
 
 Decision rule: **no console change line and the API's `cdc` component is not healthy** (its `reason` says why) → CDC (read its log), not the client; **no console change line otherwise** → SSE/leader/broadcast layer; **change but no fetch** → fetch prioritizer/cursor (check the cursor of the organization and product type in `syncStore`, `frontend/src/query/sync/sync-store.ts`); **fetch contains the row but UI unchanged** → cache-patch layer (`applyRange` in `frontend/src/query/sync/sync-cursor.ts`).
@@ -69,19 +69,19 @@ Creates not propagating: check `writeServerRows` in `cache-ops.ts` first.
 
 ## Reading the evidence: descriptions
 
-Typing does not ride the entity path. Keystrokes go editor → relay socket (`/yjs/<entityId>`) → the other editors. The relay saves the row a few seconds after the last keystroke ([Save](../../../yjs/README.md#save)), and the saved row then travels the entity path like a rename.
+Typing does not ride the entity path. Keystrokes go editor → relay socket (`/yjs/<entityId>`) → the other editors. The relay materializes the document a few seconds after the last keystroke ([Materialize](../../../yjs/README.md#materialize)), and the written row then travels the entity path like a rename.
 
 | Evidence | Meaning |
 |---|---|
 | `relay-http yjs/token` 200, then `relay-connect ws://…/yjs/<id>` in both tabs | each editor got a token and joined the document |
 | EXP5 live: the typed text in tab B's editor | the relay broadcasts |
 | `relay-http yjs/pull` or `yjs/push` | the socket is out of reach; the editor syncs over HTTP through the API |
-| EXP5 saved: a `range-fetch` item with `hasWatchedText: true` | the relay wrote the row and it crossed CDC → SSE → fetch |
-| `descriptionSaved` after the reload | server truth |
+| EXP5 materialized: a `range-fetch` item with `hasWatchedText: true` | the relay wrote the row and it crossed CDC → SSE → fetch |
+| `descriptionMaterialized` after the reload | server truth |
 
-Decision rule: **no `relay-connect`** → token or socket (the `yjs/token` status, the relay process, the `/yjs` proxy); **connected but no live text** → relay session and broadcast (`yjs/src/collab/relay.ts`); **live text but no saved row** → compaction and materialization (`yjs/src/collab/compaction.ts`, the backend's `/internal/yjs/materialize`); **saved row fetched but the cell is stale** → the cache rule for Yjs-owned fields (`registerDescriptionColumns`).
+Decision rule: **no `relay-connect`** → token or socket (the `yjs/token` status, the relay process, the `/yjs` proxy); **connected but no live text** → relay session and broadcast (`yjs/src/collab/relay.ts`); **live text but no materialized row** → compaction and materialization (`yjs/src/collab/compaction.ts`, the backend's `/internal/yjs/materialize`); **materialized row fetched but the cell is stale** → the cache rule for Yjs-owned fields (`registerDescriptionColumns`).
 
-The table cell of an editing tab proves no save: its own editor already patched the cache. Only the range fetch and the reload show the server row.
+The table cell of an editing tab proves no materialization: its own editor already patched the cache. Only the range fetch and the reload show the server row.
 
 The description driver's experiments, by their `ONLY` name:
 
@@ -93,7 +93,7 @@ The description driver's experiments, by their `ONLY` name:
 | `viewer` | a user without update rights gets the static only: no token request, no socket | `canEdit` in `collaborative-blocknote.tsx` |
 | `offline` | a stored document opens editable offline, keeps its edit across a reopen, and syncs once online with no notice | `stored-docs.ts` and `store-writer.ts`, and the load before connect in `connection-document.ts` |
 | `outage` | the limited-sync status after about 5s, edits crossing over HTTP both ways, the socket back with no reload | `http-transport.ts` and the transport switch in `connection.ts` |
-| `signout` | the sign-out page lists the unsynced document, "keep editing" stays signed in, the edit saves once a server is in reach | `modules/auth/unsaved-edits-dialog.tsx`, the resume of stored documents |
+| `signout` | the sign-out page lists the unsynced document, "keep editing" stays signed in, the edit is materialized once a server is in reach | `modules/auth/unsaved-edits-dialog.tsx`, the resume of stored documents |
 | `tabs` | two offline tabs of one user show each other's edits, and both reach the server row | `tab-channel.ts` |
 | `delete` | a row deleted under unsaved edits brings the copy-or-discard notice and the deleted status | `parked-edits.tsx`, the relay's 4410 close and the routes' 404 |
 

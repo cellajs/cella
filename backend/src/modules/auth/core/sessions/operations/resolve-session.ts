@@ -16,7 +16,7 @@ import { safeEqual } from '#/utils/safe-equal';
 /** The base pool: every request reads a session, and so do processes without the API's context. */
 const dbCtx = { var: { db: baseDb } };
 
-/** A live session as a request presents it, with its user. */
+/** An active session as a request presents it, with its user. */
 export interface ResolvedSession {
   session: SessionFacts;
   /** The hash of the browser key an embedded session counts with; null for an ordinary session. */
@@ -30,7 +30,7 @@ export interface ResolvedSession {
   connectionTenantId: string | null;
 }
 
-/** Why a session row no longer backs a request or a stream; null while it is live. */
+/** Why a session row no longer backs a request or a stream; null while it is active. */
 export const sessionRefusal = (
   row: Pick<SessionModel, 'revokedAt' | 'expiresAt' | 'connectionId'> & { connectionStatus: string | null },
 ): 'session_revoked' | 'session_expired' | 'connection_inactive' | null => {
@@ -41,13 +41,13 @@ export const sessionRefusal = (
 };
 
 /**
- * The live session a token names, read through the session cache by the token's hash; a refusal is never cached.
- * @throws AppError 401 `no_session` for an unknown token, `session_revoked` or `session_expired`, and `unauthorized`
+ * The active session a secret names, read through the session cache by the secret's hash; a refusal is never cached.
+ * @throws AppError 401 `no_session` for an unknown secret, `session_revoked` or `session_expired`, and `unauthorized`
  *   (`meta.reason: 'connection_inactive'`) while the session's connection is not active.
  * @public
  */
-export const readSession = async (sessionToken: string): Promise<ResolvedSession> => {
-  const secretHash = hashToken(sessionToken);
+export const readSession = async (sessionSecret: string): Promise<ResolvedSession> => {
+  const secretHash = hashToken(sessionSecret);
   const entry = await loadCachedSession(secretHash, async () => {
     const result = await findSessionBySecret(dbCtx, { secretHash });
 
@@ -69,25 +69,25 @@ const refusalAsNull = (err: unknown): null => {
   throw err;
 };
 
-/** An EventSource sets no header: the event stream alone reads the embedded session token from its query. */
+/** An EventSource sets no header: the event stream alone reads the embedded session secret from its query. */
 const isEventStream = (ctx: Context) => ctx.req.method === 'GET' && ctx.req.path.endsWith('/me/stream');
 
-const embeddedSessionToken = (ctx: Context) =>
+const embeddedSessionSecret = (ctx: Context) =>
   ctx.req.header(embeddedSessionHeader) ?? (isEventStream(ctx) ? ctx.req.query(embeddedSessionParam) : undefined);
 
-/** Whether a request asks for the embedded session: it carries the token, even an empty one. */
-export const asksForEmbeddedSession = (ctx: Context) => embeddedSessionToken(ctx) !== undefined;
+/** Whether a request asks for the embedded session: it carries the secret, even an empty one. */
+export const asksForEmbeddedSession = (ctx: Context) => embeddedSessionSecret(ctx) !== undefined;
 
 /**
- * Needs both the token and the browser key cookie: every frame of the app on the platform's page sends the cookie.
- * @throws AppError 401 `embedded_session_missing` without the token or the cookie and for a key the session did not
+ * Needs both the secret and the browser key cookie: every frame of the app on the platform's page sends the cookie.
+ * @throws AppError 401 `embedded_session_missing` without the secret or the cookie and for a key the session did not
  *   record, and as `readSession`.
  */
 const readEmbeddedSession = async (ctx: Context): Promise<ResolvedSession> => {
-  const token = embeddedSessionToken(ctx);
+  const secret = embeddedSessionSecret(ctx);
   const browserKey = getAuthCookie(ctx, 'embedded-browser-key');
-  if (!token || !browserKey) throw new AppError(401, 'embedded_session_missing', 'warn');
-  const resolved = await readSession(token);
+  if (!secret || !browserKey) throw new AppError(401, 'embedded_session_missing', 'warn');
+  const resolved = await readSession(secret);
   if (!resolved.browserKeyHash || !safeEqual(resolved.browserKeyHash, hashToken(browserKey)))
     throw new AppError(401, 'embedded_session_missing', 'warn');
   return resolved;
@@ -95,13 +95,13 @@ const readEmbeddedSession = async (ctx: Context): Promise<ResolvedSession> => {
 
 /**
  * The embedded session when the request asks for it, else the session cookie's; a refusal keeps the cookie.
- * @throws AppError 401 without a session, or for an unknown, revoked or expired token.
+ * @throws AppError 401 without a session, or for an unknown, revoked or expired secret.
  */
 export const resolveSession = async (ctx: Context, { embedded = asksForEmbeddedSession(ctx) }: { embedded?: boolean } = {}) => {
   if (embedded) return readEmbeddedSession(ctx);
-  const sessionToken = getAuthCookie(ctx, 'session');
-  if (!sessionToken) throw new AppError(401, 'unauthorized', 'warn');
-  return readSession(sessionToken);
+  const sessionSecret = getAuthCookie(ctx, 'session');
+  if (!sessionSecret) throw new AppError(401, 'unauthorized', 'warn');
+  return readSession(sessionSecret);
 };
 
 /** Null on a refusal; a failed read throws: the database being away never reads as signed out. */

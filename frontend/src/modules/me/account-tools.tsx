@@ -9,7 +9,7 @@ import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { NamedText } from '~/modules/common/named-text';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { ToolCard } from '~/modules/common/tool-card';
-import { ConnectedAppsList } from '~/modules/me/connected-apps-list';
+import { AuthorizedAppsList } from '~/modules/me/authorized-apps-list';
 import { useDeleteSelfMutation } from '~/modules/me/query';
 import { Button } from '~/modules/ui/button';
 import { UpdateUserForm, updateUserFormId } from '~/modules/user/update-user-form';
@@ -25,12 +25,12 @@ export function AccountGeneralCard() {
   );
 }
 
-export function AccountConnectedAppsCard() {
+export function AccountAuthorizedAppsCard() {
   const { t } = useTranslation();
 
   return (
-    <ToolCard title="c:connected_apps" description={t('c:connected_apps.text')}>
-      <ConnectedAppsList />
+    <ToolCard title="c:authorized_apps" description={t('c:authorized_apps.text')}>
+      <AuthorizedAppsList />
     </ToolCard>
   );
 }

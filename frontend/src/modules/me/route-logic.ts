@@ -9,7 +9,7 @@ import type { accountRouteSearchParamsSchema } from '~/modules/me/search-params-
 import { toastTypeBySeverity } from '~/query/on-error';
 import { queryClient } from '~/query/query-client';
 
-/** Toasts the `error` a backend connect redirect appends, then strips it from the URL. */
+/** Toasts the `error` a backend redirect after an identity add appends, then strips it from the URL. */
 export function accountBeforeLoad(search: z.infer<typeof accountRouteSearchParamsSchema>): void {
   if (!search.error) return;
   const { title, message } = getErrorInfo({ errorFromQuery: search.error });

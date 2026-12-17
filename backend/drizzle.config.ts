@@ -7,7 +7,7 @@ import { localDatabaseUrl } from 'shared/local-database';
 // drizzle-kit runs this file from backend/ in a process of its own; variables already set win over .env.
 if (existsSync('../.env')) process.loadEnvFile('../.env');
 
-// Drizzle Studio and push use the admin URL, which RLS does not restrict; the fallback is the dev superuser.
+// Drizzle Studio and push use the maintenance login, which RLS does not restrict; the fallback is the dev superuser.
 const databaseAdminUrl = process.env.DATABASE_ADMIN_URL || localDatabaseUrl('dev', 'postgres');
 
 /**

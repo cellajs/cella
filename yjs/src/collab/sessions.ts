@@ -5,7 +5,7 @@ import type { YjsDocKey, YjsDocRef } from 'shared';
 import { type YjsRefusal, yjsMessageTypes, yjsRefusals } from 'shared/documents/yjs-protocol';
 import type { WebSocket } from 'ws';
 import { docKey, resourceLimits } from '../constants';
-import { retireDocument, stampDocumentLive } from '../data/storage';
+import { retireDocument, stampDocumentActive } from '../data/storage';
 import { log } from '../lib/pino';
 import { type CompactionResult, compactDocument } from './compaction';
 
@@ -26,8 +26,8 @@ export interface CollabSession {
   awarenessHolders: Map<number, { ws: CollabSocket; userId: string; clock: number; state: string }>;
   /** Document lock: loads, compactions and finishes run one at a time through this chain. */
   chain: Promise<unknown>;
-  /** The row's generation at the first handshake, null before; a row gone or reseeded since ends the session. */
-  generation: string | null;
+  /** The row's seed id at the first handshake, null before; a row gone or reseeded since ends the session. */
+  seedId: string | null;
   /** Log row ids the sockets hold (appended, relayed or loaded); any other row is relayed once, by `catchUp`. */
   seen: Set<number>;
   /** The document's bytes at most, base and log, but for rows another relay logged whose notice is still under way; never lowered. */
@@ -42,7 +42,7 @@ export interface CollabSession {
   retryDelayMs?: number;
   /** Why the entity refuses the logged document, learned by the last compaction that posted it; null if not refused. */
   refusal: YjsRefusal | null;
-  liveTimer: ReturnType<typeof setInterval>;
+  stampTimer: ReturnType<typeof setInterval>;
 }
 
 const collabSessions = new Map<string, CollabSession>();
@@ -89,18 +89,18 @@ export function setCatchUpHandler(handler: (collab: CollabSession) => void): voi
 }
 
 /** A row gone after the first load was retired; an unrelayed newest log row means a missed notice. */
-function stampLive(collab: CollabSession): void {
-  const loaded = collab.generation !== null;
-  stampDocumentLive(collab.doc).then(
+function stampActive(collab: CollabSession): void {
+  const loaded = collab.seedId !== null;
+  stampDocumentActive(collab.doc).then(
     ({ exists, lastLogId }) => {
       if (!exists && loaded) endCollab(collab);
       else if (loaded && lastLogId !== null && !collab.seen.has(lastLogId)) onUnseenRow(collab);
     },
-    (err) => log.warn(`Marking ${docKey(collab.doc)} live failed`, { err }),
+    (err) => log.warn(`Marking ${docKey(collab.doc)} active failed`, { err }),
   );
 }
 
-/** Stamps the row live now and periodically: no relay's sweep takes an idle session's document for an orphan. */
+/** Stamps the row active now and periodically: no relay's sweep takes an idle session's document for an orphan. */
 function openCollab(doc: YjsDocRef, sockets: CollabSocket[]): CollabSession {
   const collab: CollabSession = {
     doc,
@@ -108,15 +108,15 @@ function openCollab(doc: YjsDocRef, sockets: CollabSocket[]): CollabSession {
     handshakes: new Map(),
     awarenessHolders: new Map(),
     chain: Promise.resolve(),
-    generation: null,
+    seedId: null,
     seen: new Set(),
     maxHeldBytes: 0,
     refusal: null,
     // A session never keeps the process alive at shutdown.
-    liveTimer: setInterval(() => stampLive(collab), resourceLimits.session.liveStampMs).unref(),
+    stampTimer: setInterval(() => stampActive(collab), resourceLimits.session.activeStampMs).unref(),
   };
   collabSessions.set(docKey(doc), collab);
-  stampLive(collab);
+  stampActive(collab);
   return collab;
 }
 
@@ -137,14 +137,14 @@ function dropCollab(collab: CollabSession): void {
   const key = docKey(collab.doc);
   clearTimeout(collab.finishTimer);
   clearTimeout(collab.compactTimer);
-  clearInterval(collab.liveTimer);
+  clearInterval(collab.stampTimer);
   collab.finishTimer = undefined;
   collab.compactTimer = undefined;
   collab.compactDueAt = undefined;
   if (collabSessions.get(key) === collab) collabSessions.delete(key);
 }
 
-/** Why a session ended: its entity was deleted (`retired`) or its document reseeded under another generation. */
+/** Why a session ended: its entity was deleted (`retired`) or its document reseeded under another seed id. */
 export type EndReason = 'retired' | 'reseeded';
 
 /**
@@ -159,7 +159,7 @@ export function endCollab(collab: CollabSession, reason: EndReason = 'retired'):
   for (const ws of collab.sockets) ws.close(1013, `Document ${reason}`);
 }
 
-/** A socket joined (`joined`), the log is not saved (`retry`), or it is saved or gone (`done`). */
+/** A socket joined (`joined`), the log is not materialized (`retry`), or it is materialized or gone (`done`). */
 type FinishResult = 'joined' | 'retry' | 'done';
 
 /** A socket joined since the finish started: it is still in the session, or its leave armed a newer finish. */
@@ -168,7 +168,7 @@ function joinedSince(collab: CollabSession): boolean {
 }
 
 /**
- * Compacts the log of a session no socket holds, under the document lock; an unsaved log keeps its rows.
+ * Compacts the log of a session no socket holds, under the document lock; a log not materialized keeps its rows.
  * The document row stays until the entity is gone: a returning client merges into the same history.
  */
 async function finishCollab(collab: CollabSession): Promise<FinishResult> {
@@ -178,7 +178,7 @@ async function finishCollab(collab: CollabSession): Promise<FinishResult> {
 
     let result: CompactionResult;
     try {
-      result = await compactDocument(collab.doc, collab.generation, { saved: () => recordRefusal(collab, 'ok') });
+      result = await compactDocument(collab.doc, collab.seedId, { materialized: () => recordRefusal(collab, 'ok') });
     } catch (err) {
       log.error(`Final compaction failed for ${key}`, { err });
       result = 'retry';
@@ -242,7 +242,7 @@ export function leaveCollab(doc: YjsDocKey, ws: CollabSocket): ReleasedClient[] 
 
     const outcome = await finishCollab(collab);
     if (outcome === 'joined') return;
-    if (outcome === 'retry') log.warn(`Log of ${key} not saved at finish: keeping it for the next session or the sweep`);
+    if (outcome === 'retry') log.warn(`Log of ${key} not materialized at finish: keeping it for the next session or the sweep`);
     dropCollab(collab);
   };
 
@@ -294,7 +294,7 @@ export function encodeRefusal(refusal: YjsRefusal | null): Uint8Array {
   });
 }
 
-/** Stores the refusal a compaction learned, or clears it; a refusal holds until a window is saved or nothing is left to save. */
+/** Stores the refusal a compaction learned, or clears it; a refusal holds until a window is materialized or nothing is left to materialize. */
 export function recordRefusal(collab: CollabSession, result: CompactionResult): void {
   const refusal = result === 'too-large' || result === 'too-deep' ? result : result === 'ok' || result === 'empty' ? null : collab.refusal;
   if (refusal === collab.refusal) return;

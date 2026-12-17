@@ -22,7 +22,7 @@ import { type AttachmentHome, type CdcPipelineHarness, seedAttachmentHome, slotA
 
 const wsPort = Number(new URL(process.env.BACKEND_INTERNAL_URL ?? 'http://127.0.0.1:4788').port || 4788);
 
-/** The TEST_MODE gate is in vitest.config.ts. */
+/** The TEST_SUITE gate is in vitest.config.ts. */
 async function probeReady(): Promise<boolean> {
   try {
     if (await walLevelProblem()) return false;

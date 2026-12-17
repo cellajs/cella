@@ -18,7 +18,7 @@ import { HighlightText, MatchReason } from '~/modules/common/match-highlight/hig
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { useCan } from '~/modules/entities/use-can';
 import { SeenObserver } from '~/modules/seen/seen-observer';
-import { publicSharingOn } from '~/modules/share/share-status';
+import { shareLinksOn } from '~/modules/share/share-status';
 import { ShareStatusLabel } from '~/modules/share/share-status-label';
 import { ActorCell } from '~/modules/user/actor-cell';
 import { cn } from '~/utils/cn';
@@ -122,7 +122,7 @@ export const useColumns = (): TableColumn<Attachment>[] => {
     // A row the user can neither share nor delete gets no menu.
     ellipsisColumn<Attachment>((row) => {
       const options: EllipsisOption<Attachment>[] = [];
-      if (publicSharingOn && canUpdate(row)) {
+      if (shareLinksOn && canUpdate(row)) {
         options.push({
           label: t('c:share'),
           icon: Link2Icon,
@@ -159,7 +159,7 @@ export const useColumns = (): TableColumn<Attachment>[] => {
       renderCell: ({ row }) => <span className="text-muted-foreground">{formatBytes(row.size)}</span>,
     },
     ...(viewsTracked ? [viewsColumn] : []),
-    ...(publicSharingOn ? [sharedColumn] : []),
+    ...(shareLinksOn ? [sharedColumn] : []),
     dateColumn('createdAt', { name: t('c:created_at') }),
     {
       key: 'createdBy',

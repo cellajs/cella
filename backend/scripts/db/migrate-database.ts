@@ -3,7 +3,7 @@
 import { getTableName, sql } from 'drizzle-orm';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { migrate } from 'drizzle-orm/pg-core';
-import { type DB, getAdminDb, migrateConfig } from '#/db/db';
+import { type DB, getMaintenanceDb, migrateConfig } from '#/db/db';
 import { serverVersionRefusal } from '#/db/server-version';
 import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
 import { squashedFolder } from '../migrations/baseline';
@@ -40,7 +40,7 @@ async function recordBaseline(db: DB, baseline: Migration | undefined): Promise<
 
 /**
  * Applies the migrations, each opened with a bulk write row once that table exists: CDC skips the writes of a transaction that opens with one.
- * @param db - The admin connection: the migrations grant to the roles it owns.
+ * @param db - The maintenance connection: the migrations give privileges to the logins it owns.
  * @param migrationsFolder - Absolute, or relative to the working directory.
  */
 export async function runMigrations(db: DB, migrationsFolder = migrateConfig.migrationsFolder): Promise<void> {
@@ -58,27 +58,27 @@ export async function runMigrations(db: DB, migrationsFolder = migrateConfig.mig
 }
 
 /**
- * Grants the logins their privileges from none, then reads the catalog against this release's rules.
+ * Gives the logins their privileges from none, then reads the catalog against this release's rules.
  * @throws Naming every finding of `verifyDatabase`.
  */
 export async function grantAndVerify(db: DB): Promise<void> {
-  const { runtimeGrantsSql } = await import('../migrations/10-rls.migration');
+  const { runtimePrivilegesSql } = await import('../migrations/10-rls.migration');
   const { verifyDatabase } = await import('./verify-database');
-  await db.execute(sql.raw(runtimeGrantsSql()));
+  await db.execute(sql.raw(runtimePrivilegesSql()));
   const findings = await verifyDatabase(db);
   if (findings.length) throw new Error(`Database verification failed: ${findings.join(', ')}`);
 }
 
 /** Brings the database to this release; every step is idempotent. */
 export async function migrateDatabase(announce: (step: string) => void = () => {}): Promise<void> {
-  const migrationDb = getAdminDb('migrations');
+  const migrationDb = getMaintenanceDb('migrations');
 
   announce('Checking the server version...');
   const { rows } = await migrationDb.execute<{ version: number }>(sql`SELECT current_setting('server_version_num')::int AS version`);
   const refusal = serverVersionRefusal(rows[0].version);
   if (refusal) throw new Error(`${refusal}: upgrade the database server before this deploy`);
 
-  announce('Ensuring DB roles...');
+  announce('Ensuring database logins...');
   await createDbRoles();
 
   announce('Running migrations...');
@@ -89,7 +89,7 @@ export async function migrateDatabase(announce: (step: string) => void = () => {
   const { installJobsSchema } = await import('./install-jobs-schema');
   await installJobsSchema();
 
-  // A restore or the provider can widen the runtime role: reset its grants and fail by name on what grants cannot undo.
-  announce('Granting roles and verifying the database...');
+  // A restore or the provider can widen `runtime_role`: reset its privileges and fail by name on what a REVOKE cannot undo.
+  announce('Giving the logins their privileges and verifying the database...');
   await grantAndVerify(migrationDb);
 }

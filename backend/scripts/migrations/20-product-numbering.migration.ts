@@ -12,7 +12,7 @@ export const assignNumberFunctionName = 'assign_product_number';
 const numberTriggerName = (tableName: string) => `${tableName}_number_trigger`;
 
 /**
- * The runtime role may not read or write the counter rows: a number comes only from an insert, a publish or a move.
+ * `runtime_role` may not read or write the counter rows: a number comes only from an insert, a publish or a move.
  * A number left behind is never reused, and the counter row's lock serializes inserts into one channel.
  * A new numbered table's rows at 0 are numbered before its trigger exists, which would refuse that update.
  */

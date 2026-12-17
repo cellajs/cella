@@ -61,7 +61,7 @@ export async function writeError(stream: SSEStreamingApi, payload: StreamErrorPa
   await stream.writeSSE({ event: 'error', data: JSON.stringify(payload) });
 }
 
-/** A named event: EventSource hides comment lines, and client code tells a live stream from a dead one by its pings. */
+/** A named event: EventSource hides comment lines, and client code tells an open stream from a dead one by its pings. */
 async function writePing(stream: SSEStreamingApi, data: string): Promise<void> {
   await stream.writeSSE({ event: 'ping', data });
 }

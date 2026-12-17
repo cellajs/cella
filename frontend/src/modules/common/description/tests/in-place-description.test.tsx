@@ -284,7 +284,7 @@ describe('an upload when editing ends', () => {
     await warm('hover');
     api.hasUploads.mockReturnValue(true);
     api.uploadsSettled.mockReturnValue(settled);
-    // The pointer's leave runs in a lane after the click that ends editing, still pending while the click renders
+    // The pointer's leave runs as a transition after the click that ends editing, still pending while the click renders
     await act(() => {
       startTransition(() => descriptions.a.cool('hover'));
       flushSync(() => root.render([<Card key="a" holdOnExit={holdOnExit} />]));

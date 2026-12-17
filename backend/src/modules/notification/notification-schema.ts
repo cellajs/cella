@@ -27,7 +27,7 @@ export const notificationSchema = notificationRowSchema.extend({
   channel: channelMinimalBaseSchema.nullable(),
   /** The row's organization; null once deleted. */
   organization: minimalBaseSchema('organization').nullable(),
-  /** The context's name, as the digest names it: the thread for a comment or reply, else the subject's own. */
+  /** The thread's name, as the digest names it: for a comment or reply the row it belongs to, else the subject's own. */
   subjectName: z.string(),
 });
 
@@ -43,9 +43,9 @@ export const notificationListResponseSchema = listPageSchema(notificationSchema)
 export const markReadBodySchema = z
   .object({
     ids: validIdSchema.array().max(200).optional(),
-    contextId: validIdSchema.optional().describe('Mark everything sharing one context read'),
+    threadId: validIdSchema.optional().describe('Mark everything in one thread read'),
   })
-  .refine((body) => body.ids === undefined || body.contextId === undefined, 'Send ids or contextId, not both');
+  .refine((body) => body.ids === undefined || body.threadId === undefined, 'Send ids or threadId, not both');
 
 export const markReadResponseSchema = z.object({ updated: z.number().int().min(0) });
 

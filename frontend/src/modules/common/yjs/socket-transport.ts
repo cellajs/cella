@@ -42,13 +42,13 @@ interface SocketLedger {
   saved: number;
   /** The `sent` count that includes the handshake's Step2; 0 until it went out. */
   handshakeAt: number;
-  /** The socket's `Generation` frame arrived and matched; sync frames before it are dropped. */
-  generationSeen: boolean;
+  /** The socket's `SeedId` frame arrived and matched; sync frames before it are dropped. */
+  seedIdSeen: boolean;
   /** The relay saved the handshake's Step2: it holds every edit the document held when the Step2 went out. */
   handshakeProven: boolean;
 }
 
-const freshLedger = (): SocketLedger => ({ sent: 0, saved: 0, handshakeAt: 0, generationSeen: false, handshakeProven: false });
+const freshLedger = (): SocketLedger => ({ sent: 0, saved: 0, handshakeAt: 0, seedIdSeen: false, handshakeProven: false });
 
 const renewalFrame = (token: string) =>
   encoding.encode((encoder) => {
@@ -129,7 +129,7 @@ export function bindSocket(port: SocketPort): SocketBinding {
   const provider = new WebsocketProvider(appConfig.yjsUrl, docRef.entityId, yDoc, {
     params: { token: heldToken(docRef) ?? '' },
     awareness,
-    // y-websocket's tab channel lacks the generation: tabs on two generations would merge two histories.
+    // y-websocket's tab channel lacks the seed id: tabs on two seed ids would merge two histories.
     disableBc: true,
     connect: false,
     maxBackoffTime: maxBackoffMs,
@@ -210,16 +210,16 @@ export function bindSocket(port: SocketPort): SocketBinding {
     if (reason) port.onEnd(reason);
   });
 
-  // Another generation is a reseed: this document is replaced before y-websocket merges or uploads any of it.
-  provider.messageHandlers[yjsMessageTypes.Generation] = (_encoder, decoder) => {
-    if (!port.adoptGeneration(decoding.readVarString(decoder))) return port.onEnd('replaced');
-    ledger.generationSeen = true;
+  // Another seed id is a reseed: this document is replaced before y-websocket merges or uploads any of it.
+  provider.messageHandlers[yjsMessageTypes.SeedId] = (_encoder, decoder) => {
+    if (!port.adoptSeedId(decoding.readVarString(decoder))) return port.onEnd('replaced');
+    ledger.seedIdSeen = true;
   };
 
-  // Peers' updates can arrive before `Generation` and are dropped: the handshake Step2 that follows carries them.
+  // Peers' updates can arrive before `SeedId` and are dropped: the handshake Step2 that follows carries them.
   const readSync = provider.messageHandlers[yjsMessageTypes.Sync];
   provider.messageHandlers[yjsMessageTypes.Sync] = (...args) => {
-    if (ledger.generationSeen) readSync(...args);
+    if (ledger.seedIdSeen) readSync(...args);
   };
 
   // One per Step2 or Update this socket sent, in order.
@@ -233,9 +233,9 @@ export function bindSocket(port: SocketPort): SocketBinding {
     port.onChange();
   };
 
-  // Dropped before the socket's `Generation`, like sync frames: a broadcast can arrive ahead of it.
+  // Dropped before the socket's `SeedId`, like sync frames: a broadcast can arrive ahead of it.
   provider.messageHandlers[yjsMessageTypes.Refusal] = (_encoder, decoder) => {
-    if (!ledger.generationSeen) return;
+    if (!ledger.seedIdSeen) return;
     const code = decoding.readVarUint(decoder);
     port.onRefusal(code === yjsRefusals.None ? null : (refusalOfCode.get(code) ?? 'other'));
   };

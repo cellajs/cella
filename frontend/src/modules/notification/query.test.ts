@@ -20,7 +20,7 @@ interface MarkReadOptions {
 /** The mocked useMutation hands back its options, which the hook's return type does not describe. */
 const options = () => useMarkNotificationsReadMutation() as unknown as MarkReadOptions;
 
-const unread = (id: string) => ({ id, contextId: id, readAt: null }) as ListNotificationsResponse['results'][number];
+const unread = (id: string) => ({ id, threadId: id, readAt: null }) as ListNotificationsResponse['results'][number];
 
 afterEach(() => queryClient.clear());
 

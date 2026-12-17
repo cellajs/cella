@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
 import { BuildingIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { GetAuthHealthResponse } from 'sdk';
+import type { GetSignInOfferResponse } from 'sdk';
 import { appConfig, type FederationKey, isAuthMethodEnabled } from 'shared';
 import { safeRedirectPath } from 'shared/utils/safe-redirect-path';
 import type { AuthAlternative } from '~/modules/auth/auth-alternatives';
@@ -14,7 +14,7 @@ import type { IconComponent } from '~/modules/common/icons/types';
 
 export const ssoStartUrl = (
   target: { connectionId: string } | { federation: string },
-  { kind = 'auth', redirectPath }: { kind?: 'auth' | 'connect'; redirectPath?: string | null } = {},
+  { kind = 'auth', redirectPath }: { kind?: 'auth' | 'add-identity'; redirectPath?: string | null } = {},
 ) => {
   const base =
     'connectionId' in target
@@ -39,7 +39,7 @@ interface SsoAlternatives {
 }
 
 /** An invitation in hand resumes on the confirm step after SSO: SSO never runs the invite flow. */
-export function useSsoAlternatives(connectionId?: string, federations: GetAuthHealthResponse['federations'] = []): SsoAlternatives {
+export function useSsoAlternatives(connectionId?: string, federations: GetSignInOfferResponse['federations'] = []): SsoAlternatives {
   const { t } = useTranslation();
   const { tokenId, redirect } = useSearch({ from: '/_public/auth/authenticate' });
 

@@ -52,7 +52,7 @@ async function beforeAll(): Promise<void> {
   );
 }
 
-/** Clears password attempts and every budget keyed by a bench user: per-user limits span runs. */
+/** Clears password attempts and every budget counted per bench user: per-user limits span runs. */
 async function clearRateLimits(): Promise<void> {
   const pool = new pg.Pool({ connectionString: dbUrl });
   try {

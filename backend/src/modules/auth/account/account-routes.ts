@@ -25,7 +25,8 @@ export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
     xGuard: [userGuard],
     xAnonymous: true,
     summary: 'Get auth data',
-    description: 'Returns authentication related data of current user, including sessions, passkeys, TOTP and the institutions the user can connect.',
+    description:
+      'Returns authentication related data of current user, including sessions, passkeys, TOTP and the institutions whose identity the user can add.',
     responses: { 200: json('Sign-in methods and sessions', meAuthSchema) },
   }),
   revokeMySessions: xRoute({
@@ -54,11 +55,11 @@ export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
     path: '/identities/{identityId}',
     xGuard: [userGuard, stepUpGuard],
     xRateLimiter: [singlePointsLimiter],
-    summary: 'Disconnect an institution account',
+    summary: 'Remove an institution identity',
     description:
-      'Disconnects an institution account from the current user: it no longer signs in to the account. Every other session of the user ends, and the user is emailed. An id the user does not hold answers 204 too.',
+      'Removes an institution identity from the current user: it no longer signs in to the account. Every other session of the user ends, and the user is emailed. An id the user does not hold answers 204 too.',
     request: { params: identityIdParamSchema },
-    responses: { 204: { description: 'Account disconnected' } },
+    responses: { 204: { description: 'Identity removed' } },
   }),
   removeMyEmail: xRoute({
     method: 'delete',
@@ -98,10 +99,10 @@ export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
     path: '/users/{userId}/identities',
     xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [singlePointsLimiter],
-    summary: "Remove a user's connected accounts",
+    summary: "Remove a user's identities",
     description:
-      'Disconnects every institution account of the user and removes every address besides their primary, for an account someone else got into: either may be theirs. Every session of the user ends as well, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.',
+      'Removes every institution identity of the user and every address besides their primary, for an account someone else got into: either may be theirs. Every session of the user ends as well, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.',
     request: { params: userIdParamSchema },
-    responses: { 200: json('Connected accounts removed', identitiesRemovedSchema), ...errors(404) },
+    responses: { 200: json('Identities removed', identitiesRemovedSchema), ...errors(404) },
   }),
 });

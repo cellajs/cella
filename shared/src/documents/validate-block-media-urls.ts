@@ -63,14 +63,14 @@ export const safeLinkCardProps = (props: unknown): Record<string, unknown> & Rec
   };
 };
 
-/** A node of a stored document, which is client input: any object. */
+/** A node of a stored description, which is client input: any object. */
 export interface DocumentNode {
   type?: unknown;
   props?: unknown;
   children?: unknown;
 }
 
-/** Whether a list item of a stored document is a node; every walk skips an item that is not. */
+/** Whether a list item of a stored description is a node; every walk skips an item that is not. */
 export const isDocumentNode = (value: unknown): value is DocumentNode => isRecord(value);
 
 /** The nodes every walk descends into: `children` when it is an array, for a node of any type. */
@@ -115,5 +115,5 @@ export const blankMediaReference = ({ block }: RefusedMediaBlock): void => {
   block.props = block.type === linkCardType ? safeLinkCardProps(block.props) : { ...(isRecord(block.props) ? block.props : {}), url: '' };
 };
 
-/** Whether a document holds a refused media block or link card. */
+/** Whether a description holds a refused media block or link card. */
 export const hasUntrustedMediaUrls = (blocks: unknown[], ctx: MediaRefContext): boolean => findRefusedMediaBlocks(blocks, ctx).length > 0;

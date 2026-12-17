@@ -65,14 +65,14 @@ export interface CollaborationBundle {
   provider: { awareness: Awareness };
   fragment: XmlFragment;
   user: { name: string; color: string };
-  /** Holds the document so an upload into these blocks can write its file in after this editor is gone. */
+  /** Holds the Yjs document so an upload into these blocks can write its file in after this editor is gone. */
   holdDocument?: (blockIds: string[]) => DocumentHold | null;
   /** True while presence reaches this editor; only then does an unclaimed file block show as an unfinished upload. */
   presenceLive?: boolean;
 }
 
 export interface BlockNoteContentApi {
-  /** The live document as the stored blocks JSON. */
+  /** The open editor document as the stored blocks JSON. */
   getContent: () => string;
   /** The summary block is the first non-checklist text block. */
   focusSummaryEnd: () => void;
@@ -224,7 +224,7 @@ export function BlockNote({
 
   const awareness = collaboration?.provider.awareness;
   useEffect(() => (awareness ? watchUploadsElsewhere(editor, awareness) : undefined), [awareness, editor]);
-  // A standalone document has no other writer
+  // A standalone editor document has no other writer
   const tenantId = files?.tenantId;
   const organizationId = files?.organizationId;
   const documentKey = files?.documentKey;

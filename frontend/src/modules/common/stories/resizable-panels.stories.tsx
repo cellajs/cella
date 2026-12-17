@@ -127,7 +127,7 @@ function PanelBoard({ board }: { board: Board }) {
       ref={(api) => {
         board.api = api;
       }}
-      className={parent === 'scroll' ? 'group/board h-[inherit] min-h-40' : 'group/board h-40'}
+      className={parent === 'scroll' ? 'group/board h-full min-h-40' : 'group/board h-40'}
       defaultLayout={layout}
       onLayoutChanged={(saved) => board.saves.push(saved)}
       onCollapseChange={(id, collapsed) => board.collapses.push(`${id}:${collapsed ? 'closed' : 'open'}`)}

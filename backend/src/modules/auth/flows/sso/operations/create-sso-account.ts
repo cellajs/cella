@@ -39,7 +39,7 @@ export const createSsoAccount = async (
     throw new AppError(409, 'sso_email_unproven', 'warn', { meta: { authMethod: federation.key } });
   }
 
-  // The holder signs in with their own method and connects the institution account from the account page.
+  // The holder signs in with their own method and adds the institution identity from the account page.
   if (await findUserByEmail(dbCtx, { email })) {
     rememberSsoCollision(ctx, { email, connectionId: connection.id });
     throw new AppError(409, 'sso_email_exists', 'warn', { meta: { authMethod: federation.key } });

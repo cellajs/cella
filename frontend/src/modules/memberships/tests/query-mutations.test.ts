@@ -47,7 +47,7 @@ afterEach(() => {
 });
 
 const scope = { channelId: 'org-1', channelType: 'organization', tenantId: 'tenant-1', organizationId: 'org-1' } as const;
-// The app pages members lists; these untagged key copies also seed flat lists, which the writes handle too.
+// The app pages members lists; these untagged key copies also prime flat lists, which the writes handle too.
 const pagedKey = [...membersListQueryOptions(scope).queryKey];
 const searchKey = [...membersListQueryOptions({ ...scope, q: 'ada' }).queryKey];
 const roleKey = [...membersListQueryOptions({ ...scope, role: memberRole }).queryKey];
@@ -62,7 +62,7 @@ const listItems = (data?: MemberList) => (data && 'pages' in data ? data.pages.f
 const pageTotals = (data?: MemberList) => (data && 'pages' in data ? data.pages.map((page) => page.totalSize) : []);
 const firstPageParam = (data?: MemberList) => (data && 'pages' in data ? data.pageParams[0] : undefined);
 
-function seedMemberLists() {
+function primeMemberLists() {
   queryClient.setQueryData(pagedKey, {
     pages: [
       { results: [member('u1'), member('u2')], totalSize: 3 },
@@ -88,7 +88,7 @@ describe('useMembershipsDeleteMutation', () => {
   const options = () => optionsOf<Options<Variables, Context>>(useMembershipsDeleteMutation);
 
   it('onMutate: drops the members from every list of the channel and lowers each total by the members it held', async () => {
-    const before = seedMemberLists();
+    const before = primeMemberLists();
 
     const context = await options().onMutate(variablesFor('u2'));
 

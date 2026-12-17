@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 describe('session.revoked closes the streams bound to the ended sessions', () => {
-  it('writes the final error and ends only that session; other sessions of the user stay live', async () => {
+  it('writes the final error and ends only that session; other sessions of the user stay active', async () => {
     const ended = register('session-1');
     const kept = register('session-2');
 

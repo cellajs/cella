@@ -27,11 +27,11 @@ interface SsoCollision {
 export const rememberSsoCollision = (ctx: RequestContext, collision: SsoCollision) =>
   setAuthCookie(ctx, 'sso-recovery', JSON.stringify(collision), recoveryWindow);
 
-const ssoConnectPath = (connectionId: string) => `/account?connect=${connectionId}#authentication`;
+const ssoAddIdentityPath = (connectionId: string) => `/account?addIdentity=${connectionId}#authentication`;
 
 /**
  * Emails a magic link to the remembered collision's address once: another link takes another sign-in at the institution.
- * @throws AppError 400 `forbidden_auth_method` while magic links are off, 401 `sso_recovery_expired` without a live offer.
+ * @throws AppError 400 `forbidden_auth_method` while magic links are off, 401 `sso_recovery_expired` without an active offer.
  */
 export const sendSsoRecoveryLinkOp = async (ctx: RequestContext) => {
   requireSwitchOn({ authMethod: 'magic' });
@@ -42,7 +42,7 @@ export const sendSsoRecoveryLinkOp = async (ctx: RequestContext) => {
   deleteAuthCookie(ctx, 'sso-recovery');
 
   const { email, connectionId } = collision;
-  await sendMagicLinkOp(ctx, { email, redirectPath: ssoConnectPath(connectionId), assertedThrough: connectionId });
+  await sendMagicLinkOp(ctx, { email, redirectPath: ssoAddIdentityPath(connectionId), assertedThrough: connectionId });
 
   return { email };
 };

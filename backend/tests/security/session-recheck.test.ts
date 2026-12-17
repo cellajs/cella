@@ -2,7 +2,7 @@
 
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { baseDb as db, getAdminDb } from '#/db/db';
+import { baseDb as db, getMaintenanceDb } from '#/db/db';
 import { env } from '#/env';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { usersTable } from '#/modules/user/user-db';
@@ -44,10 +44,10 @@ const stamp = (sessionId: string, values: Partial<typeof sessionsTable.$inferIns
 describe('The stream recheck closes streams whose session no longer holds', () => {
   it('must not keep streaming to a session revoked on another instance via its open stream', async () => {
     const user = await createTestUser('elsewhere@security-test.com');
-    const [revoked, replaced, live] = [await insertSession(user), await insertSession(user), await insertSession(user)];
+    const [revoked, replaced, active] = [await insertSession(user), await insertSession(user), await insertSession(user)];
     const revokedStream = await openStream(user.id, revoked);
     const replacedStream = await openStream(user.id, replaced);
-    const liveStream = await openStream(user.id, live);
+    const activeStream = await openStream(user.id, active);
 
     // Stamped as by another instance: no in-process event reaches this process.
     const revokedAt = new Date().toISOString();
@@ -58,21 +58,21 @@ describe('The stream recheck closes streams whose session no longer holds', () =
 
     await expectClosedWith(revokedStream, 'unauthorized');
     await expectClosedWith(replacedStream, 'session_replaced');
-    expectStillOpen(user.id, liveStream);
+    expectStillOpen(user.id, activeStream);
   });
 
   it('must not keep streaming to an expired session via its open stream', async () => {
     const user = await createTestUser('expired@security-test.com');
-    const [expired, live] = [await insertSession(user), await insertSession(user)];
+    const [expired, active] = [await insertSession(user), await insertSession(user)];
     const expiredStream = await openStream(user.id, expired);
-    const liveStream = await openStream(user.id, live);
+    const activeStream = await openStream(user.id, active);
 
     await stamp(expired.id, { expiresAt: new Date(Date.now() - 1000).toISOString() });
 
     vi.advanceTimersByTime(recheckIntervalMs);
 
     await expectClosedWith(expiredStream, 'unauthorized');
-    expectStillOpen(user.id, liveStream);
+    expectStillOpen(user.id, activeStream);
   });
 
   it('must not keep streaming to a user deleted outside the API via their open stream', async () => {
@@ -82,7 +82,7 @@ describe('The stream recheck closes streams whose session no longer holds', () =
     const keptStream = await openStream(bystander.id, kept);
 
     // The session rows go with the user.
-    await getAdminDb('test arrange').delete(usersTable).where(eq(usersTable.id, user.id));
+    await getMaintenanceDb('test arrange').delete(usersTable).where(eq(usersTable.id, user.id));
 
     vi.advanceTimersByTime(recheckIntervalMs);
 

@@ -17,7 +17,7 @@ interface CreatedRows {
   spanningList?: QueryKey;
 }
 
-/** A failed create's rollback: the hosts that may name its optimistic rows read again. */
+/** A failed create's rollback: the hosts that may name its optimistic rows refetch. */
 export function removeCreatedRows(entityType: ProductEntityType, organizationId: string, optimistic: RowBase[] = []): void {
   if (optimistic.length) cacheRemove(getEntityQueryKeys(entityType).list.org(organizationId), optimistic);
   invalidateEmbeddingHosts(entityType, organizationId);

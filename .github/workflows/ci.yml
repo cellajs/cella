@@ -218,7 +218,7 @@ jobs:
         include:
           # The suites of `pnpm test` without its coverage: CI keeps no report, and coverage slows every test.
           - suite: full
-            run: pnpm docker:test && pnpm exec cross-env TEST_MODE=full vitest run --silent=passed-only --maxWorkers=100%
+            run: pnpm docker:test && pnpm exec cross-env TEST_SUITE=full vitest run --silent=passed-only --maxWorkers=100%
 
           # The core suite as runtime_role must match the superuser run: authorization does not lean on RLS.
           - suite: runtime

@@ -25,7 +25,7 @@ describe('ancestorIdsToRead', () => {
   });
 });
 
-// Cast: `ToolsConfig` is keyed by the app's channel slots; the deep vocabulary's slots stand in for them.
+// Cast: `ToolsConfig` holds an entry per channel slot of the app; the deep vocabulary's slots stand in for them.
 const stored = (config: Record<string, SlotToolsConfig>) => config as ToolsConfig;
 
 describe('inheritedLayer', () => {

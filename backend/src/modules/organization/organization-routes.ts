@@ -49,7 +49,7 @@ export const organizationRoutes = createXRoutes(['organizations', 'cella', 'chan
     xAnonymous: true,
     summary: 'Get list of organizations',
     description:
-      "Returns a list of organizations across tenants: the `-` tenant reads every tenant. With `memberUserId` it lists that user's organizations where the caller sees them.",
+      "Returns a list of organizations across tenants: the `-` tenant covers every tenant. With `memberUserId` it lists that user's organizations where the caller sees them.",
     request: { query: organizationListQuerySchema },
     responses: { 200: json('Organizations', listPageSchema(organizationSchema), mockOrganizationsPageResponse()), ...errors(403) },
   }),
@@ -82,7 +82,7 @@ export const organizationRoutes = createXRoutes(['organizations', 'cella', 'chan
     xRateLimiter: [singlePointsLimiter],
     summary: 'Publish organization',
     description:
-      'Publishes a draft organization, then sends the invitations it held for every role except its prepare roles. Safe to repeat: on a published organization it sends invitations an earlier call left waiting.',
+      'Publishes a draft organization, then sends its draft invitations, of every role except its prepare roles. Safe to repeat: on a published organization it sends invitations an earlier call left waiting.',
     request: { params: tenantOrgParamSchema },
     responses: { 200: json('Organization was published', organizationPublishResponseSchema, mockOrganizationPublishResponse()), ...errors(404) },
   }),

@@ -19,14 +19,14 @@ import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
-import { isDefaultListView } from '~/query/lists/create-query-keys';
+import { hasDefaultFilters } from '~/query/lists/create-query-keys';
 import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 
 const [defaultField, defaultOrder = 'asc'] = attachmentsSearchDefaults.orderBy.split(' ');
 const defaultSortKey = zAttachment.keyof().parse(defaultField);
 
 /** Sorts canonical rows in the server's default order; defined outside the component to keep `select` stable. */
-function selectDefaultViewRows({ results }: { results: Attachment[] }) {
+function selectUnfilteredRows({ results }: { results: Attachment[] }) {
   const direction = defaultOrder === 'asc' ? 1 : -1;
   const value = (row: Attachment) => String(row[defaultSortKey]);
   return [...results].sort((a, b) => (value(a) < value(b) ? -direction : value(a) > value(b) ? direction : 0));
@@ -48,19 +48,19 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const columnState = useColumnVisibility(useColumns());
   const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
-  // The default view reads the canonical query, which the background fill prefetches.
-  const isDefaultView = isDefaultListView({ q, orderBy }, attachmentsSearchDefaults);
+  // The unfiltered list uses the canonical query, which the background fill prefetches.
+  const unfiltered = hasDefaultFilters({ q, orderBy }, attachmentsSearchDefaults);
 
   const canonicalOptions = attachmentsCanonicalOptions({ tenantId: channel.tenantId, organizationId });
-  const canonical = useQuery({ ...canonicalOptions, enabled: isDefaultView, select: selectDefaultViewRows });
+  const canonical = useQuery({ ...canonicalOptions, enabled: unfiltered, select: selectUnfilteredRows });
 
   const queryOptions = attachmentsListQueryOptions({ tenantId: channel.tenantId, organizationId, q, orderBy });
-  const filtered = useInfiniteRows({ ...queryOptions, enabled: !isDefaultView });
+  const filtered = useInfiniteRows({ ...queryOptions, enabled: !unfiltered });
 
   // The canonical query holds every row: its paging has no next page.
   const { isLoading, isFetching, error } = canonical;
-  const paging = isDefaultView ? { isLoading, isFetching, error, hasNextPage: false } : filtered.paging;
-  const rows = isDefaultView ? canonical.data : filtered.rows;
+  const paging = unfiltered ? { isLoading, isFetching, error, hasNextPage: false } : filtered.paging;
+  const rows = unfiltered ? canonical.data : filtered.rows;
   const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(rows);
 
   const onCellEdit = (attachment: Attachment, { columnKey }: CellEdit) => {
@@ -73,7 +73,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
     <>
       <AttachmentsTableBar
         searchVars={{ q, orderBy }}
-        queryKey={isDefaultView ? canonicalOptions.queryKey : queryOptions.queryKey}
+        queryKey={unfiltered ? canonicalOptions.queryKey : queryOptions.queryKey}
         {...{ channel, selected, setSearch, columnState, clearSelection }}
       />
       <SearchScope q={q}>

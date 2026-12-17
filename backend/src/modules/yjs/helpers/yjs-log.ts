@@ -36,9 +36,9 @@ export interface LogRow {
   userId: string | null;
 }
 
-/** A document in one consistent read: the base state of its generation, and every log row not folded into it. */
+/** A document in one consistent read: the base state under its seed id, and every log row not folded into it. */
 export interface YjsDocumentRead {
-  generation: string;
+  seedId: string;
   base: Uint8Array;
   rows: LogRow[];
 }

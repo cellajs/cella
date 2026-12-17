@@ -38,7 +38,7 @@ describe('route helpers', () => {
     }),
   });
 
-  it('names a route by its key and tags it with its module, ahead of the draft’s own keys', () => {
+  it('names a route by its key and tags it with its module, ahead of the definition’s own keys', () => {
     const keys = Object.keys(routes.getThing).filter((key) => key !== 'security');
     expect(keys.slice(0, 3)).toEqual(['operationId', 'tags', 'method']);
     expect(routes.getThing).toMatchObject({ operationId: 'getThing', tags: ['things', 'app'] });
@@ -48,7 +48,7 @@ describe('route helpers', () => {
     expect(routes.createThing.operationId).toBe('thingCreate');
   });
 
-  it('puts a route’s scope, or each scope of its list as an alternative, on the key and the token, never on the session', () => {
+  it('puts a route’s scope, or each scope of its list as an alternative, on the API key and the access token, never on the session', () => {
     type Config = Parameters<typeof createXRoute>[0];
     const scoped = (xScope: Config['xScope'], security?: Config['security']) =>
       createXRoute({
@@ -75,9 +75,9 @@ describe('route helpers', () => {
         { oauth2: ['user:read'] },
       ],
     });
-    // A key or token reaches the route: without a scope, any key would pass.
+    // An API key or access token reaches the route: without a scope, any key would pass.
     expect(() => scoped(undefined)).toThrow(/scoped \(get \/\{tenantId\}\/scoped\): an API key or access token reaches it, but it declares no scope/);
-    // The guard decides who reaches the route: a `security` that lists the session alone still lets a key or token in.
+    // The guard decides who reaches the route: a `security` that lists the session alone still lets an API key or access token in.
     expect(() => scoped(undefined, [{ cookieAuth: [] }])).toThrow(/an API key or access token reaches it, but it declares no scope/);
   });
 
@@ -121,7 +121,7 @@ describe('route helpers', () => {
     expect(route.responses[401]).toBe(sharedErrorResponses[401]);
   });
 
-  it('refuses at load errors() of a status the chain already answers with, naming what answers it', () => {
+  it('refuses at boot errors() of a status the chain already answers with, naming what answers it', () => {
     const route =
       (xGuard: XMiddlewareHandler[], responses: Parameters<typeof createXRoute>[0]['responses'], request?: { params: typeof itemSchema }) => () =>
         createXRoute({ operationId: 'twice', method: 'get', path: '/{id}', xGuard, tags: ['things'], summary: 'Twice', request, responses });
@@ -198,7 +198,7 @@ describe('route helpers', () => {
     expect((await app.request('/rows/declared')).status).toBe(200);
   });
 
-  it('refuses a route at load whose guard, cache or limiter reads what no guard before it sets, and names the route', () => {
+  it('refuses a route at boot whose guard, cache or limiter reads what no guard before it sets, and names the route', () => {
     const guarded =
       (xGuard: XMiddlewareHandler[], path = '/{tenantId}/{organizationId}', xCache: XMiddlewareHandler[] = []) =>
       () =>
@@ -231,7 +231,7 @@ describe('route helpers', () => {
     expect(guarded([userGuard, tenantGuard], '/{tenantId}/orgs', [tenantCache])).not.toThrow();
   });
 
-  it('refuses at load a chain whose first guard proves nobody, even on a route whose switch is off', () => {
+  it('refuses at boot a chain whose first guard proves nobody, even on a route whose switch is off', () => {
     const provesNobody = xMiddleware({ functionName: 'signatureGuard', type: 'x-guard', security: [] }, async (_ctx, next) => next());
     const guarded = (xGuard: XMiddlewareHandler[]) => () =>
       createXRoute({
@@ -253,7 +253,7 @@ describe('route helpers', () => {
     expect(guarded([userGuard])).not.toThrow();
   });
 
-  it('refuses at load a cached route with middleware of its own or a precondition, which a cache hit would skip, and names the route', () => {
+  it('refuses at boot a cached route with middleware of its own or a precondition, which a cache hit would skip, and names the route', () => {
     const cacheHit = xMiddleware({ functionName: 'cacheHit', type: 'x-cache' }, async (_ctx, next) => next());
     const ownCheck: MiddlewareHandler<Env> = async (_ctx, next) => next();
     const cached = (path: string, middleware?: MiddlewareHandler<Env>) => () =>
@@ -342,7 +342,7 @@ describe('route helpers', () => {
       id: 'deleteThings',
       error: /does not lead with the verb/,
     },
-  ] as const)('refuses at load a route that breaks the resource conventions: $label', ({ method, path, id, error, ...route }) => {
+  ] as const)('refuses at boot a route that breaks the resource conventions: $label', ({ method, path, id, error, ...route }) => {
     const create = () =>
       createXRoute({
         operationId: id,

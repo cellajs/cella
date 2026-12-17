@@ -9,10 +9,10 @@ import { stxColumns } from '#/db/utils/stx-columns';
 import { tenantEntityColumns } from '#/db/utils/tenant-entity-columns';
 
 /**
- * A position of its own for a row CDC has not stamped: a whole read pages by it as by a stamped one.
+ * A position of its own for a row CDC has not sequenced: a whole read pages by it as by a sequenced one.
  * It stays above `Number.MIN_SAFE_INTEGER`, where such a read starts.
  */
-const unstampedSeq = sql`-random(1, 9007199254740990)`;
+const unsequencedSeq = sql`-random(1, 9007199254740990)`;
 
 /** The columns of every product table. */
 export const productColumns = <T extends ProductEntityType>(entityType: T) => ({
@@ -22,8 +22,8 @@ export const productColumns = <T extends ProductEntityType>(entityType: T) => ({
   description: varchar({ length: maxLength.html }).default(''),
   keywords: varchar({ length: maxLength.html }).notNull().default(''),
   ...tombstoneColumns(),
-  /** Organization sequence for delta sync, stamped by CDC after commit; until then a random value below 0. */
-  seq: bigint({ mode: 'number' }).notNull().default(unstampedSeq),
+  /** Organization sequence the range fetch pages by, written by CDC after commit; until then a random value below 0. */
+  seq: bigint({ mode: 'number' }).notNull().default(unsequencedSeq),
 });
 
 /** Indexes of every product table; `created_by` pairs with the organization for member counts and the replay check. */

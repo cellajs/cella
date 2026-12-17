@@ -15,7 +15,7 @@ import { log } from '#/utils/logger';
 const metadataInvalid = (member: string) => new AppError(400, 'lti_tool_metadata_invalid', 'warn', { meta: { member } });
 
 /**
- * The request's addresses may lie on any host: an admin approves the origins of its launch addresses and key set.
+ * The request's URLs may lie on any host: an admin approves the origins of its launch URLs and key set.
  * @throws AppError 400 `lti_tool_metadata_invalid` naming the first member refused.
  */
 const parseRegistrationRequest = (body: unknown) => {

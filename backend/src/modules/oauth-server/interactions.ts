@@ -136,7 +136,7 @@ async function loadInteraction(provider: Provider, c: RequestContext) {
     user && refusal !== 'not_a_member' ? await findConsentOrganizationName({ var: { db: baseDb } }, { userId: user.id, resource }) : null;
 
   const shown: Omit<ConsentDetails, 'user'> = {
-    // A metadata document's author could claim any name, and a logo would show them each viewer's address.
+    // A metadata document's author could claim any name, and a logo would show them each viewer's IP address.
     client:
       clientKindOf(client) === 'cimd'
         ? { id: clientId, name: new URL(clientId).host, logoUri: null, kind: 'cimd' }

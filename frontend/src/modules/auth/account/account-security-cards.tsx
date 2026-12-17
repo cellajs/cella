@@ -5,7 +5,7 @@ import { useSearch } from '@tanstack/react-router';
 import { BuildingIcon, InfoIcon, MailIcon, UnplugIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type MeAuth, startSsoConnect } from 'sdk';
+import { type MeAuth, startSsoAddIdentity } from 'sdk';
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import { MfaSwitch } from '~/modules/auth/account/mfa-switch';
 import { PasskeysList } from '~/modules/auth/account/passkeys-list';
@@ -36,7 +36,7 @@ export function AccountSessionsCard() {
   );
 }
 
-/** Removes a connected account or an address after a step-up, with what else the removal ends. */
+/** Removes an institution identity or an address after a step-up, with what else the removal ends. */
 function RemoveSignInPath({ path, label }: { path: SignInPath; label: string }) {
   const { t } = useTranslation();
   const { mutate, isPending } = useRemoveSignInPathMutation();
@@ -74,11 +74,11 @@ function IdentityTile({ icon, title, identity, via }: IdentityTileProps) {
     <ExpandableTile
       {...{ icon, title }}
       value={identity.id}
-      meta={identity.email ?? t('c:connected_on', { date: dateShort(identity.createdAt) })}
-      actions={<RemoveSignInPath path={{ identityId: identity.id }} label={t('c:disconnect')} />}
+      meta={identity.email ?? t('c:added_on', { date: dateShort(identity.createdAt) })}
+      actions={<RemoveSignInPath path={{ identityId: identity.id }} label={t('c:remove')} />}
       details={
         <>
-          <ExpandableTileDetail label={t('c:connected')}>{dateShort(identity.createdAt)}</ExpandableTileDetail>
+          <ExpandableTileDetail label={t('c:added')}>{dateShort(identity.createdAt)}</ExpandableTileDetail>
           <ExpandableTileDetail label={t('c:last_used')}>
             {identity.lastUsedAt ? dateShort(identity.lastUsedAt) : t('c:never_used')}
           </ExpandableTileDetail>
@@ -94,27 +94,27 @@ export function AccountAuthenticationCard() {
   const user = useCurrentUser();
   const { data: authData } = useSuspenseQuery(meAuthQueryOptions());
 
-  // An SSO recovery link names a connection in `connect`, offered even before the user joins its organization.
-  const { connect } = useSearch({ from: '/_app/account' });
-  const listed = authData.institutions.find((institution) => institution.connectionId === connect);
-  const { data: entry } = useQuery({ ...ssoEntryQueryOptions(connect), enabled: !!connect && !listed });
+  // An SSO recovery link names a connection in `addIdentity`, offered even before the user joins its organization.
+  const { addIdentity } = useSearch({ from: '/_app/account' });
+  const listed = authData.institutions.find((institution) => institution.connectionId === addIdentity);
+  const { data: entry } = useQuery({ ...ssoEntryQueryOptions(addIdentity), enabled: !!addIdentity && !listed });
   const offered = entry?.status === 'active' ? { connectionId: entry.id, name: entry.institution.name, identities: [] } : undefined;
   const institutions = offered ? [...authData.institutions, offered] : authData.institutions;
-  const toConnect = [listed, offered].find((institution) => institution?.identities.length === 0);
+  const toAdd = [listed, offered].find((institution) => institution?.identities.length === 0);
 
   // Kept in state for the spinner to outlast the mutation until the browser leaves.
-  const [connecting, setConnecting] = useState<string | null>(null);
+  const [addingConnectionId, setAddingConnectionId] = useState<string | null>(null);
 
   // The backend pins the next sign-in's callback to this account: that sign-in links the identity.
-  const { mutate: startConnect } = useMutation({
-    mutationFn: (_connectionId: string) => withStepUp(() => startSsoConnect()),
-    onMutate: (connectionId) => setConnecting(connectionId),
+  const { mutate: startAddIdentity } = useMutation({
+    mutationFn: (_connectionId: string) => withStepUp(() => startSsoAddIdentity()),
+    onMutate: (connectionId) => setAddingConnectionId(connectionId),
     onSuccess: (_data, connectionId) =>
-      window.location.assign(ssoStartUrl({ connectionId }, { kind: 'connect', redirectPath: window.location.pathname + window.location.hash })),
-    onError: () => setConnecting(null),
+      window.location.assign(ssoStartUrl({ connectionId }, { kind: 'add-identity', redirectPath: window.location.pathname + window.location.hash })),
+    onError: () => setAddingConnectionId(null),
   });
 
-  const connectTo = (connectionId: string) => (onlineManager.isOnline() ? startConnect(connectionId) : toastOffline());
+  const addIdentityAt = (connectionId: string) => (onlineManager.isOnline() ? startAddIdentity(connectionId) : toastOffline());
 
   return (
     <ToolCard title="c:authentication" description={t('c:authentication.text')}>
@@ -149,10 +149,10 @@ export function AccountAuthenticationCard() {
             <HelpText content={t('c:institution_accounts.text')} className="mb-3">
               <h3 className="group-label">{t('c:institution_accounts')}</h3>
             </HelpText>
-            {toConnect && (
+            {toAdd && (
               <Alert variant="info" className="mb-3">
                 <InfoIcon />
-                <AlertDescription>{t('c:connect_institution_prompt.text', { institution: toConnect.name })}</AlertDescription>
+                <AlertDescription>{t('c:add_institution_prompt.text', { institution: toAdd.name })}</AlertDescription>
               </Alert>
             )}
             <div className="mb-8 flex flex-col gap-2">
@@ -171,13 +171,13 @@ export function AccountAuthenticationCard() {
                 ) : (
                   <Button
                     key={connectionId}
-                    variant={connectionId === toConnect?.connectionId ? 'default' : 'secondary'}
+                    variant={connectionId === toAdd?.connectionId ? 'default' : 'secondary'}
                     className="max-w-full sm:self-start"
-                    loading={connecting === connectionId}
-                    onClick={() => connectTo(connectionId)}
+                    loading={addingConnectionId === connectionId}
+                    onClick={() => addIdentityAt(connectionId)}
                   >
                     <BuildingIcon />
-                    <span className="truncate">{t('c:connect_institution', { institution: name })}</span>
+                    <span className="truncate">{t('c:add_institution', { institution: name })}</span>
                   </Button>
                 );
               })}

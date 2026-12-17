@@ -82,7 +82,7 @@ export function getEntityQueryKeys(entityType: EntityType): EntityKeys {
   return keys;
 }
 
-/** The one guard for an entity type read back from a cache key or a stored record. */
+/** The one guard for an entity type read back from a cache key or a stored entry. */
 export function hasEntityQueryKeys(entityType: unknown): entityType is EntityType {
   const registered: ReadonlyMap<unknown, EntityKeys> = entityQueryKeysRegistry;
   return registered.has(entityType);

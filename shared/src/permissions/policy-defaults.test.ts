@@ -91,7 +91,7 @@ const loadOrder = (
 
 const manages: Cells = { read: 1, update: 1, delete: 1 };
 
-describe('a role order the cells contradict', () => {
+describe('a role rank the cells contradict', () => {
   it.each([
     {
       order: 'reversed',

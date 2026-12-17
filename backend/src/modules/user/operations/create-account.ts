@@ -6,7 +6,7 @@ import { AppError } from '#/core/error';
 import { extractPgError } from '#/lib/error';
 import { generateUniqueSlugs } from '#/modules/entities/operations/generate-unique-slugs';
 import type { EmailProof } from '#/modules/user/emails-db';
-import { claimEmailForUser } from '#/modules/user/operations/claim-email';
+import { collectEmailInvitations } from '#/modules/user/operations/collect-email-invitations';
 import type { InsertUserModel, UserModel } from '#/modules/user/user-db';
 import { insertEmail, insertUsers } from '#/modules/user/user-queries';
 
@@ -46,7 +46,7 @@ export const createAccount = async (ctx: DbContext, { newUser, via }: CreateAcco
 
     // A taken address never gets here: the users insert above already failed on its unique email.
     await insertEmail(ctx, { userId: user.id, email: normalizedEmail, via });
-    await claimEmailForUser(ctx, { userId: user.id, email: normalizedEmail });
+    await collectEmailInvitations(ctx, { userId: user.id, email: normalizedEmail });
 
     return user;
   } catch (error) {

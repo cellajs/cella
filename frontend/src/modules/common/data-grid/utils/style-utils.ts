@@ -22,7 +22,7 @@ export const headerCellFocusRing =
 
 export function getCellClassname<TRow>(column: CalculatedColumn<TRow>, ...extraClasses: Parameters<typeof cn>): string {
   const wrapLines = resolveWrapTextLines(column.wrapText);
-  // A host clamps only its main-content wrapper: `display: -webkit-box` on a slot wrapper breaks its flex layout.
+  // A merge target clamps only its main-content wrapper: `display: -webkit-box` on a slot wrapper breaks its flex layout.
   const hasMergedSlots = column.mergedSlots != null;
   const textOverflow =
     wrapLines === 0

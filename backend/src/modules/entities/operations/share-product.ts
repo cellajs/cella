@@ -15,7 +15,7 @@ import { hasShareColumns, type ShareTable } from '#/db/utils/share-columns';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { type ProductResponse, writeServerUpdate } from '#/modules/entities/operations/move-product';
 import type { shareBodySchema, unshareBodySchema } from '#/modules/entities/share-schema';
-import { requireTenantPublicSharing } from '#/modules/tenants/tenant-restrictions';
+import { requireTenantShareLinks } from '#/modules/tenants/tenant-restrictions';
 import { accessFrom } from '#/permissions/access';
 import { administeredOrganizationIds } from '#/permissions/administered-organizations';
 import { getValidProduct } from '#/permissions/get-valid-product';
@@ -75,7 +75,7 @@ export async function shareProductOp(
   const table = shareTableOf(entityType);
   const { link, row } = await tenantWrite(ctx, async (txCtx) => {
     const { entity } = await getValidProduct(txCtx, id, entityType, 'update', { forUpdate: true });
-    requireTenantPublicSharing(txCtx.var.tenant);
+    requireTenantShareLinks(txCtx.var.tenant);
 
     const stored = await storedShare(txCtx, table, entity.id);
     const lastingCode = stored.shareEndsAt === null || !isExpiredDate(stored.shareEndsAt) ? stored.shareCode : null;

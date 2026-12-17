@@ -69,11 +69,11 @@ function encodeSync(subtype: (typeof yjsSyncSubtypes)[keyof typeof yjsSyncSubtyp
   return encoding.toUint8Array(encoder);
 }
 
-/** Sent before every Step1 answer: a client on another generation drops its document before merging or replying. */
-function encodeGeneration(generation: string): Uint8Array {
+/** Sent before every Step1 answer: a client on another seed id drops its document before merging or replying. */
+function encodeSeedId(seedId: string): Uint8Array {
   const encoder = encoding.createEncoder();
-  encoding.writeVarUint(encoder, yjsMessageTypes.Generation);
-  encoding.writeVarString(encoder, generation);
+  encoding.writeVarUint(encoder, yjsMessageTypes.SeedId);
+  encoding.writeVarString(encoder, seedId);
   return encoding.toUint8Array(encoder);
 }
 
@@ -201,7 +201,7 @@ export async function applyFrame(ctx: SocketContext, doc: YjsDocRef, ws: CollabS
   const decoder = decoding.createDecoder(data);
   const messageType = readMessageType(decoder);
   const collab = getCollab(doc);
-  // The session ended while this frame waited: the frame is of a dropped generation and reaches no log or peer.
+  // The session ended while this frame waited: the frame is of a dropped seed id and reaches no log or peer.
   if (!collab?.sockets.has(ws)) return;
 
   if (messageType === yjsMessageTypes.Sync) {
@@ -222,7 +222,7 @@ export async function applyFrame(ctx: SocketContext, doc: YjsDocRef, ws: CollabS
       ctx.awaitingReply = false;
       if (await receiveUpdate(collab, ctx.userId, ws, payload, data)) sendSaved(ws);
     } else if (syncType === yjsSyncSubtypes.Update) {
-      // Dropped while the Step2 reply is due: the reply carries it, and a client on another generation logs nothing.
+      // Dropped while the Step2 reply is due: the reply carries it, and a client on another seed id logs nothing.
       if (ctx.awaitingReply || (await receiveUpdate(collab, ctx.userId, ws, payload, data))) sendSaved(ws);
     }
   } else if (messageType === yjsMessageTypes.Awareness) {
@@ -301,14 +301,14 @@ function relayRows(collab: CollabSession, rows: readonly LogRow[], exclude?: Col
  * Reads the document and relays the rows the session's sockets lack, except to `ws`, which gets the whole state.
  * @returns Null when the document was retired or reseeded, its entity is gone, or its description does not convert.
  */
-async function loadDocumentState(collab: CollabSession, ws?: CollabSocket): Promise<{ state: Uint8Array | null; generation: string } | null> {
+async function loadDocumentState(collab: CollabSession, ws?: CollabSocket): Promise<{ state: Uint8Array | null; seedId: string } | null> {
   const { doc } = collab;
   let document = await findDocument(doc);
-  if (collab.generation !== null && document?.generation !== collab.generation) {
+  if (collab.seedId !== null && document?.seedId !== collab.seedId) {
     endCollab(collab, document ? 'reseeded' : 'retired');
     return null;
   }
-  // A client that seeded offline from the same description holds the same seed and generation.
+  // A client that seeded offline from the same description holds the same seed and seed id.
   if (!document) {
     const seed = await seedFromDescription(doc);
     if (seed === 'unconvertible') {
@@ -325,18 +325,18 @@ async function loadDocumentState(collab: CollabSession, ws?: CollabSocket): Prom
   }
   const { state, merged } = mergeLog(document.base, document.rows);
   const heldBytes = document.rows.reduce((bytes, row) => bytes + row.payload.length, document.base.length);
-  if (collab.generation === null) {
+  if (collab.seedId === null) {
     // First load: no socket holds any of the document yet, and each handshake answers with all of it.
     for (const row of merged) collab.seen.add(row.id);
-    // A log an earlier session or the HTTP routes left unsaved is posted now: its refusal, if any, reaches the sockets.
+    // A log an earlier session or the HTTP routes left unmaterialized is posted now: its refusal, if any, reaches the sockets.
     if (merged.length > 0) scheduleCompaction(collab);
   } else if (relayRows(collab, merged, ws) > 0) {
     scheduleCompaction(collab);
   }
-  collab.generation = document.generation;
+  collab.seedId = document.seedId;
   // Never lowered: an update appended since the read is in the count, not in the read.
   collab.maxHeldBytes = Math.max(collab.maxHeldBytes, heldBytes);
-  return { state, generation: document.generation };
+  return { state, seedId: document.seedId };
 }
 
 /**
@@ -357,7 +357,7 @@ async function answerStep1(ctx: SocketContext, collab: CollabSession, ws: Collab
     const loaded = await withDocumentLock(collab, () => loadDocumentState(collab, ws));
     if (!loaded || ws.readyState !== ws.OPEN) return;
 
-    ws.send(encodeGeneration(loaded.generation));
+    ws.send(encodeSeedId(loaded.seedId));
     ws.send(encodeRefusal(collab.refusal));
     ctx.awaitingReply = true;
     if (!loaded.state) {
@@ -394,13 +394,13 @@ async function receiveUpdate(collab: CollabSession, userId: string, ws: CollabSo
     return false;
   }
 
-  // Before any handshake, the update takes the generation a load finds; none means the session ended.
-  const generation = collab.generation ?? (await withDocumentLock(collab, () => loadDocumentState(collab)))?.generation;
-  if (!generation) return false;
+  // Before any handshake, the update takes the seed id a load finds; none means the session ended.
+  const seedId = collab.seedId ?? (await withDocumentLock(collab, () => loadDocumentState(collab)))?.seedId;
+  if (!seedId) return false;
   const { maxHeldBytes } = collab;
   // Counted before the append, for the next one in flight; an update the log refuses stays counted.
   collab.maxHeldBytes += update.length;
-  const appendResult = await appendUpdate(collab.doc, userId, update, generation, maxHeldBytes, (id) => collab.seen.add(id));
+  const appendResult = await appendUpdate(collab.doc, userId, update, seedId, maxHeldBytes, (id) => collab.seen.add(id));
   // A document at its byte cap takes nothing more from the sender; its peers stay.
   if (appendResult.status === 'too-large') {
     refuseFrame(collab.doc, userId, ws, 'Document too large');
@@ -423,9 +423,9 @@ export function catchUp(collab: CollabSession): Promise<void> {
   if (collab.queuedCatchUp) return collab.queuedCatchUp;
   const run = withDocumentLock(collab, async () => {
     collab.queuedCatchUp = undefined;
-    const { generation, doc } = collab;
-    if (generation === null || getCollab(doc) !== collab) return;
-    const rows = await findLog(doc, generation);
+    const { seedId, doc } = collab;
+    if (seedId === null || getCollab(doc) !== collab) return;
+    const rows = await findLog(doc, seedId);
     if (getCollab(doc) !== collab) return;
     if (!rows) endCollab(collab);
     else if (relayRows(collab, rows) > 0) scheduleCompaction(collab);
@@ -434,12 +434,12 @@ export function catchUp(collab: CollabSession): Promise<void> {
   return run;
 }
 
-/** Starts a catch-up nothing awaits; after a failure, the next notice, live stamp or handshake retries. */
+/** Starts a catch-up nothing awaits; after a failure, the next notice, active stamp or handshake retries. */
 function startCatchUp(collab: CollabSession): void {
   catchUp(collab).catch((err) => log.warn(`Relaying the log of ${docKey(collab.doc)} failed`, { err }));
 }
 
-// A live stamp that finds a row the session never relayed means a notice was missed.
+// An active stamp that finds a row the session never relayed means a notice was missed.
 setCatchUpHandler(startCatchUp);
 
 /** Catches up on any unseen row id in a notice, not only the newest: rows of one batch can commit out of id order. */
@@ -474,13 +474,13 @@ export async function runCompaction(collab: CollabSession): Promise<CompactionRe
   collab.compactDueAt = undefined;
   const outcome = await withDocumentLock(collab, async () => {
     try {
-      const result = await compactDocument(collab.doc, collab.generation, {
+      const result = await compactDocument(collab.doc, collab.seedId, {
         // Rows a missed notice left unrelayed reach the sockets before they fold into the base.
         read: (rows) => relayRows(collab, rows),
         removed: (ids) => {
           for (const id of ids) collab.seen.delete(id);
         },
-        saved: () => recordRefusal(collab, 'ok'),
+        materialized: () => recordRefusal(collab, 'ok'),
       });
       if (result === 'retired' || result === 'reseeded') endCollab(collab, result);
       else recordRefusal(collab, result);
@@ -496,8 +496,8 @@ export async function runCompaction(collab: CollabSession): Promise<CompactionRe
 
 // A `retry` schedules its own run: only an edit schedules a window. Without a socket, the finish posts the log.
 function scheduleRetry(collab: CollabSession, result: CompactionResult): void {
-  const live = () => getCollab(collab.doc) === collab && collab.sockets.size > 0;
-  if (result !== 'retry' || !live()) {
+  const stillOpen = () => getCollab(collab.doc) === collab && collab.sockets.size > 0;
+  if (result !== 'retry' || !stillOpen()) {
     collab.retryDelayMs = undefined;
     return;
   }
@@ -506,7 +506,7 @@ function scheduleRetry(collab: CollabSession, result: CompactionResult): void {
   if (collab.compactTimer) return;
   collab.compactTimer = setTimeout(() => {
     collab.compactTimer = undefined;
-    if (live()) void runCompaction(collab);
+    if (stillOpen()) void runCompaction(collab);
     else collab.retryDelayMs = undefined;
   }, collab.retryDelayMs);
 }

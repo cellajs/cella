@@ -233,11 +233,11 @@ describe('Magic link authentication', async () => {
       closeRegistration();
       const organization = await createTestOrganization();
       const inviter = await createTestUser('inviter@example.com');
-      const { inactiveMembership, token } = await createInvitation({ organization, email: 'declined@example.com', createdBy: inviter.id });
+      const { invitation, token } = await createInvitation({ organization, email: 'declined@example.com', createdBy: inviter.id });
       await db
         .update(invitationsTable)
         .set({ status: 'declined', declinedAt: new Date().toISOString() })
-        .where(eq(invitationsTable.id, inactiveMembership.id));
+        .where(eq(invitationsTable.id, invitation.id));
       await db.delete(tokensTable).where(eq(tokensTable.id, token.id));
 
       await requestNoLink('declined@example.com');

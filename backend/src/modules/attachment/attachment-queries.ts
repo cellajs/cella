@@ -14,7 +14,7 @@ import { productCountersTable } from '#/modules/entities/product-counters-db';
 import type { OrderBy } from '#/schemas/common-schemas';
 import { getOrderColumns } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
-import { type SeqRange, seqRangeRead } from '#/utils/seq-range';
+import { type SeqRange, seqRangeFetch } from '#/utils/seq-range';
 import { searchFilter } from '#/utils/sql';
 
 // Each attachment read and update below filters on the tenant in code: the rows are the same with RLS bypassed.
@@ -36,7 +36,7 @@ export const updateAttachment = async (ctx: ActorContext, { id, values }: { id: 
   return rows.at(0);
 };
 
-/** The live attachments among `ids` in the context's organization; any other id is absent from the result. */
+/** The existing attachments among `ids` in the context's organization; any other id is absent from the result. */
 export const findAttachmentsByIds = async (ctx: DbContext & TenantOrgIdsContext, { ids }: { ids: string[] }) =>
   ctx.var.db
     .select()
@@ -56,17 +56,17 @@ interface FindAttachmentsPageOpts extends OrderBy<typeof attachmentListQuerySche
   range?: SeqRange;
 }
 
-/** A page of the rows `filters` admit, with view counts; a range read also returns deleted rows, for caches to drop. */
+/** A page of the rows `filters` admit, with view counts; a range fetch also returns deleted rows, for caches to drop. */
 export const findAttachmentsPage = async (ctx: OrgContext, opts: FindAttachmentsPageOpts) => {
   const { db } = ctx.var;
-  const { unfiltered, q, sort, order, limit, offset, range } = opts;
-  const rangeRead = seqRangeRead(attachmentsTable, range);
-  const filters = [...opts.filters, ...rangeRead.where];
+  const { unfiltered, q, field, direction, limit, offset, range } = opts;
+  const rangeFetch = seqRangeFetch(attachmentsTable, range);
+  const filters = [...opts.filters, ...rangeFetch.where];
 
   const search = searchFilter([attachmentsTable.name, attachmentsTable.filename, attachmentsTable.contentType, attachmentsTable.keywords], q);
   if (search) filters.push(search);
 
-  const orderBy = rangeRead.orderBy ?? getOrderColumns({ sort, order, columns: attachmentOrderColumns, tieBreaker: attachmentsTable.id });
+  const orderBy = rangeFetch.orderBy ?? getOrderColumns({ field, direction, columns: attachmentOrderColumns, tieBreaker: attachmentsTable.id });
 
   const whereClause = and(...filters);
 
@@ -89,14 +89,14 @@ export const findAttachmentsPage = async (ctx: OrgContext, opts: FindAttachments
   return resolveListTotal(itemsQuery, totalSource);
 };
 
-interface FindLiveAttachmentKeysOpts {
+interface FindExistingAttachmentKeysOpts {
   tenantId: string;
   /** Storage keys to look for among the attachments' variants. */
   keys: string[];
 }
 
-/** The keys among `keys` that a live attachment of the tenant still names. */
-export const findLiveAttachmentKeys = async (ctx: DbContext, { tenantId, keys }: FindLiveAttachmentKeysOpts): Promise<Set<string>> => {
+/** The keys among `keys` that an existing attachment of the tenant still names. */
+export const findExistingAttachmentKeys = async (ctx: DbContext, { tenantId, keys }: FindExistingAttachmentKeysOpts): Promise<Set<string>> => {
   if (keys.length === 0) return new Set();
   const { rows } = await ctx.var.db.execute<{ key: string }>(sql`
     SELECT DISTINCT variant.value AS key

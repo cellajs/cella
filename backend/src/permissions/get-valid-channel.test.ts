@@ -49,8 +49,9 @@ describe('getValidChannel refusals', () => {
 
   it('reads a published channel on a context without an actor, as a public route has', async () => {
     vi.mocked(resolveEntity, { partial: true }).mockResolvedValue(organization);
-    const anonymous = { var: { db: {}, tenantId: tenant } } as unknown as ChannelContext;
-    await expect(getValidChannel(anonymous, org, 'organization', 'read')).resolves.toEqual({ entity: organization, membership: null });
+    // The mocked resolver reads no variable: a visitor context needs only the tenant.
+    const visitor = { var: { db: {}, tenantId: tenant } } as unknown as ChannelContext;
+    await expect(getValidChannel(visitor, org, 'organization', 'read')).resolves.toEqual({ entity: organization, membership: null });
   });
 
   it('returns a draft to a member of the channel itself', async () => {

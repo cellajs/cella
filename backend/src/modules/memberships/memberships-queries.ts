@@ -22,7 +22,7 @@ import { emailsTable } from '#/modules/user/emails-db';
 import { lastSeenOrder, memberSelect, userActorJoin } from '#/modules/user/helpers/select';
 import { usersTable } from '#/modules/user/user-db';
 import type { ChannelRow } from '#/permissions/read-grants';
-import { readableMembershipsWhere } from '#/permissions/visible-people';
+import { readableMembershipsWhere } from '#/permissions/readable-people';
 import type { OrderBy } from '#/schemas/common-schemas';
 import { minimalBaseColumns, toMinimalBase, type UserMinimalBase } from '#/schemas/minimal-base';
 import { getOrderColumns } from '#/utils/order-column';
@@ -100,7 +100,7 @@ export const findAccountNamesAndLanguages = async (ctx: DbContext, { userIds }: 
   return new Map(rows.map(({ id, name, languageCode }) => [id, { name, languageCode }]));
 };
 
-/** A membership of the request's organization by id; one of another organization reads as missing. */
+/** A membership of the request's organization by id; one of another organization counts as missing. */
 export const findMembershipByIdInOrg = async (ctx: OrgContext, { membershipId }: { membershipId: string }) => {
   const { db, organizationId } = ctx.var;
   const rows = await db
@@ -384,7 +384,8 @@ interface FindMembersPageOpts extends OrderBy<typeof memberListQuerySchema> {
 /** A page of a channel's members, each user with its membership, and the total. */
 export const findMembersPage = async (ctx: DbContext, opts: FindMembersPageOpts) => {
   const { db } = ctx.var;
-  const { organizationId, channel, channelType, access, countReads, q, sort, order, offset, limit, role, userIds, includeCounts, includeMfa } = opts;
+  const { organizationId, channel, channelType, access, countReads, q, field, direction, offset, limit, role, userIds, includeCounts, includeMfa } =
+    opts;
 
   const search = searchFilter([usersTable.name, usersTable.email], q);
 
@@ -398,8 +399,8 @@ export const findMembersPage = async (ctx: DbContext, opts: FindMembersPageOpts)
   if (userIds?.length) membersFilters.push(inArray(usersTable.id, userIds));
 
   const orderBy = getOrderColumns({
-    sort,
-    order,
+    field,
+    direction,
     columns: {
       id: usersTable.id,
       name: usersTable.name,

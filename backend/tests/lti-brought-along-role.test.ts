@@ -6,7 +6,7 @@ import { configModes } from 'shared/config-builder/app-config';
 import type { DeepPartial } from 'shared/config-builder/types';
 import { configurePolicyMatrix } from 'shared/testing/policies';
 import { describe, expect, it } from 'vitest';
-import { validateBroughtAlongRoleOpensNothing } from '#/modules/auth/flows/lti/operations/admit-lti-person';
+import { validateBroughtAlongRoleOpensNothing } from '#/modules/auth/flows/lti/operations/provision-lti-person';
 import { adminRole, memberRole } from './fixtures';
 
 // A course below the organization, whose memberships bring along the organization's least role.

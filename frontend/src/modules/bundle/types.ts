@@ -54,7 +54,7 @@ export interface ChannelBundleScope extends QueryOrgContext {
   name: string;
 }
 
-/** A product type's live rows read so far. */
+/** A product type's existing rows read so far. */
 export interface ChannelBundleProgress {
   entityType: ProductEntityType;
   rows: number;

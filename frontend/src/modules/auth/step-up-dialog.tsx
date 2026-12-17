@@ -71,7 +71,7 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
 
   // Setting up a factor asks for presence first: a recent sign-in, a factor held, or else the emailed code.
   const { mutate: startSetUp, isPending: preparing } = useMutation({
-    mutationFn: (_factor: Factor) => getStepUp({ query: { tier: 'enroll' } }),
+    mutationFn: (_factor: Factor) => getStepUp({ query: { kind: 'enroll' } }),
     onSuccess: ({ steppedUp }, factor) => {
       if (steppedUp) return setUp(factor);
       setNext(factor);

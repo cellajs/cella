@@ -9,7 +9,7 @@ import { safeEqual } from '#/utils/safe-equal';
 export const unsubscribeCategories = ['digest', 'mention', 'comment', 'newsletter'] as const;
 export type UnsubscribeCategory = (typeof unsubscribeCategories)[number];
 
-/** Keyed on the user id, not the email: the link carries an opaque identifier that survives an email change. */
+/** Bound to the user id, not the email: the link carries an opaque identifier that survives an email change. */
 const generateCategoryToken = (userId: string, category: UnsubscribeCategory) =>
   createHmac('sha256', serviceSecret('UNSUBSCRIBE_SECRET')).update(`${userId}:${category}`, 'utf8').digest('hex');
 

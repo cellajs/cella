@@ -11,7 +11,7 @@ import { releasedClaims } from '#/modules/lti-platform/helpers/platform-offer';
 import { findLtiMembers } from '#/modules/lti-platform/lti-platform-queries';
 import type { listLtiMembersQuerySchema, ltiMembershipContainerSchema, ltiMembershipsParamSchema } from '#/modules/lti-platform/lti-platform-schema';
 import { accessFrom } from '#/permissions/access';
-import { requirePeopleRead } from '#/permissions/visible-people';
+import { requirePeopleRead } from '#/permissions/readable-people';
 
 interface LtiToolContext {
   var: OrgContext['var'] & Pick<Env['Variables'], 'ltiInstallation'>;
@@ -26,7 +26,7 @@ const maxReads = 10;
  * A page of the channel's members the tab's binding reads, masked by the token, as an NRPS membership container.
  * With `role`, a page makes at most `maxReads` reads and may hold fewer than `limit` while more members follow.
  * @param search The query the page was read with, kept in the container's `id`.
- * @returns The container, and the address of the next page while the channel lists more.
+ * @returns The container, and the URL of the next page while the channel lists more.
  * @throws AppError 404 `not_found` with the channel's `entityType` for a channel that is gone; 403 `forbidden`
  *   (`entityType: 'user'`) when the binding or the token's scopes read no people there; 400 `lti_rlid_unsupported` for
  *   `rlid`; 500 on a route without `ltiToolGuard`, which sets no installation.
@@ -71,8 +71,8 @@ export async function getLtiMembersOp(
     listed = people.length <= limit && taken === read.length;
   }
 
-  const address = ltiMembershipsUrl({ tenantId: ctx.var.tenantId, organizationId }, path);
+  const url = ltiMembershipsUrl({ tenantId: ctx.var.tenantId, organizationId }, path);
   const next = new URLSearchParams({ limit: String(limit), ...(role && { role }), ...(cursor && { after: cursor }) });
-  const container = { id: `${address}${search}`, context: { id: channel.id, label: channel.slug, title: channel.name }, members };
-  return { container, nextUrl: listed ? undefined : `${address}?${next}` };
+  const container = { id: `${url}${search}`, context: { id: channel.id, label: channel.slug, title: channel.name }, members };
+  return { container, nextUrl: listed ? undefined : `${url}?${next}` };
 }

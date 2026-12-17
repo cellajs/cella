@@ -17,7 +17,7 @@ import { log } from '#/utils/logger';
 import { applyMergePatch } from '#/utils/merge-patch';
 
 /**
- * Updates a tenant's status, end, sign-in policy or restrictions.
+ * Updates a tenant's status, end, sign-in methods or restrictions.
  * @throws AppError 404 `not_found` for an unknown tenant.
  */
 export async function updateTenantOp(ctx: UserContext, tenantId: string, updates: z.infer<typeof updateTenantBodySchema>) {

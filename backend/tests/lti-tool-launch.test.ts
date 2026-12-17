@@ -11,7 +11,7 @@ import { embeddedSessionHeader, embeddedSessionParam } from 'shared/embedded-ses
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { AppError, type ErrorKey, resourceErrorTexts } from '#/core/error';
-import { baseDb as db, getAdminDb } from '#/db/db';
+import { baseDb as db, getMaintenanceDb } from '#/db/db';
 import type { GuardedTransport } from '#/lib/guarded-fetch';
 import { lisContextRoles, lisInstitutionRoles, ltiClaims, ltiTestUserRole } from '#/lib/lti-vocabulary';
 import { getPgBoss } from '#/lib/pg-boss';
@@ -21,9 +21,9 @@ import { mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-k
 import { encodeLaunchState } from '#/modules/auth/flows/lti/helpers/launch-state';
 import { ltiLaunchUrl } from '#/modules/auth/flows/lti/helpers/registration-request';
 import { ltiContextsTable } from '#/modules/auth/flows/lti/lti-contexts-db';
-import { ltiRoleIn } from '#/modules/auth/flows/lti/operations/admit-lti-person';
 import { setsUpLtiContext } from '#/modules/auth/flows/lti/operations/finish-lti-launch';
 import { importLtiMembersOp, ltiMemberImportQueue } from '#/modules/auth/flows/lti/operations/import-lti-members';
+import { ltiRoleIn } from '#/modules/auth/flows/lti/operations/provision-lti-person';
 import { connectionsTable, isLtiConnection } from '#/modules/connections/connections-db';
 import { recheckStreamSessions } from '#/modules/entities/operations/stream-session-recheck';
 import { ltiContextTypes } from '#/modules/lti-platform/launch-context.app';
@@ -385,8 +385,8 @@ describe('LTI launch at the app as an LTI tool', async () => {
   });
 
   // Attack: an Instructor, whom the template maps to the most privileged role, administers nothing of the organization.
-  // Canvas sends institution Administrator to anyone who administers any of its accounts: only a context role admits.
-  it('admits a Learner at the least privileged role and an Instructor at the highest that administers nothing, and refuses institution roles alone and no roles', async () => {
+  // Canvas sends institution Administrator to anyone who administers any of its accounts: only a context role provisions.
+  it('provisions a Learner at the least privileged role and an Instructor at the highest that administers nothing, and refuses institution roles alone and no roles', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const roleOf = async (sub: string) => {
       const [identity] = await db.select().from(identitiesTable).where(eq(identitiesTable.subject, sub));
@@ -463,7 +463,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     const [{ userId }] = await db.select().from(identitiesTable).where(eq(identitiesTable.connectionId, connected.connection.id));
     const [globex, initech] = [await createTestOrganization(), await createTestOrganization()];
     await insertOrgMembership(userId, globex, { role: adminRole, displayOrder: 2 });
-    await getAdminDb('test setup').insert(systemRolesTable).values({ userId, role: 'admin' });
+    await getMaintenanceDb('test setup').insert(systemRolesTable).values({ userId, role: 'admin' });
 
     const organizationOn = async (headers: Record<string, string>, org: OrganizationModel) =>
       (await call(getOrganization, { path: { tenantId: org.tenantId, organizationId: org.id }, headers })).response.status;
@@ -743,7 +743,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     const [context] = await db.select().from(ltiContextsTable).where(eq(ltiContextsTable.connectionId, connected.connection.id));
     await importLtiMembersOp(context.id, { transport: platform, resolve: async () => [{ address: '127.0.0.1', family: 4 }] });
     const [row] = await db.select().from(ltiContextsTable).where(eq(ltiContextsTable.id, context.id));
-    expect(row).toMatchObject({ importReadCount: 1, importIssue: null });
+    expect(row).toMatchObject({ importFoundCount: 1, importIssue: null });
 
     const [identity] = await db
       .select()
@@ -926,7 +926,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
 
   // Attack: another connection's launch writes nothing on the course and queues no import, also past the import period.
   // An import signs as the connection that named the address and sends its token to that address alone.
-  it("leaves a course another active connection holds as it is, and admits that connection's people into it", async () => {
+  it("leaves a course another active connection holds as it is, and provisions that connection's people into it", async () => {
     const platform = await fakePlatform('platform-a');
     const first = await connect(platform);
     const second = await connect(platform, { org: first.org, clientId: 'platform-a-second-school' });
@@ -1065,7 +1065,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
   });
 
   // Contract and attack: an app whose organization is no LTI context still holds organization tabs.
-  it('launches an organization that is no LTI context without a context, and the receiving app admits nobody new from it', async () => {
+  it('launches an organization that is no LTI context without a context, and the receiving app provisions nobody new from it', async () => {
     const oauth: TestOauthServer = await startTestOauthServer();
     vi.mocked(ltiContextTypes).mockImplementation(() => null);
     try {

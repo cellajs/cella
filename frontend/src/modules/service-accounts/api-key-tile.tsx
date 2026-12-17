@@ -44,7 +44,7 @@ interface ApiKeyTileProps {
   path: QueryOrgContext;
   /** The plaintext, for a key created in this visit. */
   secret?: string;
-  /** Shows the account's last use, recorded per account; true only on the account's newest live key. */
+  /** Shows the account's last use, recorded per account; true only on the account's newest active key. */
   showActivity?: boolean;
 }
 
@@ -55,11 +55,11 @@ export function ApiKeyTile({ apiKey, account, path, secret, showActivity }: ApiK
   const [confirming, setConfirming] = useState(false);
 
   const status = keyStatus(apiKey, account, !!secret);
-  const isLive = status === 'new' || status === 'active' || status === 'disabled';
+  const ended = !(status === 'new' || status === 'active' || status === 'disabled');
   const maskedKey = `${apiKey.prefix}…${apiKey.last4}`;
 
   let meta: ReactNode = <span className="font-mono text-xs">{maskedKey}</span>;
-  if (!isLive) meta = dateShort(keyEndedAt(apiKey));
+  if (ended) meta = dateShort(keyEndedAt(apiKey));
   else if (showActivity && status !== 'new') {
     meta = account.lastSeenAt ? (
       <>
@@ -90,14 +90,14 @@ export function ApiKeyTile({ apiKey, account, path, secret, showActivity }: ApiK
           <ExpandableTileDetail label={t('c:api_key')}>
             <span className="font-mono text-xs">{maskedKey}</span>
           </ExpandableTileDetail>
-          {/* One-step create names the account after its key: the account's name shows only when it differs */}
+          {/* One-step create names the account after its API key: the account's name shows only when it differs */}
           {account.name !== apiKey.name && <ExpandableTileDetail label={t('c:service_account')}>{account.name}</ExpandableTileDetail>}
           <ExpandableTileDetail label={t('c:role')}>{t(`c:${account.role}`)}</ExpandableTileDetail>
           <ExpandableTileDetail label={t('c:access')}>
             <ScopeBadges scopes={apiKey.scopes} />
           </ExpandableTileDetail>
-          {!isLive && <ExpandableTileDetail label={t(`c:${status}`)}>{dateShort(keyEndedAt(apiKey))}</ExpandableTileDetail>}
-          {isLive && apiKey.expiresAt && <ExpandableTileDetail label={t('c:expires_at')}>{dateShort(apiKey.expiresAt)}</ExpandableTileDetail>}
+          {ended && <ExpandableTileDetail label={t(`c:${status}`)}>{dateShort(keyEndedAt(apiKey))}</ExpandableTileDetail>}
+          {!ended && apiKey.expiresAt && <ExpandableTileDetail label={t('c:expires_at')}>{dateShort(apiKey.expiresAt)}</ExpandableTileDetail>}
           {apiKey.createdBy && (
             <ExpandableTileDetail label={t('c:created_by')}>
               <CreatedBy actor={apiKey.createdBy} />
@@ -111,7 +111,7 @@ export function ApiKeyTile({ apiKey, account, path, secret, showActivity }: ApiK
         </>
       }
       actions={
-        isLive &&
+        !ended &&
         (confirming ? (
           <TileConfirm title={<NamedText i18nKey="c:confirm.revoke_api_key" name={apiKey.name} />}>
             <DeleteForm
@@ -133,7 +133,7 @@ export function ApiKeyTile({ apiKey, account, path, secret, showActivity }: ApiK
   );
 }
 
-/** A service account without a live key, listed to keep an unused account in view. */
+/** A service account without an active key, listed to keep an unused account in view. */
 export function KeylessAccountTile({ account }: { account: ServiceAccount }) {
   const { t } = useTranslation();
 

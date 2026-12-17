@@ -15,8 +15,8 @@ import { log } from '#/utils/logger';
 const app = new OpenAPIHono<Env>();
 
 app.openapi(authStepUpRoutes.getStepUp, async (ctx) => {
-  const { tier } = ctx.req.valid('query');
-  const { steppedUp, methods } = await readStepUp(ctx, tier);
+  const { kind } = ctx.req.valid('query');
+  const { steppedUp, methods } = await readStepUp(ctx, kind);
   return ctx.json({ steppedUp, methods }, 200);
 });
 

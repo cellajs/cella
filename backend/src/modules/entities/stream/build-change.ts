@@ -28,7 +28,7 @@ function overflowOf(action: StreamChange['action'], entries: StreamChange['rows'
 export function buildStreamChange(event: StreamProductEvent, rows: ActivityRow[] = event.rows): StreamChange {
   const { entityType } = event;
 
-  // Home channel id for fetch prioritizing and unseen grouping; the organization sequence does not key on it.
+  // Home channel id for fetch prioritizing and unseen grouping; the organization sequence does not depend on it.
   const channelId = hierarchy.resolveHomeId(entityType, asRecord(event));
   const path = hierarchy.computeProductPath(entityType, asRecord(event)) ?? event.organizationId;
 
@@ -80,7 +80,7 @@ export function buildMoveOut(event: StreamProductEvent, rows: ActivityRow[]): St
     action: 'moveOut',
     path: oldPath ?? event.organizationId,
     channelId: oldPath ? pathHomeId(oldPath) : null,
-    // The frame only removes: no tab takes it for its own echo, and there is no range to fetch.
+    // The frame only removes: no browser tab takes it for its own echo, and there is no range to fetch.
     rows: base.rows.map((entry) => ({ ...entry, stx: null, actorId: null })),
     overflow: base.overflow && { ...base.overflow, afterSeq: null, untilSeq: null },
     propagation: null,

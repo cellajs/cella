@@ -10,7 +10,7 @@ import type { ListPage } from '~/query/types';
 
 // A list restored from the persisted cache with a dead token toasted a 400 on its next page and stalled there.
 describe('a paged list whose next page token the server no longer opens', () => {
-  it('starts over from its first page without a toast, and toasts a token of that fresh page that dies too', async () => {
+  it('starts over from its first page without a toast, and toasts a token of that new page that dies too', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const reads: string[] = [];
     const readPage = async ({ pageToken = '' }: PageRequest): Promise<ListPage<{ id: string }>> => {

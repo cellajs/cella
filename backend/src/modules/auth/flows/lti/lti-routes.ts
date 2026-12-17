@@ -38,13 +38,13 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
     xGuard: [publicGuard],
     summary: 'Register at an LTI platform',
     description:
-      "The registration link an organization admin pastes into an LTI platform, which opens it in a frame (LTI Dynamic Registration). Checks the one-use link, the tenant's quota of LTI connections and the configuration's address, then spends the link, reads the platform's OpenID configuration, registers the app as an LTI tool and stores the connection for the link's tenant. A refusal before the link is spent leaves it usable. Any LTI platform may frame the page, which holds no session.",
+      "The registration link an organization admin pastes into an LTI platform, which opens it in a frame (LTI Dynamic Registration). Checks the one-use link, the tenant's quota of LTI connections and the configuration's URL, then spends the link, reads the platform's OpenID configuration, registers the app as an LTI tool and stores the connection for the link's tenant. A refusal before the link is spent leaves it usable. Any LTI platform may frame the page, which holds no session.",
     request: { query: ltiRegisterQuerySchema },
     responses: {
       200: { description: 'Registered\n\nA page with one line of text that sends the platform the close message as it loads.' },
       400: {
         description:
-          'Registration refused\n\nA page naming why the configuration address, the platform or its answer was refused, with a button that sends the close message. A refused address leaves the link usable.',
+          'Registration refused\n\nA page naming why the configuration URL, the platform or its answer was refused, with a button that sends the close message. A refused URL leaves the link usable.',
       },
       401: { description: 'Registration link refused\n\nThe refusal page: the link was used before, never existed or expired.' },
       403: {
@@ -76,7 +76,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
     xRateLimiter: [ltiLoginLimiter],
     summary: 'Start an LTI launch by form post',
     description: `${loginDescription} A cross-site form post by design: the CSRF check leaves it out.`,
-    // The spec names the storage frame in the login address (OIDC Login with Client Side postMessages 0.1, 2.1).
+    // The spec names the storage frame in the login URL (OIDC Login with Client Side postMessages 0.1, 2.1).
     request: { query: ltiLoginParamsSchema.pick({ lti_storage_target: true }), body: formBody(ltiLoginParamsSchema) },
     responses: loginResponses,
   }),
@@ -88,7 +88,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
     xRateLimiter: [ltiLaunchLimiter],
     summary: 'Receive an LTI launch',
     description:
-      "The launch address a platform posts the ID token to, cross-site by design: the CSRF check leaves it out. Acts on nothing: answers a page that reads the login's value back from the frame's own storage, or else from platform storage, accepting an answer from the platform's origin alone, and posts it with the ID token and the state to the finish route. The page refuses outside a frame.",
+      "The launch URL a platform posts the ID token to, cross-site by design: the CSRF check leaves it out. Acts on nothing: answers a page that reads the login's value back from the frame's own storage, or else from platform storage, accepting an answer from the platform's origin alone, and posts it with the ID token and the state to the finish route. The page refuses outside a frame.",
     request: { body: formBody(ltiLaunchFormSchema) },
     responses: {
       200: {
@@ -151,7 +151,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
     xRateLimiter: [ltiLaunchLimiter],
     summary: 'Redeem an LTI handoff',
     description:
-      "Posted by the embedded page a finished launch opened, with the code from its address fragment. Spends the hand-over and only then starts the embedded session, answering its token, which the page keeps in memory alone and sends with every request. The code works once, for two minutes, only beside the browser key cookie the launch set and while its LTI connection is active: a second redemption, another browser, another platform's site and a deleted or disabled connection get a 401. A system admin outside the addresses allowed for system access gets a 403, as at any sign-in.",
+      "Posted by the embedded page a finished launch opened, with the code from its URL fragment. Spends the hand-over and only then starts the embedded session, answering its secret, which the page keeps in memory alone and sends with every request. The code works once, for two minutes, only beside the browser key cookie the launch set and while its LTI connection is active: a second redemption, another browser, another platform's site and a deleted or disabled connection get a 401. A system admin outside the addresses allowed for system access gets a 403, as at any sign-in.",
     request: { body: jsonBody(ltiHandoffBodySchema, { code: 'example-handoff-code' }) },
     responses: {
       200: json('Session token', ltiHandoffResponseSchema, { token: 'example-session-token' }),

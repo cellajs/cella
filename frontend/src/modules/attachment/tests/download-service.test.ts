@@ -28,7 +28,7 @@ const { attachmentStorage } = await import('~/modules/attachment/offline/storage
 const { attachmentQueryKeys, useAttachmentDeleteMutation } = await import('~/modules/attachment/query');
 const { queryClient } = await import('~/query/query-client');
 const { makeAttachment, makeQueueEntry } = await import('~/modules/attachment/tests/test-setup');
-const { publishRowsRemoved } = await import('~/query/sync/sync-events');
+const { emitRowsRemoved } = await import('~/query/sync/sync-events');
 
 const ctx = { tenantId: 'ten-1', organizationId: 'org-1' };
 
@@ -92,7 +92,7 @@ describe('download service', () => {
   it("removes the stored file of an attachment a move took out of this reader's reach", async () => {
     await attachmentsDb.downloadQueue.add(makeQueueEntry({ id: 'att-2', status: 'downloaded' }));
 
-    publishRowsRemoved({ productType: 'attachment', organizationId: ctx.organizationId, channelId: null, ids: ['att-2'], softDeleted: false });
+    emitRowsRemoved({ productType: 'attachment', organizationId: ctx.organizationId, channelId: null, ids: ['att-2'], softDeleted: false });
 
     await vi.waitFor(async () => expect(await attachmentsDb.downloadQueue.get('att-2')).toBeUndefined());
   });

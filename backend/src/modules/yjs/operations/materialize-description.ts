@@ -25,12 +25,12 @@ interface MaterializeDescriptionResult {
 }
 
 /**
- * Saves the relay's description through the entity's update op, credited to the newest editor that op permits.
- * An archived home channel refuses nothing here: edits in flight when the channel was archived still save.
+ * Materializes the relay's description through the entity's update operation, credited to the newest editor that operation permits.
+ * An archived home channel refuses nothing here: edits in flight when the channel was archived are still materialized.
  * @throws AppError 410 when the row is gone from the named tenant: the relay then deletes the document's rows.
  * @throws AppError 403 for another organization.
  * @throws AppError 403 for a suspended or archived tenant, or when no editor may update: the relay keeps the edits.
- * @throws AppError 409 when the log holds an outside write missing from `outsideWriteIds`, which the save would overwrite.
+ * @throws AppError 409 when the log holds an outside write missing from `outsideWriteIds`, which the write would overwrite.
  * @throws AppError 400 `nested_too_deep` for a description nested past the depth bound.
  */
 export async function materializeDescriptionOp(input: YjsMaterializeBody): Promise<MaterializeDescriptionResult> {

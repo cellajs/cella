@@ -27,7 +27,7 @@ const navigationDenylist = [
 
 const docsFiles = new Set(['/static/openapi.json', '/static/types.gen.ts', '/static/zod.gen.ts']);
 
-// A new release waits until a tab posts `swMessage.skipWaiting`: from the prompt, a reload or the idle takeover.
+// A new release waits until a browser tab posts `swMessage.skipWaiting`: from the prompt, a reload or the idle takeover.
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: false,
@@ -99,7 +99,7 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(focusOrOpenApp(url));
 });
 
-/** A framed embedded page does not count as an open tab. */
+/** A framed embedded page does not count as an open browser tab. */
 async function focusOrOpenApp(url: string): Promise<void> {
   const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   const existing = clientList.find((client) => client.frameType === 'top-level');

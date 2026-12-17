@@ -13,7 +13,7 @@ export function PrivacyText() {
 
   return (
     <div id="privacy-content">
-      <LegalSection subject="privacy" id="overview" lastUpdated="December 16, 2026">
+      <LegalSection page="privacy" id="overview" lastUpdated="December 16, 2026">
         <p>
           {company} ("we") runs {appName} (the "Service") for organizations. This policy explains how we handle personal data under the EU General
           Data Protection Regulation (GDPR). We are the controller of your account data. Content your organization puts in the Service, such as files,
@@ -23,7 +23,7 @@ export function PrivacyText() {
         <LegalContact className="mt-8" />
       </LegalSection>
 
-      <LegalSection subject="privacy" id="how-we-use-data">
+      <LegalSection page="privacy" id="how-we-use-data">
         <p>
           We get personal data from you and from your use of the Service
           {isAuthMethodEnabled('sso') && ', and from your institution when you sign in through it'}. You need an email address to use the Service. We
@@ -46,12 +46,12 @@ export function PrivacyText() {
         )}
       </LegalSection>
 
-      <LegalSection subject="privacy" id="retention">
+      <LegalSection page="privacy" id="retention">
         <RetentionSummary />
         <RetentionSchedule />
       </LegalSection>
 
-      <LegalSection subject="privacy" id="data-processing">
+      <LegalSection page="privacy" id="data-processing">
         <p>We share personal data only:</p>
         <ul>
           <li>
@@ -70,11 +70,11 @@ export function PrivacyText() {
         </ul>
       </LegalSection>
 
-      <LegalSection subject="privacy" id="subprocessors">
+      <LegalSection page="privacy" id="subprocessors">
         <Subprocessors />
       </LegalSection>
 
-      <LegalSection subject="privacy" id="cookies">
+      <LegalSection page="privacy" id="cookies">
         <p>
           Our sign-in cookies keep you signed in and protect your account. One recognizes your browser for up to 400 days, so we can warn you about
           sign-ins from a new device. Your preferences and offline copies of your data stay in your browser's storage.
@@ -88,7 +88,7 @@ export function PrivacyText() {
         )}
       </LegalSection>
 
-      <LegalSection subject="privacy" id="security">
+      <LegalSection page="privacy" id="security">
         <p>
           The Service runs on servers in the EU and encrypts data in transit (TLS). Our database holds session tokens and IP addresses only as hashes,
           and roles limit who can access what. If a breach puts your data at risk, we inform those affected as the GDPR requires. Report security
@@ -96,7 +96,7 @@ export function PrivacyText() {
         </p>
       </LegalSection>
 
-      <LegalSection subject="privacy" id="your-rights">
+      <LegalSection page="privacy" id="your-rights">
         <p>
           You can ask us to access, correct, delete or export your data, to restrict its use, or object to it, and you can stop non-essential emails.
           Email <SupportEmailLink /> and we reply within one month. For content your organization controls, we pass your request on to it.
@@ -104,7 +104,7 @@ export function PrivacyText() {
         <p>You can also complain to a data protection authority, for example in the EU country where you live or work.</p>
       </LegalSection>
 
-      <LegalSection subject="privacy" id="changes">
+      <LegalSection page="privacy" id="changes">
         <p>We announce material changes to this policy at least two weeks in advance, by email or in the Service.</p>
       </LegalSection>
     </div>

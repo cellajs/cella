@@ -133,7 +133,7 @@ export function BoardLayout({ boardId, panels, defaultLayout, onLayoutChanged, c
       ref={groupRef}
       {...{ defaultLayout, onLayoutChanged }}
       onCollapseChange={boardStore.getState().setPanelCollapsed}
-      className="group/board h-[inherit]"
+      className="group/board h-full"
     >
       {panels.map(({ panelId, label }, i) => (
         <motion.div

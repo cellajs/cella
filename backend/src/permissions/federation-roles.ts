@@ -28,7 +28,7 @@ export const administersNothing = (
 ) => administeredBy(channelType, role, entityHierarchy, policies).length === 0;
 
 /**
- * The role an LTI admission or institution sign-in gives: the highest at or below `role` that administers nothing.
+ * The role an LTI provisioning or institution sign-in gives: the highest at or below `role` that administers nothing.
  * @throws Error when no role at or below `role` administers nothing, which the boot check rules out for `organization`.
  */
 export const capFederationRole = <T extends string>(channelType: T, role: string) => {

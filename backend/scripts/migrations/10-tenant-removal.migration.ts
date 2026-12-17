@@ -4,7 +4,7 @@ import { intervalOf } from '#/db/retention-rules';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
 /**
- * `remove_due_tenant` is the only delete of a tenant and its organization: the runtime role holds no DELETE on either.
+ * `remove_due_tenant` is the only delete of a tenant and its organization: `runtime_role` holds no DELETE on either.
  * Dueness is read under the row lock: injected SQL or a lost WHERE in the sweep removes no tenant that is not due.
  */
 async function run(): Promise<SideEffectBlock> {

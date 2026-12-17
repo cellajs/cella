@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mcpInitialScope, resourceUri } from '#/modules/oauth-server/resources';
 import { adminRole, defaultHeaders } from './fixtures';
-import { adminDb, createTestOrganization } from './helpers';
+import { createTestOrganization, maintenanceDb } from './helpers';
 import { insertAttachmentIn, seedAttachmentHome } from './hierarchy-helpers';
 import {
   authorizationCodeToken,
@@ -134,9 +134,9 @@ describe('MCP on the substrate (Phase E)', async () => {
       scopes_supported: mcpInitialScope.split(' '),
     });
 
-    const anonymous = await rpc({ org }, 'initialize');
-    expect(anonymous.response.status).toBe(401);
-    expect(anonymous.response.headers.get('www-authenticate')).toBe(
+    const visitor = await rpc({ org }, 'initialize');
+    expect(visitor.response.status).toBe(401);
+    expect(visitor.response.headers.get('www-authenticate')).toBe(
       `Bearer resource_metadata="${resource}/.well-known/oauth-protected-resource", scope="${mcpInitialScope}"`,
     );
   });
@@ -227,7 +227,7 @@ describe('MCP on the substrate (Phase E)', async () => {
     const ctx = await serviceToken('attachment:write');
     const id = await insertAttachment(ctx, 'Build log', ctx.accountId);
     // Provenance is read from the table: the wire shape hydrates users only.
-    const provenance = async () => (await adminDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0];
+    const provenance = async () => (await maintenanceDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0];
 
     // `write` implies `read` (D2).
     const read = await toolCall(ctx, 'getAttachment', { attachmentId: id });
@@ -270,7 +270,7 @@ describe('MCP on the substrate (Phase E)', async () => {
     const renamed = await toolCall(writer, 'updateAttachment', { attachmentId: draftId, ops: { name: 'Draft v2' } });
     expect(renamed.response.status).toBe(200);
     expect(toolResult(renamed).structuredContent).toMatchObject({ name: 'Draft v2' });
-    const [row] = await adminDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, draftId));
+    const [row] = await maintenanceDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, draftId));
     expect(row.updatedBy).toBe(writer.user.id);
   });
 });

@@ -7,7 +7,7 @@ import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { testYjsTokenPublicKey } from 'shared/testing/yjs-token-keys';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { getAdminDb } from '#/db/db';
+import { getMaintenanceDb } from '#/db/db';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { adminRole, defaultHeaders } from '../fixtures';
 import { createOrganizationAdminUser, createSystemAdminUser, createTestSession, expectRefusal } from '../helpers';
@@ -105,7 +105,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
 
     // Positive control: a system admin whose membership grants update gets a token the relay would accept.
     const member = await createOrganizationAdminUser('yjs-token-sysadmin-member@security-test.com', owner.organization.id, adminRole, owner.tenantId);
-    await getAdminDb('yjs token test').insert(systemRolesTable).values({ id: member.id, userId: member.id, role: 'admin' });
+    await getMaintenanceDb('yjs token test').insert(systemRolesTable).values({ id: member.id, userId: member.id, role: 'admin' });
     const memberCookie = await createTestSession(member);
     expect((await tokenFor(memberCookie, ownScope(), ownersAttachment.id)).response.status).toBe(200);
   });

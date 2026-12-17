@@ -21,7 +21,7 @@ export function dmlMessage(
 
 /** A registry entry with only what the pipeline reads; the cast covers the rest of the table and the column map. */
 export const tableMetaOf = (kind: TableMeta['kind'], type: string): TableMeta =>
-  ({ kind, type, table: { [Symbol.for('drizzle:Name')]: `${type}s` }, auditedColumns: [] }) as unknown as TableMeta;
+  ({ kind, type, table: { [Symbol.for('drizzle:Name')]: `${type}s` }, recordedColumns: [] }) as unknown as TableMeta;
 
 const defaultEntity: NonNullable<CdcActivity['entityType']> = 'attachment';
 const defaultTable = 'attachments';
@@ -88,7 +88,7 @@ export const pendingChange = (lsn: string, result: ParseMessageResult): PendingC
   result,
 });
 
-/** A parsed change; an entity row gets its host column null, since the replication stream carries every column. */
+/** A parsed change; an entity row gets its bound host column null, since the replication stream carries every column. */
 export function tableChange({
   tableMeta,
   action,

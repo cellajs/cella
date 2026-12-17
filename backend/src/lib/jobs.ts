@@ -5,7 +5,7 @@ import type { PgBoss, Queue } from 'pg-boss';
 import { withoutFailedQuery } from 'shared/telemetry/failed-query';
 import { type BackendJob, type BackendQueue, type BackendQueueHandler, getBackendJobs, getBackendQueues } from '#/lib/module';
 import { baseLog } from '#/lib/pino';
-import { runAsJob } from '#/lib/write-context';
+import { runAsJob } from '#/lib/write-provenance';
 
 function cronQueueOptions(job: BackendJob): Omit<Queue, 'name'> {
   return { policy: 'singleton', retryLimit: 0, ...(job.expireInSeconds ? { expireInSeconds: job.expireInSeconds } : {}) };
@@ -57,7 +57,7 @@ export function validateJobDeclarations(
 
 /**
  * Creates missing queues and updates existing ones, dead-letter targets first: pg-boss requires a target to exist.
- * Runs as the table owner: a partitioned queue creates a table, which the runtime role may not.
+ * Runs as the table owner: a partitioned queue creates a table, which `runtime_role` may not.
  */
 export async function createQueues(boss: PgBoss): Promise<void> {
   const queues = declaredQueues();

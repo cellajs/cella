@@ -4,7 +4,6 @@ import { MDXProvider } from '@mdx-js/react';
 import { notFound } from '@tanstack/react-router';
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import { appConfig } from 'shared';
 import { spyAnchorId } from '~/hooks/scroll-spy';
 import { RegisterSpySections } from '~/hooks/use-scroll-spy';
 import { Spinner } from '~/modules/common/spinner';
@@ -15,17 +14,10 @@ import { TocAside } from '~/modules/page/toc-aside';
 import { cn } from '~/utils/cn';
 import { dateShort } from '~/utils/format-date';
 
-/** Who reviewed the page and when; while no person has, a link to the README's AI policy where the app names its repository. */
+/** Who reviewed the page and when, or that no person has yet. */
 function ReviewNote({ review }: { review: DocReview }) {
   const { t } = useTranslation();
-  if (review.status === 'unreviewed') {
-    if (!appConfig.repositoryUrl) return t('c:not_reviewed_yet');
-    return (
-      <a href={`${appConfig.repositoryUrl}#ai-policy`} target="_blank" rel="noreferrer">
-        {t('c:not_reviewed_yet')}
-      </a>
-    );
-  }
+  if (review.status === 'unreviewed') return t('c:not_reviewed_yet');
   const values = { names: review.reviewers.join(', '), date: dateShort(review.date, 'day') };
   return review.status === 'reviewed' ? t('c:reviewed_by_on', values) : t('c:partly_reviewed_by_on', values);
 }

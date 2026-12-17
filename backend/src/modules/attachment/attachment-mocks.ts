@@ -75,8 +75,8 @@ export const mockCreateAttachmentsBody = () =>
     const { id, name, filename, contentType, size, keys } = attachment;
     // Where the hierarchy homes attachments below the organization, the body names the deepest home channel.
     const home = hierarchy.possibleHomeChannels('attachment').find((type) => type !== 'organization');
-    const placement = home ? { [entityIdColumnKey(home)]: attachment[entityIdColumnKey(home) as keyof AttachmentModel] } : {};
-    return [{ id, name, filename, contentType, size, keys, ...placement, stx: mockStx() }];
+    const homeIds = home ? { [entityIdColumnKey(home)]: attachment[entityIdColumnKey(home) as keyof AttachmentModel] } : {};
+    return [{ id, name, filename, contentType, size, keys, ...homeIds, stx: mockStx() }];
   });
 
 /** Each changed field carries its HLC timestamp, `millis:counter:sourceHash`. */

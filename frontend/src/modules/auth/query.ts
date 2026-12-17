@@ -4,10 +4,10 @@ import { queryOptions, skipToken, useMutation, useQuery } from '@tanstack/react-
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
   type GetRedeemedLinkData,
-  getAuthHealth,
-  getHeldMagicLink,
   getMfaChallenge,
+  getPendingMagicLink,
   getRedeemedLink,
+  getSignInOffer,
   getSsoEntry,
   type RedeemLinkTokenData,
   redeemLinkToken,
@@ -22,9 +22,9 @@ import { withStepUp } from '~/modules/auth/step-up';
 type RedeemableTokenKind = GetRedeemedLinkData['path']['kind'];
 
 const authKeys = {
-  health: ['auth', 'health'] as const,
+  signInOffer: ['auth', 'sign-in-offer'] as const,
   token: (kind: RedeemableTokenKind, tokenId?: string) => ['auth', 'token', kind, tokenId] as const,
-  heldMagicLink: ['auth', 'magic', 'held'] as const,
+  pendingMagicLink: ['auth', 'magic', 'pending'] as const,
   mfaChallenge: ['auth', 'mfa', 'challenge'] as const,
   ssoEntry: (connectionId?: string) => ['auth', 'sso-entry', connectionId] as const,
   consent: { details: (uid: string) => ['auth', 'consent', uid] as const, decide: ['auth', 'consent', 'decide'] as const },
@@ -34,9 +34,9 @@ const authKeys = {
 /** For a page that says a failure in place: only a rate limit's wait still needs the toast. */
 const isNotRateLimit = (error: ApiError) => error.status !== 429;
 
-export const authHealthQueryOptions = queryOptions({
-  queryKey: authKeys.health,
-  queryFn: ({ signal }) => getAuthHealth({ signal }),
+export const signInOfferQueryOptions = queryOptions({
+  queryKey: authKeys.signInOffer,
+  queryFn: ({ signal }) => getSignInOffer({ signal }),
   staleTime: 0,
   refetchOnMount: 'always',
   meta: { suppressGlobalErrorToast: isNotRateLimit },
@@ -59,14 +59,14 @@ export function useOtherAccountInvitation() {
   return inviteOtherAccount ? data?.invitation : undefined;
 }
 
-/** Never persisted: the held link may sign in to another account than the one signed in here. */
-export const heldMagicLinkQueryOptions = queryOptions({
-  queryKey: authKeys.heldMagicLink,
-  queryFn: ({ signal }) => getHeldMagicLink({ signal }),
+/** Never persisted: the pending link may sign in to another account than the one signed in here. */
+export const pendingMagicLinkQueryOptions = queryOptions({
+  queryKey: authKeys.pendingMagicLink,
+  queryFn: ({ signal }) => getPendingMagicLink({ signal }),
   meta: { persist: false, suppressGlobalErrorToast: isNotRateLimit },
 });
 
-/** The MFA route refetches this per visit and redirects when no challenge is pending, hence no toast. */
+/** The MFA route refetches this per visit and redirects when no MFA challenge is pending, hence no toast. */
 export const mfaChallengeQueryOptions = queryOptions({
   queryKey: authKeys.mfaChallenge,
   queryFn: ({ signal }) => getMfaChallenge({ signal }),

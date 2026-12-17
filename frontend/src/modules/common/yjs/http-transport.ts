@@ -29,9 +29,9 @@ const httpRetryMaxMs = 60_000;
 export interface HttpLinkPort {
   docRef: YjsDocRef;
   yDoc: Y.Doc;
-  generation: () => string | null;
-  /** The first announcement sets the generation; false: another generation, a reseed. */
-  adoptGeneration: (generation: string) => boolean;
+  seedId: () => string | null;
+  /** The first announcement sets the seed id; false: another seed id, a reseed. */
+  adoptSeedId: (seedId: string) => boolean;
   unsaved: () => boolean;
   /** Every stored row the document holds now. */
   handshakeProof: () => StoreProof;
@@ -46,8 +46,8 @@ export interface HttpLinkPort {
   onEnd: (reason: ParkReason) => void;
 }
 
-/** A 409's `generation` is the server's current generation, or null when the server holds no document. */
-type Failure = { type: 'end'; reason: FinalAnswer } | { type: 'conflict'; generation: string | null } | { type: 'retry' };
+/** A 409's `seedId` is the server's current seed id, or null when the server holds no document. */
+type Failure = { type: 'end'; reason: FinalAnswer } | { type: 'conflict'; seedId: string | null } | { type: 'retry' };
 
 function classify(error: unknown): Failure {
   // A network failure, or an answer that failed validation.
@@ -58,8 +58,8 @@ function classify(error: unknown): Failure {
   if (isUpdateRequired(error)) return { type: 'retry' };
   if (error.status === 400 || error.status === 413) return { type: 'end', reason: 'refused' };
   if (error.status === 409) {
-    const generation = error.generation;
-    return { type: 'conflict', generation: typeof generation === 'string' ? generation : null };
+    const seedId = error.seedId;
+    return { type: 'conflict', seedId: typeof seedId === 'string' ? seedId : null };
   }
   // 401, 429 and 5xx.
   return { type: 'retry' };
@@ -104,13 +104,13 @@ export class HttpLink {
   private readonly port: HttpLinkPort;
   private readonly doc: Y.Doc;
 
-  // Session: bumped by each enter and leave; a request of an earlier session settles, but changes nothing past its proof.
-  private currentSession = 0;
+  // Bumped by each enter and leave; a request of an earlier count settles, but changes nothing past its proof.
+  private enterCount = 0;
   private active = false;
   private entering: Promise<boolean> | null = null;
-  /** True once the current session's entering pull answered: its handshake may be encoded. */
+  /** True once the current enter's pull answered: its handshake may be encoded. */
   private entered = false;
-  private pulling: { session: number; done: Promise<boolean> } | null = null;
+  private pulling: { count: number; done: Promise<boolean> } | null = null;
   private lastPullAt = Number.NEGATIVE_INFINITY;
   private pullTimer: ReturnType<typeof setInterval> | undefined;
   /** Backoffs being waited out, which a leave ends at once. */
@@ -144,16 +144,16 @@ export class HttpLink {
   enter(): Promise<boolean> {
     if (this.active) return this.entering ?? Promise.resolve(true);
     this.active = true;
-    const session = ++this.currentSession;
+    const count = ++this.enterCount;
     this.handshake = 'pending';
     this.oversized = false;
     this.entering = (async () => {
-      if (!(await this.pullUntilAnswered(session))) return false;
+      if (!(await this.pullUntilAnswered(count))) return false;
       this.entered = true;
       this.pullTimer = setInterval(this.pullForEditor, httpPullMs);
       window.addEventListener('focus', this.handleFocus);
       document.addEventListener('visibilitychange', this.handleVisibilityChange);
-      void this.pump(session);
+      void this.pump(count);
       return true;
     })();
     return this.entering;
@@ -162,7 +162,7 @@ export class HttpLink {
   /** Drops queued edits, which the next handshake on either transport carries. A post in flight still settles. */
   leave() {
     this.active = false;
-    this.currentSession++;
+    this.enterCount++;
     this.entering = null;
     this.entered = false;
     this.handshake = 'pending';
@@ -180,15 +180,15 @@ export class HttpLink {
   /** Queues a local edit for the next post, or for the next handshake's batches while the link is out. */
   queue(update: Uint8Array) {
     this.queued.push(update);
-    if (this.active && this.handshake === 'proven') this.schedule(this.currentSession);
+    if (this.active && this.handshake === 'proven') this.schedule(this.enterCount);
   }
 
-  private isCurrent(session: number) {
-    return this.active && session === this.currentSession;
+  private isCurrent(count: number) {
+    return this.active && count === this.enterCount;
   }
 
   /** Waits out a backoff; false when the link left meanwhile. */
-  private wait(ms: number, session: number) {
+  private wait(ms: number, count: number) {
     return new Promise<boolean>((resolve) => {
       const cancel = () => {
         clearTimeout(timer);
@@ -196,7 +196,7 @@ export class HttpLink {
       };
       const timer = setTimeout(() => {
         this.backoffs.delete(cancel);
-        resolve(this.isCurrent(session));
+        resolve(this.isCurrent(count));
       }, ms);
       this.backoffs.add(cancel);
     });
@@ -207,12 +207,12 @@ export class HttpLink {
     this.port.onEnd(reason);
   }
 
-  private async requestPull(session: number): Promise<boolean> {
+  private async requestPull(count: number): Promise<boolean> {
     this.lastPullAt = Date.now();
     try {
       const answer = await pullYjsDiff(this.port.docRef, Y.encodeStateVector(this.doc));
-      if (!this.isCurrent(session)) return false;
-      if (!this.port.adoptGeneration(answer.generation)) {
+      if (!this.isCurrent(count)) return false;
+      if (!this.port.adoptSeedId(answer.seedId)) {
         this.finish('replaced');
         return false;
       }
@@ -220,17 +220,17 @@ export class HttpLink {
       this.serverVector = answer.stateVector;
       return true;
     } catch (error) {
-      if (!this.isCurrent(session)) return false;
+      if (!this.isCurrent(count)) return false;
       const failure = classify(error);
       if (failure.type === 'end') this.finish(failure.reason);
       return false;
     }
   }
 
-  /** One pull at a time per session: true once its diff is applied. */
-  private pullOnce(session: number): Promise<boolean> {
-    if (this.pulling?.session === session) return this.pulling.done;
-    const current = { session, done: this.requestPull(session) };
+  /** One pull at a time per enter: true once its diff is applied. */
+  private pullOnce(count: number): Promise<boolean> {
+    if (this.pulling?.count === count) return this.pulling.done;
+    const current = { count, done: this.requestPull(count) };
     this.pulling = current;
     void current.done.then(() => {
       if (this.pulling === current) this.pulling = null;
@@ -239,45 +239,45 @@ export class HttpLink {
   }
 
   /** Pulls until the API answers; false once the link left or a final answer ended it. */
-  private async pullUntilAnswered(session: number) {
-    for (let attempt = 0; this.isCurrent(session); attempt++) {
-      if (await this.pullOnce(session)) return this.isCurrent(session);
-      if (!this.isCurrent(session) || !(await this.wait(retryDelay(attempt), session))) return false;
+  private async pullUntilAnswered(count: number) {
+    for (let attempt = 0; this.isCurrent(count); attempt++) {
+      if (await this.pullOnce(count)) return this.isCurrent(count);
+      if (!this.isCurrent(count) || !(await this.wait(retryDelay(attempt), count))) return false;
     }
     return false;
   }
 
   /** True on the update's 200, even if the link left meanwhile; false on a final answer or once the link left. */
-  private async post(update: Uint8Array, session: number): Promise<boolean> {
-    const generation = this.port.generation();
-    // A pull precedes every post and sets the generation.
-    if (generation === null) return false;
+  private async post(update: Uint8Array, count: number): Promise<boolean> {
+    const seedId = this.port.seedId();
+    // A pull precedes every post and sets the seed id.
+    if (seedId === null) return false;
     this.inFlight++;
     try {
       let pulledForConflict = false;
       for (let attempt = 0; ; attempt++) {
         try {
-          await pushYjsDiff(this.port.docRef, generation, update);
+          await pushYjsDiff(this.port.docRef, seedId, update);
           return true;
         } catch (error) {
           // The link left: the failure is ignored, and the next handshake carries the document.
-          if (!this.isCurrent(session)) return false;
+          if (!this.isCurrent(count)) return false;
           const failure = classify(error);
           if (failure.type === 'end') {
             this.finish(failure.reason);
             return false;
           }
-          if (failure.type === 'conflict' && failure.generation !== null) {
+          if (failure.type === 'conflict' && failure.seedId !== null) {
             this.finish('replaced');
             return false;
           }
           // No document: the pull seeds it, and the post goes again at once.
           if (failure.type === 'conflict' && !pulledForConflict) {
             pulledForConflict = true;
-            if (await this.pullUntilAnswered(session)) continue;
+            if (await this.pullUntilAnswered(count)) continue;
             return false;
           }
-          if (!(await this.wait(retryDelay(attempt), session))) return false;
+          if (!(await this.wait(retryDelay(attempt), count))) return false;
         }
       }
     } finally {
@@ -286,7 +286,7 @@ export class HttpLink {
   }
 
   /** Posts the diff the server lacks; a diff too large for one post sends the queued edits in batches first. */
-  private async runHandshake(session: number): Promise<boolean> {
+  private async runHandshake(count: number): Promise<boolean> {
     const backlog = this.queued;
     this.queued = [];
     if (!this.port.unsaved()) {
@@ -297,44 +297,44 @@ export class HttpLink {
     let update = Y.encodeStateAsUpdate(this.doc, this.serverVector);
     if (update.length > httpChunkBytes) {
       for (const batch of batchUpdates(backlog).batches) {
-        if (!(await this.post(batch, session)) || !this.isCurrent(session)) return false;
+        if (!(await this.post(batch, count)) || !this.isCurrent(count)) return false;
       }
       // A pull that went out before the batches answers a vector without them.
       if (this.pulling) await this.pulling.done;
-      if (!(await this.pullUntilAnswered(session))) return false;
+      if (!(await this.pullUntilAnswered(count))) return false;
       proof = this.port.handshakeProof();
       update = Y.encodeStateAsUpdate(this.doc, this.serverVector);
       if (update.length > httpChunkBytes) {
-        if (session === this.currentSession) this.handshake = 'held';
+        if (count === this.enterCount) this.handshake = 'held';
         return false;
       }
     }
-    if (!(await this.post(update, session))) return false;
+    if (!(await this.post(update, count))) return false;
     this.port.prove(proof);
-    if (session === this.currentSession) this.handshake = 'proven';
-    return this.isCurrent(session);
+    if (count === this.enterCount) this.handshake = 'proven';
+    return this.isCurrent(count);
   }
 
   /** Posts one at a time: the handshake first, then queued edits in batches. */
-  private async pump(session: number) {
+  private async pump(count: number) {
     if (this.posting) return;
     this.posting = true;
     try {
-      if (this.handshake === 'pending' && !(await this.runHandshake(session))) return;
-      while (this.isCurrent(session) && this.handshake === 'proven' && this.queued.length > 0) {
+      if (this.handshake === 'pending' && !(await this.runHandshake(count))) return;
+      while (this.isCurrent(count) && this.handshake === 'proven' && this.queued.length > 0) {
         this.clearPushTimers();
         const { batches, oversize } = batchUpdates(this.queued);
         this.queued = [];
         if (oversize > 0) this.oversized = true;
         for (const batch of batches) {
-          if (!(await this.post(batch, session))) return;
+          if (!(await this.post(batch, count))) return;
         }
       }
     } finally {
       this.posting = false;
       this.port.onChange();
-      // A session that entered while these posts ran found the pump busy: the newer session pumps now.
-      if (this.active && this.entered && this.currentSession !== session) void this.pump(this.currentSession);
+      // An enter while these posts ran found the pump busy: the newer enter pumps now.
+      if (this.active && this.entered && this.enterCount !== count) void this.pump(this.enterCount);
     }
   }
 
@@ -345,20 +345,20 @@ export class HttpLink {
     this.maxWaitTimer = undefined;
   }
 
-  private flush(session: number) {
+  private flush(count: number) {
     this.clearPushTimers();
-    if (this.isCurrent(session)) void this.pump(session);
+    if (this.isCurrent(count)) void this.pump(count);
   }
 
-  private schedule(session: number) {
+  private schedule(count: number) {
     clearTimeout(this.debounceTimer);
-    this.debounceTimer = setTimeout(() => this.flush(session), httpPushDebounceMs);
-    this.maxWaitTimer ??= setTimeout(() => this.flush(session), httpPushMaxWaitMs);
+    this.debounceTimer = setTimeout(() => this.flush(count), httpPushDebounceMs);
+    this.maxWaitTimer ??= setTimeout(() => this.flush(count), httpPushMaxWaitMs);
   }
 
   // Pulls are for an editor someone looks at: a connection kept only to save its edits pulls nothing.
   private readonly pullForEditor = () => {
-    if (this.active && this.port.watched() && document.visibilityState === 'visible') void this.pullOnce(this.currentSession);
+    if (this.active && this.port.watched() && document.visibilityState === 'visible') void this.pullOnce(this.enterCount);
   };
 
   private readonly handleFocus = () => {

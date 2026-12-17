@@ -16,7 +16,7 @@ it("another tab's delete closes and unbinds this tab's database for good, while 
   class NextVersion extends LocalUserDatabase {
     constructor(userId: string) {
       super(userId);
-      this.version(4).stores({ extra: 'id' });
+      this.version(5).stores({ extra: 'id' });
     }
   }
   const newerTab = new NextVersion('user-a');

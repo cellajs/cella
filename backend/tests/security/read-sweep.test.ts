@@ -5,7 +5,7 @@ import { appConfig, buildPolicyIndex, type ConfigSwitch, hierarchy, isSwitchOn, 
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { getAdminDb } from '#/db/db';
+import { getMaintenanceDb } from '#/db/db';
 import { hasPublishedAt } from '#/db/utils/draft-rows';
 import { buildInsertableProduct } from '#/mocks';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
@@ -80,7 +80,7 @@ const tableOf = new Map(Object.entries(entityTables));
 describe('Read sweep of every route that names a row', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
-  const adminDb = getAdminDb('test setup');
+  const maintenanceDb = getMaintenanceDb('test setup');
   const { paths = {} } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'read sweep', version: '0' } });
 
   const operations: Operation[] = Object.entries(paths).flatMap(([path, item]) =>
@@ -159,7 +159,7 @@ describe('Read sweep of every route that names a row', async () => {
 
   const snapshot = async () =>
     JSON.stringify(
-      await Promise.all(targets.map(({ entityType, id }) => adminDb.execute(sql`SELECT * FROM ${tableOf.get(entityType)} WHERE id = ${id}`))),
+      await Promise.all(targets.map(({ entityType, id }) => maintenanceDb.execute(sql`SELECT * FROM ${tableOf.get(entityType)} WHERE id = ${id}`))),
     );
 
   beforeAll(async () => {
@@ -180,7 +180,7 @@ describe('Read sweep of every route that names a row', async () => {
       if (!plan) {
         plan = shape;
         plans.set(home, plan);
-        await seedEntityHierarchy(adminDb, plan, { tenantId: organization.tenantId, createdBy: acme.user.id, slugPrefix: `sweep-${home}` });
+        await seedEntityHierarchy(maintenanceDb, plan, { tenantId: organization.tenantId, createdBy: acme.user.id, slugPrefix: `sweep-${home}` });
         await joinAttachmentHome(organization, plan, acme.user.id, (type) => hierarchy.getMostPrivilegedRole(type));
         for (const row of plan.seedChannelRows) {
           const ids = Object.fromEntries(row.ancestorColumns.map((column) => [column.idKey, column.id]));
@@ -196,7 +196,7 @@ describe('Read sweep of every route that names a row', async () => {
         `sweep-${entityType}`,
       );
       // Cast: `buildInsertableProduct` returns a config-derived Record.
-      await adminDb.insert(table).values(row as typeof table.$inferInsert);
+      await maintenanceDb.insert(table).values(row as typeof table.$inferInsert);
       targets.push({ entityType, id, ids: { ...plan.channelIdColumns, [idKeys[entityType]]: id }, home });
     }
     const belowOrganization = targets.filter(({ entityType }) => entityType !== 'organization');

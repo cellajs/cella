@@ -29,7 +29,7 @@ export const zBadRequestError = zApiError.and(
 );
 
 /**
- * The request carries no valid session, API key or access token, or it expired. Sign in again, or send a valid key or token.
+ * The request carries no valid session, API key or access token, or it expired. Sign in again, or send a valid API key or access token.
  */
 export const zUnauthorizedError = zApiError.and(
   z.object({
@@ -65,7 +65,7 @@ export const zConflictError = zApiError.and(
 );
 
 /**
- * The resource changed since the caller read it: its entity tag is not one `If-Match` lists, or is one `If-None-Match` lists. Read it again for its current `ETag`, apply the change to what it now holds, and retry.
+ * The resource changed since the caller fetched it: its entity tag is not one `If-Match` lists, or is one `If-None-Match` lists. Fetch it again for its current `ETag`, apply the change to what it now holds, and retry.
  */
 export const zPreconditionFailedError = zApiError.and(
   z.object({
@@ -185,7 +185,7 @@ export const zChannelBase = z.object({
 });
 
 /**
- * How the signed-in user signs in: the institutions of their organizations (connected or not), proven addresses besides the primary, passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
+ * How the signed-in user signs in: the institutions of their organizations (with an identity added or not), proven addresses besides the primary, passkeys, TOTP, and their active sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
  */
 export const zMeAuth = z.object({
   institutions: z.array(
@@ -376,7 +376,7 @@ export const zStreamSignal = z.object({
   type: z.string(),
   organizationId: z.string().nullable(),
   subjectId: z.string().nullable(),
-  version: z.int().optional(),
+  counter: z.int().optional(),
   requestId: z.uuid().optional(),
   spreadWindow: z.int().optional(),
 });
@@ -494,7 +494,7 @@ export const zUploadToken = z.object({
 });
 
 /**
- * A user's membership in a channel without its audit fields: the role it grants, plus the member's own hide, mute and menu order. Returned for the signed-in user's own memberships, and as `included.membership` on a channel they belong to.
+ * A user's membership in a channel without its writer fields: the role it grants, plus the member's own hide, mute and menu order. Returned for the signed-in user's own memberships, and as `included.membership` on a channel they belong to.
  */
 export const zMembershipBase = z.object({
   id: z.uuid(),
@@ -511,7 +511,7 @@ export const zMembershipBase = z.object({
 });
 
 /**
- * What an invite does, or would do, with one address, told only from what the inviter already sees: the channel's invitations by address and its members by their listed address. An address an account holds reads as one no account holds.
+ * What an invite does, or would do, with one address, told only from what the inviter already sees: the channel's invitations by address and its members by their listed address. An address an account holds looks the same as one no account holds.
  */
 export const zInviteOutcome = z.object({
   email: z.email().min(4).max(255),
@@ -654,18 +654,6 @@ export const zOrganization = z.object({
 });
 
 /**
- * A message from the public site: a contact message, a waitlist sign-up or an info request. Anyone can send one, signed in or not; system admins list them.
- */
-export const zRequest = z.object({
-  createdAt: z.string(),
-  id: z.uuid(),
-  message: z.string().nullable(),
-  email: z.string().max(255),
-  kind: z.enum(['waitlist', 'info', 'contact']),
-  invited: z.boolean(),
-});
-
-/**
  * An actor that is not a person, in one tenant: API keys run as it, and it holds role bindings like a member holds memberships. An organization admin creates one, for example with Create API key in organization settings.
  */
 export const zServiceAccount = z.object({
@@ -708,6 +696,18 @@ export const zApiKey = z.object({
   revokedAt: z.string().nullable(),
   createdBy: zActorRef.nullable(),
   createdAt: z.string(),
+});
+
+/**
+ * A message from the public site: a contact message, a waitlist sign-up or an info request. Anyone can send one, signed in or not; system admins list them.
+ */
+export const zSubmission = z.object({
+  createdAt: z.string(),
+  id: z.uuid(),
+  message: z.string().nullable(),
+  email: z.string().max(255),
+  kind: z.enum(['waitlist', 'info', 'contact']),
+  invited: z.boolean(),
 });
 
 /**
@@ -1120,9 +1120,9 @@ export const zPresignAttachmentShareUrlsResponse = z.object({
 });
 
 /**
- * Auth health status
+ * Sign-in offer
  */
-export const zGetAuthHealthResponse = z.object({
+export const zGetSignInOfferResponse = z.object({
   restrictedMode: z.boolean(),
   retryAfter: z.number().optional(),
   federations: z.array(
@@ -1150,7 +1150,7 @@ export const zCheckEmailResponse = z.object({
 /**
  * Pending sign-in address
  *
- * The address of the account the held MFA challenge signs in to.
+ * The address of the account the pending MFA challenge signs in to.
  */
 export const zGetMfaChallengeResponse = z.object({
   email: z.string(),
@@ -1168,7 +1168,7 @@ export const zRedeemLinkTokenPath = z.object({
 /**
  * Link redeemed
  *
- * Where the browser goes next: the app with the token session.
+ * Where the browser goes next: the app with the single-use cookie.
  */
 export const zRedeemLinkTokenResponse = z.object({
   redirectUrl: z.string(),
@@ -1308,7 +1308,7 @@ export const zRemoveMyIdentityPath = z.object({
 });
 
 /**
- * Account disconnected
+ * Identity removed
  */
 export const zRemoveMyIdentityResponse = z.void();
 
@@ -1326,7 +1326,7 @@ export const zRemoveUserIdentitiesPath = z.object({
 });
 
 /**
- * Connected accounts removed
+ * Identities removed
  */
 export const zRemoveUserIdentitiesResponse = z.object({
   identities: z.number(),
@@ -1348,9 +1348,9 @@ export const zSendMagicLinkResponse = z.void();
 /**
  * Pending sign-in address
  *
- * The full address the held link signs in to, as the confirm page shows it.
+ * The full address the pending link signs in to, as the confirm page shows it.
  */
-export const zGetHeldMagicLinkResponse = z.object({
+export const zGetPendingMagicLinkResponse = z.object({
   email: z.string(),
 });
 
@@ -1505,16 +1505,16 @@ export const zGetSsoEntryResponse = z.object({
 });
 
 /**
- * Connect started
+ * Identity add started
  */
-export const zStartSsoConnectResponse = z.void();
+export const zStartSsoAddIdentityResponse = z.void();
 
 export const zStartSsoPath = z.object({
   connectionId: z.string().max(50),
 });
 
 export const zStartSsoQuery = z.object({
-  kind: z.enum(['auth', 'connect']).optional().default('auth'),
+  kind: z.enum(['auth', 'add-identity']).optional().default('auth'),
   redirectPath: z.string().max(2048).optional(),
 });
 
@@ -1523,7 +1523,7 @@ export const zStartSsoFederationPath = z.object({
 });
 
 export const zStartSsoFederationQuery = z.object({
-  kind: z.enum(['auth', 'connect']).optional().default('auth'),
+  kind: z.enum(['auth', 'add-identity']).optional().default('auth'),
   redirectPath: z.string().max(2048).optional(),
 });
 
@@ -1620,7 +1620,7 @@ export const zRedeemLtiHandoffResponse = z.object({
 });
 
 export const zGetStepUpQuery = z.object({
-  tier: z.enum(['system', 'factor', 'code', 'account', 'enroll']).optional().default('account'),
+  kind: z.enum(['system', 'factor', 'code', 'account', 'enroll']).optional().default('account'),
 });
 
 /**
@@ -1713,7 +1713,7 @@ export const zListLtiContextsResponse = z.object({
       channel: zChannelBase,
       membershipsUrl: z.string().nullable(),
       importRanAt: z.string().nullable(),
-      importReadCount: z.int().nullable(),
+      importFoundCount: z.int().nullable(),
       importIssue: z
         .enum([
           'register_again',
@@ -2003,7 +2003,7 @@ export const zUnarchiveChannelResponse = z.object({
 export const zGetMyStreamResponse = z.union([zStreamChange, zStreamSignal, zStreamError]);
 
 export const zCatchUpMyStreamBody = z.object({
-  views: z
+  lanes: z
     .array(
       z.object({
         organizationId: z.string().max(50),
@@ -2016,7 +2016,7 @@ export const zCatchUpMyStreamBody = z.object({
 });
 
 /**
- * Catchup summary
+ * Catchup answer
  */
 export const zCatchUpMyStreamResponse = z.object({
   organizations: z.record(
@@ -2037,7 +2037,7 @@ export const zCatchUpMyStreamResponse = z.object({
       spreadWindow: z.int().optional(),
     }),
   ),
-  views: z.array(
+  lanes: z.array(
     z.object({
       organizationId: z.string(),
       productType: z.enum(['attachment', 'bundle']),
@@ -2114,7 +2114,7 @@ export const zStartLtiToolRegistrationPath = z.object({
 });
 
 /**
- * Registration address
+ * Registration URL
  */
 export const zStartLtiToolRegistrationResponse = z.object({
   url: z.string(),
@@ -2494,7 +2494,7 @@ export const zListMyInvitationsResponse = z.object({
         email: z.string().max(255),
         userId: z.uuid().nullable(),
         role: z.enum(['admin', 'member']),
-        status: z.enum(['held', 'pending', 'declined']),
+        status: z.enum(['draft', 'pending', 'declined']),
         statusChangedAt: z.string(),
         declinedAt: z.string().nullable(),
         emailedAt: z.string().nullable(),
@@ -2564,16 +2564,16 @@ export const zListMyMembershipsResponse = z.object({
   positionLost: z.literal(true).optional(),
 });
 
-export const zListConnectedAppsQuery = z.object({
+export const zListAuthorizedAppsQuery = z.object({
   pageToken: z.string().max(2048).optional(),
   maxPageSize: z.int().gte(0).optional(),
   skip: z.int().gte(0).optional().default(0),
 });
 
 /**
- * Connected apps
+ * Authorized apps
  */
-export const zListConnectedAppsResponse = z.object({
+export const zListAuthorizedAppsResponse = z.object({
   results: z.array(
     z.object({
       id: z.string(),
@@ -2590,14 +2590,14 @@ export const zListConnectedAppsResponse = z.object({
   positionLost: z.literal(true).optional(),
 });
 
-export const zDeleteConnectedAppPath = z.object({
-  connectedAppId: z.string().max(50),
+export const zDeleteAuthorizedAppPath = z.object({
+  authorizedAppId: z.string().max(50),
 });
 
 /**
  * Consent revoked
  */
-export const zDeleteConnectedAppResponse = z.void();
+export const zDeleteAuthorizedAppResponse = z.void();
 
 export const zGetApiProtectedResourceMetadataPath = z.object({
   tenantId: z.string().max(50),
@@ -2644,7 +2644,7 @@ export const zInviteMembersResponse = z.object({
   ),
   outcomes: z.array(zInviteOutcome),
   refusedEmails: z.array(z.email().min(4).max(255)),
-  held: z.boolean(),
+  draft: z.boolean(),
 });
 
 export const zCheckMemberInviteBody = z.object({
@@ -2818,7 +2818,7 @@ export const zListInvitationsResponse = z.object({
       id: z.string(),
       email: z.email().min(4).max(255),
       role: z.enum(['admin', 'member']),
-      status: z.enum(['held', 'pending', 'declined']),
+      status: z.enum(['draft', 'pending', 'declined']),
       createdAt: z.string(),
       emailedAt: z.string().nullable(),
       linkExpiresAt: z.string().nullable(),
@@ -2882,7 +2882,7 @@ export const zListNotificationsResponse = z.object({
       kind: z.enum(['mention', 'comment', 'reply', 'bundle.ready', 'bundle.failed']),
       productType: z.enum(['attachment', 'bundle']),
       subjectId: z.uuid(),
-      contextId: z.uuid(),
+      threadId: z.uuid(),
       channelId: z.uuid(),
       channelType: z.enum(['organization']),
       organizationId: z.uuid(),
@@ -2924,7 +2924,7 @@ export const zListNotificationsResponse = z.object({
 
 export const zMarkNotificationsReadBody = z.object({
   ids: z.array(z.string().max(50)).max(200).optional(),
-  contextId: z.string().max(50).optional(),
+  threadId: z.string().max(50).optional(),
 });
 
 /**
@@ -3268,64 +3268,6 @@ export const zRemovePushSubscriptionBody = z.object({
  */
 export const zRemovePushSubscriptionResponse = z.void();
 
-export const zListRequestsQuery = z.object({
-  pageToken: z.string().max(2048).optional(),
-  maxPageSize: z.int().gte(0).optional(),
-  skip: z.int().gte(0).optional().default(0),
-  q: z.string().max(255).optional(),
-  orderBy: z
-    .enum([
-      'id',
-      'id asc',
-      'id desc',
-      'email',
-      'email asc',
-      'email desc',
-      'kind',
-      'kind asc',
-      'kind desc',
-      'createdAt',
-      'createdAt asc',
-      'createdAt desc',
-    ])
-    .optional()
-    .default('createdAt desc'),
-});
-
-/**
- * Requests
- */
-export const zListRequestsResponse = z.object({
-  results: z.array(zRequest),
-  nextPageToken: z.string().optional(),
-  totalSize: z.int().gte(0),
-  positionLost: z.literal(true).optional(),
-});
-
-export const zCreateRequestBody = z.object({
-  email: z.email().min(4).max(255),
-  kind: z.enum(['waitlist', 'info', 'contact']),
-  message: z.string().max(5000).nullable(),
-});
-
-/**
- * Request received
- */
-export const zCreateRequestResponse = z.void();
-
-export const zBatchDeleteRequestsBody = z.object({
-  ids: z.array(z.string().max(50)).min(1).max(50),
-});
-
-/**
- * Success
- */
-export const zBatchDeleteRequestsResponse = z.object({
-  results: z.array(z.unknown()).max(0),
-  refusedIds: z.array(z.string()),
-  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
-});
-
 /**
  * Unseen counts
  *
@@ -3513,6 +3455,64 @@ export const zRevokeApiKeyPath = z.object({
  * API key was revoked
  */
 export const zRevokeApiKeyResponse = zApiKey;
+
+export const zListSubmissionsQuery = z.object({
+  pageToken: z.string().max(2048).optional(),
+  maxPageSize: z.int().gte(0).optional(),
+  skip: z.int().gte(0).optional().default(0),
+  q: z.string().max(255).optional(),
+  orderBy: z
+    .enum([
+      'id',
+      'id asc',
+      'id desc',
+      'email',
+      'email asc',
+      'email desc',
+      'kind',
+      'kind asc',
+      'kind desc',
+      'createdAt',
+      'createdAt asc',
+      'createdAt desc',
+    ])
+    .optional()
+    .default('createdAt desc'),
+});
+
+/**
+ * Submissions
+ */
+export const zListSubmissionsResponse = z.object({
+  results: z.array(zSubmission),
+  nextPageToken: z.string().optional(),
+  totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
+});
+
+export const zCreateSubmissionBody = z.object({
+  email: z.email().min(4).max(255),
+  kind: z.enum(['waitlist', 'info', 'contact']),
+  message: z.string().max(5000).nullable(),
+});
+
+/**
+ * Submission received
+ */
+export const zCreateSubmissionResponse = z.void();
+
+export const zBatchDeleteSubmissionsBody = z.object({
+  ids: z.array(z.string().max(50)).min(1).max(50),
+});
+
+/**
+ * Success
+ */
+export const zBatchDeleteSubmissionsResponse = z.object({
+  results: z.array(z.unknown()).max(0),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+});
 
 export const zInviteUsersBody = z.object({
   emails: z.array(z.email().min(4).max(255)).min(1).max(50),
@@ -3929,7 +3929,7 @@ export const zPullYjsDocumentPath = z.object({
  * Document diff
  */
 export const zPullYjsDocumentResponse = z.object({
-  generation: z.uuid(),
+  seedId: z.uuid(),
   update: z.string(),
   stateVector: z.string(),
 });
@@ -3937,7 +3937,7 @@ export const zPullYjsDocumentResponse = z.object({
 export const zPushYjsUpdateBody = z.object({
   entityType: z.enum(['attachment', 'bundle']),
   entityId: z.string().max(50),
-  generation: z.uuid(),
+  seedId: z.uuid(),
   update: z.string().max(699051),
 });
 

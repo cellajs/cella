@@ -6,7 +6,7 @@ import { lazyNamed } from '~/utils/lazy-named';
 
 const accountTools = () => import('~/modules/me/account-tools');
 const AccountGeneralCard = lazyNamed(accountTools, 'AccountGeneralCard');
-const AccountConnectedAppsCard = lazyNamed(accountTools, 'AccountConnectedAppsCard');
+const AccountAuthorizedAppsCard = lazyNamed(accountTools, 'AccountAuthorizedAppsCard');
 const AccountDeleteCard = lazyNamed(accountTools, 'AccountDeleteCard');
 
 defineFrontendModule({
@@ -20,10 +20,10 @@ defineFrontendModule({
       ? [
           {
             slot: 'account.settings',
-            id: 'connected-apps',
-            label: 'c:connected_apps',
+            id: 'authorized-apps',
+            label: 'c:authorized_apps',
             order: 40,
-            render: () => <AccountConnectedAppsCard />,
+            render: () => <AccountAuthorizedAppsCard />,
           } as const,
         ]
       : []),

@@ -11,7 +11,7 @@ import {
   deleteTotp,
   generateTotpKey,
   revokeMySessions,
-  startSsoConnect,
+  startSsoAddIdentity,
   stepUp,
   toggleMfa,
   updateMembership,
@@ -149,7 +149,7 @@ describe('account-security routes need a step-up', async () => {
     expect((await call(deletePasskey, { path: { passkeyId: passkey.id }, headers: session.headers })).response.status).toBe(204);
   });
 
-  it('steps the session up with the authenticator it sets up, so a factor-tier action passes next', async () => {
+  it('steps the session up with the authenticator it sets up, so a factor-kind route passes next', async () => {
     const user = await createTestUser('setup-totp-stamp@security-test.com');
     const session = await insertStaleSession(user);
     const secret = encodeBase32(crypto.getRandomValues(new Uint8Array(20)));
@@ -187,16 +187,16 @@ describe('account-security routes need a step-up', async () => {
     expect(await mfaOf()).toBe(true);
   });
 
-  it('must not connect an institution account via a session stolen right after its sign-in', async () => {
-    const user = await createTestUser('connect@security-test.com');
+  it('must not add an institution identity via a session stolen right after its sign-in', async () => {
+    const user = await createTestUser('add-identity@security-test.com');
     const session = await insertSession(user);
-    const pins = () => db.select().from(tokensTable).where(eq(tokensTable.kind, 'sso-connect'));
+    const pins = () => db.select().from(tokensTable).where(eq(tokensTable.kind, 'sso-add-identity'));
 
-    await expectStepUpRequired(await call(startSsoConnect, { headers: session.headers }));
+    await expectStepUpRequired(await call(startSsoAddIdentity, { headers: session.headers }));
     expect(await pins()).toHaveLength(0);
 
     await stepUpByEmail(session);
-    expect((await call(startSsoConnect, { headers: session.headers })).response.status).toBe(204);
+    expect((await call(startSsoAddIdentity, { headers: session.headers })).response.status).toBe(204);
     expect(await pins()).toHaveLength(1);
   });
 

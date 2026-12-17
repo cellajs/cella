@@ -16,10 +16,10 @@ const docs = {
   /** Unstamped for a day, with a log row as old: the log a crash left unsaved. */
   staleA: '30000000-0000-4000-a000-000000000001',
   staleB: '30000000-0000-4000-a000-000000000002',
-  /** Stamped just now, with an old log row: a live session that has not compacted yet. */
+  /** Stamped just now, with an old log row: an open session that has not compacted yet. */
   freshA: '30000000-0000-4000-a000-000000000003',
-  /** Old session row, but a log row younger than the grace period: a live session on another relay. */
-  liveLogA: '30000000-0000-4000-a000-000000000004',
+  /** Old session row, but a log row younger than the grace period: an open session on another relay. */
+  activeLogA: '30000000-0000-4000-a000-000000000004',
   /** Unstamped for a day with nothing logged: a document at rest, its base outliving its sessions. */
   idleA: '30000000-0000-4000-a000-000000000005',
 };
@@ -45,8 +45,8 @@ async function seed(client: pg.Client) {
   await log(docs.staleB, tenants.b, orgs.b, '1 day');
   await insert(docs.freshA, tenants.a, orgs.a, '0 seconds');
   await log(docs.freshA, tenants.a, orgs.a, '1 day');
-  await insert(docs.liveLogA, tenants.a, orgs.a, '1 day');
-  await log(docs.liveLogA, tenants.a, orgs.a, '0 seconds');
+  await insert(docs.activeLogA, tenants.a, orgs.a, '1 day');
+  await log(docs.activeLogA, tenants.a, orgs.a, '0 seconds');
   await insert(docs.idleA, tenants.a, orgs.a, '1 day');
 }
 
@@ -66,7 +66,7 @@ describe('startup sweep under RLS (yjs_role)', () => {
     await admin.end();
   });
 
-  it('lists documents with an unsaved log from every tenant through tenant-scoped reads, skipping stamped rows, live logs and rows with nothing logged', async () => {
+  it('lists documents with an unsaved log from every tenant through tenant-scoped reads, skipping stamped rows, active logs and rows with nothing logged', async () => {
     const orphaned = await findOrphanedLogs(60_000);
     const ours = orphaned.filter((doc) => Object.values(tenants).includes(doc.tenantId));
     expect(ours.map((doc) => doc.entityId).sort()).toEqual([docs.staleA, docs.staleB].sort());

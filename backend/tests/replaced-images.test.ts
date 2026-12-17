@@ -10,7 +10,7 @@ import { deleteStoredObjects } from '#/lib/object-storage';
 import { buildInsertableProduct } from '#/mocks';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { defaultHeaders } from './fixtures';
-import { adminDb as db } from './helpers';
+import { maintenanceDb as db } from './helpers';
 import { cleanupEntityHierarchy, insertAttachmentRow, seedAttachmentHome } from './hierarchy-helpers';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
 import { createAppClient } from './test-client';

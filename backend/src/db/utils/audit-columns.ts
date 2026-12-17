@@ -19,8 +19,8 @@ export const auditColumns = () => ({
   updatedBy: writerColumn(),
 });
 
-/** Tombstone of a synced product row, set by `deleteStamps()`: the row stays for caches to drop on a range read. */
+/** Tombstone of a synced product row, set by `deleteStamps()`: the row stays for caches to drop on a range fetch. */
 export const tombstoneColumns = () => ({ deletedAt: isoTimestamp(), deletedBy: writerColumn() });
 
-/** Whether the table carries `tombstoneColumns`: its live rows have a null `deletedAt`. */
+/** Whether the table carries `tombstoneColumns`: its existing rows have a null `deletedAt`. */
 export const hasDeletedAt = <T extends AnyPgTable>(table: T): table is T & { deletedAt: PgColumn } => 'deletedAt' in table;

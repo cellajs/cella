@@ -5,16 +5,16 @@ import { type ActivityEvent, activityBus, getEventRow } from '#/lib/activity-bus
 import { authEvents } from '#/modules/auth/core';
 import { closeStreams } from '#/modules/entities/helpers/session-streams';
 import { type Audience, toReaders, toUser } from '#/modules/entities/stream/audiences';
-import { bundleChange } from '#/modules/entities/stream/change-bundles';
+import { countedSignalsOf } from '#/modules/entities/stream/counted-signals';
+import { sendOrHoldChange } from '#/modules/entities/stream/held-changes';
 import { sendSignal } from '#/modules/entities/stream/send-signal';
 import { streamSubscriberManager, updateStreamMemberships, userTopic } from '#/modules/entities/stream/subscriber-manager';
-import { versionedSignalsOf } from '#/modules/entities/stream/versioned-signals';
 import { toMembershipBase } from '#/modules/memberships/helpers/select';
 import { log } from '#/utils/logger';
 
 for (const entityType of appConfig.productEntityTypes) {
   for (const action of ['created', 'updated', 'deleted'] as const) {
-    activityBus.on(`${entityType}.${action}`, (event) => bundleChange(event));
+    activityBus.on(`${entityType}.${action}`, (event) => sendOrHoldChange(event));
   }
 }
 
@@ -30,7 +30,7 @@ for (const action of ['created', 'updated', 'deleted'] as const) {
   activityBus.on(`membership.${action}`, async (event) => {
     if (!event.organizationId) return;
 
-    // Refresh subscriber memberships before any signal so every later read decision mirrors live API access.
+    // Refresh subscriber memberships before any signal so every later read decision mirrors current API access.
     const membership = getEventRow(event, 'membership');
     if (!membership?.userId) return;
     updateStreamMemberships(membership.userId, [membership.id], action === 'deleted' ? [] : [toMembershipBase(membership)]);
@@ -40,23 +40,23 @@ for (const action of ['created', 'updated', 'deleted'] as const) {
   });
 }
 
-// Live half of versioned signals; a type absent from `signalVersions` went out with another change of its flush.
+// Live half of counted signals; a type absent from `signalCounters` went out with another change of its flush.
 // Registered after the membership listeners: a reader's memberships are current when its signal is decided.
 for (const table of [...appConfig.entityTypes, ...appConfig.resourceTypes]) {
   for (const action of activityActions) {
-    const signals = versionedSignalsOf(table, action);
+    const signals = countedSignalsOf(table, action);
     if (signals.length === 0) continue;
     activityBus.on(`${table}.${actionToVerb(action)}`, async (event) => {
       const { organizationId } = event;
       if (!organizationId) return;
       const organization = rowToCheckFrom('organization', {}, { id: organizationId });
       const channel = namedChannel(event, table);
-      const versions = event.rows === null ? event.signalVersions : undefined;
+      const counters = event.rows === null ? event.signalCounters : undefined;
       for (const { type, namesRow } of signals) {
-        const version = versions?.[type];
-        if (versions && version === undefined) continue;
-        if (!namesRow) await sendSignal(type, toReaders(organization), { organizationId, version });
-        else if (channel) await sendSignal(type, channel.readers, { organizationId, subjectId: channel.id, version });
+        const counter = counters?.[type];
+        if (counters && counter === undefined) continue;
+        if (!namesRow) await sendSignal(type, toReaders(organization), { organizationId, counter });
+        else if (channel) await sendSignal(type, channel.readers, { organizationId, subjectId: channel.id, counter });
       }
     });
   }

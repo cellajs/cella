@@ -16,7 +16,7 @@ import { MembersTableBar } from '~/modules/memberships/members-table/members-bar
 // The members bar's invitation count reads the organization detail key, which this import registers as the app's boot does.
 import '~/modules/organization/query';
 import { PagesTableBar } from '~/modules/page/table/pages-table';
-import { RequestsTableBar } from '~/modules/requests/table/requests-bar';
+import { SubmissionsTableBar } from '~/modules/submissions/table/submissions-bar';
 import { TenantsTableBar } from '~/modules/tenants/table/tenants-bar';
 import { pendingSystemInvitesQueryOptions } from '~/modules/user/query';
 import { UsersTableBar } from '~/modules/user/table/users-bar';
@@ -51,7 +51,7 @@ interface BarArgs {
   canUpdate?: boolean;
   setSearch: (values: Record<string, unknown>) => void;
   clearSelection: () => void;
-  bar: 'users' | 'tenants' | 'requests' | 'members' | 'attachments' | 'pages';
+  bar: 'users' | 'tenants' | 'submissions' | 'members' | 'attachments' | 'pages';
 }
 
 // The view menu opens through the dropdowner, which the story mounts beside the bar
@@ -78,7 +78,7 @@ function BarFor({ bar, q, role, selected = [], ownsPage = true, canUpdate = true
 
   if (bar === 'users') return <UsersTableBar {...common} searchVars={searchVars} />;
   if (bar === 'tenants') return <TenantsTableBar {...common} searchVars={searchVars} />;
-  if (bar === 'requests') return <RequestsTableBar {...common} searchVars={searchVars} />;
+  if (bar === 'submissions') return <SubmissionsTableBar {...common} searchVars={searchVars} />;
   if (bar === 'members') return <MembersTableBar {...common} searchVars={searchVars} channel={channel} ownsPage={ownsPage} canUpdate={canUpdate} />;
   if (bar === 'attachments') return <AttachmentsTableBar {...common} searchVars={searchVars} channel={channel} />;
   return (
@@ -168,10 +168,10 @@ export const UsersSearch: Story = {
   },
 };
 
-export const RequestsExport: Story = {
-  args: { bar: 'requests', selected: rows },
+export const SubmissionsExport: Story = {
+  args: { bar: 'submissions', selected: rows },
   play: async ({ canvasElement }) => {
-    await expect(searchInput(canvasElement, 'requestSearch')).not.toBeNull();
+    await expect(searchInput(canvasElement, 'submissionSearch')).not.toBeNull();
     // Only the first row still waits for an invite, so the invite action shows a badge of one.
     await expect(await body().findByRole('button', { name: /invite/ })).toBeInTheDocument();
     await expect(body().getByRole('button', { name: 'delete' })).toBeInTheDocument();

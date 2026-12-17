@@ -1,7 +1,7 @@
 <!-- review:reviewed by:flipvanhaaren (2026-12-13, 13acb68b) -->
 # Bench
 
-This document explains how to load-test the API, CDC and the Yjs relay with `pnpm cella bench`: the scenarios, their checks and their results.
+This page explains how to load-test the API, CDC and the Yjs relay with `pnpm cella bench`: the scenarios, their checks and their results.
 
 ### TL;DR
 

@@ -34,7 +34,7 @@ export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs):
   const config = { ...defaultOptions, ...limits };
   const keyPrefix = `${key}_${mode}`;
   const fastPath = mode === 'limit' && opts?.countsInProcess === true;
-  /** The limiter's window, at most the hour the in-process counter keeps an idle key. */
+  /** The limiter's window, at most the hour the in-process counter keeps an idle limiter key. */
   const windowMs = config.duration * 1000;
   if (fastPath && windowMs > maxWindowMs) throw new Error(`${keyPrefix}: counting in process needs a window of at most an hour`);
   const isFailMode = mode === 'fail' || mode === 'failseries';
@@ -78,7 +78,7 @@ export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs):
         rateLimitKey += keyPartOf(identifier, value);
       }
 
-      // An empty key would share one bucket across all traffic: the limiter is misconfigured.
+      // An empty limiter key would share one bucket across all traffic: the limiter is misconfigured.
       if (!rateLimitKey) throw new AppError(400, 'invalid_request', 'warn');
 
       if (exempt && (await exempt(ctx, extractedIdentifiers))) {
@@ -93,7 +93,7 @@ export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs):
         const tenantBudget = getPointsBudget ? getPointsBudget(ctx) : null;
         const effectiveBudget = Math.min(tenantBudget ?? config.points, config.points);
 
-        // An in-process counter skips the database while the key is well under budget.
+        // An in-process counter skips the database while the limiter key is well under budget.
         const fastKey = `${keyPrefix}:${rateLimitKey}`;
         if (fastPath && tryFastConsume(fastKey, consumePoints, effectiveBudget, windowMs) === 'allow') {
           await next();

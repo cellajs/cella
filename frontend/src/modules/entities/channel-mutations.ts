@@ -50,7 +50,7 @@ export function channelCreateOptions<TRow extends CreatedChannel, TVariables>(
   };
 }
 
-/** The `channel.updated` signal refetches the row's other caches, in the writer's tab too. */
+/** The `channel.updated` signal refetches the row's other caches, in the writer's browser tab too. */
 export function channelUpdateOptions<TRow extends { id: string }, TVariables>(
   entityType: ChannelEntityType,
   send: (variables: TVariables) => Promise<TRow>,

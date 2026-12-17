@@ -23,9 +23,9 @@ export function useSearchChips({ value, onSearch, onReset, onSearchEnd, chips, g
 
   const hasChips = chips.length > 0 || search.words.length > 0;
 
-  /** A text row commits the draft, a recent runs, an option applies and replaces the draft. */
+  /** A text row commits the typed text, a recent runs, an option applies and replaces the typed text. */
   const apply = (selection: SearchSelection) => {
-    if (selection.type === 'text') search.commitDraft();
+    if (selection.type === 'text') search.commitTyped();
     else if (selection.type === 'recent') selection.recent.onPick();
     else {
       const { group, option } = selection;
@@ -33,7 +33,7 @@ export function useSearchChips({ value, onSearch, onReset, onSearchEnd, chips, g
       else group.onToggle(option.value);
       setPickingKey(null);
       // A suggestion replaces the word that found it
-      search.abandonDraft();
+      search.abandonTyped();
     }
   };
 
@@ -57,7 +57,7 @@ export function useSearchChips({ value, onSearch, onReset, onSearchEnd, chips, g
     if (event.key === 'Enter' && !highlightedRef.current) {
       event.preventDefault();
       onEnter();
-    } else if (event.key === 'Backspace' && !search.draft) {
+    } else if (event.key === 'Backspace' && !search.typedText) {
       if (search.takeBackLastWord()) event.preventDefault();
       else chips.at(-1)?.onRemove();
     }
@@ -67,7 +67,7 @@ export function useSearchChips({ value, onSearch, onReset, onSearchEnd, chips, g
     ...searchComboboxProps,
     // The list renders in the field, not a popup; Base UI's Enter picks a highlighted row only while it is `open`
     inline: true,
-    inputValue: search.draft,
+    inputValue: search.typedText,
     onInputValueChange: (next: string, { reason, event }: ComboboxPrimitive.Root.ChangeEventDetails) => {
       // A pick writes the row's text into the input: only typing changes it
       if (reason !== 'input-change') return;

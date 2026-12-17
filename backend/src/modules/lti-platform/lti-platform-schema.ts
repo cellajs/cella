@@ -26,14 +26,14 @@ import {
 import { boundedRecord } from '#/schemas/common-schemas';
 import { auditShape } from '#/schemas/entity-base';
 
-/** An address an LTI tool gives: HTTPS, or plain HTTP in development and test. */
+/** A URL an LTI tool gives: HTTPS, or plain HTTP in development and test. */
 const ltiToolUrlSchema = z.string().max(maxLength.url).refine(isFetchableUrl);
 
 /** A page about the LTI tool that the platform links (section 2.2.1). */
 const ltiToolPageSchema = z
   .string()
   .max(maxLength.url)
-  .refine((address) => URL.canParse(address) && new URL(address).protocol === 'https:')
+  .refine((url) => URL.canParse(url) && new URL(url).protocol === 'https:')
   .optional()
   .catch(undefined);
 
@@ -102,11 +102,11 @@ export const startLtiToolRegistrationBodySchema = z.object({
     .string()
     .max(maxLength.url)
     .refine(isFetchableUrl)
-    .describe("The LTI tool's registration address, which its Dynamic Registration instructions give"),
+    .describe("The LTI tool's registration URL, which its Dynamic Registration instructions give"),
 });
 
 export const ltiToolRegistrationStartSchema = z.object({
-  url: z.string().describe("The address to open: the LTI tool's registration address with the platform's configuration and a one-use token"),
+  url: z.string().describe("The URL to open: the LTI tool's registration URL with the platform's configuration and a one-use token"),
   expiresAt: z.string().describe('When the token stops working, unless the LTI tool registered before'),
 });
 
@@ -142,17 +142,17 @@ export const ltiInstallationSchema = z
     clientId: z.string().describe("The `client_id` of the LTI tool's registration"),
     name: z.string(),
     logoUri: z.string().nullable(),
-    domain: z.string().describe('The domain the LTI tool names itself by: a label it picks, which its addresses need not lie on'),
+    domain: z.string().describe('The domain the LTI tool names itself by: a label it picks, which its URLs need not lie on'),
     launchOrigins: z
       .array(z.string())
-      .describe("The distinct origins the LTI tool's launches go to: its login initiation, redirect and target addresses. What an approval trusts"),
+      .describe("The distinct origins the LTI tool's launches go to: its login initiation, redirect and target URLs. What an approval trusts"),
     keySetOrigin: z
       .string()
       .describe("The origin of the LTI tool's key set: whoever serves keys there gets the installation's tokens. What an approval trusts too"),
     description: z.string().nullable(),
-    clientUri: z.string().nullable().describe("The LTI tool's home page, an HTTPS address it named; null when it named none"),
-    tosUri: z.string().nullable().describe('Its terms of service, an HTTPS address it named; null when it named none'),
-    policyUri: z.string().nullable().describe('Its privacy policy, an HTTPS address it named; null when it named none'),
+    clientUri: z.string().nullable().describe("The LTI tool's home page, an HTTPS URL it named; null when it named none"),
+    tosUri: z.string().nullable().describe('Its terms of service, an HTTPS URL it named; null when it named none'),
+    policyUri: z.string().nullable().describe('Its privacy policy, an HTTPS URL it named; null when it named none'),
     claims: z.array(z.string()).describe('The claims the LTI tool asked for that the platform can release'),
     requestedFields: z.array(z.enum(ltiReleasableFields)).describe('The personal fields those claims carry: what an admin may release'),
     releasedFields: z.array(z.enum(ltiReleasableFields)),
@@ -307,7 +307,7 @@ export const listLtiMembersQuerySchema = z.object({
   limit: maxPageSizeSchema(pageSizeCap)
     .transform((size) => Math.max(size, minLtiMembersPage))
     .describe(
-      `Most members one page holds: a hint. Absent or 0 reads ${appConfig.pageSizes.default}; below ${minLtiMembersPage} reads ${minLtiMembersPage}, above ${pageSizeCap} reads ${pageSizeCap}. A page may hold fewer.`,
+      `Most members one list page holds: a hint. Absent or 0 means ${appConfig.pageSizes.default}; below ${minLtiMembersPage} means ${minLtiMembersPage}, above ${pageSizeCap} means ${pageSizeCap}. A list page may hold fewer.`,
     ),
   after: validUuidSchema.optional().describe('Lists the members whose id sorts after this one: the next link carries it'),
   rlid: z.string().max(maxLength.field).optional().describe('Refused: reading the members of one resource link, a tab, is not supported'),
@@ -322,12 +322,12 @@ const ltiMemberSchema = z.object({
   given_name: z.string().optional().describe('Their given name, when released and they have one'),
   family_name: z.string().optional().describe('Their family name, when released and they have one'),
   email: z.string().optional().describe('Their proven email address, when released and they have one'),
-  picture: z.string().optional().describe('The address of their picture, when released and they have one'),
+  picture: z.string().optional().describe('The URL of their picture, when released and they have one'),
 });
 
 /** A page of an LTI context's members, an NRPS membership container (section 2.1). */
 export const ltiMembershipContainerSchema = z.object({
-  id: z.string().describe('The address this page was read at'),
+  id: z.string().describe('The URL this page was read at'),
   context: z
     .object({ id: z.string(), label: z.string(), title: z.string() })
     .describe("The LTI context, as a launch's context claim names it: the channel's id, slug and name"),

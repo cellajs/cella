@@ -70,7 +70,7 @@ const entityIds: string[] = [];
 
 let admin: pg.Client;
 const relay = await startRelayServer();
-/** LISTENs so far. The live stamp keeps its real minute: in a test, writes reach a client through the channel alone. */
+/** LISTENs so far. The active stamp keeps its real minute: in a test, writes reach a client through the channel alone. */
 let listens = 0;
 
 beforeAll(async () => {
@@ -111,14 +111,14 @@ function openClient(baseUrl: string, doc: YjsDocRef, yDoc = new Y.Doc()) {
     WebSocketPolyfill: WsWebSocket as never,
     disableBc: true,
   });
-  const generations: string[] = [];
+  const seedIds: string[] = [];
   const closes: number[] = [];
-  provider.messageHandlers[4] = (_encoder, decoder) => void generations.push(decoding.readVarString(decoder));
+  provider.messageHandlers[4] = (_encoder, decoder) => void seedIds.push(decoding.readVarString(decoder));
   provider.on('connection-close', (event) => {
     if (event) closes.push(event.code);
   });
   const synced = new Promise<void>((resolve) => provider.once('sync', () => resolve()));
-  return { yDoc, provider, generations, closes, synced };
+  return { yDoc, provider, seedIds, closes, synced };
 }
 
 async function connectClient(baseUrl: string, doc: YjsDocRef) {
@@ -151,8 +151,8 @@ function firstParagraph(doc: Y.Doc): Y.XmlElement {
 const stillPending = async (promise: Promise<unknown>, ms = 300) =>
   (await Promise.race([promise.then(() => false), sleep(ms).then(() => true)])) === true;
 
-describe('outside writes reach live sessions', () => {
-  it('relays an outside write to a live client at once, without a reconnect, in the same generation', async () => {
+describe('outside writes reach open sessions', () => {
+  it('relays an outside write to a connected client at once, without a reconnect, in the same seed id', async () => {
     const doc = await attachment(paragraphs('first', 'second'));
     const client = await connectClient(relay.baseUrl, doc);
 
@@ -161,7 +161,7 @@ describe('outside writes reach live sessions', () => {
 
     await until(() => textsOf(client.yDoc).join('|') === 'first, rewritten|second', 2000);
     expect(client.closes).toEqual([]);
-    expect(client.generations).toHaveLength(1);
+    expect(client.seedIds).toHaveLength(1);
     expect(blockGroups(client.yDoc)).toBe(1);
     // The stored row is an outside write: no editor is credited for it.
     expect((await findDocument(doc))!.rows.map((row) => row.userId)).toEqual([null]);
@@ -190,18 +190,18 @@ describe('outside writes reach live sessions', () => {
 });
 
 describe('a push over HTTP', () => {
-  it('reaches a live client without a reconnect: appended with no notice in its transaction, announced after its commit', async () => {
+  it('reaches a connected client without a reconnect: appended with no notice in its transaction, announced after its commit', async () => {
     const doc = await attachment(paragraphs('typed in the editor'));
     const client = await connectClient(relay.baseUrl, doc);
     const read = (await findDocument(doc))!;
     // Another user's client, which cannot reach the relay.
     const pusher = randomUUID();
 
-    const pushed = await pushOverHttp(doc, outsideUpdate(read, paragraphs('pushed over HTTP')), read.generation, pusher);
+    const pushed = await pushOverHttp(doc, outsideUpdate(read, paragraphs('pushed over HTTP')), read.seedId, pusher);
     expect(pushed.status).toBe('appended');
     await until(() => textsOf(client.yDoc)[0] === 'pushed over HTTP', 2000);
     expect(client.closes).toEqual([]);
-    expect(client.generations).toHaveLength(1);
+    expect(client.seedIds).toHaveLength(1);
     expect(blockGroups(client.yDoc)).toBe(1);
 
     expect(await runCompaction(getCollab(doc)!)).toBe('ok');
@@ -354,7 +354,7 @@ describe('two relays on one database', () => {
     const doc = await attachment(paragraphs('shared'));
     const here = await connectClient(relay.baseUrl, doc);
     const there = await connectClient(secondUrl, doc);
-    expect(there.generations).toEqual(here.generations);
+    expect(there.seedIds).toEqual(here.seedIds);
 
     await recordOutsideWrite(doc, paragraphs('written once'), { updateEntity: true });
     for (const client of [here, there]) await until(() => textsOf(client.yDoc)[0] === 'written once', 3000);

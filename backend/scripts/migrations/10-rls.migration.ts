@@ -3,18 +3,18 @@
 import { getTableName } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import { allAdminOnlyWriteTables } from '#/db/immutability-triggers';
-import { appRlsTables, appRuntimeGrants, appTenantTablesOutsideRls, productTables } from '#/db/product-tables.app';
+import { appRlsTables, appRuntimePrivileges, appTenantTablesOutsideRls, productTables } from '#/db/product-tables.app';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { entityTables, type RuntimePrivilege } from '#/tables';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
-/** Classifies tables for ownership, RLS and grants; the policies live in the Drizzle schema files (`pgPolicy()`). */
+/** Classifies tables for ownership, RLS and privileges; the policies live in the Drizzle schema files (`pgPolicy()`). */
 export function classifyRlsTables(): {
   rlsTables: string[];
-  runtimeGrants: Record<string, RuntimePrivilege[]>;
-  relayGrants: Record<string, RuntimePrivilege[]>;
+  runtimePrivileges: Record<string, RuntimePrivilege[]>;
+  relayPrivileges: Record<string, RuntimePrivilege[]>;
   relayLockedTables: string[];
   definerFedTables: string[];
   tenantTablesOutsideRls: string[];
@@ -34,7 +34,7 @@ export function classifyRlsTables(): {
   const crud: RuntimePrivilege[] = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
   const read: RuntimePrivilege[] = ['SELECT'];
   // A table no entry names gets no privilege, and an entry of the app's map overrides the one here.
-  const runtimeGrants: Record<string, RuntimePrivilege[]> = {
+  const runtimePrivileges: Record<string, RuntimePrivilege[]> = {
     ...Object.fromEntries([...rlsTables, ...channelTableNames, ...membershipTableNames].map((t) => [t, crud])),
     // A tenant and its organization are deleted only by `remove_due_tenant`, which runs as their owner.
     [getTableName(entityTables.organization)]: ['SELECT', 'INSERT', 'UPDATE'],
@@ -57,7 +57,7 @@ export function classifyRlsTables(): {
     passkey_challenges: crud,
     identities: crud,
     totps: crud,
-    requests: crud,
+    submissions: crud,
     emails: crud,
     rate_limits: crud,
     notification_preferences: crud,
@@ -79,12 +79,12 @@ export function classifyRlsTables(): {
     // History only CDC writes and no runtime code reads, and the bulk write rows only a migration writes.
     activities: [],
     sync_bulk_writes: [],
-    ...appRuntimeGrants,
+    ...appRuntimePrivileges,
   };
 
   // The relay reads what authorizes an editor and lists tenants to sweep; a table no entry names gets no privilege.
   const organizationTableName = getTableName(entityTables.organization);
-  const relayGrants: Record<string, RuntimePrivilege[]> = {
+  const relayPrivileges: Record<string, RuntimePrivilege[]> = {
     ...Object.fromEntries([...channelTableNames.filter((t) => t !== organizationTableName), ...productTableNames].map((t) => [t, read])),
     [getTableName(membershipsTable)]: read,
     tenants: read,
@@ -125,8 +125,8 @@ export function classifyRlsTables(): {
 
   return {
     rlsTables,
-    runtimeGrants,
-    relayGrants,
+    runtimePrivileges,
+    relayPrivileges,
     relayLockedTables,
     definerFedTables,
     tenantTablesOutsideRls: Object.keys(tenantTablesOutsideRls),
@@ -135,7 +135,7 @@ export function classifyRlsTables(): {
 }
 
 /**
- * Functions in `public` the runtime role executes; every release revokes EXECUTE on any other from it and PUBLIC.
+ * Functions in `public` `runtime_role` executes; every release revokes EXECUTE on any other from it and PUBLIC.
  * A trigger needs no EXECUTE on its function, but the writer needs EXECUTE on any function that function calls.
  * A `definer` runs as `admin_role` with `search_path` pinned, which the verify asserts, and checks its own input.
  * The verify refuses EXECUTE on any other definer function.
@@ -143,32 +143,32 @@ export function classifyRlsTables(): {
 export const runtimeFunctions = [
   // Search filters (`searchFilter`).
   { name: 'fold_search', definer: false },
-  // Removes a tenant only when it is due, read again under the row lock; the runtime role holds no DELETE on tenants.
+  // Removes a tenant only when it is due, read again under the row lock; `runtime_role` holds no DELETE on tenants.
   { name: 'remove_due_tenant', definer: true },
-  // The runtime role reads product tables only inside a tenant, which a share's short link does not name.
+  // `runtime_role` reads product tables only inside a tenant, which a share's short link does not name.
   // The function answers tenant, type and id for an exact code; the read under that tenant decides.
   { name: 'find_shared_row', definer: true },
 ];
 
-const grantStatements = (grants: Record<string, RuntimePrivilege[]>, login: string): string =>
-  Object.entries(grants)
+const grantStatements = (privilegesByTable: Record<string, RuntimePrivilege[]>, login: string): string =>
+  Object.entries(privilegesByTable)
     .filter(([, privileges]) => privileges.length > 0)
     .map(([table, privileges]) => `  GRANT ${privileges.join(', ')} ON ${table} TO ${login};`)
     .join('\n');
 
 /**
- * Grants `runtime_role`, `yjs_role` and `admin_role` their privileges in `public` from none.
+ * Gives `runtime_role`, `yjs_role` and `admin_role` their privileges in `public` from none.
  * Runs after the migrations at every release (`migrate-database.ts`) and in the test setup.
- * A grant made outside the migrations ends at the next release, and a `search_path` a restore dropped comes back.
+ * A privilege given outside the migrations ends at the next release, and a `search_path` a restore dropped comes back.
  * It alters no login but the owner's own: a provider's user is the provider's to alter.
  */
-export function runtimeGrantsSql(): string {
-  const { runtimeGrants, relayGrants, relayLockedTables } = classifyRlsTables();
+export function runtimePrivilegesSql(): string {
+  const { runtimePrivileges, relayPrivileges, relayLockedTables } = classifyRlsTables();
   return `DO $$
 DECLARE
   schema_name name;
 BEGIN
-  -- A provider's permission level or a restore can leave a login CREATE. Where the owner granted it, it ends here.
+  -- A provider's permission level or a restore can leave a login CREATE. Where the owner gave it, it ends here.
   EXECUTE format('REVOKE CREATE ON DATABASE %I FROM runtime_role, yjs_role', current_database());
   FOR schema_name IN
     SELECT nspname FROM pg_namespace
@@ -185,8 +185,8 @@ BEGIN
 
   REVOKE ALL ON ALL TABLES IN SCHEMA public FROM runtime_role, yjs_role;
   REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM runtime_role, yjs_role;
-${grantStatements(runtimeGrants, 'runtime_role')}
-${grantStatements(relayGrants, 'yjs_role')}
+${grantStatements(runtimePrivileges, 'runtime_role')}
+${grantStatements(relayPrivileges, 'yjs_role')}
 ${relayLockedTables.map((table) => `  GRANT UPDATE (id) ON ${table} TO yjs_role;`).join('\n')}
 
   REVOKE EXECUTE ON ALL ROUTINES IN SCHEMA public FROM PUBLIC, runtime_role, yjs_role;

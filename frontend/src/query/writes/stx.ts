@@ -4,7 +4,7 @@ import type { StxBase } from 'sdk';
 import { formatHlc } from 'shared/sync/hlc';
 import { uuidv7 } from 'uuidv7';
 
-/** Unique per page load; carried as `stx.sourceId` to recognize this tab's echoes on the stream. */
+/** Unique per page load; carried as `stx.sourceId` to recognize this browser tab's echoes on the stream. */
 export const sourceId = uuidv7();
 
 let lastTimestamp = 0;
@@ -34,7 +34,7 @@ export const createStxForCreate = (): StxBase => ({ mutationId: uuidv7(), source
 
 /**
  * Build it when the edit is made: an update that pauses offline is arbitrated by its per-field HLC timestamps.
- * A live edit is ordered by server arrival: a skewed device clock cannot lose it.
+ * An online write is ordered by server arrival: a skewed device clock cannot lose it.
  */
 export function createStxForUpdate(scalarFieldNames: string[] = []): StxBase {
   return { mutationId: uuidv7(), sourceId, fieldTimestamps: createFieldTimestamps(scalarFieldNames) };

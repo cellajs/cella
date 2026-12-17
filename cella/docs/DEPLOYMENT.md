@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Deployment
 
-This document explains how a Cella app deploys to [Scaleway](https://www.scaleway.com/en/docs/) with the [Infra CLI](../infra/README.md): its resources, a deploy run, secret delivery and the description file.
+This page explains how a Cella app deploys to [Scaleway](https://www.scaleway.com/en/docs/) with the [Infra CLI](../infra/README.md): its resources, a deploy run, secret delivery and the description file.
 
 ### TL;DR
 
@@ -48,13 +48,13 @@ An environment runs in a private network behind one load balancer.
 - **Load balancer:** the only public way to the machines, one path prefix per service on the app origin.
 - **Firewall:** a machine admits only the load balancer, on the service and agent ports, and no SSH.
 - **Machines:** made for one release and deleted with it.
-- **Placement:** a machine per service, its **role**. `singleVM` co-hosts everything on the backend's machine.
+- **Placement:** a machine per service, its **role**. `singleVM` runs everything on the backend's machine.
 - **Agent:** `infra-agent` boots the release and passes the check only while serving it.
-- **Pools:** each lists its role's two reserved addresses, the **slots**, for good. Traffic follows the agent's health.
+- **Load balancer pools:** each lists its role's two reserved addresses, the **slots**, for good. Traffic follows the agent's health.
 - **Internal listener:** a second backend port for the CDC socket and Yjs materialization, private only.
-- **Images:** loaded from the release archive, never a registry. An image whose digest the plan does not name is refused.
+- **Images:** loaded from the release archive, never a registry. An image whose digest the boot plan does not name is refused.
 - **Frontend:** Caddy adds security headers/CSP and the SPA deep-link fallback.
-- **Database:** private, with logical replication on, exposed only by a break-glass action ([Runbooks](./deployment/RUNBOOKS.md)).
+- **Database:** private, with logical replication on, exposed only by a break-glass command ([Runbooks](./deployment/RUNBOOKS.md)).
 - **Replication slot:** while CDC is stopped, its slot keeps WAL. CDC warns while that WAL has no bound.
 - **WAL bound:** set `max_slot_wal_keep_size` where the provider offers it.
 - **WAL on Scaleway:** unbounded. It can fill the volume until a slot inactive for 24 hours is removed.
@@ -62,7 +62,7 @@ An environment runs in a private network behind one load balancer.
 
 ## Deploys
 
-A deploy brings an environment to its **target**, the commit it should run. Every deploy is a run of the environment's [main job](#the-main-job). A [scheduled run](#the-schedule) deploys the target once it moves. A rotation, an action that clears a block and `pnpm cella infra deploy-now` start one too.
+A deploy brings an environment to its **target**, the commit it should run. Every deploy is a run of the environment's [main job](#the-main-job). A [scheduled run](#the-schedule) deploys the target once it moves. A rotation, a command that clears a block and `pnpm cella infra deploy-now` start one too.
 
 ### What a deploy deploys
 
@@ -142,14 +142,14 @@ A run record shows how a deploy went. Every deploy writes one to the environment
 - the failed step with its error
 - the outcome
 
-Every new machine also uploads a **boot account** at the end of its first boot: its boot log and a crashed container's output. Both are scrubbed of secrets before upload.
+Every new machine also uploads its **boot diagnostics** at the end of its first boot: its boot log and a crashed container's output. Both are scrubbed of secrets before upload.
 
-`pnpm cella infra logs`, on the observer key, lists the last ten deploys and shows one in full. `--machines` shows each service's newest boot account. `--sha <sha>` shows every account of one release with the builder's report.
+`pnpm cella infra logs`, on the observer key, lists the last ten deploys and shows one in full. `--machines` shows each service's newest boot diagnostics. `--sha <sha>` shows the boot diagnostics of every machine of one release with the builder's report.
 
-Records, boot accounts and archives are kept for 60 days. The deploy key cannot erase a record, since the bucket keeps versions. **logs** flags three anomalies:
+Records, boot diagnostics and archives are kept for 60 days. The deploy key cannot erase a record, since the bucket keeps versions. **logs** flags three anomalies:
 
 - **Rewrite:** a version that does not grow the one before, written by the deploy key or a stolen copy.
-- **Interrupted:** a record that still says running while no deploy holds the lease, which admits one deploy or operator action at a time.
+- **Interrupted:** a record that still says running while no deploy holds the lease, which admits one deploy or operator command at a time.
 - **Foreign start:** a job run started with values or a command the engine never sets.
 
 **logs** shows a rewritten run as it stood before the rewrite, and `status` reports a rewrite of the newest record.
@@ -208,7 +208,7 @@ A **switch** moves one role to its new machine:
 5. The load balancer stops routing to it. Its agent stops the containers after the drain time.
 6. The deploy deletes the old machine.
 
-A role whose new machine served keeps it, whatever fails after. The primary role runs migrations. The migrate companion runs at the boot of its new machine, before the app starts, and must succeed. A migration stuck on a lock fails the deploy. The boot account names the blocker. Run a migration that needs longer outside the deploy, and write the bulk write row first in its transaction, as the companion does for every migration ([CDC](../../cdc/README.md#operational-constraints)).
+A role whose new machine served keeps it, whatever fails after. The primary role runs migrations. The migrate companion runs at the boot of its new machine, before the app starts, and must succeed. A migration stuck on a lock fails the deploy. The boot diagnostics name the blocker. Run a migration that needs longer outside the deploy, and write the bulk write row first in its transaction, as the companion does for every migration ([CDC](../../cdc/README.md#operational-constraints)).
 
 ## Replacement strategies
 
@@ -218,18 +218,18 @@ You set each service's `replacementStrategy` in [description.yml](../infra/descr
 | --- | --- | --- | --- |
 | **start-first** | backend, frontend, yjs, mcp, oauth (load balancer routes) | The new machine boots on the idle slot beside the old one. Once the pools see it healthy, the old one drains and goes. A new machine that never serves is deleted, and the old one keeps the traffic. | None: the pools hold both until the old one's check turns red. |
 | **stop-first** | cdc (the one replication slot), jobs (the one cron scheduler) | The old machine drains and goes first, then the new one boots. The new CDC process resumes the slot where the old one stopped reading. No change is lost. | Service gap during replacement. |
-| **singleton host** (`singleVM`) | the backend machine when it runs a stop-first service in-process | start-first. The new process's CDC waits until the old machine drained: one session holds the replication slot. Both processes run the jobs service until then, and one of them claims each cron period. | None for HTTP. Live updates pause from the switch until the slot moves, up to a minute past the drain. No activity is lost. |
+| **single machine** (`singleVM`) | the backend machine when it runs a stop-first service in-process | start-first. The new process's CDC waits until the old machine drained: one session holds the replication slot. Both processes run the jobs service until then, and one of them claims each cron period. | None for HTTP. Live changes pause from the switch until the slot moves, up to a minute past the drain. No activity is lost. |
 
 ## Runtime secret delivery
 
 A machine receives its runtime values once, in an env file. Each value has one container in the runtime folder, the secret folder the deploy key reads. Once the release is built and its description checked, the deploy composes each machine's file from the values its services consume. It writes the file to the boot-diag bucket.
 
-The new machine fetches the file once through a link in its user data and keeps it at `0600`. The deploy deletes the bucket's copy once the machine's boot account arrived, or at the end of the run.
+The new machine fetches the file once through a link in its user data and keeps it at `0600`. The deploy deletes the bucket's copy once the machine's boot diagnostics arrived, or at the end of the run.
 
 - **No secret in Pulumi state:** after each apply, operator tasks write generated secrets into Secret Manager.
 - **Kept until rotation:** a value that exists stays until a [rotation](./deployment/KEYS.md#rotation).
 - **No secret from a deploy:** an apply makes the generated values, and an operator stores the others in **env**.
-- **Uploads key:** written by an identity update.
+- **Uploads key:** written by an IAM update.
 - **Values fixed at boot:** a changed value reaches only the next deploy's machines, since a reboot fetches nothing.
 - **One line per value:** base64-encode a multi-line value and decode it in the service, as `DATABASE_SSL_CA` does.
 
@@ -247,4 +247,4 @@ You describe what only a deployment knows in [description.yml](../infra/descript
 | `general` | Database node and volume, asset retention, the schedule's cadence | **apply** (privileged) |
 | `runtimeSecrets` | Who makes each runtime secret, its stored name and which services receive it | **apply** (privileged) |
 | `database` | The database, the services that read its connection strings, and the app's own `logins` on it: a provider level each, and the variable its connection string fills | **apply** (privileged) |
-| `buckets` | The app's private buckets, named `<slug>-<id>`, and a key per access with its rights and the services that read it | **identities** makes the keys, then **apply** (privileged) |
+| `buckets` | The app's private buckets, named `<slug>-<id>`, and a key per access with its rights and the services that read it | **iam** makes the keys, then **apply** (privileged) |

@@ -265,7 +265,7 @@
                   "@hookform/resolvers/zod": "Resolve a form with `formResolver` from `~/utils/form-resolver`, which leaves a cleared optional field unset.",
                   "~/query/sync/sync-store": {
                     "importNames": ["setCursor"],
-                    "message": "A cursor moves in the step that writes its rows or invalidates their queries: call applyRange or invalidateView from ~/query/sync/sync-cursor."
+                    "message": "A cursor moves in the step that writes its rows or invalidates their queries: call applyRange or invalidateLane from ~/query/sync/sync-cursor."
                   }
                 },
                 "patterns": [
@@ -325,8 +325,8 @@
                   "cdc": "Backend cannot import CDC code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
                   "#/db/db": {
-                    "importNames": ["getAdminDb", "getSeedDb"],
-                    "message": "The table owner serves no request, and getAdminDb throws inside one: read through ctx.var.db, tenantRead or publicTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
+                    "importNames": ["getMaintenanceDb", "getSeedDb"],
+                    "message": "The table owner serves no request, and getMaintenanceDb throws inside one: read through ctx.var.db, tenantRead or visitorTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
                   }
                 },
                 "patterns": [
@@ -359,8 +359,8 @@
                   "cdc": "Backend cannot import CDC code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
                   "#/db/db": {
-                    "importNames": ["getAdminDb", "getSeedDb"],
-                    "message": "The table owner serves no request, and getAdminDb throws inside one: read through ctx.var.db, tenantRead or publicTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
+                    "importNames": ["getMaintenanceDb", "getSeedDb"],
+                    "message": "The table owner serves no request, and getMaintenanceDb throws inside one: read through ctx.var.db, tenantRead or visitorTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
                   }
                 },
                 "patterns": [
@@ -401,8 +401,8 @@
                   "cdc": "Backend cannot import CDC code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
                   "#/db/db": {
-                    "importNames": ["getAdminDb", "getSeedDb"],
-                    "message": "The table owner serves no request, and getAdminDb throws inside one: read through ctx.var.db, tenantRead or publicTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
+                    "importNames": ["getMaintenanceDb", "getSeedDb"],
+                    "message": "The table owner serves no request, and getMaintenanceDb throws inside one: read through ctx.var.db, tenantRead or visitorTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
                   },
                   "#/db/tenant-transaction": {
                     "importNames": ["tenantReadById", "tenantWriteById"],
@@ -439,8 +439,8 @@
                   "cdc": "Backend cannot import CDC code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
                   "#/db/db": {
-                    "importNames": ["getAdminDb", "getSeedDb"],
-                    "message": "The table owner serves no request, and getAdminDb throws inside one: read through ctx.var.db, tenantRead or publicTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
+                    "importNames": ["getMaintenanceDb", "getSeedDb"],
+                    "message": "The table owner serves no request, and getMaintenanceDb throws inside one: read through ctx.var.db, tenantRead or visitorTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
                   },
                   "#/db/tenant-transaction": {
                     "importNames": ["tenantReadById", "tenantWriteById"],
@@ -515,8 +515,8 @@
                 "paths": {
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
                   "#/db/db": {
-                    "importNames": ["getAdminDb", "getSeedDb"],
-                    "message": "The table owner serves no request, and getAdminDb throws inside one: read through ctx.var.db, tenantRead or publicTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
+                    "importNames": ["getMaintenanceDb", "getSeedDb"],
+                    "message": "The table owner serves no request, and getMaintenanceDb throws inside one: read through ctx.var.db, tenantRead or visitorTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
                   }
                 },
                 "patterns": [
@@ -539,7 +539,6 @@
     {
       // The owner override: files that reach the table owner outside any request; token module tests keep their own.
       "includes": [
-        "backend/src/main.migrate.ts",
         "backend/src/modules/entities/operations/run-retention.ts",
         "backend/src/**/*.test.ts",
         "!backend/src/modules/auth/core/tokens/**"

@@ -15,7 +15,7 @@ import { benchTenantId } from '#/utils/bench-identity';
 import { hashToken } from '#/utils/hash-token';
 import type { MergePatch } from '#/utils/merge-patch';
 import { dbUrl } from '../config';
-import { benchIdsWhere, benchOrgId, emailId, sessionId, sessionToken, totalUsers, userEmail, userId } from './ids';
+import { benchIdsWhere, benchOrgId, emailId, sessionId, sessionSecret, totalUsers, userEmail, userId } from './ids';
 
 /** The CLI exports the type of the pool only. */
 type BenchPoolClient = Awaited<ReturnType<BenchPool['connect']>>;
@@ -80,10 +80,10 @@ export const loadtestOrgMembership = (userIndex: number, organization = benchOrg
   displayOrder: userIndex + 1,
 });
 
-/** A scenario seals the cookie of user `index` from `sessionToken(index)`, without a query. */
+/** A scenario seals the cookie of user `index` from `sessionSecret(index)`, without a query. */
 const loadtestSession = (index: number, expiresAt: string): InsertSessionModel => ({
   id: sessionId(index),
-  secretHash: hashToken(sessionToken(index)),
+  secretHash: hashToken(sessionSecret(index)),
   kind: 'regular',
   userId: userId(index),
   deviceType: 'desktop',

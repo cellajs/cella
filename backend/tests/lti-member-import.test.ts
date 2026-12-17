@@ -287,7 +287,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       );
 
       await importLtiMembersOp(context.id, platformOptions);
-      expect(await contextRow(context.id)).toMatchObject({ importReadCount: 3, importIssue: null });
+      expect(await contextRow(context.id)).toMatchObject({ importFoundCount: 3, importIssue: null });
 
       const people = [platformSide.admin, ...learners];
       const names = await db
@@ -335,7 +335,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       const before = await toolSideState(connected);
 
       await importLtiMembersOp(context.id, platformOptions);
-      expect(await contextRow(context.id)).toMatchObject({ importReadCount: 0, importIssue: 'scope_not_granted', membershipsUrl: null });
+      expect(await contextRow(context.id)).toMatchObject({ importFoundCount: 0, importIssue: 'scope_not_granted', membershipsUrl: null });
       expect(await toolSideState(connected)).toEqual(before);
     });
   });
@@ -356,8 +356,8 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     }
   });
 
-  // Attack: a platform's list tries to lower a member's role or remove someone the connection never admitted.
-  it('lowers no organization role and removes no one it did not admit, listed or not', async () => {
+  // Attack: a platform's list tries to lower a member's role or remove someone the connection never provisioned.
+  it('lowers no organization role and removes no one it did not provision, listed or not', async () => {
     const side = await connectToFakePlatform();
     const unlisted = await createFactorOrgUser(call, side.org.tenantId, side.org.id, `lti-${nanoid(8)}`, memberRole);
     await db
@@ -417,7 +417,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     expect(await seated(side, 'lms-stays')).toBe(true);
     expect(await orgMembershipOf(side.admin.id, side.org.id)).toMatchObject({ role: adminRole });
 
-    // The account stays, and the next import that lists the person admits them again.
+    // The account stays, and the next import that lists the person provisions them again.
     await importLtiMembersOp(side.context.id, fakePlatformApi(() => ({ members: [learner('lms-left'), learner('lms-stays')] })).options);
     expect(await seated(side, 'lms-left')).toBe(true);
   });
@@ -436,7 +436,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     const failing = fakePlatformApi(() => new Response('', { status: 500 }));
     await expect(importLtiMembersOp(side.context.id, failing.options)).rejects.toThrow();
     await importLtiMembersOp(side.context.id, fakePlatformApi(() => ({ members: [] })).options);
-    expect(await contextRow(side.context.id)).toMatchObject({ importIssue: null, importReadCount: 0 });
+    expect(await contextRow(side.context.id)).toMatchObject({ importIssue: null, importFoundCount: 0 });
     // A refused list clears the stored membership address; the next step stores one again.
     await importLtiMembersOp(side.context.id, fakePlatformApi(() => new Response(null, { status: 403 })).options);
     expect(await contextRow(side.context.id)).toMatchObject({ importIssue: 'members_refused' });
@@ -485,7 +485,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
 
     await importLtiMembersOp(side.context.id, api.options);
     expect(api.memberReads()).toHaveLength(maxMembersPages);
-    expect(await contextRow(side.context.id)).toMatchObject({ importReadCount: 4, importIssue: 'too_many_members' });
+    expect(await contextRow(side.context.id)).toMatchObject({ importFoundCount: 4, importIssue: 'too_many_members' });
 
     // `member_limit` outranks `too_many_members`: this course's list is too long at every import.
     await limitSeats(side, 0);
@@ -497,7 +497,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       next: url.href,
     }));
     await importLtiMembersOp(side.context.id, another.options);
-    expect(await contextRow(side.context.id)).toMatchObject({ importReadCount: 5, importIssue: 'member_limit' });
+    expect(await contextRow(side.context.id)).toMatchObject({ importFoundCount: 5, importIssue: 'member_limit' });
   });
 
   // Contract: the NRPS 2.0 example (section 2.1) and a Canvas page, whose `Link` header names more than the next.
@@ -573,7 +573,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       { subject: 'sakai-learner', name: 'Kai Sakai' },
     ]);
     expect(vi.mocked(ltiContextRole).mock.calls.map(([{ ltiRoles }]) => ltiRoles)).toContainEqual([lisContextRoles.learner]);
-    expect(await contextRow(side.context.id)).toMatchObject({ importReadCount: 3, importIssue: null });
+    expect(await contextRow(side.context.id)).toMatchObject({ importFoundCount: 3, importIssue: null });
   });
 
   // Contract: hosted Canvas, whose bare-host `authorization_server` is the assertion's audience as given.
@@ -595,7 +595,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     expect(token.url.href).toBe('https://sso.canvaslms.com/login/oauth2/token');
     expect(decodeJwt(token.params?.get('client_assertion') ?? '')).toMatchObject({ iss: '10000000000001', aud: ['sso.canvaslms.com'] });
     expect(api.memberReads().map(({ url }) => url.href)).toEqual([`${canvas.membershipsUrl('1')}?limit=50`, second]);
-    expect(await contextRow(context.id)).toMatchObject({ importReadCount: 2, importIssue: null });
+    expect(await contextRow(context.id)).toMatchObject({ importFoundCount: 2, importIssue: null });
   });
 
   // Contract: Moodle names no `authorization_server` and lists institution and system roles beside the context role.
@@ -623,7 +623,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       `${moodle.membershipsUrl('2')}?limit=50&from=50`,
     ]);
     expect(vi.mocked(ltiContextRole).mock.calls.map(([{ ltiRoles }]) => ltiRoles)).toContainEqual(teacherRoles);
-    expect(await contextRow(context.id)).toMatchObject({ importReadCount: 2, importIssue: null });
+    expect(await contextRow(context.id)).toMatchObject({ importFoundCount: 2, importIssue: null });
   });
 
   // NRPS takes the `Link` header from RFC 8288: a relative next link resolves against the page's address.
@@ -640,7 +640,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       `${side.context.membershipsUrl}?limit=50`,
       `${side.context.membershipsUrl}?page=2`,
     ]);
-    expect(await contextRow(side.context.id)).toMatchObject({ importReadCount: 2, importIssue: null });
+    expect(await contextRow(side.context.id)).toMatchObject({ importFoundCount: 2, importIssue: null });
   });
 
   // Contract: Sakai answers 400 to a token without the roster scope, a refusal that is never retried.
@@ -655,7 +655,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     await importLtiMembersOp(side.context.id, { ...api.options, isLastAttempt: false }).catch(() => undefined);
     expect(api.memberReads()).toHaveLength(1);
     const membershipsUrl = kept ? side.context.membershipsUrl : null;
-    expect(await contextRow(side.context.id)).toMatchObject({ importReadCount: 0, importIssue: issue, membershipsUrl });
+    expect(await contextRow(side.context.id)).toMatchObject({ importFoundCount: 0, importIssue: issue, membershipsUrl });
   });
 
   // Attack: a next link to another origin or path would receive the installation's token.
@@ -668,7 +668,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
 
     await importLtiMembersOp(side.context.id, api.options);
     expect(api.memberReads()).toHaveLength(1);
-    expect(await contextRow(side.context.id)).toMatchObject({ importReadCount: 0, importIssue: 'address_refused' });
+    expect(await contextRow(side.context.id)).toMatchObject({ importFoundCount: 0, importIssue: 'address_refused' });
     expect(await ltiIdentities(side.issuer)).toEqual([]);
   });
 
@@ -698,7 +698,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     await importLtiMembersOp(side.context.id, api.options);
 
     expect((await ltiIdentities(side.issuer)).map(({ subject }) => subject).sort()).toEqual(['lms-early', 'lms-teacher']);
-    expect(await contextRow(side.context.id)).toMatchObject({ importReadCount: 3, importIssue: 'member_limit' });
+    expect(await contextRow(side.context.id)).toMatchObject({ importFoundCount: 3, importIssue: 'member_limit' });
     expect(await named(early.userId)).toBe('Grace Hopper');
     expect(await named(side.admin.id)).toBe(adminName);
   });
@@ -715,7 +715,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     }));
     await importLtiMembersOp(side.context.id, api.options);
     expect((await ltiIdentities(side.issuer)).map(({ subject }) => subject)).toEqual(['lms-learner']);
-    expect(await contextRow(side.context.id)).toMatchObject({ importReadCount: 3, importIssue: 'no_role' });
+    expect(await contextRow(side.context.id)).toMatchObject({ importFoundCount: 3, importIssue: 'no_role' });
   });
 
   // Attack: two tenants registered at one platform read one membership address, never with each other's token.
@@ -854,7 +854,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     const api = fakePlatformApi(() => ({ members: [] }));
     await importLtiMembersOp(side.context.id, api.options);
     expect(api.requests).toEqual([]);
-    expect(await contextRow(side.context.id)).toMatchObject({ importReadCount: 0, importIssue: 'register_again' });
+    expect(await contextRow(side.context.id)).toMatchObject({ importFoundCount: 0, importIssue: 'register_again' });
   });
 
   // Attack: tenant admins could enable a deleted connection's service account and give it a key.
@@ -954,8 +954,8 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     expect(account.status).toBe('disabled');
   });
 
-  // Attack: a session made while a connection's delete waits for an import could stay live after the delete.
-  it('leaves no live session of a connection deleted while an import writes a person', async () => {
+  // Attack: a session made while a connection's delete waits for an import could stay active after the delete.
+  it('leaves no active session of a connection deleted while an import writes a person', async () => {
     const side = await connectToFakePlatform();
     const importing = await openTransaction((tx) => holdConnection({ var: { db: tx } }, { id: side.connection.id }));
     const deleting = call(deleteLtiConnection, { path: { ...side.path, connectionId: side.connection.id }, headers: side.headers });
@@ -1006,7 +1006,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
 
     const listed = await call(listLtiContexts, { path: own.path, headers: own.headers });
     expect(dataOf(listed).results).toEqual([
-      expect.objectContaining({ id: own.context.id, channel: expect.objectContaining({ id: own.org.id }), importReadCount: 1, importIssue: null }),
+      expect.objectContaining({ id: own.context.id, channel: expect.objectContaining({ id: own.org.id }), importFoundCount: 1, importIssue: null }),
     ]);
 
     const member = await createFactorOrgUser(call, own.org.tenantId, own.org.id, `lti-${nanoid(8)}`, memberRole);

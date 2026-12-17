@@ -47,7 +47,7 @@ export type MemberCountReads = Record<MemberCountProductType, SQL>;
 export const memberCountReads = (ctx: TenantOrgIdsContext & AccessContext): MemberCountReads =>
   recordFromKeys(appConfig.memberCountProductTypes, (type) => listedProductsWhere(ctx, getEntityTable(type)));
 
-const liveAuthoredWhere = (productType: MemberCountProductType, channelType: ChannelEntityType, channelId: string, readable: SQL) => {
+const existingAuthoredWhere = (productType: MemberCountProductType, channelType: ChannelEntityType, channelId: string, readable: SQL) => {
   const t = memberCountTable(productType);
   return and(
     eq(t.createdBy, usersTable.id),
@@ -58,7 +58,7 @@ const liveAuthoredWhere = (productType: MemberCountProductType, channelType: Cha
   );
 };
 
-const newestStamp = (t: MemberCountTable): PgColumn => t.publishedAt ?? t.createdAt;
+const newestActivityAt = (t: MemberCountTable): PgColumn => t.publishedAt ?? t.createdAt;
 
 /**
  * Select fragment, to run under `tenantRead`; a product count takes only rows the caller may list (`reads`).
@@ -80,15 +80,15 @@ export const memberCountsSelect = (access: Access<ActorBinding>, channelType: Ch
 
   const productPairs = appConfig.memberCountProductTypes.map((type) => {
     const table = memberCountTable(type);
-    const where = liveAuthoredWhere(type, channelType, channelId, reads[type]);
+    const where = existingAuthoredWhere(type, channelType, channelId, reads[type]);
     return sql`${sql.raw(`'${type}'`)}, (SELECT count(*)::int FROM ${table} WHERE ${where})`;
   });
 
-  // Epoch ms of the member's latest live row per product type; null when never.
+  // Epoch ms of the member's latest existing row per product type; null when never.
   const activityPairs = appConfig.memberCountProductTypes.map((type) => {
     const table = memberCountTable(type);
-    const where = liveAuthoredWhere(type, channelType, channelId, reads[type]);
-    return sql`${sql.raw(`'${type}'`)}, (SELECT (extract(epoch from max(${newestStamp(table)})) * 1000)::bigint
+    const where = existingAuthoredWhere(type, channelType, channelId, reads[type]);
+    return sql`${sql.raw(`'${type}'`)}, (SELECT (extract(epoch from max(${newestActivityAt(table)})) * 1000)::bigint
       FROM ${table} WHERE ${where})`;
   });
 
@@ -107,8 +107,8 @@ export const lastPostedAtOrder = (channelType: ChannelEntityType, channelId: str
   const primary = appConfig.memberCountProductTypes[0];
   if (!primary) return sql`'-infinity'`;
   const table = memberCountTable(primary);
-  return sql`coalesce((SELECT max(${newestStamp(table)}) FROM ${table}
-    WHERE ${liveAuthoredWhere(primary, channelType, channelId, reads[primary])}), '-infinity')`;
+  return sql`coalesce((SELECT max(${newestActivityAt(table)}) FROM ${table}
+    WHERE ${existingAuthoredWhere(primary, channelType, channelId, reads[primary])}), '-infinity')`;
 };
 
 /** Response shape of `member.counts`; a membership key is absent unless the caller reads that channel type whole. */

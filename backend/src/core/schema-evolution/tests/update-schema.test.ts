@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createUpdateSchema } from '#/core/schema-evolution/update-schema';
 import { applyArrayDelta, arrayDeltaSchema } from '#/core/stx/array-delta';
 import { _resetHLC, compareHLC, maxClockSkewMs } from '#/core/stx/hlc';
-import { resolveServerUpdateOps } from '#/core/stx/resolve-update';
+import { resolveServerFieldOps } from '#/core/stx/resolve-update';
 
 const stx = (fieldTimestamps: Record<string, string>) => ({ mutationId: 'm1', sourceId: 's1', fieldTimestamps });
 const hlc = '100:0001:aaaaa';
@@ -55,13 +55,13 @@ describe('arrayDeltaSchema', () => {
   });
 });
 
-describe('resolveServerUpdateOps', () => {
-  it('stamps a server write newer than the stored stamp', () => {
-    // Ahead of the wall clock but inside the skew bound: the server stamp must still come after this stored stamp.
+describe('resolveServerFieldOps', () => {
+  it('gives a server write an HLC timestamp newer than the stored one', () => {
+    // Ahead of the wall clock but inside the skew bound: the server's HLC timestamp must still come after this stored one.
     const storedHLC = `${Date.now() + maxClockSkewMs / 2}:0007:aaaaa`;
     const entity = { id: 'a1', title: 'old', stx: { mutationId: 'm0', sourceId: 's0', fieldTimestamps: { title: storedHLC } } };
 
-    const resolved = resolveServerUpdateOps(entity, { title: 'new' });
+    const resolved = resolveServerFieldOps(entity, { title: 'new' });
     expect(resolved.changed).toBe(true);
     if (!resolved.changed) return;
     expect(resolved.values).toEqual({ title: 'new' });

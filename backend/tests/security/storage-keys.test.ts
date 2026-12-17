@@ -8,7 +8,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { adminRole, defaultHeaders, overrideConfig } from '../fixtures';
-import { adminDb, expectRefusal } from '../helpers';
+import { expectRefusal, maintenanceDb } from '../helpers';
 import { attachmentBody, seedAttachmentHome } from '../hierarchy-helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
 import { createAppClient, dataOf } from '../test-client';
@@ -48,11 +48,11 @@ describe('Attachment storage keys', async () => {
     });
 
   const rowExists = async (id: string) =>
-    (await adminDb.select({ id: attachmentsTable.id }).from(attachmentsTable).where(eq(attachmentsTable.id, id))).length > 0;
+    (await maintenanceDb.select({ id: attachmentsTable.id }).from(attachmentsTable).where(eq(attachmentsTable.id, id))).length > 0;
 
   const storageOf = async (id: string) =>
     (
-      await adminDb
+      await maintenanceDb
         .select({ publicBucket: attachmentsTable.publicBucket, bucketName: attachmentsTable.bucketName })
         .from(attachmentsTable)
         .where(eq(attachmentsTable.id, id))
@@ -112,8 +112,8 @@ describe('Attachment storage keys', async () => {
 
   /** Reinserts the row with `original` as its key, as an unchecked insert would: no update changes a stored key. */
   const plantKeys = async (id: string, original: string) => {
-    const [row] = await adminDb.delete(attachmentsTable).where(eq(attachmentsTable.id, id)).returning();
-    return adminDb
+    const [row] = await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.id, id)).returning();
+    return maintenanceDb
       .insert(attachmentsTable)
       .values({ ...row, keys: { original } })
       .returning({ id: attachmentsTable.id });
@@ -225,7 +225,7 @@ describe('Attachment storage keys', async () => {
       });
 
     const keysOf = async (id: string) =>
-      (await adminDb.select({ keys: attachmentsTable.keys }).from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0]?.keys;
+      (await maintenanceDb.select({ keys: attachmentsTable.keys }).from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0]?.keys;
 
     const createLocal = async () => {
       const id = generateId();
@@ -275,7 +275,7 @@ describe('Attachment storage keys', async () => {
 
     it('must not link keys to a deleted attachment', async () => {
       const id = await createLocal();
-      await adminDb.update(attachmentsTable).set({ deletedAt: new Date().toISOString() }).where(eq(attachmentsTable.id, id));
+      await maintenanceDb.update(attachmentsTable).set({ deletedAt: new Date().toISOString() }).where(eq(attachmentsTable.id, id));
 
       const { response, error } = await link(id, { original: keyOf(attacker, 'late.png') });
       await expectRefusal({ response, error }, 404, 'not_found');

@@ -11,7 +11,7 @@ import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { getEntityTable } from '#/tables';
 import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders } from '../fixtures';
-import { adminDb } from '../helpers';
+import { maintenanceDb } from '../helpers';
 import { insertAttachmentIn, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -25,7 +25,7 @@ describe('Share links', async () => {
   const { baseApp } = await import('#/routes');
   // An address of its own: the link limiter counts refusals per address.
   const headers = { ...defaultHeaders, 'x-forwarded-for': `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}` };
-  const anonymous = (path: string) => baseApp.request(path, { headers });
+  const visitor = (path: string) => baseApp.request(path, { headers });
   const newCode = () => `7${nanoid().slice(0, 11)}`;
 
   let live: TestTenant;
@@ -35,7 +35,7 @@ describe('Share links', async () => {
   const refused: Record<string, string> = {};
 
   const numberOf = async (id: string) =>
-    (await adminDb.select({ number: attachmentsTable.number }).from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0]?.number;
+    (await maintenanceDb.select({ number: attachmentsTable.number }).from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0]?.number;
 
   beforeAll(async () => {
     live = await createTestTenant(call, 'share-links-live');
@@ -52,7 +52,7 @@ describe('Share links', async () => {
       body: {},
       headers: { ...defaultHeaders, Cookie: live.sessionCookie },
     });
-    code = (await adminDb.select({ shareCode: attachmentsTable.shareCode }).from(attachmentsTable).where(eq(attachmentsTable.id, sharedId)))[0]
+    code = (await maintenanceDb.select({ shareCode: attachmentsTable.shareCode }).from(attachmentsTable).where(eq(attachmentsTable.id, sharedId)))[0]
       ?.shareCode as string;
     label = `a${await numberOf(sharedId)}`;
     expect(dataOf(shared).link.endsWith(`/${code}/${label}`)).toBe(true);
@@ -83,7 +83,7 @@ describe('Share links', async () => {
       'an ended share': `/links/${ended.shareCode}`,
       'a deleted row': `/links/${deleted.shareCode}`,
       'an unpublished row': `/links/${draft.shareCode}`,
-      'a tenant that serves no public read': `/links/${demoShare.shareCode}`,
+      'a tenant that serves no visitor read': `/links/${demoShare.shareCode}`,
       'a channel link': '/links/4k9qx2m',
       "a channel link with a file's number": `/links/4k9qx2m/${label}`,
     });
@@ -93,7 +93,7 @@ describe('Share links', async () => {
 
   it('opens the shared row, with or without its label or typed in capitals, on a page that sends no referrer and is not indexed', async () => {
     for (const path of [`/links/${code}/${label}`, `/links/${code}`, `/links/${code.toUpperCase()}/${label.toUpperCase()}`]) {
-      const response = await anonymous(path);
+      const response = await visitor(path);
       expect(response.status, path).toBe(200);
       expect(response.headers.get('Referrer-Policy')).toBe('no-referrer');
       expect(response.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
@@ -106,12 +106,12 @@ describe('Share links', async () => {
   });
 
   it('must not tell a link that opens nothing from a code that never existed', async () => {
-    const never = await anonymous(`/links/${newCode()}`);
+    const never = await visitor(`/links/${newCode()}`);
     expect(never.status).toBe(404);
     const reference = await never.text();
 
     for (const [reason, path] of Object.entries(refused)) {
-      const response = await anonymous(path);
+      const response = await visitor(path);
       expect(response.status, reason).toBe(404);
       expect(response.headers.get('Referrer-Policy'), reason).toBe('no-referrer');
       expect(await response.text(), reason).toBe(reference);
@@ -120,7 +120,7 @@ describe('Share links', async () => {
 
   it("answers no channel's code: no channel table holds one and no channel schema names one", async () => {
     const tables = appConfig.channelEntityTypes.map((type) => getTableName(getEntityTable(type)));
-    const { rows } = await adminDb.execute<{ table_name: string }>(
+    const { rows } = await maintenanceDb.execute<{ table_name: string }>(
       sql`SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'code' AND table_name IN ${tables}`,
     );
     expect(rows).toEqual([]);

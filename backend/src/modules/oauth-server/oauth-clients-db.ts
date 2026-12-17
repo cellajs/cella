@@ -26,16 +26,16 @@ export const oauthClientsTable = snakeCase.table(
     tenantId: varchar({ length: tenantIdLength }).references(() => tenantsTable.id, { onDelete: 'cascade' }),
     /** The LTI tool's key set, read to verify the assertions its installations sign token requests with. */
     jwksUri: varchar({ length: maxLength.url }),
-    /** Where an LTI launch starts: the LTI tool's login initiation address. */
+    /** Where an LTI launch starts: the LTI tool's login initiation URL. */
     initiateLoginUri: varchar({ length: maxLength.url }),
-    /** The LTI tool's configuration as the platform recorded it, its launch addresses included. */
+    /** The LTI tool's configuration as the platform recorded it, its launch URLs included. */
     ltiToolConfig: jsonb().$type<LtiToolConfig>(),
     /** Access scopes the LTI tool's registration asked for, of those the platform knows: the most an admin grants. */
     requestedScopes: jsonb().$type<AccessScope[]>(),
     ...auditColumns(),
   },
   (table) => [
-    // An LTI registration holds every address a launch needs, and no other client holds LTI addresses.
+    // An LTI registration holds every URL a launch needs, and no other client holds LTI URLs.
     check(
       'oauth_clients_lti_check',
       sql`(${table.ltiToolConfig} IS NULL) = (${table.initiateLoginUri} IS NULL) AND (${table.ltiToolConfig} IS NULL OR ${table.jwksUri} IS NOT NULL)`,

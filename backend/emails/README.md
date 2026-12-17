@@ -30,7 +30,7 @@ Escaping leaves `evil.com` as text, and mail apps turn such text into a link. An
 
 Per-recipient props leave the render as Brevo placeholders, and Brevo fills them per recipient: `{{params.x}}` comes out HTML-escaped, so pass these values as plain text. A value that is HTML the app built itself, with every user-derived fragment escaped, is declared in the template's `htmlParams` with its `SafeHtml` policy. The mailer sanitizes it by that policy and Brevo prints it through `{{params.x|safe}}`.
 
-Brevo reads the subject and body as templates. The mailer's `neutralizeBrevoTags` keeps only its own placeholders and writes every other tag opener (`{{`, `{%`, `{#`) as plain text.
+Brevo reads the subject line and body as templates. The mailer's `neutralizeBrevoTags` keeps only its own placeholders and writes every other tag opener (`{{`, `{%`, `{#`) as plain text.
 
 ## Rendering
 
@@ -48,7 +48,7 @@ Gmail's apps and Outlook for Windows recolor an email for dark mode on their own
 
 ## Chat text
 
-A system message, such as a new request or the record of a removed tenant, goes to the operator's [system room](../../cella/docs/deployment/RUNBOOKS.md#the-system-room) in Matrix, and to email where the room does not take it. Its template opts in with `chat(lng, statics, details)` beside `translate` and `component`. It returns a `ChatText` from [chat-text.ts](chat-text.ts):
+A system message, such as a new submission or the record of a removed tenant, goes to the operator's [system room](../../cella/docs/deployment/RUNBOOKS.md#the-system-room) in Matrix, and to email where the room does not take it. Its template opts in with `chat(lng, statics, details)` beside `translate` and `component`. It returns a `ChatText` from [chat-text.ts](chat-text.ts):
 
 - `headlineHtml`: translated inline HTML from a key under `chat.*` in the `backend` namespace. The first line, which a phone shows.
 - `quote`: plain text a person typed, or a record's lines.

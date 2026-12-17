@@ -13,7 +13,7 @@ const baseInfiniteQueryOptions = {
   getNextPageParam: (lastPage: ListPage<unknown>): PageParam | undefined => lastPage.nextPageToken,
 };
 
-/** A list starts over at most once a minute: a failing token from a fresh first page is a server fault and toasts. */
+/** A list starts over at most once a minute: a failing token from a new first page is a server fault and toasts. */
 const restartIntervalMs = 60_000;
 
 const restartedAtByQuery = new Map<string, number>();
@@ -57,12 +57,12 @@ export const tokenPaging = <TPage extends ListPage<unknown>>(
   ...baseInfiniteQueryOptions,
 });
 
-type Live<T> = Exclude<T, { deletedAt: string }>;
+type Existing<T> = Exclude<T, { deletedAt: string }>;
 
-/** For a page outside a range read, which holds no tombstones: the filter only narrows the row type. */
-export const liveRows = <T extends { deletedAt: string | null }>({ results, ...page }: ListPage<T>): ListPage<Live<T>> => ({
+/** For a page outside a range fetch, which holds no tombstones: the filter only narrows the row type. */
+export const existingRows = <T extends { deletedAt: string | null }>({ results, ...page }: ListPage<T>): ListPage<Existing<T>> => ({
   ...page,
-  results: results.filter((item): item is Live<T> => item.deletedAt === null),
+  results: results.filter((item): item is Existing<T> => item.deletedAt === null),
 });
 
 /** Parts whose absence on a row means the list was fetched without asking for them. */

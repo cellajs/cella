@@ -235,7 +235,7 @@ describe('filtered list refetch for a new row', () => {
     registerEqualityFilterKeys(comment, ['itemId']);
   }
 
-  function seedLists(filtersByName: Record<string, Record<string, unknown>>) {
+  function primeLists(filtersByName: Record<string, Record<string, unknown>>) {
     for (const filters of Object.values(filtersByName)) {
       queryClient.setQueryData(listKey(filters), { results: [], totalSize: 0 });
     }
@@ -256,7 +256,7 @@ describe('filtered list refetch for a new row', () => {
 
   it('refetches after a delta fetch only the lists that one of the new rows can belong to', async () => {
     registerComments([newComment, { id: 'comment-3', organizationId: 'org-1', itemId: 'item-3' }]);
-    seedLists({ ...lists, thirdItem: { itemId: 'item-3' } });
+    primeLists({ ...lists, thirdItem: { itemId: 'item-3' } });
 
     await readRange(comment, 'org-1', 'tenant-1', { afterSeq: 8, untilSeq: 10 });
 
@@ -274,7 +274,7 @@ describe('filtered list refetch for a new row', () => {
 
   it('refetches a filtered list it cannot rule a new row out of: the row lacks the declared field, or the type declares none', async () => {
     registerComments([{ id: 'comment-4', organizationId: 'org-1' }]);
-    seedLists({ otherItem: lists.otherItem });
+    primeLists({ otherItem: lists.otherItem });
     await readRange(comment, 'org-1', 'tenant-1', { afterSeq: 10, untilSeq: 11 });
     expect(isInvalidated(lists.otherItem)).toBe(true);
 

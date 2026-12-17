@@ -57,6 +57,6 @@ export const channelIdColumnsOf = (entity: MembershipChannel): { organizationId:
   return { ...columns, organizationId };
 };
 
-/** Whether a new invitation starts `held` until the channel's publish, its email unsent and its invitee kept out. */
-export const isHeldInvitation = (channelType: ChannelEntityType, channel: { publishedAt: string | null }, role: EntityRole) =>
+/** Whether a new invitation starts as a `draft` until the channel's publish, its email unsent and its invitee kept out. */
+export const isDraftInvitation = (channelType: ChannelEntityType, channel: { publishedAt: string | null }, role: EntityRole) =>
   channel.publishedAt === null && !hierarchy.getPrepareRoles(channelType).includes(role);

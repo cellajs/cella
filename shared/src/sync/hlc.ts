@@ -9,9 +9,9 @@ function hashSourceId(sourceId: string): string {
   return Math.abs(hash).toString(36).padStart(5, '0').slice(0, 5);
 }
 
-/** The HLC string `millis:counter:sourceHash` that the frontend, the backend and bench stamp a field with. */
+/** The HLC timestamp `millis:counter:sourceHash` that the frontend, the backend and bench give a field. */
 export const formatHlc = (millis: number | bigint, counter: number | bigint, sourceId: string): string =>
   `${millis}:${String(counter).padStart(4, '0')}:${hashSourceId(sourceId)}`;
 
-/** The source hash an HLC string ends with: two stamps of one tab's writes share it. */
-export const hlcSourceOf = (stamp: string): string => stamp.slice(stamp.lastIndexOf(':') + 1);
+/** The source hash an HLC string ends with: two HLC timestamps of one browser tab's writes share it. */
+export const hlcSourceOf = (timestamp: string): string => timestamp.slice(timestamp.lastIndexOf(':') + 1);

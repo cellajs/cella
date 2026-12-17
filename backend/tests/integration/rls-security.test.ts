@@ -8,7 +8,7 @@ import { numberedProductTypes } from 'shared/numbered-products';
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { getRows, testAdminRoleDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { baseDb as adminDb, type DbOrTx } from '#/db/db';
+import { type DbOrTx, baseDb as maintenanceDb } from '#/db/db';
 import { membershipImmutableColumns } from '#/db/immutability-triggers';
 import { tenantReadById } from '#/db/tenant-transaction';
 import { buildInsertableProduct } from '#/mocks';
@@ -49,7 +49,7 @@ async function seedEntityHierarchy(plan: TestEntityHierarchyPlan, tenantId: stri
       row.ancestorColumns.map((column) => sql`${column.id}`),
       sql`, `,
     );
-    await adminDb.execute(sql`
+    await maintenanceDb.execute(sql`
       INSERT INTO ${sql.raw(quoteIdent(row.tableName))}
         (id, tenant_id, entity_type, name, slug, created_by, ${ancestorNames})
       VALUES
@@ -59,7 +59,7 @@ async function seedEntityHierarchy(plan: TestEntityHierarchyPlan, tenantId: stri
   }
 }
 
-async function cleanupEntityHierarchy(executor: Pick<typeof adminDb, 'execute'>, ...plans: TestEntityHierarchyPlan[]) {
+async function cleanupEntityHierarchy(executor: Pick<typeof maintenanceDb, 'execute'>, ...plans: TestEntityHierarchyPlan[]) {
   for (const row of plans.flatMap((plan) => plan.seedChannelRows).reverse()) {
     await executor.execute(sql`DELETE FROM ${sql.raw(quoteIdent(row.tableName))} WHERE id = ${row.id}`);
   }
@@ -79,7 +79,7 @@ interface RlsProductFixture {
   homeChannelId: string;
   plan: TestEntityHierarchyPlan;
   insert: (exec: NodePgDatabase | NodePgTx, p: { id: string; tenantId: string; createdBy: string }) => Promise<unknown>;
-  /** Seeds the row on the admin connection; idempotent. */
+  /** Seeds the row on the maintenance connection; idempotent. */
   seed: () => Promise<void>;
   cleanup: () => Promise<void>;
 }
@@ -123,13 +123,13 @@ const makeRlsProductFixture = (entityType: ProductEntityType): RlsProductFixture
       await exec.insert(table).values(buildRow(p));
     },
     seed: async () => {
-      await adminDb
+      await maintenanceDb
         .insert(table)
         .values(buildRow({ id: rowId, tenantId: tenantAId, createdBy: userAId }, { name: rowName }))
         .onConflictDoNothing();
     },
     cleanup: async () => {
-      await adminDb.delete(table).where(eq(table.id, rowId));
+      await maintenanceDb.delete(table).where(eq(table.id, rowId));
     },
   };
 };
@@ -141,14 +141,14 @@ let activeRlsProducts: { type: string; fixture: RlsProductFixture }[] = [];
 
 async function checkRolesExist(): Promise<boolean> {
   const rows = getRows<{ exists: boolean }>(
-    await adminDb.execute(sql`SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'runtime_role') as exists`),
+    await maintenanceDb.execute(sql`SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'runtime_role') as exists`),
   );
   return rows[0]?.exists === true;
 }
 
 async function tableExists(tableName: string): Promise<boolean> {
   const rows = getRows<{ exists: boolean }>(
-    await adminDb.execute(sql`
+    await maintenanceDb.execute(sql`
       SELECT EXISTS (
         SELECT 1
         FROM information_schema.tables
@@ -166,9 +166,9 @@ async function checkRequiredTablesExist(): Promise<boolean> {
   return results.every(Boolean);
 }
 
-/** Seed via adminDb (superuser) so RLS does not block the inserts. */
+/** Seed via maintenanceDb (superuser) so RLS does not block the inserts. */
 async function setupTestData() {
-  await adminDb.execute(sql`
+  await maintenanceDb.execute(sql`
     INSERT INTO tenants (id, status, created_at, updated_at)
     VALUES
       (${tenantAId}, 'active', NOW(), NOW()),
@@ -177,13 +177,13 @@ async function setupTestData() {
   `);
 
   // users.id is a foreign key to actors.id, so the actor row comes first
-  await adminDb.execute(sql`
+  await maintenanceDb.execute(sql`
     INSERT INTO actors (id, kind, created_at)
     VALUES (${userAId}, 'user', NOW()), (${userBId}, 'user', NOW())
     ON CONFLICT (id) DO NOTHING
   `);
 
-  await adminDb.execute(sql`
+  await maintenanceDb.execute(sql`
     INSERT INTO users (id, entity_type, name, slug, email, created_at)
     VALUES
       (${userAId}, 'user', 'RLS User A', ${`rls-user-a-${Date.now()}`}, ${`rls-a-${Date.now()}@test.com`}, NOW()),
@@ -191,7 +191,7 @@ async function setupTestData() {
     ON CONFLICT (id) DO NOTHING
   `);
 
-  await adminDb.execute(sql`
+  await maintenanceDb.execute(sql`
     INSERT INTO organizations (id, entity_type, tenant_id, name, slug, created_by, created_at)
     VALUES
       (${organizationAId}, 'organization', ${tenantAId}, 'RLS Org A', ${`rls-org-a-${Date.now()}`}, ${userAId}, NOW()),
@@ -203,7 +203,7 @@ async function setupTestData() {
     await seedEntityHierarchy(fixture.plan, tenantAId, userAId, `rls-a-${Date.now()}`);
   }
 
-  await adminDb.execute(sql`
+  await maintenanceDb.execute(sql`
     INSERT INTO memberships (id, tenant_id, channel_type, channel_id, user_id, role, created_by, display_order, organization_id)
     VALUES
       (${membershipAId}, ${tenantAId}, 'organization', ${organizationAId}, ${userAId}, 'admin', ${userAId}, 1, ${organizationAId}),
@@ -217,7 +217,7 @@ async function setupTestData() {
 
   // Activity row for the append-only trigger test; table_name is a plain varchar with no FK.
   const activityTable = activeRlsProducts[0]?.fixture.table ?? 'attachments';
-  await adminDb.execute(sql`
+  await maintenanceDb.execute(sql`
     INSERT INTO activities (id, tenant_id, action, table_name, type, created_at)
     VALUES (${activityAId}, ${tenantAId}, 'create', ${activityTable}, 'entity', NOW())
     ON CONFLICT DO NOTHING
@@ -226,19 +226,19 @@ async function setupTestData() {
 
 /** Reverse creation order, FKs require it. */
 async function cleanupTestData() {
-  await adminDb.execute(sql`DELETE FROM activities WHERE id = ${activityAId}`);
+  await maintenanceDb.execute(sql`DELETE FROM activities WHERE id = ${activityAId}`);
   for (const { fixture } of activeRlsProducts) {
     await fixture.cleanup();
   }
   // One transaction: the organization-keeps-an-admin check is deferred to commit, when the organizations are gone too.
-  await adminDb.transaction(async (tx) => {
+  await maintenanceDb.transaction(async (tx) => {
     await tx.execute(sql`DELETE FROM memberships WHERE id IN (${membershipAId}, ${membershipBId})`);
     await cleanupEntityHierarchy(tx, ...activeRlsProducts.map(({ fixture }) => fixture.plan));
     await tx.execute(sql`DELETE FROM organizations WHERE id IN (${organizationAId}, ${organizationBId})`);
   });
-  await adminDb.execute(sql`DELETE FROM users WHERE id IN (${userAId}, ${userBId})`);
-  await adminDb.execute(sql`DELETE FROM actors WHERE id IN (${userAId}, ${userBId})`);
-  await adminDb.execute(sql`DELETE FROM tenants WHERE id IN (${tenantAId}, ${tenantBId})`);
+  await maintenanceDb.execute(sql`DELETE FROM users WHERE id IN (${userAId}, ${userBId})`);
+  await maintenanceDb.execute(sql`DELETE FROM actors WHERE id IN (${userAId}, ${userBId})`);
+  await maintenanceDb.execute(sql`DELETE FROM tenants WHERE id IN (${tenantAId}, ${tenantBId})`);
 }
 
 /** Unwrap DrizzleQueryError to the PG error so trigger/constraint messages can be matched. */
@@ -250,7 +250,7 @@ const unwrapDrizzle = <T>(promise: Promise<T>) =>
 /** Avoids an `as unknown as` cast between a transaction and the database. */
 type NodePgTx = Parameters<Parameters<NodePgDatabase['transaction']>[0]>[0];
 
-/** Runs `run` as the runtime role with the tenant set, as a request does. */
+/** Runs `run` as `runtime_role` with the tenant set, as a request does. */
 const asRuntimeRole = <R>(tenantId: string, run: (tx: NodePgTx) => Promise<R>): Promise<R> =>
   runtimeDb.transaction(async (tx) => {
     await tx.execute(sql`SELECT set_config('app.tenant_id', ${tenantId}, true)`);
@@ -293,7 +293,7 @@ async function queryWithoutChannel<T = Record<string, unknown>>(queryFn: (tx: No
 describe('RLS Security Tests', () => {
   // The read transaction of code with no request behind it (CDC listeners, jobs): the app's own helper, not a copy.
   describe('tenantReadById', () => {
-    it('sets the tenant context for the transaction only, with no deleted rows', async () => {
+    it('sets the tenant for its transaction only, with no deleted rows', async () => {
       const inside = await tenantReadById(tenantAId, async (tx) =>
         getRows<{ tenant: string; deleted: string }>(
           await tx.execute(sql`
@@ -305,7 +305,7 @@ describe('RLS Security Tests', () => {
       expect(inside[0]).toEqual({ tenant: tenantAId, deleted: 'false' });
 
       // Transaction-scoped: the pooled connection carries no tenant into its next statement.
-      const after = getRows<{ value: string | null }>(await adminDb.execute(sql`SELECT current_setting('app.tenant_id', true) AS value`));
+      const after = getRows<{ value: string | null }>(await maintenanceDb.execute(sql`SELECT current_setting('app.tenant_id', true) AS value`));
       expect(after[0]?.value ?? '').toBe('');
     });
 
@@ -331,7 +331,7 @@ describe('RLS Security Tests', () => {
       expect(ran).toBe(false);
     });
 
-    it('keeps a nested transaction a savepoint: its failure undoes its own work and keeps the tenant context', async () => {
+    it('keeps a nested transaction a savepoint: its failure undoes its own work and keeps the tenant of the transaction', async () => {
       const after = await tenantReadById(tenantAId, async (tx) => {
         await tx.execute(sql`SELECT set_config('app.probe', 'outer', true)`);
         await expect(
@@ -348,7 +348,7 @@ describe('RLS Security Tests', () => {
     });
 
     it('returns the connection of a failed transaction to the pool', async () => {
-      const pool = adminDb.$client;
+      const pool = maintenanceDb.$client;
       const poolMax = 'totalCount' in pool ? (pool.options.max ?? 10) : 10;
       for (let attempt = 0; attempt <= poolMax; attempt++) {
         await expect(tenantReadById(tenantAId, () => Promise.reject(new Error('failed read')))).rejects.toThrow('failed read');
@@ -419,14 +419,14 @@ const rlsSuiteReady = await (async () => {
       expect(rows[0].id).toBe(attachmentAId);
     });
 
-    it('should deny access to attachments without tenant context', async () => {
+    it('should deny access to attachments in a transaction without a tenant', async () => {
       const rows = await queryWithoutChannel(async (tx) => tx.execute(sql`SELECT id FROM attachments WHERE id = ${attachmentAId}`));
       expect(rows).toHaveLength(0);
     });
   });
 
   describe('Unseen counts (seen-tracking RLS regression)', () => {
-    // RLS hides every row from a `runtime_role` read with no tenant set: unseen reads must run with tenant context.
+    // RLS hides every row from a `runtime_role` read with no tenant set: unseen reads must run in a transaction of the tenant.
     interface UnseenRow {
       channelId: string;
       productType: string;
@@ -444,7 +444,7 @@ const rlsSuiteReady = await (async () => {
         readableWhereByType: Object.fromEntries(appConfig.seenTrackedProductTypes.map((type) => [type, sql`true`])),
       });
 
-    it('counts in-window unseen entities under tenant context', async () => {
+    it('counts in-window unseen entities in a transaction of the tenant', async () => {
       if (!rolesAvailable || !requiredTablesAvailable || !seenByAvailable || !trackedFixture) return;
       const rows = await queryAsRuntimeRole<UnseenRow>(tenantAId, countUnseen);
       const homeRow = rows.find((r) => r.channelId === trackedFixture.homeChannelId);
@@ -453,16 +453,16 @@ const rlsSuiteReady = await (async () => {
       expect(homeRow?.unseenCount).toBe(1);
     });
 
-    it('returns zero without tenant context (RLS regression canary)', async () => {
+    it('returns zero in a transaction without a tenant (RLS regression canary)', async () => {
       if (!rolesAvailable || !requiredTablesAvailable || !seenByAvailable || !trackedFixture) return;
-      // Fails if getUnseenCounts drops back to a context-less baseDb read.
+      // Fails if getUnseenCounts drops back to a baseDb read without a tenant.
       const rows = await queryWithoutChannel<UnseenRow>(countUnseen);
       expect(rows).toHaveLength(0);
     });
 
     it('drops the count once the entity is marked seen', async () => {
       if (!rolesAvailable || !requiredTablesAvailable || !seenByAvailable || !trackedFixture) return;
-      await adminDb.execute(sql`
+      await maintenanceDb.execute(sql`
         INSERT INTO seen_by (user_id, product_id, product_type)
         VALUES (${userAId}, ${trackedFixture.rowId}, ${trackedType})
       `);
@@ -470,7 +470,7 @@ const rlsSuiteReady = await (async () => {
         const rows = await queryAsRuntimeRole<UnseenRow>(tenantAId, countUnseen);
         expect(rows.find((r) => r.channelId === trackedFixture.homeChannelId)).toBeUndefined();
       } finally {
-        await adminDb.execute(sql`DELETE FROM seen_by WHERE user_id = ${userAId} AND product_id = ${trackedFixture.rowId}`);
+        await maintenanceDb.execute(sql`DELETE FROM seen_by WHERE user_id = ${userAId} AND product_id = ${trackedFixture.rowId}`);
       }
     });
   });
@@ -498,7 +498,7 @@ const rlsSuiteReady = await (async () => {
       it('should allow INSERT as runtime_role', async () => {
         const id = randomUUID();
         await asRuntimeRole(tenantAId, async (tx) => fixture.insert(tx, { id, tenantId: tenantAId, createdBy: userAId }));
-        await adminDb.execute(sql.raw(`DELETE FROM ${fixture.table} WHERE id = '${id}'`));
+        await maintenanceDb.execute(sql.raw(`DELETE FROM ${fixture.table} WHERE id = '${id}'`));
       });
 
       it('should allow UPDATE as runtime_role, and the row changes', async () => {
@@ -507,16 +507,18 @@ const rlsSuiteReady = await (async () => {
         );
         // A policy that leaves no row to update makes the statement a silent no-op, so the row count is the proof.
         expect(updated.map((r) => r.id)).toEqual([fixture.rowId]);
-        const [row] = getRows<{ name: string }>(await adminDb.execute(sql.raw(`SELECT name FROM ${fixture.table} WHERE id = '${fixture.rowId}'`)));
+        const [row] = getRows<{ name: string }>(
+          await maintenanceDb.execute(sql.raw(`SELECT name FROM ${fixture.table} WHERE id = '${fixture.rowId}'`)),
+        );
         expect(row.name).toBe('Updated Row');
-        await adminDb.execute(sql.raw(`UPDATE ${fixture.table} SET name = '${fixture.rowName}' WHERE id = '${fixture.rowId}'`));
+        await maintenanceDb.execute(sql.raw(`UPDATE ${fixture.table} SET name = '${fixture.rowName}' WHERE id = '${fixture.rowId}'`));
       });
 
       it('should allow DELETE as runtime_role', async () => {
         const id = randomUUID();
-        await fixture.insert(adminDb, { id, tenantId: tenantAId, createdBy: userAId });
+        await fixture.insert(maintenanceDb, { id, tenantId: tenantAId, createdBy: userAId });
         await queryAsRuntimeRole(tenantAId, async (tx) => tx.execute(sql.raw(`DELETE FROM ${fixture.table} WHERE id = '${id}'`)));
-        const rows = getRows(await adminDb.execute(sql.raw(`SELECT id FROM ${fixture.table} WHERE id = '${id}'`)));
+        const rows = getRows(await maintenanceDb.execute(sql.raw(`SELECT id FROM ${fixture.table} WHERE id = '${id}'`)));
         expect(rows).toHaveLength(0);
       });
     });
@@ -530,7 +532,7 @@ const rlsSuiteReady = await (async () => {
           ON CONFLICT (entity_type, entity_id) DO NOTHING
         `),
       );
-      await adminDb.execute(sql`DELETE FROM yjs_documents WHERE entity_id = ${fixture.rowId}`);
+      await maintenanceDb.execute(sql`DELETE FROM yjs_documents WHERE entity_id = ${fixture.rowId}`);
     });
 
     it.skipIf(iterableRlsProducts.length === 0)('must not insert a yjs_document for another tenant', async () => {
@@ -549,15 +551,15 @@ const rlsSuiteReady = await (async () => {
   describe('Composite foreign key enforcement', () => {
     describe.each(iterableRlsProducts)('%s', (_type, fixture) => {
       it('should reject INSERT with mismatched tenant_id / organization_id', async () => {
-        await expect(unwrapDrizzle(fixture.insert(adminDb, { id: randomUUID(), tenantId: tenantBId, createdBy: userAId }))).rejects.toThrow(
+        await expect(unwrapDrizzle(fixture.insert(maintenanceDb, { id: randomUUID(), tenantId: tenantBId, createdBy: userAId }))).rejects.toThrow(
           /foreign key|violates/i,
         );
       });
 
       it('should allow INSERT with matching tenant_id / organization_id', async () => {
         const id = randomUUID();
-        await expect(fixture.insert(adminDb, { id, tenantId: tenantAId, createdBy: userAId })).resolves.not.toThrow();
-        await adminDb.execute(sql.raw(`DELETE FROM ${fixture.table} WHERE id = '${id}'`));
+        await expect(fixture.insert(maintenanceDb, { id, tenantId: tenantAId, createdBy: userAId })).resolves.not.toThrow();
+        await maintenanceDb.execute(sql.raw(`DELETE FROM ${fixture.table} WHERE id = '${id}'`));
       });
     });
 
@@ -588,7 +590,7 @@ const rlsSuiteReady = await (async () => {
       subOrganizationTypes.map((type) => [type, { foreign: channelOfType(type, organizationBId), local: channelOfType(type, organizationAId) }]),
     );
 
-    const insertRow = (table: string, values: Record<string, unknown>, db: Pick<typeof adminDb, 'execute'> = adminDb) =>
+    const insertRow = (table: string, values: Record<string, unknown>, db: Pick<typeof maintenanceDb, 'execute'> = maintenanceDb) =>
       db.execute(sql`
         INSERT INTO ${sql.raw(quoteIdent(table))} (${sql.join(
           Object.keys(values).map((name) => sql.raw(quoteIdent(name))),
@@ -640,7 +642,7 @@ const rlsSuiteReady = await (async () => {
             [column.idKey]: channelId,
             seq: 0,
           }) as never;
-          await adminDb.insert(getEntityTable(entityType)).values(row);
+          await maintenanceDb.insert(getEntityTable(entityType)).values(row);
         };
         return referenceCase(fixture.table, column.columnName, column.channelType, insert, { rowId: fixture.rowId, channelId: column.id });
       }),
@@ -736,7 +738,7 @@ const rlsSuiteReady = await (async () => {
     const movableCases = channelReferenceCases.flatMap((reference) => (reference.moved ? [{ ...reference, moved: reference.moved }] : []));
 
     const moveTo = ({ table, column, moved }: (typeof movableCases)[number], channelId: string | null) =>
-      adminDb.execute(sql`UPDATE ${sql.raw(quoteIdent(table))} SET ${sql.raw(quoteIdent(column))} = ${channelId} WHERE id = ${moved.rowId}`);
+      maintenanceDb.execute(sql`UPDATE ${sql.raw(quoteIdent(table))} SET ${sql.raw(quoteIdent(column))} = ${channelId} WHERE id = ${moved.rowId}`);
 
     describe.skipIf(subOrganizationTypes.length === 0)('channel references', () => {
       beforeAll(async () => {
@@ -749,7 +751,7 @@ const rlsSuiteReady = await (async () => {
 
       afterAll(async () => {
         if (!rolesAvailable || !requiredTablesAvailable) return;
-        await cleanupEntityHierarchy(adminDb, ...[...channelPairs.values()].flatMap(({ foreign, local }) => [foreign.plan, local.plan]));
+        await cleanupEntityHierarchy(maintenanceDb, ...[...channelPairs.values()].flatMap(({ foreign, local }) => [foreign.plan, local.plan]));
       });
 
       it.each(channelReferenceCases)('must not insert a row of tenant A whose $name names a channel of tenant B', async ({ insert, foreignId }) => {
@@ -819,44 +821,46 @@ const rlsSuiteReady = await (async () => {
     it.each(allEntityCases)('should reject %s.%s mutation (%s)', async (tableName, column, _entityType, rowId) => {
       await expect(
         unwrapDrizzle(
-          adminDb.execute(sql.raw(`UPDATE ${quoteIdent(tableName)} SET ${quoteIdent(column)} = ${fakeValueForColumn(column)} WHERE id = '${rowId}'`)),
+          maintenanceDb.execute(
+            sql.raw(`UPDATE ${quoteIdent(tableName)} SET ${quoteIdent(column)} = ${fakeValueForColumn(column)} WHERE id = '${rowId}'`),
+          ),
         ),
       ).rejects.toThrow(/immutable/i);
     });
 
     it.each(membershipCases)('should reject %s.%s mutation', async (tableName, column) => {
       const fakeValue = ['tenant_id', 'channel_type'].includes(column) ? "'hacked'" : "'00000000-0000-4000-a000-ffffffffffff'";
-      await expect(unwrapDrizzle(adminDb.execute(sql.raw(`UPDATE ${tableName} SET ${column} = ${fakeValue} WHERE 1=1`)))).rejects.toThrow(
+      await expect(unwrapDrizzle(maintenanceDb.execute(sql.raw(`UPDATE ${tableName} SET ${column} = ${fakeValue} WHERE 1=1`)))).rejects.toThrow(
         /immutable/i,
       );
     });
 
     it('should reject updates on append-only activities table', async () => {
-      await expect(unwrapDrizzle(adminDb.execute(sql.raw("UPDATE activities SET id = 'hacked' WHERE 1=1")))).rejects.toThrow(
+      await expect(unwrapDrizzle(maintenanceDb.execute(sql.raw("UPDATE activities SET id = 'hacked' WHERE 1=1")))).rejects.toThrow(
         /append.only|immutable/i,
       );
     });
 
     it('should allow updating non-immutable columns', async () => {
-      await expect(adminDb.execute(sql`UPDATE organizations SET name = 'Updated Name' WHERE id = ${organizationAId}`)).resolves.not.toThrow();
-      await adminDb.execute(sql`UPDATE organizations SET name = 'RLS Org A' WHERE id = ${organizationAId}`);
+      await expect(maintenanceDb.execute(sql`UPDATE organizations SET name = 'Updated Name' WHERE id = ${organizationAId}`)).resolves.not.toThrow();
+      await maintenanceDb.execute(sql`UPDATE organizations SET name = 'RLS Org A' WHERE id = ${organizationAId}`);
     });
 
     // One case per rule kind of `columnRulesByTable`; the release verify asserts each table's trigger exists.
     describe('column rules outside the entity hierarchy', () => {
       const sessionId = randomUUID();
-      const refused = (statement: string) => expect(unwrapDrizzle(adminDb.execute(sql.raw(statement)))).rejects.toThrow(/immutable/i);
-      const accepted = (statement: string) => expect(adminDb.execute(sql.raw(statement))).resolves.not.toThrow();
+      const refused = (statement: string) => expect(unwrapDrizzle(maintenanceDb.execute(sql.raw(statement)))).rejects.toThrow(/immutable/i);
+      const accepted = (statement: string) => expect(maintenanceDb.execute(sql.raw(statement))).resolves.not.toThrow();
 
       beforeAll(async () => {
-        await adminDb.execute(sql`
+        await maintenanceDb.execute(sql`
           INSERT INTO sessions (id, secret_hash, user_id, auth_method, expires_at)
           VALUES (${sessionId}, 'rls-session-hash', ${userAId}, 'passkey', now() + interval '1 hour')
         `);
       });
 
       afterAll(async () => {
-        await adminDb.execute(sql`DELETE FROM sessions WHERE id = ${sessionId}`);
+        await maintenanceDb.execute(sql`DELETE FROM sessions WHERE id = ${sessionId}`);
       });
 
       it("refuses a change of a tenant's kind, in either direction", async () => {
@@ -883,21 +887,21 @@ const rlsSuiteReady = await (async () => {
 
     describe('a product row that stores a file', () => {
       const fileId = randomUUID();
-      const refused = (statement: string) => expect(unwrapDrizzle(adminDb.execute(sql.raw(statement)))).rejects.toThrow(/immutable/i);
-      const accepted = (statement: string) => expect(adminDb.execute(sql.raw(statement))).resolves.not.toThrow();
+      const refused = (statement: string) => expect(unwrapDrizzle(maintenanceDb.execute(sql.raw(statement)))).rejects.toThrow(/immutable/i);
+      const accepted = (statement: string) => expect(maintenanceDb.execute(sql.raw(statement))).resolves.not.toThrow();
       const setKeys = (keys: Record<string, string>) => `UPDATE attachments SET keys = '${JSON.stringify(keys)}'::jsonb WHERE id = '${fileId}'`;
 
       beforeAll(async () => {
         // A copy of the seeded attachment whose file has not reached storage, numbered again by its insert.
         const local = JSON.stringify({ id: fileId, number: 0, keys: { original: '' } });
-        await adminDb.execute(sql`
+        await maintenanceDb.execute(sql`
           INSERT INTO attachments
           SELECT (jsonb_populate_record(a, ${local}::jsonb)).* FROM attachments a WHERE a.id = ${attachmentAId}
         `);
       });
 
       afterAll(async () => {
-        await adminDb.execute(sql`DELETE FROM attachments WHERE id = ${fileId}`);
+        await maintenanceDb.execute(sql`DELETE FROM attachments WHERE id = ${fileId}`);
       });
 
       it('lets a file reach storage and a variant join it, and keeps each stored key', async () => {
@@ -921,39 +925,39 @@ const rlsSuiteReady = await (async () => {
       const rows = getRows<{ removed: boolean }>(await runtimeDb.execute(sql`SELECT remove_due_tenant(${tenantAId}) AS removed`));
 
       expect(rows[0]?.removed).toBe(false);
-      expect(getRows(await adminDb.execute(sql`SELECT id FROM organizations WHERE id = ${organizationAId}`))).toHaveLength(1);
+      expect(getRows(await maintenanceDb.execute(sql`SELECT id FROM organizations WHERE id = ${organizationAId}`))).toHaveLength(1);
     });
   });
 
-  // Only definer triggers write the deletion queue and number counters, fired by a write of the runtime role.
-  // The release verify refuses the runtime role an insert or update of its own there.
+  // Only definer triggers write the deletion queue and number counters, fired by a write of `runtime_role`.
+  // The release verify refuses `runtime_role` an insert or update of its own there.
   describe('Definer-fed tables', () => {
     const attachments = iterableRlsProducts.filter(([type]) => type === 'attachment');
     const numberedProducts = iterableRlsProducts.filter(([type]) => numberedProductTypes.includes(type));
 
     /** Deletes a test row as the owner, with the queue row its delete leaves. */
     const removeRow = async (table: string, id: string) => {
-      await adminDb.execute(sql.raw(`DELETE FROM ${table} WHERE id = '${id}'`));
-      await adminDb.execute(sql`DELETE FROM deleted_storage WHERE entity_id = ${id}`);
+      await maintenanceDb.execute(sql.raw(`DELETE FROM ${table} WHERE id = '${id}'`));
+      await maintenanceDb.execute(sql`DELETE FROM deleted_storage WHERE entity_id = ${id}`);
     };
 
-    it.skipIf(attachments.length === 0)('queues an attachment the runtime role deletes in its tenant', async () => {
+    it.skipIf(attachments.length === 0)('queues an attachment `runtime_role` deletes in its tenant', async () => {
       const [, attachment] = attachments[0];
       const id = randomUUID();
-      await attachment.insert(adminDb, { id, tenantId: tenantAId, createdBy: userAId });
+      await attachment.insert(maintenanceDb, { id, tenantId: tenantAId, createdBy: userAId });
       await queryAsRuntimeRole(tenantAId, (tx) => tx.execute(sql`DELETE FROM attachments WHERE id = ${id}`));
 
-      const queued = getRows(await adminDb.execute(sql`SELECT tenant_id, organization_id FROM deleted_storage WHERE entity_id = ${id}`));
+      const queued = getRows(await maintenanceDb.execute(sql`SELECT tenant_id, organization_id FROM deleted_storage WHERE entity_id = ${id}`));
       await removeRow(attachment.table, id);
       expect(queued).toEqual([{ tenant_id: tenantAId, organization_id: organizationAId }]);
     });
 
-    it.skipIf(numberedProducts.length === 0)('numbers a row the runtime role inserts at 0', async () => {
+    it.skipIf(numberedProducts.length === 0)('numbers a row `runtime_role` inserts at 0', async () => {
       const [, numbered] = numberedProducts[0];
       const id = randomUUID();
       await asRuntimeRole(tenantAId, (tx) => numbered.insert(tx, { id, tenantId: tenantAId, createdBy: userAId }));
 
-      const [row] = getRows<{ number: number }>(await adminDb.execute(sql.raw(`SELECT number FROM ${numbered.table} WHERE id = '${id}'`)));
+      const [row] = getRows<{ number: number }>(await maintenanceDb.execute(sql.raw(`SELECT number FROM ${numbered.table} WHERE id = '${id}'`)));
       await removeRow(numbered.table, id);
       expect(row.number).toBeGreaterThan(0);
     });
@@ -964,11 +968,11 @@ const rlsSuiteReady = await (async () => {
     const code = '7rls9share2x';
 
     beforeAll(async () => {
-      await adminDb.execute(sql`UPDATE attachments SET share_code = ${code}, shared = true WHERE id = ${attachmentAId}`);
+      await maintenanceDb.execute(sql`UPDATE attachments SET share_code = ${code}, shared = true WHERE id = ${attachmentAId}`);
     });
 
     afterAll(async () => {
-      await adminDb.execute(sql`UPDATE attachments SET share_code = NULL, shared = false WHERE id = ${attachmentAId}`);
+      await maintenanceDb.execute(sql`UPDATE attachments SET share_code = NULL, shared = false WHERE id = ${attachmentAId}`);
     });
 
     it('answers tenant, type and id alone for the exact code, outside any tenant', async () => {
@@ -988,49 +992,54 @@ const rlsSuiteReady = await (async () => {
     });
   });
 
-  // The fan-out reads product rows in a tenant transaction (`tenantReadById`), never on the admin connection.
+  // The fan-out reads product rows in a tenant transaction (`tenantReadById`), never on the maintenance connection.
   describe('Notification fan-out subject reads (worker path, runtime_role vs admin_role)', () => {
-    let adminRoleDb: NodePgDatabase;
+    let maintenanceRoleDb: NodePgDatabase;
 
     beforeAll(async () => {
       if (!rolesAvailable) return;
-      adminRoleDb = drizzle({ connection: { connectionString: testAdminRoleDatabaseUrl, connectionTimeoutMillis: 5_000 } });
+      maintenanceRoleDb = drizzle({ connection: { connectionString: testAdminRoleDatabaseUrl, connectionTimeoutMillis: 5_000 } });
     });
 
-    it.skipIf(iterableRlsProducts.length === 0)('tenant-scoped runtime read matches the admin_role read and is empty without context', async () => {
+    it.skipIf(iterableRlsProducts.length === 0)('tenant-scoped runtime read matches the admin_role read and is empty without a tenant', async () => {
       if (!rolesAvailable) return;
       const [entityType, fixture] = iterableRlsProducts[0];
       const source: NotificationSource = { entityType, declaration: {} };
       const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
 
-      const asAdmin = await findSubjectRows(source, adminRoleDb as unknown as DbOrTx, [fixture.rowId]);
+      // These handles carry no schema type, and findSubjectRows builds its queries from table objects alone.
+      const asAdmin = await findSubjectRows(source, maintenanceRoleDb as unknown as DbOrTx, [fixture.rowId]);
+      // So does the runtime login's transaction.
       const asRuntime = await queryAsRuntimeRole<{ id: string }>(tenantAId, (tx) =>
         findSubjectRows(source, tx as unknown as DbOrTx, [fixture.rowId]),
       );
-      const withoutContext = await queryWithoutChannel<{ id: string }>((tx) => findSubjectRows(source, tx as unknown as DbOrTx, [fixture.rowId]));
+      // And a transaction that sets no tenant.
+      const withoutTenant = await queryWithoutChannel<{ id: string }>((tx) => findSubjectRows(source, tx as unknown as DbOrTx, [fixture.rowId]));
 
       expect(ids(asAdmin), 'admin_role must see the fixture row (owner bypass)').toEqual([fixture.rowId]);
       expect(ids(asRuntime), 'tenant-scoped runtime read must match the admin read').toEqual(ids(asAdmin));
-      expect(withoutContext, 'no tenant context must fail closed').toEqual([]);
+      expect(withoutTenant, 'no tenant on the transaction must fail closed').toEqual([]);
     });
   });
 
-  // Managed providers cannot grant BYPASSRLS: `admin_role` bypasses RLS by owning the tables, which never force RLS.
-  describe('CDC seq stamping (admin_role as owner, RLS enabled and not forced)', () => {
-    let adminRoleDb: NodePgDatabase;
+  // Managed providers cannot give BYPASSRLS: `admin_role` bypasses RLS by owning the tables, which never force RLS.
+  describe('CDC sequencing (admin_role as owner, RLS enabled and not forced)', () => {
+    let maintenanceRoleDb: NodePgDatabase;
 
     beforeAll(async () => {
       if (!rolesAvailable) return;
       const ADMIN_ROLE_DB_URL = testAdminRoleDatabaseUrl;
-      adminRoleDb = drizzle({ connection: { connectionString: ADMIN_ROLE_DB_URL, connectionTimeoutMillis: 5_000 } });
+      maintenanceRoleDb = drizzle({ connection: { connectionString: ADMIN_ROLE_DB_URL, connectionTimeoutMillis: 5_000 } });
     });
 
     it('admin_role owns every RLS table without forced RLS, and holds no BYPASSRLS attribute', async () => {
-      const role = getRows<{ bypass: boolean }>(await adminDb.execute(sql`SELECT rolbypassrls AS bypass FROM pg_roles WHERE rolname = 'admin_role'`));
+      const role = getRows<{ bypass: boolean }>(
+        await maintenanceDb.execute(sql`SELECT rolbypassrls AS bypass FROM pg_roles WHERE rolname = 'admin_role'`),
+      );
       expect(role[0]?.bypass, 'the suite must prove owner bypass, not the attribute').toBe(false);
 
       const blocked = getRows<{ relname: string }>(
-        await adminDb.execute(sql`
+        await maintenanceDb.execute(sql`
           SELECT relname FROM pg_class
           WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relrowsecurity
             AND (relforcerowsecurity OR pg_get_userbyid(relowner) <> 'admin_role')
@@ -1042,21 +1051,21 @@ const rlsSuiteReady = await (async () => {
       ).toEqual([]);
     });
 
-    it.skipIf(iterableRlsProducts.length === 0)('admin_role can UPDATE seq on a product row without tenant context', async () => {
+    it.skipIf(iterableRlsProducts.length === 0)('admin_role can UPDATE seq on a product row without a tenant set', async () => {
       const [, fixture] = iterableRlsProducts[0];
       const before = getRows<{ seq: string | number }>(
-        await adminRoleDb.execute(sql.raw(`SELECT seq FROM ${fixture.table} WHERE id = '${fixture.rowId}'`)),
+        await maintenanceRoleDb.execute(sql.raw(`SELECT seq FROM ${fixture.table} WHERE id = '${fixture.rowId}'`)),
       );
       expect(before, 'admin_role must see the product row (owner bypass)').toHaveLength(1);
 
       // node-pg returns a bigint column as a string.
       const newSeq = Number(before[0].seq ?? 0) + 1;
-      const updateResult = await adminRoleDb.execute(sql.raw(`UPDATE ${fixture.table} SET seq = ${newSeq} WHERE id = '${fixture.rowId}'`));
+      const updateResult = await maintenanceRoleDb.execute(sql.raw(`UPDATE ${fixture.table} SET seq = ${newSeq} WHERE id = '${fixture.rowId}'`));
 
       expect((updateResult as { rowCount?: number }).rowCount, 'UPDATE must affect the row, not silently no-op').toBe(1);
 
       const after = getRows<{ seq: string | number }>(
-        await adminDb.execute(sql.raw(`SELECT seq FROM ${fixture.table} WHERE id = '${fixture.rowId}'`)),
+        await maintenanceDb.execute(sql.raw(`SELECT seq FROM ${fixture.table} WHERE id = '${fixture.rowId}'`)),
       );
       expect(Number(after[0].seq)).toBe(newSeq);
     });

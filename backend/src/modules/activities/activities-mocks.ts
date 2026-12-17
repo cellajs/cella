@@ -37,7 +37,7 @@ export const mockActivity = (key = 'activity:default', overrides?: Partial<Activ
       proofId: mockUuid(),
       requestId: mockUuid(),
       traceId: null,
-      context: null,
+      sourceDetails: null,
       changes: null,
       details: null,
       ...overrides,

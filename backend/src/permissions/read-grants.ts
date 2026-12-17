@@ -13,7 +13,7 @@ import {
   type RowConditionName,
 } from 'shared';
 import { unhandled } from 'shared/utils/unhandled';
-import { unboundWhere } from '#/db/host-columns';
+import { unboundWhere } from '#/db/bound-host-columns';
 import { publishedWhere } from '#/db/utils/draft-rows';
 
 /** A channel row: its id and the id columns of the channels above it. */

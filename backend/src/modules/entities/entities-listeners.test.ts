@@ -2,7 +2,7 @@
 
 import type { SSEStreamingApi } from 'hono/streaming';
 import { appConfig } from 'shared';
-import { liveRowColumns } from 'shared/testing/unbound-columns';
+import { existingRowColumns } from 'shared/testing/unbound-columns';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ActivityEvent, type ActivityRow, activityBus } from '#/lib/activity-bus';
 import { cdcSocket } from '#/lib/cdc-socket';
@@ -10,7 +10,7 @@ import { defineBackendModule } from '#/lib/module';
 import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
 import { log } from '#/utils/logger';
 import { memberRole } from '../../../tests/fixtures';
-import { changeBundleMs, changeBurst, closeChangeBundles, sendHeldChanges } from './stream/change-bundles';
+import { changeBurst, changeHoldMs, sendHeldChanges, sendHeldChangesOnStop } from './stream/held-changes';
 import { streamSubscriberManager } from './stream/subscriber-manager';
 import { organizationMembership, streamSubscriber } from './stream/tests/stream-subscriber';
 import './entities-listeners';
@@ -112,7 +112,7 @@ const row = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
   organizationId: org,
   ...noDeeperAncestors,
-  ...liveRowColumns('attachment'),
+  ...existingRowColumns('attachment'),
   createdBy: 'author-user',
   ...extra,
 });
@@ -235,7 +235,7 @@ describe('entities listeners: an audience under sustained change', () => {
     await spendBurst();
     await change(updateEvent([{ seq: 1, rowData: row('att-1') }]));
     activityBus.emit(membershipEvent('delete', 'removed-user'));
-    await vi.advanceTimersByTimeAsync(changeBundleMs);
+    await vi.advanceTimersByTimeAsync(changeHoldMs);
 
     expect(framesOf(staying.sent).slice(changeBurst)).toEqual([['update', ['att-1@1']]]);
     expect(framesOf(removed.sent)).toHaveLength(changeBurst);
@@ -246,13 +246,13 @@ describe('entities listeners: an audience under sustained change', () => {
 
     await spendBurst();
     await change(updateEvent([{ seq: 1, rowData: row('att-1') }]));
-    await vi.advanceTimersByTimeAsync(changeBundleMs - 1);
+    await vi.advanceTimersByTimeAsync(changeHoldMs - 1);
     expect(framesOf(reader.sent)).toHaveLength(changeBurst);
     await vi.advanceTimersByTimeAsync(1);
     expect(framesOf(reader.sent)).toHaveLength(changeBurst + 1);
 
     // The next interval holds nothing: one send goes at once again, and the change after it waits.
-    await vi.advanceTimersByTimeAsync(changeBundleMs);
+    await vi.advanceTimersByTimeAsync(changeHoldMs);
     await change(updateEvent([{ seq: 2, rowData: row('att-2') }]));
     await change(updateEvent([{ seq: 3, rowData: row('att-3') }]));
     expect(framesOf(reader.sent).slice(changeBurst)).toEqual([
@@ -272,7 +272,7 @@ describe('entities listeners: an audience under sustained change', () => {
     await change(productEvent('delete', [{ rowData: row('att-2') }, { rowData: row('att-3') }]));
     await change(productEvent('delete', [{ seq: 6, rowData: row('att-4') }]));
     await change(productEvent('create', [{ seq: 7, rowData: row('att-4') }]));
-    await vi.advanceTimersByTimeAsync(changeBundleMs);
+    await vi.advanceTimersByTimeAsync(changeHoldMs);
 
     expect(framesOf(reader.sent).slice(changeBurst)).toEqual([
       ['create', ['att-1@3', 'att-4@7']],
@@ -314,13 +314,13 @@ describe('entities listeners: an audience under sustained change', () => {
     expect(frames[changeBurst + 1].rows[0]).toMatchObject({ subjectId: 'att-63', seq: 63 });
   });
 
-  // Last in the file: the bundles stay closed for the rest of the process.
+  // Last in the file: no change is held for the rest of the process.
   it('sends what is held at shutdown, and every later change at once', async () => {
     const reader = adminReader('reader-user');
 
     await spendBurst();
     await change(updateEvent([{ seq: 1, rowData: row('att-1') }]));
-    await closeChangeBundles();
+    await sendHeldChangesOnStop();
     expect(framesOf(reader.sent).slice(changeBurst)).toEqual([['update', ['att-1@1']]]);
 
     // A burst's worth and one more, with no interval ended.

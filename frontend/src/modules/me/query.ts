@@ -5,8 +5,8 @@ import { t } from 'i18next';
 import type {
   AcceptInvitationResponse,
   AcceptInvitationTokenResponse,
-  DeleteConnectedAppData,
-  DeleteConnectedAppResponse,
+  DeleteAuthorizedAppData,
+  DeleteAuthorizedAppResponse,
   DeleteMeResponse,
   UpdateMeData,
   User,
@@ -16,9 +16,9 @@ import {
   acceptInvitationToken,
   confirmInvitationAddress,
   declineInvitation,
-  deleteConnectedApp,
+  deleteAuthorizedApp,
   deleteMe,
-  listConnectedApps,
+  listAuthorizedApps,
   listMyInvitations,
   listMyMemberships,
   updateMe,
@@ -38,11 +38,11 @@ import type { MutationData } from '~/query/types';
 export const meKeys = {
   all: ['me'] as const,
   invites: ['me', 'invites'] as const,
-  connectedApps: ['me', 'connected-apps'] as const,
+  authorizedApps: ['me', 'authorized-apps'] as const,
   memberships: ['me', 'memberships'] as const,
   update: { info: ['me', 'update', 'info'] as const },
   delete: {
-    connectedApp: ['me', 'delete', 'connected-app'] as const,
+    authorizedApp: ['me', 'delete', 'authorized-app'] as const,
     self: ['me', 'delete', 'self'] as const,
   },
   handleInvitation: ['me', 'handle-invitation'] as const,
@@ -56,10 +56,10 @@ export const meQueryOptions = () => queryOptions({ queryKey: meKeys.all, queryFn
 /** Reads the cached profile at any age, fetching only when none is cached; a fetch also sets the user store. */
 export const readMe = () => queryClient.query({ ...meQueryOptions(), staleTime: 'static' });
 
-export const meConnectedAppsQueryOptions = () =>
+export const meAuthorizedAppsQueryOptions = () =>
   queryOptions({
-    queryKey: meKeys.connectedApps,
-    queryFn: () => fetchAllPages((page) => listConnectedApps({ query: page })),
+    queryKey: meKeys.authorizedApps,
+    queryFn: () => fetchAllPages((page) => listAuthorizedApps({ query: page })),
   });
 
 export const meInvitationsQueryOptions = () =>
@@ -142,13 +142,13 @@ export const useConfirmInvitationAddressMutation = () =>
   });
 
 /** Revoking a consent deletes its tokens server-side. */
-export const useRevokeConnectedAppMutation = () =>
-  useMutation<DeleteConnectedAppResponse, ApiError, MutationData<DeleteConnectedAppData>>({
-    mutationKey: meKeys.delete.connectedApp,
-    mutationFn: ({ path }) => deleteConnectedApp({ path }),
-    onSuccess: (_data, { path: { connectedAppId } }) => {
-      cacheRemove(meKeys.connectedApps, [{ id: connectedAppId }]);
-      toaster.success(t('c:success.revoke_resource', { resource: t('c:connected_app') }));
+export const useRevokeAuthorizedAppMutation = () =>
+  useMutation<DeleteAuthorizedAppResponse, ApiError, MutationData<DeleteAuthorizedAppData>>({
+    mutationKey: meKeys.delete.authorizedApp,
+    mutationFn: ({ path }) => deleteAuthorizedApp({ path }),
+    onSuccess: (_data, { path: { authorizedAppId } }) => {
+      cacheRemove(meKeys.authorizedApps, [{ id: authorizedAppId }]);
+      toaster.success(t('c:success.revoke_resource', { resource: t('c:authorized_app') }));
     },
-    onError: (error) => console.error('Error revoking connected app:', error),
+    onError: (error) => console.error('Error revoking authorized app:', error),
   });

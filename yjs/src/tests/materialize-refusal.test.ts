@@ -135,9 +135,9 @@ describe('a document the entity refuses as it stands', () => {
     expect(await runCompaction(collab)).toBe('retry');
     expect(refusalsSent(ws)).toEqual([yjsRefusals.TooLarge]);
 
-    // A socket that joins while the refusal holds is told right after the generation, before the handshake's answer.
+    // A socket that joins while the refusal holds is told right after the seed id, before the handshake's answer.
     const joiner = await joinWithHandshake(ctx);
-    expect(frameTypes(joiner.sent)).toEqual([yjsMessageTypes.Generation, yjsMessageTypes.Refusal, yjsMessageTypes.Sync, yjsMessageTypes.Sync]);
+    expect(frameTypes(joiner.sent)).toEqual([yjsMessageTypes.SeedId, yjsMessageTypes.Refusal, yjsMessageTypes.Sync, yjsMessageTypes.Sync]);
     expect(refusalsSent(joiner)).toEqual([yjsRefusals.TooLarge]);
 
     fetchMock.mockResolvedValue(answer(400, 'nested_too_deep'));
@@ -172,7 +172,7 @@ describe('a document the entity refuses as it stands', () => {
     expect(refusalsSent(await joinWithHandshake(ctx))).toEqual([yjsRefusals.None]);
   });
 
-  it('must not leave a session that opens on an unsaved log without the refusal: it is posted without an edit, and every socket is told', async () => {
+  it('must not leave a session that opens on a log not materialized without the refusal: it is posted without an edit, and every socket is told', async () => {
     const ctx = mockDocRef({ entityId: `refusal-${++counter}` });
     storage.bases.set(storageKey(ctx), mapUpdate('seed', true));
     // A session that ended on a refused window left its rows.

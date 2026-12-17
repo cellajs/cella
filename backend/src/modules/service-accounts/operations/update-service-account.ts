@@ -13,7 +13,7 @@ import type { updateServiceAccountBodySchema } from '#/modules/service-accounts/
 import { log } from '#/utils/logger';
 
 /**
- * Updates name and status; re-enabling asks the same step-up as a new key because it restores the keys' access.
+ * Updates name and status; re-enabling asks the same step-up as a new API key because it restores the API keys' access.
  * @throws AppError 409 `service_account_pending` for a status change of a pending installation.
  */
 export async function updateServiceAccountOp(

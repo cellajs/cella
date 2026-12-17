@@ -37,7 +37,7 @@ type XMiddlewareOpts<P extends readonly Guarded[], Q extends readonly Guarded[]>
     }
 );
 
-/** Per extension type, keyed by middleware function name. */
+/** Per extension type, by middleware function name. */
 const extensionValueMetadata = new Map<ExtensionType, Map<string, ExtensionValueMetadata>>();
 
 /** What every `xMiddleware` documented, for the spec's `x-extensions`. */

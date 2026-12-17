@@ -59,11 +59,11 @@ afterEach(async () => {
 describe('a session read in flight', async () => {
   const call = await createAppClient();
 
-  it('must not keep a revoked session live via a lookup that read it before the revocation', async () => {
+  it('must not keep a revoked session active via a lookup that read it before the revocation', async () => {
     const user = await createTestUser(`race-${nanoid(8)}@security-test.com`);
     const [revoked, other] = [await insertSession(user), await insertSession(user)];
 
-    // A request reads the session while it is live, and the database's answer arrives after the revocation.
+    // A request reads the session while it is active, and the database's answer arrives after the revocation.
     const readBefore = lookup.read;
     const release = holdLookups();
     const inFlight = call(getMe, { headers: revoked.headers });

@@ -22,7 +22,7 @@ import { lazyNamed } from '~/utils/lazy-named';
 
 const JoinedButton = lazyNamed(() => import('~/modules/memberships/joined-button'), 'JoinedButton');
 
-/** The toast says how many held invitations the publish sent. */
+/** The toast says how many draft invitations the publish sent. */
 function PublishOrganizationForm({ organization }: { organization: Pick<Organization, 'id' | 'name' | 'tenantId'> }) {
   const { t } = useTranslation();
   const overlay = useOverlayClose();

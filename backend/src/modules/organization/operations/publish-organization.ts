@@ -5,14 +5,14 @@ import { AppError } from '#/core/error';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { emailHeldInvitations } from '#/modules/memberships/operations/email-invitations';
+import { emailDraftInvitations } from '#/modules/memberships/operations/email-invitations';
 import { type OrganizationResponse, toOrganizationResponse } from '#/modules/organization/operations/to-organization-response';
 import { publishOrganization } from '#/modules/organization/organization-queries';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';
 
 /**
- * Publishes a draft organization and emails the invitations it held; a repeat call emails only those still held.
+ * Publishes a draft organization and emails its draft invitations; a repeat call emails only those still draft.
  * @throws The refusals of `getValidChannel` for `update`.
  */
 export async function publishOrganizationOp(
@@ -39,8 +39,8 @@ export async function publishOrganizationOp(
     log.info('Organization published', { organizationId: organization.id });
   }
 
-  // Of two concurrent calls, only the one whose release claims the held invitations emails them.
-  const emailed = await emailHeldInvitations(ctx, { channelIds: [organization.id], organization });
+  // Of two concurrent calls, only the one whose move to pending claims the draft invitations emails them.
+  const emailed = await emailDraftInvitations(ctx, { channelIds: [organization.id], organization });
   const response = await toOrganizationResponse(ctx, organization, membership, { counts: true, membership: true });
 
   return { organization: response, invitationCount: emailed.length };

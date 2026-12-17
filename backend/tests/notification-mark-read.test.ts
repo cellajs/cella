@@ -6,7 +6,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { notificationsTable } from '#/modules/notification/notification-db';
 import { defaultHeaders } from './fixtures';
-import { adminDb } from './helpers';
+import { maintenanceDb } from './helpers';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
 import { createAppClient } from './test-client';
 
@@ -19,7 +19,7 @@ describe('Marking notifications read', async () => {
   beforeAll(async () => {
     tenant = await createTestTenant(call, 'notification-mark-read');
     const subjectId = generateId();
-    const [row] = await adminDb
+    const [row] = await maintenanceDb
       .insert(notificationsTable)
       .values({
         userId: tenant.user.id,
@@ -27,7 +27,7 @@ describe('Marking notifications read', async () => {
         kind: 'mention',
         productType: 'attachment',
         subjectId,
-        contextId: subjectId,
+        threadId: subjectId,
         channelId: tenant.organization.id,
         channelType: 'organization',
         organizationId: tenant.organization.id,
@@ -39,14 +39,14 @@ describe('Marking notifications read', async () => {
   });
 
   afterAll(async () => {
-    await adminDb.delete(notificationsTable).where(eq(notificationsTable.userId, tenant.user.id));
+    await maintenanceDb.delete(notificationsTable).where(eq(notificationsTable.userId, tenant.user.id));
     await clearSecurityTestData();
   });
 
   it('leaves every unread notification unread for an empty ids list', async () => {
     const { response } = await call(markNotificationsRead, { body: { ids: [] }, headers: { ...defaultHeaders, Cookie: tenant.sessionCookie } });
     expect(response.status).toBe(200);
-    const [row] = await adminDb
+    const [row] = await maintenanceDb
       .select({ readAt: notificationsTable.readAt })
       .from(notificationsTable)
       .where(eq(notificationsTable.id, notificationId));

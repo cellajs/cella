@@ -2,16 +2,16 @@
 
 import { formatHlc } from 'shared/sync/hlc';
 
-/** The digit bounds cap the `BigInt` cost of a request stamp and the length of every later server stamp. */
+/** The digit bounds cap the `BigInt` cost of a request's HLC timestamp and the length of every later server HLC timestamp. */
 const hlcPattern = /^(\d{1,16}):(\d{4,10}):([0-9a-z]{5})$/;
 
 /** The longest string hlcPattern takes. */
 export const hlcMaxLength = 33;
 
-/** The largest counter hlcPattern takes: a server stamp at it moves to the next millisecond. */
+/** The largest counter hlcPattern takes: a server HLC timestamp at it moves to the next millisecond. */
 const maxCounter = 9_999_999_999n;
 
-/** How far a stamp may run ahead of the wall clock and still count: one request cannot order every later write. */
+/** How far an HLC timestamp may run ahead of the wall clock and still count: one request cannot order every later write. */
 export const maxClockSkewMs = 60_000;
 
 interface ParsedHLC {

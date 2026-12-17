@@ -8,19 +8,19 @@ import { asRecord } from 'shared/utils/as-record';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { isReplayed, queuedUpdateOf } from '~/query/writes/mutation-variables';
 
-/** The value is compared beside the stamp: a field set to what the row already holds keeps the other writer's stamp. */
+/** The value is compared beside the HLC timestamp: a field set to what the row already holds keeps the other writer's HLC timestamp. */
 function replacedFieldsOf(sent: object, answered: object): string[] {
   const update = isReplayed(sent) ? queuedUpdateOf(sent) : null;
   const row = asRecord(answered);
   const stored = stxSchema.safeParse(row.stx).data?.fieldTimestamps;
   if (!update || !stored) return [];
-  const fromAnotherSource = (field: string, stamp: string) => {
+  const fromAnotherSource = (field: string, timestamp: string) => {
     const kept = stored[field];
-    return typeof kept !== 'string' || hlcSourceOf(kept) !== hlcSourceOf(stamp);
+    return typeof kept !== 'string' || hlcSourceOf(kept) !== hlcSourceOf(timestamp);
   };
   return Object.entries(update.fieldTimestamps)
     .filter(([field]) => field in row)
-    .filter(([field, stamp]) => fromAnotherSource(field, stamp) && hashKey([row[field]]) !== hashKey([update.ops[field]]))
+    .filter(([field, timestamp]) => fromAnotherSource(field, timestamp) && hashKey([row[field]]) !== hashKey([update.ops[field]]))
     .map(([field]) => field);
 }
 

@@ -7,11 +7,11 @@ import { retryAfterStepUp, StepUpDismissedError } from '~/modules/auth/step-up-r
 const stepUpRequired = () => new ApiError({ status: 403, type: 'step_up_required', methods: ['totp'] });
 
 describe('retryAfterStepUp', () => {
-  it('never retries an action whose step-up the user dismissed', async () => {
-    const action = vi.fn().mockRejectedValue(stepUpRequired());
+  it('never retries a request whose step-up the user dismissed', async () => {
+    const request = vi.fn().mockRejectedValue(stepUpRequired());
     const stepUp = vi.fn().mockRejectedValue(new StepUpDismissedError());
 
-    await expect(retryAfterStepUp(action, stepUp)).rejects.toBeInstanceOf(StepUpDismissedError);
-    expect(action).toHaveBeenCalledTimes(1);
+    await expect(retryAfterStepUp(request, stepUp)).rejects.toBeInstanceOf(StepUpDismissedError);
+    expect(request).toHaveBeenCalledTimes(1);
   });
 });

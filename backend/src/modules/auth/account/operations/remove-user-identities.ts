@@ -5,12 +5,12 @@ import { findRecoveryTarget } from '#/modules/auth/account/operations/recovery-t
 import { revokeUserSessionsOp } from '#/modules/auth/account/operations/revoke-user-sessions';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
 import { deleteMagicTokensTo } from '#/modules/auth/core/tokens/tokens-queries';
-import { deleteConnectedIdentities } from '#/modules/user/identities-queries';
+import { deleteSsoIdentities } from '#/modules/user/identities-queries';
 import { deleteSecondaryEmails } from '#/modules/user/user-queries';
 
 /**
- * Removes what a person who took over another user's account may have added to keep signing in: every connected
- * institution account and every address besides the primary. The user's sessions end with them.
+ * Removes what a person who took over another user's account may have added to keep signing in: every institution
+ * identity and every address besides the primary. The user's sessions end with them.
  * @throws What `findRecoveryTarget` throws.
  */
 export async function removeUserIdentitiesOp(ctx: UserContext, userId: string) {
@@ -18,7 +18,7 @@ export async function removeUserIdentitiesOp(ctx: UserContext, userId: string) {
 
   const removed = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
-    const identities = await deleteConnectedIdentities(txCtx, { userId });
+    const identities = await deleteSsoIdentities(txCtx, { userId });
     const emails = await deleteSecondaryEmails(txCtx, { userId, primary: user.email });
     await deleteMagicTokensTo(txCtx, { userId, emails });
     return { identities: identities.length, emails: emails.length };

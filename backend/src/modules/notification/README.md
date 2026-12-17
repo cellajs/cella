@@ -8,8 +8,8 @@ A product module opts in by declaring a notification source on its own module. M
 ## Three rules
 
 - **A user hears of a subject once.** A change delivered again, an edit or a republish tells nobody twice: the inbox holds at most one row per recipient and subject. Everything after the insert follows the rows it wrote: the signal to an open stream, the push and the instant email.
-- **The fan-out emails what it wrote.** Once every row of a change is written, the rows of an email category go out to recipients with a verified address who keep that category on. A row is stamped right after its email went out, and the digest skips it; a failed send leaves the row to the digest, when the recipient has one.
-- **A digest has one window.** A recipient's window ends when the run starts and is settled right after their email went out. A failed send leaves it open for the next hourly run. A row whose write commits while a run reads can fall in neither window.
+- **The fan-out emails what it wrote.** Once every row of a change is written, the rows of an email category go out to recipients with a proven address who keep that category on. A row is stamped right after its email went out, and the digest skips it; a failed send leaves the row to the digest, when the recipient has one.
+- **A digest has one window.** A recipient's digest window ends when the run starts and is settled right after their email went out. A failed send leaves it open for the next hourly run. A row whose write commits while a run reads can fall in neither digest window.
 
 A recipient must belong to the row's organization and may read the row when it is written. The instant email goes on the decision made at the write.
 
@@ -17,7 +17,7 @@ The inbox and the digest ask again. They list only rows of organizations the rec
 
 ## Failure modes
 
-Each row names its answers per level ([Sync engine](../../../../cella/docs/sync-engine/FAILURE_MODES.md)): here the mid level is the inbox's next read or the digest's next run, the lost case the digest emailing what the instant path lost, which a recipient with the digest off goes without. A mark read holds a second answer at the core, an open finding: the tab that marked refetches the inbox when the mutation settles and again on its own signal.
+Each row names its answers per level ([Sync engine](../../../../cella/docs/sync-engine/FAILURE_MODES.md)): here the mid level is the inbox's next fetch or the digest's next run, the lost case the digest emailing what the instant path lost, which a recipient with the digest off goes without. Marking read holds a second answer at the core, an open finding: the browser tab that marked refetches the inbox when the mutation settles and again on its own signal.
 
 | What fails | Core | Mid | Lost case |
 | --- | --- | --- | --- |
@@ -26,7 +26,7 @@ Each row names its answers per level ([Sync engine](../../../../cella/docs/sync-
 | A mentioned or resolved user names no user, may not read the row, or is outside its organization | Left out before the insert (`filterByReadAccess`) | | |
 | The recipient leaves the organization afterwards | Every inbox, count and digest read requires the membership (`recipientStillBelongs`) | | |
 | The recipient's tenant is deleted, suspended or past its end | The inbox, its count and the digest leave its rows out (`inboxRows`, `undigestedRows`) | | |
-| The tenant's sign-in policy refuses the session | The inbox and its count leave its rows out (`inboxRows`) | | None for the digest, which reads no session: it names the tenant's rows (`undigestedRows`) |
+| The tenant's sign-in methods refuse the session | The inbox and its count leave its rows out (`inboxRows`) | | None for the digest, which reads no session: it names the tenant's rows (`undigestedRows`) |
 | The subject is deleted or unpublished, or the recipient may no longer read it | The inbox blanks its names and the digest leaves it out (`findReadableSubjectIds`) | | |
 | One row's fan-out throws | Logged and skipped, per row and per change (`fanOutNotifications`) | | |
 | The API stops after CDC's message reached it and before the fan-out wrote | | | None: no inbox row, email or digest line (`fanOutNotifications`) |
@@ -34,13 +34,13 @@ Each row names its answers per level ([Sync engine](../../../../cella/docs/sync-
 | A client misses `notification.created` or `notification.read` | | The same refetch of the inbox | |
 | The email service refuses or times out an instant email | The mailer retries with backoff (`sendEmails`) | | The row stays unstamped and the digest emails it (`runDigest`); none with the digest off |
 | The process stops between an instant email and its stamp, or the stamp fails | | | None: the digest emails that row again (`sendInstantEmails`) |
-| The email service refuses a digest email, or one recipient's digest throws | The mailer retries with backoff (`sendEmails`) | The window stays open and the next run takes the recipient again (`runDigest`) | |
-| The process stops between a digest send and its stamp | | | None: that window is emailed twice |
-| A row's write commits while a digest run reads | | | None: it can fall in neither window (`runDigest`) |
+| The email service refuses a digest email, or one recipient's digest throws | The mailer retries with backoff (`sendEmails`) | The digest window stays open and the next run takes the recipient again (`runDigest`) | |
+| The process stops between a digest send and its stamp | | | None: that digest window is emailed twice |
+| A row's write commits while a digest run reads | | | None: it can fall in neither digest window (`runDigest`) |
 | A digest run outlives its job's expiry while a second jobs process runs, as during a deploy | The run takes no recipient past its time budget (`runDigest`) | | |
 | A user has no preferences row | The defaults answer (`defaultPreferences`) | | |
 | A CDC message names an unknown event type | The API's message schema drops it (`cdcMessageSchema`) | | |
-| A mark read fails or diverges from the server | The mutation refetches the inbox when it settles (`useMarkNotificationsReadMutation`), and `notification.read` refetches it in every other tab. Open finding, a second answer in the tab that marked: its own `notification.read` refetches it again | | |
+| Marking read fails or diverges from the server | The mutation refetches the inbox when it settles (`useMarkNotificationsReadMutation`), and `notification.read` refetches it in every other browser tab. Open finding, a second answer in the tab that marked: its own `notification.read` refetches it again | | |
 | A push endpoint is gone, refused or rate-limited | Gone ones are deleted; a push service that rate-limits gets no more of that notification's pushes, and none until its `Retry-After` ends, while the others go on (`sendNotificationPush`) | | |
 | A stored push endpoint names a host off the allowlist | Refused at registration and at send (`isPushServiceEndpoint`) | | |
 | Another user registers a push endpoint they learned | Refused unless the post carries the subscription's auth secret, which only the browser holding it has (`upsertPushSubscription`) | | |
@@ -51,7 +51,7 @@ Each row names its answers per level ([Sync engine](../../../../cella/docs/sync-
 - [notification-module.ts](./notification-module.ts): registers the routes, the two signals and the hourly digest job.
 - [notification-db.ts](./notification-db.ts): the inbox table and the preferences table with its defaults.
 - [notification-kinds.ts](./notification-kinds.ts): the notification kinds, and which of them email at once.
-- [notification-sources.ts](./notification-sources.ts): the sources product modules declare, and the reads of their subject rows and context names.
+- [notification-sources.ts](./notification-sources.ts): the sources product modules declare, and the reads of their subject rows and thread names.
 - [notification-listeners.ts](./notification-listeners.ts): runs the fan-out for each product create and update on the activity bus.
 - [notification-queries.ts](./notification-queries.ts): the reads and writes of both tables, with the membership check every read applies.
 - [notification-schema.ts](./notification-schema.ts): the inbox, mark-read and preferences shapes on the wire.

@@ -10,7 +10,7 @@ defineBackendModule({
   maintainer: 'cella',
   packages: ['frontend', 'backend'],
   description: `Tenants: the top-level isolation boundaries Row-Level Security (RLS) partitions data by. A tenant holds
-    one organization and carries its quotas, rate limits and sign-in policy. Its kind says what it is for: live for
+    one organization and carries its quotas, rate limits and sign-in methods. Its kind says what it is for: live for
     customers, test for staff and automated runs, demo for a visitor's throwaway. System admins list and update tenants,
     a signed-in user creates one of their own, a visitor takes a demo, and a tenant deleted past the deleted-tenant
     period or past its expiry is removed with everything in it.`,

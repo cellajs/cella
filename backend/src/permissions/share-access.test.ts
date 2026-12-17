@@ -8,7 +8,7 @@ import { accessFrom, membershipActorVars } from '#/permissions/access';
 
 const shareableTypes = appConfig.productEntityTypes.filter((type) => visitorViews[type]);
 
-/** A share code opens its own live row to a visitor, for read alone, and no other row to anyone. */
+/** A share code opens its own existing row to a visitor, for read alone, and no other row to anyone. */
 describe.each(shareableTypes)('a share of a %s row', (entityType: ProductEntityType) => {
   const code = '4k2v9q7m1x0b';
   const now = new Date();

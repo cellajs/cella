@@ -11,7 +11,7 @@ import { organizationsTable } from '#/modules/organization/organization-db';
 import { noteSpinnerWarning, startSpinner, succeedSpinner, warnSpinner } from '#/utils/console';
 import { defaultAdminUser } from '../fixtures';
 import type { SeedScript } from '../types';
-import { textDocument } from './description-document';
+import { textDescription } from './description-document';
 import { type SeedAsset, seedAssets } from './seed-assets';
 
 const db = getSeedDb();
@@ -47,19 +47,19 @@ const warnWhenAssetsUnreachable = async () => {
 /** A public-bucket attachment row for a seed asset: any development environment renders it without S3 keys. */
 export const seedAttachmentRecord = (
   asset: SeedAsset,
-  { tenantId, organizationId, placement }: AttachmentSeedHome,
+  { tenantId, organizationId, home }: AttachmentSeedHome,
   createdAt: string,
   createdBy: string,
 ) => {
   const extIndex = asset.filename.lastIndexOf('.');
   const paragraphs = seedDescriptions[asset.filename];
-  const description = paragraphs ? textDocument(...paragraphs) : null;
+  const description = paragraphs ? textDescription(...paragraphs) : null;
   return {
     id: mockUuid(),
     entityType: 'attachment' as const,
     tenantId,
     organizationId,
-    ...placement,
+    ...home,
     createdAt,
     updatedAt: createdAt,
     // The column defaults to the insert time, which "last post" and the unseen counts read first
@@ -68,7 +68,7 @@ export const seedAttachmentRecord = (
     updatedBy: createdBy,
     stx: mockStx(),
     description,
-    // The update op derives keywords from the document
+    // The update operation derives keywords from the document
     keywords: description ? deriveDescription(description).keywords : '',
     filename: asset.filename,
     name: extIndex > 0 ? asset.filename.slice(0, extIndex) : asset.filename,
@@ -81,7 +81,7 @@ export const seedAttachmentRecord = (
   };
 };
 
-/** Seeds one attachment row per published seed asset in each organization, round-robin over its placements. */
+/** Seeds one attachment row per published seed asset in each organization, round-robin over its homes. */
 export const attachmentsSeed = async () => {
   const spinner = startSpinner('Seeding attachments...');
 
@@ -98,9 +98,9 @@ export const attachmentsSeed = async () => {
   }
 
   // App-owned: an app homes the seeded rows in its own channels, or returns none to skip.
-  const placements = await seedAttachmentHomes(db, organizations);
-  if (!placements.length) {
-    warnSpinner('No attachment placements from seedAttachmentHomes → skip seeding');
+  const seedHomes = await seedAttachmentHomes(db, organizations);
+  if (!seedHomes.length) {
+    warnSpinner('No attachment homes from seedAttachmentHomes → skip seeding');
     return;
   }
 
@@ -108,11 +108,11 @@ export const attachmentsSeed = async () => {
 
   let totalCreated = 0;
 
-  for (const [organizationId, homes] of Map.groupBy(placements, (home) => home.organizationId)) {
+  for (const [organizationId, homes] of Map.groupBy(seedHomes, (seedHome) => seedHome.organizationId)) {
     const records = seedAssets.map((asset, i) => {
-      const home = homes[i % homes.length];
-      return withFakerSeed(`attachment:seed:${organizationId}:${Object.values(home.placement).join(':')}:${i}`, () =>
-        seedAttachmentRecord(asset, home, faker.date.recent({ days: 30 }).toISOString(), defaultAdminUser.id),
+      const seedHome = homes[i % homes.length];
+      return withFakerSeed(`attachment:seed:${organizationId}:${Object.values(seedHome.home).join(':')}:${i}`, () =>
+        seedAttachmentRecord(asset, seedHome, faker.date.recent({ days: 30 }).toISOString(), defaultAdminUser.id),
       );
     });
 
@@ -120,7 +120,7 @@ export const attachmentsSeed = async () => {
     totalCreated += records.length;
   }
 
-  succeedSpinner(`Created ${totalCreated} attachments across ${placements.length} placements`);
+  succeedSpinner(`Created ${totalCreated} attachments across ${seedHomes.length} homes`);
 };
 
 export const seedConfig: SeedScript = { name: 'attachments', run: attachmentsSeed };

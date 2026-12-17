@@ -121,7 +121,7 @@ interface GetOrganizationPublishedCountOpts {
   entityType: EntityType;
 }
 
-/** The organization's live `entityType` rows as its counter row counts them; drafts never count. */
+/** The organization's existing `entityType` rows as its counter row counts them; drafts never count. */
 const getOrganizationPublishedCount = async (ctx: DbContext, { organizationId, entityType }: GetOrganizationPublishedCountOpts) => {
   const [row] = await ctx.var.db
     .select({ count: sql<number>`${sql.raw(jsonbIntRaw('"channel_counters"."counts"', `e:c:${entityType}`))}` })
@@ -154,7 +154,7 @@ export const productListTotal = (
 };
 
 /**
- * Counts the tenant's live `entityType` rows, drafts included, on the table: a counter row would wait for CDC.
+ * Counts the tenant's existing `entityType` rows, drafts included, on the table: a counter row would wait for CDC.
  * A product table sits under RLS: its count runs in a tenant transaction, the caller's when it holds one.
  */
 export const countTenantEntityRows = async (ctx: ActorContext, { entityType }: { entityType: ChannelEntityType | ProductEntityType }) => {
@@ -251,7 +251,7 @@ export const resolveEntities = async <T extends ChannelEntityType | ProductEntit
 export type SlugLookup = { entityType: ChannelEntityType; tenantId: string } | { entityType: 'user' };
 
 /**
- * Whether a live row of the lookup holds `slug`.
+ * Whether an existing row of the lookup holds `slug`.
  * @throws An empty `tenantId`.
  */
 export const slugTaken = async (ctx: DbContext, { slug, ...lookup }: SlugLookup & { slug: string }) => {
@@ -273,8 +273,8 @@ interface FindRangeIdsOpts {
 }
 
 /**
- * Rows stamped after `afterSeq`; a tombstone shows only in a transaction that includes deleted rows.
- * @returns Live and tombstone ids, and the highest seq among them, null when none.
+ * Rows sequenced after `afterSeq`; a tombstone shows only in a transaction that includes deleted rows.
+ * @returns Existing and tombstone ids, and the highest seq among them, null when none.
  */
 export const findRangeIds = async (ctx: DbContext, { entityType, afterSeq, readWhere, limit }: FindRangeIdsOpts) => {
   const table = getEntityTable(entityType);

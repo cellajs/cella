@@ -271,16 +271,17 @@ try {
     await shot(tabB, `05-description-live-tabB-${live.ok ? 'PASS' : 'FAIL'}`);
     await tabA.keyboard.press('Escape');
     await tabB.keyboard.press('Escape');
-    // The relay saves 3s to 10s after typing. The table cell is no proof: the tab's own editor already patched it.
-    const savedRowFetched = () => evidence.some((e) => e.tab === 'tabB' && e.kind === 'range-fetch' && e.detail.items?.some((i) => i.hasWatchedText));
-    const saved = await pollFor(
+    // The relay materializes 3s to 10s after typing. The table cell is no proof: the tab's own editor already patched it.
+    const materializedRowFetched = () =>
+      evidence.some((e) => e.tab === 'tabB' && e.kind === 'range-fetch' && e.detail.items?.some((i) => i.hasWatchedText));
+    const materialized = await pollFor(
       tabB,
       'tabB',
-      'EXP5 saved row with the typed text reaches observer tab (range fetch)',
-      async () => savedRowFetched(),
+      'EXP5 materialized row with the typed text reaches observer tab (range fetch)',
+      async () => materializedRowFetched(),
       25_000,
     );
-    await shot(tabB, `05-description-saved-tabB-${saved.ok ? 'PASS' : 'FAIL'}`);
+    await shot(tabB, `05-description-materialized-tabB-${materialized.ok ? 'PASS' : 'FAIL'}`);
   } catch (err) {
     log('tabA', 'exp5-error', { message: String(err).slice(0, 300) });
     await shot(tabA, '05-description-tabA-ERROR');
@@ -295,7 +296,7 @@ try {
       renamedVisible: names.includes(newName),
       freshCreatedThenDeletedVisible: names.includes(probeName),
       preseededDeletedVisible: names.includes(preseededDeleteTarget),
-      descriptionSaved: (await rowByName(tabB, descriptionTarget).filter({ hasText: marker }).count()) > 0,
+      descriptionMaterialized: (await rowByName(tabB, descriptionTarget).filter({ hasText: marker }).count()) > 0,
       top: names.slice(0, 6),
     });
     await shot(tabB, '06-reload-tabB');

@@ -247,7 +247,7 @@ export const findActiveSsoFederations = async (ctx: DbContext) => {
   return rows.map(({ federation }) => federation);
 };
 
-/** The tenant's connection behind the user's SSO identity; only such users fall under the tenant's sign-in policy. */
+/** The tenant's connection behind the user's SSO identity; only such users fall under the tenant's sign-in methods. */
 export const findUserSsoConnection = async (ctx: DbContext, { userId, tenantId }: { userId: string; tenantId: string }) => {
   const rows = await ctx.var.db
     .select({ id: connectionsTable.id })
@@ -259,7 +259,7 @@ export const findUserSsoConnection = async (ctx: DbContext, { userId, tenantId }
 };
 
 /**
- * The connection and tenant policy that govern an address proven through a federation.
+ * The connection and tenant sign-in methods that govern an address proven through a federation.
  * @returns Undefined for an address proven another way, an inactive connection or a tenant that serves no one.
  */
 export const findAddressGovernance = async (ctx: DbContext, { email }: { email: string }) => {

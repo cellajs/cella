@@ -12,7 +12,7 @@ import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { deleteProductsOp, tombstoneProducts } from '#/modules/entities/operations/delete-products';
 import { type RowWriter, updateProductsOp } from '#/modules/entities/operations/update-products';
 import { splitDeleteByPermission } from '#/utils/idempotency';
-import { adminDb } from './helpers';
+import { maintenanceDb } from './helpers';
 import { cleanupEntityHierarchy, insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from './hierarchy-helpers';
 import { clearSecurityTestData, createTestTenant, orgContextOf, type TestTenant } from './security/helpers';
 import { createAppClient } from './test-client';
@@ -48,7 +48,7 @@ describe('Product batch parts', async () => {
   };
 
   const stored = async (ids: string[]) => {
-    const rows = await adminDb.select().from(attachmentsTable).where(inArray(attachmentsTable.id, ids));
+    const rows = await maintenanceDb.select().from(attachmentsTable).where(inArray(attachmentsTable.id, ids));
     return Object.fromEntries(rows.map((row) => [row.id, { name: row.name, deleted: row.deletedAt !== null }]));
   };
 
@@ -74,8 +74,8 @@ describe('Product batch parts', async () => {
   });
 
   afterAll(async () => {
-    await adminDb.delete(attachmentsTable).where(eq(attachmentsTable.tenantId, tenant.tenantId));
-    await cleanupEntityHierarchy(adminDb, plan);
+    await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.tenantId, tenant.tenantId));
+    await cleanupEntityHierarchy(maintenanceDb, plan);
     await clearSecurityTestData();
   });
 

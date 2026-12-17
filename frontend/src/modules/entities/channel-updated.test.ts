@@ -44,7 +44,7 @@ const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-reg
 const { queryClient } = await import('~/query/query-client');
 const { handleStreamCatchup } = await import('~/query/sync/catchup');
 const { handleStreamSignal } = await import('~/query/sync/stream-signals');
-const { resetSyncRecord, setSignalVersion, syncStore } = await import('~/query/sync/sync-store');
+const { resetSyncCheckpoint, setSignalCounter, syncStore } = await import('~/query/sync/sync-store');
 // The module registers the handlers of the channel signals.
 await import('~/modules/entities/entities-module');
 
@@ -67,11 +67,11 @@ const observeList = async (queryKey: QueryKey) => {
   return listFetch;
 };
 
-const updated = (subjectId: string, version: number, spreadWindow?: number): StreamSignal => ({
+const updated = (subjectId: string, counter: number, spreadWindow?: number): StreamSignal => ({
   type: 'channel.updated',
   organizationId: 'org-1',
   subjectId,
-  version,
+  counter,
   ...(spreadWindow !== undefined && { spreadWindow }),
 });
 
@@ -82,18 +82,18 @@ beforeEach(() => syncStore.setState({ caughtUpAt: Date.now() }));
 afterEach(() => {
   for (const unsubscribe of unsubscribes.splice(0)) unsubscribe();
   queryClient.clear();
-  resetSyncRecord();
+  resetSyncCheckpoint();
 });
 
 describe('channel.updated', () => {
-  it('refetches the channel lists on screen at catchup when this client missed a version, as one whose stream was down during an archive', async () => {
+  it('refetches the channel lists on screen at catchup when this client missed a counter bump, as one whose stream was down during an archive', async () => {
     const projects = await observeList(projectList);
     const organizations = await observeList(organizationList);
-    setSignalVersion('org-1', 'channel.updated', 3);
+    setSignalCounter('org-1', 'channel.updated', 3);
 
-    await handleStreamCatchup({ organizations: { 'org-1': { signals: { 'channel.updated': 4 } } }, views: [], generation: 1 });
+    await handleStreamCatchup({ organizations: { 'org-1': { signals: { 'channel.updated': 4 } } }, lanes: [], generation: 1 });
 
-    // The version tells that something in the organization changed, not what: the organization lists refetch too.
+    // The counter tells that something in the organization changed, not what: the organization lists refetch too.
     await vi.waitFor(() => {
       expect(projects).toHaveBeenCalledTimes(2);
       expect(organizations).toHaveBeenCalledTimes(2);

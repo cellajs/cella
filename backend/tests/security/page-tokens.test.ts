@@ -107,7 +107,7 @@ describe('Page tokens', async () => {
     await expectRefusal((await read('/users', { ...query, pageToken: token })).answer, 400, 'invalid_page_token');
   });
 
-  it.each(['/requests', '/tenants'])('must not open on another list, %s', async (path) => {
+  it.each(['/submissions', '/tenants'])('must not open on another list, %s', async (path) => {
     const { token } = await firstPage();
     await expectRefusal((await read(path, { orderBy: 'createdAt desc', pageToken: token })).answer, 400, 'invalid_page_token');
   });

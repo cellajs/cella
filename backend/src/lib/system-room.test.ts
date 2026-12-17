@@ -3,7 +3,7 @@
 import { appConfig } from 'shared';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { sendToSystemRoom } from '#/lib/system-room';
-import { requestReceivedEmail } from '../../emails';
+import { submissionReceivedEmail } from '../../emails';
 import { emailsTo, sentEmails } from '../../tests/helpers';
 
 // Set ahead of every import: the env is read when the first module imports it.
@@ -14,7 +14,7 @@ const token = vi.hoisted(() => {
 const roomId = '!system:matrix.test';
 appConfig.matrix = { homeserverUrl: 'https://matrix.test', systemRoomId: roomId };
 
-const request = { kind: 'contact' as const, email: 'anna@school.example', subject: 'Contact request' };
+const submission = { kind: 'contact' as const, email: 'anna@school.example', subject: 'Contact message' };
 const stubbedFetch = vi.mocked(fetch).getMockImplementation();
 
 interface SendCall {
@@ -53,7 +53,7 @@ describe('sendToSystemRoom', () => {
     const sends = homeserver(() => Response.json({ event_id: '$event' }));
     const message = '<script>alert(1)</script> <a href="https://evil.example">click</a> @room';
 
-    await sendToSystemRoom(requestReceivedEmail, { ...request, message }, request.email);
+    await sendToSystemRoom(submissionReceivedEmail, { ...submission, message }, submission.email);
 
     expect(sends).toHaveLength(1);
     const [{ url, authorization, content }] = sends;
@@ -70,7 +70,7 @@ describe('sendToSystemRoom', () => {
   it('emails the message with the reason when the homeserver refuses the token', async () => {
     const sends = homeserver(() => Response.json({ errcode: 'M_UNKNOWN_TOKEN' }, { status: 401 }));
 
-    await sendToSystemRoom(requestReceivedEmail, { ...request, message: 'Hello' }, request.email);
+    await sendToSystemRoom(submissionReceivedEmail, { ...submission, message: 'Hello' }, submission.email);
 
     // A refused token is no reason to try again.
     expect(sends).toHaveLength(1);

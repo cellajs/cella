@@ -15,7 +15,7 @@ import { parkStoredYDoc } from '~/modules/common/yjs/stored-docs';
 import { firstLineOf, yDocLabel } from '~/modules/common/yjs/ydoc-label';
 import { Button } from '~/modules/ui/button';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
-import { getLocalUserDb, type ParkedYDocRecord, type ParkReason, type YDocRecord } from '~/query/local-user-db';
+import { getLocalUserDb, type ParkedYDocEntry, type ParkReason, type YDocEntry } from '~/query/local-user-db';
 import { queryClient } from '~/query/query-client';
 
 // The keys keep their stored name, `unsaveable`.
@@ -41,14 +41,14 @@ export function parkEdits(
   docRef: YjsDocRef,
   reason: ParkReason,
   { notice = true }: { notice?: boolean } = {},
-): Promise<ParkedYDocRecord | null> {
+): Promise<ParkedYDocEntry | null> {
   const { writer, yDoc } = source;
   if (!source.unsaved) {
     writer?.drop().catch((error) => console.error('[yjs] Deleting a stored document failed:', error));
     return Promise.resolve(null);
   }
   const { entityType, entityId, tenantId, organizationId } = docRef;
-  const record: ParkedYDocRecord = {
+  const entry: ParkedYDocEntry = {
     entityType,
     entityId,
     tenantId,
@@ -60,27 +60,27 @@ export function parkEdits(
   const parked = writer
     ? writer.park(reason).catch((error) => {
         console.error('[yjs] Parking edits failed, so the notice holds them:', error);
-        return record;
+        return entry;
       })
-    : Promise.resolve(record);
+    : Promise.resolve(entry);
   if (notice) parked.then(showParkedNotice).catch((error) => console.error('[yjs] Showing the notice for parked edits failed:', error));
   return parked;
 }
 
 /** Parks or drops a stored document with no writer started; a notice offers what it parked. */
-export function parkStoredEdits(record: YDocRecord, reason: ParkReason) {
-  void parkStoredYDoc(record, record.generation, reason)
+export function parkStoredEdits(entry: YDocEntry, reason: ParkReason) {
+  void parkStoredYDoc(entry, entry.seedId, reason)
     .then((parked) => parked && showParkedNotice(parked))
     .catch((error) => console.error('[yjs] Parking stored edits failed:', error));
 }
 
-export async function forgetParked(record: ParkedYDocRecord | null): Promise<void> {
-  if (record?.id === undefined) return;
-  await getLocalUserDb()?.unsaveableYDocs.delete(record.id);
+export async function forgetParked(entry: ParkedYDocEntry | null): Promise<void> {
+  if (entry?.id === undefined) return;
+  await getLocalUserDb()?.unsaveableYDocs.delete(entry.id);
 }
 
 /** Shows the notice with no timeout; BlockNote loads with the first notice, keeping the boot check light. */
-export async function showParkedNotice(record: ParkedYDocRecord): Promise<void> {
+export async function showParkedNotice(entry: ParkedYDocEntry): Promise<void> {
   const [{ yDocToBlocks }, { copyBlocksToClipboard, getHeadlessEditor }] = await Promise.all([
     import('@blocknote/core/yjs'),
     import('~/modules/common/blocknote/helpers/blocknote-helpers'),
@@ -91,7 +91,7 @@ export async function showParkedNotice(record: ParkedYDocRecord): Promise<void> 
   let blocks: string | null = null;
   let firstLine: string | null = null;
   try {
-    Y.applyUpdate(doc, record.state);
+    Y.applyUpdate(doc, entry.state);
     firstLine = firstLineOf(doc.getXmlFragment(yjsFragmentName));
     blocks = JSON.stringify(yDocToBlocks(getHeadlessEditor(), doc, yjsFragmentName));
   } catch (error) {
@@ -100,24 +100,24 @@ export async function showParkedNotice(record: ParkedYDocRecord): Promise<void> 
     doc.destroy();
   }
 
-  const id = `parked:${record.id ?? `${record.entityType}:${record.entityId}:${record.at}`}`;
-  const name = yDocLabel({ entityId: record.entityId, entityType: record.entityType, firstLine });
-  toaster.warning(i18n.t(reasonTexts[record.reason], { name }), {
+  const id = `parked:${entry.id ?? `${entry.entityType}:${entry.entityId}:${entry.at}`}`;
+  const name = yDocLabel({ entityId: entry.entityId, entityType: entry.entityType, firstLine });
+  toaster.warning(i18n.t(reasonTexts[entry.reason], { name }), {
     id,
     timeout: 0,
-    description: <NoticeActions onCopy={blocks ? () => copyBlocksToClipboard(blocks) : null} onDiscard={() => discardParked(record, id)} />,
+    description: <NoticeActions onCopy={blocks ? () => copyBlocksToClipboard(blocks) : null} onDiscard={() => discardParked(entry, id)} />,
   });
 }
 
-/** Refetches the entity: the stamp guard keeps the unsaved text in its cached rows against stream updates. */
-async function discardParked(record: ParkedYDocRecord, toastId: string) {
+/** Refetches the entity: the HLC timestamp guard keeps the unsaved text in its cached rows against stream updates. */
+async function discardParked(entry: ParkedYDocEntry, toastId: string) {
   toaster.close(toastId);
-  await forgetParked(record).catch((error) => console.error('[yjs] Discarding parked edits failed:', error));
-  if (!hasEntityQueryKeys(record.entityType)) return;
-  const keys = getEntityQueryKeys(record.entityType);
+  await forgetParked(entry).catch((error) => console.error('[yjs] Discarding parked edits failed:', error));
+  if (!hasEntityQueryKeys(entry.entityType)) return;
+  const keys = getEntityQueryKeys(entry.entityType);
   await Promise.all([
-    queryClient.invalidateQueries({ queryKey: keys.detail.byId(record.entityId) }),
-    queryClient.invalidateQueries({ queryKey: keys.list.org(record.organizationId) }),
+    queryClient.invalidateQueries({ queryKey: keys.detail.byId(entry.entityId) }),
+    queryClient.invalidateQueries({ queryKey: keys.list.org(entry.organizationId) }),
   ]);
 }
 

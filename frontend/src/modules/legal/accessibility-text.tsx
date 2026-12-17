@@ -38,7 +38,7 @@ export function AccessibilityText() {
 
   return (
     <div id="accessibility-content">
-      <LegalSection subject="accessibility" id="overview" lastUpdated="December 10, 2026">
+      <LegalSection page="accessibility" id="overview" lastUpdated="December 10, 2026">
         <p>
           This statement covers the {appName} website and app at{' '}
           <a href={frontendUrl} target="_blank" rel="noreferrer">
@@ -57,7 +57,7 @@ export function AccessibilityText() {
         </p>
       </LegalSection>
 
-      <LegalSection subject="accessibility" id="what-you-can-do">
+      <LegalSection page="accessibility" id="what-you-can-do">
         <ul>
           <li>Use light or dark mode. It starts with your device's setting.</li>
           <li>Turn on "Increase contrast" in Menu → Preferences or on your device.</li>
@@ -73,7 +73,7 @@ export function AccessibilityText() {
         </ul>
       </LegalSection>
 
-      <LegalSection subject="accessibility" id="known-limitations">
+      <LegalSection page="accessibility" id="known-limitations">
         {limitations.length > 0 ? (
           <ul>
             {limitations.map(({ description, criteria, workaround }) => (
@@ -89,7 +89,7 @@ export function AccessibilityText() {
         <p>Content that users add is as accessible as its authors make it.</p>
       </LegalSection>
 
-      <LegalSection subject="accessibility" id="how-we-test">
+      <LegalSection page="accessibility" id="how-we-test">
         {reviewedAt && results ? (
           <p>We reviewed {results.pagesAndStates} pages and states ourselves and with automatic scans, browser tests and a code review.</p>
         ) : (

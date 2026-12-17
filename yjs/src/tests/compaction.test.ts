@@ -24,7 +24,7 @@ const key = storageKey(doc);
 beforeEach(() => {
   vi.clearAllMocks();
   storage.bases.clear();
-  storage.generations.clear();
+  storage.seedIds.clear();
   storage.logs.clear();
   // The session row a handshake seeded: every window extends it.
   storage.bases.set(key, mapUpdate('seed', true));
@@ -53,7 +53,7 @@ describe('compactDocument', () => {
     expect(storage.logs.get(key)).toHaveLength(0);
   });
 
-  it('must not let one logged row that will not merge block the document: it is discarded and the rest is saved', async () => {
+  it('must not let one logged row that will not merge block the document: it is discarded and the rest is materialized', async () => {
     await storage.appendUpdate(doc, 'user-a', mapUpdate('a', 1));
     await storage.appendUpdate(doc, 'user-x', undecodableUpdate);
     await storage.appendUpdate(doc, 'user-b', mapUpdate('b', 2));
@@ -120,7 +120,7 @@ describe('compactDocument', () => {
 
     expect(await compactDocument(doc, null)).toBe('ok');
 
-    // Three folded unsaved, then one request for the client's row and the two outside writes left.
+    // Three folded unmaterialized, then one request for the client's row and the two outside writes left.
     expect(storage.foldLog).toHaveBeenCalledTimes(2);
     expect(storage.foldLog.mock.calls[0][2]).toEqual(serverIds.slice(0, 3));
     expect(postMaterialize).toHaveBeenCalledTimes(1);
@@ -167,7 +167,7 @@ describe('compactDocument', () => {
     expect(postMaterialize).not.toHaveBeenCalled();
     expect(storage.foldLog).not.toHaveBeenCalled();
 
-    // Positive control: under its document row, a log is saved.
+    // Positive control: under its document row, a log is materialized.
     storage.bases.set(key, mapUpdate('seed', true));
     await storage.appendUpdate(doc, 'user-1', mapUpdate('a', 1));
     expect(await compactDocument(doc, 'gen-0')).toBe('ok');
@@ -190,7 +190,7 @@ describe('compactDocument', () => {
     expect(storage.foldLog).not.toHaveBeenCalled();
   });
 
-  it('retry leaves the base and the log untouched, so the base only holds saved state', async () => {
+  it('retry leaves the base and the log untouched, so the base only holds materialized state', async () => {
     await storage.appendUpdate(doc, 'user-1', mapUpdate('a', 1));
     vi.mocked(postMaterialize).mockResolvedValueOnce('retry');
     expect(await compactDocument(doc, null)).toBe('retry');
@@ -220,7 +220,7 @@ describe('compactDocument', () => {
     expect(readMap(rows[0].payload)).toEqual({ late: true });
   });
 
-  it("must not touch a document reseeded under another generation than the session's: its log is the new session's", async () => {
+  it("must not touch a document reseeded under another seed id than the session's: its log is the new session's", async () => {
     await storage.appendUpdate(doc, 'user-1', mapUpdate('new session', 1));
 
     expect(await compactDocument(doc, 'gen-retired')).toBe('reseeded');
@@ -229,14 +229,14 @@ describe('compactDocument', () => {
     expect(storage.logs.get(key)).toHaveLength(1);
   });
 
-  it('must not write a merge over a document reseeded while its window was saved: nothing of the new seed is touched', async () => {
+  it('must not write a merge over a document reseeded while its window was materialized: nothing of the new seed is touched', async () => {
     await storage.appendUpdate(doc, 'user-1', mapUpdate('old history', 1));
     const reseed = mapUpdate('reseeded', true);
     vi.mocked(postMaterialize).mockImplementationOnce(async () => {
-      // The document is retired and reseeded, under a new generation, before this window's base is written.
+      // The document is retired and reseeded, under a new seed id, before this window's base is written.
       await storage.retireDocument(doc);
       storage.bases.set(key, reseed);
-      storage.generations.set(key, 'gen-reseeded');
+      storage.seedIds.set(key, 'gen-reseeded');
       return 'ok';
     });
 

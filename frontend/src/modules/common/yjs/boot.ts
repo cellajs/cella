@@ -14,10 +14,10 @@ export const isYjsEnabled = () => appConfig.services.yjs.enabled && !!appConfig.
 
 async function showParkedNotices(db: LocalUserDatabase) {
   try {
-    const records = await db.unsaveableYDocs.toArray();
-    if (!records.length) return;
+    const entries = await db.unsaveableYDocs.toArray();
+    if (!entries.length) return;
     const { showParkedNotice } = await import('~/modules/common/yjs/parked-edits');
-    await Promise.all(records.map(showParkedNotice));
+    await Promise.all(entries.map(showParkedNotice));
   } catch (error) {
     console.error('[yjs] Showing parked edits failed:', error);
   }
@@ -35,8 +35,8 @@ function resumeYDocs(): Promise<void> {
     if (queue.length === 0) return;
     const { resumeConnection } = await import('~/modules/common/yjs/connection');
     const worker = async () => {
-      for (let record = queue.shift(); record; record = queue.shift()) {
-        await resumeConnection(record).catch((error) => console.warn('[yjs-store] Resume failed', error));
+      for (let entry = queue.shift(); entry; entry = queue.shift()) {
+        await resumeConnection(entry).catch((error) => console.warn('[yjs-store] Resume failed', error));
       }
     };
     await Promise.all(Array.from({ length: Math.min(resumeConcurrency, queue.length) }, worker));

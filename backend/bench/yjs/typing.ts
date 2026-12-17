@@ -14,7 +14,7 @@ import { totalUsers } from '../seeds/ids';
 import { createSyncClient, waitFor } from '../sync/client';
 import { type BenchProduct, productTableName } from '../sync/product';
 import { openYjsClient, type TypingRun, type YjsClient } from './client';
-import { descriptionText, liveText, prepareParagraph, typedText } from './document';
+import { descriptionText, openText, prepareParagraph, typedText } from './document';
 
 interface TypingSettings {
   docs: number;
@@ -120,7 +120,7 @@ function watchRowWrites(run: TypingRun, pool: pg.Pool, ids: string[]): { writes:
   };
 }
 
-/** Seconds each entity row stayed behind its live document; `neverWritten` counts documents with no write while typing. */
+/** Seconds each entity row stayed behind its open document; `neverWritten` counts documents with no write while typing. */
 function rowLag(writes: RowWrite[], starts: Map<string, number>, typingEnd: number) {
   const gaps: number[] = [];
   let neverWritten = 0;
@@ -145,7 +145,7 @@ async function staleRows({ product }: TypingRun, pool: pg.Pool, viewers: YjsClie
     [viewers.map((viewer) => product.rowId(viewer.docIndex))],
   );
   const stored = new Map(rows.map((row) => [row.id, descriptionText(row.description)]));
-  return viewers.filter((viewer) => stored.get(product.rowId(viewer.docIndex)) !== liveText(viewer.doc)).length;
+  return viewers.filter((viewer) => stored.get(product.rowId(viewer.docIndex)) !== openText(viewer.doc)).length;
 }
 
 const waited = (ms: number | null) => (ms === null ? 'never' : `${ms.toFixed(0)} ms`);
@@ -214,7 +214,7 @@ export async function runYjsTyping(vu: TypingRun['vu'], product: BenchProduct, s
     const typingEnd = performance.now();
 
     const unsaved = () => typing.reduce((sum, { client }) => sum + client.unsaved.length, 0);
-    const diverged = () => byDoc.filter((peers) => peers.some((peer) => liveText(peer.doc) !== liveText(peers[0].doc))).length;
+    const diverged = () => byDoc.filter((peers) => peers.some((peer) => openText(peer.doc) !== openText(peers[0].doc))).length;
     const viewers = clients.filter((client) => client.role === 'viewer');
     const savedMs = await waitFor(() => unsaved() === 0, settleMs);
     const convergedMs = await waitFor(() => diverged() === 0, settleMs);

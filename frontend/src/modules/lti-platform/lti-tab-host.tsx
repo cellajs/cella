@@ -19,7 +19,7 @@ export function LtiTabHost({ channel, tabId }: { channel: EnrichedChannel; tabId
   const layoutPath = useRouterState({ select: (state) => state.matches.at(-2)?.fullPath });
   const { tabs, query } = useLtiTabs(channel, { fresh: true });
   const tab = tabs.find(({ id }) => id === tabId);
-  // Judged on a list read since mount: a cached list may predate a tab someone just shared a link to
+  // Judged on a list fetched since mount: a cached list may predate a tab someone just shared a link to
   const gone = query.isFetchedAfterMount && !query.isFetching && !tab;
 
   useEffect(() => {

@@ -47,11 +47,11 @@ export const yjsTokenQueryOptions = ({ entityType, entityId, tenantId, organizat
 export const pullYjsDiff = async ({ entityType, entityId, tenantId, organizationId }: YjsDocRef, stateVector: Uint8Array) => {
   const body = { entityType, entityId, stateVector: toBase64UrlEncoded(stateVector) };
   const answer = await pullYjsDocument({ path: { tenantId, organizationId }, body });
-  return { generation: answer.generation, update: fromBase64UrlEncoded(answer.update), stateVector: fromBase64UrlEncoded(answer.stateVector) };
+  return { seedId: answer.seedId, update: fromBase64UrlEncoded(answer.update), stateVector: fromBase64UrlEncoded(answer.stateVector) };
 };
 
-/** Appends one update of at most 512 KB, made in `generation`; resolves once the server holds it. */
-export const pushYjsDiff = async ({ entityType, entityId, tenantId, organizationId }: YjsDocRef, generation: string, update: Uint8Array) => {
-  const body = { entityType, entityId, generation, update: toBase64UrlEncoded(update) };
+/** Appends one update of at most 512 KB, made in `seedId`; resolves once the server holds it. */
+export const pushYjsDiff = async ({ entityType, entityId, tenantId, organizationId }: YjsDocRef, seedId: string, update: Uint8Array) => {
+  const body = { entityType, entityId, seedId, update: toBase64UrlEncoded(update) };
   await pushYjsUpdate({ path: { tenantId, organizationId }, body });
 };

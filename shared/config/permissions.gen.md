@@ -40,7 +40,7 @@ A value is `1` (allowed), `0` (denied) or the name of the row condition that all
 | bundle | organization | member | update | 0 |
 | bundle | organization | member | delete | 0 |
 
-## Role order
+## Role rank
 
 | Channel | Roles, most privileged first |
 | --- | --- |

@@ -34,12 +34,12 @@ const maxMembers = maxMembersPages * membersPageSize;
 const assertionLifetimeSeconds = 60;
 
 /**
- * A membership address the guarded fetch takes; a next page must also keep the first page's origin and path.
- * @returns Undefined for any other address.
+ * A membership URL the guarded fetch takes; a next page must also keep the first page's origin and path.
+ * @returns Undefined for any other URL.
  */
-const trustedMembershipsUrl = (address: string, first?: URL) => {
-  if (!isFetchableUrl(address)) return undefined;
-  const url = new URL(address);
+const trustedMembershipsUrl = (href: string, first?: URL) => {
+  if (!isFetchableUrl(href)) return undefined;
+  const url = new URL(href);
   if (url.hash || (first && (url.origin !== first.origin || url.pathname !== first.pathname))) return undefined;
   return url;
 };
@@ -54,7 +54,7 @@ const namesRoleServiceSchema = z.object({
 
 /**
  * A verified launch's NRPS membership address, when its claim offers the version the import reads or names none.
- * Only a launch through the context's connection stores the address.
+ * Only a launch through the context's connection stores the URL.
  */
 export const launchMembershipsUrl = (claims: JWTPayload): string | undefined => {
   const claim = namesRoleServiceSchema.safeParse(claims[ltiClaims.namesRoleService]).data;
@@ -66,7 +66,7 @@ const readFailed = (reason: string, connection: LtiConnection) =>
   new AppError(400, 'outbound_request_failed', 'warn', { meta: { reason, connectionId: connection.id } });
 
 /**
- * A `private_key_jwt` client assertion; its audience is an opaque value, never read as an address.
+ * A `private_key_jwt` client assertion; its audience is an opaque value, never read as a URL.
  * The audience goes as an array of one (Security Framework 1.1, section 4.1.1), which Canvas and Moodle take.
  */
 const signClientAssertion = ({ clientId, config }: LtiConnection, { kid, key }: SigningKey) =>
@@ -149,7 +149,7 @@ const nextLink = (header: string | null, page: URL) => {
 type MembersOutcome = { people: LtiMember[]; issue: 'too_many_members' | 'unreadable_members' | null } | { refusal: LtiImportIssue };
 
 /** Whether a membership address asks for part of the list, by role or by resource link (NRPS 2.0, section 2.4.1). */
-export const isFilteredMembershipsUrl = (address: string) => ['role', 'rlid'].some((name) => new URL(address).searchParams.has(name));
+export const isFilteredMembershipsUrl = (url: string) => ['role', 'rlid'].some((name) => new URL(url).searchParams.has(name));
 
 const readMemberPages = async (
   connection: LtiConnection,
@@ -196,8 +196,8 @@ const readMemberPages = async (
 
 /**
  * The active members of an LTI context by NRPS 2.0, test users and rows that fail validation left out.
- * Every request goes through the guarded fetch, to the membership address a launch of the connection named.
- * @returns The people, with an issue when the read left some out, or the refusal of the key, address, token or list.
+ * Every request goes through the guarded fetch, to the membership URL a launch of the connection named.
+ * @returns The people, with an issue when the read left some out, or the refusal of the key, URL, access token or list.
  * @throws AppError 400 `outbound_request_failed` for an answer that is neither a page nor a refusal, or no answer.
  */
 export const readLtiMembers = async (
@@ -210,7 +210,7 @@ export const readLtiMembers = async (
   const first = trustedMembershipsUrl(membershipsUrl);
   if (!first) return { refusal: 'address_refused' };
   return readMemberPages(connection, signingKey, first, options).catch((error: unknown) => {
-    // The guarded fetch refuses an address for good, unlike a platform that failed to answer.
+    // The guarded fetch refuses a URL for good, unlike a platform that failed to answer.
     if (error instanceof AppError && error.type === 'outbound_request_refused') return { refusal: 'address_refused' as const };
     throw error;
   });

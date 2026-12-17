@@ -20,7 +20,7 @@ const ownerColumns = (entityType: string): string => {
 
 /**
  * Queues each deleted row's storage columns, FK cascades included: Postgres runs a referential action as a `DELETE`.
- * Runs as `admin_role`, the queue's owner: the runtime role may not write the queue and queues only rows it deleted.
+ * Runs as `admin_role`, the queue's owner: `runtime_role` may not write the queue and queues only rows it deleted.
  */
 function generateTriggerSql({ entityType, tableName, triggerName, functionName }: (typeof deletionQueueTriggers)[number]): string {
   const columns = storageColumnsOf(tableName);

@@ -40,7 +40,7 @@ describe('6.2 Pool behavior', () => {
     expect(results.sort((a, b) => a - b)).toEqual(Array.from({ length: concurrency }, (_, i) => i));
   });
 
-  it('must not let the RLS context outlive its transaction: the same pooled connection answers a contextless query without it', async () => {
+  it('must not let the tenant of a transaction outlive it: the same pooled connection answers a later query without it', async () => {
     // `set_config(..., true)` scopes the settings to the transaction; session-wide, they reach the next query.
     const inside = await withRlsTx('leak-tenant', async (tx) => {
       const res = await tx.execute<{ pid: number; tid: string }>(sql`SELECT pg_backend_pid() AS pid, current_setting('app.tenant_id') AS tid`);

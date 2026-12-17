@@ -48,12 +48,12 @@ export const ltiContextsTable = snakeCase.table(
     title: varchar({ length: maxLength.field }),
     channelType: varchar({ enum: appConfig.channelEntityTypes }).notNull(),
     channelId: uuid().notNull(),
-    /** The context's NRPS member list address, from the last launch that named a trusted address; null before. */
+    /** The context's NRPS member list URL, from the last launch that named a trusted URL; null before. */
     membershipsUrl: varchar({ length: maxLength.url }),
     /** When the last member import ran; null before the first. */
     importRanAt: isoTimestamp(),
-    /** How many people the last member import read from the platform. */
-    importReadCount: integer(),
+    /** How many people the last member import found on the platform. */
+    importFoundCount: integer(),
     /** Null when the last member import read and wrote everyone. */
     importIssue: varchar({ enum: ltiImportIssues }),
     ...membershipChannelColumns(),
@@ -75,7 +75,7 @@ export type InsertLtiContextModel = typeof ltiContextsTable.$inferInsert;
 
 /**
  * The memberships an LTI context gave; a membership without a row here is never ended by a member list.
- * `updatedAt` (else `createdAt`) is the last admission: a complete read ends only rows admitted before it began.
+ * `updatedAt` (else `createdAt`) is the last provisioning: a complete read ends only rows provisioned before it began.
  */
 export const ltiContextMembershipsTable = snakeCase.table(
   'lti_context_memberships',
@@ -86,7 +86,7 @@ export const ltiContextMembershipsTable = snakeCase.table(
     membershipId: uuid()
       .notNull()
       .references(() => membershipsTable.id, { onDelete: 'cascade' }),
-    /** True once an import of the member list admitted the person: only then may a later list end the membership. */
+    /** True once an import of the member list provisioned the person: only then may a later list end the membership. */
     listed: boolean().notNull().default(false),
     ...auditColumns(),
   },

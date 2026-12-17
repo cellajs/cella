@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Data retention
 
-This document lists how long each entity type and record of an app lives, and when its last copy is gone.
+This page lists how long each entity type and data kind of an app lives, and when its last copy is gone.
 
 ### TL;DR
 

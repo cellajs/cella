@@ -16,7 +16,7 @@ import { type EmailProof, emailsTable } from '#/modules/user/emails-db';
 import { hasProvenEmail, lastSeenOrder, memberSelect, servedUserSelect, userActorJoin, userSelect } from '#/modules/user/helpers/select';
 import { type InsertUserModel, type UserModel, usersTable } from '#/modules/user/user-db';
 import type { userListQuerySchema } from '#/modules/user/user-schema';
-import { type VisibleTo, visibleUsersWhere } from '#/permissions/visible-people';
+import { type PeopleReader, readableUsersWhere } from '#/permissions/readable-people';
 import type { OrderBy } from '#/schemas/common-schemas';
 import { getIsoDate } from '#/utils/iso-date';
 import type { MergePatch } from '#/utils/merge-patch';
@@ -44,7 +44,7 @@ interface FindUsersPageOpts extends OrderBy<typeof userListQuerySchema> {
   /** Searches name and email. */
   q?: string;
   role?: SystemRoleModel['role'];
-  visibleTo: VisibleTo;
+  reader: PeopleReader;
   provenOnly?: boolean;
   limit: number;
   offset: number;
@@ -53,9 +53,9 @@ interface FindUsersPageOpts extends OrderBy<typeof userListQuerySchema> {
 /** A page of users as members see them, each with its system role (null without one), and the total. */
 export const findUsersPage = async (ctx: DbContext, opts: FindUsersPageOpts) => {
   const { db } = ctx.var;
-  const { q, role, visibleTo, provenOnly = false, sort, order, limit, offset } = opts;
+  const { q, role, reader, provenOnly = false, field, direction, limit, offset } = opts;
 
-  const filters: (SQL | undefined)[] = [visibleUsersWhere(ctx, visibleTo)];
+  const filters: (SQL | undefined)[] = [readableUsersWhere(ctx, reader)];
   if (provenOnly) filters.push(hasProvenEmail(usersTable.id));
   if (role) filters.push(eq(systemRolesTable.role, role));
   const search = searchFilter([usersTable.name, usersTable.email], q);
@@ -65,8 +65,8 @@ export const findUsersPage = async (ctx: DbContext, opts: FindUsersPageOpts) => 
   const systemRoleJoin = eq(usersTable.id, systemRolesTable.userId);
 
   const orderBy = getOrderColumns({
-    sort,
-    order,
+    field,
+    direction,
     columns: {
       id: usersTable.id,
       name: usersTable.name,
@@ -126,12 +126,12 @@ interface FindMemberUserOpts {
   /** An id, or a slug when `bySlug`. */
   identifier: string;
   bySlug?: boolean;
-  visibleTo: VisibleTo;
+  reader: PeopleReader;
 }
 
-/** A user as members see them; undefined when none matches, which includes a user `visibleTo` does not see. */
-export const findMemberUser = async (ctx: DbContext, { identifier, bySlug = false, visibleTo }: FindMemberUserOpts) => {
-  const filters = [bySlug ? eq(usersTable.slug, identifier) : eq(usersTable.id, identifier), visibleUsersWhere(ctx, visibleTo)];
+/** A user as members see them; undefined when none matches, which includes a user `reader` does not see. */
+export const findMemberUser = async (ctx: DbContext, { identifier, bySlug = false, reader }: FindMemberUserOpts) => {
+  const filters = [bySlug ? eq(usersTable.slug, identifier) : eq(usersTable.id, identifier), readableUsersWhere(ctx, reader)];
   const rows = await ctx.var.db
     .select(memberSelect)
     .from(usersTable)

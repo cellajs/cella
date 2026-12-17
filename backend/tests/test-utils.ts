@@ -5,7 +5,7 @@ import type { Context, Next } from 'hono';
 import { appConfig } from 'shared';
 import type { BaseAuthMethods } from 'shared/config-builder/types';
 import { vi } from 'vitest';
-import { getAdminDb } from '#/db/db';
+import { getMaintenanceDb } from '#/db/db';
 import { resetMockEnforcers } from '#/mocks/mock-unique';
 import { overrideConfig } from './fixtures';
 
@@ -30,8 +30,8 @@ export async function clearDatabase() {
     'actors',
     'oidc_payloads',
     'oauth_clients',
-    // No foreign key ties `requests` to the roots; a row left behind trips the unique signup index on the next run.
-    'requests',
+    // No foreign key ties `submissions` to the roots; a row left behind trips the unique signup index on the next run.
+    'submissions',
   ]);
 }
 
@@ -43,7 +43,7 @@ const cascadeSets = new Map<string, string[]>();
  * `replica` skips row triggers and foreign key checks, as `TRUNCATE` does.
  */
 export async function emptyTables(roots: string[]) {
-  const db = getAdminDb('test cleanup');
+  const db = getMaintenanceDb('test cleanup');
   const key = roots.join();
   let tables = cascadeSets.get(key);
   if (!tables) {
@@ -132,9 +132,9 @@ export const cookieMock = () => ({
 export const createSessionMock = async (importOriginal: () => Promise<object>) => ({
   ...(await importOriginal()),
   setUserSession: vi.fn().mockImplementation(async (ctx, _user, _provider) => {
-    const sessionToken = 'mock-session-token';
-    ctx.res.headers.append('set-cookie', `${mockCookieName('session')}=${sessionToken}; Path=/; HttpOnly; SameSite=Lax`);
-    return sessionToken;
+    const sessionSecret = 'mock-session-token';
+    ctx.res.headers.append('set-cookie', `${mockCookieName('session')}=${sessionSecret}; Path=/; HttpOnly; SameSite=Lax`);
+    return sessionSecret;
   }),
 });
 

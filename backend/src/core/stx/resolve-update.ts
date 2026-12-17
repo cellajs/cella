@@ -60,10 +60,10 @@ function resolvePreparedOps<T extends Record<string, unknown>>(entity: StxRow, p
 }
 
 /**
- * Resolves update ops: an online write takes one server HLC, a replay (`stx.replayed`) keeps its client timestamps.
+ * Resolves field operations: an online write takes one server HLC, a replay (`stx.replayed`) keeps its client timestamps.
  * An online edit from a device whose clock runs behind is never discarded; a replay can lose to a later edit.
  */
-export function resolveUpdateOps<T extends Record<string, unknown>>(entity: StxRow, ops: T, stx: StxBase): UpdateResult<T> {
+export function resolveFieldOps<T extends Record<string, unknown>>(entity: StxRow, ops: T, stx: StxBase): UpdateResult<T> {
   return stx.replayed ? resolvePreparedOps<T>(entity, prepareOps(entity, ops), stx) : resolveWithServerClock<T>(entity, ops, stx);
 }
 
@@ -71,7 +71,7 @@ export function resolveUpdateOps<T extends Record<string, unknown>>(entity: StxR
  * Resolves an update with one server HLC, newer than the stored ones, on every changed scalar field.
  * @param baseStx Keeps a client's mutation and source ids for idempotency and echo recognition; server writes omit it.
  */
-export function resolveServerUpdateOps<T extends Record<string, unknown>>(
+export function resolveServerFieldOps<T extends Record<string, unknown>>(
   entity: StxRow,
   rawOps: T,
   baseStx: StxBase = createServerStx(),

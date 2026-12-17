@@ -2,7 +2,7 @@
 
 import { getTableName } from 'drizzle-orm';
 import type { Pgoutput } from 'pg-logical-replication';
-import { activityContextPrefix, securityEventPrefix } from 'shared/sync/replication';
+import { provenancePrefix, securityEventPrefix } from 'shared/sync/replication';
 import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
 import { resourceLimits } from '../constants';
 import { fence, fenceMessagePrefix } from '../lib/fence';
@@ -11,7 +11,7 @@ import { log } from '../lib/pino';
 import { replicationState } from '../lib/replication-state';
 import { type DiscardedTransaction, TransactionBuffer } from '../lib/transaction-buffer';
 import { lsnToBigInt } from '../utils/lsn';
-import { dropMessage, parseSecurityEvent, parseWriteContext } from './parse-activity-message';
+import { dropMessage, parseSecurityEvent, parseWriteProvenance } from './parse-activity-message';
 import { type DmlMessage, parseMessage } from './parse-message';
 import { recordAndHandOver } from './record-flush';
 import { rebuildBooks } from './verify';
@@ -138,10 +138,10 @@ async function bufferMessage(lsn: string, msg: Pgoutput.Message): Promise<void> 
     }
     case 'message': {
       // Neither message throws: a body anyone who runs SQL as the API's role can forge is dropped, counted and logged.
-      if (msg.prefix === activityContextPrefix) {
+      if (msg.prefix === provenancePrefix) {
         if (!msg.transactional || !txBuffer.isBuffering) return dropMessage(msg.prefix, 'outside a transaction');
-        const context = parseWriteContext(msg.content);
-        if (context) txBuffer.setContext(context);
+        const provenance = parseWriteProvenance(msg.content);
+        if (provenance) txBuffer.setProvenance(provenance);
         return;
       }
       if (msg.prefix === securityEventPrefix) {

@@ -1,12 +1,12 @@
 <!-- review:unreviewed -->
 # Authentication
 
-This document explains how people sign in and sign up, and the tokens, [passkeys](https://www.w3.org/TR/webauthn/), second factors, step-up and rate limits behind it.
+This page explains how people sign in and sign up, and the tokens, [passkeys](https://www.w3.org/TR/webauthn/), second factors, step-up and rate limits behind it.
 
 ### TL;DR
 
 Nobody has a password. A person signs in with a magic link, a passkey or an institution account, and gets a session cookie
-that holds a random token. Anything that must work once, such as an emailed link, is a token with one lifecycle.
+that holds a random secret. Anything that must work once, such as an emailed link, is a token with one lifecycle.
 Changing how an account is protected first asks the session to prove its user again.
 
 ## Sign-in methods
@@ -45,7 +45,7 @@ Holding an invitation link proves nothing, since it can be forwarded:
 
 Say a person signed in to a work account opens an invitation sent to their personal address. The accept is refused until they open a new link, emailed to that address for the work account. The personal address stays off the work account.
 
-An anonymous account is the exception to a proven inbox: it has no identity at all. The account of a [demo tenant](./MULTI_TENANCY.md#tenant-kinds) is one. Only the [anonymous session](./ANONYMOUS_SESSIONS.md) minted for it signs it in, never an emailed link: an address is proven only from a signed-in session.
+An anonymous account is the exception to a proven inbox: nothing about it is proven. The account of a [demo tenant](./MULTI_TENANCY.md#tenant-kinds) is one. Only the [anonymous session](./ANONYMOUS_SESSIONS.md) minted for it signs it in, never an emailed link: an address is proven only from a signed-in session.
 
 ## Tokens
 
@@ -56,7 +56,7 @@ A token is anything that must work once. The `auth/core/tokens/` module issues, 
 | `magic` | link | Signing in or up through the inbox | minutes |
 | `invitation` | link | Joining the channel it invites to | a week |
 | `mfa-challenge` | cookie | The MFA challenge between the first proof and the session | minutes |
-| `sso-connect` | cookie | Connecting an institution account to the signed-in account | minutes |
+| `sso-add-identity` | cookie | Adding an institution identity to the signed-in account | minutes |
 | `step-up` | code | Proving presence again with an emailed code | minutes |
 
 Seven rules decide what opening a link does:
@@ -65,7 +65,7 @@ Seven rules decide what opening a link does:
 - A magic link is the one link that redeems on opening, and only in the browser that asked for it.
 - A planted link signs nobody in: opened anywhere else, the link waits on a page that names the address.
 - The first redemption wins. The token then works for a short while in that browser alone.
-- A magic link signs in once, and its sign-in spends it: a second click needs a new link. After a failed second factor the challenge stays open until it expires.
+- A magic link signs in once, and its sign-in spends it: a second click needs a new link. After a failed second factor the MFA challenge stays open until it expires.
 - A link of another account than the signed-in one is refused.
 - An expired link leads to a page that offers a new one.
 
@@ -75,15 +75,15 @@ A token or code issued for a session serves that session alone and dies with it.
 
 With MFA on, the inbox alone no longer signs in. MFA needs both a passkey and an authenticator app. When one is lost, the other still signs in.
 
-A passkey sign-in needs no challenge. A passkey proves both factors itself: every passkey registration and sign-in requires user verification. Any other sign-in of such an account issues an `mfa-challenge` token. Only a passkey or an authenticator code completes it.
+A passkey sign-in needs no MFA challenge. A passkey proves both factors itself: every passkey registration and sign-in requires user verification. Any other sign-in of such an account issues an `mfa-challenge` token. Only a passkey or an authenticator code completes it.
 
-Setting up a factor or connecting an institution account sends a security email to the account's address.
+Setting up a factor or adding an institution identity sends a security email to the account's address.
 
 In NIST SP 800-63B terms a magic link is a recovery link, not an authenticator. An account that needs AAL2 turns MFA on.
 
 Five rules protect the factors:
 
-- **One-time challenge.** A passkey challenge serves one purpose and answers at most once.
+- **One-time passkey challenge.** A passkey challenge serves one purpose and answers at most once.
 - **Random user handle.** Every registration makes a new one, and a sign-in finds the account by its credential id.
 - **Unknown passkeys.** A distinct refusal for them reveals no account, since a passkey names no address.
 - **No framed ceremony.** The frontend refuses to be framed by another origin.
@@ -91,21 +91,21 @@ Five rules protect the factors:
 
 ## Step-up
 
-An action that changes the account or hands out lasting access needs a session that proved its user present within the last ten minutes. A step-up also sets a cookie of its own. Only a browser holding it counts as stepped up. A session cookie copied before the proof stays unproven.
+A request that changes the account or hands out lasting access needs a session that proved its user present within the last ten minutes. A step-up also sets a cookie of its own. Only a browser holding it counts as stepped up. A session cookie copied before the proof stays unproven.
 
-How much proof an action asks depends on what it does:
+How much proof a request asks depends on what it does:
 
-| Action | Holds a passkey or TOTP | No factor, recent sign-in | No factor, older sign-in |
+| Request | Holds a passkey or TOTP | No factor, recent sign-in | No factor, older sign-in |
 | --- | --- | --- | --- |
 | Read a system route | factor, at any time in the session | set up a factor | set up a factor |
 | Mint an API key, create or re-enable a service account, consent to an OAuth client, any write on a system route | factor | set up a factor | set up a factor |
-| Connect an institution account, invite or promote someone to a role that administers | factor | emailed code | emailed code |
+| Add an institution identity, invite or promote someone to a role that administers | factor | emailed code | emailed code |
 | Set up a passkey or authenticator app, end another session, delete the account | factor | passes | emailed code |
 | Delete a passkey or the authenticator app, turn MFA on or off | factor | | |
 
 - **Factor**: a passkey or TOTP proven on this session within the window.
 - **SSO factor**: an SSO sign-in counts when the institution asserted MFA within the window.
-- **Set up a factor**: the dialog adds a passkey or authenticator app, then runs the action.
+- **Set up a factor**: the dialog adds a passkey or authenticator app, then sends the request again.
 - **Passes**: the recent sign-in suffices.
 - **Emailed code**: emailed for this session and typed into the same dialog. Any device can read the email.
 
@@ -113,9 +113,9 @@ An emailed code is no factor: it is only as strong as the mailbox. With MFA off,
 
 A system administrator steps up only with their own passkey or TOTP, and an SSO sign-in never counts. While they hold a factor, setting up another asks for it, and so do deleting one and turning MFA off. Their first factor rests on the mailbox: only an emailed code sets it up, never a recent sign-in. A system administrator who loses every factor has no way back through the app. Recovery refuses another system administrator as its target.
 
-On the frontend, wrap the action in `withStepUp(action)`. On a `step_up_required` refusal it opens the "Confirm it's you" dialog and runs the action once more.
+On the frontend, wrap the request in `withStepUp(request)`. On a `step_up_required` refusal it opens the "Confirm it's you" dialog and sends the request once more.
 
-Acts that only take access away need no step-up: signing out, revoking a key or a connected app, disabling a service account and leaving an organization.
+Acts that only take access away need no step-up: signing out, revoking an API key or an authorized app, disabling a service account and leaving an organization.
 
 A system administrator recovers another account from the users table, with a step-up of their own: sign the person out everywhere, or remove every passkey or the authenticator app they lost. MFA turns off when a required method is gone. The person is emailed about each act.
 
@@ -133,15 +133,15 @@ To use another authenticator, you replace the methods in `flows/` and end its si
 - The core imports no flow but the one read of the factors a user holds.
 - The tokens module has an opener for every link kind. A flow registers its link kinds with `registerLinkOpener` when its handlers load.
 
-Every sign-in that ends in a redirect (magic link, SSO) goes through `finishSignIn`, whose extras report the proof: a second factor already proven skips the app's own challenge. An account with an address comes from `createAccount`. An LTI or demo account starts without one and comes from `insertAnonymousUser`.
+Every sign-in that ends in a redirect (magic link, SSO) goes through `finishSignIn`, whose extras report the proof: a second factor already proven skips the app's own MFA challenge. An account with an address comes from `createAccount`. An LTI or demo account starts without one and comes from `insertAnonymousUser`.
 
 ## Rate limits
 
-Rate limits slow down heavy use and guessing. Every read runs through a default limiter, keyed per user or service account, or per IP address when anonymous. You declare a route's limiter in `xRateLimiter`: a write declares one, and on a read it replaces the default. A range read that takes a [shared answer](./SYNC_ENGINE.md#shared-answers) spends nothing.
+Rate limits slow down heavy use and guessing. Every read runs through a default limiter, counted per user or service account, or per IP address for a visitor. You declare a route's limiter in `xRateLimiter`: a write declares one, and on a read it replaces the default. A range fetch that takes a [kept answer](./SYNC_ENGINE.md#kept-answers) spends nothing.
 
 The OpenAPI docs show each limiter with its budget. A refusal is a 429 with `Retry-After`. The default read limiter also reports what is left of its budget in `RateLimit` header fields.
 
-- **Keyed pseudonyms.** An IP or email address enters a key as a keyed pseudonym, never in the clear.
+- **HMAC pseudonyms.** An IP or email address enters a limiter key as an HMAC pseudonym, never in the clear.
 - **Shared counts.** Processes share counts. While the database is unreachable, each process counts on its own. A service in a process of its own can decide when that is, and how long a count may wait.
 - **Lost on a crash.** A database crash or failover clears every count.
 

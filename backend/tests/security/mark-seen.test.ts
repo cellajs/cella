@@ -13,7 +13,7 @@ import { productCountersTable } from '#/modules/entities/product-counters-db';
 import { seenByTable } from '#/modules/seen/seen-by-db';
 import { insertSeenBy } from '#/modules/seen/seen-queries';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { adminDb, createTestOrganization } from '../helpers';
+import { createTestOrganization, maintenanceDb } from '../helpers';
 import { cleanupEntityHierarchy, insertAttachmentIn, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -51,12 +51,12 @@ describe.skipIf(!isSeenTracked('attachment'))('markSeen and rows the caller cann
   };
 
   const seenRows = (userId: string, productId: string) =>
-    adminDb
+    maintenanceDb
       .select({ productId: seenByTable.productId })
       .from(seenByTable)
       .where(and(eq(seenByTable.userId, userId), eq(seenByTable.productId, productId)));
 
-  const viewCounters = (productId: string) => adminDb.select().from(productCountersTable).where(eq(productCountersTable.productId, productId));
+  const viewCounters = (productId: string) => maintenanceDb.select().from(productCountersTable).where(eq(productCountersTable.productId, productId));
 
   beforeAll(async () => {
     organization = await createTestOrganization();
@@ -66,8 +66,8 @@ describe.skipIf(!isSeenTracked('attachment'))('markSeen and rows the caller cann
   });
 
   afterAll(async () => {
-    await adminDb.delete(attachmentsTable).where(eq(attachmentsTable.tenantId, organization.tenantId));
-    await cleanupEntityHierarchy(adminDb, plan);
+    await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.tenantId, organization.tenantId));
+    await cleanupEntityHierarchy(maintenanceDb, plan);
     await clearSecurityTestData();
   });
 
@@ -94,14 +94,14 @@ describe.skipIf(!isSeenTracked('attachment'))('markSeen and rows the caller cann
     const firstMarked = Promise.withResolvers<void>();
     const secondWaiting = Promise.withResolvers<void>();
     const secondPid = Promise.withResolvers<number>();
-    const first = adminDb.transaction(async (tx) => {
+    const first = maintenanceDb.transaction(async (tx) => {
       const newCount = await mark(tx);
       firstMarked.resolve();
       await secondWaiting.promise;
       return newCount;
     });
     await firstMarked.promise;
-    const second = adminDb.transaction(async (tx) => {
+    const second = maintenanceDb.transaction(async (tx) => {
       const { rows: backend } = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
       secondPid.resolve(backend[0].pid);
       return mark(tx);
@@ -109,7 +109,7 @@ describe.skipIf(!isSeenTracked('attachment'))('markSeen and rows the caller cann
 
     const pid = await secondPid.promise;
     for (;;) {
-      const { rows: activity } = await adminDb.execute<{ waiting: boolean }>(
+      const { rows: activity } = await maintenanceDb.execute<{ waiting: boolean }>(
         sql`SELECT wait_event_type = 'Lock' AS waiting FROM pg_stat_activity WHERE pid = ${pid}`,
       );
       if (activity[0]?.waiting) break;
@@ -140,7 +140,7 @@ describe.skipIf(!isSeenTracked('attachment'))('markSeen and rows the caller cann
 
       expect(await markAs(member, [own])).toBe(1);
       expect(await seenRows(member.id, own)).toHaveLength(1);
-      // The admin role still reads every attachment.
+      // The organization admin role still reads every attachment.
       expect(await markAs(admin, [othersForAdmin])).toBe(1);
       expect(await viewCounters(othersForAdmin)).toHaveLength(1);
     });

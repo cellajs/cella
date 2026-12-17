@@ -7,7 +7,7 @@ import { isArrayDelta } from '#/core/stx/array-delta';
 import { translatedError, validUuidSchema } from '#/schemas/common-schemas';
 import { type StxBase, stxBaseSchema } from '#/schemas/sync-transaction-schemas';
 
-/** At least one op, and a stamp for exactly the scalar ops. */
+/** At least one op, and an HLC timestamp for exactly the scalar ops. */
 const checkOps = (val: { ops: Record<string, unknown>; stx: StxBase }, ctx: z.RefinementCtx) => {
   const opEntries = Object.entries(val.ops);
   if (opEntries.length === 0) {

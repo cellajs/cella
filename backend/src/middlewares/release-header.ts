@@ -5,7 +5,7 @@ import { releaseHeader } from 'shared/release-header';
 import type { Env, RequestContext } from '#/core/context';
 import { env } from '#/env';
 
-/** Names the API's release on every answer, a refusal included: a page on another release then looks for its update. */
+/** Names the API's release on every answer, a refusal included: a page on another release then looks for the new release. */
 export const releaseHeaderMiddleware: MiddlewareHandler<Env> = async (ctx, next) => {
   await next();
   ctx.res.headers.set(releaseHeader, env.RELEASE_SHA);

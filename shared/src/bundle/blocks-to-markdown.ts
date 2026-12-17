@@ -306,7 +306,7 @@ const renderBlocks = (blocks: DescriptionBlock[], resolveFile: ResolveFile, dept
   if (depth > maxWalkedBlockLevels) return chunks;
   let run = 0;
   for (const [index, block] of blocks.entries()) {
-    // A stored document is parsed JSON: an entry may be anything
+    // A stored description is parsed JSON: an entry may be anything
     if (!isRecord(block)) continue;
     if (block.type !== 'numberedListItem') run = 0;
     else run = run > 0 ? run + 1 : listStart(block, runLength(blocks, index));
@@ -315,6 +315,6 @@ const renderBlocks = (blocks: DescriptionBlock[], resolveFile: ResolveFile, dept
   return chunks;
 };
 
-/** GitHub flavored Markdown of a stored block document; it links only to http, https, mailto or a relative href. */
+/** GitHub flavored Markdown of a stored description; it links only to http, https, mailto or a relative href. */
 export const blocksToMarkdown = (blocks: DescriptionBlock[], resolveFile: ResolveFile): string =>
   join(renderBlocks(blocks, resolveFile)).replace(/^\n+/, '').replace(/\s+$/, '');

@@ -30,10 +30,10 @@ vi.mock('shared', async (importOriginal) => {
   };
 });
 
-// The registry audits only the tables this suite captures.
-vi.mock('#/db/audited-columns', () => ({
-  auditedColumnsByTable: { memberships: ['role'], invitations: ['role', 'status'] },
-  channelAuditedColumns: ['archived'],
+// The registry records the columns of only the tables this suite captures.
+vi.mock('#/db/recorded-columns', () => ({
+  recordedColumnsByTable: { memberships: ['role'], invitations: ['role', 'status'] },
+  channelRecordedColumns: ['archived'],
 }));
 
 vi.mock('#/tables', async () => {
@@ -66,7 +66,7 @@ vi.mock('#/tables', async () => {
     role: text('role').notNull(),
   });
 
-  // The table registry audits every channel's `archived`.
+  // The table registry records every channel's `archived`.
   const archived = () => boolean('archived').notNull().default(false);
   const entityTables = {
     organization: pgTable('organizations', { id: id(), archived: archived() }),
@@ -263,13 +263,13 @@ function workloadOn(tx: Tx, seed: number) {
   };
 
   /** The channels of an organization: a row never leaves its organization. */
-  const placements = async (organizationId: string) => {
+  const homeChannels = async (organizationId: string) => {
     const own = (rows: Row[]) => rows.filter((row) => row.organizationId === organizationId);
     return { courses: own(await all('course')), sections: own(await all('courseSection')), projects: own(await all('project')) };
   };
   /** Where a row can live: its organization, and any prefix of course, section and project. */
   const anywhere = async (organizationId: string) => {
-    const { courses, sections, projects } = await placements(organizationId);
+    const { courses, sections, projects } = await homeChannels(organizationId);
     const depth = random.int(4);
     const project = depth === 3 ? random.pick(projects) : undefined;
     if (project) return { organizationId, courseId: project.courseId, courseSectionId: project.courseSectionId, projectId: project.id };
@@ -279,7 +279,7 @@ function workloadOn(tx: Tx, seed: number) {
     return { organizationId, courseId: course?.id ?? null, courseSectionId: null, projectId: null };
   };
 
-  const live = (rows: Row[]) => rows.filter((row) => row.deletedAt == null);
+  const existing = (rows: Row[]) => rows.filter((row) => row.deletedAt == null);
   const deleted = (rows: Row[]) => rows.filter((row) => row.deletedAt != null);
 
   const removeChannel = async (name: string, type: 'course' | 'courseSection' | 'project', channel: Row) => {
@@ -296,26 +296,26 @@ function workloadOn(tx: Tx, seed: number) {
   const steps: Array<(organizationId: string) => Promise<void>> = [
     async (organizationId) => run('create course', [await insert('course', { id: newId(), organizationId })]),
     async (organizationId) => {
-      const course = random.pick((await placements(organizationId)).courses);
+      const course = random.pick((await homeChannels(organizationId)).courses);
       if (course) await run('create section', [await insert('courseSection', { id: newId(), organizationId, courseId: course.id })]);
     },
     async (organizationId) => {
-      const section = random.pick((await placements(organizationId)).sections);
+      const section = random.pick((await homeChannels(organizationId)).sections);
       if (!section) return;
       await run('create project', [
         await insert('project', { id: newId(), organizationId, courseId: section.courseId, courseSectionId: section.id }),
       ]);
     },
     async (organizationId) => {
-      const project = random.pick((await placements(organizationId)).projects);
+      const project = random.pick((await homeChannels(organizationId)).projects);
       if (project && random.next() < 0.5) await removeChannel('delete project', 'project', project);
     },
     async (organizationId) => {
-      const section = random.pick((await placements(organizationId)).sections);
+      const section = random.pick((await homeChannels(organizationId)).sections);
       if (section && random.next() < 0.25) await removeChannel('delete section', 'courseSection', section);
     },
     async (organizationId) => {
-      const course = random.pick((await placements(organizationId)).courses);
+      const course = random.pick((await homeChannels(organizationId)).courses);
       if (course && random.next() < 0.15) await removeChannel('delete course', 'course', course);
     },
     async (organizationId) =>
@@ -323,16 +323,16 @@ function workloadOn(tx: Tx, seed: number) {
     async (organizationId) =>
       run('create item', [await insert('item', { id: newId(), ...(await anywhere(organizationId)), name: 'item', createdAt: now() })]),
     async () => {
-      const item = random.pick(live(await all('item')));
+      const item = random.pick(existing(await all('item')));
       if (item) await run('soft delete item', [await update('item', item.id, edit({ deletedAt: now() }))]);
     },
     async () => {
       const item = random.pick(deleted(await all('item')));
       if (item) await run('restore item', [await update('item', item.id, edit({ deletedAt: null }))]);
     },
-    // A live row moves inside its organization. The API edits no tombstone, and CDC takes no change of one.
+    // An existing row moves inside its organization. The API edits no tombstone, and CDC takes no change of one.
     async () => {
-      const item = random.pick(live(await all('item')));
+      const item = random.pick(existing(await all('item')));
       if (item) await run('move item', [await update('item', item.id, edit(await anywhere(item.organizationId as string)))]);
     },
     async () => {
@@ -340,20 +340,20 @@ function workloadOn(tx: Tx, seed: number) {
       if (item) await run('delete item', [await remove('item', item.id)]);
     },
     async (organizationId) => {
-      const project = random.pick((await placements(organizationId)).projects);
+      const project = random.pick((await homeChannels(organizationId)).projects);
       if (!project) return;
-      const held = random.some(live(await all('item')), 3).map((item) => item.id);
+      const held = random.some(existing(await all('item')), 3).map((item) => item.id);
       const place = { organizationId, courseId: project.courseId, courseSectionId: project.courseSectionId, projectId: project.id };
       await run('create task', [await insert('task', { id: newId(), ...place, name: 'task', items: held, createdAt: now() })]);
     },
     async () => {
-      const task = random.pick(live(await all('task')));
+      const task = random.pick(existing(await all('task')));
       if (!task) return;
-      const held = random.some(live(await all('item')), 3).map((item) => item.id);
+      const held = random.some(existing(await all('item')), 3).map((item) => item.id);
       await run('edit task items', [await update('task', task.id, edit({ items: held }))]);
     },
     async () => {
-      const task = random.pick(live(await all('task')));
+      const task = random.pick(existing(await all('task')));
       if (task) await run('soft delete task', [await update('task', task.id, edit({ deletedAt: now() }))]);
     },
     async () => {
@@ -373,7 +373,7 @@ function workloadOn(tx: Tx, seed: number) {
         const held = task.items as string[];
         if (held.includes(item.id)) changes.push(await update('task', task.id, edit({ items: held.filter((id) => id !== item.id) })));
       }
-      const other = random.pick(live(await all('task')));
+      const other = random.pick(existing(await all('task')));
       if (other) changes.push(await update('task', other.id, random.next() < 0.5 ? edit({ name: 'renamed' }) : edit({ deletedAt: now() })));
       await run('delete item with its references', changes);
     },
@@ -385,7 +385,7 @@ function workloadOn(tx: Tx, seed: number) {
       ]);
     },
     async (organizationId) => {
-      const course = random.pick((await placements(organizationId)).courses);
+      const course = random.pick((await homeChannels(organizationId)).courses);
       if (!course) return;
       const role = random.pick(['staff', 'student'] as const) ?? 'student';
       const place = { organizationId, courseId: course.id, courseSectionId: null, projectId: null };

@@ -1,13 +1,13 @@
 // review:unreviewed
 
 import '#/lib/tracing';
-import { sql } from 'drizzle-orm';
 import pc from 'picocolors';
 import { type AppServiceConfig, appConfig, isAuthMethodEnabled } from 'shared';
 import { setupGracefulShutdown } from 'shared/service/service-lifecycle';
 import { registerOpenApiDocs, writeOpenApiCache } from '#/core/openapi-registration';
 import { checksAuthoringRules } from '#/core/openapi-validation';
-import { baseDb } from '#/db/db';
+import { baseDb, pingDatabase } from '#/db/db';
+import { env } from '#/env';
 import '#/lib/i18n';
 import process from 'node:process';
 import { startGeoipRefresh } from '#/lib/geoip';
@@ -16,8 +16,8 @@ import { getBackendServices, startDaemons } from '#/lib/module';
 import { stopPgBoss } from '#/lib/pg-boss';
 import { connectSystemRoom } from '#/lib/system-room';
 import { otel } from '#/lib/tracing';
-import { validateBroughtAlongRoleOpensNothing } from '#/modules/auth/flows/lti/operations/admit-lti-person';
-import { closeChangeBundles } from '#/modules/entities/stream/change-bundles';
+import { validateBroughtAlongRoleOpensNothing } from '#/modules/auth/flows/lti/operations/provision-lti-person';
+import { sendHeldChangesOnStop } from '#/modules/entities/stream/held-changes';
 import { validateLeastRoleAdministersNothing } from '#/permissions/federation-roles';
 import { baseApp as app } from '#/routes';
 import { timestamp } from '#/utils/console';
@@ -45,14 +45,11 @@ const main = async () => {
     console.info(`${timestamp()} [boot] SKIP_AUTHORING_CHECKS is set: answers go unchecked against route authoring rules`);
   }
 
-  try {
-    await baseDb.execute(sql`SELECT 1`);
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
-    throw new Error(`Could not connect to PostgreSQL. Is Docker running? Try: pnpm docker\n  Original error: ${msg}`);
-  }
+  // A deployed API never migrates: the migrate companion ran before it.
+  if (env.NODE_ENV === 'development') await (await import('../scripts/db/migrate-on-dev-start')).migrateOnDevStart();
+  await pingDatabase(baseDb);
 
-  stops.push(startGeoipRefresh(), closeChangeBundles, await startDaemons('api'));
+  stops.push(startGeoipRefresh(), sendHeldChangesOnStop, await startDaemons('api'));
   // Detached: a slow homeserver never holds the boot.
   void connectSystemRoom();
 

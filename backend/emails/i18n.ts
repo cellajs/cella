@@ -20,7 +20,7 @@ i18n.init({
 });
 addI18nFormatters(i18n.services.formatter);
 
-/** For a subject, preview or JSX text, which the header or the renderer escapes: a second escape shows `&amp;`. */
+/** For a subject line, preview or JSX text, which the header or the renderer escapes: a second escape shows `&amp;`. */
 export const plainText = { interpolation: { escapeValue: false } } as const;
 
 export { i18n };

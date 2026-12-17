@@ -50,7 +50,7 @@ export async function getMyAuthOp(ctx: UserContext) {
   const secondaryEmails = await findSecondaryEmails(ctx, { userId: ctx.var.user.id, primary: ctx.var.user.email });
   const { ssoIdentities, ...methods } = await readSignInMethods(ctx, ctx.var.user.id);
 
-  // Tenants whose sign-in policy refuses the session are not in `memberships`; an SSO identity lists their institution.
+  // Tenants whose sign-in methods refuse the session are not in `memberships`; an SSO identity lists their institution.
   const tenantIds = [...new Set(ctx.var.memberships.map(({ tenantId }) => tenantId))];
   const connectionIds = ssoIdentities.flatMap(({ connectionId }) => connectionId ?? []);
   const identitiesAt = (connectionId: string) =>

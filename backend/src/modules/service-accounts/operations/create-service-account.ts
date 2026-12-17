@@ -22,7 +22,7 @@ export async function createServiceAccountOp(ctx: UserContext & OrgContext, inpu
 
   requireTenantQuota(ctx, 'serviceAccount', await countActiveServiceAccounts(ctx, { tenantId }));
 
-  // Account and first key commit together: a failed key insert never leaves a keyless account behind.
+  // Account and first API key commit together: a failed API key insert never leaves an account without one behind.
   const { serviceAccount, apiKey: issued } = await db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     const serviceAccount = await insertServiceAccount(txCtx, {

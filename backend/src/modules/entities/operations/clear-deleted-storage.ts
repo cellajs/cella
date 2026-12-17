@@ -8,7 +8,7 @@ import { baseDb } from '#/db/db';
 import { imageColumns } from '#/db/storage-columns';
 import { tenantWriteById } from '#/db/tenant-transaction';
 import { deleteStoredObjects, deleteStoredPrefix, isObjectStorageConfigured, publicKeyOf } from '#/lib/object-storage';
-import { findLiveAttachmentKeys } from '#/modules/attachment/attachment-queries';
+import { findExistingAttachmentKeys } from '#/modules/attachment/attachment-queries';
 import { type DeletedStorageModel, deletedStorageTable } from '#/modules/entities/deleted-storage-db';
 import { findNamedImageKeys } from '#/modules/entities/entities-queries';
 import { retireYjsDocuments } from '#/modules/yjs/operations/retire-yjs-documents';
@@ -44,7 +44,7 @@ function storedObjectsOf({ entityType, entityId, organizationId, storage }: Dele
   return objects;
 }
 
-/** Retires documents, then deletes files no live attachment or remaining image names; a user's rows have no tenant. */
+/** Retires documents, then deletes files no existing attachment or remaining image names; a user's rows have no tenant. */
 async function clearTenant(tenantId: string | null, rows: DeletedStorageModel[]): Promise<void> {
   const objects = rows.flatMap(storedObjectsOf);
   let released = objects;
@@ -57,7 +57,7 @@ async function clearTenant(tenantId: string | null, rows: DeletedStorageModel[])
   if (tenantId && (objects.length > 0 || documents.size > 0)) {
     released = await tenantWriteById(tenantId, async (db) => {
       for (const [entityType, entityIds] of documents) await retireYjsDocuments({ var: { db } }, { entityType, entityIds });
-      const named = await findLiveAttachmentKeys({ var: { db } }, { tenantId, keys: objects.map(({ key }) => key) });
+      const named = await findExistingAttachmentKeys({ var: { db } }, { tenantId, keys: objects.map(({ key }) => key) });
       // Another organization's images keep no key under this organization's prefix.
       for (const [organizationId, held] of Map.groupBy(rows, (row) => row.organizationId)) {
         if (!organizationId) continue;

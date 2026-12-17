@@ -171,10 +171,10 @@ export const useRevokeSessionsMutation = () =>
     },
   });
 
-/** A connected account or an address besides the primary, by its id. */
+/** An institution identity or an address besides the primary, by its id. */
 export type SignInPath = { identityId: string } | { emailId: string };
 
-/** Disconnects an account or removes an address, with a step-up; the backend ends the user's other sessions. */
+/** Removes an institution identity or an address, with a step-up; the backend ends the user's other sessions. */
 export const useRemoveSignInPathMutation = () =>
   useMutation<void, ApiError, SignInPath>({
     mutationKey: accountKeys.delete.signInPath,
@@ -209,7 +209,7 @@ export const useRemoveUserFactorMutation = (userId: string, factor: RecoverableF
     },
   });
 
-/** A system administrator removes every connected account and added address of another user, and ends their sessions. */
+/** A system administrator removes every institution identity and added address of another user, and ends their sessions. */
 export const useRemoveUserIdentitiesMutation = (userId: string) =>
   useMutation<RemoveUserIdentitiesResponse, ApiError, void>({
     mutationKey: [...accountKeys.recovery, userId, 'identities'],

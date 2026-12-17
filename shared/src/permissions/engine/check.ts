@@ -162,7 +162,7 @@ const decide = <T extends Binding>(
   const primaryChannelId = channelIdAt(row, primaryChannel);
   const binding = (primaryChannelId && index.byChannel.get(`${primaryChannel}:${primaryChannelId}`)?.[0]) || null;
 
-  // A bound row reads where its host row reads, which this row cannot tell: refused here.
+  // A bound row is readable where its host row is, which this row cannot tell: refused here.
   if (boundHostIdOf(row, productBindings) !== null) return { can: { ...allActionsDenied }, membership: binding };
   if (hidesProductDraft(row, actorId, hierarchy)) return { can: { ...allActionsDenied }, membership: binding };
 
@@ -233,8 +233,8 @@ export const channelReadGrantsOf = (
 };
 
 /**
- * Whether the grants read every row at or below a channel: only that reader may see the type's total or newest stamp.
- * Such a total or stamp tells nothing the reader could not list.
+ * Whether the grants read every row at or below a channel: only that reader may see the type's total or newest activity time.
+ * Such a total or activity time tells nothing the reader could not list.
  * @param idAt - The channel's id and the ids of the channels above it, by channel type.
  */
 export const readsWholeChannel = (grants: readonly Grant[], idAt: Partial<Record<string, string | null>>): boolean =>

@@ -94,7 +94,7 @@ if (!import.meta.hot?.data?.listenersAttached) {
   flagReplays(queryClient);
   retrySyncWrites(queryClient);
   onlineManager.subscribe(applyOnlineState);
-  // `onlineManager` starts online before any browser event: seed it with what the browser reports now.
+  // `onlineManager` starts online before any browser event: prime it with what the browser reports now.
   onlineManager.setOnline(navigator.onLine);
 }
 

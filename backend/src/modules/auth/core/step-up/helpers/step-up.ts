@@ -16,8 +16,8 @@ export type StepUpMethod = (typeof stepUpMethods)[number];
  * - `account`, to change or end the account: a held factor, else a sign-in within the window or an emailed code.
  * - `enroll`, to set up a factor: like `account`, plus an emailed code for a lost factor while MFA is off.
  */
-export const stepUpTiers = ['system', 'factor', 'code', 'account', 'enroll'] as const;
-export type StepUpTier = (typeof stepUpTiers)[number];
+export const stepUpKinds = ['system', 'factor', 'code', 'account', 'enroll'] as const;
+export type StepUpKind = (typeof stepUpKinds)[number];
 
 /** How long a sign-in or a step-up counts as a fresh proof of presence. */
 export const stepUpWindow = new TimeSpan(10, 'm');
@@ -28,9 +28,9 @@ type Factor = Extract<StepUpMethod, 'passkey' | 'totp'>;
 export const countingFactorMethods = (): Factor[] => (['passkey', 'totp'] as const).filter((method) => isAuthMethodEnabled(method));
 
 export interface StepUpState {
-  /** The session proved its user's presence within the window, or at any time for `system`, well enough for the tier. */
+  /** The session proved its user's presence within the window, or at any time for `system`, well enough for the step-up kind. */
   steppedUp: boolean;
-  /** What the user can offer to step up for the tier. */
+  /** What the user can offer to step up for the step-up kind. */
   methods: StepUpMethod[];
   /** The second factor that proves the session now, by a step-up or by its sign-in; null without one. */
   factor: Factor | null;

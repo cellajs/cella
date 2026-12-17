@@ -10,14 +10,14 @@ import type { memberListQuerySchema } from '#/modules/memberships/memberships-sc
 import { accessFrom } from '#/permissions/access';
 import { administeredOrganizationIds } from '#/permissions/administered-organizations';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { requirePeopleRead } from '#/permissions/visible-people';
-import type { PageWindow } from '#/utils/list-page';
+import { requirePeopleRead } from '#/permissions/readable-people';
+import type { PageSlice } from '#/utils/list-page';
 
 /**
  * A page of a channel's members, each membership as the caller sees it; `counts` cover only rows the caller may list.
  * @throws AppError 403 `forbidden` (`entityType: 'user'`) when the caller's roles do not read the channel's people.
  */
-export async function getMembersOp(ctx: UserContext & OrgContext, input: z.infer<typeof memberListQuerySchema>, { offset, limit }: PageWindow) {
+export async function getMembersOp(ctx: UserContext & OrgContext, input: z.infer<typeof memberListQuerySchema>, { offset, limit }: PageSlice) {
   const { include, orderBy, channelId, channelType, q, role, userIds } = input;
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'read');
   requirePeopleRead(ctx, channelType, entity);
@@ -43,7 +43,7 @@ export async function getMembersOp(ctx: UserContext & OrgContext, input: z.infer
 
   // Counts and the `lastPostedAt` sort read RLS-guarded product tables: on the bare `baseDb` they read empty.
   const { items, total } =
-    includeCounts || orderBy.sort === 'lastPostedAt'
+    includeCounts || orderBy.field === 'lastPostedAt'
       ? await tenantRead(ctx, (readCtx) => findMembersPage(readCtx, listOpts))
       : await findMembersPage(ctx, listOpts);
 

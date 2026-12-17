@@ -14,7 +14,7 @@ export function TermsText() {
 
   return (
     <div id="terms-content">
-      <LegalSection subject="terms" id="overview" lastUpdated="October 24, 2026">
+      <LegalSection page="terms" id="overview" lastUpdated="October 24, 2026">
         <p>
           These Terms of Use ("Terms") govern your use of {appName} (the "Service") at{' '}
           <a href={frontendUrl} target="_blank" rel="noreferrer">
@@ -26,16 +26,16 @@ export function TermsText() {
         <LegalContact className="mt-8" />
       </LegalSection>
 
-      <LegalSection subject="terms" id="agreement">
+      <LegalSection page="terms" id="agreement">
         <p>
           By using the Service you enter a binding agreement with {company} on these Terms. If you do not agree, do not use the Service. Our{' '}
-          <LegalCrossLink subject="privacy">Privacy Policy</LegalCrossLink> explains how we handle your data. Where your organization has its own
+          <LegalCrossLink page="privacy">Privacy Policy</LegalCrossLink> explains how we handle your data. Where your organization has its own
           agreement with us, that agreement prevails.
         </p>
         <p>We announce material changes to these Terms at least two weeks in advance, by email or in the Service.</p>
       </LegalSection>
 
-      <LegalSection subject="terms" id="accounts">
+      <LegalSection page="terms" id="accounts">
         <p>
           Your organization may set up your account or username. Give accurate details, do not impersonate anyone and do not transfer your account
           without our written consent. By using the Service you confirm that you are old enough to agree to these Terms (or have a parent's or
@@ -43,7 +43,7 @@ export function TermsText() {
         </p>
       </LegalSection>
 
-      <LegalSection subject="terms" id="acceptable-use">
+      <LegalSection page="terms" id="acceptable-use">
         <p>You agree not to:</p>
         <ul>
           <li>Violate any applicable law or regulation.</li>
@@ -65,7 +65,7 @@ export function TermsText() {
         </p>
       </LegalSection>
 
-      <LegalSection subject="terms" id="intellectual-property">
+      <LegalSection page="terms" id="intellectual-property">
         <p>
           The Service and its original content, features and functionality are owned by {company} and protected by copyright, trademark and other
           intellectual property laws.
@@ -76,17 +76,17 @@ export function TermsText() {
         </p>
       </LegalSection>
 
-      <LegalSection subject="terms" id="service-changes">
+      <LegalSection page="terms" id="service-changes">
         <p>
           The Service evolves continuously. We may change, suspend or discontinue any part of the Service, introduce new features or impose limits. We
           will try to give notice of material adverse changes.
         </p>
       </LegalSection>
 
-      <LegalSection subject="terms" id="termination">
+      <LegalSection page="terms" id="termination">
         <p>
-          You may delete your account at any time; our <LegalCrossLink subject="privacy">Privacy Policy</LegalCrossLink> says what happens to your
-          data. If you deleted it by mistake, contact <SupportEmailLink />: we will try to help but cannot guarantee recovery.
+          You may delete your account at any time; our <LegalCrossLink page="privacy">Privacy Policy</LegalCrossLink> says what happens to your data.
+          If you deleted it by mistake, contact <SupportEmailLink />: we will try to help but cannot guarantee recovery.
         </p>
         <p>
           We may suspend or end your access for any reason, including a breach of these Terms. We will try to give notice first so you can retrieve
@@ -99,7 +99,7 @@ export function TermsText() {
         </p>
       </LegalSection>
 
-      <LegalSection subject="terms" id="disclaimers">
+      <LegalSection page="terms" id="disclaimers">
         <p>
           To the fullest extent permitted by law, the Service is provided "as is" and "as available", without warranties of any kind, express or
           implied, including merchantability, fitness for a particular purpose or non-infringement. We do not guarantee that the Service will be
@@ -107,7 +107,7 @@ export function TermsText() {
         </p>
       </LegalSection>
 
-      <LegalSection subject="terms" id="liability">
+      <LegalSection page="terms" id="liability">
         <p>
           To the fullest extent permitted by law, {company} is not liable for indirect, special, incidental or consequential damages, and our total
           liability is limited to the greater of €100 or the amounts you paid us in the 12 months before the claim. These limits do not apply to
@@ -115,14 +115,14 @@ export function TermsText() {
         </p>
       </LegalSection>
 
-      <LegalSection subject="terms" id="indemnification">
+      <LegalSection page="terms" id="indemnification">
         <p>
           To the fullest extent permitted by law, you agree to indemnify and hold {company}, its affiliates, officers, agents, employees and partners
           harmless from any claims, damages or expenses arising from your use of the Service or violation of these Terms.
         </p>
       </LegalSection>
 
-      <LegalSection subject="terms" id="governing-law">
+      <LegalSection page="terms" id="governing-law">
         <p>
           These Terms are governed by the law of the country where {company} is established
           {regionCode && ` (${regionName(regionCode, 'en')})`}, and the competent court there decides disputes. Nothing in these Terms limits rights
@@ -130,7 +130,7 @@ export function TermsText() {
         </p>
       </LegalSection>
 
-      <LegalSection subject="terms" id="general">
+      <LegalSection page="terms" id="general">
         <p>
           These Terms, our Privacy Policy and any agreement between your organization and us are the entire agreement about the Service. If a
           provision is unenforceable, the rest stays in force. Not enforcing a right does not waive it. You may not assign your rights under these

@@ -220,7 +220,7 @@ export async function createProvider(): Promise<Provider> {
     // Refresh tokens whenever the client may use them; MCP clients do not always ask for `offline_access`.
     issueRefreshToken: (_ctx, client) => client.grantTypeAllowed('refresh_token'),
     rotateRefreshToken: true,
-    // Codes and refresh tokens outlive the consenting browser session: a sign-out keeps connected clients' access.
+    // Codes and refresh tokens outlive the consenting browser session: a sign-out keeps authorized clients' access.
     expiresWithSession: () => false,
     interactions: {
       policy: appInteractionPolicy(),
@@ -234,7 +234,7 @@ export async function createProvider(): Promise<Provider> {
       // A token without one of this deployment's resources is never minted; the verifier would refuse it anyway.
       if (!resource) throw new errors.InvalidTarget();
       if ('accountId' in token && token.accountId) {
-        // The method and connection of the session that consented: a tenant's sign-in policy reads them.
+        // The method and connection of the session that consented: a tenant's sign-in methods judge them.
         const signIn = await findGrantSignIn({ var: { db: baseDb } }, { grantId: token.grantId });
         return {
           actor_kind: 'user',
@@ -275,7 +275,7 @@ export async function createProvider(): Promise<Provider> {
     body.scope = body.scope.split(' ').includes(ltiNrps.accessScope) ? ltiNrps.scope : '';
   });
 
-  // Secrets are stored only as hashes; a service account's client secret is any of its live API keys.
+  // Secrets are stored only as hashes; a service account's client secret is any of its active API keys.
   provider.Client.prototype.compareClientSecret = async function compare(this: { clientId: string; clientSecret?: string }, actual: string) {
     const presented = hashToken(actual);
     if (clientKindOf(this) === 'service') {

@@ -10,9 +10,9 @@ import { hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { queryClient } from '~/query/query-client';
 import * as cacheOps from '~/query/sync/cache-ops';
 import { getSyncTier, isPathOnScreen, type SyncTier } from '~/query/sync/on-screen';
-import { applyRange, invalidateView, rangeOf, type ViewRange } from '~/query/sync/sync-cursor';
-import { publishRowsMissed, publishSyncedRows } from '~/query/sync/sync-events';
-import { cursorOf, syncStore, type View } from '~/query/sync/sync-store';
+import { applyRange, invalidateLane, type LaneRange, rangeOf } from '~/query/sync/sync-cursor';
+import { emitRowsMissed, emitSyncedRows } from '~/query/sync/sync-events';
+import { cursorOf, type Lane, syncStore } from '~/query/sync/sync-store';
 import { sourceId } from '~/query/writes/stx';
 import { getRouter } from '~/routes/-router-instance';
 
@@ -22,8 +22,8 @@ const defaultSpreadWindowMs = 15_000;
 const maxFlushAttempts = 3;
 const retryBaseMs = 2_000;
 
-/** A range still to read. Its read starts at the view's cursor, or at `afterSeq` while the view has none. */
-interface OwedRange extends ViewRange {
+/** A range still to read. Its read starts at the lane's cursor, or at `afterSeq` while the lane has none. */
+interface OwedRange extends LaneRange {
   tenantId: string | null;
   /** Product paths of the merged frames, organization first: the entry reads live while any path is on screen. */
   paths: Set<string>;
@@ -40,26 +40,26 @@ interface EnqueueInput extends Pick<OwedRange, 'productType' | 'organizationId' 
   propagation?: StreamChange['propagation'];
 }
 
-/** The range each view still has to read, by `groupOf`. */
+/** The range each lane still has to read, by `groupOf`. */
 const dirty = new Map<string, OwedRange>();
-/** Running reads per `groupOf` key: no range read of a group starts while the group has a read running. */
+/** Running fetches per `groupOf` key: no range fetch of a group starts while the group has a fetch running. */
 const busyGroups = new Map<string, number>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let listenersInstalled = false;
 
 /** A range announced before the books were rebuilt stays apart from those announced since. */
-const groupOf = ({ productType, organizationId, generation }: ViewRange | (View & Pick<ViewRange, 'generation'>)) =>
+const groupOf = ({ productType, organizationId, generation }: LaneRange | (Lane & Pick<LaneRange, 'generation'>)) =>
   `${generation}:${productType}:${organizationId}`;
 const groupNow = (productType: ProductEntityType, organizationId: string) =>
   groupOf({ productType, organizationId, generation: syncStore.getState().generation });
 
-/** This client's stable slot in a server spread window for one view; 0 in a window of 0. */
-export function spreadSlot(spreadKey: string, windowMs: number): number {
+/** This client's stable moment in a server spread window for one lane; 0 in a window of 0. */
+export function spreadMoment(spreadKey: string, windowMs: number): number {
   return windowMs > 0 ? hashSpread(`${sourceId}:${spreadKey}`) % windowMs : 0;
 }
 
 function negotiatedDelay(tier: SyncTier, key: string, windowMs: number): number {
-  return Math.min(Math.max(tier.min, spreadSlot(key, windowMs)), tier.max);
+  return Math.min(Math.max(tier.min, spreadMoment(key, windowMs)), tier.max);
 }
 
 /** An entry reads on the fastest tier of its paths. */
@@ -112,7 +112,7 @@ export function attachPendingPropagation(
   return true;
 }
 
-/** Flush every pending range now (tab hiding, tests). */
+/** Flush every pending range now (browser tab hiding, tests). */
 export function flushAllNow(): Promise<void> {
   for (const entry of dirty.values()) entry.dueAt = 0;
   return flushDue();
@@ -120,9 +120,9 @@ export function flushAllNow(): Promise<void> {
 
 /**
  * Reads in a single attempt, beside a running read of its group.
- * A spent read rate limit leaves the view queued: a read held that long outlasts the catchup.
+ * A spent read rate limit leaves the lane queued: a read held that long outlasts the catchup.
  */
-export async function flushViewNow(productType: ProductEntityType, organizationId: string): Promise<'ok' | 'fallback' | 'requeued' | 'none'> {
+export async function flushLaneNow(productType: ProductEntityType, organizationId: string): Promise<'ok' | 'fallback' | 'requeued' | 'none'> {
   const key = groupNow(productType, organizationId);
   const entry = dirty.get(key);
   if (!entry) return 'none';
@@ -131,7 +131,7 @@ export async function flushViewNow(productType: ProductEntityType, organizationI
   return alone(key, () => flushGroup({ ...entry, attempts: maxFlushAttempts - 1 }));
 }
 
-/** No other range read of the group starts while `read` runs: changes announced meanwhile join one next read. */
+/** No other range fetch of the group starts while `read` runs: changes announced meanwhile join one next fetch. */
 async function alone<T>(group: string, read: () => Promise<T>): Promise<T> {
   busyGroups.set(group, (busyGroups.get(group) ?? 0) + 1);
   try {
@@ -213,8 +213,8 @@ async function flushGroup(pending: OwedRange): Promise<'ok' | 'fallback' | 'requ
   if (!written) return 'fallback';
 
   // The org id is the fallback home for rows without ancestor ids.
-  if (answer.status === 'ok') publishSyncedRows({ productType, organizationId, rows: written });
-  if (!answer.complete && range.hasCreates) publishRowsMissed({ productTypes: [productType] });
+  if (answer.status === 'ok') emitSyncedRows({ productType, organizationId, rows: written });
+  if (!answer.complete && range.hasCreates) emitRowsMissed({ productTypes: [productType] });
 
   // Propagate after the source data settled.
   propagate();
@@ -226,8 +226,8 @@ const refetchOf = ({ organizationId, paths }: { organizationId: string; paths: I
 
 /** For rows the client cannot fetch one by one: a refetch recovers their lists, at once when on screen. */
 export function invalidateUndelivered(productType: ProductEntityType, organizationId: string, paths: Iterable<string>, hasCreates: boolean): void {
-  invalidateView({ productType, organizationId }, refetchOf({ organizationId, paths }));
-  if (hasCreates) publishRowsMissed({ productTypes: [productType] });
+  invalidateLane({ productType, organizationId }, refetchOf({ organizationId, paths }));
+  if (hasCreates) emitRowsMissed({ productTypes: [productType] });
 }
 
 function requeue(entry: OwedRange, delayMs: number): void {
@@ -266,7 +266,7 @@ function installListeners(): void {
   if (listenersInstalled || typeof document === 'undefined') return;
   listenersInstalled = true;
 
-  // Top up every view before a hidden tab may go offline; a tab shown again reads its views on screen at once.
+  // Top up every lane before a hidden browser tab may go offline; a tab shown again reads its lanes on screen at once.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) void flushAllNow();
     else promoteOnScreen();
@@ -276,11 +276,11 @@ function installListeners(): void {
     if (online) armTimer();
   });
 
-  // A mounting list promotes its view: route loads miss panels opened without navigation and changes just before mount.
+  // A mounting list promotes its lane: route loads miss panels opened without navigation and changes just before mount.
   queryClient.getQueryCache().subscribe((event) => {
     if (event.type === 'observerAdded' && dirty.size > 0) promoteOnScreen();
   });
 
-  // Navigation flushes pending views and route context promotes org-level views.
+  // Navigation flushes pending lanes and route context promotes org-level lanes.
   getRouter().subscribe('onLoad', promoteOnScreen);
 }

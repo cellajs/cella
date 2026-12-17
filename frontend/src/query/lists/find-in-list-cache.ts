@@ -7,7 +7,7 @@ import { queryClient } from '~/query/query-client';
 
 type Matcher<T> = string | ((item: T) => boolean);
 
-/** Also returns the holding query's `dataUpdatedAt`, to seed a detail query as old as its source. */
+/** Also returns the holding query's `dataUpdatedAt`, to prime a detail query as old as its source. */
 export function findCachedEntry<T extends { id: string }>(
   entityType: EntityType,
   matcher: Matcher<T>,
@@ -33,8 +33,8 @@ export function findInCache<T extends { id: string }>(entityType: EntityType, ma
   return findCachedEntry(entityType, matcher)?.item;
 }
 
-/** Seeds a detail query as old as the query holding the row: a seed without its age counts as fresh when it mounts. */
-export function detailSeed<T extends { id: string }>(entityType: EntityType, id: string) {
+/** Primes a detail query as old as the query holding the row: primed data without its age counts as fresh when it mounts. */
+export function primedDetail<T extends { id: string }>(entityType: EntityType, id: string) {
   return {
     initialData: () => findCachedEntry<T>(entityType, id)?.item,
     initialDataUpdatedAt: () => findCachedEntry<T>(entityType, id)?.dataUpdatedAt,

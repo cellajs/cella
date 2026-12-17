@@ -27,7 +27,7 @@ import { Route as PublicThumbnailRouteImport } from './_public/thumbnail'
 import { Route as EmbedNRouteImport } from './embed/n'
 import { Route as AppTenantIdOrganizationSlugRouteRouteImport } from './_app/$tenantId.$organizationSlug/route'
 import { Route as AppSystemToolRouteImport } from './_app/system/$tool'
-import { Route as AppSystemRequestsRouteImport } from './_app/system/requests'
+import { Route as AppSystemSubmissionsRouteImport } from './_app/system/submissions'
 import { Route as AppSystemTenantsRouteImport } from './_app/system/tenants'
 import { Route as AppSystemUsersRouteImport } from './_app/system/users'
 import { Route as PublicMarketingAboutRouteImport } from './_public/_marketing/about'
@@ -150,9 +150,9 @@ const AppSystemToolRoute = AppSystemToolRouteImport.update({
   path: '/$tool',
   getParentRoute: () => AppSystemRouteRoute,
 } as any)
-const AppSystemRequestsRoute = AppSystemRequestsRouteImport.update({
-  id: '/requests',
-  path: '/requests',
+const AppSystemSubmissionsRoute = AppSystemSubmissionsRouteImport.update({
+  id: '/submissions',
+  path: '/submissions',
   getParentRoute: () => AppSystemRouteRoute,
 } as any)
 const AppSystemTenantsRoute = AppSystemTenantsRouteImport.update({
@@ -350,7 +350,7 @@ export interface FileRoutesByFullPath {
   '/$tenantId/$organizationSlug': typeof AppTenantIdOrganizationSlugRouteRouteWithChildren
   '/embed/$tenantId/$organizationSlug': typeof EmbedTenantIdOrganizationSlugRouteRouteWithChildren
   '/system/$tool': typeof AppSystemToolRoute
-  '/system/requests': typeof AppSystemRequestsRoute
+  '/system/submissions': typeof AppSystemSubmissionsRoute
   '/system/tenants': typeof AppSystemTenantsRoute
   '/system/users': typeof AppSystemUsersRoute
   '/about': typeof PublicMarketingAboutRoute
@@ -399,7 +399,7 @@ export interface FileRoutesByTo {
   '/embed/n': typeof EmbedNRoute
   '/embed/$tenantId/$organizationSlug': typeof EmbedTenantIdOrganizationSlugRouteRouteWithChildren
   '/system/$tool': typeof AppSystemToolRoute
-  '/system/requests': typeof AppSystemRequestsRoute
+  '/system/submissions': typeof AppSystemSubmissionsRoute
   '/system/tenants': typeof AppSystemTenantsRoute
   '/system/users': typeof AppSystemUsersRoute
   '/about': typeof PublicMarketingAboutRoute
@@ -454,7 +454,7 @@ export interface FileRoutesById {
   '/_app/$tenantId/$organizationSlug': typeof AppTenantIdOrganizationSlugRouteRouteWithChildren
   '/embed/$tenantId/$organizationSlug': typeof EmbedTenantIdOrganizationSlugRouteRouteWithChildren
   '/_app/system/$tool': typeof AppSystemToolRoute
-  '/_app/system/requests': typeof AppSystemRequestsRoute
+  '/_app/system/submissions': typeof AppSystemSubmissionsRoute
   '/_app/system/tenants': typeof AppSystemTenantsRoute
   '/_app/system/users': typeof AppSystemUsersRoute
   '/_public/_marketing/about': typeof PublicMarketingAboutRoute
@@ -507,7 +507,7 @@ export interface FileRouteTypes {
     | '/$tenantId/$organizationSlug'
     | '/embed/$tenantId/$organizationSlug'
     | '/system/$tool'
-    | '/system/requests'
+    | '/system/submissions'
     | '/system/tenants'
     | '/system/users'
     | '/about'
@@ -556,7 +556,7 @@ export interface FileRouteTypes {
     | '/embed/n'
     | '/embed/$tenantId/$organizationSlug'
     | '/system/$tool'
-    | '/system/requests'
+    | '/system/submissions'
     | '/system/tenants'
     | '/system/users'
     | '/about'
@@ -610,7 +610,7 @@ export interface FileRouteTypes {
     | '/_app/$tenantId/$organizationSlug'
     | '/embed/$tenantId/$organizationSlug'
     | '/_app/system/$tool'
-    | '/_app/system/requests'
+    | '/_app/system/submissions'
     | '/_app/system/tenants'
     | '/_app/system/users'
     | '/_public/_marketing/about'
@@ -780,11 +780,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSystemToolRouteImport
       parentRoute: typeof AppSystemRouteRoute
     }
-    '/_app/system/requests': {
-      id: '/_app/system/requests'
-      path: '/requests'
-      fullPath: '/system/requests'
-      preLoaderRoute: typeof AppSystemRequestsRouteImport
+    '/_app/system/submissions': {
+      id: '/_app/system/submissions'
+      path: '/submissions'
+      fullPath: '/system/submissions'
+      preLoaderRoute: typeof AppSystemSubmissionsRouteImport
       parentRoute: typeof AppSystemRouteRoute
     }
     '/_app/system/tenants': {
@@ -1023,14 +1023,14 @@ declare module '@tanstack/react-router' {
 
 interface AppSystemRouteRouteChildren {
   AppSystemToolRoute: typeof AppSystemToolRoute
-  AppSystemRequestsRoute: typeof AppSystemRequestsRoute
+  AppSystemSubmissionsRoute: typeof AppSystemSubmissionsRoute
   AppSystemTenantsRoute: typeof AppSystemTenantsRoute
   AppSystemUsersRoute: typeof AppSystemUsersRoute
 }
 
 const AppSystemRouteRouteChildren: AppSystemRouteRouteChildren = {
   AppSystemToolRoute: AppSystemToolRoute,
-  AppSystemRequestsRoute: AppSystemRequestsRoute,
+  AppSystemSubmissionsRoute: AppSystemSubmissionsRoute,
   AppSystemTenantsRoute: AppSystemTenantsRoute,
   AppSystemUsersRoute: AppSystemUsersRoute,
 }

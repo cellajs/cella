@@ -5,7 +5,7 @@ import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Spinner } from '~/modules/common/spinner';
 import { toaster } from '~/modules/common/toaster/toaster';
-import { useCreateRequestMutation } from '~/modules/requests/query';
+import { useCreateSubmissionMutation } from '~/modules/submissions/query';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '~/modules/ui/input-group';
 import { cn } from '~/utils/cn';
 
@@ -13,7 +13,7 @@ export function RequestInfoForm() {
   const { t } = useTranslation();
   const [isDirty, setIsDirty] = useState(false);
 
-  const { mutate: createRequest, isPending } = useCreateRequestMutation();
+  const { mutate: createSubmission, isPending } = useCreateSubmissionMutation();
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -21,7 +21,7 @@ export function RequestInfoForm() {
     const form = event.currentTarget;
     const email = new FormData(form).get('email')?.toString().trim().toLowerCase();
     if (!email) return;
-    createRequest(
+    createSubmission(
       { email, kind: 'info', message: null },
       {
         onSuccess: () => {

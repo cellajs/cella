@@ -8,7 +8,7 @@ import {
   findUndigestedNotifications,
   getUserAccess,
 } from '#/modules/notification/notification-queries';
-import { findContextNames } from '#/modules/notification/notification-sources';
+import { findThreadNames } from '#/modules/notification/notification-sources';
 import { findReadableSubjectIds } from '#/modules/notification/operations/readable-subjects';
 
 /** Rows quoted per channel before the section collapses into "and N more". */
@@ -35,7 +35,7 @@ export async function buildDigestForUser(ctx: DbContext, { userId, since, before
   const rows = undigested.filter((row) => readable.has(row.subjectId));
   if (rows.length === 0) return [];
 
-  const contextNames = await findContextNames(rows.map((row) => ({ ...row, id: row.contextId })));
+  const threadNames = await findThreadNames(rows.map((row) => ({ ...row, id: row.threadId })));
   const channels = await findChannelsMinimal(ctx, { channelIds: rows.map((row) => row.channelId) });
 
   const sections: DigestSection[] = [];
@@ -44,7 +44,7 @@ export async function buildDigestForUser(ctx: DbContext, { userId, since, before
     sections.push({
       channelId,
       channelName: channels.get(channelId)?.name ?? '',
-      lines: visible.map((row) => describeDigestRow(row.kind, contextNames.get(row.contextId) ?? '', lng)),
+      lines: visible.map((row) => describeDigestRow(row.kind, threadNames.get(row.threadId) ?? '', lng)),
       overflow: Math.max(0, channelRows.length - visible.length),
     });
   }

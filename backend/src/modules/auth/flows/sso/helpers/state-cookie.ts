@@ -9,7 +9,7 @@ import { safeEqual } from '#/utils/safe-equal';
 
 /**
  * The state cookie a callback resumes, deleted once its state matches: a state serves one round trip.
- * Call it before judging the federation's answer: from this read on, a connect's refusals go back to the account page.
+ * Call it before judging the federation's answer: from this read on, the refusals of an identity add go back to the account page.
  * @returns null when the cookie is missing, unreadable or holds another round trip's state.
  */
 export const readStateCookie = (ctx: Context<Env>, state: string): RoundTrip | null => {
@@ -19,6 +19,6 @@ export const readStateCookie = (ctx: Context<Env>, state: string): RoundTrip | n
   if (!roundTrip || !safeEqual(roundTrip.state, state)) return null;
 
   deleteAuthCookie(ctx, 'sso-state');
-  if (roundTrip.kind === 'connect') ctx.set('errorPagePath', '/account');
+  if (roundTrip.kind === 'add-identity') ctx.set('errorPagePath', '/account');
   return roundTrip;
 };

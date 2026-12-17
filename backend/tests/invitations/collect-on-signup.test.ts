@@ -1,0 +1,98 @@
+// review:unreviewed
+
+import { eq } from 'drizzle-orm';
+import { inviteMembers } from 'sdk';
+import { afterEach, describe, expect, it } from 'vitest';
+import { baseDb as db } from '#/db/db';
+import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
+import { invitationsTable } from '#/modules/memberships/invitations-db';
+import { createAccount } from '#/modules/user/operations/create-account';
+import { recordEmailProof } from '#/modules/user/operations/email-proof';
+import { adminRole, defaultHeaders, memberRole } from '../fixtures';
+import { createOrganizationAdminUser, createTestOrganization, createTestSession } from '../helpers';
+import { createAppClient } from '../test-client';
+import { clearDatabase, setTestConfig } from '../test-utils';
+import { createInvitation } from './helpers';
+
+const invitedEmail = 'newcomer@example.com';
+
+setTestConfig({ enabledAuthMethods: ['passkey'], selfRegistration: true });
+
+afterEach(async () => await clearDatabase());
+
+describe('Pending invitations are collected by an inbox proof', async () => {
+  const call = await createAppClient();
+
+  const inviteToNewOrganization = async (index: number) => {
+    const organization = await createTestOrganization();
+    const admin = await createOrganizationAdminUser(`admin${index}@example.com`, organization.id, adminRole, organization.tenantId);
+    const sessionCookie = await createTestSession(admin);
+
+    const { response } = await call(inviteMembers, {
+      path: { tenantId: organization.tenantId, organizationId: organization.id },
+      body: { emails: [invitedEmail], role: memberRole },
+      query: { channelId: organization.id, channelType: 'organization' as const },
+      headers: { ...defaultHeaders, Cookie: sessionCookie },
+    });
+    expect(response.status).toBe(200);
+
+    return organization;
+  };
+
+  const pendingFor = (email: string) => db.select().from(invitationsTable).where(eq(invitationsTable.email, email));
+  const tokensFor = (email: string) => db.select().from(tokensTable).where(eq(tokensTable.email, email));
+  const newcomer = { email: invitedEmail, slug: 'newcomer', name: 'Newcomer', givenName: 'Newcomer' };
+
+  it('binds every pending invitation when the proven account is created, not just one', async () => {
+    await inviteToNewOrganization(1);
+    await inviteToNewOrganization(2);
+    await inviteToNewOrganization(3);
+
+    const user = await createAccount({ var: { db } }, { newUser: newcomer, via: 'magic' });
+
+    const pending = await pendingFor(invitedEmail);
+    expect(pending).toHaveLength(3);
+    expect(pending.every((m) => m.userId === user.id)).toBe(true);
+    expect(await tokensFor(invitedEmail)).toHaveLength(0);
+  });
+
+  it('keeps the link of an invitation already bound to the user: the flow that bound it still holds its cookie', async () => {
+    const organization = await createTestOrganization();
+    const user = await createAccount({ var: { db } }, { newUser: newcomer, via: 'magic' });
+    await createInvitation({ organization, email: invitedEmail, createdBy: user.id, userId: user.id, token: 'invoked' });
+
+    await recordEmailProof({ var: { db } }, { userId: user.id, email: invitedEmail, via: 'magic' });
+
+    expect(await tokensFor(invitedEmail)).toHaveLength(1);
+  });
+
+  it('leaves invitations for other addresses untouched', async () => {
+    await inviteToNewOrganization(1);
+    const someone = { email: 'someone-else@example.com', slug: 'someone', name: 'Someone', givenName: 'Someone' };
+
+    await createAccount({ var: { db } }, { newUser: someone, via: 'magic' });
+
+    const [untouched] = await pendingFor(invitedEmail);
+    expect(untouched.userId).toBeNull();
+    expect(await tokensFor(invitedEmail)).toHaveLength(1);
+  });
+
+  it('names a taken address as email_exists', async () => {
+    const newUser = { email: 'taken@example.com', slug: 'taken', name: 'Taken', givenName: 'Taken' };
+    await createAccount({ var: { db } }, { newUser, via: 'magic' });
+
+    await expect(createAccount({ var: { db } }, { newUser: { ...newUser, slug: 'taken-2' }, via: 'magic' })).rejects.toMatchObject({
+      status: 409,
+      type: 'email_exists',
+    });
+  });
+
+  it('does not disguise another failure as a taken address', async () => {
+    const newUser = { email: 'fresh@example.com', slug: 'fresh', name: 'x'.repeat(2000), givenName: 'Fresh' };
+
+    const failure = await createAccount({ var: { db } }, { newUser, via: 'magic' }).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as { type?: string }).type).not.toBe('email_exists');
+  });
+});

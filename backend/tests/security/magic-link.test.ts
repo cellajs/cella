@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { PgAsyncDatabase, type PgTable } from 'drizzle-orm/pg-core';
 import { nanoid } from 'nanoid';
-import { confirmMagicLink, getHeldMagicLink, openLinkToken, sendMagicLink } from 'sdk';
+import { confirmMagicLink, getPendingMagicLink, openLinkToken, sendMagicLink } from 'sdk';
 import { appConfig } from 'shared';
 import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -18,7 +18,6 @@ import { hashToken } from '#/utils/hash-token';
 import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders } from '../fixtures';
 import {
-  adminDb,
   authCookie,
   cookieChange,
   createTestOrganization,
@@ -29,6 +28,7 @@ import {
   expectRefusal,
   insertTestSession,
   insertTestToken,
+  maintenanceDb,
   setCookiePair,
   tokenRow,
 } from '../helpers';
@@ -236,7 +236,7 @@ describe('magic link opened in another browser', async () => {
     const held = setCookiePair(opened.response, 'magic-held');
     expect(held).toBeDefined();
 
-    const pending = await call(getHeldMagicLink, { headers: { ...defaultHeaders, Cookie: held! } });
+    const pending = await call(getPendingMagicLink, { headers: { ...defaultHeaders, Cookie: held! } });
     expect(pending.response.status).toBe(200);
     expect(dataOf(pending).email).toBe(user.email);
 
@@ -268,7 +268,7 @@ describe('magic link planted in the database', async () => {
   it('must not sign in via a magic link row stored with the plain SHA-256 of a chosen value', async () => {
     const victim = await createTestUser(`planted-${nanoid(6)}@security-test.com`.toLowerCase());
     const chosen = nanoid(40);
-    const [row] = await adminDb
+    const [row] = await maintenanceDb
       .insert(tokensTable)
       .values({
         kind: 'magic',
@@ -358,7 +358,7 @@ describe('magic-link sign-up', async () => {
     const organization = await createTestOrganization();
     const inviter = await createTestUser(`inviter-${nanoid(6)}@security-test.com`.toLowerCase());
     const email = newcomer();
-    const { inactiveMembership } = await createInvitation({ organization, email, createdBy: inviter.id });
+    const { invitation } = await createInvitation({ organization, email, createdBy: inviter.id });
 
     const { rawToken, requestedHere } = await requestLink(email);
     expect((await rowsFor(email)).users).toHaveLength(0);
@@ -369,7 +369,7 @@ describe('magic-link sign-up', async () => {
 
     const { users } = await rowsFor(email);
     expect(users).toHaveLength(1);
-    const [claimed] = await db.select().from(invitationsTable).where(eq(invitationsTable.id, inactiveMembership.id));
+    const [claimed] = await db.select().from(invitationsTable).where(eq(invitationsTable.id, invitation.id));
     expect(claimed.userId).toBe(users[0].id);
   });
 
@@ -384,10 +384,10 @@ describe('magic-link sign-up', async () => {
     const organization = await createTestOrganization();
     const inviter = await createTestUser(`inviter-${nanoid(6)}@security-test.com`.toLowerCase());
     const email = newcomer();
-    const { inactiveMembership } = await createInvitation({ organization, email, createdBy: inviter.id });
+    const { invitation } = await createInvitation({ organization, email, createdBy: inviter.id });
     const { rawToken, requestedHere } = await requestLink(email);
 
-    await end(inactiveMembership.id);
+    await end(invitation.id);
     closeRegistration();
 
     const { error, response } = await openLink(rawToken, requestedHere);
@@ -441,7 +441,7 @@ describe('magic-link sign-up', async () => {
     const held = setCookiePair(opened.response, 'magic-held');
     expect((await rowsFor(email)).users).toHaveLength(0);
 
-    const pending = await call(getHeldMagicLink, { headers: { ...defaultHeaders, Cookie: held } });
+    const pending = await call(getPendingMagicLink, { headers: { ...defaultHeaders, Cookie: held } });
     expect(dataOf(pending).email).toBe(email);
 
     const confirmed = await call(confirmMagicLink, { headers: { ...defaultHeaders, Cookie: held } });
@@ -450,7 +450,7 @@ describe('magic-link sign-up', async () => {
     expect((await rowsFor(email)).users).toHaveLength(1);
   });
 
-  it('keeps one live sign-up link per address', async () => {
+  it('keeps one active sign-up link per address', async () => {
     const email = newcomer();
     const first = await requestLink(email);
     const second = await requestLink(email);
@@ -491,7 +491,7 @@ describe('magic link in a browser with a stale session cookie', async () => {
     }
   });
 
-  it('still refuses a link while a live session of another account is in the browser (positive control)', async () => {
+  it('still refuses a link while an active session of another account is in the browser (positive control)', async () => {
     const owner = await createTestUser(`owner-${nanoid(6)}@security-test.com`.toLowerCase());
     const other = await createTestUser(`other-${nanoid(6)}@security-test.com`.toLowerCase());
     const { raw, row } = await magicLink(owner);

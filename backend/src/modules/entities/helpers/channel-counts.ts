@@ -4,7 +4,7 @@ import { type Access, type ChannelEntityType, checkAccess, hierarchy, readGrants
 import type { ActorBinding } from '#/core/context';
 import type { zeroChannelCounts } from '#/modules/entities/helpers/build-zero-counts';
 import { type ChannelRow, channelIdsAt } from '#/permissions/read-grants';
-import { readsPeople } from '#/permissions/visible-people';
+import { readsPeople } from '#/permissions/readable-people';
 
 /** A channel's counts as its counter row holds them, before {@link countsReadableBy}. */
 export type ChannelCounts = ReturnType<typeof zeroChannelCounts>;

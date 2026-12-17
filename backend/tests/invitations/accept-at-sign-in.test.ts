@@ -63,7 +63,7 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
     async ({ account }) => {
       const { organization, inviter } = await setup();
       const existing = account === 'existing' ? await createTestUser(invitedEmail) : null;
-      const { inactiveMembership, invitationCookie } = await createInvitation({
+      const { invitation, invitationCookie } = await createInvitation({
         organization,
         email: invitedEmail,
         createdBy: inviter.id,
@@ -83,14 +83,14 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
       );
 
       expect((await membershipsOf(user.id)).map(({ organizationId }) => organizationId)).toEqual([organization.id]);
-      expect(await invitationRow(inactiveMembership.id)).toBeUndefined();
+      expect(await invitationRow(invitation.id)).toBeUndefined();
     },
   );
 
   it('accepts on another device the invitation the browser that asked for the link opened', async () => {
     const { organization, inviter } = await setup();
-    const { inactiveMembership } = await createInvitation({ organization, email: invitedEmail, createdBy: inviter.id });
-    const { raw, row } = await insertTestToken('magic', { email: invitedEmail }, { followedInvitationId: inactiveMembership.id });
+    const { invitation } = await createInvitation({ organization, email: invitedEmail, createdBy: inviter.id });
+    const { raw, row } = await insertTestToken('magic', { email: invitedEmail }, { followedInvitationId: invitation.id });
 
     const { response } = await call(openLinkToken, {
       path: { kind: 'magic', token: raw },
@@ -100,7 +100,7 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
 
     const [user] = await db.select().from(usersTable).where(eq(usersTable.email, invitedEmail));
     expect((await membershipsOf(user.id)).map(({ organizationId }) => organizationId)).toEqual([organization.id]);
-    expect(await invitationRow(inactiveMembership.id)).toBeUndefined();
+    expect(await invitationRow(invitation.id)).toBeUndefined();
   });
 
   it.each([
@@ -121,17 +121,17 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
       expect(row).toBeDefined();
       return row;
     });
-    expect(link.followedInvitationId).toBe(recorded ? opened.inactiveMembership.id : null);
+    expect(link.followedInvitationId).toBe(recorded ? opened.invitation.id : null);
   });
 
-  it('must not accept an invitation the sign-in claims by its address alone', async () => {
+  it('must not accept an invitation the sign-in collects by its address alone', async () => {
     const { organization, inviter } = await setup();
-    const { inactiveMembership } = await createInvitation({ organization, email: invitedEmail, createdBy: inviter.id });
+    const { invitation } = await createInvitation({ organization, email: invitedEmail, createdBy: inviter.id });
 
     const { user } = await openMagicLink({ email: invitedEmail });
 
     expect(await membershipsOf(user.id)).toEqual([]);
-    expect(await invitationRow(inactiveMembership.id)).toMatchObject({ userId: user.id, declinedAt: null });
+    expect(await invitationRow(invitation.id)).toMatchObject({ userId: user.id, declinedAt: null });
   });
 
   it.each([
@@ -139,7 +139,7 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
     { cookie: 'signed by the app but naming no token', other: false },
   ])('must not accept an unopened invitation through an invitation cookie $cookie', async ({ other }) => {
     const { organization, inviter } = await setup();
-    const { inactiveMembership } = await createInvitation({ organization, email: invitedEmail, createdBy: inviter.id });
+    const { invitation } = await createInvitation({ organization, email: invitedEmail, createdBy: inviter.id });
     const opened = other
       ? await createInvitation({ organization, email: 'someone-else@example.com', createdBy: inviter.id, token: 'invoked' })
       : null;
@@ -147,15 +147,15 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
     const { user } = await openMagicLink({ email: invitedEmail }, [opened?.invitationCookie ?? authCookie('invitation', nanoid(40))]);
 
     expect(await membershipsOf(user.id)).toEqual([]);
-    expect(await invitationRow(inactiveMembership.id)).toMatchObject({ userId: user.id, declinedAt: null });
-    if (opened) expect(await invitationRow(opened.inactiveMembership.id)).toMatchObject({ userId: null, declinedAt: null });
+    expect(await invitationRow(invitation.id)).toMatchObject({ userId: user.id, declinedAt: null });
+    if (opened) expect(await invitationRow(opened.invitation.id)).toMatchObject({ userId: null, declinedAt: null });
   });
 
   it('must not accept the invitation before the second factor of an account with MFA', async () => {
     const { organization, inviter } = await setup();
     const existing = await createTestUser(invitedEmail);
     await enableMFAForUser(existing.id);
-    const { inactiveMembership, invitationCookie } = await createInvitation({
+    const { invitation, invitationCookie } = await createInvitation({
       organization,
       email: invitedEmail,
       createdBy: inviter.id,
@@ -166,6 +166,6 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
     expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/auth/mfa');
 
     expect(await membershipsOf(user.id)).toEqual([]);
-    expect(await invitationRow(inactiveMembership.id)).toMatchObject({ userId: user.id, declinedAt: null });
+    expect(await invitationRow(invitation.id)).toMatchObject({ userId: user.id, declinedAt: null });
   });
 });

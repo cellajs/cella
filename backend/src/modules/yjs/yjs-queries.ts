@@ -29,42 +29,42 @@ export const findYjsLog = async (ctx: DbContext, { doc }: { doc: YjsDocKey }): P
 };
 
 /**
- * The document's base and log, oldest first; null when no row exists or RLS hides it (no tenant context).
+ * The document's base and log, oldest first; null when no row exists or RLS hides it (no tenant on the transaction).
  * FOR SHARE makes base and log one read: a compaction that replaces the base commits first or waits for the caller.
  */
 export const findYjsDocument = async (ctx: DbContext, { doc }: { doc: YjsDocKey }): Promise<YjsDocumentRead | null> => {
   const [document] = await ctx.var.db
-    .select({ state: yjsDocumentsTable.state, generation: yjsDocumentsTable.generation })
+    .select({ state: yjsDocumentsTable.state, seedId: yjsDocumentsTable.seedId })
     .from(yjsDocumentsTable)
     .where(docWhere(doc))
     .for('share');
   if (!document) return null;
-  return { generation: document.generation, base: new Uint8Array(document.state), rows: await findYjsLog(ctx, { doc }) };
+  return { seedId: document.seedId, base: new Uint8Array(document.state), rows: await findYjsLog(ctx, { doc }) };
 };
 
 interface InsertYjsDocumentOpts {
   doc: YjsDocRef;
-  /** The seed: the base state of a new generation. */
+  /** The seed: the base state under a new seed id. */
   state: Uint8Array;
-  /** The seed's generation, which a client that seeded the same state offline holds too. */
-  generation: string;
+  /** The seed id, which a client that seeded the same state offline holds too. */
+  seedId: string;
 }
 
 /** Inserts the document row unless a row exists: concurrent seeds on any relay or the API converge on the first. */
-export const insertYjsDocument = async (ctx: DbContext, { doc, state, generation }: InsertYjsDocumentOpts) => {
+export const insertYjsDocument = async (ctx: DbContext, { doc, state, seedId }: InsertYjsDocumentOpts) => {
   const { entityType, entityId, tenantId, organizationId } = doc;
   await ctx.var.db
     .insert(yjsDocumentsTable)
-    .values({ entityType, entityId, tenantId, organizationId, state: Buffer.from(state), generation, updatedAt: getIsoDate() })
+    .values({ entityType, entityId, tenantId, organizationId, state: Buffer.from(state), seedId, updatedAt: getIsoDate() })
     .onConflictDoNothing({ target: [yjsDocumentsTable.entityType, yjsDocumentsTable.entityId] });
 };
 
 /**
- * The document's generation; undefined when no row exists.
+ * The document's seed id; undefined when no row exists.
  * Holds the row FOR KEY SHARE until the caller's transaction ends: a retirement, which deletes the row, waits.
  */
-export const findYjsDocumentGeneration = async (ctx: DbContext, { doc }: { doc: YjsDocKey }) => {
-  const rows = await ctx.var.db.select({ generation: yjsDocumentsTable.generation }).from(yjsDocumentsTable).where(docWhere(doc)).for('key share');
+export const findYjsDocumentSeedId = async (ctx: DbContext, { doc }: { doc: YjsDocKey }) => {
+  const rows = await ctx.var.db.select({ seedId: yjsDocumentsTable.seedId }).from(yjsDocumentsTable).where(docWhere(doc)).for('key share');
   return rows.at(0);
 };
 
@@ -150,9 +150,9 @@ export const getTableColumnNames = (ctx: DbContext, { table }: GetTableColumnNam
 };
 
 /**
- * The entity's description, read only after access is verified; null when no live row exists in the document's tenant.
+ * The entity's description, read only after access is verified; null when the row is absent or deleted in the document's tenant.
  * FOR SHARE makes an outside write's UPDATE wait until the caller commits.
- * The tenant and live filters repeat RLS: the read is the same with RLS bypassed.
+ * The tenant and deleted-row filters repeat RLS: the read is the same with RLS bypassed.
  */
 export const findEntityDescription = async (ctx: DbContext, { doc }: { doc: YjsDocRef }) => {
   const table = toTableName(doc.entityType);
@@ -161,9 +161,9 @@ export const findEntityDescription = async (ctx: DbContext, { doc }: { doc: YjsD
 
   const description = existing.has('description') ? sql.raw('"description"') : sql`NULL::text`;
   const inTenant = existing.has('tenant_id') ? sql` AND "tenant_id" = ${doc.tenantId}` : sql``;
-  const live = existing.has('deleted_at') ? sql` AND "deleted_at" IS NULL` : sql``;
+  const notDeleted = existing.has('deleted_at') ? sql` AND "deleted_at" IS NULL` : sql``;
   const { rows } = await ctx.var.db.execute<{ description: string | null }>(
-    sql`SELECT ${description} AS "description" FROM ${sql.raw(`"${table}"`)} WHERE "id" = ${doc.entityId}${inTenant}${live} FOR SHARE`,
+    sql`SELECT ${description} AS "description" FROM ${sql.raw(`"${table}"`)} WHERE "id" = ${doc.entityId}${inTenant}${notDeleted} FOR SHARE`,
   );
   return rows.at(0) ?? null;
 };

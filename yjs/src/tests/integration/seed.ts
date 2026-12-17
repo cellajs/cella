@@ -19,10 +19,10 @@ import { findDocument } from '../../data/storage';
 
 // Seeds rows as the superuser, past RLS; the code under test connects as `yjs_role`.
 
-// The API's writes run on its own login, the runtime role, beside the relay's pool.
+// The API's writes run on its own login, `runtime_role`, beside the relay's pool.
 const backendDb = createPgConnection(testRuntimeDatabaseUrl, { name: 'yjs-test-backend', max: 2 });
 
-/** Runs `fn` in a tenant transaction as the API opens one, on the runtime role. */
+/** Runs `fn` in a tenant transaction as the API opens one, on `runtime_role`. */
 export function asBackend<T>(tenantId: string, fn: (tx: Tx) => Promise<T>, { includeDeleted = false } = {}): Promise<T> {
   return transactionOpenedWith(backendDb, tenantTransactionOpening({ tenantId, includeDeleted }, false), fn);
 }
@@ -194,14 +194,14 @@ export async function storedState(doc: YjsDocKey): Promise<Uint8Array | null> {
   );
 }
 
-/** Inserts a document row holding `state`, as a seed would, and returns its generation. */
+/** Inserts a document row holding `state`, as a document seed would, and returns its seed id. */
 export async function insertDocument(client: pg.Client, doc: YjsDocRef, state: Uint8Array): Promise<string> {
-  const { rows } = await client.query<{ generation: string }>(
+  const { rows } = await client.query<{ seed_id: string }>(
     `INSERT INTO yjs_documents (entity_type, entity_id, tenant_id, organization_id, state)
-     VALUES ($1, $2, $3, $4, $5) RETURNING generation`,
+     VALUES ($1, $2, $3, $4, $5) RETURNING seed_id`,
     [doc.entityType, doc.entityId, doc.tenantId, doc.organizationId, Buffer.from(state)],
   );
-  return rows[0].generation;
+  return rows[0].seed_id;
 }
 
 /** The update an outside write of `description` makes to a document as `read` holds it: what the backend appends. */
@@ -212,9 +212,9 @@ export function outsideUpdate(read: YjsDocumentRead, description: string): Uint8
 }
 
 /** Appends a row with no sender, notified in its own transaction when `notify` is true. */
-async function appendInTransaction(tx: Tx, { doc, update, generation }: Omit<AppendYjsUpdateOpts, 'userId'>, notify: boolean) {
+async function appendInTransaction(tx: Tx, { doc, update, seedId }: Omit<AppendYjsUpdateOpts, 'userId'>, notify: boolean) {
   const ctx = { var: { db: tx } };
-  const result = await appendYjsUpdate(ctx, { doc, update, userId: null, generation });
+  const result = await appendYjsUpdate(ctx, { doc, update, userId: null, seedId });
   if (notify && result.status === 'appended') {
     const { tenantId, entityType, entityId } = doc;
     await notifyYjsLog(ctx, { notices: [{ tenantId, entityType, entityId, logIds: [result.id] }] });
@@ -223,19 +223,19 @@ async function appendInTransaction(tx: Tx, { doc, update, generation }: Omit<App
 }
 
 /** Appends an outside write's update as the backend does: a row with no sender, notified unless `notify` is false. */
-export function appendOutsideWrite(doc: YjsDocRef, update: Uint8Array, generation: string, notify = true): Promise<AppendResult> {
-  return asBackend(doc.tenantId, (tx) => appendInTransaction(tx, { doc, update, generation }, notify));
+export function appendOutsideWrite(doc: YjsDocRef, update: Uint8Array, seedId: string, notify = true): Promise<AppendResult> {
+  return asBackend(doc.tenantId, (tx) => appendInTransaction(tx, { doc, update, seedId }, notify));
 }
 
 /** A push over HTTP like the API's: appended under its sender, announced after the commit unless `notice` is false. */
 export async function pushOverHttp(
   doc: YjsDocRef,
   update: Uint8Array,
-  generation: string,
+  seedId: string,
   userId: string,
   { notice = true }: { notice?: boolean } = {},
 ): Promise<AppendResult> {
-  const result = await asBackend(doc.tenantId, (tx) => appendYjsUpdate({ var: { db: tx } }, { doc, update, userId, generation }));
+  const result = await asBackend(doc.tenantId, (tx) => appendYjsUpdate({ var: { db: tx } }, { doc, update, userId, seedId }));
   if (notice && result.status === 'appended') {
     const { tenantId, entityType, entityId } = doc;
     await notifyYjsLog({ var: { db: backendDb } }, { notices: [{ tenantId, entityType, entityId, logIds: [result.id] }] });
@@ -258,7 +258,7 @@ export function recordOutsideWrite(
     }
     const read = await findYjsDocument({ var: { db: tx } }, { doc });
     if (!read) return null;
-    return appendInTransaction(tx, { doc, update: outsideUpdate(read, description), generation: read.generation }, notify);
+    return appendInTransaction(tx, { doc, update: outsideUpdate(read, description), seedId: read.seedId }, notify);
   });
 }
 

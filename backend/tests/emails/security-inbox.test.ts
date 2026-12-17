@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { listRequests, listTenants } from 'sdk';
+import { listSubmissions, listTenants } from 'sdk';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,7 +31,7 @@ describe('security inbox emails', async () => {
 
   it('reports a refused system admin route; the time comes with the request details', async () => {
     const user = await createTestUser(signUpUser.email);
-    const { response } = await call(listRequests, { headers: { ...defaultHeaders, Cookie: await createTestSession(user) } });
+    const { response } = await call(listSubmissions, { headers: { ...defaultHeaders, Cookie: await createTestSession(user) } });
 
     expect(response.status).toBe(403);
     expect(inboxEmails()).toEqual([
@@ -39,7 +39,7 @@ describe('security inbox emails', async () => {
         name: 'Security',
         type: 'sysadmin-fail',
         lng: appConfig.defaultLanguageCode,
-        details: { ip: expect.any(String), route: '/requests' },
+        details: { ip: expect.any(String), route: '/submissions' },
       },
     ]);
   });
@@ -48,7 +48,7 @@ describe('security inbox emails', async () => {
     const user = await createTestUser(signUpUser.email);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
 
-    const refusals = [await call(listRequests, { headers }), await call(listTenants, { headers }), await call(listRequests, { headers })];
+    const refusals = [await call(listSubmissions, { headers }), await call(listTenants, { headers }), await call(listSubmissions, { headers })];
 
     expect(refusals.map(({ response }) => response.status)).toEqual([403, 403, 403]);
     expect(inboxEmails()).toHaveLength(1);
@@ -57,7 +57,7 @@ describe('security inbox emails', async () => {
   it('must not email the security inbox past its hourly ceiling, however many accounts are refused', async () => {
     for (let index = 0; index <= 20; index++) {
       const user = await createTestUser(`ceiling-${index}@example.com`);
-      const { response } = await call(listRequests, { headers: { ...defaultHeaders, Cookie: await createTestSession(user) } });
+      const { response } = await call(listSubmissions, { headers: { ...defaultHeaders, Cookie: await createTestSession(user) } });
       expect(response.status).toBe(403);
     }
 

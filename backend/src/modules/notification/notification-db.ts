@@ -34,8 +34,8 @@ export const notificationsTable = snakeCase.table(
     /** Product type of the row the notification is about (`subjectId`). */
     productType: varchar({ enum: appConfig.productEntityTypes }).notNull(),
     subjectId: uuid().notNull(),
-    /** Grouping and deep-link context from the source's `resolveContextId`; `subjectId` by default. */
-    contextId: uuid().notNull(),
+    /** The subject's thread, from the source's `resolveThreadId`; `subjectId` by default. */
+    threadId: uuid().notNull(),
     /** The subject's home channel (`homeChannelOf`), also the key of its seen count: badges and inbox agree. */
     channelId: uuid().notNull(),
     channelType: varchar({ length: maxLength.field, enum: appConfig.channelEntityTypes }).notNull(),

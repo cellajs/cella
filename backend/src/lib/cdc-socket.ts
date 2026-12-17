@@ -38,7 +38,7 @@ const cdcMessageSchema = z.union([
     activity: activitySchema.extend({ subjectId: z.string().nullable() }),
     rowData: rowDataSchema,
     movedFrom: rowDataSchema.nullable().optional(),
-    signalVersions: z.record(z.string(), z.number().int()).optional(),
+    signalCounters: z.record(z.string(), z.number().int()).optional(),
     requestId: z.string().optional(),
     _trace: messageTraceSchema.optional(),
   }),
@@ -52,8 +52,8 @@ export type CdcMessageInput = z.input<typeof cdcMessageSchema>;
 function eventOf(message: CdcMessage): ActivityEvent {
   const trace = message._trace ?? null;
   if ('rows' in message) return { ...message.activity, rows: message.rows, rowData: null, trace };
-  const { rowData, signalVersions, requestId } = message;
-  return { ...message.activity, rowData, rows: null, signalVersions, requestId, trace };
+  const { rowData, signalCounters, requestId } = message;
+  return { ...message.activity, rowData, rows: null, signalCounters, requestId, trace };
 }
 
 /** CDC reports its health several times within this span: a connection silent this long is dead. */
@@ -93,7 +93,7 @@ interface ReceivedHealthReport {
   receivedAt: Date;
 }
 
-/** The API's end of the CDC socket, holding one live connection. */
+/** The API's end of the CDC socket, holding one active connection. */
 class CdcSocket {
   private wss: WebSocketServer | null = null;
   private currentConnection: WebSocket | null = null;
@@ -112,7 +112,7 @@ class CdcSocket {
     this.wss.handleUpgrade(request, socket, head, (ws) => this.handleConnection(ws));
   }
 
-  /** Takes a connection in place of the live one; only the live connection may change the state held here. */
+  /** Takes a connection in place of the active one; only the active connection may change the state held here. */
   private handleConnection(ws: WebSocket): void {
     const replaced = this.currentConnection;
     this.currentConnection = ws;
@@ -230,7 +230,7 @@ class CdcSocket {
     this.noteReading(false);
   }
 
-  /** CDC's latest health report on the live connection. */
+  /** CDC's latest health report on the active connection. */
   getHealthReport(): ReceivedHealthReport | null {
     return this.cdcHealth;
   }

@@ -34,30 +34,30 @@ export function deriveDescriptionFields(entityType: ProductEntityType, descripti
 }
 
 /** Undefined for a row without a readable `stx`. */
-const fieldStampsOf = (row: object) => stxSchema.safeParse(asRecord(row).stx).data?.fieldTimestamps;
+const fieldTimestampsOf = (row: object) => stxSchema.safeParse(asRecord(row).stx).data?.fieldTimestamps;
 
-/** Falls back to the description's stamp, which derived columns follow. */
-const yjsFieldStamp = (stamps: Record<string, string> | undefined, field: string) => stamps?.[field] ?? stamps?.description;
+/** Falls back to the description's HLC timestamp, which derived columns follow. */
+const yjsFieldTimestamp = (timestamps: Record<string, string> | undefined, field: string) => timestamps?.[field] ?? timestamps?.description;
 
-/** In a row with `stx`, a field without a stamp is unwritten since the create. */
+/** In a row with `stx`, a field without an HLC timestamp is unwritten since the create. */
 function hasStx(row: object): boolean {
   const { stx } = asRecord(row);
   return typeof stx === 'object' && stx !== null;
 }
 
 /**
- * Keeps a Yjs-owned field's cached value while its stamp is unchanged: a read lagging the relay cannot undo a patch.
- * A server backfill that stamps no field reaches clients through a `clientCacheVersion` bump.
+ * Keeps a Yjs-owned field's cached value while its HLC timestamp is unchanged: a read lagging the relay cannot undo a patch.
+ * A server backfill that gives no field an HLC timestamp reaches clients through a `clientCacheVersion` bump.
  */
 export function guardYjsOwnedFields<T extends object>(entityType: string, incoming: T, cached: object | undefined): T {
   if (!cached) return incoming;
   const guarded = { ...incoming };
   const bothCarryStx = hasStx(incoming) && hasStx(cached);
-  const incomingStamps = fieldStampsOf(incoming);
-  const cachedStamps = fieldStampsOf(cached);
+  const incomingTimestamps = fieldTimestampsOf(incoming);
+  const cachedTimestamps = fieldTimestampsOf(cached);
   for (const field of getYjsOwnedFields(entityType)) {
-    const stamp = yjsFieldStamp(incomingStamps, field);
-    const unwritten = stamp === yjsFieldStamp(cachedStamps, field) && (stamp !== undefined || bothCarryStx);
+    const timestamp = yjsFieldTimestamp(incomingTimestamps, field);
+    const unwritten = timestamp === yjsFieldTimestamp(cachedTimestamps, field) && (timestamp !== undefined || bothCarryStx);
     if (unwritten && field in cached) asRecord(guarded)[field] = asRecord(cached)[field];
   }
   return guarded;

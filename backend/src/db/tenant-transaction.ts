@@ -7,8 +7,8 @@ import { AppError } from '#/core/error';
 import { transactionOpenedWith } from '#/db/create-connection';
 import { baseDb, type DbOrTx, type Tx } from '#/db/db';
 import { type TenantSessionVars, tenantTransactionOpening } from '#/db/tenant-transaction-opening';
-import { noteContextOpened } from '#/db/write-transaction';
-import { writeContextMessage } from '#/lib/write-context';
+import { noteProvenanceOpened } from '#/db/write-transaction';
+import { writeProvenanceMessage } from '#/lib/write-provenance';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 
@@ -22,15 +22,15 @@ const committedWrites = new Map<string, number>();
 export const tenantWriteCount = (tenantId: string): number => committedWrites.get(tenantId) ?? 0;
 
 /**
- * Only a read-write transaction emits its write context: a read would pay WAL for the message.
+ * Only a read-write transaction emits its provenance: a read would pay WAL for the message.
  * A read-write one counts in `tenantWriteCount` once it commits, before the code that opened it goes on.
  * @throws A tenant id outside the id alphabet, before a connection is taken.
  */
 const tenantTransaction = async <T>(vars: TenantSessionVars, readOnly: boolean, fn: (tx: Tx) => Promise<T>): Promise<T> => {
-  const context = readOnly ? null : await writeContextMessage();
-  const result = await transactionOpenedWith(baseDb, tenantTransactionOpening(vars, readOnly, context), (tx) => {
+  const provenance = readOnly ? null : await writeProvenanceMessage();
+  const result = await transactionOpenedWith(baseDb, tenantTransactionOpening(vars, readOnly, provenance), (tx) => {
     openTransactions.set(tx, { ...vars, readOnly });
-    noteContextOpened(tx);
+    noteProvenanceOpened(tx);
     return fn(tx);
   });
   if (!readOnly) committedWrites.set(vars.tenantId, tenantWriteCount(vars.tenantId) + 1);
@@ -71,7 +71,7 @@ const requestTransaction = async <V extends ActorContext['var'], T>(
   fn: (txCtx: { var: V }) => Promise<T>,
 ): Promise<T> => {
   const tenantId = organizationId ? admittedTenantOf(ctx, organizationId) : ctx.var.tenantId;
-  // With `organizationId`, `fn` gets the tenant and organization ids the guards would set: the views read them.
+  // With `organizationId`, `fn` gets the tenant and organization ids the guards would set: the readable-rows filters read them.
   const guardIds = organizationId ? { tenantId, organizationId } : {};
   const open = openTransactions.get(ctx.var.db);
   if (!open && !('$client' in ctx.var.db)) throw new Error('Tenant transaction refused: the context is in a transaction no tenant helper opened');
@@ -85,7 +85,7 @@ const requestTransaction = async <V extends ActorContext['var'], T>(
   // A switched `app.include_deleted` needs the savepoint in a read too: its rollback restores the setting.
   return ctx.var.db.transaction(async (tx) => {
     openTransactions.set(tx, { ...open, includeDeleted });
-    noteContextOpened(tx);
+    noteProvenanceOpened(tx);
     if (open.includeDeleted !== includeDeleted) await setIncludeDeleted(tx, includeDeleted);
     const result = await fn({ var: { ...ctx.var, ...guardIds, db: tx } });
     // A rolled-back savepoint reverts the setting itself; a released one keeps it.
@@ -99,12 +99,12 @@ export const tenantReadById = <T>(tenantId: string, fn: (tx: DbOrTx) => Promise<
   tenantTransaction({ tenantId, includeDeleted }, true, fn);
 
 /**
- * Read-only RLS transaction for a public read, on a route without `tenantGuard`.
- * @returns undefined without running `fn` unless the tenant serves and its kind has `publicSharing`.
+ * Read-only RLS transaction for a visitor read, on a route without `tenantGuard`.
+ * @returns undefined without running `fn` unless the tenant serves and its kind has `shareLinks`.
  */
-export const publicTenantRead = async <T>(tenantId: string, fn: (readCtx: TenantDbContext) => Promise<T>): Promise<T | undefined> => {
+export const visitorTenantRead = async <T>(tenantId: string, fn: (readCtx: TenantDbContext) => Promise<T>): Promise<T | undefined> => {
   const tenant = await loadTenant(tenantId);
-  const serves = !!tenant && !tenantRefusal(tenant) && appConfig.tenantKinds[tenant.kind].publicSharing;
+  const serves = !!tenant && !tenantRefusal(tenant) && appConfig.tenantKinds[tenant.kind].shareLinks;
   return serves ? tenantReadById(tenantId, (tx) => fn({ var: { db: tx, tenantId } })) : undefined;
 };
 

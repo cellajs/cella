@@ -75,7 +75,12 @@ const entries: Record<ProcessService, () => Promise<unknown>> = {
     }),
   oauth: () =>
     runStandalone('oauth', async () => {
-      const { startOauthService, stopOauthService } = await import('#/modules/oauth-server/oauth-service');
+      // `startOauthService` imports the other two after the wait for the API: loaded here, they load during it.
+      const [{ startOauthService, stopOauthService }] = await Promise.all([
+        import('#/modules/oauth-server/oauth-service'),
+        import('#/modules/oauth-server/provider'),
+        import('#/modules/oauth-server/server'),
+      ]);
       return { start: startOauthService, stop: stopOauthService };
     }),
   jobs: () => runStandalone('jobs', jobsService),

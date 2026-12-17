@@ -73,7 +73,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;`;
 
-/** Only the owner's privileges admit a write or TRUNCATE, regardless of grants; a foreign key cascade has them. */
+/** Only the owner's privileges admit a write or TRUNCATE, whatever another login holds; a foreign key cascade has them. */
 const adminOnlyWriteFunctionSQL = `
 CREATE OR REPLACE FUNCTION admin_only_write_row() RETURNS TRIGGER AS $$
 BEGIN

@@ -24,7 +24,7 @@ import { materializeDescriptionOp } from '#/modules/yjs/operations/materialize-d
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { defaultHeaders } from './fixtures';
-import { adminDb, expectRefusal } from './helpers';
+import { expectRefusal, maintenanceDb } from './helpers';
 import { clearSecurityTestData, createTestTenant, orgContextOf, type TestTenant } from './security/helpers';
 import { holdAttachmentRow, lockWaiters, seedAttachment } from './security/yjs-helpers';
 import { createAppClient } from './test-client';
@@ -53,7 +53,7 @@ const blockGroups = (state: Uint8Array) => {
 
 /**
  * An outside write appends its update in the writing transaction; only a deletion retires the document.
- * The Yjs tables sit under RLS: rows are arranged and read on the admin connection.
+ * The Yjs tables sit under RLS: rows are arranged and read on the maintenance connection.
  */
 describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', async () => {
   const call = await createAppClient();
@@ -82,8 +82,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
   const arrange = async (initial: string, { seeded = true } = {}) => {
     const attachment = await seedAttachment(tenant, { description: initial });
     removals.push(async () => {
-      await adminDb.delete(yjsUpdatesTable).where(eq(yjsUpdatesTable.entityId, attachment.id));
-      await adminDb.delete(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, attachment.id));
+      await maintenanceDb.delete(yjsUpdatesTable).where(eq(yjsUpdatesTable.entityId, attachment.id));
+      await maintenanceDb.delete(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, attachment.id));
       await attachment.remove();
     });
     const doc: YjsDocRef = {
@@ -92,29 +92,29 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
       tenantId: tenant.tenantId,
       organizationId: tenant.organization.id,
     };
-    if (!seeded) return { attachment, doc, generation: '', seed: new Uint8Array() };
+    if (!seeded) return { attachment, doc, seedId: '', seed: new Uint8Array() };
     // Each seed is a history of its own: an update that extends the document is diffed against this seed.
     const seed = seedState(initial);
-    const [row] = await adminDb
+    const [row] = await maintenanceDb
       .insert(yjsDocumentsTable)
       .values({ ...doc, state: Buffer.from(seed) })
-      .returning({ generation: yjsDocumentsTable.generation });
-    return { attachment, doc, generation: row.generation, seed };
+      .returning({ seedId: yjsDocumentsTable.seedId });
+    return { attachment, doc, seedId: row.seedId, seed };
   };
 
   const stored = async (entityId: string) => {
-    const [document] = await adminDb
-      .select({ state: yjsDocumentsTable.state, generation: yjsDocumentsTable.generation })
+    const [document] = await maintenanceDb
+      .select({ state: yjsDocumentsTable.state, seedId: yjsDocumentsTable.seedId })
       .from(yjsDocumentsTable)
       .where(eq(yjsDocumentsTable.entityId, entityId));
-    const log = await adminDb
+    const log = await maintenanceDb
       .select({ id: yjsUpdatesTable.id, payload: yjsUpdatesTable.payload, userId: yjsUpdatesTable.userId })
       .from(yjsUpdatesTable)
       .where(eq(yjsUpdatesTable.entityId, entityId))
       .orderBy(asc(yjsUpdatesTable.id));
     const rows = log.map((row) => ({ ...row, payload: new Uint8Array(row.payload) }));
     const state = document ? mergeLog(new Uint8Array(document.state), rows).state : null;
-    return { generation: document?.generation ?? null, rows, state };
+    return { seedId: document?.seedId ?? null, rows, state };
   };
 
   const put = (entityId: string, written: string) =>
@@ -139,17 +139,17 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
   /** Waits until every notification committed before now is heard: Postgres delivers them in commit order. */
   const barrier = async () => {
     const token = `barrier-${randomUUID()}`;
-    await adminDb.execute(sql`SELECT pg_notify(${yjsLogChannel}, ${token})`);
+    await maintenanceDb.execute(sql`SELECT pg_notify(${yjsLogChannel}, ${token})`);
     await vi.waitUntil(() => heard.includes(token), { timeout: 5000, interval: 10 });
   };
 
   /** Appends a client's update like the relay's storage does, and holds it uncommitted until released. */
-  const holdAppend = async (doc: YjsDocRef, update: Uint8Array, generation: string) => {
+  const holdAppend = async (doc: YjsDocRef, update: Uint8Array, seedId: string) => {
     const appended = Promise.withResolvers<void>();
     const released = Promise.withResolvers<void>();
     const done = baseDb.transaction(async (tx) => {
       await tx.execute(sql`SELECT set_config('app.tenant_id', ${doc.tenantId}, true)`);
-      const result = await appendYjsUpdate({ var: { db: tx } }, { doc, update, userId: tenant.user.id, generation });
+      const result = await appendYjsUpdate({ var: { db: tx } }, { doc, update, userId: tenant.user.id, seedId });
       appended.resolve();
       await released.promise;
       return result;
@@ -163,17 +163,17 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
     const { response } = await put(attachment.id, description(block('a', 'rewritten elsewhere')));
     expect(response.status).toBe(200);
     expect((await attachment.read())?.description).toContain('rewritten elsewhere');
-    expect(await stored(attachment.id)).toEqual({ generation: null, rows: [], state: null });
+    expect(await stored(attachment.id)).toEqual({ seedId: null, rows: [], state: null });
   });
 
-  it('turns a write into one update of the live document, announced at commit, under the same generation (2, 8)', async () => {
-    const { attachment, generation } = await arrange(description(block('a', 'original'), block('b', 'kept')));
+  it('turns a write into one update of the open document, announced at commit, under the same seed id (2, 8)', async () => {
+    const { attachment, seedId } = await arrange(description(block('a', 'original'), block('b', 'kept')));
     const written = description(block('a', 'rewritten elsewhere'), block('b', 'kept'));
     const { response } = await put(attachment.id, written);
     expect(response.status).toBe(200);
 
     const after = await stored(attachment.id);
-    expect(after.generation).toBe(generation);
+    expect(after.seedId).toBe(seedId);
     expect(after.rows.map((row) => row.userId)).toEqual([null]);
     expect(after.state && stateToBlocksJson(after.state)).toBe(stateToBlocksJson(seedState(written)));
     expect((await attachment.read())?.description).toBe(written);
@@ -233,18 +233,18 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
 
   it('overwrites an earlier edit where the write differs, and keeps an edit committed after its read (6)', async () => {
     const two = [block('one', 'Status: draft'), block('two', 'Could you have a look?')];
-    const { attachment, doc, generation, seed } = await arrange(description(...two));
+    const { attachment, doc, seedId, seed } = await arrange(description(...two));
 
     // A client edit the relay logged before the write, in the block the write changes.
     const reviewed = description(block('one', 'Status: review'), two[1]);
     const earlier = descriptionToUpdate(seed, reviewed)!;
-    await adminDb.insert(yjsUpdatesTable).values({ ...doc, userId: tenant.user.id, payload: Buffer.from(earlier) });
+    await maintenanceDb.insert(yjsUpdatesTable).values({ ...doc, userId: tenant.user.id, payload: Buffer.from(earlier) });
     // A client edit in the other block, which the relay appends during the write and commits after the write's read.
     const later = descriptionToUpdate(
       mergeState(seed, [earlier]),
       description(block('one', 'Status: review'), block('two', 'Could you have a look? Again')),
     )!;
-    const append = await holdAppend(doc, later, generation);
+    const append = await holdAppend(doc, later, seedId);
 
     const { response } = await put(attachment.id, description(block('one', 'Status: done'), two[1]));
     expect(response.status).toBe(200);
@@ -278,11 +278,14 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
     // Runs for a rename and for a write of the unchanged name, which changes nothing.
     for (const renamed of [true, false]) {
       const { attachment, doc, seed } = await arrange(description(block('one', 'Status: draft')));
-      const [{ name }] = await adminDb.select({ name: attachmentsTable.name }).from(attachmentsTable).where(eq(attachmentsTable.id, attachment.id));
+      const [{ name }] = await maintenanceDb
+        .select({ name: attachmentsTable.name })
+        .from(attachmentsTable)
+        .where(eq(attachmentsTable.id, attachment.id));
       // A client edit, which the relay's materialization merges.
       const typed = description(block('one', 'Status: typed'));
       const merged = descriptionToUpdate(seed, typed)!;
-      await adminDb.insert(yjsUpdatesTable).values({ ...doc, userId: tenant.user.id, payload: Buffer.from(merged) });
+      await maintenanceDb.insert(yjsUpdatesTable).values({ ...doc, userId: tenant.user.id, payload: Buffer.from(merged) });
 
       // The materialization queues on the row first; the write reads the old description and queues second.
       const holder = await holdAttachmentRow(attachment.id);
@@ -292,7 +295,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
       await lockWaiters(2);
       // A client edit the materialization does not hold, logged before the write takes the row.
       const later = descriptionToUpdate(mergeState(seed, [merged]), description(block('one', 'Status: typed, and more')))!;
-      await adminDb.insert(yjsUpdatesTable).values({ ...doc, userId: tenant.user.id, payload: Buffer.from(later) });
+      await maintenanceDb.insert(yjsUpdatesTable).values({ ...doc, userId: tenant.user.id, payload: Buffer.from(later) });
       holder.release();
       await holder.done;
       await materialized;
@@ -321,7 +324,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
   });
 
   it("records nothing for the relay's own write (10)", async () => {
-    const { attachment, doc, generation } = await arrange(description(block('a', 'original')));
+    const { attachment, doc, seedId } = await arrange(description(block('a', 'original')));
     await materializeDescriptionOp({
       ...doc,
       description: description(block('a', 'written by the relay')),
@@ -329,7 +332,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
       outsideWriteIds: [],
     });
     expect((await attachment.read())?.description).toContain('written by the relay');
-    expect(await stored(attachment.id)).toMatchObject({ generation, rows: [] });
+    expect(await stored(attachment.id)).toMatchObject({ seedId, rows: [] });
   });
 
   it("must not take another row written inside a materialize window for the relay's: its outside write is recorded (12)", async () => {
@@ -362,7 +365,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
     expect(response.status).toBe(200);
-    expect(await stored(attachment.id)).toEqual({ generation: null, rows: [], state: null });
+    expect(await stored(attachment.id)).toEqual({ seedId: null, rows: [], state: null });
     await barrier();
     expect(heardFor(attachment.id).at(-1)).toEqual({ tenantId: tenant.tenantId, entityType: 'attachment', entityId: attachment.id, retired: true });
   });

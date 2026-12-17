@@ -88,7 +88,7 @@ function MergedCellContent<TRow>({ column, slots, row, rowIdx, isCellEditable, t
       tabIndex,
       onRowChange: (newRow: TRow) => updateRow(newRow, { columnKey: slotColumn.key, rowIdx }),
     });
-    // A fixed width holds its place in a row without content, keeping the host's content in line with its header
+    // A fixed width holds its place in a row without content, keeping the merge target's content in line with its header
     if (content == null && width == null) return null;
     return (
       <span key={slotColumn.key} style={width != null ? { width } : undefined} className="inline-flex min-w-0 shrink-0 items-center">

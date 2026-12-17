@@ -15,7 +15,7 @@ import { collectSignInContext, type SignInContext } from '#/modules/auth/core/se
 import { findSession } from '#/modules/auth/core/sessions/operations/resolve-session';
 import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
 import type { SessionKind } from '#/modules/auth/core/sessions/sessions-db';
-import { findLiveSessionsHeldByUser, insertSession } from '#/modules/auth/core/sessions/sessions-queries';
+import { findActiveSessionsHeldByUser, insertSession } from '#/modules/auth/core/sessions/sessions-queries';
 import { stepUpWindow } from '#/modules/auth/core/step-up/helpers/step-up';
 import { findSystemRole } from '#/modules/system/system-queries';
 import type { UserModel } from '#/modules/user/user-db';
@@ -25,7 +25,7 @@ import { hashToken, newHashedToken } from '#/utils/hash-token';
 import { toSubnet } from '#/utils/ip-subnet';
 import { getIsoDate, isoDateIn } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
-import { isSystemAccessAllowed } from '#/utils/system-access';
+import { isSystemAdminAddress } from '#/utils/system-admin-address';
 import { TimeSpan } from '#/utils/time-span';
 
 /** Sessions are written on the base pool: tests and scripts create them without a request. */
@@ -35,12 +35,12 @@ const dbCtx = { var: { db: baseDb } };
 export const sessionLifetime = new TimeSpan(1, 'w');
 
 /**
- * Revokes the oldest live sessions over the cap before a sign-in inserts one; embedded sessions have their own cap.
+ * Revokes the oldest active sessions over the cap before a sign-in inserts one; embedded sessions have their own cap.
  * Concurrent sign-ins may exceed the cap by one.
  */
 export const revokeExcessSessions = async (userId: string, { embedded = false }: { embedded?: boolean } = {}): Promise<void> => {
   const cap = embedded ? appConfig.maxEmbeddedSessionsPerUser : appConfig.maxSessionsPerUser;
-  const excess = await findLiveSessionsHeldByUser(dbCtx, { userId, embedded, offset: cap - 1 });
+  const excess = await findActiveSessionsHeldByUser(dbCtx, { userId, embedded, offset: cap - 1 });
   if (excess.length === 0) return;
 
   await revokeSessions(dbCtx, { userId, sessionIds: excess.map(({ id }) => id), reason: 'session_cap', by: null });
@@ -76,7 +76,7 @@ interface EmbeddedSession {
   browserKey: string;
 }
 
-/** Stores a session and returns what its cookies need; the row keeps only the token's hash, never the raw token. */
+/** Stores a session and returns what its cookies need; the row keeps only the secret's hash, never the raw secret. */
 export const createSession = async (
   user: Pick<UserModel, 'id'>,
   context: SignInContext,
@@ -90,7 +90,7 @@ export const createSession = async (
   // The raw IP is never persisted.
   const subnet = rawIp ? toSubnet(rawIp) : null;
 
-  const { raw: sessionToken, hash: secretHash } = newHashedToken();
+  const { raw: sessionSecret, hash: secretHash } = newHashedToken();
   const stepUp = steppedUpVia ? newHashedToken() : null;
 
   const sessionId = generateId();
@@ -120,9 +120,9 @@ export const createSession = async (
     connectionId,
   };
 
-  // A browser holds at most one live ordinary session; a launch records no device and replaces no session.
+  // A browser holds at most one active ordinary session; a launch records no device and replaces no session.
   if (session.deviceIdHash) {
-    const replaced = await findLiveSessionsHeldByUser(dbCtx, { userId: user.id, embedded: false, deviceIdHash: session.deviceIdHash });
+    const replaced = await findActiveSessionsHeldByUser(dbCtx, { userId: user.id, embedded: false, deviceIdHash: session.deviceIdHash });
     await revokeSessions(dbCtx, { userId: user.id, sessionIds: replaced.map(({ id }) => id), reason: 'replaced', by: null });
   }
   await revokeExcessSessions(user.id, { embedded: !!browserKeyHash });
@@ -133,7 +133,7 @@ export const createSession = async (
 
   await updateLastSignInAt(dbCtx, { userId: user.id, lastSignInAt: getIsoDate() });
 
-  return { sessionId, sessionToken, stepUpCookie: stepUp?.raw, timeSpan, newDevice };
+  return { sessionId, sessionSecret, stepUpCookie: stepUp?.raw, timeSpan, newDevice };
 };
 
 interface StartSessionOpts {
@@ -148,18 +148,18 @@ interface StartSessionOpts {
  * @returns Whether the user is a system admin.
  * @throws AppError 403 `system_access_forbidden`.
  */
-export const requireSystemAccess = async (ctx: RequestContext, user: Pick<UserModel, 'id'>) => {
+export const requireSystemAdminAddress = async (ctx: RequestContext, user: Pick<UserModel, 'id'>) => {
   const isSystemAdmin = !!(await findSystemRole(dbCtx, { userId: user.id, role: 'admin' }));
-  if (isSystemAdmin && !isSystemAccessAllowed(ctx)) throw new AppError(403, 'system_access_forbidden', 'warn');
+  if (isSystemAdmin && !isSystemAdminAddress(ctx)) throw new AppError(403, 'system_access_forbidden', 'warn');
   return isSystemAdmin;
 };
 
 /**
  * Stores a session once a system admin passes the IP allow-list, then sends the sign-in emails.
- * @throws Error for an account with MFA on whose sign-in proved no second factor: such a sign-in ends in a challenge.
+ * @throws Error for an account with MFA on whose sign-in proved no second factor: such a sign-in ends in an MFA challenge.
  */
 const startSession = async (ctx: RequestContext, user: UserModel, { authMethod, kind, extras, embedded }: StartSessionOpts) => {
-  const isSystemAdmin = await requireSystemAccess(ctx, user);
+  const isSystemAdmin = await requireSystemAdminAddress(ctx, user);
 
   const provedSecondFactor = kind === 'mfa' || authMethod === 'passkey' || isSecondFactor(extras.steppedUpVia) || !!embedded;
   if (user.mfaRequired && !provedSecondFactor) throw new Error(`A ${authMethod} sign-in alone starts no session for an account with MFA on`);
@@ -182,12 +182,12 @@ const startSession = async (ctx: RequestContext, user: UserModel, { authMethod, 
 /** Signs the user in on this browser and ends the ordinary session the request presents, another account's too. */
 export const setUserSession = async (ctx: RequestContext, user: UserModel, authMethod: AuthMethod, kind: SessionKind, extras: SessionExtras = {}) => {
   const presented = await findSession(ctx, { embedded: false });
-  const { sessionToken, stepUpCookie, timeSpan } = await startSession(ctx, user, { authMethod, kind, extras });
+  const { sessionSecret, stepUpCookie, timeSpan } = await startSession(ctx, user, { authMethod, kind, extras });
   if (presented) {
     await revokeSessions(dbCtx, { userId: presented.session.userId, sessionIds: [presented.session.id], reason: 'replaced', by: null });
   }
 
-  setAuthCookie(ctx, 'session', sessionToken, timeSpan);
+  setAuthCookie(ctx, 'session', sessionSecret, timeSpan);
   if (stepUpCookie) setAuthCookie(ctx, 'session-step-up', stepUpCookie, stepUpWindow);
 };
 
@@ -196,7 +196,7 @@ export const setEmbeddedSession = async (
   ctx: RequestContext,
   user: UserModel,
   { connectionId, browserKey }: { connectionId: string; browserKey: string },
-) => (await startSession(ctx, user, { authMethod: 'lti', kind: 'regular', extras: { connectionId }, embedded: { browserKey } })).sessionToken;
+) => (await startSession(ctx, user, { authMethod: 'lti', kind: 'regular', extras: { connectionId }, embedded: { browserKey } })).sessionSecret;
 
 /** Refreshes or sets this partition's browser key; of two first launches at once, the earlier frame's key is lost. */
 export const keepBrowserKey = (ctx: RequestContext) => {

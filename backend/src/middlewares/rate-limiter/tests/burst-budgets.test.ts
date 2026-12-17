@@ -5,7 +5,7 @@ import { type Context, Hono } from 'hono';
 import { nanoid } from 'nanoid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from '#/core/context';
-import { getAdminDb } from '#/db/db';
+import { getMaintenanceDb } from '#/db/db';
 import { rateLimitsTable } from '#/middlewares/rate-limiter/rate-limits-db';
 import type { BudgetOpts, RateLimitMode } from '#/middlewares/rate-limiter/types';
 
@@ -83,7 +83,7 @@ async function burst(route: ReturnType<typeof guardedRoute>, ip: string, size: n
 
 /** The bucket's row for `ip`, read past RLS. */
 const bucketOf = async (limiter: { keyPrefix: string }, ip: string) => {
-  const [row] = await getAdminDb('rate limit test')
+  const [row] = await getMaintenanceDb('rate limit test')
     .select()
     .from(rateLimitsTable)
     .where(eq(rateLimitsTable.key, `${limiter.keyPrefix}:${keyPartOf('ip', ip)}`));
@@ -125,7 +125,7 @@ describe('fail-mode budgets under a parallel burst', () => {
     const ip = randomIp();
     for (let attempt = 0; attempt <= budget.points; attempt++) await route.attempt(ip);
 
-    await getAdminDb('rate limit test')
+    await getMaintenanceDb('rate limit test')
       .update(rateLimitsTable)
       .set({ expire: new Date(Date.now() - 1000) })
       .where(eq(rateLimitsTable.key, `${route.limiter.keyPrefix}:${keyPartOf('ip', ip)}`));

@@ -41,7 +41,7 @@ export const serviceSecrets: Readonly<Record<ServiceSecret, readonly ProcessServ
   UNSUBSCRIBE_SECRET: ['api', 'mcp', 'jobs'],
   // Keys rate limits on IP and address pseudonyms (OAuth limits metadata fetches per IP) and hashes tokens.
   DATA_HASH_SECRET: ['api', 'mcp', 'oauth'],
-  // Read by the admin seed alone, which the release companion (SERVICE=migrate) runs with the API's secrets.
+  // Read by the admin provisioning alone, which the release companion (SERVICE=migrate) runs with the API's secrets.
   ADMIN_EMAIL: ['migrate'],
 });
 

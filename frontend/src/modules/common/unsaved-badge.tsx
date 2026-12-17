@@ -3,13 +3,13 @@
 import { SquarePenIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useDraftStore } from '~/modules/common/form/draft-store';
+import { useUnsavedStore } from '~/modules/common/form/unsaved-store';
 import { Badge } from '~/modules/ui/badge';
 
-/** Shows while the form with this draft id has a draft, also before that form mounts. */
+/** Shows while the form with this id has unsaved values, also before that form mounts. */
 export function UnsavedBadge({ title, formId }: { title: ReactNode; formId: string }) {
   const { t } = useTranslation();
-  const unsaved = useDraftStore((state) => !!state.forms[formId]);
+  const unsaved = useUnsavedStore((state) => !!state.forms[formId]);
   return (
     <>
       {typeof title === 'string' ? <span>{title}</span> : title}

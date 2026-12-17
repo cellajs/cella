@@ -21,7 +21,7 @@ const requestIdHeader = {
 const challengeHeader = {
   'WWW-Authenticate': {
     description:
-      'On a route that takes an API key or access token, unless the request carries a session cookie: a `Bearer` challenge naming where the resource publishes its metadata (RFC 9728) and, for a refused key or token, `error="invalid_token"` with the reason.',
+      'On a route that takes an API key or access token, unless the request carries a session cookie: a `Bearer` challenge naming where the resource publishes its metadata (RFC 9728) and, for a refused API key or access token, `error="invalid_token"` with the reason.',
     schema: { type: 'string' },
   },
 } satisfies Record<string, HeaderDoc>;
@@ -54,7 +54,8 @@ const errorResponseOptions = [
     code: 401,
     name: 'UnauthorizedError',
     description: 'Unauthorized',
-    schemaDescription: 'The request carries no valid session, API key or access token, or it expired. Sign in again, or send a valid key or token.',
+    schemaDescription:
+      'The request carries no valid session, API key or access token, or it expired. Sign in again, or send a valid API key or access token.',
     headers: challengeHeader,
   },
   {
@@ -83,7 +84,7 @@ const errorResponseOptions = [
     name: 'PreconditionFailedError',
     description: 'Precondition failed',
     schemaDescription:
-      'The resource changed since the caller read it: its entity tag is not one `If-Match` lists, or is one `If-None-Match` lists. Read it again for its current `ETag`, apply the change to what it now holds, and retry.',
+      'The resource changed since the caller fetched it: its entity tag is not one `If-Match` lists, or is one `If-None-Match` lists. Fetch it again for its current `ETag`, apply the change to what it now holds, and retry.',
   },
   {
     code: 413,

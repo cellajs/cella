@@ -19,9 +19,9 @@ import { launchMembershipsUrl } from '#/modules/auth/flows/lti/helpers/platform-
 import { createLtiContextChannel, type LtiContext, ltiContextChannelType } from '#/modules/auth/flows/lti/lti-context-channel.app';
 import { findLtiContext, upsertLtiContext } from '#/modules/auth/flows/lti/lti-contexts-queries';
 import type { ltiFinishFormSchema } from '#/modules/auth/flows/lti/lti-schema';
-import { admitLtiPerson, applyLtiRole, ltiRoleIn, signInKnownLtiMember } from '#/modules/auth/flows/lti/operations/admit-lti-person';
 import type { LtiPerson } from '#/modules/auth/flows/lti/operations/create-lti-account';
 import { requestLtiMemberImport } from '#/modules/auth/flows/lti/operations/import-lti-members';
+import { applyLtiRole, ltiRoleIn, provisionLtiPerson, signInKnownLtiMember } from '#/modules/auth/flows/lti/operations/provision-lti-person';
 import { findLaunchConnection, validateLtiLaunch } from '#/modules/auth/flows/lti/operations/validate-lti-launch';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 import { findConnectionById } from '#/modules/connections/connections-queries';
@@ -95,7 +95,7 @@ interface EnterLtiContextOpts extends LaunchFacts {
 }
 
 /**
- * Admits the launch's person into the context's channel, created now where the plan says so, and applies their role.
+ * Provisions the launch's person into the context's channel, created now where the plan says so, and applies their role.
  * @throws AppError 403 `lti_member_limit`, 403 `channel_archived`, 409 `write_conflict`; see `finishLtiLaunchOp`.
  */
 const enterLtiContext = async (
@@ -103,10 +103,10 @@ const enterLtiContext = async (
   { connection, organization, memberQuota, person, signedInAt, membershipsUrl, entry }: EnterLtiContextOpts,
 ) => {
   const { context, plan, role } = entry;
-  const admission = { via: 'launch', signedInAt } as const;
-  const admitted = await admitLtiPerson(txCtx, { connection, organization, memberQuota, person, admission });
-  if (!admitted) throw new AppError(403, 'lti_member_limit', 'warn', { meta: { connectionId: connection.id } });
-  const { userId, seat } = admitted;
+  const provisioning = { via: 'launch', signedInAt } as const;
+  const provisioned = await provisionLtiPerson(txCtx, { connection, organization, memberQuota, person, provisioning });
+  if (!provisioned) throw new AppError(403, 'lti_member_limit', 'warn', { meta: { connectionId: connection.id } });
+  const { userId, seat } = provisioned;
   const channel =
     'channel' in plan
       ? plan.channel
@@ -139,7 +139,7 @@ const enterLtiContext = async (
     // A context row another registration of the platform holds still records the memberships this launch gives.
     const heldRow = contextRow ?? (await findLtiContext(txCtx, { tenantId: connection.tenantId, issuer: connection.issuer, contextId }));
     if (!heldRow) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId } });
-    await applyLtiRole(txCtx, { organization, contextId: heldRow.id, channel, userId, seat, role, admission });
+    await applyLtiRole(txCtx, { organization, contextId: heldRow.id, channel, userId, seat, role, provisioning });
   }
   return { userId, channel, contextRow };
 };
@@ -224,7 +224,7 @@ export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeo
   });
 
   log.info('LTI launch', { connectionId: connection.id, channelType: channel.entityType, channelId: channel.id, context: !!entry });
-  // The fragment reaches no server and no Referer, and the page takes it out of its address at once.
+  // The fragment reaches no server and no Referer, and the page takes it out of its URL at once.
   return `${embeddedPageUrl(channel)}#${new URLSearchParams({ [embeddedHandoffKey]: handoff.rawToken })}`;
 }
 

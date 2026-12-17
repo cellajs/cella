@@ -8,8 +8,8 @@ import { log } from '../lib/pino';
 import type { CounterDeltas } from '../types';
 import { type FlushDeltaPlan, mergeDelta } from './plan-flush-deltas';
 
-/** Rows per stamp statement: two bind parameters each, far below the protocol's 65,535. */
-const stampChunkSize = 5000;
+/** Rows per sequencing statement: two bind parameters each, far below the protocol's 65,535. */
+const sequenceChunkSize = 5000;
 
 /**
  * Upserts the counter rows of `deltasByKey` in one statement and returns each as it left them, by channel key.
@@ -32,16 +32,16 @@ async function applyCounterDeltas(db: Executor, deltasByKey: CounterDeltas): Pro
 }
 
 /**
- * Applies a delta plan in the flush's transaction and stamps eligible changes with their organization's sequence.
+ * Applies a delta plan in the flush's transaction and sequences eligible changes with their organization's sequence.
  * Locks each table's product rows in id order, as API writes do; the API never writes a channel counter row.
  * @returns The counter row of each channel the plan wrote, as the flush left it.
  */
 export async function applyFlushDeltas(plan: FlushDeltaPlan, db: Executor): Promise<CounterDeltas> {
   const { organizationSequenceGroups, countDeltasByChannelKey } = plan;
 
-  /** The last seq of each row by table: a row changed twice in one flush is stamped once, with its newest position. */
+  /** The last seq of each row by table: a row changed twice in one flush is sequenced once, with its newest position. */
   const lastSeqByTable = new Map<string, Map<string, number>>();
-  /** Organizations' `e:f:` deltas and the other channels' count deltas, keyed by channel. */
+  /** Organizations' `e:f:` deltas and the other channels' count deltas, by channel. */
   const phase2Deltas: CounterDeltas = new Map();
 
   // Phase 1: one UPSERT reserves every organization's sequence range and carries its own count deltas, which never hold a `sequence` key.
@@ -67,10 +67,10 @@ export async function applyFlushDeltas(plan: FlushDeltaPlan, db: Executor): Prom
       mergeDelta(phase2Deltas, group.orgKey, { [`${frontierPrefix}${tableMeta.type}`]: seq });
     }
 
-    log.trace('Organization sequence stamped', { orgKey: group.orgKey, count, baseSeq: baseSeq + 1, highSeq });
+    log.trace('Organization sequence written', { orgKey: group.orgKey, count, baseSeq: baseSeq + 1, highSeq });
   }
 
-  // Phase 2: one UPSERT of the frontiers and the remaining counts, then the entity stamps.
+  // Phase 2: one UPSERT of the frontiers and the remaining counts, then the sequence values on the product rows.
   for (const [channelKey, deltas] of countDeltasByChannelKey) {
     if (phase1Deltas.has(channelKey)) continue;
     mergeDelta(phase2Deltas, channelKey, deltas);
@@ -79,7 +79,7 @@ export async function applyFlushDeltas(plan: FlushDeltaPlan, db: Executor): Prom
 
   for (const [tableName, rows] of lastSeqByTable) {
     const ids = [...rows.keys()].sort();
-    for (const chunk of chunks(ids, stampChunkSize)) {
+    for (const chunk of chunks(ids, sequenceChunkSize)) {
       // The rows are locked in id order first: an UPDATE joined to a VALUES list locks in no fixed order.
       const idList = sql.join(
         chunk.map((id) => sql`${id}::uuid`),

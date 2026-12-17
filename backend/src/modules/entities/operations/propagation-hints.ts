@@ -5,12 +5,12 @@ import type { UserContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-transaction';
 import { findRangeIds } from '#/modules/entities/entities-queries';
 import { listedProductsWhere } from '#/permissions/readable-rows';
-import type { CatchupOrganizationSummary, CatchupView, StreamCatchupResponse } from '#/schemas';
+import type { CatchupLane, CatchupOrganization, StreamCatchupResponse } from '#/schemas';
 import { getEntityTable } from '#/tables';
 
 const embeddedProductTypes = new Set(appConfig.productEmbeddings.map(({ embeddedProductType }) => embeddedProductType));
 
-/** The most rows one hint names, the size of one range read; with more, the client refetches the host lists. */
+/** The most rows one hint names, the size of one range fetch; with more, the client refetches the host lists. */
 export const maxHintRows = 1000;
 
 /**
@@ -20,24 +20,24 @@ export const maxHintRows = 1000;
 export async function buildPropagationHints(
   ctx: UserContext,
   organizations: StreamCatchupResponse['organizations'],
-  views: CatchupView[],
+  lanes: CatchupLane[],
   orgCounters: Map<string, { frontiers: Record<string, number> }>,
 ): Promise<void> {
-  if (embeddedProductTypes.size === 0 || views.length === 0) return;
+  if (embeddedProductTypes.size === 0 || lanes.length === 0) return;
 
   const cursorFor = new Map<string, number>();
-  for (const { organizationId, productType, cursor } of views) {
+  for (const { organizationId, productType, cursor } of lanes) {
     const key = `${organizationId}:${productType}`;
     cursorFor.set(key, Math.min(cursorFor.get(key) ?? Number.POSITIVE_INFINITY, cursor));
   }
 
-  for (const [organizationId, summary] of Object.entries(organizations)) {
-    const hints: CatchupOrganizationSummary['propagation'] = [];
+  for (const [organizationId, organization] of Object.entries(organizations)) {
+    const hints: CatchupOrganization['propagation'] = [];
     const frontiers = orgCounters.get(organizationId)?.frontiers ?? {};
 
     for (const embeddedProductType of embeddedProductTypes) {
       const clientCursor = cursorFor.get(`${organizationId}:${embeddedProductType}`);
-      // No declared view for this embedded product, or no baseline yet.
+      // No declared lane for this embedded product, or no baseline yet.
       if (clientCursor === undefined || clientCursor === 0) continue;
 
       const frontier = frontiers[embeddedProductType] ?? 0;
@@ -61,6 +61,6 @@ export async function buildPropagationHints(
       else hints.push({ embeddedProductType, update: updatedIds, remove: deletedIds, untilSeq });
     }
 
-    if (hints.length > 0) summary.propagation = hints;
+    if (hints.length > 0) organization.propagation = hints;
   }
 }

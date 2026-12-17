@@ -6,7 +6,7 @@ import { createActivity } from '../lib/create-activity';
 import { log } from '../lib/pino';
 import type { CdcActivity } from '../pipeline/parse-message';
 import { getCountDeltas } from '../utils/count-deltas';
-import { planFlushDeltas, resolveChannelKey, signalVersionsOf } from '../utils/plan-flush-deltas';
+import { planFlushDeltas, resolveChannelKey, signalCountersOf } from '../utils/plan-flush-deltas';
 import { mockCdcActivity, tableChange, tableMetaOf } from './factories';
 
 // `course` stays non-nullable so the warning suite below can prove a null non-nullable ancestor warns.
@@ -78,7 +78,7 @@ describe('sequence groups per organization (planFlushDeltas)', () => {
 });
 
 describe('counter attribution: org + every non-null ancestor (getCountDeltas)', () => {
-  it('full-depth create bumps org, course, section AND project; stamps the project only', () => {
+  it('full-depth create bumps org, course, section AND project; moves the activity time of the project only', () => {
     const deltas = getCountDeltas(itemMeta(), itemActivity('create'), fullDepthRow, null, h);
     expect(deltas).toEqual(
       expect.arrayContaining([
@@ -93,7 +93,7 @@ describe('counter attribution: org + every non-null ancestor (getCountDeltas)', 
     expect(deltas).toHaveLength(6);
   });
 
-  it('course-stream create bumps only org and course; stamps the course', () => {
+  it('course-stream create bumps only org and course; moves the activity time of the course', () => {
     const deltas = getCountDeltas(itemMeta(), itemActivity('create'), courseStreamRow, null, h);
     expect(deltas).toEqual(
       expect.arrayContaining([
@@ -106,12 +106,12 @@ describe('counter attribution: org + every non-null ancestor (getCountDeltas)', 
     expect(deltas).toHaveLength(4);
   });
 
-  it('the stamp carries the row createdAt as epoch ms at the home key', () => {
+  it('the activity time carries the row createdAt as epoch ms at the home key', () => {
     const createdAt = '2026-07-01T10:00:00.000Z';
     const deltas = getCountDeltas(itemMeta(), itemActivity('create'), { ...fullDepthRow, createdAt }, null, h);
     expect(deltas).toContainEqual({ channelKey: 'p1', deltas: { 'e:li:h:item': Date.parse(createdAt) } });
-    const stamped = deltas.filter((d) => 'e:li:h:item' in d.deltas);
-    expect(stamped).toHaveLength(1);
+    const activityTimes = deltas.filter((d) => 'e:li:h:item' in d.deltas);
+    expect(activityTimes).toHaveLength(1);
   });
 
   it('hard delete decrements from the old row', () => {
@@ -137,7 +137,7 @@ describe('counter attribution: org + every non-null ancestor (getCountDeltas)', 
 });
 
 describe('reparent updates re-credit the ancestor diff', () => {
-  it('project→project move (same course): only the projects change, lu stamps the new home', () => {
+  it('project→project move (same course): only the projects change, lu moves at the new home', () => {
     const deltas = getCountDeltas(itemMeta(), itemActivity('update'), { ...fullDepthRow, projectId: 'p2' }, fullDepthRow, h);
     expect(deltas).toEqual(
       expect.arrayContaining([
@@ -180,7 +180,7 @@ describe('reparent updates re-credit the ancestor diff', () => {
     expect(deltas).toHaveLength(9);
   });
 
-  it('no ancestor change → only the lu stamp at the home context', () => {
+  it('no ancestor change → only the lu activity time at the home context', () => {
     const deltas = getCountDeltas(itemMeta(), itemActivity('update'), fullDepthRow, fullDepthRow, h);
     expect(deltas).toEqual([{ channelKey: 'p1', deltas: { 'e:lu:h:item': expect.any(Number) } }]);
   });
@@ -218,7 +218,7 @@ describe('soft-delete / restore transitions on variable-depth rows', () => {
   });
 });
 
-describe('the versions of channel.deleted and channel.updated (getCountDeltas)', () => {
+describe('the counters of channel.deleted and channel.updated (getCountDeltas)', () => {
   const channelChange = (type: string, action: CdcActivity['action'], organizationId: string | null = 'o1') =>
     getCountDeltas(
       tableMetaOf('entity', type),
@@ -227,14 +227,14 @@ describe('the versions of channel.deleted and channel.updated (getCountDeltas)',
       { id: `${type}-1`, organizationId },
       h,
     );
-  const versions = (deltas: ReturnType<typeof getCountDeltas>) =>
+  const signalBumps = (deltas: ReturnType<typeof getCountDeltas>) =>
     deltas.filter((delta) => Object.keys(delta.deltas).some((key) => key.startsWith('s:')));
 
   it("moves on the organization's row at the delete and the update of every channel below it, and at no create", () => {
     for (const type of ['course', 'courseSection', 'project']) {
-      expect(versions(channelChange(type, 'delete'))).toEqual([{ channelKey: 'o1', deltas: { 's:channel.deleted': 1 } }]);
-      expect(versions(channelChange(type, 'update'))).toEqual([{ channelKey: 'o1', deltas: { 's:channel.updated': 1 } }]);
-      expect(versions(channelChange(type, 'create'))).toEqual([]);
+      expect(signalBumps(channelChange(type, 'delete'))).toEqual([{ channelKey: 'o1', deltas: { 's:channel.deleted': 1 } }]);
+      expect(signalBumps(channelChange(type, 'update'))).toEqual([{ channelKey: 'o1', deltas: { 's:channel.updated': 1 } }]);
+      expect(signalBumps(channelChange(type, 'create'))).toEqual([]);
     }
   });
 
@@ -249,7 +249,7 @@ describe('the versions of channel.deleted and channel.updated (getCountDeltas)',
     expect(change('delete')).toEqual([]);
   });
 
-  it('gives each of the channel rows one flush updates a version of its own, as an archive with the channels inside does', () => {
+  it('gives each of the channel rows one flush updates a counter of its own, as an archive with the channels inside does', () => {
     const channelUpdate = (type: string, rowData: Record<string, unknown> & { id: string }) =>
       tableChange({
         tableMeta: tableMetaOf('entity', type),
@@ -264,9 +264,9 @@ describe('the versions of channel.deleted and channel.updated (getCountDeltas)',
 
     expect(planFlushDeltas(events, h).countDeltasByChannelKey.get('o1')?.['s:channel.updated']).toBe(3);
 
-    // Each change carries its own version, with which the API names its row to that row's readers.
-    const signalVersions = signalVersionsOf(events, new Map([['o1', { 's:channel.updated': 12 }]]), h);
-    expect(events.map((event) => signalVersions.get(event))).toEqual([
+    // Each change carries its own counter, with which the API names its row to that row's readers.
+    const signalCounters = signalCountersOf(events, new Map([['o1', { 's:channel.updated': 12 }]]), h);
+    expect(events.map((event) => signalCounters.get(event))).toEqual([
       { 'channel.updated': 10 },
       { 'channel.updated': 11 },
       { 'channel.updated': 12 },
@@ -285,8 +285,8 @@ describe('the versions of channel.deleted and channel.updated (getCountDeltas)',
     expect(planFlushDeltas(events, h).countDeltasByChannelKey.get('o1')?.['s:channel.deleted']).toBe(2);
 
     // A covered delete carries an empty record: the API sends no live signal for it.
-    const signalVersions = signalVersionsOf(events, new Map([['o1', { 's:channel.deleted': 9 }]]), h);
-    expect(events.map((event) => signalVersions.get(event))).toEqual([{}, {}, { 'channel.deleted': 8 }, { 'channel.deleted': 9 }]);
+    const signalCounters = signalCountersOf(events, new Map([['o1', { 's:channel.deleted': 9 }]]), h);
+    expect(events.map((event) => signalCounters.get(event))).toEqual([{}, {}, { 'channel.deleted': 8 }, { 'channel.deleted': 9 }]);
   });
 });
 

@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Testing
 
-This document explains what the [Vitest](https://vitest.dev) suite is for, how to run it and where new tests belong.
+This page explains what the [Vitest](https://vitest.dev) suite is for, how to run it and where new tests belong.
 
 ### TL;DR
 
@@ -34,15 +34,15 @@ The suite proves these attacks fail:
 
 - **Crossing a boundary:** another tenant's or organization's data, by API or in the database under RLS.
 - **Escalating a role:** a member doing what only an admin may, or setting a field the caller may not.
-- **Granting above yourself:** a role, invitation or membership an accept brings, above the granter's own.
+- **Assigning above yourself:** a role, invitation or membership an accept brings, above the assigner's own.
 - **Reusing what should be dead:** a revoked session, deleted account, replayed OAuth code or expired token.
 - **Overreaching a scope:** an API key or access token used outside its scope.
 - **Planting a sign-in address:** an attacker's address joins a victim's account through an accepted invitation.
-- **Acting through a stale tab:** one user's idle tab replays queued writes after another user signs in.
+- **Acting through a stale browser tab:** one user's idle tab replays queued writes after another user signs in.
 - **Over-asking for scope:** an MCP client that starts with write scopes because the server named none.
 - **Holding a stolen session:** a copied cookie that ends the owner's new sign-ins.
 - **Outliving a session:** a sign-out that fails quietly, a link reopened after its session ended.
-- **Proving with a dead key:** a token signed by a retired key, a forged key under a server key id, or none.
+- **Proving with a dead signing key:** an access token signed by a retired signing key, a forged signing key under a server key id, or none.
 - **Claiming an address via federation:** an identity provider releasing an address outside its domains.
 - **Steering the app with input:** open redirects, unregistered redirect URIs, unsafe URLs in content.
 - **Assembling SQL from input:** a table name from a token, a sort key or search pattern reaching SQL text.
@@ -51,8 +51,8 @@ The suite proves these attacks fail:
 - **Leaking through an error:** a provider's tokens or claims logged through an error's cause.
 - **Booting with published secrets:** a public tunnel signing cookies and Yjs relay tokens with `.env.example`.
 - **Probing for accounts:** a callback, form or waitlist that answers a known address differently or slower.
-- **Passing as another tab:** a copied source id that makes another user's tab take a write for its own and never fetch it.
-- **Reading what was deleted:** a range fetch or catchup returning a deleted row its reader never saw live.
+- **Passing as another browser tab:** a copied source id that makes another user's tab take a write for its own and never fetch it.
+- **Reading what was deleted:** a range fetch or catchup returning a deleted row its reader never saw before the delete.
 - **Bending the shared clock:** a future or maximum timestamp that makes other tenants' writes lose or fail.
 - **Rendering what a user typed:** a name parsed as markup, an export formula, a co-editor's presence style.
 - **Guessing a second factor slowly:** TOTP codes tried just under the lockout, for as long as it takes.
@@ -60,7 +60,7 @@ The suite proves these attacks fail:
 - **Orphaning uploads:** files that no row can ever name.
 - **Exhausting the server with shape:** a body, field, batch or document past its cap.
 - **Exhausting a parser:** input that makes a parser or a regex work out of proportion.
-- **Holding the stream open:** a stream that never reads, keeping the server's memory.
+- **Holding the stream open:** a client that never reads its stream, keeping the server's memory.
 - **Outlasting a removal:** a stream that still gets frames of an organization its user left.
 - **Emailing from the app's sender:** invitations, reminders, confirmations or alerts past their caps.
 - **Waiting out a failure:** a database blip that ends a process.
@@ -86,7 +86,7 @@ pnpm test
 | `pnpm shape:check app` | The core suites again under a config shaped like an app's. Runs on the release PR and nightly |
 | `pnpm test:registry` | The suites that iterate the app's own routes, types, tables and policy. Runs on a PR ready for review that changes a service or `shared` |
 
-The `TEST_MODE` env var selects `core` or `full`. You gate a test to `full` with `describe.skipIf(process.env.TEST_MODE !== 'full')`.
+The `TEST_SUITE` env var selects `core` or `full`. You gate a test to `full` with `describe.skipIf(process.env.TEST_SUITE !== 'full')`.
 
 ### Running a subset
 

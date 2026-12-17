@@ -4,7 +4,7 @@ import { getTableName, sql, TransactionRollbackError } from 'drizzle-orm';
 import { appConfig, entityIdColumnName, hierarchy } from 'shared';
 import { getRows } from 'shared/testing/test-db';
 import { describe, expect, it } from 'vitest';
-import { baseDb as adminDb, getAdminDb } from '#/db/db';
+import { getMaintenanceDb, baseDb as maintenanceDb } from '#/db/db';
 import { entityTables } from '#/tables';
 import { verifyDatabase } from '../../scripts/db/verify-database';
 
@@ -38,7 +38,7 @@ describe('Schema verification', () => {
   describe('Channel entities stay outside RLS (app-layer isolation)', () => {
     it.each(channelTables)('should NOT have forced RLS on %s', async (tableName) => {
       const rows = getRows<{ relforcerowsecurity: boolean }>(
-        await adminDb.execute(sql`
+        await maintenanceDb.execute(sql`
           SELECT relforcerowsecurity
           FROM pg_class
           WHERE relname = ${tableName}
@@ -50,7 +50,7 @@ describe('Schema verification', () => {
 
     it.each(channelTables)('should NOT have RLS policies on %s', async (tableName) => {
       const rows = getRows<{ polname: string }>(
-        await adminDb.execute(sql`
+        await maintenanceDb.execute(sql`
           SELECT pol.polname
           FROM pg_policy pol
           JOIN pg_class c ON pol.polrelid = c.oid
@@ -64,7 +64,7 @@ describe('Schema verification', () => {
   describe('Composite foreign keys (tenant_id, organization_id)', () => {
     it.each(orgScopedProductTables)('should have composite FK (tenant_id, organization_id) → organizations on %s', async (tableName) => {
       const rows = getRows<{ constraint_name: string; column_name: string }>(
-        await adminDb.execute(sql`
+        await maintenanceDb.execute(sql`
             SELECT kcu.constraint_name, kcu.column_name
             FROM information_schema.key_column_usage kcu
             JOIN information_schema.table_constraints tc
@@ -88,7 +88,7 @@ describe('Schema verification', () => {
     // Any other key fails: a key by id alone beside the composite one lets a row name another tenant's channel.
     it.each(channelReferenceColumns)('should key %s.%s to %s by (tenant_id, id) alone, cascading', async (tableName, column, channelTable) => {
       const rows = getRows<{ columns: string[]; target: string; on_delete: string }>(
-        await adminDb.execute(sql`
+        await maintenanceDb.execute(sql`
             SELECT keys.columns, con.confrelid::regclass::text AS target, con.confdeltype::text AS on_delete
             FROM pg_constraint con
             CROSS JOIN LATERAL (
@@ -131,7 +131,7 @@ describe('Schema verification', () => {
       ['a share code unique nowhere', 'DROP INDEX attachments_share_code_index', 'share-code-unique:attachments'],
       ['a shared field out of step with its code', 'ALTER TABLE attachments DROP CONSTRAINT attachments_shared_check', 'share-check:attachments'],
       ['a share code on a type without a visitor view', 'ALTER TABLE bundles ADD COLUMN share_code varchar(12)', 'share-undeclared:bundles'],
-      ['a runtime grant beyond its map', 'GRANT DELETE ON organizations TO runtime_role', 'grant-excess:organizations:DELETE'],
+      ['a runtime privilege beyond its map', 'GRANT DELETE ON organizations TO runtime_role', 'grant-excess:organizations:DELETE'],
       [
         'a trigger that fills the deletion queue as its writer',
         'ALTER FUNCTION queue_deleted_storage_organizations() SECURITY INVOKER',
@@ -144,7 +144,7 @@ describe('Schema verification', () => {
     it.each(refusals)('refuses %s', async (_name, change, finding) => {
       let findings: string[] = [];
       await expect(
-        getAdminDb('test setup').transaction(async (tx) => {
+        getMaintenanceDb('test setup').transaction(async (tx) => {
           await tx.execute(sql.raw(change));
           findings = await verifyDatabase(tx);
           tx.rollback();

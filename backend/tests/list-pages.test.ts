@@ -1,14 +1,21 @@
 // review:unreviewed
 
 import { eq, inArray, like } from 'drizzle-orm';
-import { listAttachments, listInvitations, listRequests, listUsers } from 'sdk';
+import { listAttachments, listInvitations, listSubmissions, listUsers } from 'sdk';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, describe, expect, it } from 'vitest';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
-import { requestsTable } from '#/modules/requests/requests-db';
+import { submissionsTable } from '#/modules/submissions/submissions-db';
 import { adminRole, defaultHeaders } from './fixtures';
-import { adminDb, createOrganizationAdminUser, createSystemAdminUser, createTestOrganization, createTestSession, createTestUser } from './helpers';
+import {
+  createOrganizationAdminUser,
+  createSystemAdminUser,
+  createTestOrganization,
+  createTestSession,
+  createTestUser,
+  maintenanceDb,
+} from './helpers';
 import { cleanupEntityHierarchy, insertAttachmentIn, seedAttachmentHome } from './hierarchy-helpers';
 import { createInvitation } from './invitations/helpers';
 import { clearSecurityTestData, createTestTenant } from './security/helpers';
@@ -59,16 +66,16 @@ describe('List pages', async () => {
     }
   });
 
-  /** Seeds `count` requests, reads two pages of `pageSize`, and returns a reader and the third page's token. */
-  const pagedRequests = async (count: number, pageSize: number) => {
+  /** Seeds `count` submissions, reads two pages of `pageSize`, and returns a reader and the third page's token. */
+  const pagedSubmissions = async (count: number, pageSize: number) => {
     await clearSecurityTestData();
     const admin = await createSystemAdminUser('pages-admin@example.com');
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };
     const emails = Array.from({ length: count }, (_, index) => `paged-${String(index).padStart(2, '0')}@example.com`);
-    await adminDb.insert(requestsTable).values(emails.map((email) => ({ email, kind: 'waitlist' as const })));
+    await maintenanceDb.insert(submissionsTable).values(emails.map((email) => ({ email, kind: 'waitlist' as const })));
     const read = async (pageToken?: string) => {
       const query = { q: 'paged', orderBy: 'email asc' as const, maxPageSize: pageSize, ...(pageToken && { pageToken }) };
-      const page = dataOf(await call(listRequests, { query, headers }));
+      const page = dataOf(await call(listSubmissions, { query, headers }));
       return { emails: page.results.map(({ email }) => email), nextPageToken: page.nextPageToken, positionLost: page.positionLost };
     };
     const first = await read();
@@ -77,12 +84,12 @@ describe('List pages', async () => {
     return { emails, read, token: second.nextPageToken };
   };
 
-  // Rows leaving a page already read made the next page start that many rows late and skip live rows.
+  // Rows leaving a page already read made the next page start that many rows late and skip existing rows.
   it('starts the next page after the last row of the previous one when rows before it left the list', async () => {
-    const { emails, read, token } = await pagedRequests(6, 2);
-    await adminDb.delete(requestsTable).where(inArray(requestsTable.email, emails.slice(0, 2)));
+    const { emails, read, token } = await pagedSubmissions(6, 2);
+    await maintenanceDb.delete(submissionsTable).where(inArray(submissionsTable.email, emails.slice(0, 2)));
     expect(await read(token)).toEqual({ emails: emails.slice(4), nextPageToken: undefined, positionLost: undefined });
-    await adminDb.delete(requestsTable).where(inArray(requestsTable.email, emails));
+    await maintenanceDb.delete(submissionsTable).where(inArray(submissionsTable.email, emails));
   });
 
   // The position holds only when the previous page's last rows sit next to each other, in order, in the look-back.
@@ -92,39 +99,39 @@ describe('List pages', async () => {
     ['the two swapped places', { renamed: 'paged-03z@example.com' }, [4, 5]],
     ['rows entered before them, past the look-back', { entered: ['paged-00a@example.com', 'paged-00b@example.com', 'paged-00c@example.com'] }, null],
   ] as const)('sets positionLost when the rows the token anchors on: %s', async (_name, write, rest) => {
-    const { emails, read, token } = await pagedRequests(6, 2);
+    const { emails, read, token } = await pagedSubmissions(6, 2);
     if ('gone' in write)
-      await adminDb.delete(requestsTable).where(
+      await maintenanceDb.delete(submissionsTable).where(
         inArray(
-          requestsTable.email,
+          submissionsTable.email,
           write.gone.map((index) => emails[index]),
         ),
       );
     // The z sorts the renamed row after `paged-03` in a collation that skips punctuation.
     if ('renamed' in write)
-      await adminDb
-        .update(requestsTable)
+      await maintenanceDb
+        .update(submissionsTable)
         .set({ email: write.renamed })
-        .where(inArray(requestsTable.email, [emails[2]]));
-    if ('entered' in write) await adminDb.insert(requestsTable).values(write.entered.map((email) => ({ email, kind: 'waitlist' as const })));
+        .where(inArray(submissionsTable.email, [emails[2]]));
+    if ('entered' in write) await maintenanceDb.insert(submissionsTable).values(write.entered.map((email) => ({ email, kind: 'waitlist' as const })));
     const third = await read(token);
     expect(third.positionLost).toBe(true);
     if (rest) expect(third.emails).toEqual(rest.map((index) => emails[index]));
-    await adminDb.delete(requestsTable).where(like(requestsTable.email, 'paged-%'));
+    await maintenanceDb.delete(submissionsTable).where(like(submissionsTable.email, 'paged-%'));
   });
 
-  // Three of the page's rows left and its last row moved two rows on: the next page skips two live rows.
+  // Three of the page's rows left and its last row moved two rows on: the next page skips two existing rows.
   it('sets positionLost when rows of the previous page left and its last row moved further on', async () => {
-    const { emails, read, token } = await pagedRequests(30, 10);
-    await adminDb.delete(requestsTable).where(inArray(requestsTable.email, emails.slice(10, 13)));
-    await adminDb
-      .update(requestsTable)
+    const { emails, read, token } = await pagedSubmissions(30, 10);
+    await maintenanceDb.delete(submissionsTable).where(inArray(submissionsTable.email, emails.slice(10, 13)));
+    await maintenanceDb
+      .update(submissionsTable)
       .set({ email: 'paged-21z@example.com' })
-      .where(inArray(requestsTable.email, [emails[19]]));
+      .where(inArray(submissionsTable.email, [emails[19]]));
     const third = await read(token);
     expect(third.positionLost).toBe(true);
     expect(third.emails).not.toContain(emails[20]);
-    await adminDb.delete(requestsTable).where(like(requestsTable.email, 'paged-%'));
+    await maintenanceDb.delete(submissionsTable).where(like(submissionsTable.email, 'paged-%'));
   });
 
   // A counter total above the real rows made a paged list loop on one offset until the rate limiter blocked the user.
@@ -137,7 +144,7 @@ describe('List pages', async () => {
       await insertAttachmentIn(plan, { id, tenantId: tenant.tenantId, createdBy: tenant.user.id });
     }
     const counts = { 'e:c:attachment': 50 };
-    await adminDb
+    await maintenanceDb
       .insert(channelCountersTable)
       .values({ channelKey: organization.id, counts })
       .onConflictDoUpdate({ target: channelCountersTable.channelKey, set: { counts } });
@@ -162,8 +169,8 @@ describe('List pages', async () => {
     ]);
     expect(pages.flatMap(({ results }) => results.map(({ id }) => id)).sort()).toEqual([...ids].sort());
 
-    await adminDb.delete(attachmentsTable).where(inArray(attachmentsTable.id, ids));
-    await adminDb.delete(channelCountersTable).where(eq(channelCountersTable.channelKey, organization.id));
-    await cleanupEntityHierarchy(adminDb, plan);
+    await maintenanceDb.delete(attachmentsTable).where(inArray(attachmentsTable.id, ids));
+    await maintenanceDb.delete(channelCountersTable).where(eq(channelCountersTable.channelKey, organization.id));
+    await cleanupEntityHierarchy(maintenanceDb, plan);
   });
 });

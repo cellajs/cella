@@ -7,7 +7,7 @@ import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHom
 import { memberRoleIn } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
-import { getAdminDb } from '#/db/db';
+import { getMaintenanceDb } from '#/db/db';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { buildInsertableProduct } from '#/mocks';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
@@ -60,7 +60,7 @@ export async function seedAttachmentHome(org: { id: string; tenantId: string }, 
   const plan = toStrictHomePlan(
     buildTestEntityHierarchyPlan({ entityType: 'attachment', organizationId: org.id, makeChannelId: () => generateId() }),
   );
-  await seedEntityHierarchy(getAdminDb('test setup'), plan, { tenantId: org.tenantId, createdBy, slugPrefix: `home-${nanoid(6)}` });
+  await seedEntityHierarchy(getMaintenanceDb('test setup'), plan, { tenantId: org.tenantId, createdBy, slugPrefix: `home-${nanoid(6)}` });
   return plan;
 }
 
@@ -94,7 +94,7 @@ export async function joinAttachmentHome(
     createdBy: userId,
   }));
   // The channel id columns come from the hierarchy, so the insert type needs a cast.
-  await getAdminDb('test setup')
+  await getMaintenanceDb('test setup')
     .insert(membershipsTable)
     .values(rows as (typeof membershipsTable.$inferInsert)[]);
   // A session cached before the join holds the bindings version the insert moved past
@@ -128,10 +128,10 @@ export const attachmentBody = (
     ...fields,
   }) as BatchCreateAttachmentsData['body'][number];
 
-/** Inserts an attachment row `buildInsertableProduct` built, on the admin connection. */
+/** Inserts an attachment row `buildInsertableProduct` built, on the maintenance connection. */
 export const insertAttachmentRow = (row: Record<string, unknown>) =>
   // buildInsertableProduct returns a config-derived Record, so the insert type needs a cast.
-  getAdminDb('test setup')
+  getMaintenanceDb('test setup')
     .insert(attachmentsTable)
     .values(row as typeof attachmentsTable.$inferInsert);
 

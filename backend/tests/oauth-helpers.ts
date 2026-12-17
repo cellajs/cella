@@ -32,7 +32,7 @@ interface OrgPath {
 /** A machine caller's headers: a bearer API key or access token, without Origin or cookie. */
 export const bearerHeaders = (token: string) => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${token}` });
 
-/** A service account with one live key, which doubles as the account's client secret at the token endpoint. */
+/** A service account with one active key, which doubles as the account's client secret at the token endpoint. */
 export async function serviceAccountWithKey(
   org: OrgPath,
   adminCookie: string,

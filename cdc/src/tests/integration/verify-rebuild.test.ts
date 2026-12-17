@@ -26,7 +26,7 @@ import { type AttachmentHome, type CdcPipelineHarness, seedAttachmentHome, start
 
 const wsPort = Number(new URL(process.env.BACKEND_INTERNAL_URL ?? 'http://127.0.0.1:4788').port || 4788);
 
-/** The TEST_MODE gate is in vitest.config.ts. */
+/** The TEST_SUITE gate is in vitest.config.ts. */
 async function probeReady(): Promise<boolean> {
   try {
     if (await walLevelProblem()) return false;
@@ -47,7 +47,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
   const smallTenantId = nanoidTenant();
   const smallOrganizationId = generateId();
   const attachmentIds: string[] = [];
-  /** Keyed by organization id. */
+  /** By organization id. */
   const homes: Record<string, AttachmentHome> = {};
   let startedAt = '';
   let WebSocketServer: typeof import('ws').WebSocketServer;
@@ -78,7 +78,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
   const counts = async (ofOrganization = organizationId) =>
     ((await cdcDb.execute<{ counts: Record<string, number> }>(sql`SELECT counts FROM channel_counters WHERE channel_key = ${ofOrganization}`)).rows[0]
       ?.counts ?? {}) as Record<string, number>;
-  const liveAttachments = async (ofOrganization = organizationId) =>
+  const existingAttachments = async (ofOrganization = organizationId) =>
     Number(
       (await cdcDb.execute<{ count: string }>(sql`SELECT count(*) FROM attachments WHERE organization_id = ${ofOrganization} AND deleted_at IS NULL`))
         .rows[0].count,
@@ -223,28 +223,28 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(differences).toEqual([]);
       expect(await generation()).toBe(before);
       expect(await rebuildsSince(startedAt)).toEqual([]);
-      expect((await counts())['e:c:attachment']).toBe(await liveAttachments());
+      expect((await counts())['e:c:attachment']).toBe(await existingAttachments());
     }, 60_000);
 
     it('must not leave a wrong count or a low sequence counter standing: it rebuilds the books and records what differed', async () => {
       await readingWithNoFence();
-      const live = await liveAttachments();
+      const existing = await existingAttachments();
       const highest = await highestSeq();
       const before = await generation();
       const since = await dbNow();
       // A lost increment, and a sequence counter behind a value a row already holds.
-      await setCounts({ 'e:c:attachment': live + 3, sequence: 1 });
+      await setCounts({ 'e:c:attachment': existing + 3, sequence: 1 });
 
       const differences = await verifyBooks();
 
       expect(differences).toEqual(
         expect.arrayContaining([
-          { channelKey: organizationId, key: 'e:c:attachment', stored: live + 3, counted: live },
+          { channelKey: organizationId, key: 'e:c:attachment', stored: existing + 3, counted: existing },
           { channelKey: organizationId, key: 'sequence', stored: 1, counted: highest },
         ]),
       );
       const after = await counts();
-      expect(after['e:c:attachment']).toBe(live);
+      expect(after['e:c:attachment']).toBe(existing);
       expect(after.sequence).toBe(highest);
       // Clients are told: another generation, and one record of what was wrong.
       const rebuilt = await generation();
@@ -276,7 +276,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       });
 
       expect(await verifying).toEqual(expect.arrayContaining([{ channelKey: smallOrganizationId, key: 'e:c:attachment', stored: 0, counted: 2 }]));
-      expect(await liveAttachments(smallOrganizationId)).toBe(1);
+      expect(await existingAttachments(smallOrganizationId)).toBe(1);
       expect((await counts(smallOrganizationId))['e:c:attachment']).toBe(1);
       await fencePassed();
       expect(await verifyBooks()).toEqual([]);
@@ -284,11 +284,11 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
     it('must not hand out a generation again after a backup took the counter back', async () => {
       await readingWithNoFence();
-      const live = await liveAttachments();
+      const existing = await existingAttachments();
       // A client holds a generation from minutes ago; the restored database holds the small number of its backup.
       const held = Math.floor(Date.now() / 60_000) - 5;
       await cdcDb.update(syncStateTable).set({ generation: 3 }).where(eq(syncStateTable.id, 'sync'));
-      await setCounts({ 'e:c:attachment': live + 1 });
+      await setCounts({ 'e:c:attachment': existing + 1 });
 
       await verifyBooks();
 
@@ -310,7 +310,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await fencePassed();
 
       expect(written.length).toBeGreaterThan(0);
-      expect((await counts())['e:c:attachment']).toBe(await liveAttachments());
+      expect((await counts())['e:c:attachment']).toBe(await existingAttachments());
       expect((await counts()).sequence).toBe(await highestSeq());
       // The rebuild ran beside the same subscription, which still reads.
       expect(replicationState.client).toBe(replicationClient);
@@ -328,8 +328,8 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       await rebuildBooks('lost_counters');
 
-      const live = await liveAttachments();
-      expect((await counts())['e:c:attachment']).toBe(live);
+      const existing = await existingAttachments();
+      expect((await counts())['e:c:attachment']).toBe(existing);
       expect((await counts()).sequence).toBe(await highestSeq());
       expect(await generation()).toBeGreaterThan(before);
       expect(await lastIncident()).toMatchObject({ reason: 'lost_counters', generation: await generation() });
@@ -341,8 +341,8 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await fencePassed();
 
       // The two unread rows were in the count and add nothing; the row written after the rebuild adds one.
-      expect((await counts())['e:c:attachment']).toBe(live + 1);
-      expect((await counts())['e:c:attachment']).toBe(await liveAttachments());
+      expect((await counts())['e:c:attachment']).toBe(existing + 1);
+      expect((await counts())['e:c:attachment']).toBe(await existingAttachments());
       // Their activities and sequence values are recorded as always.
       expect(await recordedFor(unread)).toBe(2);
       expect(await verifyBooks()).toEqual([]);
@@ -365,7 +365,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       // Positive control: the same rebuild with its incident.
       await rebuildBooks('requested');
-      expect((await counts())['e:c:attachment']).toBe(await liveAttachments());
+      expect((await counts())['e:c:attachment']).toBe(await existingAttachments());
       expect(await generation()).toBeGreaterThan(before);
       expect(await rebuildsSince(since)).toEqual(['requested']);
     }, 60_000);
@@ -391,7 +391,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await recorded(unread);
       await fencePassed();
       // Without the second rebuild no fence would know the two rows: they would count once more.
-      expect((await counts())['e:c:attachment']).toBe(await liveAttachments());
+      expect((await counts())['e:c:attachment']).toBe(await existingAttachments());
       expect(await verifyBooks()).toEqual([]);
     }, 90_000);
 
@@ -472,7 +472,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await settleLostCases(false);
 
       expect(await rebuildsSince(since)).toEqual(['lost_counters']);
-      expect((await counts())['e:c:attachment']).toBe(await liveAttachments());
+      expect((await counts())['e:c:attachment']).toBe(await existingAttachments());
     }, 60_000);
 
     it('does nothing when nothing is lost (positive control)', async () => {
@@ -537,7 +537,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       // The backlog was in the old slot: no activity for it. The tables still hold its rows, so the count does too.
       expect(await recordedFor(backlog)).toBe(0);
-      expect((await counts())['e:c:attachment']).toBe(await liveAttachments());
+      expect((await counts())['e:c:attachment']).toBe(await existingAttachments());
       expect(await verifyBooks()).toEqual([]);
     }, 90_000);
 
@@ -558,7 +558,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       expect(await rebuildsSince(since)).toEqual(['requested']);
       expect(await findBooksRequest(cdcDb)).toBeNull();
-      expect((await counts())['e:c:attachment']).toBe(await liveAttachments());
+      expect((await counts())['e:c:attachment']).toBe(await existingAttachments());
     }, 60_000);
 
     it('answers a request with the rebuild a lost case starts: one rebuild, not two', async () => {
@@ -595,8 +595,8 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
     it('answers a verify that found the books wrong with what differed, after it rebuilt them', async () => {
       await readingWithNoFence();
-      const live = await liveAttachments();
-      await setCounts({ 'e:c:attachment': live + 3 });
+      const existing = await existingAttachments();
+      await setCounts({ 'e:c:attachment': existing + 3 });
       const since = await requestBooks(cdcDb, 'verify');
 
       await answerBooksRequests();
@@ -604,12 +604,12 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       const answer = await awaitBooksAnswer(cdcDb, 'verify', since, 5);
       expect(answer).toEqual({
         answered: true,
-        differences: [{ channelKey: organizationId, key: 'e:c:attachment', stored: live + 3, counted: live }],
+        differences: [{ channelKey: organizationId, key: 'e:c:attachment', stored: existing + 3, counted: existing }],
         generation: await generation(),
       });
       expect(await rebuildsSince(since)).toEqual(['wrong_books']);
       expect(await findBooksRequest(cdcDb)).toBeNull();
-      expect((await counts())['e:c:attachment']).toBe(live);
+      expect((await counts())['e:c:attachment']).toBe(existing);
     }, 60_000);
 
     it('rebuilds when asked through the sync state, as `pnpm sync rebuild` does, and must not end the subscription for it', async () => {

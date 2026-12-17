@@ -8,8 +8,8 @@ import { embeddedSessionHeader } from 'shared/embedded-session';
 import { releaseHeader } from 'shared/release-header';
 import { ApiError, gatewayStatuses, NetworkError } from '~/lib/api';
 import { reportNetworkFailure, reportReachable } from '~/lib/connectivity';
-import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
-import { setSessionBaggage } from '~/lib/monitoring';
+import { embeddedSessionSecret, isEmbedded } from '~/lib/embedded-context';
+import { setPageSessionBaggage } from '~/lib/monitoring';
 import { noteOwnWrite } from '~/lib/own-writes';
 import { isReadRefusal, recordRateLimit, waitForReadRateLimit } from '~/lib/rate-limits';
 import { serverDownStore } from '~/lib/server-down-store';
@@ -98,11 +98,11 @@ const send = async (request: Request): Promise<Response> => {
 /** A read the read rate limit refuses waits and goes again, until it is let through or its signal aborts. */
 export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   const request = new Request(input, { ...init, credentials: 'include' });
-  // Only a page that hears of its update names its release: the API then answers `update_required` to a request it cannot read.
+  // Only a page that hears of a new release names its own: the API then answers `update_required` to a request it cannot read.
   if (takesUpdates()) request.headers.set(releaseHeader, __APP_VERSION__);
   // With this header the API reads only the embedded session; the token stays empty until the handoff.
-  if (isEmbedded) request.headers.set(embeddedSessionHeader, embeddedSessionToken());
-  setSessionBaggage(request.headers);
+  if (isEmbedded) request.headers.set(embeddedSessionHeader, embeddedSessionSecret());
+  setPageSessionBaggage(request.headers);
 
   for (;;) {
     // The wait runs before the request's own limits start.

@@ -4,7 +4,7 @@ import { appConfig } from 'shared';
 import type { RequestContext } from '#/core/context';
 import { type AuthMethod, isSecondFactor } from '#/modules/auth/core/auth-methods';
 import { navigationRedirect, resolvePostAuthRedirectPath } from '#/modules/auth/core/general/helpers/redirect-path';
-import { requireSystemAccess, type SessionExtras, setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
+import { requireSystemAdminAddress, type SessionExtras, setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
 import { startMfaChallenge } from '#/modules/auth/flows/mfa/operations/mfa-challenge';
 import type { UserWithActorTimes } from '#/modules/user/helpers/select';
 
@@ -20,7 +20,7 @@ export const finishSignIn = async (
   redirectPath?: string | null,
   extras: SessionExtras = {},
 ) => {
-  const isSystemAdmin = await requireSystemAccess(ctx, user);
+  const isSystemAdmin = await requireSystemAdminAddress(ctx, user);
   // An institution's MFA never stands in for a system admin's own factor.
   const { steppedUpVia, steppedUpAt, ...unproven } = extras;
   const sessionExtras: SessionExtras = isSystemAdmin && steppedUpVia === 'sso' ? unproven : extras;

@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Runbooks
 
-This document collects the procedures for a running deployment on [Scaleway](https://www.scaleway.com/en/docs/) with the [Infra CLI](../../infra/README.md), from a failed deploy to tearing a stack down.
+This page collects the procedures for a running deployment on [Scaleway](https://www.scaleway.com/en/docs/) with the [Infra CLI](../../infra/README.md), from a failed deploy to tearing a stack down.
 
 ### TL;DR
 
@@ -20,14 +20,14 @@ cannot be made again for the next install. A clean slate deletes that too.
 
 Where the old machine kept serving, the deploy deleted the new one. A stop-first role, whose old machine goes first, keeps its failed machine. A role that switched before the failure serves the target. The next run of the same target switches only the rest.
 
-1. **Read the boot accounts first.** `pnpm cella infra logs --sha <sha>` prints each machine's boot account of that release with the builder's report, a crashed container's output included. "No account" means the agent never finished its boot. The machine's serial console then shows how far it got: Scaleway console → Instances → the machine → Console. A deleted machine's console is gone with it. For a boot that never reports, start the same target with a raised retry counter and read the console while the deploy waits.
-2. **Reproduce locally.** Build the image at the release's commit, or `docker load` its archive from `releases/<sha>/images/` in the boot-diag bucket. `docker run` it with a minimal valid environment. A failing import such as `ERR_MODULE_NOT_FOUND` shows in seconds.
+1. **Read the boot diagnostics first.** `pnpm cella infra logs --sha <sha>` prints each machine's boot diagnostics of that release with the builder's report, a crashed container's output included. Missing boot diagnostics mean the agent never finished its boot. The machine's serial console then shows how far it got: Scaleway console → Instances → the machine → Console. A deleted machine's console is gone with it. For a boot that never reports, start the same target with a raised retry counter and read the console while the deploy waits.
+2. **Reproduce locally.** Build the image at the release's commit, or `docker load` its archive from `releases/<sha>/images/` in the boot-diag bucket. `docker run` it with minimal valid env vars. A failing import such as `ERR_MODULE_NOT_FOUND` shows in seconds.
 3. **Check the usual causes:**
    - a package the image lacks: `pnpm boot:check` catches one missing from `dependencies`
    - a secret value of several lines ([Runtime secret delivery](../DEPLOYMENT.md#runtime-secret-delivery))
    - an image older than a change to the database or the secrets it expects
-   - a privilege the provider's permission level gave the runtime role or the relay's role, named in the migrate companion's error: set that role's level to `readonly` with the command of [Restore a backup](#restore-a-backup), then run the same target right away. Until its release grants again, the app reads but writes nothing.
-   - a database role the release misses: run **apply**, which makes the three roles, then the same target
+   - a privilege the provider's permission level gave `runtime_role` or `yjs_role`, named in the migrate companion's error: set that login's level to `readonly` with the command of [Restore a backup](#restore-a-backup), then run the same target right away. Until its release gives the privileges again, the app reads but writes nothing.
+   - a database login the release misses: run **apply**, which makes the three logins, then the same target
    - a database instance below the PostgreSQL release `backend/src/db/server-version.ts` names: every deploy fails until the instance runs it
    - node-postgres checking the TLS hostname against the IP it dialed
    - "an apply makes it": run **apply**, then the same target
@@ -38,7 +38,7 @@ A run ends blocked when a value it needs is missing. The running release stays: 
 
 - **An operator value:** `pnpm cella infra env` says above its table which deploy waits for which values, and lists each first as `missing · required`. Pick its row and set it. Storing it starts the target again.
 - **A generated or database value:** `pnpm cella infra apply`.
-- **The uploads key or a bucket key:** `pnpm cella infra identities`.
+- **The uploads key or a bucket key:** `pnpm cella infra iam`.
 
 No scheduled run starts a blocked target again. Storing the value or the apply does, when the target describes the app as the last apply did. Any other target stays, and a line says why. A target that was never built stays after an apply from another commit: **deploy-now** starts it.
 
@@ -66,17 +66,17 @@ The environment stays on that release until one of these:
 
 To hold longer, add the line `<mode> <tag>` to `cella/infra/environments`.
 
-A rotation of keys or secrets keeps the rollback: it deploys the live release again and starts the target only when the target has no run yet. To leave a release behind for good, commit a revert and publish the next release.
+A rotation of keys or secrets keeps the rollback: it redeploys the current release and starts the target only when the target has no run yet. To leave a release behind for good, commit a revert and publish the next release.
 
 ## A stale lease
 
-The lease lets one deploy or operator action run at a time. One that dies holds the lease until it lapses within minutes. The next run waits for it, and `pnpm cella infra status` reports it.
+The lease lets one deploy or operator command run at a time. One that dies holds the lease until it lapses within minutes. The next run waits for it, and `pnpm cella infra status` reports it.
 
-1. `pnpm cella infra unlock` removes an expired lease at once. It removes a live one only after you confirm. Check `pnpm cella infra logs` first, since a live lease most likely belongs to a run still going.
+1. `pnpm cella infra unlock` removes an expired lease at once. It removes an active one only after you confirm. Check `pnpm cella infra logs` first, since an active lease most likely belongs to a run still going.
 2. A deploy that died mid-switch may have left a machine on the idle slot. Leave it: the next deploy drains and deletes it before it boots there.
 3. **unlock** then lists the operations an interrupted apply left in the Pulumi state. When all of them are creates, it offers to drop them. It keeps a state export in `cella/infra/.state-backups/` as the rollback. Check the Scaleway console for each resource first. A create that went through left a resource the state does not track.
 4. An interrupted update or delete stays. Run the `pulumi refresh` that **unlock** prints, logged in with the operator key, with `PULUMI_CONFIG_PASSPHRASE` set and empty.
-5. An apply may fail to delete a resource the program no longer declares, as its live object is gone already. `pnpm cella infra state-remove` takes its URN out of the state.
+5. An apply may fail to delete a resource the program no longer declares, as the resource itself is gone already. `pnpm cella infra state-remove` takes its URN out of the state.
 
 ## A page stuck on the apex
 
@@ -88,13 +88,13 @@ The redirect of the apex never reaches that browser. The visitor clears the site
 
 The sessions list and the new sign-in email show where a sign-in came from: the country and network of its client IP, resolved with DB-IP Lite data under CC BY 4.0. The image ships no data, and a refresh needs no release.
 
-Every deploy that replaces machines refreshes stale data. `pnpm cella infra deploy-now` of the live target replaces none, so it refreshes nothing. To refresh between releases, raise the target's [retry counter](../DEPLOYMENT.md#what-a-deploy-deploys).
+Every deploy that replaces machines refreshes stale data. `pnpm cella infra deploy-now` of the deployed target replaces none, so it refreshes nothing. To refresh between releases, raise the target's [retry counter](../DEPLOYMENT.md#what-a-deploy-deploys).
 
 A failed download or a bucket problem costs only the country line. Sign-ins never depend on it. `GEOIP_SOURCE_URL=off` disables the refresh, and a prefix or bucket as its value overrides the source.
 
 ## The system room
 
-The system room is an optional Matrix room without encryption, in which a bot posts system messages for the operator: a new request from the public form, or the record of a removed tenant. Email to `company.email` carries every message the room does not take.
+The system room is an optional Matrix room without encryption, in which a bot posts system messages for the operator: a new submission from a public form, or the record of a removed tenant. Email to `company.email` carries every message the room does not take.
 
 1. Create an account for the bot on a homeserver and get an access token for it. On a homeserver you run, issue one as its admin. On a public homeserver that offers password sign-in, as matrix.org does, sign in once through the login API and keep the `access_token` of the answer:
 
@@ -113,7 +113,7 @@ A message the room does not take goes out by email, which ends with "Sent by ema
 | Reason | What it means | What to do |
 | --- | --- | --- |
 | `timeout` | The homeserver did not answer in time. | Nothing: the next message tries the room again. |
-| `unreachable` | No connection to the homeserver. | Check `homeserverUrl` and the homeserver's status. |
+| `unreachable` | The homeserver does not answer. | Check `homeserverUrl` and the homeserver's status. |
 | `M_UNKNOWN_TOKEN` | The homeserver refuses the token. | Store a new token as in step 3 and start again as in step 4. |
 | `M_FORBIDDEN` | The bot is not in the room and has no invite. | Invite the bot again. The next message joins. |
 | `encrypted` | Encryption is on in the room. | Create a room without encryption and set its id. Encryption cannot be switched off. |
@@ -124,9 +124,9 @@ Nothing needs to be sent again, unless the email failed too.
 
 ## Open the database
 
-Open the database when an operator task needs the live database from your laptop. The CLI exposes it briefly on your operator key, with an ACL that defaults to your own IPv4 address.
+Open the database when an operator task needs the deployed database from your laptop. The CLI exposes it briefly on your operator key, with an ACL that defaults to your own IPv4 address.
 
-1. Open it. The CLI prints the admin connection string:
+1. Open it. The CLI prints the maintenance connection string:
 
    ```bash
    pnpm cella infra db-open
@@ -170,11 +170,11 @@ Every 30 days the next key becomes current, the current key retires to previous,
 
 Without the reboot, the OAuth service keeps signing with the deleted key it holds in memory until its next hourly check replaces it. The API refuses a token signed with a deleted key within five minutes, and its client asks for a new one. An LTI tool that caches the published keys refuses launches until it reads them again.
 
-## Seed the admin by hand
+## Provision admin by hand
 
-A new backend machine's boot seeds the admin while the users table is empty. Fix a wrong admin email in **env** and take the deploy it offers, which replaces every machine.
+A new backend machine's boot provisions the admin while the users table is empty. Fix a wrong admin email in **env** and take the deploy it offers, which replaces every machine.
 
-On staging, `pnpm cella infra db-seed` seeds demo data with the admin. It opens the database, seeds and closes it in one go. It never runs on production. Elsewhere, [open the database](#open-the-database). The migrate companion seeds the admin on an empty users table. Build the backend and run it with the printed connection string:
+On staging, `pnpm cella infra db-seed` seeds demo data with the admin. It opens the database, seeds and closes it in one go. It never runs on production. Elsewhere, [open the database](#open-the-database). The migrate companion provisions the admin on an empty users table. Build the backend and run it with the printed connection string:
 
 ```bash
 pnpm --filter backend build
@@ -183,24 +183,24 @@ ADMIN_EMAIL=you@example.com DATABASE_ADMIN_URL='<printed connection string>' SER
 
 ## Reset the database
 
-**db-reset** rebuilds the app's logical database from migrations plus the admin seed. **Pre-production only, or during a planned stop of the services: a hard outage.**
+**db-reset** rebuilds the app's logical database from migrations plus the provisioned admin. **Pre-production only, or during a planned stop of the services: a hard outage.**
 
-`pnpm cella infra` → **more** → **db-reset** takes a backup, deletes and recreates the logical database, and re-grants both roles. It runs on your operator key. A reset that stopped after its delete finishes when you run it again. Then reboot the backend machine: [Scaleway console](https://console.scaleway.com/instance/servers) → the machine → **Reboot**. Its boot migrates the empty database and seeds the admin. Verify that `curl https://<your-app>/api/health?depth=full` reports every component `healthy`.
+`pnpm cella infra` → **more** → **db-reset** takes a backup, deletes and recreates the logical database, and gives both logins their privileges again. It runs on your operator key. A reset that stopped after its delete finishes when you run it again. Then reboot the backend machine: [Scaleway console](https://console.scaleway.com/instance/servers) → the machine → **Reboot**. Its boot migrates the empty database and provisions the admin. Verify that `curl https://<your-app>/api/health?depth=full` reports every component `healthy`.
 
 - **Nothing but you stops this.** Scaleway deletes a database in use, replication slot included.
 - **The typed name is the only guard.** You confirm by typing `<database>@<instance>`.
-- **Re-granting is mandatory.** After a delete or a restore, the app reports `database_unreachable` until then.
-- **A failure after the delete prints the fix.** It names the restore and re-grant commands below.
+- **Giving the privileges again is mandatory.** After a delete or a restore, the app reports `database_unreachable` until then.
+- **A failure after the delete prints the fix.** It names the restore and privilege commands below.
 
 ## Restore a backup
 
-A backup holds the accounts deleted after it was taken. A deletion someone asked for must hold on the restored database too. The live database lists each account a person deleted: its `actors` row stays. Before restoring, save that list:
+A backup holds the accounts deleted after it was taken. A deletion someone asked for must hold on the restored database too. The deployed database lists each account a person deleted: its `actors` row stays. Before restoring, save that list:
 
 ```sql
 SELECT a.id FROM actors a LEFT JOIN users u ON u.id = a.id WHERE a.kind = 'user' AND u.id IS NULL;
 ```
 
-Restore the backup, then set the level of each role again. The runtime role and the relay's role get `readonly`, the least level a role connects with: the provider's `all` grants every privilege on every table, and the right to create schemas and tables.
+Restore the backup, then set the level of each login again. `runtime_role` and `yjs_role` get `readonly`, the least level a login connects with: the provider's `all` gives every privilege on every table, and the right to create schemas and tables.
 
 ```bash
 scw rdb backup restore <backup-id> instance-id=<instance-id> database-name=<database> region=<region>
@@ -211,7 +211,7 @@ scw rdb privilege set instance-id=<instance-id> region=<region> database-name=<d
 
 Set the level of each app login again the same way, as `database.logins` states it.
 
-Run `pnpm migrate` right after, with the connection string [open the database](#open-the-database) prints as `DATABASE_ADMIN_URL`. It grants the runtime role and the relay's role their own privileges, as every release does. An app's migrations take back its logins' table rights in the same step. Until it runs, the app reads but writes nothing.
+Run `pnpm migrate` right after, with the connection string [open the database](#open-the-database) prints as `DATABASE_ADMIN_URL`. It gives `runtime_role` and `yjs_role` their own privileges, as every release does. An app's migrations take back its logins' table rights in the same step. Until it runs, the app reads but writes nothing.
 
 Then delete those accounts again. Their sessions go with the `users` rows:
 
@@ -251,7 +251,7 @@ It keeps these, with their contents:
 - the state bucket
 - the `data-encryption-key` and `pii-hash-secret` (`DATA_HASH_SECRET`) containers in `/runtime/`
 
-Each kept bucket keeps its policy. Without the two kept keys, the dump's encrypted and hashed fields no longer read. The live record goes with the machines it named. A new install asks for third-party keys, since they go with the other secrets.
+Each kept bucket keeps its policy. Without the two kept keys, the dump's encrypted and hashed fields are unreadable. The live record goes with the machines it named. A new install asks for third-party keys, since they go with the other secrets.
 
 The project id stays in `cella/infra/.env.<mode>`. Commit the deletion of `cella/infra/Pulumi.<mode>.yaml`. A new install (`pnpm cella infra --mode <mode>`) runs in the same project. Its first apply changes nothing about what the teardown kept: the install adopts them before that apply.
 
@@ -259,10 +259,10 @@ A destroy that stops halfway leaves what it had not reached in the state. Run **
 
 ## Restore the final dump
 
-The final dump brings a torn-down environment's data back. It is a `pg_dump` archive that Scaleway exports from a backup. Download it with a key the boot-diag bucket admits: the operator key, or the console at Object Storage → `<slug>-boot-diag` → `dumps/`. Then [open the database](#open-the-database) and restore it as the admin role:
+The final dump brings a torn-down environment's data back. It is a `pg_dump` archive that Scaleway exports from a backup. Download it with a key the boot-diag bucket admits: the operator key, or the console at Object Storage → `<slug>-boot-diag` → `dumps/`. Then [open the database](#open-the-database) and restore it as `admin_role`:
 
 ```bash
-pg_restore --no-owner --no-privileges --dbname "<admin connection string>" <file>
+pg_restore --no-owner --no-privileges --dbname "<maintenance connection string>" <file>
 ```
 
 A dump restored into a new install reads its encrypted fields only with the kept `data-encryption-key` and `pii-hash-secret`. Delete the accounts deleted after the dump as in [Restore a backup](#restore-a-backup).

@@ -74,6 +74,6 @@ export const otel: OtelSDK = createOtelSDK({
   // Without export nothing is instrumented, and a local processor alone would start a trace pipeline that exports nothing.
   instrumentations: service.sink ? instrumentations(tracedPorts()) : [],
   spanProcessors: service.sink ? [sessionBaggage, queryRequestRoute] : [],
-  // The runtime pool only: pg-boss's own pool and the admin pool stay out.
+  // The runtime pool only: pg-boss's own pool and the maintenance pool stay out.
   pool: { name: 'runtime', load: async () => (await import('#/db/db')).baseDb.$client },
 });

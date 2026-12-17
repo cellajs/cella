@@ -67,7 +67,8 @@ export function InlineSearchChips({
   const fieldRef = useRef<HTMLDivElement>(null);
 
   const search = useSearchChips({ value, onSearch, onReset, onSearchEnd, chips, groups, syntax });
-  const { words, draft, typingWord, inputRef, pickingKey, setPickingKey, pickingChip, pickingGroup, hasAlternatives, hasChips, hasSearch } = search;
+  const { words, typedText, typingWord, inputRef, pickingKey, setPickingKey, pickingChip, pickingGroup, hasAlternatives, hasChips, hasSearch } =
+    search;
 
   const [isOpen, setIsOpen] = useState(false);
   const [hasFocus, setHasFocus] = useState(false);
@@ -83,7 +84,7 @@ export function InlineSearchChips({
     setPickingKey(null);
     setIsOpen(false);
     // Outside the optional call: without `onSearchEnd` its argument never runs, and the word would stay in the input
-    const query = search.commitDraft();
+    const query = search.commitTyped();
     onSearchEnd?.(query);
   };
 
@@ -131,11 +132,11 @@ export function InlineSearchChips({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement> & { preventBaseUIHandler: () => void }) => {
-    if (event.key === 'Escape' && (draft || isConnected)) {
+    if (event.key === 'Escape' && (typedText || isConnected)) {
       // Inline options let Escape bubble, which would close a sheet around the field
       event.preventBaseUIHandler();
       event.stopPropagation();
-      if (draft) search.abandonDraft();
+      if (typedText) search.abandonTyped();
       else if (pickingChip) setPickingKey(null);
       else close();
     } else if (event.key === 'Escape') {

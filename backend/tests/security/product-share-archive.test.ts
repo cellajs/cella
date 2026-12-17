@@ -9,7 +9,7 @@ import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { shareProductOp, unshareProductOp } from '#/modules/entities/operations/share-product';
 import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders, memberRole } from '../fixtures';
-import { adminDb } from '../helpers';
+import { maintenanceDb } from '../helpers';
 import { insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -39,7 +39,7 @@ describe('Product shares in an archived home', async () => {
   const unsharedId = generateId();
 
   const shareOf = async (id: string) => {
-    const [row] = await adminDb
+    const [row] = await maintenanceDb
       .select({ shared: attachmentsTable.shared, shareCode: attachmentsTable.shareCode })
       .from(attachmentsTable)
       .where(eq(attachmentsTable.id, id));

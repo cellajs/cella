@@ -96,7 +96,7 @@ afterEach(async () => {
 });
 
 describe('CollaborativeBlockNote after the relay reseeded the document', () => {
-  it('must not keep an editor on a dropped document: it shows the static while the fresh one syncs, then mounts on the new fragment', async () => {
+  it('must not keep an editor on a dropped document: it shows the static while the new one syncs, then mounts on the new fragment', async () => {
     await render();
     const dropped = editors.at(-1)?.collaboration?.fragment;
     expect(dropped).toBe(connection.fragment);

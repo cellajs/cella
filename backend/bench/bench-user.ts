@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, 9ed63c6b)
 
 import { authCookieName, sealAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
-import { sessionToken, totalUsers } from './seeds/ids';
+import { sessionSecret, totalUsers } from './seeds/ids';
 
 const cookies = new Map<number, string>();
 
@@ -9,7 +9,7 @@ const cookies = new Map<number, string>();
 export function benchCookie(userIndex: number): string {
   let cookie = cookies.get(userIndex);
   if (!cookie) {
-    const value = sealAuthCookie('session', sessionToken(userIndex), 24 * 60 * 60);
+    const value = sealAuthCookie('session', sessionSecret(userIndex), 24 * 60 * 60);
     cookie = `${authCookieName('session')}=${encodeURIComponent(value)}`;
     cookies.set(userIndex, cookie);
   }

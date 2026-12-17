@@ -7,16 +7,16 @@ import { getEntityQueryKeys, type SeqRange } from '~/query/lists/entity-query-re
 import * as cacheOps from '~/query/sync/cache-ops';
 import { enqueueRange, invalidateUndelivered } from '~/query/sync/fetch-prioritizer';
 import { dropRow } from '~/query/sync/sync-cursor';
-import { publishRowsRemoved } from '~/query/sync/sync-events';
+import { emitRowsRemoved } from '~/query/sync/sync-events';
 import { sourceId } from '~/query/writes/stx';
 
-/** A change carries no entity data: it ends in an invalidation or a seq-range fetch, and a failure in a new read of its view. */
+/** A change carries no entity data: it ends in an invalidation or a seq-range fetch, and a failure in a new read of its lane. */
 export function handleStreamChange(change: StreamChange): void {
   try {
     if (change.overflow) handleOverflow(change, change.overflow);
     else handleProductChange(change);
   } catch (error) {
-    console.error('[handleStreamChange] Failed, the view is read again:', error);
+    console.error('[handleStreamChange] Failed, the lane is read again:', error);
     invalidateUndelivered(change.productType, change.organizationId, [change.path], true);
   }
 }
@@ -42,7 +42,7 @@ function removeRows(change: StreamChange, subjectIds: string[]): void {
     if (action === 'moveOut') dropRow({ productType, organizationId }, subjectId);
     else cacheOps.invalidateDetail(subjectId, keys);
   }
-  publishRowsRemoved({ productType, organizationId, channelId, ids: subjectIds, softDeleted: false });
+  emitRowsRemoved({ productType, organizationId, channelId, ids: subjectIds, softDeleted: false });
   if (action === 'delete') invalidateUndelivered(productType, organizationId, [change.path], false);
 }
 
@@ -61,11 +61,11 @@ function enqueueAnnouncedRange(change: StreamChange, range: SeqRange): void {
   });
 }
 
-/** A soft delete keeps its row in the table, with the seq it was stamped at. */
+/** A soft delete keeps its row in the table, with the seq it was sequenced at. */
 const isSoftDelete = (action: StreamChange['action'], { seq }: StreamChange['rows'][number]) => action === 'delete' && seq !== null;
 
 /**
- * The tab's own create, update or soft delete matches its source id and its user: readers see the source id.
+ * The browser tab's own create, update or soft delete matches its source id and its user: readers see the source id.
  * A hard delete is no echo: its row names the last writer.
  */
 function isOwnEcho(action: StreamChange['action'], row: StreamChange['rows'][number]): boolean {
@@ -92,7 +92,7 @@ function handleProductChange(change: StreamChange): void {
   if (seqs.length > 0) enqueueAnnouncedRange(change, { afterSeq: Math.min(...seqs) - 1, untilSeq: Math.max(...seqs) });
   if (action === 'delete' && fetched.length > 0) {
     const ids = fetched.map(({ subjectId }) => subjectId);
-    publishRowsRemoved({ productType, organizationId: change.organizationId, channelId: change.channelId, ids, softDeleted: true });
+    emitRowsRemoved({ productType, organizationId: change.organizationId, channelId: change.channelId, ids, softDeleted: true });
   }
 
   const gone = rows.filter((row) => !fetched.includes(row));

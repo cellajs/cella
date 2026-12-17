@@ -1,20 +1,20 @@
 <!-- review:reviewed by:flipvanhaaren (2026-12-12, 75ad85ce) -->
 # Vector classes
 
-One class is one review iteration. The scout verifies every path below at the reviewed commit before anyone attacks, because paths move. "Holds" names files in `backend/tests/security/` unless a path says otherwise. The advisory counts come from the intake of 2026-10-28 (362 advisories over 176 direct dependencies). Paths were last verified on 2026-10-29 at main 99b66bbbd (A5, B1, C1, C3, C4, C5 at ddf0595aa; A6, B4, B5, C7, C8, D1 at c19b4138c; G1, G2, H1, H2 at 7f85b820a). In Files, `backend/src/modules/auth/` is written `auth/` where a bullet starts from it. A `Sheets` line names the OWASP cheat sheets a class owns among those an [intake](./intake.md) has read.
+One class is one review iteration. The scout verifies every path below at the commit under review before anyone attacks, because paths move. "Holds" names files in `backend/tests/security/` unless a path says otherwise. The advisory counts come from the intake of 2026-10-28 (362 advisories over 176 direct dependencies). Paths were last verified on 2026-10-29 at main 99b66bbbd (A5, B1, C1, C3, C4, C5 at ddf0595aa; A6, B4, B5, C7, C8, D1 at c19b4138c; G1, G2, H1, H2 at 7f85b820a). In Files, `backend/src/modules/auth/` is written `auth/` where a bullet starts from it. A `Sheets` line names the OWASP cheat sheets a class owns among those an [intake](./intake.md) has read.
 
 ## A. Who acts
 
 ### A1 Token and link lifecycle
 - **Gain:** account takeover.
-- **Merges:** replay, a link opened in another browser, expiry, single-use races, hash-only storage, randomness and length, every carrier (magic, invitation, mfa-challenge, sso-connect, step-up code, unsubscribe).
+- **Merges:** replay, a link opened in another browser, expiry, single-use races, hash-only storage, randomness and length, every carrier (magic, invitation, mfa-challenge, sso-add-identity, step-up code, unsubscribe).
 - **Advisories:** 9 (nanoid predictability and looping on bad sizes).
 - **Files:**
   - `backend/src/modules/auth/core/tokens/`: `token-lifecycle.ts`, `token-policies.ts`, `tokens-queries.ts` (the compare-and-set), `tokens-db.ts`, `operations/open-link-token.ts`, tests `token-lifecycle.test.ts`, `token-policies.test.ts`.
-  - Token kinds in `shared/config/config.default.ts` (and `config.template.ts`): `invitation, mfa-challenge, magic, sso-connect, step-up` and the five LTI kinds; policies are exhaustive through `satisfies Record<TokenType, TokenPolicy>`.
-  - Issuers: `auth/magic/operations/send-magic-link.ts`, `auth/flows/sso/sso-handlers.ts` (connect token), `auth/mfa/operations/mfa-challenge.ts`, `auth/step-up/operations/send-step-up-code.ts`.
+  - Token kinds in `shared/config/config.default.ts` (and `config.template.ts`): `invitation, mfa-challenge, magic, sso-add-identity, step-up` and the five LTI kinds; policies are exhaustive through `satisfies Record<TokenType, TokenPolicy>`.
+  - Issuers: `auth/magic/operations/send-magic-link.ts`, `auth/flows/sso/sso-handlers.ts` (add-identity token), `auth/mfa/operations/mfa-challenge.ts`, `auth/step-up/operations/send-step-up-code.ts`.
   - Invitation issuers: `modules/memberships/operations/email-invitations.ts` (every membership invitation link), `auth/invitations/operations/{resend-invitation,confirm-invitation-address}.ts`, `modules/system/operations/invite-users.ts`.
-  - Spenders: `auth/sessions/operations/sign-out.ts`, `auth/mfa/operations/mfa-challenge.ts`, `auth/passkeys/passkeys-handlers.ts`, `auth/oauth/operations/{spend-connect-token,run-oauth-callback}.ts`, `auth/general/general-handlers.ts` (invitation), `auth/step-up/step-up-handlers.ts`.
+  - Spenders: `auth/sessions/operations/sign-out.ts`, `auth/mfa/operations/mfa-challenge.ts`, `auth/passkeys/passkeys-handlers.ts`, `auth/oauth/operations/{spend-add-identity-token,run-oauth-callback}.ts`, `auth/general/general-handlers.ts` (invitation), `auth/step-up/step-up-handlers.ts`.
   - Unsubscribe: `modules/notification/helpers/category-token.ts`, `operations/unsubscribe.ts`, routes in `notification-routes.ts`.
   - Other random sources: `auth/passkeys/operations/passkey-challenges.ts` and `auth/totps/totps-handlers.ts` (A3), `modules/service-accounts/helpers/api-key.ts` (A5), `lib/mailer.ts` (CSP nonce).
 - **Holds:**
@@ -79,27 +79,27 @@ One class is one review iteration. The scout verifies every path below at the re
 
 ### A4 Institutional sign-in
 - **Gain:** account takeover.
-- **Merges:** state, nonce, PKCE, id_token verification, which federation claims are trusted, account linking and its 409 family, every `ctx.redirect` target, SAML and OIDC federation (assertion signature, audience, replay, metadata trust), the tenant sign-in policy.
+- **Merges:** state, nonce, PKCE, id_token verification, which federation claims are trusted, account linking and its 409 family, every `ctx.redirect` target, SAML and OIDC federation (assertion signature, audience, replay, metadata trust), the tenant's sign-in methods.
 - **Advisories:** none.
 - **Files:**
-  - `backend/src/modules/auth/flows/sso/`: `sso-routes.ts`, `role-from-claims.app.ts`, `helpers/{federation-client,federations,federation-keys,transform-sso-claims,code-flow,state-cookie}.ts`, `operations/{start-sso,sso-callback,spend-connect-token,complete-sso-sign-in,connect-sso-identity,create-sso-account,sso-recovery,insert-sso-membership,get-sso-entry,list-sign-in-federations}.ts`.
+  - `backend/src/modules/auth/flows/sso/`: `sso-routes.ts`, `role-from-claims.app.ts`, `helpers/{federation-client,federations,federation-keys,transform-sso-claims,code-flow,state-cookie}.ts`, `operations/{start-sso,sso-callback,spend-add-identity-token,complete-sso-sign-in,add-sso-identity,create-sso-account,sso-recovery,insert-sso-membership,get-sso-entry,list-sign-in-federations}.ts`.
   - `backend/src/modules/connections/`: routes, queries, `operations/{create,update,delete,get,assert-claim-values-free}`.
-  - Tenant sign-in methods: no tenants method module; the policy field is `tenants.authMethods` in `modules/tenants/tenants-db.ts`, enforced in `backend/src/middlewares/guard/tenant-guard.ts`.
+  - Tenant sign-in methods: no tenants method module; the field is `tenants.authMethods` in `modules/tenants/tenants-db.ts`, enforced in `backend/src/middlewares/guard/tenant-guard.ts`.
   - Redirect: `backend/src/lib/error.ts` (redirect handling).
   - Docs: `cella/docs/AUTHENTICATION.md`, `cella/docs/authentication/SSO.md`.
-  - Routes: SSO routes are `publicGuard`, with `tokenLimiter` on the callback, except the connect pin (`userGuard, stepUpCodeGuard`); connections CRUD uses `userGuard, sysAdminGuard` and takes the tenant from the path.
-  - Tests live at: `backend/tests/sign-in/{sso,sso-policy}.test.ts`, `backend/tests/sso-federation-client.test.ts`, `backend/tests/connections.test.ts`, `backend/tests/invitations/claim-on-signup.test.ts`, `backend/tests/security/sso-connect.test.ts`.
+  - Routes: SSO routes are `publicGuard`, with `tokenLimiter` on the callback, except the identity-add pin (`userGuard, stepUpCodeGuard`); connections CRUD uses `userGuard, sysAdminGuard` and takes the tenant from the path.
+  - Tests live at: `backend/tests/sign-in/{sso,sso-policy}.test.ts`, `backend/tests/sso-federation-client.test.ts`, `backend/tests/connections.test.ts`, `backend/tests/invitations/collect-on-signup.test.ts`, `backend/tests/security/sso-add-identity.test.ts`.
 - **Holds:**
-  - Login CSRF and injected callback: `sso-connect` (a callback with the state of a replaced start answers `invalid_state`).
+  - Login CSRF and injected callback: `sso-add-identity` (a callback with the state of a replaced start answers `invalid_state`).
   - Authorization code swap: `sso-federation-client` (S256 and nonce in the URL).
   - Forged or replayed id_token: `sso-federation-client` (other nonce, other client, userinfo of another subject; a rejected code forgets discovery).
-  - Implicit linking by address: `sso` (a first sign-in refuses an address another account holds, a connect refuses an institution account of another user).
-  - Connect to a victim account via forged state or stale pin: `sso-connect` (no pin without a session), `sso` (a connect without a pin, with a pin whose session ended, with the pin of another user or of another session).
+  - Implicit linking by address: `sso` (a first sign-in refuses an address another account holds, adding an identity refuses an institution account of another user).
+  - An identity added to a victim account via forged state or stale pin: `sso-add-identity` (no pin without a session), `sso` (an identity add without a pin, with a pin whose session ended, with the pin of another user or of another session).
   - An account from an unproven address: `sso` (an address outside the connection's domains, or on a subdomain of them).
   - Wrong institution or domain: `sso` (institution not accepted, no address, provisioning off, another user's identity without pin). Recovery abuse: `sso`.
-  - Tenant policy: `sso-policy` (a member's identity bound however they signed in, no magic link to an institution-proven address).
+  - Tenant sign-in methods: `sso-policy` (a member's identity bound however they signed in, no magic link to an institution-proven address).
   - Connections admin: `connections` (non-sysadmin and sso off, domain uniqueness).
-  - Claim on proof: `invitations/claim-on-signup` (claims bind only to the proven account).
+  - Collect on proof: `invitations/collect-on-signup` (only the proven account collects an inbox's invitations).
   - Redirect: the `shared` safe-redirect unit tests.
 - **Asks:** the RFC 9700 client checklist per federation; a table of trusted claims; a table of redirect targets and their origin (all build on `appConfig.frontendUrl` today); federation metadata refresh and signature.
 - **Not this class:** machine tokens, the OAuth server, consent and the `oauth-grants` test belong to A5 (that test covers the OAuth server, not institutional sign-in). Sessions, MFA, step-up after sign-in and the device cookie belong to A2 and A3. Invitation-address takeover through the confirmation link belongs to C7. Magic-link mechanics belong to A1. Log content of federation refusals belongs to D1. The discovery fetch (`oauth-metadata-fetch-*` tests) belongs to C5.
@@ -118,26 +118,26 @@ One class is one review iteration. The scout verifies every path below at the re
   - Tests: `backend/tests/{oauth-server,service-accounts,mcp,mcp-service}.test.ts`, `backend/src/modules/mcp/mcp-{server,tools}.test.ts`, `backend/src/middlewares/guard/{token-guard,api-key-cache}.test.ts`, `backend/tests/auth-methods/{enforcement,route-methods}.test.ts`.
 - **Holds:**
   - `token-guard.test.ts` (`it.each(forgeries)`): other issuer, expired, another organization's audience each give 401 and set no actor, with a positive control.
-  - `api-key-scope`: a read-only key cannot mint write scopes through `client_credentials`.
+  - `api-key-scope`: a read-only API key cannot mint write scopes through `client_credentials`.
   - `oauth-metadata-fetch-limit`: bounds metadata document and sector fetches per address.
   - `route-guards`: each route's guard chain. `csrf`: cross-site form posts are refused.
-  - `oauth-server.test.ts`: a wrong client secret, a resource outside the deployment (`invalid_target`), a token acts as the service account masked by scopes, revoking a connected app revokes its tokens.
-  - `service-accounts.test.ts`: a revoked key gives 401, a browser Origin gives 403, a foreign tenant gives 403 (guard order puts `tenant-guard` before the tenant lookup), roll overlap, expiry boundary, a disabled account with a cached key, revoke through another account, an account without a grant at the tenant door, only the hash is stored, the list never shows the hash.
-  - `api-key-cache.test.ts`: an account drop empties its keys, an in-flight read at the drop stores nothing, unknown keys are never cached.
-  - `mcp.test.ts`: a tokenless call gets the RFC 9728 challenge, a call outside scope is refused per call; `token-guard.test.ts`: an API key on the MCP face is no token.
-  - `auth-methods/*`: tenant sign-in policy against `actor.authMethod` (tokens carry `auth_method`); A4 policy tests, cited here for the token path.
-  - In code: key shape and CRC reject typos before a lookup (`api-key.ts`); the `Origin` refusal and live grant reads in `machine-guard.ts`; `isSystemAdmin` false for every machine proof; `client_secret_basic` and `none` only, PKCE required (`provider.ts`).
-- **Asks:** the verify options as a table; a forged token under each wrong option; the CSRF skip decision; a token used after its grant or key is revoked, within the cache TTL; the rotation gap; audience, issuer and tenant checked on every face (REST, MCP, the relay, LTI), and a kind checked by every verifier; every route a key or token reaches narrowing by scope and by binding, none falling back to its owner's role above the token's organization; session-only routes (passkeys, keys, clients, address change) refusing keys and access tokens; a service account, its keys and tokens after its creator is demoted or leaves, or the account is disabled; routes that take an actor, user or tenant id from the request; routes that use a connection's or client's stored secret for a caller who cannot read it; whether a request without a proof can look like an internal actor.
+  - `oauth-server.test.ts`: a wrong client secret, an API resource outside the deployment (`invalid_target`), a token acts as the service account masked by scopes, revoking an authorized app revokes its tokens.
+  - `service-accounts.test.ts`: a revoked API key gives 401, a browser Origin gives 403, a foreign tenant gives 403 (guard order puts `tenant-guard` before the tenant lookup), roll overlap, expiry boundary, a disabled account with a cached key, revoke through another account, an account without a grant at the tenant door, only the hash is stored, the list never shows the hash.
+  - `api-key-cache.test.ts`: an account drop empties its API keys, an in-flight read at the drop stores nothing, unknown API keys are never cached.
+  - `mcp.test.ts`: a tokenless call gets the RFC 9728 challenge, a call outside scope is refused per call; `token-guard.test.ts`: an API key on the MCP face is no access token.
+  - `auth-methods/*`: the tenant's sign-in methods against `actor.authMethod` (access tokens carry `auth_method`); A4 sign-in method tests, cited here for the token path.
+  - In code: key shape and CRC reject typos before a lookup (`api-key.ts`); the `Origin` refusal and active grant reads in `machine-guard.ts`; `isSystemAdmin` false for every machine proof; `client_secret_basic` and `none` only, PKCE required (`provider.ts`).
+- **Asks:** the verify options as a table; a forged access token under each wrong option; the CSRF skip decision; an access token used after its grant or API key is revoked, within the cache TTL; the rotation gap; audience, issuer and tenant checked on every face (REST, MCP, the relay, LTI), and a kind checked by every verifier; every route an API key or access token reaches narrowing by scope and by binding, none falling back to its owner's role above the access token's organization; session-only routes (passkeys, API keys, clients, address change) refusing API keys and access tokens; a service account, its API keys and access tokens after its creator is demoted or leaves, or the account is disabled; routes that take an actor, user or tenant id from the request; routes that use a connection's or client's stored secret for a caller who cannot read it; whether a request without a proof can look like an internal actor.
 - **Not this class:** session cookie signing and the session cache belong to A2. Magic link and invitation token lifecycle belong to A1. `hash-pii`, TOTP and cookie helpers in `backend/src/utils` belong to A2 and A3. The Yjs upgrade token belongs to B5. MCP tool-level reads and writes belong to B6. Request-size caps on tokens and the metadata fetch size belong to C1. The metadata document fetch belongs to C5. IP-based trust for the system admin belongs to A6. Provider-side OIDC sign-in with `oauth4webapi` belongs to A4.
 
 ### A6 Address-based trust
 - **Gain:** system admin from a spoofed address.
-- **Merges:** `SYSTEM_ADMIN_IP_ALLOWLIST` through `isSystemAccessAllowed`, where the client address comes from behind the load balancer (which forwarded header, set by whom), the internal listener's peer check (`internalSourceRefusal`), rate-limiter keys by address, geoip, request details in emails.
+- **Merges:** `SYSTEM_ADMIN_IP_ALLOWLIST` through `isSystemAdminAddress`, where the client address comes from behind the load balancer (which forwarded header, set by whom), the internal listener's peer check (`internalSourceRefusal`), rate-limiter keys by address, geoip, request details in emails.
 - **Advisories:** 3, plus 1 pattern lesson (hono `ipRestriction` IPv4-mapped IPv6, non-canonical IPv6, IPv4 bypass; pattern: spoofed connection info).
 - **Files:**
   - `backend/src/middlewares/guard/sys-admin-guard.ts` (reads the `isSystemAdmin` that `userGuard` sets only from an allowed address).
   - `backend/src/lib/listeners.ts` (`internalSourceRefusal`), `backend/src/lib/request-details.ts` (country, browser, os; no address), `backend/src/lib/geoip.ts`, `backend/src/middlewares/rate-limiter/` (`helpers.ts`, `core.ts`).
-  - Added files: `backend/src/utils/get-ip.ts` (the one function that yields the client address), `backend/src/utils/system-access.ts` (allowlist parsing and `isSystemAccessAllowed`), `backend/src/utils/ip-subnet.ts` (`toRateLimitIp`, `isPublicPeer`, `isPublicDestination`, `unmapIPv4`).
+  - Added files: `backend/src/utils/get-ip.ts` (the one function that yields the client address), `backend/src/utils/system-admin-address.ts` (allowlist parsing and `isSystemAdminAddress`), `backend/src/utils/ip-subnet.ts` (`toRateLimitIp`, `isPublicPeer`, `isPublicDestination`, `unmapIPv4`).
   - Other call sites: `middlewares/guard/user-guard.ts` (sets `isSystemAdmin`), `modules/auth/sessions/operations/{resolve-session,create-session}.ts`, `modules/mcp/mcp-tools.ts` (copies `x-forwarded-for` and `authorization` into the in-process request), `modules/oauth-server/interaction-policy.ts` (rebuilds a Context from `cookie`, `x-forwarded-for` and the node socket).
   - Infra: `cella-cli:src/infra/caddy/Caddyfile` is the SPA proxy and reads no client address; the API machines sit behind the Scaleway load balancer (`cella-cli:src/infra/resources/loadbalancer.ts`, `forwardProtocol: 'http'`, no proxy protocol); machines take no inbound but the load balancer's address on the service and agent ports (`cella-cli:src/infra/resources/security-groups.ts`, `inboundDefaultPolicy: 'drop'`); internal frontends admit private-network sources only.
 - **Holds:**
@@ -154,17 +154,17 @@ One class is one review iteration. The scout verifies every path below at the re
 
 ### B1 Object-level access across every read path
 - **Gain:** cross-tenant read.
-- **Merges:** cross-tenant and cross-organization reads, 404 against 403, home scoping and elevated roles, drafts, share links, nullable ancestors, the RLS backstop as `runtime_role`, a system admin without a membership, catchup views, Yjs document to entity, MCP tool reads, counters and member previews, `listUsers` search, who sees whom (`read` on `user`), activities, notifications.
+- **Merges:** cross-tenant and cross-organization reads, 404 against 403, home scoping and elevated roles, drafts, share links, nullable ancestors, the RLS backstop as `runtime_role`, a system admin without a membership, catchup lanes, Yjs document to entity, MCP tool reads, counters and member previews, `listUsers` search, who sees whom (`read` on `user`), activities, notifications.
 - **Advisories:** none.
 - **Sheets:** Authorization, Authorization_Patterns, Authorization_Decisions_And_Output_Handling, Authorization_Policy_And_Data_Distribution, Insecure_Direct_Object_Reference_Prevention, Multi_Tenant_Security.
 - **Files:**
   - The engine: `shared/src/permissions/` (`check-access.ts`, `engine/check.ts`, `policy-matrix.ts`, `row-conditions.ts`, `access-scopes.ts`).
-  - `backend/src/permissions/`: `get-valid-product.ts`, `get-valid-channel.ts` (re-exported by `index.ts`), `readable-rows.ts` (`listedProductsWhere`, `ownDraftsWhere`, `readableChannelsWhere`, `boundRowsWhere`), `read-grants.ts` (the grants as SQL), `split-by-permission.ts`, `view-read-status.ts` (`viewReadStatus`); the grants themselves are the engine's (`readGrants`, `channelReadGrants` in `shared/src/permissions/check-access.ts`); `backend/src/core/list-read-check.ts`.
+  - `backend/src/permissions/`: `get-valid-product.ts`, `get-valid-channel.ts` (re-exported by `index.ts`), `readable-rows.ts` (`listedProductsWhere`, `ownDraftsWhere`, `readableChannelsWhere`, `boundRowsWhere`), `read-grants.ts` (the grants as SQL), `split-by-permission.ts`, `lane-status.ts` (`laneStatus`); the grants themselves are the engine's (`readGrants`, `channelReadGrants` in `shared/src/permissions/check-access.ts`); `backend/src/core/list-read-check.ts`.
   - `backend/src/db/tenant-transaction.ts` (`tenantRead`, `tenantWrite`).
   - `backend/src/modules/entities/entities-queries.ts`; `backend/src/modules/memberships/helpers/member-counts.ts`.
   - `backend/src/modules/entities/helpers/send-to-stream.ts` (dispatch and read decisions) and `entities/stream/` (`send-signal.ts`, `audiences.ts`, `build-change.ts`, `subscriber-manager.ts`).
   - `backend/src/modules/mcp/` (`mcp-tools.ts`, `mcp-server.ts`, `mcp-routes.ts`; no read code of its own); `backend/src/modules/yjs/operations/authorize-yjs-editor.ts` (the document-to-entity access check); `shared/src/documents/yjs-token.ts` (B5).
-  - `getUsersOp` in `backend/src/modules/user/operations/get-users.ts`, query in `user-queries.ts`; `backend/src/permissions/visible-people.ts`.
+  - `getUsersOp` in `backend/src/modules/user/operations/get-users.ts`, query in `user-queries.ts`; `backend/src/permissions/readable-people.ts`.
   - Activities: no read route, and no API code reads the table.
   - Callers: `getValidProduct` in `modules/attachment/operations/{get-attachment,update-attachment,link-attachment-keys}.ts` and `authorize-yjs-editor.ts`; `getValidChannel` in organization, memberships (`get-members`, `list-invitations`, `plan-invites`, `create-memberships`, `delete-memberships`, `update-membership`, `resend-pending-invitation`, `withdraw-pending-invitation`) and service-accounts operations; `listedProductsWhere` in the attachments and bundles lists, `get-unseen-counts.ts`, `mark-seen.ts` (with `ownDraftsWhere`), `member-counts.ts`, `propagation-hints.ts`; `readableChannelsWhere` in the organizations list and `lti-contexts-queries.ts`; `splitByPermission` in `delete-attachments.ts`, `delete-organizations.ts`; `filterExistingProductIds` in `entities/embedding-queries.ts`; `checkAccessPerActor` in `notification/operations/fan-out.ts`.
   - The template has one product (attachment) and one channel (organization): `listedProductsWhere` reads the first list, `readableChannelsWhere` the second.
@@ -173,14 +173,14 @@ One class is one review iteration. The scout verifies every path below at the re
   - `cross-tenant`: a user of tenant A reading or writing on tenant B's path, or signing tenant A's attachment from B's session.
   - `cross-org`: org B ids in a body, a query or a membership or invitation path on tenant A's path (404), a batch delete naming a foreign id, `getUser`/`listUsers` outside a shared org, a cache warmed on org A's path served on org B's.
   - `defense-in-depth`: `listOrganizations` leaking another tenant's organization. `product-existence`: 403 only for a readable row.
-  - `backend/src/permissions/{get-valid-product,get-valid-channel,split-by-permission,read-scope,view-read-status}.test.ts`: foreign-tenant and foreign-organization rows read 404; a draft channel for a non-member; a bulk call acting on another author's draft; engine, SQL and dispatch agreeing on every row across random policies; a grant below the organization or a row condition proving no catchup frontier.
+  - `backend/src/permissions/{get-valid-product,get-valid-channel,split-by-permission,read-scope,lane-status}.test.ts`: foreign-tenant and foreign-organization rows answer 404; a draft channel for a non-member; a bulk call acting on another author's draft; engine, SQL and dispatch agreeing on every row across random policies; a grant below the organization or a row condition proving no catchup frontier.
   - `entities/stream/send-mirror.test.ts`, `entities/helpers/send-eligibility.test.ts`: a stale topic registration after membership removal, a reader of only a non-first row, a malformed membership poisoning a batch, batch against single decisions.
-  - `tests/catchup-baseline`, `tests/catchup-propagation`: a view outside memberships leaking numbers, a hint naming an unreadable row.
+  - `tests/catchup-baseline`, `tests/catchup-propagation`: a lane outside memberships leaking numbers, a hint naming an unreadable row.
   - `notification-access`: inbox, instant email and digest naming a left organization's items. `mark-seen`: confirming a deleted or hidden attachment.
-  - `member-visibility`, `user-organizations`, `user-list-system-role`, `member-personal-view`, `deleted-tenant`, `tenant-access`.
+  - `member-visibility`, `user-organizations`, `user-list-system-role`, `member-settings`, `deleted-tenant`, `tenant-access`.
   - `system-admin-writes`: the system role alone reading or writing inside a tenant, a join without the role or a recent factor, a system read on a session that never proved one.
   - `yjs-token` and `tests/yjs-http`: token or pull/push for an entity the caller may not update; `tests/mcp` and `mcp-server.test.ts`: a call outside scopes.
-  - `tests/integration/rls-security`: attachment reads across tenants and without tenant context as `runtime_role`, writes for another tenant or none, and the removal of a tenant not due; `tests/integration/schema-verification`: channel tables have no RLS, composite FK on product tables and on every channel reference, a channel slug key per tenant and none across tenants, a runtime grant beyond its map.
+  - `tests/integration/rls-security`: attachment reads across tenants and without the transaction's tenant as `runtime_role`, writes for another tenant or none, and the removal of a tenant not due; `tests/integration/schema-verification`: channel tables have no RLS, composite FK on product tables and on every channel reference, a channel slug key per tenant and none across tenants, a runtime privilege beyond its map.
   - `permission-engine-boundary`: any file but `check-access.ts` importing `getDecision` or `getDecisionsPerRow`. `readable-rows` (a channel list holds what the single read admits, drafts included, on the app's matrix too). `route-guards`. `tests/organization-member-previews` (at most 3 previews, only `UserMinimalBase` fields). `pnpm test:core:runtime`.
 - **Asks:**
   - PERMISSIONS.md's rule "any grant the single-row path honours must appear in lists and over SSE" as a table: path x grant source (membership, relation, share, draft) -> the test. The paths to cover: single row, list, SSE, MCP tools, counters, member previews, search, activities, Yjs, catchup.
@@ -189,11 +189,11 @@ One class is one review iteration. The scout verifies every path below at the re
   - Per answer: a 403, 409, 412 or validation error comes only after the access decision.
   - Per list: the engine's filter in every query mode and for a caller with no readable channel; filters, sorts and the derived search column over served columns only; an option the caller may not use refused, never dropped; slug, code, number and search lookups under the same filter; no request query or body spread into a query; counts against row conditions; organization-wide reads over channels below where the caller holds no role.
   - Which paths reach tombstones, drafts and archived rows, for whom, and which state transitions the server orders.
-- **Not this class:** role escalation, last admin and invitations belong to B2. Which fields a reader sees (`membershipShownTo`, `mfa`, system `role`, secret columns, email in user lists) belongs to B3. Stream fan-out mechanics (subscriber caps, membership refresh timing, session close, signals) belong to B4; the disclosure question stays here. Yjs token lifecycle and claims belong to B5. MCP token audience, scopes and consent belong to B6. The client-address and system-admin allowlist belong to A6. The tenant policy, tenant context and database logins belong to G2 and G1; their tests stay cited here as the backstop.
+- **Not this class:** role escalation, last admin and invitations belong to B2. Which fields a reader sees (`membershipShownTo`, `mfa`, system `role`, secret columns, email in user lists) belongs to B3. Stream fan-out mechanics (subscriber caps, membership refresh timing, session close, signals) belong to B4; the disclosure question stays here. Yjs token lifecycle and claims belong to B5. MCP token audience, scopes and consent belong to B6. The client-address and system-admin allowlist belong to A6. The tenant policy, the transaction's tenant and database logins belong to G2 and G1; their tests stay cited here as the backstop.
 
 ### B2 Roles and function-level access
 - **Gain:** escalation inside a tenant.
-- **Merges:** role escalation on a membership update, the last admin, invitations (role against the inviter's, resend, pending, declined, draft), the service-account role cap and bindings, `system_roles` written by the admin connection only, the system role in user lists, tenant lifecycle actions, app-defined roles (`elevated`, `prepareRoles`).
+- **Merges:** role escalation on a membership update, the last admin, invitations (role against the inviter's, resend, pending, declined, draft), the service-account role cap and bindings, `system_roles` written by the maintenance connection only, the system role in user lists, tenant lifecycle actions, app-defined roles (`elevated`, `prepareRoles`).
 - **Advisories:** 2 (hono improper authorization, JWT scheme).
 - **Sheets:** Authorization, Authorization_Patterns, Authorization_Decisions_And_Output_Handling, Authorization_Policy_And_Data_Distribution, Insecure_Direct_Object_Reference_Prevention.
 - **Files:**
@@ -209,18 +209,18 @@ One class is one review iteration. The scout verifies every path below at the re
   - `pending-invitations`: no account oracle on list, resend, invite, check; a member cannot withdraw. `declined-invitations`: a declined invitation cannot be accepted by id, token or inbox proof. `resend-invitation`: no re-mint of rejected, revoked, accepted or used invitations.
   - `tests/invitations/*`: draft invites held, only `prepareRoles` dispatch, a member cannot publish; invite and accept flows.
   - `tests/service-accounts`: a member cannot create an account, key scopes mask grants, revoke through another account, no grant at the tenant door, quota.
-  - `tests/integration/admin-only-write-guard`: `runtime_role` cannot insert, update or delete `system_roles`, nor write `activities`, `sync_state` or `sync_incidents`, even with the grant open; the admin connection and the user-delete cascade still work.
+  - `tests/integration/admin-only-write-guard`: `runtime_role` cannot insert, update or delete `system_roles`, nor write `activities`, `sync_state` or `sync_incidents`, even with the privilege given; the maintenance connection and the user-delete cascade still work.
   - `user-list-system-role` (B3 field visibility, listed because the plan names it); `tests/system-update-user`; `tests/tenants`.
 - **Asks:**
   - Every write that carries a role or a binding, who may set it and the cap, as a table, a role from an SSO or LTI claim included; what each cap does when one side resolves no role.
-  - Routes: a route without a guard refused at load, and every public route public on purpose; routes under an organization, channel or product id whose chain ends at `userGuard` or `actorGuard`; what each chain proves, in order; per gated capability (publish, archive, export, role change, a share), every route that reaches it, custom verbs and batches included, and its check.
+  - Routes: a route without a guard refused at boot, and every public route public on purpose; routes under an organization, channel or product id whose chain ends at `userGuard` or `actorGuard`; what each chain proves, in order; per gated capability (publish, archive, export, role change, a share), every route that reaches it, custom verbs and batches included, and its check.
   - Memberships: what accepting an invitation binds and checks again, and whether a response carries a token; whether a caller can become `createdBy` of a row it did not create; when an implied membership ends and at which role it starts; per proof and per connection, how long a lost role, membership, account or key keeps working, against the written window; every route that returns users or memberships, its visibility rule and fields; any act-as path; how the first system admin comes to exist.
-  - Tenants: every path that reaches tenant data without `tenantGuard`; what a connection's claim binds to and which tenants the resulting session reaches; the tenant's sign-in policy against every proof and every path that issues a session; what a system route reaches without a membership, and the join; what a demo account can call; per gate (sign-up, self-join, demo creation, a request form), every entry; what ends with a tenant, an organization or a member, and what a restore brings back.
+  - Tenants: every path that reaches tenant data without `tenantGuard`; what a connection's claim binds to and which tenants the resulting session reaches; the tenant's sign-in methods against every proof and every path that issues a session; what a system route reaches without a membership, and the join; what a demo account can call; per gate (sign-up, self-join, demo creation, a submission form), every entry; what ends with a tenant, an organization or a member, and what a restore brings back.
 - **Not this class:** field visibility of `role` and the system role in user lists belongs to B3. Cross-tenant and object reads belong to B1. Invitation address takeover belongs to C7. API key hashing and token signing belong to A5. Session cache and bindings cache staleness belong to C8. SSE and catchup grants belong to B1 and B4.
 
 ### B3 Property-level access
 - **Gain:** secret exposure, integrity.
-- **Merges:** mass assignment (the body pick), the writable set per update route, the secret-column registry (responses, logs, the CDC row image), visibility by relation (the MFA setting, the personal view, addresses of organization members, invited addresses), `included` membership, activities `changedFields`, base against full schemas.
+- **Merges:** mass assignment (the body pick), the writable set per update route, the secret-column registry (responses, logs, the CDC row image), visibility by relation (the MFA setting, the member settings, addresses of organization members, invited addresses), `included` membership, activities `changedFields`, base against full schemas.
 - **Advisories:** none.
 - **Sheets:** Mass_Assignment.
 - **Files:**
@@ -228,15 +228,15 @@ One class is one review iteration. The scout verifies every path below at the re
   - `withActorRefs` in `backend/src/modules/actors/actor-refs.ts` (single-row `withActorRef`); output is `ActorRef` (id, kind, name, slug, thumbnailUrl; no email).
   - `backend/src/modules/activities/` (`activities-db.ts`, `activities-schema.ts`, mocks, module; no route reads it). Readers: `backend/src/lib/cdc-socket.ts` and `modules/entities/entities-queries.ts` (selects `id` only).
   - Every `*-schema.ts`.
-  - Tests: `backend/tests/security/{mass-assignment,response-secrets,user-mfa-visibility,member-personal-view,profile-image-urls,trace-redaction}.test.ts`; `cdc/src/tests/secret-columns.test.ts`.
+  - Tests: `backend/tests/security/{mass-assignment,response-secrets,user-mfa-visibility,member-settings,profile-image-urls,trace-redaction}.test.ts`; `cdc/src/tests/secret-columns.test.ts`.
 - **Holds:**
   - `mass-assignment`: `updateMe` with `email` and `mfaRequired` beside `givenName`, `updateOrganization` with another `tenantId` and `createdBy`; the row keeps both.
   - `response-secrets`: nine routes searched for every stored value of a secret column and every secret column name.
   - `user-mfa-visibility`: a member who sees the user and an admin of another org reading `mfaRequired` on `getUser` and `listMembers`; the field is absent without `include=mfa`.
-  - `member-personal-view`: another member's hide, mute and order in `listMembers`; pins that email is shown org-wide.
+  - `member-settings`: another member's hide, mute and order in `listMembers`; pins that email is shown org-wide.
   - `profile-image-urls`: an avatar or banner pointed at another host. `trace-redaction`: a token in a request span and in the request log line (D1).
   - `cdc/src/tests/secret-columns.test.ts`: a new column matching the secret pattern in neither map.
-- **Asks:** per update route the writable columns against its schema, read from the OpenAPI document as request-bodies.test does; per response schema the fields and the relation that may see them; the values `changedFields` carries; the same allowlist on every secondary write path (batch update, copy, import, MCP tool), and a check of the new value when an update changes a parent; every served row selected through `servedColumns` or answered through `servedRow`, error bodies and sign-in answers included; each `include` or related row decided on its own, not on the anchor's check; stream frames, activities, logs, job payloads and notification bodies against the REST allowlist; a field that differs per viewer in a shared or cached answer; the schema a share link's visitor reads.
+- **Asks:** per update route the writable columns against its schema, read from the OpenAPI document as request-bodies.test does; per response schema the fields and the relation that may see them; the values `changedFields` carries; the same allowlist on every secondary write path (batch update, copy, import, MCP tool), and a check of the new value when an update changes a parent; every served row selected through `servedColumns` or answered through `servedRow`, error bodies and sign-in answers included; each `include` or related row decided on its own, not on the anchor's check; stream frames, activities, logs, job payloads and notification bodies against the REST allowlist; a field that differs per reader in a shared or cached answer; the schema a share link's visitor reads.
 - **Not this class:** the role ceiling on `inviteMembers`, `createServiceAccount` and `updateMembership` belongs to B2. `welcomeText` and description media URLs (`requireBlockMediaUrls`) belong to C4. HLC `fieldTimestamps` and `replayed` in `stx` belong to C1. Row reach of listMembers, listUsers and getUser belongs to B1. Invitation-address takeover belongs to C7.
 
 ### B4 Stream fan-out
@@ -245,16 +245,16 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Advisories:** 1 (hono SSE control-field injection through CR or LF).
 - **Sheets:** WebSocket_Security.
 - **Files:**
-  - `backend/src/modules/entities/stream/`: audiences, build-change, change-bundles (product changes held per audience and decided when sent), helpers, send-signal, signal-registry, subscriber-manager, types, versioned-signals.
+  - `backend/src/modules/entities/stream/`: audiences, build-change, held-changes (product changes held per audience and decided when sent), helpers, send-signal, signal-registry, subscriber-manager, types, counted-signals.
   - `backend/src/modules/entities/entities-handlers.ts` (stream handler, catchup), `backend/src/schemas/stream-schemas.ts`.
   - `sync-events.ts` is the frontend prioritizer file; the backend equivalents are `modules/entities/entities-listeners.ts` and `stream/send-signal.ts`.
   - `cdc/src/lib/api-messages.ts` (audience key, activity id), `cdc/src/lib/setup-check.ts` (the publication's draft row filter, compared before every subscription).
   - `backend/src/modules/entities/helpers/send-to-stream.ts`: `accessDecisions`, `rowReadDecisions`, `readerFrames`, `sendChange`, `sendMoveOuts`.
-  - `backend/src/modules/entities/entities-listeners.ts`: bus listeners for product events, session end, membership refresh plus user signal, versioned reader signal; `backend/src/lib/cdc-socket.ts` (`noteGeneration` ends every stream on a new generation).
+  - `backend/src/modules/entities/entities-listeners.ts`: bus listeners for product events, session end, membership refresh plus user signal, counted reader signal; `backend/src/lib/cdc-socket.ts` (`noteGeneration` ends every stream on a new generation).
   - `backend/src/modules/entities/helpers/session-streams.ts` (`closeStreams`, `closeStreamsWhere`, `closeOrganizationStreams`, `resyncStreams`); `backend/src/modules/entities/operations/stream-session-recheck.ts` (60 s recheck).
   - `backend/src/modules/tenants/operations/apply-tenant-status-change.ts` (archive and restore close the streams); `backend/src/modules/auth/core/sessions/operations/revoke-sessions.ts` (emits `session.revoked`).
   - `sendSignal` callers: `entities-listeners.ts`, `modules/notification/operations/{fan-out,mark-read}.ts`; declarations in `modules/memberships/memberships-module.ts` and `modules/notification/notification-module.ts`.
-  - Catchup: `modules/entities/operations/{stream-catchup,propagation-hints}.ts`, `backend/src/permissions/view-read-status.ts`.
+  - Catchup: `modules/entities/operations/{stream-catchup,propagation-hints}.ts`, `backend/src/permissions/lane-status.ts`.
 - **Holds:**
   - `session-endings`: a signed-out, revoked, evicted, replaced, MFA-superseded or deleted-account session keeps streaming.
   - `session-recheck`: a session revoked on another instance, expired, deleted outside the API; a changed system role or factor leaves the stream open; a stalled reader stalls the recheck.
@@ -266,7 +266,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `tests/attachment-notifications`: a mention reaches an account without read access. `tests/integration/cdc-event-bus`: two memberships removed in one transaction arrive as one event.
   - `entities/stream/frames.test.ts`: the heartbeat is a named event and stops with the stream.
 - **Asks:** the fan-out table (change kind x subscriber relation -> frame or nothing); where event names and ids come from; what a deleted tenant's subscribers still receive; the per-user subscriber cap; when each frame is decided, against which copy of the memberships; what delete frames and signals carry; who can inject a change message (the CDC socket, the bus, a notice); whether range, catchup and tombstone reads are the list's filter over a scope the server names; whether notifications, digests and pushes check the read again when sent.
-- **Not this class:** object-level reads and range reads belong to B1. The CDC secret and the internal listener belong to the `internal-listener` test and A6. Sign-up pace and account creation belong to the A classes. The `pg_notify` of the Yjs log and the relay belong to B5. Invitation visibility as a property belongs to B3. Frontend handling of frames (`frontend/src/query/sync/`) is client code.
+- **Not this class:** object-level reads and range fetches belong to B1. The CDC secret and the internal listener belong to the `internal-listener` test and A6. Sign-up pace and account creation belong to the A classes. The `pg_notify` of the Yjs log and the relay belong to B5. Invitation visibility as a property belongs to B3. Frontend handling of frames (`frontend/src/query/sync/`) is client code.
 
 ### B5 Collaborative documents
 - **Gain:** cross-tenant read, integrity.
@@ -304,11 +304,11 @@ One class is one review iteration. The scout verifies every path below at the re
   - Tools registered today: four `xMcpTool` routes, all attachments, in `backend/src/modules/attachment/attachment-routes.ts`.
   - Tests: `backend/tests/mcp.test.ts`, `backend/tests/mcp-service.test.ts`, `backend/src/modules/mcp/mcp-server.test.ts`, `mcp-tools.test.ts`, `backend/src/middlewares/guard/token-guard.test.ts`, `backend/tests/security/{api-key-scope,oauth-grants}.test.ts`.
 - **Holds:**
-  - `token-guard.test.ts`: forged, expired, other-issuer, `alg:none` and HS256-with-public-key tokens never set an actor; a token for another organization's MCP resource is refused.
+  - `token-guard.test.ts`: forged, expired, other-issuer, `alg:none` and HS256-with-public-key tokens never set an actor; a token for another organization's MCP API resource is refused.
   - `tests/mcp.test.ts`: a token for another tenant gives 401; a read token calling a write tool gets the scope to step up to (single and batch); a tool call charges the route's own limiters once.
-  - `api-key-scope`: a read-only key cannot mint a write token through `client_credentials`.
+  - `api-key-scope`: a read-only API key cannot mint a write token through `client_credentials`.
   - `mcp-server.test.ts`: arguments the route schema refuses never reach the route; a tool outcome never carries SQL or a 5xx message.
-  - `oauth-grants`: a member-less user, a revoked grant, a removed membership or a revoked key stops an existing token at the next request.
+  - `oauth-grants`: a member-less user, a revoked grant, a removed membership or a revoked API key stops an existing token at the next request.
   - `tests/mcp-service`: the MCP service serves the routes and runs in-process.
 - **Asks:** the MCP security best practices page as a checklist; which headers and which actor the internal redispatch carries, whether it acts on the target the scope check saw, and only on routes marked `xMcpTool`; a tool call with a token minted for another organization's endpoint.
 - **Not this class:** token signing, key rollover and revoke caches belong to A5. Object-level reads behind a tool belong to B1. Consent, redirect URI matching, CIMD fetch, PKCE and mix-up `iss` belong to the OAuth server (A5, with `oauth-metadata-fetch-ssrf` and `oauth-grants` tests). Batch size, HLC in tool stx and body size belong to C1. Process-local caches in a split worker belong to C8. Prompt injection through returned content is the MCP client's problem.
@@ -351,9 +351,9 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Holds:**
   - `request-bodies`: every array and record in the OpenAPI document has a size bound (a record with a million keys).
   - Zod 4 drops `__proto__` from record and object input.
-  - Enum-keyed records: `channelToolsConfigSchema` keys must be a storable slot of the row's type (`backend/src/schemas/tools-config.ts`); quota keys must be in `quotaKeys` (`tenants-schema.ts`); flag objects are `z.object` over config keys (`organization-schema.ts`, `user-schema.ts`).
+  - Records over an enum: `channelToolsConfigSchema` keys must be a storable slot of the row's type (`backend/src/schemas/tools-config.ts`); quota keys must be in `quotaKeys` (`tenants-schema.ts`); flag objects are `z.object` over config keys (`organization-schema.ts`, `user-schema.ts`).
   - `applyMergePatch` merges the parsed patch into the stored value and skips `__proto__`, `constructor` and `prototype` keys on top of Zod dropping `__proto__`.
-  - The persister's sync record saves `generation`, `caughtUpAt` and the keyed `orgs` map; `contrast`, `publicAlertsSeen` and `hintsSeen` belong to `ui-store.ts`.
+  - The persister's sync checkpoint saves `generation`, `caughtUpAt` and the `orgs` map; `contrast`, `publicAlertsSeen` and `hintsSeen` belong to `ui-store.ts`.
   - `Object.fromEntries` in `auth/sso/helpers/transform-sso-claims.ts` uses config-listed keys (`federation.snapshotClaims`).
 - **Asks:** a record with `__proto__` through every record-taking route; the JSON column table; the dexie and immer version minimums.
 - **Not this class:** block JSON walking and HTML sanitizing belong to C4. The metadata document fetch by `oidc-provider` (`modules/oauth-server/provider.ts`) belongs to C5 and C7. Rate limit on that fetch belongs to C1. `sql.raw` keys (counter keys in `modules/entities/counters-queries.ts`) belong to C3. Record size caps belong to C1. Yjs map keys: no app code reads user map keys; document size belongs to C1.
@@ -394,7 +394,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - Response headers: the app origin is served by Caddy with a CSP (`cella-cli:src/infra/caddy/Caddyfile`, built by `frontendHeaders` in `shared/src/frontend-csp.ts`, which the proxy service's `headers` in `cella/infra/description.yml` names, asserted by `cella-cli:src/infra/tasks/smoke.ts` and `cella-cli:src/infra/tests/unit/caddyfile.test.ts`), plus HSTS, `X-Frame-Options SAMEORIGIN` outside `/embed/`, `nosniff`, referrer, permissions and COOP. The API sets Hono `secureHeaders` (`backend/src/middlewares/app.ts`, `shared/src/service/health-app.ts`) with no CSP of its own; the bucket and CDN set none in `cella-cli:src/infra/`.
   - CSP shape: `script-src 'self'`, with `*.gleap.io` under `has.chatSupport` (no `unsafe-inline`, no `unsafe-eval`), `style-src 'self' 'unsafe-inline'`, `img-src` lists `'self'`, `blob:`, `data:`, the buckets and CDN, the map hosts and gleap under `has.chatSupport` (no `https:`), `frame-src 'self'` with `https:` under `has.ltiPlatform`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `connect-src` lists the API, Yjs, S3, maps and the monitoring DSN's origin, Transloadit under `has.uploads` and gleap under `has.chatSupport`.
 - **Holds:**
-  - `tests/emails/email-escaping`: a sender, org, actor or context name cannot inject a link into invite, mention and digest email; button text cannot inject markup into the Outlook fallback; subject and preview stay unescaped while the rendered email escapes once.
+  - `tests/emails/email-escaping`: a sender, org, actor or thread name cannot inject a link into invite, mention and digest email; button text cannot inject markup into the Outlook fallback; subject and preview stay unescaped while the rendered email escapes once.
   - `tests/emails/brevo-send`: a name cannot open a Brevo template tag, no `|safe` on an undeclared key, typed placeholder text is not filled, digest user text is neither markup nor Brevo syntax.
   - `block-media-refs`: a document cannot load media from outside the organization (client writes, malformed media block, welcome text, relay writes), and a link card loads only asset images and links only to http(s).
   - `profile-image-urls`: an avatar or banner cannot point at another host through a CDN-prefixed URL.
@@ -442,10 +442,10 @@ One class is one review iteration. The scout verifies every path below at the re
   - `signed-url.test.ts` and `operations/get-presigned-urls.test.ts`: presign of another tenant's, denied or missing id with one `refusedIds` answer (no existence oracle).
   - `upload-visibility`: public file via the public bucket for an attachment, a non-admin newsletter token; `transloadit.test.ts`: a public template exports only re-encoded images.
   - `attachment-idempotency`: a replay returning another member's rows. `profile-image-urls`: an avatar or banner at a foreign host.
-  - `deleted-storage` and `replaced-images`: a sweep or release deleting a key a live row, a seed or another holder names.
+  - `deleted-storage` and `replaced-images`: a sweep or release deleting a key an existing row, a seed or another holder names.
   - A missing storage key in the bucket is refused (`storedFileSize` HEADs every variant, 400 `missing_object`). Signed upload params expire in 15 minutes with a nonce per token; the token route is limited per user (`limiters.ts`).
 - **Asks:** a presigned URL for another tenant's key; a key with `..`; a file declared `text/html` on the public bucket; what the bucket origin shares with the app origin (with C4); who may sign what, for how long, and what a revoke, a delete or a row going private changes for stored objects and issued URLs; every signing route, anonymous and secondary ones included, applying the row's rule (private, draft, bound); an export's per-item checks at build and its check at download; what an anonymous visitor gets from a share code, and who may mint one; on public and token routes, each id in the request proven to belong to the anchor row.
-- **Not this class:** content-type rendering, CSP and SVG in the editor belong to C4. Tombstone range reads leaking `keys` and filenames to later members belong to B1. Storage keys and S3 secrets in logs, and `S3_ACCESS_KEY_*` at rest, belong to D1. Bucket policies, `minimumReleaseAge`, the frontend bucket's hashed paths and the builder's links belong to the infra review (G1). Rate limiter bypass of the upload-token limiter belongs to A6 and B4. Transloadit's own fetching through `/document/convert` belongs to C5.
+- **Not this class:** content-type rendering, CSP and SVG in the editor belong to C4. Tombstone range fetches leaking `keys` and filenames to later members belong to B1. Storage keys and S3 secrets in logs, and `S3_ACCESS_KEY_*` at rest, belong to D1. Bucket policies, `minimumReleaseAge`, the frontend bucket's hashed paths and the builder's links belong to the infra review (G1). Rate limiter bypass of the upload-token limiter belongs to A6 and B4. Transloadit's own fetching through `/document/convert` belongs to C5.
 
 ### C7 Request parsing, routing and cross-site differentials
 - **Gain:** guard bypass, reaching internal routes.
@@ -468,7 +468,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `request-id`: a caller cannot choose the request id.
   - There is no CORS middleware; a cross-origin `fetch` with a JSON body needs a preflight that no route answers with a grant. `secureHeaders` is on every response.
 - **Asks:** a request-shape table (encoding, slashes, fragment, duplicate headers, methods) against load balancer, Node and Hono together, on staging; a cross-site post with each Content-Type; the node-server version minimum; whether every handler takes tenant, organization and ids from what the guard validated, and whether a body or query field can change the organization the guard resolves roles for; whether each decision on a path string (a guard, a public-path or CSRF exemption) is bound to the matched route under HEAD, OPTIONS, a trailing slash, an encoded segment, a stripped prefix and a custom `:verb`; what an internal route or call trusts (a marker, a header, a listener, a debug or setup route), and whether an outside request can present it.
-- **Not this class:** body sizes, HLC stamps and MCP batches belong to C1. Address trust, `X-Forwarded-For` and the internal listener's peer policy belong to A6. GET state change through `invoke-token` and OAuth callbacks belong to A1 (token spend) and A4. Output encoding and `Content-Type` of responses (`nosniff`) belong to C4. `isbot` is an email-scanner prefetch guard (400 `maybe_bot` for a bot User-Agent on `openLinkToken`, `getRedeemedLink`, `acceptInvitationToken` and similar), not an access control; spend semantics belong to A1. The separate mcp and oauth processes' own headers and body limits belong to their module classes (B6, A5).
+- **Not this class:** body sizes, HLC timestamps and MCP batches belong to C1. Address trust, `X-Forwarded-For` and the internal listener's peer policy belong to A6. GET state change through `invoke-token` and OAuth callbacks belong to A1 (token spend) and A4. Output encoding and `Content-Type` of responses (`nosniff`) belong to C4. `isbot` is an email-scanner prefetch guard (400 `maybe_bot` for a bot User-Agent on `openLinkToken`, `getRedeemedLink`, `acceptInvitationToken` and similar), not an access control; spend semantics belong to A1. The separate mcp and oauth processes' own headers and body limits belong to their module classes (B6, A5).
 
 ### C8 Caches and cross-request state
 - **Gain:** cross-user read.
@@ -529,17 +529,17 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/modules/user/operations/get-users.ts`, `get-user.ts` (`getUsersOp`, `getUserOp`).
   - `backend/src/middlewares/rate-limiter/limiters.ts`.
   - `backend/src/utils/safe-equal.ts`: the code's own comparison helper (the hono `timingSafeEqual` is not imported).
-  - Call sites: `isRecognizedBrowser` in `check-email` (`auth/general/general-handlers.ts`), `magicLinkLimiter.exempt`, `send-magic-link.ts`; `maySignUp` in `send-magic-link.ts` and `run-oauth-callback.ts`; `findUserByEmail` in anonymous paths (`send-magic-link.ts`, `modules/requests/operations/create-request.ts`, `run-oauth-callback.ts`, `create-sso-account.ts`).
+  - Call sites: `isRecognizedBrowser` in `check-email` (`auth/general/general-handlers.ts`), `magicLinkLimiter.exempt`, `send-magic-link.ts`; `maySignUp` in `send-magic-link.ts` and `run-oauth-callback.ts`; `findUserByEmail` in anonymous paths (`send-magic-link.ts`, `modules/submissions/operations/create-submission.ts`, `run-oauth-callback.ts`, `create-sso-account.ts`).
   - Tests: `backend/tests/security/{account-enumeration,product-existence,member-visibility,user-organizations,pending-invitations}.test.ts`.
 - **Holds:**
   - `account-enumeration`: an email in the passkey challenge body changing the answer; a passkey no account holds naming an email (same 404 for account and stranger); `recognized` true for an address the prober's browser never signed in to; a waitlist form answering account, stranger and repeat differently. The owner's browser still learns `recognized: true` (positive control).
   - `product-existence`: getAttachment and updateAttachment confirming an unreadable id (404 for missing and unreadable; 403 only for a readable row).
-  - `member-visibility`: every route that names a person (users, search, profile, another user's organizations, member and invitation lists, invites) finding someone the viewer's roles do not read; an unseen member's invite plan differing from an outsider's.
+  - `member-visibility`: every route that names a person (users, search, profile, another user's organizations, member and invitation lists, invites) finding someone the reader's roles do not read; an unseen member's invite plan differing from an outsider's.
   - `user-organizations`: organizations of another user across tenants and where the caller sees them, a malformed `memberUserId` reaching the database, role and hidden filters on another user's list.
   - `pending-invitations`: the pending list, resend, invite response and invite check telling an account from a new address.
   - `tenant-access`: missing, inactive and foreign tenants told apart; `checkSlug` 204/409; another tenant's channel slug checked and created.
   - `brute-force-limits`: emailing one address forever, the magic budget telling account from none, check-email lookups without end.
-  - `resend-invitation`: resend by address against an unknown id answer alike. `cross-org`: `getUser`/`listUsers` outside the organizations the viewer reads people in.
+  - `resend-invitation`: resend by address against an unknown id answer alike. `cross-org`: `getUser`/`listUsers` outside the organizations the reader reads people in.
   - `unsubscribe-tokens`: the token is verified before the user lookup (401 first, 404 only after a valid HMAC).
 - **Asks:** every "does X exist" answer in the API as a table against the Refusals table; every comparison of a secret.
 - **Not this class:** invitation token takeover and invoke-token under a cross-site GET belong to C7. Cookie MAC forgery, session revocation and the device cap belong to A2 and A1. `sso_email_unproven` and SSO address trust belong to A4. Brute-force budgets of TOTP and step-up codes belong to A3. Email content, who can email whom and Brevo params belong to D3. Secrets at rest and in logs belong to D1. Relay tokens belong to B5.
@@ -554,18 +554,18 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/utils/sanitize-email-subject.ts` (control characters to a space, 150 characters).
   - Notification emails: `backend/src/modules/notification/emails/{mention,comment,digest}-email.tsx`, `operations/{run-digest,build-digest,send-instant-emails,fan-out,unsubscribe}.ts`, `helpers/{category-token,render-digest-html}.ts`.
   - `backend/src/modules/push/{push-sender,push-queries,push-schema,push-routes,push-handlers}.ts`, `helpers/push-service-endpoint.ts`.
-  - `mailer.sendEmails` callers: `send-invitation-emails.ts`, `send-magic-link.ts`, `send-step-up-code.ts`, `send-account-security-email.ts`, `confirm-invitation-address.ts`, `create-request.ts`, `remove-due-tenants.ts`, `send-newsletter.ts`, `run-digest.ts`, `send-instant-emails.ts`.
-  - Invitation email senders (`send-invitation-emails.ts`): `sendChannelInviteEmails` from `email-invitations.ts`, `sendMemberAddedEmails` from `create-memberships.ts`, `sendSystemInviteEmails` from `resend-invitation.ts` and `invite-users.ts`. `sendAccountSecurityEmail` callers: `totp-budget.ts`, `totps-handlers.ts`, `passkeys-handlers.ts`, `connect-sso-identity.ts`, `send-sign-in-emails.ts`, `toggle-mfa.ts`. `sendSecurityInboxEmail` callers: `sys-admin-guard.ts`, `send-sign-in-emails.ts`, `create-tenant.ts`, `system-listeners.ts`.
+  - `mailer.sendEmails` callers: `send-invitation-emails.ts`, `send-magic-link.ts`, `send-step-up-code.ts`, `send-account-security-email.ts`, `confirm-invitation-address.ts`, `create-submission.ts`, `remove-due-tenants.ts`, `send-newsletter.ts`, `run-digest.ts`, `send-instant-emails.ts`.
+  - Invitation email senders (`send-invitation-emails.ts`): `sendChannelInviteEmails` from `email-invitations.ts`, `sendMemberAddedEmails` from `create-memberships.ts`, `sendSystemInviteEmails` from `resend-invitation.ts` and `invite-users.ts`. `sendAccountSecurityEmail` callers: `totp-budget.ts`, `totps-handlers.ts`, `passkeys-handlers.ts`, `add-sso-identity.ts`, `send-sign-in-emails.ts`, `toggle-mfa.ts`. `sendSecurityInboxEmail` callers: `sys-admin-guard.ts`, `send-sign-in-emails.ts`, `create-tenant.ts`, `system-listeners.ts`.
   - CSRF skip: `crossSiteRequests` in `notification-module.ts`, read by `backend/src/middlewares/app.ts` and pinned in `backend/tests/security/csrf.test.ts`. Limiters: `backend/src/middlewares/rate-limiter/limiters.ts` (`spamLimiter`), `core.ts`.
 - **Holds:**
-  - Brevo tag injection: `neutralizeBrevoTags` breaks every opener except the mailer's nonce-keyed placeholders (`tests/emails/brevo-send`).
+  - Brevo tag injection: `neutralizeBrevoTags` breaks every opener except the mailer's nonce placeholders (`tests/emails/brevo-send`).
   - Subject header injection: newline and control characters removed, then tags neutralized (`email-escaping`: subject unescaped, rendered email escaped once).
   - Declared HTML params go out sanitized; digest section HTML escapes channel names (`brevo-send`, `email-escaping`). HTML in names: invite, mention and digest templates escape names (`email-escaping`, `email-templates`); names refuse `<>` and control characters (`common-schemas.ts`).
   - Sender and reply-to are fixed to `appConfig.senderEmail` and the inviter's own address. `X-Request-Id` is server-generated (`request-id`). The inviter's whereabouts never reach the invitee (`tests/emails/request-details`).
   - Unsubscribe: HMAC over `userId:category`, constant-time, verified before any read; GET only redirects; POST needs the token; a per-address failed-proof limiter (`unsubscribe-tokens`). One-click header per recipient, one recipient per request (`brevo-send`).
   - Digest: rows need a current membership of the row's organization, then per row `findReadableSubjectIds`. Instant email: the fan-out emails only the rows it just wrote, each for a member of the row's organization who may read the row (`notification-access`). The digest query is per `userId`: one digest spans every organization the user is still in, never others.
   - Push: endpoint allowlist at store and at send, payload is ids only, delete is scoped to the caller (`push-endpoints`, `push-sender.test.ts`).
-  - Account-exists email: one per address per day. Waitlist and info request repeats dropped by a unique index. Sign-in notices: three per user per 24 hours, none for inbox sign-ins. Magic link per address cap 3 per 30 minutes (`brute-force-limits`).
+  - Account-exists email: one per address per day. Waitlist and info submission repeats dropped by a unique index. Sign-in notices: three per user per 24 hours, none for inbox sign-ins. Magic link per address cap 3 per 30 minutes (`brute-force-limits`).
 - **Asks:** the Brevo params and headers as a table; a member emailing a non-member; push endpoint host validation.
 - **Not this class:** invitation address handover into `emails` belongs to C7. Rate limiter mechanics and buckets in the database belong to C1 and C8. Token entropy, token storage and magic-link and step-up code guessing belong to A1 and A5. Logging of addresses, push endpoints and email addresses belongs to D1. Outbound request hosts (Brevo, Matrix, push) belong to C5. Who may create a tenant or organization (the sender of invitation floods) belongs to the E classes and B1.
 
@@ -573,13 +573,13 @@ One class is one review iteration. The scout verifies every path below at the re
 
 ### E1 Rate limits and business-flow abuse
 - **Gain:** abuse, cost, brute force.
-- **Merges:** the writes without a limiter (`routesWithoutLimiter` in `route-guards.test.ts` names each with its bound; every read has the read pace), tiers and daily ceilings, keyed pseudonyms, the store failure mode (an attempt the store cannot count goes through: by design, to decide), tenant quotas, sign-up and invitation floods, SSE connects, upload tokens, MCP calls, the points budget per tenant against per actor, code space against budget for OTP and step-up codes.
+- **Merges:** the writes without a limiter (`routesWithoutLimiter` in `route-guards.test.ts` names each with its bound; every read has the read pace), tiers and daily ceilings, HMAC pseudonyms, the store failure mode (an attempt the store cannot count goes through: by design, to decide), tenant quotas, sign-up and invitation floods, SSE stream opens, upload tokens, MCP calls, the points budget per tenant against per actor, code space against budget for OTP and step-up codes.
 - **Advisories:** none.
 - **Files:**
   - `backend/tests/security/brute-force-limits.test.ts`, `backend/src/middlewares/rate-limiter/tests/` (7 files), `backend/tests/sign-in/session-cap.test.ts`.
   - The limiter family in `backend/src/middlewares/rate-limiter/`: `limiters.ts`, `core.ts` (`rateLimiter`, modes `limit`, `success`, `fail`, `failseries`), `helpers.ts` (stores, reserve, pseudonym, `chargeLimiter`), `tiers.ts` (`reserveTiers`, `settleTiers`, `slowTier`), `points-cache.ts` (in-process fast path for `pointsLimiter` and `readLimiter`, which `createXRoute` mounts on every GET route without a limiter); `backend/src/middlewares/rate-limiter/rate-limits-db.ts` (table `rate_limits`).
   - Declared in routes through `xRateLimiter` and exported to the OpenAPI document as `x-rate-limiter` (`backend/src/core/openapi-extensions.ts`); `route-guards.test.ts` reads `x-guard` and `x-enabled-by` from `app.getOpenAPI31Document`.
-  - Limiters outside routes: `machineBurstLimiter` in `machine-guard.ts`; `totp-budget.ts` (account tier); `create-request.ts` (one account-exists email per address per day); `send-sign-in-emails.ts` (daily sign-in notice budget per user); `clientMetadataFetchLimiter` through `chargeLimiter`.
+  - Limiters outside routes: `machineBurstLimiter` in `machine-guard.ts`; `totp-budget.ts` (account tier); `create-submission.ts` (one account-exists email per address per day); `send-sign-in-emails.ts` (daily sign-in notice budget per user); `clientMetadataFetchLimiter` through `chargeLimiter`.
 - **Holds:**
   - `brute-force-limits`: a magic-link email flood from new client addresses; the cap telling no account from none and letting the owner sign in; step-up guessing; check-email lookups; many accounts from one address, with a shared-address positive control; one account from many addresses; a parallel burst on TOTP; a lockout ended in the database but held in a process; navigation past the budget redirects.
   - `rate-limiter/tests/burst-budgets.test.ts`: a parallel burst cannot pass a failure, send or points budget. `budget-enforcement.test.ts`: tenant budget exact, clamped to the ceiling, 0 means ceiling, no second budget inside a window.
@@ -592,7 +592,7 @@ One class is one review iteration. The scout verifies every path below at the re
 
 ### E2 Write integrity and the sync engine
 - **Gain:** integrity, cross-tenant write.
-- **Merges:** `stx` idempotency and a replay by another actor, forged ids or writer fields in mutation variables, `afterSeq` range reads and tombstones, the written-fields list the yjs module reads (`changedFields` on the mutation bus), outside writes, the tenant quota lock (`insertWithinTenantQuota`), overlapping edits, immutability triggers, counters, `write_conflict`, embeddings keeping only ids the writer reads, soft delete and restore across tenants.
+- **Merges:** `stx` idempotency and a replay by another actor, forged ids or writer fields in mutation variables, `afterSeq` range fetches and tombstones, the written-fields list the yjs module reads (`changedFields` on the mutation bus), outside writes, the tenant quota lock (`insertWithinTenantQuota`), overlapping edits, immutability triggers, counters, `write_conflict`, embeddings keeping only ids the writer reads, soft delete and restore across tenants.
 - **Advisories:** none.
 - **Files:**
   - `backend/tests/security/{attachment-idempotency,embedded-ids}.test.ts`; in `backend/tests/`: `attachment-overlapping-edits.test.ts`, `attachment-seq-reads.test.ts`, `recount-sequence.test.ts`, `catchup-baseline.test.ts`, `catchup-propagation.test.ts`.
@@ -602,19 +602,19 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Holds:**
   - `attachment-idempotency`: user B sending A's mutationId with a new id gets only its own row, stored `createdBy` is B; B sending A's row id gets nothing (`refusedIds`); the same user with the same ids on another tenant's path gets nothing of the first tenant; a deleted row is not revived; partial and concurrent replays; quota with replays.
   - `attachment-overlapping-edits`: field timestamps of two edits while the row is held.
-  - `attachment-seq-reads`: seq order, tombstones, a page size above 1000 read as 1000 and a negative one refused, `afterSeq` exclusive and `untilSeq` inclusive, `channelId` narrowing, a range read with a page token or skip refused, a read from the lowest safe integer returning the unstamped rows first and paging over them.
+  - `attachment-seq-reads`: seq order, tombstones, a page size above 1000 read as 1000 and a negative one refused, `afterSeq` exclusive and `untilSeq` inclusive, `channelId` narrowing, a range fetch with a page token or skip refused, a fetch from the lowest safe integer returning the unsequenced rows first and paging over them.
   - `recalculate-sequence` (counters), `embedded-ids` (a host keeps only ids its writer reads, an unreadable create home answers 404), `catchup-propagation` (no unreadable row named).
   - `rls-security`: every immutable column, memberships, append-only activities.
   - `update-schema`: a scalar op without its HLC is refused, and so is a timestamp without a scalar op.
 - **Asks:** an `stx` replayed as another actor; a create with a client-chosen id already used in another tenant; in delete, invite and settings handlers, the writes, emails and outbound calls that run before the permission decision.
-- **Not this class:** replay of a paused mutation by another user on the same device belongs to C8. HLC length, shape, drift and body size caps belong to C1. Tombstone content in range reads belongs to B1. The materialize writer re-check belongs to B5. Request-body key dropping belongs to B3. Tenant quota ceilings and limiter tiers as abuse belong to E1.
+- **Not this class:** replay of a paused mutation by another user on the same device belongs to C8. HLC length, shape, drift and body size caps belong to C1. Tombstone content in range fetches belongs to B1. The materialize writer re-check belongs to B5. Request-body key dropping belongs to B3. Tenant quota ceilings and limiter tiers as abuse belong to E1.
 
 ### E3 Exceptional conditions, fail-open paths and alerting
 - **Gain:** guard bypass under failure, denial of service.
 - **Merges:** an exception that ends a service, fail-open when a dependency is down (the limiter store, a cache, Brevo, S3, Transloadit, the OAuth service, the relay, CDC lag), a database failure during a second-factor check (holds), `onError` output, health endpoint exposure, migrations swallowing errors, alerts on lockouts and admin sign-ins, OTel export failure.
 - **Advisories:** 2 (yaml uncaught exception, node-server unparsable Host).
 - **Files:**
-  - `shared/src/service/service-lifecycle.ts` (`setupGracefulShutdown`), installed by `backend/src/main.api.ts` and by `runAsService` for a service in a process of its own (`backend/src/main.ts`, `cdc/src/main.ts`, `yjs/src/main.ts`); a service the API hosts under `singleVM` installs none.
+  - `shared/src/service/service-lifecycle.ts` (`setupGracefulShutdown`), installed by `backend/src/main.api.ts` and by `runAsService` for a service in a process of its own (`backend/src/main.ts`, `cdc/src/main.ts`, `yjs/src/main.ts`); a service the API runs under `singleVM` installs none.
   - Entries: `backend/src/main.ts` (modes, `exitOnStartFailure`), `backend/src/main.api.ts`, `cdc/src/main.ts`, `yjs/src/main.ts`, `backend/src/main.migrate.ts`.
   - `backend/src/lib/error.ts` (`toClientError`, `appErrorHandler`, pool timeout to 503).
   - Health: `backend/src/lib/{health,health-grades,health-probe,jobs-health}.ts`, `shared/src/service/health-app.ts`, `shared/src/health-status.ts`, `cdc/src/network/health.ts`, `yjs/src/server/health.ts`, `backend/src/modules/oauth-server/server.ts`; tests `backend/tests/health.test.ts`, `backend/tests/health-grades.test.ts`, `backend/tests/integration/jobs-store.test.ts`.
@@ -630,8 +630,8 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Holds:**
   - `step-up-db-failure`: an exhausted pool answers a step-up 503 `service_unavailable` and a deadlock 409 `write_conflict`, the session stays not stepped up, the same proof works after.
   - `server-error-messages`: a failed query in staging, tunnel and production answers `Internal server error` with no SQL (development shows it as control).
-  - `tests/health`: a failed job-store read puts `jobs_unreadable` in the anonymous diagnostics, never the query text; shallow is 204, full carries the components; CDC's own grade passes through. `tests/health-grades`: only `api` and `database` reach `unhealthy`; a stale CDC report is never graded better than CDC graded it.
-  - `tests/integration/jobs-store`: queues and crons converge as the runtime role, a job runs, `supervise` works, health reads the store.
+  - `tests/health`: a failed job-store read puts `jobs_unreadable` in the diagnostics a visitor fetches, never the query text; shallow is 204, full carries the components; CDC's own grade passes through. `tests/health-grades`: only `api` and `database` reach `unhealthy`; a stale CDC report is never graded better than CDC graded it.
+  - `tests/integration/jobs-store`: queues and crons converge as `runtime_role`, a job runs, `supervise` works, health reads the store.
   - `failed-query-redaction` (D1): logs and spans carry no request value from a failed query.
   - In code: a session read failure stays the request's failure, never "signed out" (`resolve-session.ts`); the cookie is kept on a failed read. Yjs authorization failure closes the socket 4503; its connection limiter refuses on any error. CDC: an unknown flush failure never acknowledges; the setup check keeps the stream stopped while replica identity or the publication is wrong. The Matrix helper never throws; a failed email send throws to its caller, and a request that stored its rows before the email logs it. `@hono/node-server` answers an unparsable Host with 400, not a throw.
 - **Asks:** a dependency outage table (dependency -> request outcome -> closed or open -> test); process-level handlers; what pages an operator; per guard and verifier, the outcome when its input (a cookie, an address, a context field, an expiry) is absent or unparsable, or its lookup throws.
@@ -664,17 +664,17 @@ One class is one review iteration. The scout verifies every path below at the re
 
 ### F2 Dev-time exposure
 - **Gain:** a developer laptop, which the infra review rates as the observer and operator keys (F6, F7).
-- **Merges:** the dev server's file access rules, the HMR socket's origin, Storybook code injection from the local network and from a website, `@vitejs/plugin-basic-ssl`, `helpers.fake`, drizzle studio, `.env` on disk, seeded accounts, `--network host`, DNS rebinding against localhost.
+- **Merges:** the dev server's file access rules, the HMR socket's origin, Storybook code injection from the local network and from a website, `helpers.fake`, drizzle studio, `.env` on disk, seeded accounts, `--network host`, DNS rebinding against localhost.
 - **Advisories:** 149 (vite 118, storybook 21, vitest 8, faker 1, openapi-ts 1).
 - **Files:**
-  - `frontend/vite.config.ts`: `server.host`, `strictPort`, proxy to `localhost` ports, tunnel-only `allowedHosts` and `hmr`, `basicSsl()` when `frontendUrl` is https and not tunneled; no `server.fs`, no `server.cors`.
+  - `frontend/vite.config.ts`: `server.host`, `strictPort`, proxy to `localhost` ports, tunnel-only `allowedHosts` and `ws`, `server.fs` with `strict: 'extended'` and an empty `allow` (only the files the app imports); no `server.cors`.
   - `frontend/.storybook/main.ts` (`viteFinal` adds a proxy `/api/dev/emails` to the API), `frontend/.storybook/start-storybook.ts` (`storybook dev -p <frontend port + 3006> --quiet --no-open`, no `--host`).
   - `frontend/vitest.config.ts` (storybook project in headless Chromium via the playwright provider).
   - `backend/scripts/drizzle-studio/start.ts` (`pnpm dev` and `pnpm studio`; port is the frontend port + 4006; runs `drizzle-kit studio --port` with no `--host`; the studio page is a website talking to the local port). Studio answers every origin with `DATABASE_ADMIN_URL`: an accepted exposure, kept in `pnpm dev` by the developer's choice.
   - `backend/compose.yaml` (services `db`, `db_test`, `db_testbed`; no `network_mode: host`); `shared/src/local-database.ts` (passwords of the postgres superuser, `runtime_role`, `admin_role`, `yjs_role`).
   - Listeners: API `servePublic` and internal `serveInternal` in `backend/src/lib/listeners.ts` (default `0.0.0.0`), called from `backend/src/main.api.ts`; relay `yjs/src/server/ws-server.ts`; cdc health `cdc/src/index.ts`; mcp `backend/src/modules/mcp/mcp-service.ts`; jobs health `backend/src/lib/jobs-service.ts`.
   - Seeds: `backend/scripts/seeds/00-init.seed.ts` (admin user is magic link by email, no password); `backend/scripts/mint-session.ts` (mints a signed cookie, refuses outside development and test); `backend/src/routes.ts` mounts `/dev/emails` whenever mode is not production.
-  - `pnpm testbed` in `@cellajs/cli` (ports shifted by 70, its own database `DATABASE_TESTBED_PORT`), `backend/src/env.ts` (default admin URL, which `backend/bench/config.ts` reads).
+  - `pnpm testbed` in `@cellajs/cli` (ports shifted by 70, its own database `DATABASE_TESTBED_PORT`), `backend/src/env.ts` (the default `DATABASE_ADMIN_URL`, which `backend/bench/config.ts` reads).
 - **Holds:**
   - Vite's default `allowedHosts` refuses a non-IP, non-localhost `Host`: DNS rebinding of an attacker name to the dev server answers 403.
   - Vite `server.fs.strict: true` and the `.env*`, `*.pem`, `*.key` deny list are the unmodified defaults; `vite.config.ts` does not set `fs`.
@@ -698,49 +698,49 @@ One class is one review iteration. The scout verifies every path below at the re
 
 ## G. Below the app
 
-### G1 Database roles, grants and owner paths
+### G1 Database logins, privileges and owner paths
 - **Gain:** code execution as the table owner, so cross-tenant read and write.
-- **Merges:** which login each service runs as (`runtime_role`, the relay's `yjs_role`, the owner `admin_role`), role attributes and memberships, privileges nobody listed (TRUNCATE, REFERENCES, TRIGGER, TEMP, CREATE, sequences, the job store, PUBLIC), grants made outside the migrations (a provider's `all`, a restore, default privileges), owner connections reachable from request code, owner sessions and definer functions without a pinned `search_path`, jobs, CDC and verifiers acting on rows the runtime role can write, the publication's columns and row filters, who writes the audit trail, secret columns every service of one login reads, the network path and TLS, the server minor.
+- **Merges:** which login each service runs as (`runtime_role`, the relay's `yjs_role`, the owner `admin_role`), login attributes and memberships, privileges nobody listed (TRUNCATE, REFERENCES, TRIGGER, TEMP, CREATE, sequences, the job store, PUBLIC), privileges given outside the migrations (a provider's `all`, a restore, default privileges), maintenance connections reachable from request code, owner sessions and definer functions without a pinned `search_path`, jobs, CDC and verifiers acting on rows `runtime_role` can write, the publication's columns and row filters, who writes the audit trail, secret columns every service of one login reads, the network path and TLS, the server minor.
 - **Advisories:** none.
 - **Sheets:** Database_Security.
 - **Files:**
   - `backend/scripts/db/create-db-roles.ts`: `runtime_role`, the relay's `yjs_role` and `admin_role` (REPLICATION where the provider allows it, no BYPASSRLS: it bypasses RLS as the owner) in development; in production they are the provider's users, made by the deploy engine at the levels of `databaseRoleLevels` in cella-cli, and a release creates and alters none.
-  - `backend/scripts/migrations/10-rls.migration.ts`: `classifyRlsTables` (the runtime and relay grant maps, the definer-fed tables), `runtimeFunctions`, `runtimeGrantsSql` (revokes CREATE on the database and every schema and every table privilege from the runtime role and the relay, then grants the maps; a privilege the provider granted stays and fails the verify); the app's half is `appRuntimeGrants` in `backend/src/db/product-tables.app.ts`.
-  - `backend/scripts/db/verify-database.ts`: `loginFindings` (attributes, memberships, owned objects, CREATE, TRUNCATE, TRIGGER, REFERENCES, definer EXECUTE), the grant maps in both directions, the pinned `search_path` of owner sessions. `backend/scripts/db/migrate-database.ts` runs the grants and this verify at the end of every release, after the job store install, and `backend/tests/global-setup.ts` does the same on every test database; no migration folder runs its closing block.
-  - Job store: `backend/scripts/db/install-jobs-schema.ts` (the runtime role's privileges there; refuses a `bam` command or a queue `table_name` the runtime could have written).
-  - Connections: `backend/src/db/db.ts` (`baseDb`; `getAdminDb` throws inside a request, and the owner override of `biome.jsonc` lists the files that may import it), `cdc/src/lib/db.ts` (CDC as `admin_role`, for REPLICATION), `yjs/src/data/db.ts` (the relay as `yjs_role`, through `DATABASE_YJS_URL`, with `search_path` pinned on each connection).
+  - `backend/scripts/migrations/10-rls.migration.ts`: `classifyRlsTables` (the runtime and relay privilege maps, the definer-fed tables), `runtimeFunctions`, `runtimePrivilegesSql` (revokes CREATE on the database and every schema and every table privilege from `runtime_role` and the relay, then gives the maps; a privilege the provider gave stays and fails the verify); the app's half is `appRuntimePrivileges` in `backend/src/db/product-tables.app.ts`.
+  - `backend/scripts/db/verify-database.ts`: `loginFindings` (attributes, memberships, owned objects, CREATE, TRUNCATE, TRIGGER, REFERENCES, definer EXECUTE), the privilege maps in both directions, the pinned `search_path` of owner sessions. `backend/scripts/db/migrate-database.ts` runs the GRANT statements and this verify at the end of every release, after the job store install, and `backend/tests/global-setup.ts` does the same on every test database; no migration folder runs its closing block.
+  - Job store: `backend/scripts/db/install-jobs-schema.ts` (the privileges of `runtime_role` there; refuses a `bam` command or a queue `table_name` the runtime could have written).
+  - Connections: `backend/src/db/db.ts` (`baseDb`; `getMaintenanceDb` throws inside a request, and the owner override of `biome.jsonc` lists the files that may import it), `cdc/src/lib/db.ts` (CDC as `admin_role`, for REPLICATION), `yjs/src/data/db.ts` (the relay as `yjs_role`, through `DATABASE_YJS_URL`, with `search_path` pinned on each connection).
   - `backend/src/db/immutability-triggers.ts`: owner-only write and truncate triggers on `system_roles`, `activities`, `sync_state`, `sync_incidents` and `sync_bulk_writes`.
   - `backend/src/db/server-version.ts` (`minimumServerVersionNum`), checked by `migrate-database.ts` and `backend/tests/global-setup.ts`; `backend/db/Dockerfile` pins the image.
 - **Holds:**
-  - `verifyDatabase`, at every release and test setup: a login with an attribute, a membership, an owned object, CREATE, TRUNCATE, TRIGGER, REFERENCES or a definer beyond its list, or a grant beyond or below its map, fails the release by name.
-  - `tests/integration/schema-verification` (verify refusals): a runtime grant beyond its map, a definer trigger made invoker.
-  - `tests/integration/admin-only-write-guard`: neither the runtime role nor any login but the owner writes or truncates `system_roles` or the history tables, whatever its grants; the owner writes without being a superuser.
-  - `jobsGrantsSql`, at every job store install: a runtime role that may write `bam`, update a queue's `table_name` or execute a function beyond `job_now` and `create_queue` fails it.
-  - `backend/src/db/db.test.ts`: the owner pool throws inside a request, the seed connection too. `tests/integration/rls-security` (tenant removal): `remove_due_tenant` removes no tenant that is not due.
+  - `verifyDatabase`, at every release and test setup: a login with an attribute, a membership, an owned object, CREATE, TRUNCATE, TRIGGER, REFERENCES or a definer beyond its list, or a privilege beyond or below its map, fails the release by name.
+  - `tests/integration/schema-verification` (verify refusals): a runtime privilege beyond its map, a definer trigger made invoker.
+  - `tests/integration/admin-only-write-guard`: neither `runtime_role` nor any login but the owner writes or truncates `system_roles` or the history tables, whatever its privileges; the owner writes without being a superuser.
+  - `jobsPrivilegesSql`, at every job store install: a `runtime_role` that may write `bam`, update a queue's `table_name` or execute a function beyond `job_now` and `create_queue` fails it.
+  - `backend/src/db/db.test.ts`: the maintenance pool throws inside a request, the seed connection too. `tests/integration/rls-security` (tenant removal): `remove_due_tenant` removes no tenant that is not due.
   - A server below 17.12 is refused at migrate and at test setup.
 - **Asks:**
-  - Per environment, the catalog against the intended set: each login's attributes, memberships (with SET and INHERIT), owned objects and privileges, PUBLIC's and the default privileges; what resets a grant a provider or a restore adds between releases.
-  - Per service, its login and the connection strings it holds; which handlers reach the owner pool; whether CDC needs the owner, or a login with REPLICATION and narrow grants would do.
-  - Per table the runtime role may write, whether a job, CDC, a verifier or the relay trusts its rows (signing keys, queues, the job store); who can write what CDC or the API reads as truth (`pg_logical_emit_message`, a notice, the socket); whether a job handler reads its tenant again or believes its payload; owner statements in retention and sweeps that take names from data; who can change or delete activities and security events.
-  - The publication's tables, column lists, row filters and replica identity; which secret columns a column grant or a separate login could keep from most services.
+  - Per environment, the catalog against the intended set: each login's attributes, memberships (with SET and INHERIT), owned objects and privileges, PUBLIC's and the default privileges; what resets a privilege a provider or a restore adds between releases.
+  - Per service, its login and the connection strings it holds; which handlers reach the maintenance pool; whether CDC needs the owner, or a login with REPLICATION and narrow privileges would do.
+  - Per table `runtime_role` may write, whether a job, CDC, a verifier or the relay trusts its rows (signing keys, queues, the job store); who can write what CDC or the API reads as truth (`pg_logical_emit_message`, a notice, the socket); whether a job handler reads its tenant again or believes its payload; owner statements in retention and sweeps that take names from data; who can change or delete activities and security events.
+  - The publication's tables, column lists, row filters and replica identity; which secret columns a column privilege or a separate login could keep from most services.
   - The network path and TLS per environment; which statements on RLS tables use `ON CONFLICT`, what pins the server minor in dev, test, CI and production, and what reports a lagging one.
-- **Not this class:** policies, tenant context and functions that read past a policy belong to G2. Which rows a request reads under its login belongs to B1. SQL text assembly belongs to C3. Secrets at rest and in logs belong to D1. The provider's users, network rules and the deploy's privileges belong to the infra review (F3).
+- **Not this class:** policies, the transaction's tenant and functions that read past a policy belong to G2. Which rows a request reads under its login belongs to B1. SQL text assembly belongs to C3. Secrets at rest and in logs belong to D1. The provider's users, network rules and the deploy's privileges belong to the infra review (F3).
 
-### G2 Row security and tenant context
+### G2 Row security and the transaction's tenant
 - **Gain:** cross-tenant read and write.
 - **Merges:** a table with a tenant's rows outside the policy (on neither list, or without a `tenant_id`), RLS enabled and not forced with code running as the owner, a policy on a missing, empty or unknown tenant, a write that leaves a row in another tenant, the source of every tenant id a helper opens, a setting or a transaction left on a pooled connection, work outside the helper that reads nothing and acts on it, read-write where read-only was meant, `include_deleted` left on, raw or bulk statements without a tenant filter, a transaction pooler, views, definer functions, triggers and unique or foreign keys that read past the policy, shared namespaces (advisory locks, NOTIFY channels, sequences, counters), the relay's own tenant transactions, the tables outside RLS that decide access.
 - **Advisories:** none.
 - **Sheets:** Multi_Tenant_Security.
 - **Files:**
   - `backend/src/db/rls-helpers.ts`: `tenantPolicy`, the one policy of an RLS table, false on a missing or empty `app.tenant_id`, tombstones only with `app.include_deleted`.
-  - `backend/src/db/tenant-transaction-opening.ts`: the opening text (BEGIN, transaction-local `set_config`, the write context) and the id alphabet; the API and the relay (`yjs/src/data/db.ts`) open with it.
-  - `backend/src/db/tenant-transaction.ts`: `tenantWrite`, `tenantRead` (its `organizationId` option selects among the actor's tenants through `admittedTenantOf`), `tenantReadById`, `tenantWriteById`, `publicTenantRead`. `backend/src/db/create-connection.ts` (`transactionOpenedWith` destroys a failed connection), `backend/src/db/write-transaction.ts`, `backend/src/db/utils/request-organization.ts`.
+  - `backend/src/db/tenant-transaction-opening.ts`: the opening text (BEGIN, transaction-local `set_config`, the provenance message) and the id alphabet; the API and the relay (`yjs/src/data/db.ts`) open with it.
+  - `backend/src/db/tenant-transaction.ts`: `tenantWrite`, `tenantRead` (its `organizationId` option selects among the actor's tenants through `admittedTenantOf`), `tenantReadById`, `tenantWriteById`, `visitorTenantRead`. `backend/src/db/create-connection.ts` (`transactionOpenedWith` destroys a failed connection), `backend/src/db/write-transaction.ts`, `backend/src/db/utils/request-organization.ts`.
   - Classification: `classifyRlsTables` in `backend/scripts/migrations/10-rls.migration.ts` (RLS tables, tenant tables outside RLS and tables without a `tenant_id`, each with its reason) and the app's lists in `backend/src/db/product-tables.app.ts` (`appRlsTables`, `appTenantTablesOutsideRls`), asserted by `backend/scripts/db/verify-database.ts`.
   - Functions and triggers: the definer lists in `verify-database.ts`; `backend/scripts/migrations/{10-counter-functions,10-fold-search,10-tenant-removal,10-deletion-queue,20-share-lookup,20-product-numbering}.migration.ts`; `backend/src/db/immutability-triggers.ts`, `backend/src/db/membership-rules.ts`.
-  - Keys: `backend/src/db/utils/{constraints,organization-foreign-key,channel-relation-columns}.ts` (composite tenant keys, slugs keyed per tenant). `cella/docs/MULTI_TENANCY.md`.
+  - Database keys: `backend/src/db/utils/{constraints,organization-foreign-key,channel-relation-columns}.ts` (composite tenant keys, slugs unique per tenant). `cella/docs/MULTI_TENANCY.md`.
 - **Holds:**
-  - `tests/integration/rls-security`: the tenant context lasts one transaction; a read transaction refuses a write; an id outside the alphabet never reaches the opening text; a nested failure keeps the tenant context; a failed transaction's connection goes back to the pool. Another tenant's attachments, and any without a context, read nothing; no insert for another tenant or none, and no UPDATE or DELETE reaching one; composite keys refuse a channel of another tenant.
-  - `tests/integration/schema-verification`: channel tables without RLS; composite keys on product tables and every channel reference; verify refusals for a table with an `organization_id` and no `tenant_id`, a table keyed to a tenant table without one, a second organization per tenant, a slug key across tenants.
+  - `tests/integration/rls-security`: the transaction's tenant lasts one transaction; a read transaction refuses a write; an id outside the alphabet never reaches the opening text; a nested failure keeps the transaction's tenant; a failed transaction's database connection goes back to the pool. Another tenant's attachments, and any read without a tenant, read nothing; no insert for another tenant or none, and no UPDATE or DELETE reaching one; composite keys refuse a channel of another tenant.
+  - `tests/integration/schema-verification`: channel tables without RLS; composite keys on product tables and every channel reference; verify refusals for a table with an `organization_id` and no `tenant_id`, a table with a foreign key to a tenant table without one, a second organization per tenant, a slug key across tenants.
   - `verifyDatabase`: each RLS table holds exactly one permissive policy for every command with the tenant match; every table with a `tenant_id` is under it or exempt by name; every definer function runs as `admin_role` with a pinned `search_path`.
   - `tenant-selector`: a client's organization id outside the actor's tenants answers 404 before any read or write. `cross-tenant`: reads, writes and signing across tenants through a session.
   - `pnpm test:core:runtime` runs the core suite as `runtime_role`; the default run bypasses RLS.
@@ -749,8 +749,8 @@ One class is one review iteration. The scout verifies every path below at the re
   - The policy on NULL, on '' and on an unknown tenant, and an INSERT or UPDATE of `tenant_id` under it; what stops an injected `set_config`, and whether that residue is written down.
   - `baseDb` queries on RLS tables that read nothing and act on it; the `includeDeleted` paths; raw `sql` fragments and bulk statements on tenant tables without a tenant filter of their own.
   - Views without `security_invoker`, definer functions, triggers that trust `current_user`, a setting or a column the writer sets; unique and foreign keys that span tenants and answer as an oracle; advisory locks, NOTIFY channels, sequences and counters one tenant can observe or block.
-  - What backs up the application on the tables outside RLS that decide access or identify people (memberships, sessions, tenants, channels); which tests run as the runtime role.
-- **Not this class:** logins, grants and owner connections belong to G1. Which rows inside one tenant a caller reads belongs to B1. `sql.raw` text belongs to C3. The relay's token and document scope belong to B5.
+  - What backs up the application on the tables outside RLS that decide access or identify people (memberships, sessions, tenants, channels); which tests run as `runtime_role`.
+- **Not this class:** logins, privileges and maintenance connections belong to G1. Which rows inside one tenant a caller reads belongs to B1. `sql.raw` text belongs to C3. The relay's token and document scope belong to B5.
 
 ## H. The app built on it
 
@@ -763,17 +763,17 @@ One class is one review iteration. The scout verifies every path below at the re
   - `cella/skills/add-entity/SKILL.md`: the registration points, in order.
   - Config: `shared/config/hierarchy-config.ts`, `shared/config/permissions-config.ts` (a type without a `case` is denied to every role), `shared/config/permissions.gen.md` (the policy table, which CI compares with the config), `shared/src/permissions/policy-matrix.ts` (refusals when the matrix builds).
   - App files: `backend/src/db/{product-tables,channel-tables,secret-columns,storage-columns}.app.ts`, `backend/src/modules.app.ts`, `backend/src/mocks/product-mocks.app.ts`.
-  - Load: `backend/src/core/x-routes.ts` refuses a chain whose first guard proves nobody or declares no schemes, a guard, cache or limiter that reads context no guard before it provides, a route a key or token reaches without a scope, `xCache` beside the route's own middleware or preconditions; `backend/src/core/openapi-extensions.ts`, `backend/src/lib/module.ts`.
+  - Load: `backend/src/core/x-routes.ts` refuses a chain whose first guard proves nobody or declares no schemes, a guard, cache or limiter that reads context no guard before it provides, a route an API key or access token reaches without a scope, `xCache` beside the route's own middleware or preconditions; `backend/src/core/openapi-extensions.ts`, `backend/src/lib/module.ts`.
   - Migrate: `backend/scripts/db/verify-database.ts`, run on every PR by `pnpm boot:check` (`shared/scripts/check-service-boot.ts`).
   - CI: `test:registry` in the root `package.json`, which `.github/workflows/ci.yml` runs on every PR that changes a service; the other suites run on the release and upgrade PRs and nightly.
 - **Holds:**
-  - The registry suites: `route-guards`, `anonymous-guard`, `request-bodies`, `deleted-rows-range-read`, `permission-engine-boundary`, `read-sweep`, `tests/server-only-columns`, `src/mocks/product-mock-registry`, `cdc/src/tests/secret-columns`, `tests/integration/schema-verification` and `tests/integration/rls-security` iterate the app's own routes, types, tables and policy.
+  - The registry suites: `route-guards`, `anonymous-guard`, `request-bodies`, `deleted-rows-range-fetch`, `permission-engine-boundary`, `read-sweep`, `tests/server-only-columns`, `src/mocks/product-mock-registry`, `cdc/src/tests/secret-columns`, `tests/integration/schema-verification` and `tests/integration/rls-security` iterate the app's own routes, types, tables and policy.
   - Typecheck: `satisfies Record<…EntityType, …>` makes a missing table getter or insert mock a compile error.
   - Migrate: a tenant table without the policy, or a table that names an organization without a `tenant_id`, fails the release.
   - CI fails a stale `permissions.gen.md`.
 - **Asks:**
   - The omission matrix: one row per thing an app can forget or get wrong when it adds a product, a channel, a table with a `tenant_id` that is no entity, a route, a list filter or sort, an aggregate, a secret column, a signal, a job, a type with share links and a bound type; columns load, typecheck, migrate, a test in the app's CI (named), the style check, nothing. For "nothing", whether the omission fails closed (no data) or open (data to the wrong reader), and the smallest mechanism that would close it.
-  - Each helper option's default; what boot validation refuses in config and env; what the matrix builder refuses or reports for the anonymous actor and the least role; what in the reference module stops being true one level down (homed at the organization, no `own` read, no drafts, no nested channel).
+  - Each helper option's default; what boot validation refuses in config and env; what the matrix builder refuses or reports for the visitor and the least role; what in the reference module stops being true one level down (homed at the organization, no `own` read, no drafts, no nested channel).
   - Which security tests iterate the route registry or `appConfig` and which name the template's entities; what an app's `pnpm check` and PR checks run, and as which role.
 - **Not this class:** whether a registered path decides right belongs to B1, B2 and B3. Docs and names that promise more than the code belong to H2. The database end state belongs to G1 and G2.
 
@@ -784,12 +784,12 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Sheets:** Secure_Coding_with_AI.
 - **Files:**
   - `cella/AGENTS.md`; `cella/docs/PERMISSIONS.md`, `MULTI_TENANCY.md`, `SYNC_ENGINE.md` and `TESTING.md` first, then the rest of `cella/docs/`; `cella/skills/*/SKILL.md`, add-entity first; the JSDoc of the helpers they name.
-  - Pairs a newcomer chooses between: `ctx.var.db` and `baseDb` against `getAdminDb` (`backend/src/db/db.ts`); `tenantRead`, `tenantReadById` and `publicTenantRead` (`backend/src/db/tenant-transaction.ts`); `servedColumns` and `servedRow` against a bare select (`backend/src/db/utils/served-columns.ts`); the list reads of `backend/src/permissions/readable-rows.ts` (`listedProductsWhere`, `readableChannelsWhere`) against the grants as SQL (`read-grants.ts`).
+  - Pairs a newcomer chooses between: `ctx.var.db` and `baseDb` against `getMaintenanceDb` (`backend/src/db/db.ts`); `tenantRead`, `tenantReadById` and `visitorTenantRead` (`backend/src/db/tenant-transaction.ts`); `servedColumns` and `servedRow` against a bare select (`backend/src/db/utils/served-columns.ts`); the list conditions of `backend/src/permissions/readable-rows.ts` (`listedProductsWhere`, `readableChannelsWhere`) against the grants as SQL (`read-grants.ts`).
   - What refuses an import: the restricted imports and the owner override in `biome.jsonc`.
   - App files that reach a control: every `*.app.ts` the template reads, a module's `crossSiteRequests` (`backend/src/lib/module.ts`).
   - Biome and `pnpm cella style` (in `@cellajs/cli`): what a textual rule catches.
 - **Holds:**
-  - `backend/src/db/db.test.ts`: the owner pool throws inside a request, whatever imported it; Biome refuses its import outside the owner override.
+  - `backend/src/db/db.test.ts`: the maintenance pool throws inside a request, whatever imported it; Biome refuses its import outside the owner override.
   - `permission-engine-boundary`: no file but `check-access.ts` imports `getDecision` or `getDecisionsPerRow`.
   - `csrf`: every `crossSiteRequests` declaration of a template module is in the test's examined list with what proves it.
   - `cdc/src/tests/secret-columns.test.ts`: a column that matches the secret pattern in neither map fails.

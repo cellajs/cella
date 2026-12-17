@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
 import { mintApiKey } from '#/modules/service-accounts/helpers/api-key';
 import { adminRole } from '../fixtures';
-import { adminDb, createTestOrganization, expectRefusal } from '../helpers';
+import { createTestOrganization, expectRefusal, maintenanceDb } from '../helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
@@ -24,7 +24,7 @@ describe('API key planted in the database', async () => {
     const { clientId } = await serviceAccountWithKey(org, admin.sessionCookie);
 
     const { key, parsed } = mintApiKey('secret');
-    await adminDb.insert(apiKeysTable).values({
+    await maintenanceDb.insert(apiKeysTable).values({
       actorId: clientId,
       tenantId: org.tenantId,
       name: 'planted',

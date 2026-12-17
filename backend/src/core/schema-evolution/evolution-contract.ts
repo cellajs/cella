@@ -6,7 +6,7 @@ import type { ActorContext } from '#/core/context';
 import { requireNoAncestorColumns } from '#/core/openapi-validation';
 import { createUpdateItemSchema, createUpdateSchema } from '#/core/schema-evolution/update-schema';
 import { isArrayDelta } from '#/core/stx/array-delta';
-import { resolveServerUpdateOps, resolveUpdateOps, type StxRow } from '#/core/stx/resolve-update';
+import { resolveFieldOps, resolveServerFieldOps, type StxRow } from '#/core/stx/resolve-update';
 import { shareColumns } from '#/db/utils/share-columns';
 import { filterExistingProductIds } from '#/modules/entities/embedding-queries';
 import { type StxBase, stxBaseSchema } from '#/schemas/sync-transaction-schemas';
@@ -20,7 +20,7 @@ const omitKeys = <S extends object, K extends PropertyKey>(shape: S, keys: reado
 
 const shareColumnNames = Object.keys(shareColumns());
 
-/** Refuses at load a body that names a share column: only `~share` and `~unshare` write them, after their checks. */
+/** Refuses at boot a body that names a share column: only `~share` and `~unshare` write them, after their checks. */
 const validateNoShareColumns = (entityType: ProductEntityType, body: string, fields: string[]) => {
   const named = fields.filter((field) => shareColumnNames.includes(field));
   if (named.length) {
@@ -88,40 +88,40 @@ export const contractEntityTypes = (): ReadonlySet<string> => registeredTypes;
 export const evolutionContract = {
   product<
     TCreateShape extends z.ZodRawShape,
-    TUpdateOps extends z.ZodRawShape,
-    TBlockField extends (keyof TCreateShape & string) | (keyof TUpdateOps & string) = never,
+    TFieldOps extends z.ZodRawShape,
+    TBlockField extends (keyof TCreateShape & string) | (keyof TFieldOps & string) = never,
   >(
     entityType: ProductEntityType,
     options: {
       createItem: z.ZodObject<TCreateShape>;
-      updateOps: TUpdateOps;
+      fieldOps: TFieldOps;
       /** Block-document fields (BlockNote JSON) whose media references are checked on create and update. */
       blockFields?: readonly TBlockField[];
     },
   ) {
     registeredTypes.add(entityType);
     validateNoShareColumns(entityType, 'create item', Object.keys(options.createItem.shape));
-    validateNoShareColumns(entityType, 'update ops', Object.keys(options.updateOps));
-    requireNoAncestorColumns(entityType, 'update ops', Object.keys(options.updateOps));
+    validateNoShareColumns(entityType, 'field ops', Object.keys(options.fieldOps));
+    requireNoAncestorColumns(entityType, 'field ops', Object.keys(options.fieldOps));
     const blockFields = options.blockFields ?? [];
     const embeddedKeys = embeddedIdKeys(entityType);
     return {
       entityType,
       /** One create item with its `stx`; the module bounds the request array with `.array().min().max()`. */
       createItemSchema: options.createItem.extend({ stx: stxBaseSchema }),
-      updateBodySchema: createUpdateSchema(options.updateOps),
-      /** One row of a batch update, which takes no block field: one block document may fill a whole request body. */
-      updateItemSchema: createUpdateItemSchema(omitKeys(options.updateOps, blockFields)),
+      updateBodySchema: createUpdateSchema(options.fieldOps),
+      /** One row of a batch update, which takes no block field: one description may fill a whole request body. */
+      updateItemSchema: createUpdateItemSchema(omitKeys(options.fieldOps, blockFields)),
       /** The create items without the embedded ids the writer does not read. */
       normalizeCreateItems: <T extends { stx: StxBase }>(ctx: ActorContext, items: T[]): Promise<T[]> =>
         keepReadableEmbeddedIds(ctx, embeddedKeys, items),
       /** Resolves the ops without the embedded ids the writer does not read. */
-      resolveUpdateOps: async <T extends Record<string, unknown>>(ctx: ActorContext, entity: StxRow, rawOps: T, rawStx: StxBase) => {
+      resolveFieldOps: async <T extends Record<string, unknown>>(ctx: ActorContext, entity: StxRow, rawOps: T, rawStx: StxBase) => {
         const [ops] = await keepReadableEmbeddedIds(ctx, embeddedKeys, [rawOps], entity);
-        return resolveUpdateOps<T>(entity, ops, rawStx);
+        return resolveFieldOps<T>(entity, ops, rawStx);
       },
-      resolveServerUpdateOps: <T extends Record<string, unknown>>(entity: StxRow, rawOps: T) => resolveServerUpdateOps(entity, rawOps),
-      /** Refuses (400) a create item or update ops whose `blockFields` reference media outside `organizationId`. */
+      resolveServerFieldOps: <T extends Record<string, unknown>>(entity: StxRow, rawOps: T) => resolveServerFieldOps(entity, rawOps),
+      /** Refuses (400) a create item or field operations whose `blockFields` reference media outside `organizationId`. */
       requireBlockFields: (input: Record<string, unknown>, organizationId: string): void => {
         for (const field of blockFields) {
           const value = input[field];

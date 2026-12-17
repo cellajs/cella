@@ -12,7 +12,7 @@ import { type MembershipBase, toMembershipBase } from '#/modules/memberships/hel
 import { findMemberPreviewsByChannels, findOrganizationIdsWhereSeen } from '#/modules/memberships/memberships-queries';
 import { accessFrom } from '#/permissions/access';
 import type { ChannelRow } from '#/permissions/read-grants';
-import { readsPeople } from '#/permissions/visible-people';
+import { readsPeople } from '#/permissions/readable-people';
 import type { UserMinimalBase } from '#/schemas/minimal-base';
 
 interface ChannelListInput {

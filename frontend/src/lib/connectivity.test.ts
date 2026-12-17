@@ -91,7 +91,7 @@ describe('connectivity', () => {
     await vi.advanceTimersByTimeAsync(15_000);
     expect(onlineManager.isOnline()).toBe(true);
 
-    // Offline again, then hidden: no probe runs until the tab is visible.
+    // Offline again, then hidden: no probe runs until the browser tab is visible.
     onlineManager.setOnline(false);
     page.hidden = true;
     page.onVisibilityChange();

@@ -180,7 +180,7 @@ describe('points-cache', () => {
       adoptDbCount('tenant:user1', 1000, 40 * 60 * 1000, hourMs);
       expect(windowSecondsLeft('tenant:user1', hourMs)).toBe(40 * 60);
 
-      // Past the hour that began with the first fast consume, the row is still live.
+      // Past the hour that began with the first fast consume, the row is still active.
       vi.advanceTimersByTime(30 * 60 * 1000);
       expect(tryFastConsume('tenant:user1', 1, 1000, hourMs)).toBe('check-db');
 

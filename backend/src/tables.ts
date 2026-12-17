@@ -8,9 +8,9 @@ import { productTables } from '#/db/product-tables.app';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
-import { requestsTable } from '#/modules/requests/requests-db';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
+import { submissionsTable } from '#/modules/submissions/submissions-db';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { usersTable } from '#/modules/user/user-db';
@@ -36,7 +36,7 @@ export const entityTables = {
   ...resolveTables(productTables),
 } as const satisfies Record<string, ResolvableTable>;
 
-// Drafts on a type that declares none read as published: the engine reads `publishedAt` only where drafts are declared.
+// Drafts on a type that declares none count as published: the engine reads `publishedAt` only where drafts are declared.
 for (const productType of hierarchy.productTypes) {
   const hasColumn = 'publishedAt' in entityTables[productType];
   if (hasColumn !== hierarchy.canDraft(productType)) {
@@ -54,7 +54,7 @@ for (const channelType of hierarchy.channelTypes) {
 
 /** Resource-to-table mapping. */
 export const resourceTables = {
-  request: requestsTable,
+  submission: submissionsTable,
   membership: membershipsTable,
   invitation: invitationsTable,
   tenant: tenantsTable,
@@ -76,7 +76,7 @@ export function getEntityTable<T extends keyof typeof entityTables>(entityType: 
   return entityTables[entityType];
 }
 
-/** A table privilege the runtime role's grant map (`classifyRlsTables` in the RLS migration) gives. */
+/** A table privilege the privilege map of `runtime_role` (`classifyRlsTables` in the RLS migration) gives. */
 export type RuntimePrivilege = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
 
 /** A per-user cap of `appConfig`. */

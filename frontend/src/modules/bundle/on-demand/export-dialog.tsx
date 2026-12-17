@@ -403,7 +403,7 @@ function ExportHandedOver({ definition, bundleId, gaps }: HandedOverProps) {
     select: ({ results }) => results.find(({ id }) => id === bundleId),
   });
   useRefreshBuilding(bundle ? [bundle] : []);
-  // Not in the list, or no list: the export was deleted elsewhere, or the list read failed
+  // Not in the list, or no list: the export was deleted elsewhere, or the list fetch failed
   const status = bundle?.status ?? (isPending ? undefined : 'unlisted');
   return <ExportPacked status={status} route={bundlesPageRoute({ tenantId, organizationId })} gaps={gaps} />;
 }

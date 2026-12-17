@@ -273,19 +273,21 @@ try {
     lastMarker = marker('typing');
     const start = Date.now();
     await typeAtEnd(a.page, editor, ` ${lastMarker} `);
-    let savedAfterMs = null;
-    // The relay saves 3s after the last keystroke, and at most 10s into nonstop typing
+    let materializedAfterMs = null;
+    // The relay materializes 3s after the last keystroke, and at most 10s into nonstop typing
     while (Date.now() - start < 15_000) {
       await a.page.keyboard.type('typing ', { delay: 60 });
-      if (savedAfterMs === null && (await serverDescription(rowId)).includes(lastMarker)) savedAfterMs = Date.now() - start;
+      if (materializedAfterMs === null && (await serverDescription(rowId)).includes(lastMarker)) materializedAfterMs = Date.now() - start;
     }
-    check('typing: the server row is saved while typing goes on', savedAfterMs !== null && savedAfterMs < 13_000, { savedAfterMs });
+    check('typing: the server row is materialized while typing goes on', materializedAfterMs !== null && materializedAfterMs < 13_000, {
+      materializedAfterMs,
+    });
     await a.page.keyboard.press('Escape');
   });
 
   await experiment('outside', async () => {
     const { editor } = await openEditor(a.page, rowName);
-    await a.page.waitForTimeout(4000); // past the save of the typing before
+    await a.page.waitForTimeout(4000); // past the materialization of the typing before
     const sockets = a.seen.sockets + b.seen.sockets;
     const toasts = (await toastText(a.page)) + (await toastText(b.page));
     const blocks = JSON.parse((await serverDescription(rowId)) || '[]');
@@ -316,7 +318,7 @@ try {
       sockets: viewer.seen.sockets,
       tokenRequests: viewer.seen.tokenRequests,
     });
-    if (lastMarker) check('viewer: the static shows the saved text', ((await sheet.textContent()) ?? '').includes(lastMarker));
+    if (lastMarker) check('viewer: the static shows the materialized text', ((await sheet.textContent()) ?? '').includes(lastMarker));
     await shot(viewer.page, '04-viewer');
     await viewer.context.close();
   });
@@ -350,8 +352,8 @@ try {
     log('A', 'online', {});
     const reached = await pollFor(async () => (await editorText(peer.editor)).includes(text), 20_000);
     check('online: the offline edit reaches the peer', reached.ok, reached);
-    const saved = await pollFor(async () => (await serverDescription(rowId)).includes(text), 30_000, 500);
-    check('online: the offline edit reaches the server row', saved.ok, saved);
+    const materialized = await pollFor(async () => (await serverDescription(rowId)).includes(text), 30_000, 500);
+    check('online: the offline edit reaches the server row', materialized.ok, materialized);
     const cleared = await pollFor(async () => (await statusText(again.sheet)) === '', 10_000);
     check('online: the status clears', cleared.ok, { status: await statusText(again.sheet) });
     check('online: no notice about discarded edits', (await toastText(me.page)) === toasts, { toast: await toastText(me.page) });
@@ -408,8 +410,8 @@ try {
     }
     await blockRelayHttp(me.page, false);
     await me.relay.set(false);
-    const saved = await pollFor(async () => (await serverDescription(rowId)).includes(text), 60_000, 1000);
-    check('signout: the kept edit saves once a server is in reach', saved.ok, saved);
+    const materialized = await pollFor(async () => (await serverDescription(rowId)).includes(text), 60_000, 1000);
+    check('signout: the kept edit is materialized once a server is in reach', materialized.ok, materialized);
     await me.context.close();
   });
 

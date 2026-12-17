@@ -114,7 +114,7 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
   let rejected = new Set<string>();
   try {
     if (run.length === 1 || !many) {
-      // Cast: the folded ops and stx hold the fields and stamps of this row's own queued updates.
+      // Cast: the folded ops and stx hold the fields and HLC timestamps of this row's own queued updates.
       const row = await single({ ...variables, ...run[0].item } as UpdateVariables<TOps>);
       rows.set(row.id, row);
     } else {

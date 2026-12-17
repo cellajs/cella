@@ -10,7 +10,7 @@ import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { membershipShownTo } from '#/modules/memberships/helpers/select';
 import { findMembershipByIdInOrg, updateMembership } from '#/modules/memberships/memberships-queries';
-import { type membershipUpdateBodySchema, personalViewKeys } from '#/modules/memberships/memberships-schema';
+import { memberSettingKeys, type membershipUpdateBodySchema } from '#/modules/memberships/memberships-schema';
 import { requireRoleStepUp } from '#/modules/memberships/operations/require-role-step-up';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { countedRole, requireMemberManagement } from '#/permissions/role-assignment';
@@ -24,9 +24,9 @@ export async function updateMembershipOp(ctx: UserContext & OrgContext, membersh
   const actorId = ctx.var.user.id;
   const { role, hidden, muted, displayOrder } = input;
 
-  const setsPersonalView = personalViewKeys.some((key) => input[key] !== undefined);
+  const setsMemberSettings = memberSettingKeys.some((key) => input[key] !== undefined);
   // Also refused by the body schema; this check holds for every caller of the operation.
-  if (role === undefined && !setsPersonalView) throw new AppError(400, 'invalid_request', 'warn');
+  if (role === undefined && !setsMemberSettings) throw new AppError(400, 'invalid_request', 'warn');
 
   const membershipToUpdate = await findMembershipByIdInOrg(ctx, { membershipId });
 
@@ -53,15 +53,15 @@ export async function updateMembershipOp(ctx: UserContext & OrgContext, membersh
   const checkedRole = role === undefined ? undefined : membershipToUpdate.role;
 
   const updatedMembership = await writeTransaction(ctx, async (txCtx) => {
-    // Nobody raises a member past their own role or changes one who outranks them; a view change needs only a read.
+    // Nobody raises a member past their own role or changes one who outranks them; a settings change needs only a read.
     if (role !== undefined) {
       const roles = [role, countedRole(updatedType, membershipToUpdate.role)];
       await requireMemberManagement(txCtx, channel, roles, 'update', { userIds: [membershipToUpdate.userId] });
     } else await getValidChannel(txCtx, channel.channelId, updatedType, 'read');
 
-    // Hide, mute and order are the member's own view of the channel: nobody sets them for someone else.
+    // Hide, mute and order are the member's own settings for the channel: nobody sets them for someone else.
     const isActorsMembership = membershipToUpdate.userId === actorId;
-    if (setsPersonalView && !isActorsMembership) {
+    if (setsMemberSettings && !isActorsMembership) {
       throw new AppError(403, 'forbidden', 'warn', { entityType: 'user', meta: { membership: membershipId } });
     }
 

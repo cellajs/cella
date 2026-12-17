@@ -17,7 +17,7 @@ import { createProductKeys } from '~/query/lists/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { findInCache } from '~/query/lists/find-in-list-cache';
-import { liveRows } from '~/query/lists/infinite-query-options';
+import { existingRows } from '~/query/lists/infinite-query-options';
 import { syncedListOptions } from '~/query/lists/synced-list-options';
 import { writeRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
@@ -43,7 +43,7 @@ export const bundlesCanonicalOptions = ({ organizationId, tenantId }: QueryOrgCo
   syncedListOptions(
     queryOptions({
       queryKey: keys.list.home(organizationId),
-      queryFn: async () => fetchAllPages((page) => listBundles({ path: { tenantId, organizationId }, query: page }).then(liveRows)),
+      queryFn: async () => fetchAllPages((page) => listBundles({ path: { tenantId, organizationId }, query: page }).then(existingRows)),
     }),
     { organizationId, tenantId },
   );
@@ -93,7 +93,7 @@ const deleteOptions = productDeleteOptions({ keys, send: sendDelete });
 const { onError: _reportsAndRestores, onSuccess: _restoresRefused, ...deleteSteps } = deleteOptions;
 
 /**
- * Discards an export the run began: it reports nothing and puts nothing back, and the list read after a refusal shows
+ * Discards an export the run began: it reports nothing and puts nothing back, and the list fetch after a refusal shows
  * what the server kept. A bundle gone already counts as deleted.
  */
 const discardOptions: typeof deleteOptions = {

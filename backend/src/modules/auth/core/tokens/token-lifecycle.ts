@@ -8,7 +8,7 @@ import { AppError } from '#/core/error';
 import { baseDb, type Tx } from '#/db/db';
 import { deleteAuthCookie, getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { findSession } from '#/modules/auth/core/sessions/operations/resolve-session';
-import { findLiveSession } from '#/modules/auth/core/sessions/sessions-queries';
+import { findActiveSession } from '#/modules/auth/core/sessions/sessions-queries';
 import {
   type AddressedTokenKind,
   type CodeTokenKind,
@@ -273,7 +273,7 @@ const findCookieToken = async (ctx: RequestContext, kind: AddressedTokenKind) =>
 };
 
 /**
- * Reads the live token this browser's cookie of `kind` names, without spending it.
+ * Reads the active token this browser's cookie of `kind` names, without spending it.
  * @throws AppError 401 `<kind>_not_found` without a cookie or for a value that names no row, 401 `<kind>_expired` once
  *   expired: one shape for a link and a cookie-carried kind alike.
  */
@@ -285,8 +285,8 @@ export const readCookieToken = async (ctx: RequestContext, kind: AddressedTokenK
   return token;
 };
 
-/** The live token this browser's cookie of `kind` names, or null: for a flow that goes on without it. */
-export const findLiveCookieToken = async (ctx: RequestContext, kind: AddressedTokenKind): Promise<TokenModel | null> => {
+/** The active token this browser's cookie of `kind` names, or null: for a flow that goes on without it. */
+export const findActiveCookieToken = async (ctx: RequestContext, kind: AddressedTokenKind): Promise<TokenModel | null> => {
   const token = await findCookieToken(ctx, kind);
   return token && !isExpiredDate(token.expiresAt) ? token : null;
 };
@@ -321,7 +321,7 @@ type SpendCookieTokenOpts = { deleteCookie: 'now' } | { deleteCookie: 'by-caller
 /**
  * Spends the token this browser's cookie of `kind` names, after the proof succeeded.
  * Of two concurrent spends exactly one gets the row; the flow goes on only with a returned row.
- * @returns The spent token, or null when there was nothing live to spend (no cookie, never issued, spent or expired,
+ * @returns The spent token, or null when there was nothing active to spend (no cookie, never issued, spent or expired,
  *   or its session has ended).
  */
 export const spendCookieToken = async (
@@ -336,7 +336,7 @@ export const spendCookieToken = async (
 
   const spent = await deleteTokenByCookie(spendCtx, { kind, cookie });
   if (!spent || isExpiredDate(spent.expiresAt)) return null;
-  if (spent.sessionId && !(await findLiveSession(spendCtx, { id: spent.sessionId }))) return null;
+  if (spent.sessionId && !(await findActiveSession(spendCtx, { id: spent.sessionId }))) return null;
   return spent;
 };
 
@@ -365,21 +365,21 @@ export const issueHandoffToken = async (ctx: DbContext, opts: IssueHandoffTokenO
   return { id, rawToken: raw, expiresAt };
 };
 
-const liveHandoff = <T extends { id: string; expiresAt: string }>(kind: HandoffTokenKind, found: T | undefined) => {
+const activeHandoff = <T extends { id: string; expiresAt: string }>(kind: HandoffTokenKind, found: T | undefined) => {
   if (!found) throw new AppError(401, `${kind}_not_found`, 'warn');
   if (isExpiredDate(found.expiresAt)) throw new AppError(401, `${kind}_expired`, 'warn', { meta: { tokenId: found.id } });
   return found;
 };
 
 /**
- * Reads the live handoff token a raw value names without spending it.
+ * Reads the active handoff token a raw value names without spending it.
  * @throws AppError 401 `<kind>_not_found` for a value that names no row (never issued, or spent), 401 `<kind>_expired`.
  */
-export const readHandoffToken = async ({ kind, rawToken }: HandoffRef) => liveHandoff(kind, await findHandoffToken(dbCtx, { kind, rawToken }));
+export const readHandoffToken = async ({ kind, rawToken }: HandoffRef) => activeHandoff(kind, await findHandoffToken(dbCtx, { kind, rawToken }));
 
 /**
  * Spends the handoff token and deletes a refused expired one too: of two concurrent requests, exactly one gets the row.
  * @throws AppError 401 `<kind>_not_found` for a value that names no row (never issued, spent, or tied to another
  *   session or browser), 401 `<kind>_expired`.
  */
-export const spendHandoffToken = async (ctx: DbContext, spend: HandoffSpend) => liveHandoff(spend.kind, await deleteHandoffToken(ctx, spend));
+export const spendHandoffToken = async (ctx: DbContext, spend: HandoffSpend) => activeHandoff(spend.kind, await deleteHandoffToken(ctx, spend));

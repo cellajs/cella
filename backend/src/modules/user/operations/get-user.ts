@@ -4,7 +4,7 @@ import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { findMemberUser, findMfaRequired } from '#/modules/user/user-queries';
 import { administeredOrganizationIds } from '#/permissions/administered-organizations';
-import { peopleVisibleTo } from '#/permissions/visible-people';
+import { peopleReaderOf } from '#/permissions/readable-people';
 import type { IncludeOption } from '#/schemas';
 
 /**
@@ -15,7 +15,7 @@ export async function getUserOp(ctx: UserContext, identifier: string, opts: { by
   const { user: requestingUser, isSystemAdmin, memberships } = ctx.var;
   const { bySlug, include } = opts;
 
-  const targetUser = await findMemberUser(ctx, { identifier, bySlug, visibleTo: peopleVisibleTo(ctx) });
+  const targetUser = await findMemberUser(ctx, { identifier, bySlug, reader: peopleReaderOf(ctx) });
 
   // One answer for a missing user and an unseen one: it never tells whether a user exists.
   if (!targetUser) throw new AppError(403, 'forbidden', 'warn', { entityType: 'user' });

@@ -155,7 +155,7 @@ describe('what the leader tells the other tabs', () => {
       propagation: null,
     };
     const signal: StreamSignal = { type: 'notification.read', organizationId: null, subjectId: null };
-    const answer: CatchUpMyStreamResponse = { organizations: {}, views: [], generation: 7 };
+    const answer: CatchUpMyStreamResponse = { organizations: {}, lanes: [], generation: 7 };
     const messages: LeaderMessage[] = [
       { type: 'stream-change', change },
       { type: 'stream-signal', signal },

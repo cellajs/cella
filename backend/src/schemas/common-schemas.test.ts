@@ -71,10 +71,10 @@ describe('orderByQuerySchema', () => {
   const schema = orderByQuerySchema(['name', 'createdAt'], 'createdAt desc');
 
   it.each([
-    [undefined, { sort: 'createdAt', order: 'desc' }],
-    ['name', { sort: 'name', order: 'asc' }],
-    ['name asc', { sort: 'name', order: 'asc' }],
-    ['createdAt desc', { sort: 'createdAt', order: 'desc' }],
+    [undefined, { field: 'createdAt', direction: 'desc' }],
+    ['name', { field: 'name', direction: 'asc' }],
+    ['name asc', { field: 'name', direction: 'asc' }],
+    ['createdAt desc', { field: 'createdAt', direction: 'desc' }],
   ])('parses %j', (input, expected) => {
     expect(schema.parse(input)).toEqual(expected);
   });
@@ -87,12 +87,12 @@ describe('orderByQuerySchema', () => {
 describe('productListQuerySchema', () => {
   const schema = productListQuerySchema({ orderBy: orderByQuerySchema(['createdAt'], 'createdAt desc') });
 
-  it('parses a range read from the query string', () => {
+  it('parses a range fetch from the query string', () => {
     expect(schema.parse({ afterSeq: '50', untilSeq: '150', maxPageSize: '1000' })).toMatchObject({ afterSeq: 50, untilSeq: 150, maxPageSize: 1000 });
     expect(schema.parse({ afterSeq: '0', untilSeq: '1' })).toMatchObject({ afterSeq: 0, untilSeq: 1 });
   });
 
-  it('parses a range read that starts below every unstamped row', () => {
+  it('parses a range fetch that starts below every unsequenced row', () => {
     expect(schema.parse({ afterSeq: '-9007199254740991', untilSeq: '150' })).toMatchObject({ afterSeq: Number.MIN_SAFE_INTEGER, untilSeq: 150 });
   });
 

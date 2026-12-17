@@ -28,10 +28,10 @@ export const paragraphBlock = (content: InlineContent[]) => ({
  */
 export const text = (value: string): InlineContent => ({ type: 'text', text: value, styles: {} });
 
-/** A stored block document (the `description` column) of one paragraph per string. */
-export const textDocument = (...paragraphs: string[]): string => JSON.stringify(paragraphs.map((paragraph) => paragraphBlock([text(paragraph)])));
+/** A stored description of one paragraph per string. */
+export const textDescription = (...paragraphs: string[]): string => JSON.stringify(paragraphs.map((paragraph) => paragraphBlock([text(paragraph)])));
 
-/** Adds a closing mention of `user` in the composer's shape; a `description` that is no block document is replaced. */
+/** Adds a closing mention of `user` in the composer's shape; a `description` that holds no blocks is replaced. */
 export const appendMention = (description: string | null | undefined, user: { id: string; name: string; slug: string }, body: string): string =>
   JSON.stringify([
     ...(parseBlocks(description) ?? []),

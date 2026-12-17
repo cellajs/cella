@@ -19,7 +19,7 @@ The mode's config names the DSN (`monitoring.dsn`), and on this machine a portle
 
 A boot that keeps nothing on the device sends nothing either.
 
-The SDK sends the trace headers of every request to the API and to the authorization server, and `apiFetch` adds the session's id to each one's `baggage`. Without a DSN no request carries a trace.
+The SDK sends the trace headers of every request to the API and to the authorization server, and `apiFetch` adds the page-load session's id to each one's `baggage`. Without a DSN no request carries a trace.
 
 ## History wrappers
 

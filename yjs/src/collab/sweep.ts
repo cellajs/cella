@@ -11,7 +11,7 @@ let running: Promise<void> | null = null;
 
 /**
  * Finishes the log of each document no session stamped within the finish grace, like an idle session's finish.
- * A log the backend did not save keeps its rows for a later sweep.
+ * A log the backend did not materialize keeps its rows for a later sweep.
  */
 export function materializeOrphanedLogs(): Promise<void> {
   running ??= sweepOnce().finally(() => {
@@ -30,10 +30,10 @@ async function sweepOnce(): Promise<void> {
   }
   if (orphaned.length === 0) return;
 
-  log.info(`Orphaned logs: found ${orphaned.length} document(s) with an unsaved log`);
+  log.info(`Orphaned logs: found ${orphaned.length} document(s) with a log not materialized`);
 
   for (const doc of orphaned) {
-    if ((await finishOrphan(doc)) === 'retry') log.error(`Orphaned logs: log not saved for ${docKey(doc)}, keeping it`);
+    if ((await finishOrphan(doc)) === 'retry') log.error(`Orphaned logs: log not materialized for ${docKey(doc)}, keeping it`);
   }
 }
 

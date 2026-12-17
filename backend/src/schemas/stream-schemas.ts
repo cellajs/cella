@@ -26,7 +26,7 @@ const catchupPropagationHintSchema = propagationHintSchema.extend({
     .number()
     .int()
     .describe(
-      "Highest sequence value among the rows the hint read, which the caller may all read: a client whose view of the embedded product is opaque takes it as that view's cursor",
+      "Highest sequence value among the rows the hint covers, all of which the caller may read: a client whose lane of the embedded product is opaque takes it as that lane's cursor",
     ),
 });
 
@@ -52,7 +52,7 @@ export const streamChangeSchema = z
   .object({
     action: z
       .enum([...activityActions, 'moveOut'] as const)
-      .describe('Change kind; moveOut = the row left the channel the receiver read it under (reparent) and is no longer readable there'),
+      .describe('Change kind; moveOut = the row left the channel the receiver could read it in (reparent) and is no longer readable there'),
     productType: z.enum(appConfig.productEntityTypes),
     organizationId: z.string(),
     tenantId: z.string(),
@@ -60,7 +60,7 @@ export const streamChangeSchema = z
     path: z
       .string()
       .describe(
-        "The rows' product path: the IDs of their channels, organization first, joined by `/`. A client reads a range at once when a list on screen shows rows of the path",
+        "The rows' product path: the IDs of their channels, organization first, joined by `/`. A client fetches a range at once when a list on screen shows rows of the path",
       ),
     rows: z
       .array(streamChangeRowSchema)
@@ -106,12 +106,12 @@ export const streamSignalSchema = z
     type: z.string().describe('Registered signal type, `<module>.<past tense>` (e.g. membership.changed, notification.created)'),
     organizationId: z.string().nullable(),
     subjectId: z.string().nullable().describe('The one row the signal is about; null when it is about the organization as a whole'),
-    version: z
+    counter: z
       .number()
       .int()
       .optional()
       .describe(
-        "A versioned signal's version on its organization after the change it is about, as catchup returns it; absent on any other signal, from CDC of an earlier release and on a change delivered again",
+        "A counted signal's counter on its organization after the change it is about, as catchup returns it; absent on any other signal, from CDC of an earlier release and on a change delivered again",
       ),
     requestId: z
       .uuid()
@@ -122,7 +122,7 @@ export const streamSignalSchema = z
       .int()
       .optional()
       .describe(
-        'Server-suggested spread window (ms) of a signal sent to every reader of an organization: each client acts on it at its own slot in the window. Absent on a signal to a narrower audience',
+        'Server-suggested spread window (ms) of a signal sent to every reader of an organization: each client acts on it at its own moment in the window. Absent on a signal to a narrower audience',
       ),
   })
   .openapi('StreamSignal', {
@@ -149,52 +149,52 @@ export const streamErrorSchema = z
 
 export type StreamErrorPayload = z.infer<typeof streamErrorSchema>;
 
-const catchupViewSchema = z.object({
+const catchupLaneSchema = z.object({
   organizationId: validIdSchema,
   productType: z.enum(appConfig.productEntityTypes),
-  cursor: z.number().int().min(0).openapi({ description: 'Sequence value this view has fully ingested (0 = baseline not yet established)' }),
+  cursor: z.number().int().min(0).openapi({ description: 'Sequence value this lane has fully ingested (0 = baseline not yet established)' }),
 });
 
-export type CatchupView = z.infer<typeof catchupViewSchema>;
+export type CatchupLane = z.infer<typeof catchupLaneSchema>;
 
-/** The client's views, one per organization and product type, each answered after authorization. */
+/** The client's lanes, one per organization and product type, each answered after authorization. */
 export const streamCatchupBodySchema = z.object({
-  views: z
-    .array(catchupViewSchema)
+  lanes: z
+    .array(catchupLaneSchema)
     .max(256)
     .optional()
-    .openapi({ description: 'Client-declared views: an organization, a product type and its cursor per view' }),
+    .openapi({ description: 'Client-declared lanes: an organization, a product type and its cursor per lane' }),
 });
 
-const catchupOrganizationSummarySchema = z.object({
+const catchupOrganizationSchema = z.object({
   signals: z
     .record(z.string(), z.number().int())
-    .openapi({ description: 'Versions by signal type: bump-only counters a client compares with the ones it stored' }),
+    .openapi({ description: 'Counters by signal type: bump-only numbers a client compares with the ones it stored' }),
   /** One hint per embedded product whose changes the host's cache must patch. */
   propagation: z.array(catchupPropagationHintSchema).optional(),
   spreadWindow: z.number().int().optional().openapi({
     description:
-      "The window, in ms, over which this organization's online audience spreads the reads a catchup gap or a new generation owes; the same a change frame carries. Absent or 0: read at once",
+      "The window, in ms, over which this organization's online audience spreads the fetches a catchup gap or a new generation owes; the same a change frame carries. Absent or 0: fetch at once",
   }),
 });
 
-export type CatchupOrganizationSummary = z.infer<typeof catchupOrganizationSummarySchema>;
+export type CatchupOrganization = z.infer<typeof catchupOrganizationSchema>;
 
 /** `frontier` comes only with `ok`: the caller reads every row of the type in the organization without a condition. */
-const catchupViewAnswerSchema = z.object({
+const catchupLaneAnswerSchema = z.object({
   organizationId: z.string(),
   productType: z.enum(appConfig.productEntityTypes),
   status: z.enum(['ok', 'opaque', 'forbidden']),
   frontier: z.number().int().optional().openapi({ description: 'Newest sequence value of the type in the organization' }),
 });
 
-/** Answers the client-declared views and gives each organization its signal versions and propagation hints. */
+/** Answers the client-declared lanes and gives each organization its signal counters and propagation hints. */
 export const streamCatchupResponseSchema = z.object({
-  organizations: z.record(z.string(), catchupOrganizationSummarySchema).openapi({
+  organizations: z.record(z.string(), catchupOrganizationSchema).openapi({
     description:
-      'Per organization: signal versions, propagation hints and the spread window, { [organizationId]: { signals, propagation?, spreadWindow? } }',
+      'Per organization: signal counters, propagation hints and the spread window, { [organizationId]: { signals, propagation?, spreadWindow? } }',
   }),
-  views: z.array(catchupViewAnswerSchema).openapi({ description: 'Per-view answers for client-declared views (same order as the request)' }),
+  lanes: z.array(catchupLaneAnswerSchema).openapi({ description: 'Per-lane answers for client-declared lanes (same order as the request)' }),
   generation: z.number().int().openapi({
     description: 'Generation of the sync books. A client that holds another one refetches its synced data and takes the frontiers as baselines',
   }),

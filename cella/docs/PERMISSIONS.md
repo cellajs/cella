@@ -1,11 +1,11 @@
 <!-- review:unreviewed -->
 # Permissions
 
-This document explains Cella's contextual RBAC: how the permission engine answers **may this actor perform this action on this row?** in every route, list, stream and control.
+This page explains Cella's contextual RBAC: how the permission engine answers **may this actor perform this action on this row?** in every route, list, stream and control.
 
 ### TL;DR
 
-**Every check presents an access, consults the policy and returns a permission.** The permission
+**Every check presents an access, consults the policy matrix and returns a permission.** The permission
 engine combines the user's memberships, the rules you configure for their roles, and values on the
 row. Roles are assigned on containers such as organizations, and content inside uses those roles.
 Creator-only rules compare the user with the row's `createdBy` value.
@@ -75,32 +75,32 @@ The permission engine **decides, and runs no query**: callers hand in the bindin
 
 ## The access presented
 
-Every check takes an `Access`: the actor with its bindings and scopes, or anonymous. Handlers get it from `accessFrom(ctx)`, never by hand.
+Every check takes an `Access`: the actor with its bindings and scopes, or a visitor. Handlers get it from `accessFrom(ctx)`, never by hand.
 
 - **Session:** unmasked.
 - **API key or access token:** every decision narrows to its scopes.
-- **People:** a key or token reads them only with `user:read`, which a key issued with `all` holds.
+- **People:** an API key or access token reads them only with `user:read`, which a key issued with `all` holds.
 
-A revocation reaches each holder of access within a known bound. The process that writes it drops what it changed from its caches at the commit; another process keeps an entry until it expires. Managing members counts a change at once: an invite, a role change, a removal and withdrawing or resending an invitation read the actor's roles as stored when they write, and an accept reads its sender's.
+A revocation reaches each holder of access within a known bound. The process that writes it drops what it changed from its caches at the commit; another process keeps an entry until it expires. Managing members counts a change at once: an invite, a role change, a removal and withdrawing or resending an invitation take the actor's roles as stored when they write, and an accept takes its sender's.
 
 | What a removed or revoked holder keeps | At most | Ended by |
 | --- | --- | --- |
 | REST after a membership, session or user change | At the commit in the writing process, at the CDC report in the API process, 10 s in another | `invalidateCache.user`, `revokeSessions` |
 | System power on REST after the role or the account's last factor goes | The role as the row above. The factor is read at each request, and a write needs it proven in the last 10 minutes | `invalidateCache.user`, `systemRoleStepUpMethods` |
-| REST after a tenant's status or sign-in policy change | At the write in its process, 10 s in another | `invalidateCache.tenant` |
+| REST after a change of a tenant's status or sign-in methods | At the write in its process, 10 s in another | `invalidateCache.tenant` |
 | REST in an archived channel | At the archive in its process, 10 s in another | `invalidateCache.org` |
 | An organization row | 60 s in another process. No decision reads a field of it beyond its existence | `invalidateCache.org` |
-| An API key | At the revoke in its process, 10 s in another, and 10 s after its issuer's membership change | `invalidateCache.serviceAccount` |
+| An API key | At the revoke in its process, 10 s in another, and 10 s after its creator's membership change | `invalidateCache.serviceAccount` |
 | A session after its connection leaves active, until a re-enable | 10 s | `readSession` |
 | An access token, a JWT of an hour | The consent it was issued under is read at each use, and a verdict on it kept 15 s in another process | `invalidateCache.grant` |
 | A stream after a membership delete | At the commit. Another membership write at the CDC report | `updateStreamMemberships` |
 | A stream after a session revoke or expiry | At the revoke in its process, else 60 s | `closeStreams`, `recheckStreamSessions` |
-| A stream after a tenant's status or sign-in policy write, or a demo's end | At the write in its process, else 60 s | `closeOrganizationStreams`, `recheckStreamSessions` |
-| A Yjs socket | 90 s after the token route last signed it a token. What was typed meanwhile is saved under the newest editor who may still update the row | `authorizeYjsEditor`, the relay's `renewToken` |
+| A stream after a write of a tenant's status or sign-in methods, or a demo's end | At the write in its process, else 60 s | `closeOrganizationStreams`, `recheckStreamSessions` |
+| A Yjs socket | 90 s after the Yjs token route last signed it a Yjs token. What was typed meanwhile is materialized under the newest editor who may still update the row | `authorizeYjsEditor`, the relay's `renewToken` |
 | A member's signed file URL | 2 h. It names bytes its holder could fetch when it was signed | `getSignedUrlFromKey` |
 | A file URL signed under a share | 15 min, never past the share's end | `presignSharedFilesOp` |
-| A share code | Until `~unshare` or the share's end date | `unshareProductOp`, `shareIsLive` |
-| A bundle's download URL | 5 min, and none is signed past the bundle's `expiresAt` | `downloadBundleOp` |
+| A share code | Until `~unshare` or the share's end date | `unshareProductOp`, `shareIsActive` |
+| An export bundle's download URL | 5 min, and none is signed past the bundle's `expiresAt` | `downloadBundleOp` |
 | An upload signature | 15 min | `signedUploadParams` |
 
 ## The policy consulted
@@ -168,16 +168,16 @@ A channel the menu nests under another takes only members of that parent, when i
 
 A role change, an invitation of its holder to its channel and a launch from its channel's own LTI context make a brought-along row direct. A brought-along organization row that is the organization's last admin stays when it would end, and becomes direct.
 
-You declare a channel's roles from most to least privileged, the elevated ones first. The configuration refuses to load when its cells contradict that order: a later role may hold no channel or people cell an earlier one lacks, and the least role no cell of any type that another role lacks. The order decides who may grant what:
+You declare a channel's roles from most to least privileged, the elevated ones first, and that order is their rank. The configuration refuses to load when its cells contradict the rank: a later role may hold no channel or people cell an earlier one lacks, and the least role no cell of any type that another role lacks. The rank decides who may grant what:
 
 - **No higher role:** nobody hands out a role above the one they hold on the channel.
 - **No higher member:** nobody demotes or removes a member who holds a role above theirs.
-- **Invitations:** checked when sent, and again at the accept for its sender, the last manager who sent it, resent it or invited its address again. A publish that releases it makes nobody its sender. Refused when the accept brings a membership above the channel, at a role above the sender's. Withdrawing or resending one is checked as handing out its role, and so is inviting its address again, which also gives it the role that invite names.
+- **Invitations:** checked when sent, and again at the accept for its sender, the last manager who sent it, resent it or invited its address again. A publish that sends it makes nobody its sender. Refused when the accept brings a membership above the channel, at a role above the sender's. Withdrawing or resending one is checked as handing out its role, and so is inviting its address again, which also gives it the role that invite names.
 - **Lapsed invitations:** an invitation whose sender may no longer send it, judged by their stored roles, lapses: its accept answers as for a missing one, and the accept, the invitee's list and the resend from its link delete it. Removing a member deletes their open invitations in that channel and below.
 - **Least role:** anyone may give the least-privileged role.
 - **Dropped role:** a role the configuration no longer declares is given to nobody, and its holder or invitation counts as the least role to remove, withdraw or change.
 - **Any role:** an elevated role above the channel.
-- **Federations:** an LTI admission and an institution sign-in have no inviter to ask. The organization role they give is the highest at or below the one asked for that administers nothing: it is not elevated and holds no `update` or `delete` cell on its channel or one below. The backend does not start with `lti` or `sso` on while the organization's least role administers anything.
+- **Federations:** an LTI provisioning and an institution sign-in have no inviter to ask. The organization role they give is the highest at or below the one asked for that administers nothing: it is not elevated and holds no `update` or `delete` cell on its channel or one below. The backend does not start with `lti` or `sso` on while the organization's least role administers anything.
 - **Service accounts:** the same rules hold for creating one, issuing or rolling its keys and re-enabling it.
 
 You may name a `defaultRole` for a channel: the role the invite and API key forms preselect. Without it they preselect the least role. The server never reads it: a membership nobody picks a role for, such as an institution sign-in's, takes the least role, and the least role stays the one anyone may give.
@@ -198,7 +198,7 @@ Each ancestor channel id of a row to check is **tri-state**:
 - `null`: explicitly not under that ancestor
 - `undefined`: a required id left out, which throws
 
-## The grants a list reads
+## Read grants for a list
 
 A list cannot load every row to ask the engine about each one. It asks a second question, **what does this access read?**, and the engine answers with read grants, as data. The backend writes them as SQL, which admits the rows the single-row check admits and decides nothing of its own.
 
@@ -214,26 +214,26 @@ A grant carries everything a list needs, and the single-row check reads the same
 - **Row condition:** optional, such as `own`, matched against the row's columns.
 - **`notIn`:** the channel types below the grant's channel that the row must lie in none of, which keeps the grant to the rows homed at its channel. A role the hierarchy elevates leaves it empty.
 
-Two plain questions read the grants. An empty list reads no row, and `readsWholeChannel(grants, idAt)` asks whether they read every row at or below a channel, as a total or a newest stamp of the type needs.
+The backend asks the grants two plain questions. Without a grant the access reads no row, and `readsWholeChannel(grants, idAt)` asks whether it reads every row at or below a channel, as a total or a newest activity time of the type needs.
 
 For a channel list, `channelReadGrants(access, type)` answers the read grants across organizations. For a type with drafts it also answers the grants that show a draft channel: a role held on it, and whoever may update it.
 
-Rows are read through one named function per view. Each product view holds the request's tenant and organization and the caller's grants:
+Rows are loaded through readable-rows filters, one named function each. Each product filter holds the request's tenant and organization and the caller's grants:
 
-| Function | Table | What it holds | Who reads it |
+| Function | Table | What it holds | Used by |
 | --- | --- | --- | --- |
-| `listedProductsWhere(ctx, table)` | Product | The published rows bound to no host | A list, a count, a search and a sync read |
+| `listedProductsWhere(ctx, table)` | Product | The published rows bound to no host | A list, a count, a search and a range fetch |
 | `ownDraftsWhere(ctx, table)` | Product | The caller's own drafts among the same rows, which no list holds | A drafts tab |
-| `boundRowsWhere(ctx, type, hostId)` | Product | The published rows bound to one host, after the host's own read | A host's bound rows |
+| `boundRowsWhere(ctx, type, hostId)` | Product | The published rows bound to one host, after the host's single-row check | A host's bound rows |
 | `readableChannelsWhere(ctx, table)` | Channel | The request's tenant where it has one, the grants, and published channels or the drafts the caller reads: what `getValidChannel` admits | A channel list |
 
-Your app narrows a view with conditions of its own, joined with `and`: a search, a channel filter, an author. Two views joined with `or` read what both hold, as marking rows seen joins the listed rows and the caller's drafts. A condition of your own joined with `or` reads past the grants. Your app never writes grants as SQL: that translation (`grantsWhere`) stays inside `permissions/`, and a lint rule refuses it elsewhere.
+Your app narrows a readable-rows filter with conditions of its own, joined with `and`: a search, a channel filter, an author. Two readable-rows filters joined with `or` return what both hold, as marking rows seen joins the listed rows and the caller's drafts. A condition of your own joined with `or` lets rows past the grants. Your app never writes grants as SQL: that translation (`grantsWhere`) stays inside `permissions/`, and a lint rule refuses it elsewhere.
 
-In development and tests, a list page of entity rows answers 500 when its request read them through none of these functions.
+In development and tests, a list page of entity rows answers 500 when its request loaded them through none of these functions.
 
 ## Row conditions
 
-Two mechanisms read the row's columns:
+Two mechanisms decide by the row's columns:
 
 - **Row condition:** a name such as `'own'` in a policy cell grants only on matching rows, where a `1` grants on every row the role reaches.
 - **Share:** widens only a visitor's `read`, to the one row whose share code the visitor presents.
@@ -246,17 +246,17 @@ A member who may update the row shares it with `~share`, in a tenant whose kind 
 
 The link unfurls in a chat with the title, description and image of the row's visitor view, the shape its module mounts with `visitorHandlers`, and sends a browser on to the share's page in the app. A label after the code, such as `/a7`, must name the row and opens nothing. Every link that opens nothing answers the same page, whatever the reason.
 
-That page takes the code from its address's fragment, which no server receives, and shows the view the type's frontend module registers. It reads the row's visitor view with the code, and signs the row's own files: the row itself when it is an attachment, and the attachments that are part of it. A row id without its code opens nothing, and a session adds nothing to what a visitor reads.
+That page takes the code from its address's fragment, which no server receives, and shows the visitor view the type's frontend module registers. It fetches the row's visitor view with the code, and signs the row's own files: the row itself when it is an attachment, and the attachments that are part of it. A row id without its code opens nothing, and a session adds nothing to what a visitor reads.
 
 A file URL signed under a share lives 15 minutes at most, and never past the share's end date. One signed just before `~unshare` or a delete opens its file until it expires.
 
 ### Drafts
 
-A row whose `publishedAt` is null is a draft, and the permission engine's draft rule holds for every check, list and stream alike. A product draft shows to its author alone, and no list holds one: a list reads the published rows (`listedProductsWhere`), and a drafts tab the caller's own (`ownDraftsWhere`).
+A row whose `publishedAt` is null is a draft, and the permission engine's draft rule holds for every check, list and stream alike. A product draft shows to its author alone, and no list holds one: a list holds the published rows (`listedProductsWhere`), and a drafts tab the caller's own (`ownDraftsWhere`).
 
-Declare `drafts: true` on a product whose table spreads `publishedColumn`: the backend refuses to start when the two disagree, and the engine refuses a row of such a type read without `publishedAt`.
+Declare `drafts: true` on a product whose table spreads `publishedColumn`: the backend refuses to start when the two disagree, and the engine refuses a row of such a type passed without `publishedAt`.
 
-A file uploaded into a document that is not published yet is a draft too, when its create says `draft`. It signs for its uploader alone and becomes readable when a write puts it in a published document: the document's publish, or a later edit of its description. Without that, a reader of the channel can open the files of a document they cannot see.
+A file uploaded into a draft row is a draft too, when its create says `draft`. It signs for its uploader alone and becomes readable when a write puts it in a published row: the row's publish, or a later edit of its description. Without that, a reader of the channel can open the files of a row they cannot see.
 
 A channel starts as a draft only when you declare `drafts: { prepareRoles }` in its hierarchy entry and the create asks for one. It then shows to its members and to whoever may update it.
 
@@ -266,7 +266,7 @@ A draft channel's invitations wait for the publish. Those for its `prepareRoles`
 
 A product binding in `appConfig.productBindings` makes one product type part of another, such as the comments under a hand-in that only its author and staff read. A bound row names its host row in the binding's `column`, and a row with that column null is no bound row.
 
-A bound row reads where its host row reads, whatever the read cell of its type grants. Any other action needs that read and the bound type's cell.
+Whoever may read a host row may read its bound rows, whatever the read cell of their type grants. Any other action needs that read and the bound type's cell.
 
 The engine refuses a bound row asked about directly, and a row of a bound type whose data leaves the column out. `checkAccess`, `checkAccessPerRow` and `checkAccessPerActor` decide it, given the host row the caller loaded. A path that does not load the host refuses the row. A row to check without fields describes the rows of its type that are not bound, as a create button asks.
 
@@ -274,7 +274,7 @@ The engine refuses a bound row asked about directly, and a row of a bound type w
 | --- | --- |
 | Single row, bulk | `getValidProduct` and `splitByPermission` load the hosts (`findBoundHosts`) |
 | Create | `requireCanCreate` takes the host the caller loaded. Without it the create is refused |
-| List | Every product view leaves bound rows out. `boundRowsWhere` lists the rows bound to one host, after the host's own read |
+| List | Every readable-rows filter of a product leaves bound rows out. `boundRowsWhere` lists the rows bound to one host, after the host's single-row check |
 | Files | The presign route signs a bound file for a reader of its host. Bundle exports refuse it, and so does a share link |
 | Notifications | Each recipient is checked against the host. The host's touch notifies no one |
 | Stream | No frame. The host's change tells its readers ([Bound rows](./SYNC_ENGINE.md#bound-rows)) |
@@ -295,11 +295,11 @@ The app keeps four rules. `checkAccess` refuses a row that breaks one of the fir
 Archiving closes a channel below the organization to writes and keeps it readable. The organization itself is never archived, only its tenant.
 
 - **No writes.** It refuses every write to itself and to the channels inside it, every create inside it and every change to a product homed in it or below.
-- **Still readable.** It reads and streams as before. A list shows it when asked.
+- **Still readable.** Fetches and the stream work as before. A list shows it when asked.
 - **Nobody stuck.** A member can still be removed or leave, in it and in the channels inside it, and a share of a row in it can still end.
 - **LTI tabs closed.** Its tabs of LTI tools do not open, and their LTI tools read no members there, until it is unarchived.
 - **Delete or unarchive.** Both stay possible with the matching grant, `delete` or `update`.
-- **Nested channels close with it.** Each keeps its own flag, which lists read and an unarchive of the parent leaves as it is. The archive action offers to set theirs too, with a default each app sets.
+- **Nested channels close with it.** Each keeps its own flag: lists go by it, and an unarchive of the parent leaves it as it is. The archive action offers to set theirs too, with a default each app sets.
 
 ## In the interface
 
@@ -307,31 +307,31 @@ The frontend asks the permission engine only to shape the interface. The backend
 
 `useCan` also applies the archive rule from the cached channel rows. `useCan({ ignoreArchive: true })` leaves it out, for the Settings tab, the unarchive control and the removal of members, which must stay reachable on an archived channel.
 
-A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends the user from a tab whose `requires` their grants lack to the first tab they allow, or to the channel's default path. When the memberships cannot be read, it lets the user through and the server decides.
+A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends the user from a tab whose `requires` their grants lack to the first tab they allow, or to the channel's default path. When the memberships cannot be loaded, it lets the user through and the server decides.
 
-## Enforcement paths
+## Enforcement points
 
 | Path | Guard or helper | What it checks | On failure |
 | --- | --- | --- | --- |
 | Guard chain | [Guards](#guards) | Who acts, and whether they are in the tenant and the organization. Never consults the policy matrix. | 4xx before the handler ([Refusals](#refusals)) |
 | Single row | `getValidProduct`, `getValidChannel` | Loads the row, checks it is in the request's tenant and organization, runs the permission engine | 404 for a row the caller may not read, 403 for a denied action on one it reads |
-| Create and move | `resolveRowHome` | No row exists in the home yet. The home channel is read as the caller's actor, past a key's access scopes, and the create check runs on the row as placed there | 404 for a home the caller may not read, 403 for a denied create in one it reads |
+| Create and move | `resolveRowHome` | No row exists in the home yet. The read of the home channel is checked for the caller's actor, without an API key's access scopes, and the create check runs on the row as placed there | 404 for a home the caller may not read, 403 for a denied create in one it reads |
 | Bulk | `splitByPermission` | The single-row checks for every id | Refused ids listed, a row a batch update's write refuses with 403 among them. 403 only when nothing is allowed |
-| Product list | `listedProductsWhere`, `ownDraftsWhere` | The engine's read grants as SQL, inside the request's tenant and organization and bound to no host ([The grants a list reads](#the-grants-a-list-reads)). Never loads rows to filter them | An empty list |
+| Product list | `listedProductsWhere`, `ownDraftsWhere` | The engine's read grants as SQL, inside the request's tenant and organization and bound to no host ([Read grants for a list](#read-grants-for-a-list)). Never loads rows to filter them | An empty list |
 | Channel list | `readableChannelsWhere` | The engine's read grants as SQL, inside the request's tenant where it has one, published or a draft the caller reads | An empty list |
-| Rows of one host | `boundRowsWhere` | The host's single-row read, then the published rows bound to it | 404 for a host the caller may not read |
+| Rows of one host | `boundRowsWhere` | The host's single-row check, then the published rows bound to it | 404 for a host the caller may not read |
 | SSE dispatch | `accessDecisions` | One `checkAccessPerActor` per change or signal over the organization's subscribers | No frame. A change sent too wide leaks data because announced rows are fetchable |
-| Catchup views | `viewReadStatus` | May the caller see an organization's frontier of a type | `opaque` or `forbidden` |
+| Catchup lanes | `laneStatus` | May the caller see an organization's frontier of a type | `opaque` or `forbidden` |
 
 **Any grant the single-row path honours must appear in lists and over SSE**.
 
-The Yjs relay decides an edit with the same engine, in its own process and without a call to the API. When a socket opens, it reads the row and the user's memberships in one tenant transaction and asks `checkAccess` for `update`. When an actor loses access during the session, the token route refuses the socket's next renewal, the socket closes within 90 seconds, and a reconnect is authorized again.
+The Yjs relay decides an edit with the same engine, in its own process and without a call to the API. When a socket opens, it reads the row and the user's memberships in one tenant transaction and asks `checkAccess` for `update`. When an actor loses access during the session, the Yjs token route refuses the socket's next renewal, the socket closes within 90 seconds, and a reconnect is authorized again.
 
-A channel's total and newest-post times of a type reach only a reader who reads every row of that type below the channel, whoever wrote it: an organization-wide read, or a grant at the channel or above it that reaches every row below it, with no row condition. Any other reader gets the counts without that type. Counters hold every live, published row bound to no host.
+A channel's total and newest-post times of a type reach only a reader who reads every row of that type below the channel, whoever wrote it: an organization-wide read, or a grant at the channel or above it that reaches every row below it, with no row condition. Any other reader gets the counts without that type. Counters hold every existing, published row bound to no host.
 
 A members list counts, per member, the rows the reader can list: its numbers are the reader's view of a member, never a total. How many channels of a type a member is in follows the channel rule, and takes a read of all the people below the channel too.
 
-An aggregate your app counts in its own query filters by `listedProductsWhere` or follows the channel rule, or it counts rows a viewer cannot list.
+An aggregate your app counts in its own query filters by `listedProductsWhere` or follows the channel rule, or it counts rows a reader cannot list.
 
 ### Guards
 
@@ -342,14 +342,14 @@ Organization content runs behind `[userGuard, tenantGuard, orgGuard]`. Where an 
 | Guard | Admits | Refuses with |
 | --- | --- | --- |
 | `publicGuard` | Anyone, with no actor | Nothing |
-| `userGuard` | A session cookie: the signed-in user. The actor's bindings leave out a tenant whose sign-in policy refuses the session | 401 |
+| `userGuard` | A session cookie: the signed-in user. The actor's bindings leave out a tenant whose sign-in methods refuse the session | 401 |
 | `machineGuard` | An API key or an access token other than an installed LTI tool's, masked by its scopes, never a system admin | 401; 403 from a browser origin |
 | `tokenGuard` | An access token other than an installed LTI tool's, for the MCP face | 401 |
 | `ltiToolGuard` | An installed LTI tool's access token alone, with the binding its tab that opens implies in exactly the channel in the path ([LTI](./LTI.md#serving-members)) | 401 |
 | `actorGuard` | Any of the three proofs | 401, 403 |
-| `tenantGuard` | An actor with a foothold in the URL's tenant, a service account only in its tenant. Applies the tenant's sign-in policy | 403 `forbidden`, `sso_required` |
+| `tenantGuard` | An actor with a foothold in the URL's tenant, a service account only in its tenant. Applies the tenant's sign-in methods | 403 `forbidden`, `sso_required` |
 | `orgGuard` | The URL's organization in the tenant `tenantGuard` admitted to, for an actor bound to it or to a channel below it | 404 |
-| `stepUpGuard`, `stepUpCodeGuard`, `stepUpEnrollGuard`, `stepUpFactorGuard` | A session that recently proved its user again, as much as the action asks | 403 `step_up_required` |
+| `stepUpGuard`, `stepUpCodeGuard`, `stepUpEnrollGuard`, `stepUpFactorGuard` | A session that recently proved its user again, as much as the route asks | 403 `step_up_required` |
 | `sysAdminGuard` | A system admin from an allowed IP address, on a session that proved a second factor, recently for a write | 403 `no_sysadmin`, `step_up_required` |
 
 ## Refusals
@@ -363,12 +363,12 @@ The members an answer names beside its type, such as `resource`, are top-level m
 | Situation | Answer | Why |
 | --- | --- | --- |
 | The tenant: missing, inactive, none of the actor's, or not an API key's tenant | 403 `forbidden`, `resource: 'tenant'` | A tenant id is no secret: every member knows it, and the one answer only says "not yours" |
-| Anything under a tenant the caller may not read, missing and unreadable alike: an organization the tenant does not hold, a channel or product, a home channel named in a list query or a create, an invitation | 404 `not_found` with `entityType` | A 403 would confirm the id. A key or token without the scope of a type the route reaches beyond its own reads it as missing too, except the home a create names |
+| Anything under a tenant the caller may not read, missing and unreadable alike: an organization the tenant does not hold, a channel or product, a home channel named in a list query or a create, an invitation | 404 `not_found` with `entityType` | A 403 would confirm the id. An API key or access token without the scope of a type the route reaches beyond its own gets the same 404, except the home a create names |
 | An action denied on a row the caller reads, a create its home denies, or a bulk call where nothing is allowed | 403 `forbidden`, `entityType` | The caller already knows the row |
-| A key or token whose scopes cover none of those the route declares | 403 `forbidden`, `reason: 'insufficient_scope'`, `scope` | The answer confirms no id: the refusal comes before any row is read |
+| An API key or access token whose scopes cover none of those the route declares | 403 `forbidden`, `reason: 'insufficient_scope'`, `scope` | The answer confirms no id: the refusal comes before any row is loaded |
 | A channel's members or invitations, or an invite, for a caller whose roles do not read that channel's people | 403 `forbidden`, `entityType: 'user'` | The caller reads the channel: the answer names what it may not read |
 | A write in an archived channel, or into one | 403 `channel_archived` with `entityType` | The caller reads the channel, so the answer names the state that refuses, not the id |
-| A role above the caller's on the channel: granted, or held by the member or service account acted on | 403 `forbidden`, `reason: 'role_exceeds_actor'`, `role` | The caller may act on the channel: the answer names the role it may not hand out |
+| A role above the caller's on the channel: assigned, or held by the member or service account acted on | 403 `forbidden`, `reason: 'role_exceeds_actor'`, `role` | The caller may act on the channel: the answer names the role it may not hand out |
 | A membership in a channel the menu nests, for someone outside its parent | 403 `parent_membership_required` with the parent's `entityType` | The channel's place decides, not a role: the answer names the channel to join first |
 | A list option the caller may not use, such as another user's role filter | 403 `forbidden`, `reason` | Refused, never dropped: a dropped option answers a narrower question with the wider list |
 | Another user the caller does not see, missing and unseen alike | 403 `forbidden`, `entityType: 'user'` | One answer hides existence, as a 404 would |
@@ -378,9 +378,9 @@ The members an answer names beside its type, such as `resource`, are top-level m
 | A link or invitation of another account than the signed-in one | 409 `user_mismatch` | The request conflicts with the signed-in account, not with the request's shape |
 | An institution account, or an address the institution asserted, that another account holds | 409 `sso_conflict` or `sso_email_exists` | The caller's state, not a fault of the app |
 | Not signed in, or a session that ended | 401 `unauthorized`, `no_session`, `session_expired` or `session_revoked` | The frontend sends a person to sign-in on these four alone |
-| A tenant quota that is full | 403 `restrict_by_app`, or `restrict_by_org` for member seats | The tenant's policy, not a rate. Waiting does not lift it, so never a 429 |
+| A tenant quota that is full | 403 `restrict_by_app`, or `restrict_by_org` for member seats | The tenant's quota, not a rate. Waiting does not lift it, so never a 429 |
 | A tenant's invitation emails for the day spent | 429 `invitation_limit_reached` with `retryAfter` | A rate: the next day lifts it, and a system admin raises the tenant's `invitationEmailsPerDay` |
-| An account-security route without the recent proof it asks | 403 `step_up_required` naming the methods | `withStepUp` opens the proof dialog on it and runs the action again |
+| An account-security route without the recent proof it asks | 403 `step_up_required` naming the methods | `withStepUp` opens the proof dialog on it and sends the request again |
 | A sign-in method the tenant does not allow for this person | 403 `sso_required` with the connection | The tenant decides how the people it knows through a connection sign in |
 
 ## What members see
@@ -406,13 +406,13 @@ If you change what members see, change the privacy statement too: it tells users
 
 ## System admins
 
-A system admin holds the `admin` system role, which counts only on a request from an allowed address, on a session that proved a second factor ([Authentication](./AUTHENTICATION.md)). It opens the system routes: accounts, tenants and their SSO connections, requests and the newsletter. Every write there needs that factor proven on the session within the step-up window. A user's profile lists only the organizations the admin shares with that user.
+A system admin holds the `admin` system role, which counts only on a request from an allowed address, on a session that proved a second factor ([Authentication](./AUTHENTICATION.md)). It opens the system routes: accounts, tenants and their SSO connections, submissions and the newsletter. Every write there needs that factor proven on the session within the step-up window. A user's profile lists only the organizations the admin shares with that user.
 
-A system admin never reaches a user's inbox, menu, preferences or exports. Of a user's account security they reach only recovery: signing the person out everywhere or removing a lost factor, each emailed to the person. Recovery and deletion never reach their own account or another system admin's.
+A system admin never reaches a user's inbox, menu, notification preferences or exports. Of a user's account security they reach only recovery: signing the person out everywhere or removing a lost factor, each emailed to the person. Recovery and deletion never reach their own account or another system admin's.
 
 Inside a tenant the role gives nothing. To work in an organization, a system admin joins it from the tenants table: a system write that gives the organization's most privileged role, and raises a lower one the admin holds there. A join takes a seat: a tenant without a free seat refuses it until its quota is raised, and a tenant that serves no one refuses it.
 
-From then on the admin is a member like any other. Their writes there ask for a step-up only where a member's do, and the tenant's sign-in policy and quotas bind them. The organization's admins see the join in the member list and its activities, and each later change under the admin's name. Nobody acts as another user.
+From then on the system admin is a member like any other. Their writes there ask for a step-up only where a member's do, and the tenant's sign-in methods and quotas bind them. The organization's admins see the join in the member list and its activities, and each later change under the system admin's name. Nobody acts as another user.
 
 Support reads before it writes: the users table before the join, the organization's members page after it. To see a page as a given role sees it, invite an account with no system role at that role, and remove it after the case. Make the change as yourself, tell the user what changed, then leave the organization as any member does. Never hand anyone a session.
 

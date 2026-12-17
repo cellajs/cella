@@ -19,7 +19,7 @@ function attachmentRow(overrides: Record<string, unknown> = {}): Record<string, 
 
 describe('parseMessage: removed tombstones', () => {
   // The retention job removes tombstones every client already learned of; their removal must not reach anyone again.
-  it('drops the hard delete of a tombstone and keeps the hard delete of a live row', () => {
+  it('drops the hard delete of a tombstone and keeps the hard delete of an existing row', () => {
     const tombstone = parseMessage(dmlMessage('delete', 'attachments', attachmentRow({ deleted_at: '2026-06-01T10:00:00.000Z' })));
     const live = parseMessage(dmlMessage('delete', 'attachments', attachmentRow({ deleted_at: null })));
 
@@ -29,8 +29,8 @@ describe('parseMessage: removed tombstones', () => {
 });
 
 describe('parseMessage: updates', () => {
-  // A write that changes no field still moves updated_at and the stamp.
-  it('records no activity for an update of only updatedAt and the stamp, and the fields of the diff for any other', () => {
+  // A write that changes no field still moves updated_at and the `stx`.
+  it('records no activity for an update of only updatedAt and the `stx`, and the fields of the diff for any other', () => {
     const stored = attachmentRow({
       name: 'Report',
       updated_at: '2026-07-01T10:00:00.000Z',

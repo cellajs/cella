@@ -34,7 +34,7 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Archive channel',
     description:
-      'Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists read, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.',
+      'Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, until it is unarchived. It stays readable and keeps streaming, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists go by, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.',
     request: { params: tenantOrgParamSchema, body: jsonBody(channelArchiveBodySchema) },
     responses: {
       200: json(
@@ -87,8 +87,8 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Stream catchup',
     description:
-      'Fetch what a client missed since its last sync: a frontier per declared view (an organization, a product type and its cursor in the body), and per organization the versions of its versioned signals.',
+      'Fetch what a client missed since its last sync: a frontier per declared lane (an organization, a product type and its cursor in the body), and per organization the counters of its counted signals.',
     request: { body: jsonBody(streamCatchupBodySchema) },
-    responses: { 200: json('Catchup summary', streamCatchupResponseSchema, mockCatchupResponse()) },
+    responses: { 200: json('Catchup answer', streamCatchupResponseSchema, mockCatchupResponse()) },
   }),
 });

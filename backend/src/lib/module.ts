@@ -89,7 +89,7 @@ export interface BackendService {
 /** A product's hooks, which the Yjs and notification modules look up by `entityType`; one module declares each product. */
 export interface ProductModuleConfig {
   entityType: ProductEntityType;
-  /** The update operation the relay saves each merged document through: it makes the description collaborative. */
+  /** The update operation the relay materializes each merged document through: it makes the description collaborative. */
   yjsMaterializer?: YjsMaterializer;
   /** Makes the product a notification source; `{}` takes the table-derived defaults. */
   notifications?: ModuleNotifications;
@@ -97,7 +97,7 @@ export interface ProductModuleConfig {
 
 /**
  * Shared module metadata plus backend-only capabilities.
- * A module reacts to another module's write through `onMutation`, called at load.
+ * A module reacts to another module's write through `onMutation`, called at boot.
  */
 export interface BackendModule extends ModuleConfig {
   product?: ProductModuleConfig;

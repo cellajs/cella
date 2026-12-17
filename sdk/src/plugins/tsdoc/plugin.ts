@@ -56,7 +56,7 @@ function extractResponseCodes(responses: IR.ResponsesObject): string | undefined
 }
 
 function extractParamTags(location: 'path' | 'query', parameters: Record<string, IR.ParameterObject> = {}): string[] {
-  // Parameters are keyed in lower case; the parameter keeps its own name.
+  // Parameters are looked up in lower case; the parameter keeps its own name.
   return Object.values(parameters).map((parameter) => paramTag(location, parameter.name, parameter.schema, parameter.required ?? false));
 }
 

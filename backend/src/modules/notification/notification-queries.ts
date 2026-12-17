@@ -81,15 +81,15 @@ export async function countUnreadByUser(ctx: DbContext, reader: InboxReader): Pr
   return row?.count ?? 0;
 }
 
-/** Which of the user's unread rows to mark: all of them, the given ids (none for an empty list), or one context's. */
-export type MarkReadScope = { all: true } | { ids: string[] } | { contextId: string };
+/** Which of the user's unread rows to mark: all of them, the given ids (none for an empty list), or one thread's. */
+export type MarkReadScope = { all: true } | { ids: string[] } | { threadId: string };
 
 /** Marks the user's unread rows in `scope` read. Idempotent. */
 export async function markNotificationsRead(ctx: DbContext, { userId, scope }: { userId: string; scope: MarkReadScope }): Promise<number> {
   if ('ids' in scope && scope.ids.length === 0) return 0;
   const filters = [eq(notificationsTable.userId, userId), isNull(notificationsTable.readAt)];
   if ('ids' in scope) filters.push(inArray(notificationsTable.id, scope.ids));
-  if ('contextId' in scope) filters.push(eq(notificationsTable.contextId, scope.contextId));
+  if ('threadId' in scope) filters.push(eq(notificationsTable.threadId, scope.threadId));
 
   const updated = await ctx.var.db
     .update(notificationsTable)
@@ -131,7 +131,7 @@ export type NotificationInsert = Required<
     | 'kind'
     | 'productType'
     | 'subjectId'
-    | 'contextId'
+    | 'threadId'
     | 'channelId'
     | 'channelType'
     | 'organizationId'
@@ -169,7 +169,7 @@ export async function insertNotificationsIgnoringDuplicates(
   return candidates.filter((row) => writtenIds.has(row.id));
 }
 
-/** Always the identified variant: these are known users, never the anonymous actor. */
+/** Always the identified variant: these are known users, never a visitor. */
 type UserAccess = Extract<Access<MembershipBase>, { actorId: string }>;
 
 /**
@@ -263,8 +263,8 @@ export async function stampNotificationsEmailed(ctx: DbContext, { ids }: { ids: 
 }
 
 /**
- * A tenant's sign-in policy does not apply here: a job reads no session.
- * A row whose transaction began before the run and committed after this read falls in no window: no digest carries it.
+ * A tenant's sign-in methods do not apply here: a job reads no session.
+ * A row whose transaction began before the run and committed after this read falls in no digest window: no digest carries it.
  */
 const undigestedRows = (since: SQL | string, before: string) => sql`${notificationsTable.readAt} is null
   and ${notificationsTable.emailedAt} is null
@@ -274,7 +274,7 @@ const undigestedRows = (since: SQL | string, before: string) => sql`${notificati
   and ${servingTenantWhere(notificationsTable.tenantId)}`;
 
 interface FindDueDigestRecipientsOpts {
-  /** The run's start: every window ends there. */
+  /** The run's start: every digest window ends there. */
   runAt: string;
   /** Start of the run's day: a recipient already run since then is not due. */
   dayStart: string;
@@ -283,7 +283,7 @@ interface FindDueDigestRecipientsOpts {
 }
 
 /**
- * Recipients whose digest is due; a window starts at `lastDigestAt`, never more than the cadence plus a day back.
+ * Recipients whose digest is due; a digest window starts at `lastDigestAt`, never more than the cadence plus a day back.
  * The limit keeps a first digest, and the first after the digest was off, to recent rows.
  * @returns `windowStart` as driver text for `findUndigestedNotifications`, never parsed into a JavaScript `Date`.
  */
@@ -291,7 +291,7 @@ export async function findDueDigestRecipients(ctx: DbContext, { runAt, dayStart,
   const digest = sql<DigestFrequency>`coalesce(${notificationPreferencesTable.digest}, ${defaultPreferences.digest})`;
   const cadences: DigestFrequency[] = includeWeekly ? ['daily', 'weekly'] : ['daily'];
   const reach = sql`case when ${digest} = 'weekly' then interval '8 days' else interval '2 days' end`;
-  // greatest() skips nulls: without a stamp the window starts at the furthest reach.
+  // greatest() skips nulls: without a stamp the digest window starts at the furthest reach.
   const windowStart = sql<string>`greatest(${notificationPreferencesTable.lastDigestAt}, ${runAt}::timestamptz - ${reach})`;
   const hasUndigested = sql`exists (
     select 1 from ${notificationsTable}
@@ -327,9 +327,9 @@ export async function findDueDigestRecipients(ctx: DbContext, { runAt, dayStart,
 /** One recipient's digest window `[since, before)`. */
 export interface FindUndigestedNotificationsOpts {
   userId: string;
-  /** The window's start, as `findDueDigestRecipients` gave it. */
+  /** The digest window's start, as `findDueDigestRecipients` gave it. */
   since: string;
-  /** The run's start, where the window ends. */
+  /** The run's start, where the digest window ends. */
   before: string;
   limit: number;
 }
@@ -337,7 +337,7 @@ export interface FindUndigestedNotificationsOpts {
 /** The rows of a user's digest window, oldest first. */
 export async function findUndigestedNotifications(ctx: DbContext, { userId, since, before, limit }: FindUndigestedNotificationsOpts) {
   return ctx.var.db
-    .select(pick(notificationsTable, ['kind', 'productType', 'subjectId', 'channelId', 'contextId', 'tenantId']))
+    .select(pick(notificationsTable, ['kind', 'productType', 'subjectId', 'channelId', 'threadId', 'tenantId']))
     .from(notificationsTable)
     .where(and(eq(notificationsTable.userId, userId), undigestedRows(since, before)))
     .orderBy(asc(notificationsTable.createdAt))
@@ -346,11 +346,11 @@ export async function findUndigestedNotifications(ctx: DbContext, { userId, sinc
 
 interface SettleDigestWindowOpts {
   userId: string;
-  /** The run's start, where the user's next window starts. */
+  /** The run's start, where the user's next digest window starts. */
   ranAt: string;
 }
 
-/** Settles a recipient's window once their digest went out or had nothing to say. */
+/** Settles a recipient's digest window once their digest went out or had nothing to say. */
 export async function settleDigestWindow(ctx: DbContext, { userId, ranAt }: SettleDigestWindowOpts): Promise<void> {
   await ctx.var.db
     .insert(notificationPreferencesTable)

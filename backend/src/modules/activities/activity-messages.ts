@@ -11,7 +11,7 @@ import { boundedRecord } from '#/schemas/common-schemas';
 const hashSchema = z.string().max(64);
 
 /** Where a request or a job came from: hashes of the IP and its subnet, never the raw IP. */
-const activityContextSchema = z.object({
+const sourceDetailsSchema = z.object({
   ipHash: hashSchema.optional(),
   ipSubnetHash: hashSchema.optional(),
   /** ISO 3166-1 alpha-2 region code. */
@@ -23,15 +23,15 @@ const activityContextSchema = z.object({
   job: z.string().max(maxLength.field).optional(),
 });
 
-export type ActivityContext = z.infer<typeof activityContextSchema>;
+export type SourceDetails = z.infer<typeof sourceDetailsSchema>;
 
 /**
- * Body of the transactional `activityContextPrefix` message; CDC records it with each change of its transaction.
+ * Body of the transactional `provenancePrefix` message; CDC records it with each change of its transaction.
  * Each limit matches its `activities` column: a body that parses always inserts.
  */
-export const writeContextSchema = z.object({
+export const writeProvenanceSchema = z.object({
   source: z.enum(activitySources).extract(['request', 'job']),
-  /** Null for a context without an actor, e.g. a job's: the activity takes the row's writer column. */
+  /** Null for a provenance without an actor, e.g. a job's: the activity takes the row's writer column. */
   actorId: z.uuid().nullable(),
   proofType: z.enum(proofTypes).nullable(),
   proofId: z.string().max(maxLength.id).nullable(),
@@ -40,10 +40,10 @@ export const writeContextSchema = z.object({
     .string()
     .regex(/^[0-9a-f]{32}$/)
     .nullable(),
-  context: activityContextSchema.nullable(),
+  sourceDetails: sourceDetailsSchema.nullable(),
 });
 
-export type WriteContext = z.infer<typeof writeContextSchema>;
+export type WriteProvenance = z.infer<typeof writeProvenanceSchema>;
 
 /** Values a security event's `details` holds: a detail never nests an object. */
 const detailValueSchema = z.union([z.string().max(maxLength.field), z.number(), z.boolean(), z.null()]);
@@ -51,7 +51,7 @@ const detailValueSchema = z.union([z.string().max(maxLength.field), z.number(), 
 export type ActivityDetails = Record<string, z.infer<typeof detailValueSchema>>;
 
 /** Body of the non-transactional `securityEventPrefix` message, which CDC records as an activity of its own. */
-export const securityEventMessageSchema = writeContextSchema.extend({
+export const securityEventMessageSchema = writeProvenanceSchema.extend({
   source: z.enum(activitySources).exclude(['legacy']),
   // The API emits only a declared type; CDC loads no module and checks only the text's length.
   type: z.custom<SecurityEventType>((value) => typeof value === 'string' && value.length > 0 && value.length <= maxLength.field),

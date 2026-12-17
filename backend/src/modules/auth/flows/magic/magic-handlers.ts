@@ -8,7 +8,11 @@ import { findFollowedInvitation } from '#/modules/auth/core/invitations/operatio
 import { registerLinkOpener } from '#/modules/auth/core/tokens/operations/open-link-token';
 import { forgetMagicLinkRequest, redeemToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { authMagicLinkRoutes } from '#/modules/auth/flows/magic/magic-routes';
-import { holdMagicLinkOutsideItsBrowser, readHeldMagicLink, readOpenableMagicLink } from '#/modules/auth/flows/magic/operations/magic-link-browser';
+import {
+  holdMagicLinkOutsideItsBrowser,
+  readOpenableMagicLink,
+  readPendingMagicLink,
+} from '#/modules/auth/flows/magic/operations/magic-link-browser';
 import { resolveMagicLinkAccount } from '#/modules/auth/flows/magic/operations/magic-sign-up';
 import { sendMagicLinkOp } from '#/modules/auth/flows/magic/operations/send-magic-link';
 import { signInWithMagicLink } from '#/modules/auth/flows/magic/operations/sign-in-with-magic-link';
@@ -34,14 +38,14 @@ app.openapi(authMagicLinkRoutes.sendMagicLink, async (ctx) => {
   return ctx.body(null, 204);
 });
 
-app.openapi(authMagicLinkRoutes.getHeldMagicLink, async (ctx) => {
-  const token = await readOpenableMagicLink(readHeldMagicLink(ctx));
+app.openapi(authMagicLinkRoutes.getPendingMagicLink, async (ctx) => {
+  const token = await readOpenableMagicLink(readPendingMagicLink(ctx));
   // The full address: a masked one looks alike for two accounts on one domain, and a planted link would pass unnoticed.
   return ctx.json({ email: token.email }, 200, { 'Cache-Control': 'no-store' });
 });
 
 app.openapi(authMagicLinkRoutes.confirmMagicLink, async (ctx) => {
-  const rawToken = readHeldMagicLink(ctx);
+  const rawToken = readPendingMagicLink(ctx);
 
   const followed = await findFollowedInvitation(ctx);
   // Redeemed like opening the link in its own browser, including the refusal while signed in as someone else.

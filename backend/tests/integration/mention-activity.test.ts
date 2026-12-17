@@ -33,7 +33,7 @@ const mentionDocument = (userId: string) =>
   ]);
 
 /** One client edit stays one `updated` activity: sync and the notification fan-out read the activities. */
-describe.skipIf(process.env.TEST_MODE !== 'full')('Mention edit activity', async () => {
+describe.skipIf(process.env.TEST_SUITE !== 'full')('Mention edit activity', async () => {
   const call = await createAppClient();
   let cdcHarness: Awaited<ReturnType<typeof startInProcessCdcWorker>>;
   let tenant: TestTenant;
@@ -66,14 +66,14 @@ describe.skipIf(process.env.TEST_MODE !== 'full')('Mention edit activity', async
     );
     await insertAttachmentRow({ ...row, deletedBy: null });
 
-    // The insert's seq stamp marks the worker as caught up with the row.
+    // The insert's seq marks the worker as caught up with the row.
     await waitFor(
       async () => {
-        const [stamped] = await db.select({ seq: attachmentsTable.seq }).from(attachmentsTable).where(eq(attachmentsTable.id, attachmentId));
-        return (stamped?.seq ?? 0) > 0;
+        const [sequenced] = await db.select({ seq: attachmentsTable.seq }).from(attachmentsTable).where(eq(attachmentsTable.id, attachmentId));
+        return (sequenced?.seq ?? 0) > 0;
       },
       15_000,
-      'CDC insert stamp on the attachment',
+      'CDC seq on the attachment insert',
     );
   });
 

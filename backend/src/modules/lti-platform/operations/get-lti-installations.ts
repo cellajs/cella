@@ -40,6 +40,6 @@ export const toLtiInstallation = ({ account, installation, client }: LtiInstalla
 /** The LTI installations of the organization's tenant, for a caller who may update the organization. */
 export async function getLtiInstallationsOp(ctx: UserContext & OrgContext, { orderBy }: z.infer<typeof listLtiInstallationsQuerySchema>) {
   await getValidChannel(ctx, ctx.var.organizationId, 'organization', 'update');
-  const records = await findLtiInstallations(ctx, { tenantId: ctx.var.tenantId, order: orderBy.order });
+  const records = await findLtiInstallations(ctx, { tenantId: ctx.var.tenantId, direction: orderBy.direction });
   return withActorRefs(ctx, records.map(toLtiInstallation));
 }

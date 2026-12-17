@@ -12,8 +12,8 @@ import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { usersTable } from '#/modules/user/user-db';
 
-/** `held` waits unsent for the draft channel's publish; `declined` bars re-inviting the address until swept. */
-export const invitationStatuses = ['held', 'pending', 'declined'] as const;
+/** `draft` waits unsent for its channel's publish; `declined` bars re-inviting the address until swept. */
+export const invitationStatuses = ['draft', 'pending', 'declined'] as const;
 export type InvitationStatus = (typeof invitationStatuses)[number];
 
 /** Invitations to a channel; an accept replaces the row with a membership. */

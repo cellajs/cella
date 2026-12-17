@@ -38,7 +38,7 @@ import { serviceResource } from './otel-resource.ts';
 import type { OtlpSignal } from './otlp-sink.ts';
 import { type ObservedPool, registerPoolMetrics } from './pool-metrics.ts';
 import { registerProcessMetrics } from './process-metrics.ts';
-import type { ServiceIdentity } from './service-identity.ts';
+import type { ServiceTelemetry } from './service-name.ts';
 import { createRedactingSpanProcessor } from './tracing/redacting-span-processor.ts';
 
 const exportOffMsg = '[otel] telemetry export is off: set OTEL_EXPORTER_OTLP_ENDPOINT, or monitoring.otlpEndpoint and OTEL_EXPORTER_OTLP_HEADERS';
@@ -104,7 +104,7 @@ const samplerFromEnv = (): Sampler => {
 };
 
 export interface OtelSDKOptions {
-  service: ServiceIdentity;
+  service: ServiceTelemetry;
   /** Registered by `start()` when spans are recorded; each hooks module loading from its construction on. */
   instrumentations?: Instrumentation[];
   /** Additional span processors (e.g. SpanStoreProcessor for devtools/debug logging). */
@@ -304,7 +304,10 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
       // 0 is ExportResultCode.SUCCESS, inlined like the severity.
       if (result.code !== 0) throw result.error ?? new Error('export rejected');
     } catch (err) {
-      console.error(`[otel] ${serviceName}: Failed to export to ingest:`, errorText(err));
+      // On a developer's machine a refused connection is a monitor that is not running.
+      const notRunning = appConfig.isLocal && err instanceof Error && 'code' in err && err.code === 'ECONNREFUSED';
+      if (notRunning) console.info(`[otel] ${serviceName}: nothing listens at the OTLP endpoint, telemetry is dropped`);
+      else console.error(`[otel] ${serviceName}: Failed to export to ingest:`, errorText(err));
     }
   }
 

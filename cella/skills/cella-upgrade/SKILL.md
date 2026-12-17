@@ -46,7 +46,7 @@ advances one stage (steps 6 and 7).
 3. Once the first run has merged, read the alignments that arrived (`pnpm cella align`, steps 1 and 2
    of the `align` skill) BEFORE resolving conflicts; conflicts usually belong to one of them.
 4. Skim `git log --oneline <old>..cella-upstream/main`. Upstream commits that ADOPT this app's
-   contributions come back as conflicts where ours = theirs + app payload.
+   contributions come back as conflicts where ours = theirs + app code.
 
 ## 2. Conflict triage
 
@@ -132,7 +132,7 @@ commit; `--json` lists `{ path, status }` per file). Follow-up triage commits ma
 | Same as the head of the app's own open upstream PR (`git fetch cella-upstream pull/<n>/head`, then `git diff FETCH_HEAD -- <path>` is empty) | Pending upstream: keep it, and take the PR's copy in a conflict. It clears at the first upgrade after the PR merges; upgrade after that merge where you can. |
 | No fork marker, no known axis | Accidental drift: revert the file to upstream. |
 | Generic improvement the app authored | Contribute upstream; do not protect. Nothing to run in the app: the template maintainers adopt it from the app's trunk with `pnpm cella adopt`, a template-side command that needs `forks` in the config. |
-| App payload inside a cella-owned barrel/registry | Move the payload to a fork-owned file, import it directly, revert the barrel. |
+| App code inside a cella-owned barrel/registry | Move the app code to a fork-owned file, import it directly, revert the barrel. |
 | The app's own file in a cella-owned folder (a seed, a test, a helper in `shared/src`) | Keep its plain name, with no entry: the upgrade merges only what the template ships, and `.app.` marks a file the template reads. |
 | Real fork axis on a cella-owned file | Every delta gets a `// fork:` marker. Pin only after auto-merge has mangled the file at least once. |
 | App identity (locales, release config, root docs) | Add to `ignored` (never merged). The brand needs no entry: `brand/` is pinned by name and `pnpm cella brand` writes the rest. |

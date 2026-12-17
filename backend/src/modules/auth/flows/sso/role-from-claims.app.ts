@@ -21,8 +21,8 @@ export interface SsoRoleFacts {
  * it that administers nothing (`capFederationRole`): an institution names no inviter whose rank could allow more. The
  * organization's `defaultRole` only preselects a form.
  *
- * Consulted once, when the membership is created: on a first sign-in, or when a user connects their institution
- * account and holds no membership there yet. Later sign-ins never change a role, and an invitation to the
+ * Consulted once, when the membership is created: on a first sign-in, or when a user adds their institution
+ * identity and holds no membership there yet. Later sign-ins never change a role, and an invitation to the
  * organization names its own role, so it never reaches this function.
  */
 export const roleFromClaims = (_facts: SsoRoleFacts): OrganizationRole => hierarchy.getLeastPrivilegedRole('organization');

@@ -13,7 +13,7 @@ import { Button } from '~/modules/ui/button';
 import { dateRelative, dateShort } from '~/utils/format-date';
 import { regionName } from '~/utils/region-name';
 
-export const isLiveSession = (session: Session) => session.revokedAt === null && new Date(session.expiresAt).getTime() > Date.now();
+export const isActiveSession = (session: Session) => session.revokedAt === null && new Date(session.expiresAt).getTime() > Date.now();
 
 export const sessionEndedAt = (session: Session) => session.revokedAt ?? session.expiresAt;
 
@@ -26,7 +26,7 @@ const statuses = {
 
 const sessionStatus = (session: Session): keyof typeof statuses => {
   if (session.revokedAt !== null) return 'signed_out';
-  if (!isLiveSession(session)) return 'expired';
+  if (!isActiveSession(session)) return 'expired';
   return session.current ? 'current' : 'active';
 };
 
@@ -47,9 +47,9 @@ export function SessionTile({ session, isCurrentDevice, onRevoke, loading }: Ses
   const authMethodLabel = (method: Session['authMethod']) => (isDeclaredFederation(method) ? appConfig.federations[method].name : t(`c:${method}`));
 
   const status = sessionStatus(session);
-  const isLive = status === 'current' || status === 'active';
+  const isActive = status === 'current' || status === 'active';
   const countryName = session.ipRegionCode ? regionName(session.ipRegionCode, i18n.language) : null;
-  const when = isLive ? t('c:signed_in_relative', { time: dateRelative(session.createdAt) }).toLowerCase() : dateShort(sessionEndedAt(session));
+  const when = isActive ? t('c:signed_in_relative', { time: dateRelative(session.createdAt) }).toLowerCase() : dateShort(sessionEndedAt(session));
 
   return (
     <DeviceTile

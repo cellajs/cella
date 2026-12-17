@@ -22,7 +22,7 @@ export type TableMeta = (
   /** Long-text and unserved keys, stripped from row images. */
   strippedKeys: ReadonlySet<string>;
   /** Keys whose old and new values go into an activity's `changes`. */
-  auditedColumns: readonly string[];
+  recordedColumns: readonly string[];
 };
 
 /** Counts per channel key: a flush's deltas or a counter row's totals. */

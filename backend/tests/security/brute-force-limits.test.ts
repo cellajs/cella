@@ -6,7 +6,7 @@ import { checkEmail, confirmMagicLink, getLtiKeySet, openLinkToken, sendMagicLin
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { getAdminDb } from '#/db/db';
+import { getMaintenanceDb } from '#/db/db';
 import { keyPartOf } from '#/middlewares/rate-limiter/buckets';
 import { ltiKeySetLimiter } from '#/middlewares/rate-limiter/limiters';
 import { rateLimitsTable } from '#/middlewares/rate-limiter/rate-limits-db';
@@ -190,10 +190,10 @@ describe('brute-force budgets', async () => {
     expect(blocked.response.status).toBe(429);
     // The refusal names the wait alone, and the table counts the client under a pseudonym, never its address.
     expect(membersOf(blocked.error)).toEqual({ retryAfter: expect.any(Number) });
-    const keys = getAdminDb('rate limit test').select({ key: rateLimitsTable.key }).from(rateLimitsTable);
+    const keys = getMaintenanceDb('rate limit test').select({ key: rateLimitsTable.key }).from(rateLimitsTable);
     expect(await keys.where(like(rateLimitsTable.key, `%${ip}%`))).toEqual([]);
     expect(
-      await getAdminDb('rate limit test')
+      await getMaintenanceDb('rate limit test')
         .select({ key: rateLimitsTable.key })
         .from(rateLimitsTable)
         .where(eq(rateLimitsTable.key, `emailEnum_limit:${keyPartOf('ip', ip)}`)),
@@ -326,7 +326,7 @@ describe('brute-force budgets', async () => {
     expect((await attempt(totpCode())).status).toBe(429);
 
     // The lockout runs out in the database, which every process reads.
-    await getAdminDb('rate limit test')
+    await getMaintenanceDb('rate limit test')
       .update(rateLimitsTable)
       .set({ expire: new Date(Date.now() - 1000) })
       .where(eq(rateLimitsTable.key, `totpAccount:userId:${user.id}`));
@@ -367,7 +367,7 @@ describe('brute-force budgets', async () => {
 
     for (let attempt = 0; attempt < points; attempt++) expect(await read()).toBe(404);
     expect(await read()).toBe(429);
-    const buckets = await getAdminDb('rate limit test')
+    const buckets = await getMaintenanceDb('rate limit test')
       .select()
       .from(rateLimitsTable)
       .where(like(rateLimitsTable.key, `ltiKeySet_limit:%${keyPartOf('ip', ip)}%`));

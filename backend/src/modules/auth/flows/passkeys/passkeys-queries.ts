@@ -94,12 +94,12 @@ export const deletePasskey = async (ctx: DbContext, { userId, id }: { userId: st
   return rows.at(0);
 };
 
-/** Stores a challenge handed out to a browser. */
+/** Stores a passkey challenge handed out to a browser. */
 export const insertPasskeyChallenge = async (ctx: DbContext, { values }: { values: typeof passkeyChallengesTable.$inferInsert }) => {
   await ctx.var.db.insert(passkeyChallengesTable).values(values);
 };
 
-/** Takes a challenge out of play; returns what it was issued for, or undefined when it does not exist. */
+/** Takes a passkey challenge out of play; returns what it was issued for, or undefined when it does not exist. */
 export const deletePasskeyChallenge = async (ctx: DbContext, { challengeHash }: { challengeHash: string }) => {
   const rows = await ctx.var.db
     .delete(passkeyChallengesTable)

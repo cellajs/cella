@@ -28,7 +28,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
 import { log } from '#/utils/logger';
 
-/** The registration runs before any tenant context exists, and connections sit outside RLS. */
+/** The registration runs before any transaction names a tenant, and connections sit outside RLS. */
 const dbCtx = { var: { db: baseDb } };
 
 const invalidConfiguration = (reason: string) => new AppError(400, 'lti_configuration_invalid', 'warn', { meta: { reason } });
@@ -46,14 +46,14 @@ const isUnder = (url: URL, base: URL) => {
 };
 
 /**
- * Refuses a configuration address the app would not contact, before any request to the platform.
+ * Refuses a configuration URL the app would not contact, before any request to the platform.
  * @throws AppError 400 `lti_configuration_address_refused` naming the reason.
  */
-const vetConfigurationAddress = async (address: string, options: PlatformFetchOpts) => {
+const vetConfigurationUrl = async (href: string, options: PlatformFetchOpts) => {
   const refused = (reason: unknown) => new AppError(400, 'lti_configuration_address_refused', 'warn', { meta: { reason: String(reason) } });
-  const configurationUrl = URL.canParse(address) ? new URL(address) : null;
+  const configurationUrl = URL.canParse(href) ? new URL(href) : null;
   if (!configurationUrl || configurationUrl.hash) throw refused('address');
-  await requirePublicHost(address, options.resolve).catch((err) => {
+  await requirePublicHost(href, options.resolve).catch((err) => {
     throw err instanceof AppError ? refused(err.meta?.reason) : err;
   });
   return configurationUrl;
@@ -138,7 +138,7 @@ export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQue
   const link = await readHandoffToken({ kind, rawToken: query.link });
   // Without the quota lock, this check only spares the link; the check under the insert's lock decides.
   await requireTenantRoom(dbCtx, link.tenantId);
-  const configurationUrl = await vetConfigurationAddress(query.openid_configuration, options);
+  const configurationUrl = await vetConfigurationUrl(query.openid_configuration, options);
   await spendHandoffToken(dbCtx, { kind, rawToken: query.link, id: link.id });
 
   const configuration = await fetchPlatformConfiguration(configurationUrl, options).catch((err) => {

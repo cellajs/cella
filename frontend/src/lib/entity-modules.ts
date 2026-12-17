@@ -42,7 +42,7 @@ export interface ProductModuleConfig {
   hideMemberCount?: boolean;
   /** Search param that opens a row on its list page; the page's `validateSearch` must declare it too. */
   deepLinkParam?: string;
-  /** Product that shows this product on screen; a deep link opens the host at the notification's context id. */
+  /** Product that shows this product on screen; a deep link opens the host at the notification's thread id. */
   deepLinkHost?: ProductEntityType;
   /** How an export writes these rows; without one they take `defaultBundleSection`. */
   bundleSection?: BundleSection;
@@ -61,10 +61,8 @@ export interface VisitorViewProps {
   shareCode: string;
 }
 
-/** Where a product sits. An inbox row's `contextId` is null when the subject has no grouping context. */
-export interface ProductLocation extends Omit<NotificationLinkSearch, 'nid' | 'contextId'> {
-  contextId?: string | null;
-}
+/** Where a product sits: an inbox row, or a notification link without its `nid`. */
+export type ProductLocation = Omit<NotificationLinkSearch, 'nid'>;
 
 /** The page of a channel, with readable params and search. */
 export interface ChannelRoute {

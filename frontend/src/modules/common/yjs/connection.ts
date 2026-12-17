@@ -18,7 +18,7 @@ import {
   startStoring,
 } from '~/modules/common/yjs/connection-document';
 import {
-  adoptGeneration,
+  adoptSeedId,
   applyRemoteUpdate,
   closeParts,
   connectIfReady,
@@ -55,7 +55,7 @@ import { type FinalAnswer, yjsTokenQueryOptions, yjsTokenRefusal } from '~/modul
 import { bindSocket, heldToken } from '~/modules/common/yjs/socket-transport';
 import { storageOrigin } from '~/modules/common/yjs/store-writer';
 import { userStore } from '~/modules/user/user-store';
-import type { YDocRecord } from '~/query/local-user-db';
+import type { YDocEntry } from '~/query/local-user-db';
 import { queryClient } from '~/query/query-client';
 
 /** How long boot resume waits for a background connection to upload before it opens the next one. */
@@ -75,7 +75,7 @@ function pauseTransports(conn: YjsConnection) {
   setTransport(conn, 'none');
 }
 
-/** Ready over `transport`; the first time after a rebuild, parked edits rebase and the caches take the fresh description. */
+/** Ready over `transport`; the first time after a rebuild, parked edits rebase and the caches take the new description. */
 function becomeReady(conn: YjsConnection, transport: 'ws' | 'http') {
   if (!setReady(conn, transport)) return setTransport(conn, transport);
   if (conn.pendingRebase) rebase(conn, conn.pendingRebase);
@@ -116,7 +116,7 @@ function armHttpDeadline(conn: YjsConnection, parts: DocParts) {
   }, wsSyncDeadlineMs);
 }
 
-/** A fresh document bound to the relay and the API; `connOf` answers once the connection holds it. */
+/** A new document bound to the relay and the API; `connOf` answers once the connection holds it. */
 function openParts(docRef: YjsDocRef, connOf: () => YjsConnection): DocParts {
   const yDoc = new Y.Doc();
   const awareness = new Awareness(yDoc);
@@ -124,8 +124,8 @@ function openParts(docRef: YjsDocRef, connOf: () => YjsConnection): DocParts {
     docRef,
     yDoc,
     awareness,
-    generation: () => connOf().generation,
-    adoptGeneration: (generation) => adoptGeneration(connOf(), generation),
+    seedId: () => connOf().seedId,
+    adoptSeedId: (seedId) => adoptSeedId(connOf(), seedId),
     unsaved: () => stateOf(connOf()).unsaved,
     handshakeProof: () => handshakeProof(parts),
     prove: (proof) => {
@@ -212,20 +212,20 @@ function endConnection(conn: YjsConnection, reason: FinalAnswer) {
   reapConnection(conn);
 }
 
-/** Swaps in a fresh document for the reseeded server state; edits the relay never saved are parked. */
+/** Swaps in a new document for the reseeded server state; edits the relay never saved are parked. */
 function rebuildConnection(conn: YjsConnection) {
   const { parts, seedBase } = conn;
   const { unsaved } = stateOf(conn);
-  // Parked either way: a tab closed before the fresh document synced offers them at its next boot.
+  // Parked either way: a tab closed before the new document synced offers them at its next boot.
   const parked = parkEdits({ ...parts, unsaved }, conn.docRef, 'replaced', { notice: !seedBase });
   const pendingRebase = unsaved && seedBase ? { base: seedBase.description, state: Y.encodeStateAsUpdate(parts.yDoc), parked } : undefined;
   setUnsaved(conn, false);
   if (conn.refCount === 0 && !conn.graceTimer && !unsaved) return destroyConnection(conn);
   closeParts(conn);
-  // A stored document stays stored: the fresh one is written whole once it synced, over the dropped generation's.
+  // A stored document stays stored: the new one is written whole once it synced, over the dropped seed id's.
   conn.parts = openParts(conn.docRef, () => conn);
-  conn.generation = null;
-  // The server holds another generation: a seed of the same description would only be rebuilt again.
+  conn.seedId = null;
+  // The server holds another seed id: a seed of the same description would only be rebuilt again.
   conn.offlineSeed = undefined;
   conn.seedBase = undefined;
   conn.pendingRebase = pendingRebase;
@@ -257,7 +257,7 @@ export function acquireConnection(docRef: YjsDocRef, offlineSeed?: YjsConnection
     parts: openParts(docRef, () => conn),
     refCount: 1,
     stored: false,
-    generation: null,
+    seedId: null,
     uploading: new Set(),
     offlineSeed,
     // Signed out: storage stays, and a hard sign-out lists these edits before it deletes the database.
@@ -274,8 +274,8 @@ export function acquireConnection(docRef: YjsDocRef, offlineSeed?: YjsConnection
 }
 
 /** Uploads a stored document's unsaved edits with no editor; resolves when done or after `resumeWaitMs`. */
-export async function resumeConnection(record: YDocRecord): Promise<void> {
-  const { entityType, entityId, tenantId, organizationId } = record;
+export async function resumeConnection(entry: YDocEntry): Promise<void> {
+  const { entityType, entityId, tenantId, organizationId } = entry;
   if (connections.has(entityId)) return;
   const docRef: YjsDocRef = { entityType, entityId, tenantId, organizationId };
   if (!heldToken(docRef)) {
@@ -285,7 +285,7 @@ export async function resumeConnection(record: YDocRecord): Promise<void> {
       // A refusal parks the edits; a network failure retries once back online.
       const refusal = yjsTokenRefusal(error);
       if (!refusal) return console.warn(`[yjs] No token to resume ${entityType}:${entityId}`, error);
-      return parkStoredEdits(record, refusal);
+      return parkStoredEdits(entry, refusal);
     }
   }
   if (connections.has(entityId)) return;

@@ -4,7 +4,7 @@ import { onlineManager, useSuspenseQuery } from '@tanstack/react-query';
 import { LogOutIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { meAuthQueryOptions, useRevokeSessionsMutation } from '~/modules/auth/account/query';
-import { isLiveSession, SessionTile, sessionEndedAt } from '~/modules/auth/account/session-tile';
+import { isActiveSession, SessionTile, sessionEndedAt } from '~/modules/auth/account/session-tile';
 import type { Session } from '~/modules/auth/account/types';
 import { ExpandableList } from '~/modules/common/expandable-list';
 import { TileListHeading } from '~/modules/common/expandable-tile';
@@ -17,17 +17,17 @@ export function SessionsList() {
 
   const allSessions = useSuspenseQuery(meAuthQueryOptions()).data.sessions;
 
-  const liveSessions = allSessions.filter(isLiveSession);
-  const revocable = liveSessions.filter((session) => !session.current);
+  const activeSessions = allSessions.filter(isActiveSession);
+  const revocable = activeSessions.filter((session) => !session.current);
 
-  const currentDeviceHash = liveSessions.find((session) => session.current)?.deviceIdHash ?? null;
+  const currentDeviceHash = activeSessions.find((session) => session.current)?.deviceIdHash ?? null;
   const isCurrentDevice = (session: Session) => !session.current && session.deviceIdHash !== null && session.deviceIdHash === currentDeviceHash;
   const rank = (session: Session) => (session.current ? 0 : isCurrentDevice(session) ? 1 : 2);
-  const sessions = liveSessions.sort((a, b) => rank(a) - rank(b));
+  const sessions = activeSessions.sort((a, b) => rank(a) - rank(b));
 
   // Revoked and expired sessions of the last 30 days.
   const endedAt = (session: Session) => new Date(sessionEndedAt(session)).getTime();
-  const history = allSessions.filter((session) => !isLiveSession(session)).sort((a, b) => endedAt(b) - endedAt(a));
+  const history = allSessions.filter((session) => !isActiveSession(session)).sort((a, b) => endedAt(b) - endedAt(a));
 
   const { mutate: revoke, isPending, variables } = useRevokeSessionsMutation();
 

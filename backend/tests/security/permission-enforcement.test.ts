@@ -21,7 +21,7 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { adminDb, createTestOrganization, expectRefusal } from '../helpers';
+import { createTestOrganization, expectRefusal, maintenanceDb } from '../helpers';
 import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createInvitation } from '../invitations/helpers';
 import { createAppClient, dataOf, type TestResult } from '../test-client';
@@ -66,7 +66,7 @@ describe('Member escalation over HTTP', async () => {
 
   const headers = (as: User) => ({ ...defaultHeaders, Cookie: as.sessionCookie });
   const counterpart = ({ admin, member }: Fixture, actor: User) => (actor.id === admin.id ? member : admin);
-  const attachmentRow = async (id: string) => (await adminDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0];
+  const attachmentRow = async (id: string) => (await maintenanceDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0];
   const organizationRow = async (id: string) => (await db.select().from(organizationsTable).where(eq(organizationsTable.id, id)))[0];
   const tenantStatus = async (id: string) =>
     (await db.select({ status: tenantsTable.status }).from(tenantsTable).where(eq(tenantsTable.id, id)))[0]?.status;
@@ -94,8 +94,8 @@ describe('Member escalation over HTTP', async () => {
       expect(response.status).toBe(201);
       return id;
     };
-    const { inactiveMembership } = await createInvitation({ organization: org, email: `${label}-invitee@security-test.com`, createdBy: admin.id });
-    return { org, admin, member, attachment: await attachmentOf(admin), invitation: inactiveMembership.id, attachmentOf };
+    const { invitation } = await createInvitation({ organization: org, email: `${label}-invitee@security-test.com`, createdBy: admin.id });
+    return { org, admin, member, attachment: await attachmentOf(admin), invitation: invitation.id, attachmentOf };
   };
 
   const rows: Row[] = [

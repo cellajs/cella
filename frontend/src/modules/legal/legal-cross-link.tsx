@@ -3,18 +3,18 @@
 import { Link } from '@tanstack/react-router';
 import { createContext, type ReactNode, use } from 'react';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
-import type { LegalSubject } from '~/modules/legal/legal-config';
+import type { LegalPageId } from '~/modules/legal/legal-config';
 
 /** Null on the `/legal` page itself, where cross-links fall back to router links. */
-export const LegalDialogNavContext = createContext<((subject: LegalSubject) => void) | null>(null);
+export const LegalDialogNavContext = createContext<((page: LegalPageId) => void) | null>(null);
 
-export function LegalCrossLink({ subject, children }: { subject: LegalSubject; children: ReactNode }) {
+export function LegalCrossLink({ page, children }: { page: LegalPageId; children: ReactNode }) {
   const navigateInDialog = use(LegalDialogNavContext);
 
-  if (navigateInDialog) return <InlineLinkButton onClick={() => navigateInDialog(subject)}>{children}</InlineLinkButton>;
+  if (navigateInDialog) return <InlineLinkButton onClick={() => navigateInDialog(page)}>{children}</InlineLinkButton>;
 
   return (
-    <Link to="/legal/$subject" params={{ subject }}>
+    <Link to="/legal/$subject" params={{ subject: page }}>
       {children}
     </Link>
   );

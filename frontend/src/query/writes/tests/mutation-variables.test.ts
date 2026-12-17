@@ -17,7 +17,7 @@ describe('reading queued variables', () => {
   });
 });
 
-describe('a queue restored by a newer bundle', () => {
+describe('a queue restored by a newer release', () => {
   const deleteKey = ['thing', 'delete'] as const;
   const sent: unknown[] = [];
 
@@ -66,7 +66,7 @@ describe('a queue restored by a newer bundle', () => {
   afterEach(() => onlineManager.setOnline(true));
 
   it('rewrites a delete an older bundle queued into the shape this one reads, and replays it', async () => {
-    // The older bundle knew no versions: its record carries no stamp.
+    // The older bundle knew no versions: its entry carries no stamp.
     const stored = await storedMutationOf(deleteKey, { tenantId: 't', things: [{ id: 'a' }, { id: 'b' }] });
 
     const upgraded = upgradePersistedMutation(stored);
@@ -95,9 +95,9 @@ describe('a queue restored by a newer bundle', () => {
     expect(upgradePersistedMutation(again)?.state.variables).toEqual({ tenantId: 't', rows: [{ id: 'a' }] });
   });
 
-  it('hands back nothing to replay for a mutation this bundle cannot read', async () => {
+  it('hands back nothing to replay for a mutation this release cannot read', async () => {
     const unknownShape = await storedMutationOf(deleteKey, { tenantId: 't', unknownShape: true });
-    // A newer bundle stored this one: after a rollback nothing here reads its shape.
+    // A newer release stored this one: after a rollback nothing here reads its shape.
     const ahead = await storedMutationOf(deleteKey, { tenantId: 't', newerShape: [{ id: 'a' }] }, 3);
 
     expect([unknownShape, ahead].map((mutation) => upgradePersistedMutation(mutation))).toEqual([null, null]);

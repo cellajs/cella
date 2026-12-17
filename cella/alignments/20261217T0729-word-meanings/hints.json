@@ -1,0 +1,112 @@
+[
+  {
+    "type": "rename",
+    "kind": "table",
+    "from": [
+      "public",
+      "requests"
+    ],
+    "to": [
+      "public",
+      "submissions"
+    ]
+  },
+  {
+    "type": "rename",
+    "kind": "column",
+    "from": [
+      "public",
+      "yjs_documents",
+      "generation"
+    ],
+    "to": [
+      "public",
+      "yjs_documents",
+      "seed_id"
+    ]
+  },
+  {
+    "type": "rename",
+    "kind": "column",
+    "from": [
+      "public",
+      "notifications",
+      "context_id"
+    ],
+    "to": [
+      "public",
+      "notifications",
+      "thread_id"
+    ]
+  },
+  {
+    "type": "rename",
+    "kind": "column",
+    "from": [
+      "public",
+      "lti_contexts",
+      "import_read_count"
+    ],
+    "to": [
+      "public",
+      "lti_contexts",
+      "import_found_count"
+    ]
+  },
+  {
+    "type": "rename",
+    "kind": "column",
+    "from": [
+      "public",
+      "activities",
+      "context"
+    ],
+    "to": [
+      "public",
+      "activities",
+      "source_details"
+    ]
+  },
+  {
+    "type": "rename",
+    "kind": "index",
+    "from": [
+      "public",
+      "submissions",
+      "requests_emails"
+    ],
+    "to": [
+      "public",
+      "submissions",
+      "submissions_emails"
+    ]
+  },
+  {
+    "type": "rename",
+    "kind": "index",
+    "from": [
+      "public",
+      "submissions",
+      "requests_created_at"
+    ],
+    "to": [
+      "public",
+      "submissions",
+      "submissions_created_at"
+    ]
+  },
+  {
+    "type": "rename",
+    "kind": "index",
+    "from": [
+      "public",
+      "submissions",
+      "requests_unique_signup_email_kind"
+    ],
+    "to": [
+      "public",
+      "submissions",
+      "submissions_unique_signup_email_kind"
+    ]
+  }
+]

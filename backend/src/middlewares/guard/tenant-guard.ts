@@ -24,7 +24,7 @@ const holdsRefusedMembership = async (ctx: DbContext, actor: Actor, tenant: Tena
 
 /**
  * Sets the URL's tenant for an actor with an admitted binding or an unbound foothold there, else refuses with 403.
- * A missing tenant gets the same 403; a sign-in policy names its way in only to someone with a foothold or membership.
+ * A missing tenant gets the same 403; the sign-in methods name their way in only to someone with a foothold or membership.
  */
 export const tenantGuard = xMiddleware(
   {
@@ -41,7 +41,7 @@ export const tenantGuard = xMiddleware(
 
     const actor = ctx.var.actor;
 
-    // Checked before any lookup: a key learns nothing about other tenants.
+    // Checked before any lookup: an API key learns nothing about other tenants.
     const serviceOfOtherTenant = actor.kind === 'service_account' && actor.tenantId !== tenantId;
     if (serviceOfOtherTenant) throw tenantRefusalError();
 

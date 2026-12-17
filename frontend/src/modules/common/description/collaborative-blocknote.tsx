@@ -63,7 +63,7 @@ const togglingChecklist = checklistExtension({ toggles: true });
 
 /**
  * A token unanswered this long opens the editor on the offline seed: the API's own limit for a late response.
- * A seed built online can belong to another generation than the relay's, which rebuilds the editor once a token lands.
+ * A seed built online can carry another seed id than the relay's, which rebuilds the editor once a token lands.
  */
 const tokenLateMs = 3_000;
 
@@ -204,7 +204,7 @@ function CollaborativeHost({ docRef, description, onCommit, staticView, connecti
       {connection.refusal && !endReason && <EditorStatus text={t(refusalTexts[connection.refusal])} />}
       {connection.storageFailed && <EditorStatus text={t('c:storage_unavailable.text')} />}
       <BlockNote
-        // New per rebuilt document, so the editor binds the fresh fragment.
+        // New per rebuilt document, so the editor binds the new fragment.
         key={connection.rebuilds}
         id={`blocknote-${entityId}`}
         onCommit={(blocks) => void onCommit(blocks, true)}
@@ -222,7 +222,7 @@ function CollaborativeHost({ docRef, description, onCommit, staticView, connecti
           connection.setStored();
           blockNoteProps.onFocus?.();
         }}
-        // Nothing typed after the session ended can reach a server; offline edits are kept until a server saves them.
+        // Nothing typed after the session ended can reach the Yjs relay; offline edits are kept until the Yjs relay saves them.
         editable={!endReason}
       />
       {connectionView}

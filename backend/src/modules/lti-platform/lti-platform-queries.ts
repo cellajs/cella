@@ -15,13 +15,13 @@ import { serviceAccountsTable } from '#/modules/service-accounts/service-account
 import { insertServiceAccount, updateServiceAccount } from '#/modules/service-accounts/service-accounts-queries';
 import { servedUserSelect } from '#/modules/user/helpers/select';
 import { usersTable } from '#/modules/user/user-db';
-import { readableMembershipsWhere } from '#/permissions/visible-people';
+import { readableMembershipsWhere } from '#/permissions/readable-people';
 import type { ChannelRef, OrderDirection } from '#/schemas/common-schemas';
 import { getOrderColumns } from '#/utils/order-column';
 
 const { secretHash: _secretHash, ltiToolConfig, initiateLoginUri, jwksUri, ...clientColumns } = getColumns(oauthClientsTable);
 
-/** Each query keeps LTI registrations only, whose login and key set addresses `oauth_clients_lti_check` requires. */
+/** Each query keeps LTI registrations only, whose login and key set URLs `oauth_clients_lti_check` requires. */
 const installationSelect = {
   account: serviceAccountsTable,
   installation: ltiInstallationsTable,
@@ -43,14 +43,14 @@ const installationJoin = (ctx: DbContext) =>
 /** An installation's service account, LTI side row and registration. */
 export type LtiInstallationRecord = Awaited<ReturnType<typeof installationJoin>>[number];
 
-/** The tenant's LTI installations, in `order` of creation. */
+/** The tenant's LTI installations, by creation in `direction`. */
 export async function findLtiInstallations(
   ctx: DbContext,
-  { tenantId, order }: { tenantId: string; order: OrderDirection },
+  { tenantId, direction }: { tenantId: string; direction: OrderDirection },
 ): Promise<LtiInstallationRecord[]> {
   const orderBy = getOrderColumns({
-    sort: 'createdAt',
-    order,
+    field: 'createdAt',
+    direction,
     columns: { createdAt: ltiInstallationsTable.createdAt },
     tieBreaker: ltiInstallationsTable.serviceAccountId,
   });
@@ -158,16 +158,16 @@ export async function deleteTenantLtiRegistration(ctx: DbContext, { id, tenantId
   );
 }
 
-type FindLtiResourceLinksOpts = { tenantId: string; order: OrderDirection } & (
+type FindLtiResourceLinksOpts = { tenantId: string; direction: OrderDirection } & (
   | { channelId: string }
   | { installationId: string; organizationId: string }
 );
 
-/** The resource links in one channel, or those of one installation in an organization, in `order` of creation. */
-export async function findLtiResourceLinks(ctx: DbContext, { tenantId, order, ...where }: FindLtiResourceLinksOpts) {
+/** The resource links in one channel, or those of one installation in an organization, by creation in `direction`. */
+export async function findLtiResourceLinks(ctx: DbContext, { tenantId, direction, ...where }: FindLtiResourceLinksOpts) {
   const orderBy = getOrderColumns({
-    sort: 'createdAt',
-    order,
+    field: 'createdAt',
+    direction,
     columns: { createdAt: ltiResourceLinksTable.createdAt },
     tieBreaker: ltiResourceLinksTable.id,
   });
@@ -185,11 +185,11 @@ export async function findLtiResourceLinks(ctx: DbContext, { tenantId, order, ..
 /** A channel's resource links, each with the facts `ltiTabRefusal` reads and its LTI tool's name. */
 export async function findLtiChannelTabs(
   ctx: DbContext,
-  { tenantId, channelId, order }: { tenantId: string; channelId: string; order: OrderDirection },
+  { tenantId, channelId, direction }: { tenantId: string; channelId: string; direction: OrderDirection },
 ) {
   const orderBy = getOrderColumns({
-    sort: 'createdAt',
-    order,
+    field: 'createdAt',
+    direction,
     columns: { createdAt: ltiResourceLinksTable.createdAt },
     tieBreaker: ltiResourceLinksTable.id,
   });
@@ -304,7 +304,7 @@ export async function findLtiLaunchTarget(
   return rows.at(0);
 }
 
-/** An LTI registration by its `client_id`, with the addresses a launch may go to; undefined for any other client. */
+/** An LTI registration by its `client_id`, with the URLs a launch may go to; undefined for any other client. */
 export async function findLtiRegistration(ctx: DbContext, { clientId }: { clientId: string }) {
   const rows = await ctx.var.db
     .select(installationSelect.client)

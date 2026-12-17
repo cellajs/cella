@@ -4,13 +4,13 @@ import type { Pgoutput } from 'pg-logical-replication';
 import type { ChannelIdColumns } from 'shared';
 import type { PermissionRowData } from 'shared/sync/permission-row-data';
 import type { ActivityModel } from '#/modules/activities/activities-db';
-import type { auditOnlyColumns, WireActivity } from '#/modules/activities/activities-schema';
+import type { unsentActivityColumns, WireActivity } from '#/modules/activities/activities-schema';
 import { createActivity } from '../lib/create-activity';
 import { tableRegistry } from '../table-registry';
 import type { CdcRowData, RowData, TableMeta } from '../types';
-import { changesOf } from '../utils/audited-changes';
 import { convertRowKeys } from '../utils/convert-row-keys';
 import { isTombstone } from '../utils/is-tombstone';
+import { changesOf } from '../utils/recorded-changes';
 import { stripRowData } from '../utils/strip-row-data';
 import { parseUpdate } from './parse-update';
 
@@ -18,7 +18,7 @@ import { parseUpdate } from './parse-update';
 export type DmlMessage = Pgoutput.MessageInsert | Pgoutput.MessageUpdate | Pgoutput.MessageDelete;
 
 /** An activity before its flush adds the id; it carries every channel id column, also one `activitiesTable` lacks. */
-export type CdcActivity = Omit<WireActivity, 'id'> & Pick<ActivityModel, keyof typeof auditOnlyColumns> & ChannelIdColumns;
+export type CdcActivity = Omit<WireActivity, 'id'> & Pick<ActivityModel, keyof typeof unsentActivityColumns> & ChannelIdColumns;
 
 /** A change as the parser hands it on: its activity, its row and, for an update, the row as it was. */
 export interface ParseMessageResult {

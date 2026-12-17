@@ -28,8 +28,8 @@ export const launchOrigins = ({
   ltiToolConfig,
 }: LaunchClient & { initiateLoginUri: string; redirectUris: string[] }) => {
   const targets = ltiToolConfig.messages.flatMap(({ target_link_uri }) => target_link_uri ?? []);
-  const addresses = [initiateLoginUri, ...redirectUris, ltiToolConfig.target_link_uri, ...targets];
-  return [...new Set(addresses.map((address) => new URL(address).origin))];
+  const urls = [initiateLoginUri, ...redirectUris, ltiToolConfig.target_link_uri, ...targets];
+  return [...new Set(urls.map((url) => new URL(url).origin))];
 };
 
 /** The `custom` claim: the LTI tool's custom parameters, overridden by its resource link message's. */
@@ -38,7 +38,7 @@ export const launchCustom = ({ ltiToolConfig }: LaunchClient): Record<string, st
   ...resourceLinkMessage(ltiToolConfig)?.custom_parameters,
 });
 
-/** The NRPS address of an LTI context's members (`listLtiMembers`), with no query: a reader appends its own params. */
+/** The NRPS URL of an LTI context's members (`listLtiMembers`), with no query: a reader appends its own params. */
 export const ltiMembershipsUrl = ({ tenantId, organizationId }: Pick<LtiResourceLinkModel, 'tenantId' | 'organizationId'>, context: ChannelRef) =>
   `${resourceUri({ type: 'api', tenantId })}/organizations/${organizationId}/lti-members/${context.channelType}/${context.channelId}`;
 

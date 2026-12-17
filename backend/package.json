@@ -7,10 +7,10 @@
     "node": "26.x"
   },
   "scripts": {
-    "dev": "pnpm migrate && cross-env NODE_ENV=development tsx --watch-path=src --watch-path=../shared/src --watch-path=../shared/config src/main.ts",
-    "dev:mcp": "cross-env SERVICE=mcp NODE_ENV=development tsx --watch-path=src --watch-path=../shared/src --watch-path=../shared/config src/main.ts",
-    "dev:oauth": "cross-env SERVICE=oauth NODE_ENV=development tsx --watch-path=src --watch-path=../shared/src --watch-path=../shared/config src/main.ts",
-    "dev:jobs": "cross-env SERVICE=jobs NODE_ENV=development tsx --watch-path=src --watch-path=../shared/src --watch-path=../shared/config src/main.ts",
+    "dev": "cross-env NODE_ENV=development tsx --watch src/main.ts",
+    "dev:mcp": "cross-env SERVICE=mcp NODE_ENV=development tsx --watch src/main.ts",
+    "dev:oauth": "cross-env SERVICE=oauth NODE_ENV=development tsx --watch src/main.ts",
+    "dev:jobs": "cross-env SERVICE=jobs NODE_ENV=development tsx --watch src/main.ts",
     "offline": "pnpm dev",
     "ts": "cd .. && tsgo -p backend/tsconfig.json --pretty --checkers 2",
     "tsperf": "tsgo --incremental false --extendedDiagnostics",
@@ -23,7 +23,7 @@
     "generate": "tsx scripts/generate.ts",
     "generate:openapi": "cross-env NODB=true tsx scripts/generate-openapi.ts",
     "dev:studio": "tsx scripts/drizzle-studio/start.ts",
-    "test": "cross-env TEST_MODE=core vitest run",
+    "test": "cross-env TEST_SUITE=core vitest run",
     "s3:cors": "tsx scripts/set-bucket-cors.ts",
     "session:mint": "tsx scripts/mint-session.ts",
     "admin-factors:export": "tsx scripts/admin-factors-export.ts",

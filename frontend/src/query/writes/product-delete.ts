@@ -13,9 +13,9 @@ import type { RowBase } from '~/query/lists/types';
 import { writeRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
+import { createEntityError } from '~/query/writes/entity-error';
 import { invalidateIfLastMutation, isUnsent, removeQueuedUpdates } from '~/query/writes/mutation-queue';
 import { createRowsOf, type DeleteVariables } from '~/query/writes/mutation-variables';
-import { createResourceError } from '~/query/writes/resource-error';
 import { createStxForDelete } from '~/query/writes/stx';
 
 interface ProductRow extends RowBase {
@@ -64,22 +64,22 @@ export function removeDeletedRows(entityType: ProductEntityType, organizationId:
 }
 
 /**
- * Propagation cannot put an embedded copy back: the hosts read again.
+ * Propagation cannot put an embedded copy back: the hosts refetch.
  * @public
  */
-export function restoreDeletedRows(entityType: ProductEntityType, organizationId: string, rows: ProductRow[], spanningList?: QueryKey): void {
+export function putBackDeletedRows(entityType: ProductEntityType, organizationId: string, rows: ProductRow[], spanningList?: QueryKey): void {
   if (rows.length) writeRows(rows, spanningList);
   invalidateEmbeddingHosts(entityType, organizationId);
 }
 
-/** A product's delete mutation for its live hook and its offline-replay defaults, composed of the two steps above. */
+/** A product's delete mutation for its hook and its offline-replay defaults, composed of the two steps above. */
 export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>, TAnswer extends DeleteAnswer>({
   keys,
   send,
   spanningList,
 }: ProductDeleteConfig<TVars, TAnswer>): UseMutationOptions<TAnswer, ApiError, TVars, { deleted: TVars['rows'] }> {
   const [entityType] = keys.all;
-  const handleError = createResourceError(entityType);
+  const handleError = createEntityError(entityType);
 
   return {
     mutationKey: keys.delete,
@@ -92,18 +92,18 @@ export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>, 
     },
     onError: (error, { organizationId }, context) => {
       handleError('delete', error);
-      restoreDeletedRows(entityType, organizationId, context?.deleted ?? [], spanningList?.(organizationId));
+      putBackDeletedRows(entityType, organizationId, context?.deleted ?? [], spanningList?.(organizationId));
     },
     onSuccess: (answer, { organizationId, rows }) => {
       const rejected = new Set(answer?.refusedIds);
-      // A replayed create or a list read may restore a row while the delete waits; the delete's echo fetches nothing.
+      // A replayed create or a list fetch may put a row back while the delete waits; the delete's echo fetches nothing.
       removeDeletedRows(
         entityType,
         organizationId,
         rows.filter(({ id }) => !rejected.has(id)),
       );
       if (rejected.size === 0) return;
-      restoreDeletedRows(
+      putBackDeletedRows(
         entityType,
         organizationId,
         rows.filter(({ id }) => rejected.has(id)),
@@ -112,7 +112,7 @@ export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>, 
       toaster.info(i18n.t('c:resources_delete_denied', { count: rejected.size, total: rows.length }));
     },
     onSettled: (answer, error, { organizationId }) => {
-      // A restored row is as the delete held it: remote changes did not reach the cache while the delete was pending.
+      // A row put back is as the delete held it: remote changes did not reach the cache while the delete was pending.
       if (error || answer?.refusedIds?.length) invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
     },
   };

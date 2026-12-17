@@ -8,7 +8,7 @@ import { zUpdateOrganizationBody } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import { z } from 'zod';
 import type { CallbackArgs } from '~/modules/common/form/types';
-import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
+import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
 import { AvatarFormField } from '~/modules/common/form-fields/avatar-form-field';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
@@ -59,7 +59,7 @@ export function UpdateOrganizationForm({ organization, callback }: UpdateOrganiz
 
   const formOptions: UseFormProps<FormValues> = { resolver: formResolver(formSchema), defaultValues: formValuesOf(formSchema, organization) };
 
-  const form = useFormWithDraft<FormValues>(updateOrganizationFormId(organization.id), { formOptions });
+  const form = useFormWithUnsaved<FormValues>(updateOrganizationFormId(organization.id), { formOptions });
 
   const regionCode = useWatch({ control: form.control, name: 'regionCode' });
   const fillSoleTimezone = (code: string) => {
@@ -151,7 +151,7 @@ export function UpdateOrganizationForm({ organization, callback }: UpdateOrganiz
   );
 }
 
-function DefaultLanguageField({ form }: { form: ReturnType<typeof useFormWithDraft<FormValues>> }) {
+function DefaultLanguageField({ form }: { form: ReturnType<typeof useFormWithUnsaved<FormValues>> }) {
   const { t } = useTranslation();
   const labelId = useId();
   const languages = useWatch({ control: form.control, name: 'languageCodes' }) || [];

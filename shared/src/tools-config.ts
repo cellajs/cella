@@ -4,7 +4,7 @@ import type { ChannelEntityType, EntityRole } from '../types.ts';
 import type { ChannelSlot } from './placements.ts';
 
 /** A role on a channel type, for a tool's `visibleTo`: a UI visibility condition, never data authorization. */
-export type ContextRole = `${ChannelEntityType}.${EntityRole}`;
+export type ChannelRole = `${ChannelEntityType}.${EntityRole}`;
 
 /** Per-slot arrangement a channel stores: tool ids only, never labels, renderers, or secrets. */
 export interface SlotToolsConfig {

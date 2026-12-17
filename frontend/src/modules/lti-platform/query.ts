@@ -120,7 +120,7 @@ const setCachedResourceLink = (tenantId: string, channelId: string, linkId: stri
   void queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.installationTabs(tenantId) });
 };
 
-/** Returns the address the registration frame opens. */
+/** Returns the URL the registration frame opens. */
 export const useStartLtiToolRegistrationMutation = () =>
   useMutation<StartLtiToolRegistrationResponse, ApiError, MutationData<StartLtiToolRegistrationData>>({
     mutationKey: ltiPlatformKeys.startRegistration,

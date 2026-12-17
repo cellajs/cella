@@ -98,13 +98,13 @@ export const useInviteMemberMutation = () =>
         results: results.flatMap((answer) => answer.results),
         outcomes: results.flatMap(({ outcomes }) => outcomes),
         refusedEmails: results.flatMap(({ refusedEmails }) => refusedEmails),
-        held: results.some(({ held }) => held),
+        draft: results.some(({ draft }) => draft),
         unsent,
       };
     },
-    onSuccess: ({ outcomes, refusedEmails, held, unsent }, { channel, shownOut }) => {
+    onSuccess: ({ outcomes, refusedEmails, draft, unsent }, { channel, shownOut }) => {
       invalidateInvites(channel);
-      reportInviteSend({ outcomes, rejected: refusedEmails, unsent, held }, shownOut, channel);
+      reportInviteSend({ outcomes, rejected: refusedEmails, unsent, draft }, shownOut, channel);
     },
   });
 
@@ -118,7 +118,7 @@ export const useWithdrawInvitationMutation = () =>
     onSuccess: (_, { channel }) => invalidateInvites(channel),
   });
 
-/** Showing a hidden channel needs a connection: its content is not kept for offline use. */
+/** Showing a hidden channel needs to be online: its content is not kept for offline use. */
 export const canShowNow = () => {
   if (onlineManager.isOnline()) return true;
   toastOffline();
@@ -225,7 +225,7 @@ const updateMembers = (members: Member[], updatedMembership: { id: string } & Re
   );
 
 /** A response carries hide, mute and menu order on the caller's own membership only. */
-const hasPersonalView = (membership: Partial<MembershipBase>): membership is MembershipBase =>
+const hasMemberSettings = (membership: Partial<MembershipBase>): membership is MembershipBase =>
   membership.hidden !== undefined && membership.muted !== undefined && membership.displayOrder !== undefined;
 
 /** @public Sets the caller's own role on a channel; an organization member without a membership of it joins with that role. */
@@ -258,7 +258,7 @@ export const useChangeEntityRoleMutation = () =>
       );
 
       const created = result.results?.[0];
-      if (!created || !hasPersonalView(created)) throw new Error('Failed to create membership');
+      if (!created || !hasMemberSettings(created)) throw new Error('Failed to create membership');
       return created;
     },
     onSuccess: (membership) => upsertMyMembershipCache(membership),

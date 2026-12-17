@@ -40,7 +40,7 @@ export const apiKeysQueryOptions = (path: QueryOrgContext, accountId: string) =>
     queryFn: () => fetchAllPages((page) => listApiKeys({ path: { ...path, serviceAccountId: accountId }, query: page })),
   });
 
-/** Creates the account with its first key; this response is the only one that carries the secret. */
+/** Creates the account with its first API key; this response is the only one that carries the secret. */
 export const useCreateServiceAccountMutation = () =>
   useMutation<CreateServiceAccountResponse, ApiError, MutationData<CreateServiceAccountData>>({
     mutationKey: serviceAccountKeys.create,

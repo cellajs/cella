@@ -65,7 +65,7 @@ export async function getLtiResourceLinksOp(
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'read');
   const opener = { personId: ctx.var.user.id, memberships: ctx.var.memberships };
   const { archivedChannelIds } = ctx.var;
-  const tabs = await findLtiChannelTabs(ctx, { tenantId: ctx.var.tenantId, channelId, order: orderBy.order });
+  const tabs = await findLtiChannelTabs(ctx, { tenantId: ctx.var.tenantId, channelId, direction: orderBy.direction });
   const opened = tabs.flatMap(({ resourceLink, account, installation, client }) =>
     !ltiTabRefusal({ link: resourceLink, account, installation, archivedChannelIds }) && opensFor(resourceLink.audience, opener, channelType, entity)
       ? [toLtiResourceLink(resourceLink, client.name)]
@@ -84,8 +84,8 @@ export async function getLtiTabsOp(
   if (!holdsLtiTabs(channelType)) return [];
   const isContext = !!linkContext({ channelType, channelId });
   const { archivedChannelIds } = ctx.var;
-  const records = await findLtiInstallations(ctx, { tenantId, order: orderBy.order });
-  const links = await findLtiResourceLinks(ctx, { tenantId, channelId, order: 'asc' });
+  const records = await findLtiInstallations(ctx, { tenantId, direction: orderBy.direction });
+  const links = await findLtiResourceLinks(ctx, { tenantId, channelId, direction: 'asc' });
   return records.flatMap(({ account, installation, client }) => {
     const link = links.find(({ installationId }) => installationId === account.id);
     const refusal = ltiTabRefusal({ link: { enabled: true, channelType, channelId }, account, installation, archivedChannelIds });
@@ -122,7 +122,7 @@ export async function getLtiInstallationTabsOp(
   if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
   const { archivedChannelIds } = ctx.var;
 
-  const links = await findLtiResourceLinks(ctx, { tenantId, installationId, organizationId, order: orderBy.order });
+  const links = await findLtiResourceLinks(ctx, { tenantId, installationId, organizationId, direction: orderBy.direction });
   const names = new Map<string, string>();
   const deletable = new Set<string>();
   for (const channelType of new Set(links.map((link) => link.channelType))) {
@@ -196,7 +196,7 @@ export async function updateLtiResourceLinkOp(ctx: UserContext & OrgContext, id:
   return withActorRef(ctx, toLtiResourceLink(updated, found.client.name));
 }
 
-/** Removes a tab for good: its resource link and its live launch records. */
+/** Removes a tab for good: its resource link and its active launch records. */
 export async function deleteLtiResourceLinkOp(ctx: UserContext & OrgContext, id: string) {
   const link = await getUpdatableLtiResourceLink(ctx, id);
   await deleteLtiResourceLink(ctx, { id: link.id });

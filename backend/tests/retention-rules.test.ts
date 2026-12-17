@@ -19,11 +19,11 @@ import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { oidcPayloadsTable } from '#/modules/oauth-server/oidc-payloads-db';
 import { pushSubscriptionsTable } from '#/modules/push/push-subscription-db';
-import { requestsTable } from '#/modules/requests/requests-db';
+import { submissionsTable } from '#/modules/submissions/submissions-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import { hashDeviceIdForUser } from '#/utils/hash-pii';
 import { memberRole } from './fixtures';
-import { createTestOrganization, createTestUser, adminDb as db, insertTestSession, insertTestToken } from './helpers';
+import { createTestOrganization, createTestUser, maintenanceDb as db, insertTestSession, insertTestToken } from './helpers';
 import { cleanupEntityHierarchy, insertAttachmentRow, seedAttachmentHome } from './hierarchy-helpers';
 import { clearDatabase } from './test-utils';
 
@@ -41,7 +41,7 @@ interface RuleCase {
   removed: string[];
 }
 
-/** Each rule runs on rows under the retention job's admin role: `runRetention()` deletes personal data for good. */
+/** Each rule runs on rows under the retention job's maintenance login: `runRetention()` deletes personal data for good. */
 describe('runRetention() row rules', () => {
   const cases: RuleCase[] = [];
   const cleanups: (() => Promise<void>)[] = [];
@@ -120,28 +120,28 @@ describe('runRetention() row rules', () => {
       removed: [payloads.expired, payloads.usedLongAgo],
     });
 
-    const request = async (kind: 'contact' | 'waitlist' | 'info', createdAt: Date) => {
+    const submission = async (kind: 'contact' | 'waitlist' | 'info', createdAt: Date) => {
       const id = generateId();
-      await db.insert(requestsTable).values({ id, kind, email: `${id}@retention.test`, message: 'hello', createdAt: createdAt.toISOString() });
+      await db.insert(submissionsTable).values({ id, kind, email: `${id}@retention.test`, message: 'hello', createdAt: createdAt.toISOString() });
       return id;
     };
-    const requests = {
-      oldContact: await request('contact', outside(retention.requestDays)),
-      recentContact: await request('contact', inside(retention.requestDays)),
-      oldWaitlist: await request('waitlist', outside(retention.requestDays)),
-      oldInfo: await request('info', outside(retention.requestDays)),
+    const submissions = {
+      oldContact: await submission('contact', outside(retention.submissionDays)),
+      recentContact: await submission('contact', inside(retention.submissionDays)),
+      oldWaitlist: await submission('waitlist', outside(retention.submissionDays)),
+      oldInfo: await submission('info', outside(retention.submissionDays)),
     };
     cases.push({
-      rule: 'requests',
+      rule: 'submissions',
       remaining: async () =>
         (
           await db
-            .select({ id: requestsTable.id })
-            .from(requestsTable)
-            .where(inArray(requestsTable.id, Object.values(requests)))
+            .select({ id: submissionsTable.id })
+            .from(submissionsTable)
+            .where(inArray(submissionsTable.id, Object.values(submissions)))
         ).map((row) => row.id),
-      kept: [requests.recentContact],
-      removed: [requests.oldContact, requests.oldWaitlist, requests.oldInfo],
+      kept: [submissions.recentContact],
+      removed: [submissions.oldContact, submissions.oldWaitlist, submissions.oldInfo],
     });
 
     interface InvitationAt {
@@ -149,7 +149,7 @@ describe('runRetention() row rules', () => {
       emailedAt?: Date;
       updatedAt?: Date;
     }
-    const invitation = async (status: 'held' | 'pending' | 'declined', { at, emailedAt, updatedAt }: InvitationAt = {}) => {
+    const invitation = async (status: 'draft' | 'pending' | 'declined', { at, emailedAt, updatedAt }: InvitationAt = {}) => {
       const id = generateId();
       await db.insert(invitationsTable).values({
         id,
@@ -182,7 +182,7 @@ describe('runRetention() row rules', () => {
       // Created long ago in a draft and released by a recent publish.
       releasedRecently: await invitation('pending', { at: inside(retention.invitationDays) }),
       neverEmailed: await invitation('pending'),
-      held: await invitation('held'),
+      draft: await invitation('draft'),
     };
     cases.push({
       rule: 'invitations',
@@ -190,7 +190,7 @@ describe('runRetention() row rules', () => {
         (await db.select({ id: invitationsTable.id }).from(invitationsTable).where(eq(invitationsTable.organizationId, organization.id))).map(
           (row) => row.id,
         ),
-      kept: [invitations.declinedInHold, invitations.releasedRecently, invitations.resentByManager, invitations.held],
+      kept: [invitations.declinedInHold, invitations.releasedRecently, invitations.resentByManager, invitations.draft],
       removed: [invitations.declinedPastHold, invitations.resentFromLink, invitations.neverEmailed],
     });
 
@@ -207,7 +207,7 @@ describe('runRetention() row rules', () => {
       expired: await attachment(outside(retention.deletedDays), 5),
       recent: await attachment(inside(retention.deletedDays), 6),
       newest: await attachment(outside(retention.deletedDays), 100),
-      live: await attachment(null, 7),
+      existing: await attachment(null, 7),
     };
     cases.push({
       rule: 'tombstones',
@@ -218,7 +218,7 @@ describe('runRetention() row rules', () => {
             .from(attachmentsTable)
             .where(inArray(attachmentsTable.id, Object.values(tombstones)))
         ).map((row) => row.id),
-      kept: [tombstones.recent, tombstones.live],
+      kept: [tombstones.recent, tombstones.existing],
       removed: [tombstones.expired, tombstones.newest],
     });
     cleanups.push(async () => {
@@ -282,7 +282,7 @@ describe('runRetention() row rules', () => {
       removed: crowdedSubscriptions.slice(appConfig.maxPushSubscriptionsPerUser),
     });
 
-    // An LTI-imported account goes unless it signed in, is a member, is inside the period or has a live connection.
+    // An LTI-imported account goes unless it signed in, is a member, is inside the period or has an active connection.
     const [liveConnection] = await db
       .insert(connectionsTable)
       .values({
@@ -349,7 +349,7 @@ describe('runRetention() row rules', () => {
   afterAll(async () => {
     await db.delete(rateLimitsTable).where(and(like(rateLimitsTable.key, 'retention-test:%')));
     await db.delete(oidcPayloadsTable).where(like(oidcPayloadsTable.id, 'retention-%'));
-    await db.delete(requestsTable).where(like(requestsTable.email, '%@retention.test'));
+    await db.delete(submissionsTable).where(like(submissionsTable.email, '%@retention.test'));
     for (const cleanup of cleanups.reverse()) await cleanup();
     await clearDatabase();
   });
@@ -382,7 +382,7 @@ describe('runRetention() collection of unreferenced owned rows', () => {
     await clearDatabase();
   });
 
-  it('soft-deletes a row past its period that no live host of its organization names, and keeps every other', async () => {
+  it('soft-deletes a row past its period that no existing host of its organization names, and keeps every other', async () => {
     const user = await createTestUser('retention-unreferenced@example.com');
     const organization = await createTestOrganization();
     const elsewhere = await createTestOrganization();

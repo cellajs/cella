@@ -20,7 +20,7 @@ import { readCookieToken, spendCookieToken } from '#/modules/auth/core/tokens/to
 
 const app = new OpenAPIHono<Env>();
 
-app.openapi(authGeneralRoutes.health, async (ctx) => {
+app.openapi(authGeneralRoutes.getSignInOffer, async (ctx) => {
   // Check emailEnum rate limit status without consuming points
   const [{ isLimited, retryAfter }, federations] = await Promise.all([checkIpRateLimitStatus(ctx, emailEnumLimiter), listSignInFederations()]);
 
@@ -37,7 +37,7 @@ app.openapi(authGeneralRoutes.checkEmail, async (ctx) => {
 });
 
 app.openapi(authGeneralRoutes.getMfaChallenge, async (ctx) => {
-  // Reads only: the challenge stays open for its second factor.
+  // Reads only: the MFA challenge stays open for its second factor.
   const { email } = await readCookieToken(ctx, 'mfa-challenge');
   return ctx.json({ email }, 200, { 'Cache-Control': 'no-store' });
 });
