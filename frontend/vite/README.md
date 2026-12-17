@@ -14,7 +14,7 @@ The route map for imported repository documents derives from the wrapper pages' 
 
 `llms-txt.ts` renders `llms.txt` and a Markdown copy of each page from the same walk, served in dev and emitted in a build for crawlers.
 
-Development builds add `docs-editor.ts`, which lets the pages table rewrite frontmatter and move files under `src/content/docs`. Moving a page changes its parent because the content directory is the hierarchy. Production builds have no editing endpoint.
+Development builds add `docs-editor.ts`, which lets the pages table rewrite frontmatter and move files under `src/content/docs`. Moving a page changes its parent because the content directory is the hierarchy. Production builds have no editing endpoint, and neither has a dev server behind a tunnel, which serves any visitor.
 
 The frontmatter watcher rebuilds the virtual indexes after each write and sends the new page index and sizes to the open app, which updates the table, the sidebar and the page in place. Only an edit to the root `index.mdx` reloads the app, as the docs config it holds is read once.
 

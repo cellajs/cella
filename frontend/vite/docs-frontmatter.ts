@@ -324,8 +324,17 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
 
       const rebuild = () => {
         rebuildTimer = null;
+        const previous = cache;
         cache = undefined;
-        const next = indexed();
+        let next: ReturnType<typeof buildIndex>;
+        try {
+          next = indexed();
+        } catch (error) {
+          // Half-typed front matter is no YAML yet: the last good index serves until the next save.
+          cache = previous;
+          server.config.logger.error(`[docs-frontmatter] ${error instanceof Error ? error.message : String(error)}`);
+          return;
+        }
         for (const target of next.targets) {
           if (!initial.targets.has(target)) {
             initial.targets.add(target);

@@ -1,11 +1,12 @@
 // review:unreviewed
 
+import { appConfig } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import { toaster } from '~/modules/common/toaster/toaster';
 import type { DocRenderMode } from '~/modules/page/content';
 
-/** Only the Vite dev server persists page edits to the MDX source files. */
-export const canEditDocs = import.meta.env.DEV;
+/** Only the Vite dev server persists page edits to the MDX source files, and not behind a tunnel, which serves any visitor. */
+export const canEditDocs = import.meta.env.DEV && new URL(appConfig.frontendUrl).hostname === 'localhost';
 
 /** Frontmatter edits the dev write-back endpoint (vite/docs-editor.ts) accepts. */
 export interface DocEditOps {
