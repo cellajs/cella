@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { SuggestionMenu } from '@blocknote/core/extensions';
 import type { KeyboardEvent } from 'react';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 
@@ -13,7 +14,10 @@ interface EditorKeysOptions {
   commit: () => void;
 }
 
-/** Wraps a selection in brackets or quotes; Escape and Cmd/Ctrl+Enter commit, and Cmd+Enter never reaches a form. */
+/**
+ * Wraps a selection in brackets or quotes; Escape and Cmd/Ctrl+Enter commit, and Cmd+Enter never reaches a form. Escape in
+ * an open "/", "@" or ":" menu closes the menu alone: the menu shuts from a document listener, after this handler.
+ */
 export function handleEditorKeys(event: KeyboardEvent, { editor, onEscape, onCmdEnter, commit }: EditorKeysOptions) {
   const { metaKey, ctrlKey, key } = event;
   const isEscape = key === 'Escape';
@@ -37,6 +41,7 @@ export function handleEditorKeys(event: KeyboardEvent, { editor, onEscape, onCmd
   }
 
   if (!isEscape && !isCmdEnter) return;
+  if (isEscape && editor.getExtension(SuggestionMenu)?.shown()) return;
 
   event.preventDefault();
   if (isCmdEnter) event.stopPropagation();
