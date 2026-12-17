@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { Outlet, useNavigate } from '@tanstack/react-router';
-import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBreakpointAbove } from '~/hooks/use-breakpoints';
 import { useHotkeys } from '~/hooks/use-hotkeys';
@@ -12,6 +12,8 @@ import { docsSidebarSheetId } from '~/modules/docs/sidebar/docs-sidebar-sheet';
 import { FloatingNav } from '~/modules/navigation/floating-nav/floating-nav';
 import { useFloatingNavItems } from '~/modules/navigation/floating-nav/use-floating-nav-items';
 import { BackToStart, SkipLink } from '~/modules/navigation/focus-bridge';
+import { InlineEditor } from '~/modules/page/inline-editor/lazy-inline-editor';
+import { canEditDocs } from '~/modules/page/utils/edit-doc-page';
 import { ScrollArea } from '~/modules/ui/scroll-area';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
@@ -144,6 +146,11 @@ export function DocsLayout() {
         <Outlet />
       </main>
       {isDesktop && <BackToStart />}
+      {canEditDocs && (
+        <Suspense>
+          <InlineEditor />
+        </Suspense>
+      )}
     </div>
   );
 }

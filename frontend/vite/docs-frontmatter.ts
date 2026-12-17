@@ -52,16 +52,17 @@ export interface DocSize {
   words: number;
 }
 
+/** The `/docs/page` route of a page file; a section's index page routes at the section path. */
+export function docPageRoute(contentDir: string, file: string): string {
+  const page = path.relative(contentDir, file).replaceAll(path.sep, '/');
+  return `/docs/page/${page.replace(/\.mdx?$/, '').replace(/\/index$/, '')}`;
+}
+
 /** Maps each repo document a wrapper page imports, by repo-relative path, to that page's `/docs/page` route. */
 export function repoDocRouteMap(contentDir: string, repoRoot: string): Record<string, string> {
   const routes: Record<string, string> = {};
   for (const file of collectPages(contentDir)) {
-    // A section's index page routes at the section path.
-    const route = `/docs/page/${path
-      .relative(contentDir, file)
-      .replaceAll(path.sep, '/')
-      .replace(/\.mdx?$/, '')
-      .replace(/\/index$/, '')}`;
+    const route = docPageRoute(contentDir, file);
     for (const target of importTargets(file, readFileSync(file, 'utf8'))) {
       routes[path.relative(repoRoot, target).replaceAll(path.sep, '/')] = route;
     }

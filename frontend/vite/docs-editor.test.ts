@@ -5,9 +5,25 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { applyFrontmatter, editDocPage, resolveSlugPath } from './docs-editor.ts';
+import { applyFrontmatter, editDocPage, requireOwnPage, resolveSlugPath } from './docs-editor.ts';
 
 const editedAt = '2026-07-07T00:00:00.000Z';
+
+describe('requireOwnPage', () => {
+  const ownPage = { 'sec-fetch-site': 'same-origin', 'content-type': 'application/json' };
+
+  it.each([
+    ['another site', { ...ownPage, 'sec-fetch-site': 'cross-site' }, '127.0.0.1', 'from the app itself'],
+    ['a plain form post', { ...ownPage, 'content-type': 'text/plain' }, '127.0.0.1', 'from the app itself'],
+    ['a script on the network that sends the headers of the page', ownPage, '192.168.1.20', 'on the machine that runs'],
+  ])('refuses %s', (_name, headers, remoteAddress, message) => {
+    expect(() => requireOwnPage({ headers, socket: { remoteAddress } })).toThrow(message);
+  });
+
+  it.each(['127.0.0.1', '::1', '::ffff:127.0.0.1'])('takes the page at %s', (remoteAddress) => {
+    expect(() => requireOwnPage({ headers: ownPage, socket: { remoteAddress } })).not.toThrow();
+  });
+});
 
 describe('applyFrontmatter', () => {
   it('merges keys and preserves the body', () => {
