@@ -11,7 +11,7 @@ general:
   schedule: { everyMinutes: { production: 1, staging: 5 } }
 
 # The singleVM host takes on each folded service's env except these variables, which each process reads as its own.
-processIdentityEnv: [SERVICE, DATABASE_POOL_MAX, DATABASE_CLIENT_DEADLINE_MS]
+perProcessEnv: [SERVICE, DATABASE_POOL_MAX, DATABASE_CLIENT_DEADLINE_MS]
 
 # A service's `env` sizes its database pool (`DATABASE_POOL_MAX`, `YJS_DATABASE_POOL_MAX`). With every service
 # enabled, split or under `singleVM`, the pools' ceilings at rest plus one deploy's largest overlap stay within 87

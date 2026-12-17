@@ -26,7 +26,7 @@ To apply, run `pnpm cella infra apply`:
 3. On a yes, applies the plan. Running machines stay in place, as no machine is a resource of the program. If another apply ran meanwhile, you see the new plan and confirm again.
 4. Records the engine it published in `applied.json`, with its description beside the hash, and fails when it cannot. It verifies that the declared database privileges exist, and a mismatch fails the run. `pnpm cella infra --debug-provider` keeps the engine and provider log under `cella/infra/.debug/`. Last, it starts a target whose last run ended blocked or apply needed, when that target describes the app as this apply does.
 
-When an IAM application differs from the declared ones, the apply stops before changing anything and names `identities`.
+When an IAM application differs from the declared ones, the apply stops before changing anything and names `iam`.
 
 `pnpm cella infra preview` shows the same plan without the question and changes nothing. Use it for a script or a look that must never apply.
 
@@ -73,7 +73,7 @@ An environment declares the IAM applications its keys belong to:
 
 No machine and no builder has an IAM application, as they fetch and write through links the deploy key signs. No IAM application changes when you toggle `enabled` or `singleVM` or change which services receive a runtime secret.
 
-Only an Owner moment writes IAM applications. A deploy does not read them. The install writes them first. An IAM update (`pnpm cella infra identities`) writes them after an upgrade that changes a declared policy, the deploy key's included. It reads what differs with the observer key, and asks for an Owner API key only when something has to change. On that key it:
+Only an Owner moment writes IAM applications. A deploy does not read them. The install writes them first. An IAM update (`pnpm cella infra iam`) writes them after an upgrade that changes a declared policy, the deploy key's included. It reads what differs with the observer key, and asks for an Owner API key only when something has to change. On that key it:
 
 - makes the uploads application, each bucket access's application, and their keys
 - deletes a policy beside a declared one, and a key beside a declared one, which its plan names

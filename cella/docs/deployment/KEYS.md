@@ -31,7 +31,7 @@ Every key is named after its bearer, the way the Scaleway console shows it.
 | **Owner API key**: your own, as organization Owner | Everything. The one key that writes IAM | Any address | Nowhere: typed at the prompt | Made per occasion with an expiry of hours, revoked after |
 | **Operator**: `<app>-operator`, or your own user in `<app>-operators` | Every product in the app's projects, the engine image's push included, and IAM read. No IAM write | Any address, within the day | Nowhere: made by a first install, then in the console at each sitting | Ends by itself. **operators** rewrites the policy |
 | **Deploy**: `<slug>-<mode>-ci-deploy` | One environment's machines with their private NICs, and its boot-diag bucket but the final dumps. Reads the load balancer and the runtime folder | Any address | `deploy-key` in the engine folder | **rotate-keys** |
-| **Observer**: `<app>-observer` | Read-only on the app's projects, and on the boot diagnostics, run records and `control/` of the boot-diag bucket. No machine, archive, env file or state | Any address | `~/.config/<app>/observer.env` | Deleted in the console. **identities** makes a machine a new one |
+| **Observer**: `<app>-observer` | Read-only on the app's projects, and on the boot diagnostics, run records and `control/` of the boot-diag bucket. No machine, archive, env file or state | Any address | `~/.config/<app>/observer.env` | Deleted in the console. **iam** makes a machine a new one |
 | **Uploads**: `<slug>-<mode>-uploads` | Objects of the two upload buckets: the backend's uploads and presigned URLs | Any address | The runtime folder, and the env file of each machine that signs uploads | **rotate-keys** |
 | **Bucket**: `<slug>-<mode>-bucket-<id>-<access>` | Objects of one app bucket, within the rights its access declares | Any address | The runtime folder, and the env file of each machine whose services read it | **rotate-keys** |
 | **Transloadit**: `<app>-transloadit` | Writes objects of the upload buckets. No read, no list, no delete | Any address | Transloadit's Template Credentials. Shown once when made | A new key in the console ([Transloadit key](#transloadit-key)) |
@@ -43,13 +43,13 @@ Every key is named after its bearer, the way the Scaleway console shows it.
 - a first install
 - **operators**
 - **rotate-keys**
-- **identities**
+- **iam**
 - minting a managed key: a scoped key an app service reads, such as an AI key
 - **teardown**
 
 Each one refuses a key without an expiry or with more than a day left. Such a key would write IAM from every address between the moments. Keep the Owner account for recovery, with MFA.
 
-**The observer** only reads. It has one key per operator machine, which serves every environment there. Running **identities** on another machine, with your Owner API key, makes that machine its own. The key works from any address, and therefore reads nothing that holds a key, a secret value or the app's code. **rotate-keys** leaves it alone.
+**The observer** only reads. It has one key per operator machine, which serves every environment there. Running **iam** on another machine, with your Owner API key, makes that machine its own. The key works from any address, and therefore reads nothing that holds a key, a secret value or the app's code. **rotate-keys** leaves it alone.
 
 Nothing on an operator machine changes infrastructure with nobody at the prompt. Its `~/.config/<app>/observer.env` holds the observer key and nothing a change needs. The CLI reads no privileged key from a file or the environment.
 

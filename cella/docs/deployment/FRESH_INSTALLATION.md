@@ -37,7 +37,7 @@ The checklist's first rows check the domain, Pulumi, Docker buildx and the repos
 
 ## 2. Your Owner API key
 
-The key serves the install's **Owner moment**, which writes the IAM applications and their keys. You paste it once at the **Owner key** prompt. The CLI refuses a key without an expiry or with more than a day left. Later Owner moments, such as an identity update or a key rotation, take a key made for the occasion.
+The key serves the install's **Owner moment**, which writes the IAM applications and their keys. You paste it once at the **Owner key** prompt. The CLI refuses a key without an expiry or with more than a day left. Later Owner moments, such as an IAM update or a key rotation, take a key made for the occasion.
 
 1. Easiest: as an organization Owner, generate an [API key for your user](https://console.scaleway.com/iam/users) with an expiry of hours. The console path is User menu → API keys → Generate.
 2. Or an Application in [IAM → Applications](https://console.scaleway.com/iam/applications) with **ProjectManager + IAMManager** on the organization, with a key that expires.

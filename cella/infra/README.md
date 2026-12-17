@@ -44,7 +44,7 @@ The step the checks recommend leads the menu below, followed by the daily rows, 
 | Group | Commands |
 | --- | --- |
 | Deploy | `deploy-now`, `preview` |
-| Keys and IAM applications | `rotate-keys`, `rotate-secrets`, `operators`, `identities`, `repository-key` |
+| Keys and IAM applications | `rotate-keys`, `rotate-secrets`, `operators`, `iam`, `repository-key` |
 | Repairs | `unlock`, `resume`, `state-remove` |
 | Database | `db-seed`, `db-reset` |
 | Environment | `env-import`, `teardown` |
@@ -80,13 +80,13 @@ They find only what an intruder did not disguise: they read the deployed machine
 To clear what they flag:
 
 - **rotate-keys** replaces the environment's keys and deletes the others.
-- **identities** deletes a policy or key beside the declared one.
+- **iam** deletes a policy or key beside the declared one.
 - **In the console,** delete a key of the operator application that outlives a day.
 - **Anything else** goes in the console once you know who made it.
 
 Stable check `id`s:
 
-- `config.stackState`, `identity.project`, `identity.keyAges`
+- `config.stackState`, `iam.project`, `iam.keyAges`
 - `inventory.applications`, `inventory.keys`, `inventory.policies`, `inventory.machines`, `inventory.mainJob`
 - `state.bucket`, `state.lock`
 - `secrets.required`, `environments.lines`, `schedule.last`, `runs.last`, `live.<service>`, `live.components`
@@ -162,7 +162,7 @@ To add a bucket:
 
 1. Add an entry under `buckets` in `description.app.yml`. Its id names the bucket `<slug>-<id>`. Code that names the bucket itself uses that name.
 2. Give it an `access` per key: the `rights` (`read`, `write`, `delete`), the `services` that read the key and the two `variables` its halves fill. A `path` names a variable that holds the bucket's `s3://` address.
-3. Run **identities** with an Owner API key. It makes each access's application and key ([IAM applications](../docs/deployment/CHANGING_INFRASTRUCTURE.md#iam-applications)).
+3. Run **iam** with an Owner API key. It makes each access's application and key ([IAM applications](../docs/deployment/CHANGING_INFRASTRUCTURE.md#iam-applications)).
 4. Apply. The apply makes the bucket and its policy, which limits each key to the bucket.
 
 Each change deploys after you apply: both files are part of the applied description.

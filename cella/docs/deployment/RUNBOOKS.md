@@ -38,7 +38,7 @@ A run ends blocked when a value it needs is missing. The running release stays: 
 
 - **An operator value:** `pnpm cella infra env` says above its table which deploy waits for which values, and lists each first as `missing · required`. Pick its row and set it. Storing it starts the target again.
 - **A generated or database value:** `pnpm cella infra apply`.
-- **The uploads key or a bucket key:** `pnpm cella infra identities`.
+- **The uploads key or a bucket key:** `pnpm cella infra iam`.
 
 No scheduled run starts a blocked target again. Storing the value or the apply does, when the target describes the app as the last apply did. Any other target stays, and a line says why. A target that was never built stays after an apply from another commit: **deploy-now** starts it.
 
