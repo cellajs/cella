@@ -9,7 +9,7 @@ import { testDatabaseUrl } from 'shared/testing/test-db';
 import { describe, expect, it, vi } from 'vitest';
 import type { Env } from '#/core/context';
 import { createPgConnection } from '#/db/create-connection';
-import { getAdminDb, getSeedDb } from '#/db/db';
+import { getMaintenanceDb, getSeedDb } from '#/db/db';
 import { workDeclared } from '#/lib/jobs';
 import { runWithLogContext } from '#/utils/logger';
 import '#/modules.app'; // composition root: registers the retention job
@@ -70,12 +70,12 @@ describe('pool health', () => {
 });
 
 // The table owner bypasses RLS: no request reaches it, but a job the API process runs under `singleVM` does.
-describe('getAdminDb', () => {
+describe('getMaintenanceDb', () => {
   it('throws inside a request, the seed connection too', async () => {
     const app = new Hono<Env>();
     app.use((ctx, next) => runWithLogContext(ctx, next));
     app.get('/', (ctx) => {
-      expect(() => getAdminDb('request probe')).toThrow(/refused/);
+      expect(() => getMaintenanceDb('request probe')).toThrow(/refused/);
       expect(() => getSeedDb()).toThrow(/refused/);
       return ctx.body(null, 204);
     });

@@ -227,14 +227,14 @@ const unitVector = (dx: number, dy: number) => {
 };
 
 // A bidirectional stream splits into two collinear halves with a center gap, so its dashes flow outward.
-const splitLanes = (line: Line) => {
+const splitDirections = (line: Line) => {
   const { ux, uy } = unitVector(line.x2 - line.x1, line.y2 - line.y1);
   const gap = 3;
   const mx = (line.x1 + line.x2) / 2;
   const my = (line.y1 + line.y2) / 2;
   return [
-    { lane: 'fwd', seg: { x1: mx + ux * gap, y1: my + uy * gap, x2: line.x2, y2: line.y2 } },
-    { lane: 'rev', seg: { x1: mx - ux * gap, y1: my - uy * gap, x2: line.x1, y2: line.y1 } },
+    { direction: 'fwd', seg: { x1: mx + ux * gap, y1: my + uy * gap, x2: line.x2, y2: line.y2 } },
+    { direction: 'rev', seg: { x1: mx - ux * gap, y1: my - uy * gap, x2: line.x1, y2: line.y1 } },
   ];
 };
 
@@ -518,13 +518,13 @@ export function SyncDiagram() {
               const animateDashes = flows && inView && !reducedMotion;
               // Part 4 names none of its lines by itself, so no line stands out; hover and the label toggle still reveal each name.
               const labelsItself = isIntroduced && !isVm;
-              const lanes = bidirectional ? splitLanes(line) : [{ lane: 'flow', seg: line }];
+              const directions = bidirectional ? splitDirections(line) : [{ direction: 'flow', seg: line }];
               return (
                 <EdgeGroup key={key} id={key} line={line} onHover={setHovered}>
                   {stream && drawn[key] ? (
-                    lanes.map(({ lane, seg }) => (
+                    directions.map(({ direction, seg }) => (
                       <motion.line
-                        key={`${key}-${lane}`}
+                        key={`${key}-${direction}`}
                         {...seg}
                         stroke={stroke}
                         strokeWidth={2}

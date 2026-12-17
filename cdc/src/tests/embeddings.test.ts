@@ -111,7 +111,7 @@ const metaOf = (type: SyntheticProduct | SyntheticChannel) =>
     table: getEntityTable(type),
     columnNameMap: new Map(),
     strippedKeys: new Set(),
-    auditedColumns: [],
+    recordedColumns: [],
   }) as unknown as TableMeta;
 
 const ancestors = { organizationId: 'o1', courseId: 'c1', courseSectionId: 's1', projectId: 'p1' };
@@ -314,7 +314,7 @@ describe('a channel delete that takes rows with it', () => {
 
     const { countDeltasByChannelKey } = planFlushDeltas(kept);
 
-    // The project, its item and the signal version that tells readers the item went; `s1` was the project's home.
+    // The project, its item and the signal counter that tells readers the item went; `s1` was the project's home.
     expect(countDeltasByChannelKey.get('o1')).toEqual({ 'e:c:project': -1, 'e:c:item': -1, 's:channel.deleted': 1 });
     expect(countDeltasByChannelKey.get('s1')).toEqual({ 'e:c:project': -1, 'e:c:h:project': -1, 'e:c:item': -1 });
   });

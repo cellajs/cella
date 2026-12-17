@@ -6,7 +6,7 @@ import { generateId } from 'shared/utils/entity-id';
 import type { OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { channelIdColumnsOf, isHeldInvitation } from '#/modules/memberships/helpers/membership-helpers';
+import { channelIdColumnsOf, isDraftInvitation } from '#/modules/memberships/helpers/membership-helpers';
 import { membershipShownTo } from '#/modules/memberships/helpers/select';
 import type { InsertInvitationModel } from '#/modules/memberships/invitations-db';
 import { insertInvitations, reissueInvitations } from '#/modules/memberships/invitations-queries';
@@ -41,10 +41,10 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
   requireTenantInvites(ctx.var.tenant);
   await requireRoleStepUp(ctx, channelType, role);
 
-  // Held: invites are recorded but emails are held and existing users are not added, all released at publish.
-  const held = isHeldInvitation(channelType, entity, role);
+  // Draft: invites are recorded but their emails wait and existing users are not added, until the publish sends them.
+  const draft = isDraftInvitation(channelType, entity, role);
 
-  const plan = await planInvites(ctx, { emails, entity, channelType, held });
+  const plan = await planInvites(ctx, { emails, entity, channelType, draft });
   const planned = <O extends PlannedAddress['outcome']>(outcome: O) => plan.filter((item): item is Planned<O> => item.outcome === outcome);
   const invites = planned('invite');
   const adds = planned('add');
@@ -58,11 +58,11 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
     .map(({ email }) => email);
   const seatTakers = [...invites, ...(channelType === 'organization' ? adds : [])];
 
-  // A held invitation counts toward the tenant's day now: it is emailed once, at its channel's publish.
-  const sendNow = held ? [] : [...invites, ...resends].map(({ email }) => email);
+  // A draft invitation counts toward the tenant's day now: it is emailed once, at its channel's publish.
+  const sendNow = draft ? [] : [...invites, ...resends].map(({ email }) => email);
 
   // Outside the transaction: the caps' store waits for a pool connection, which must not happen under the quota lock.
-  const taken = await takeInvitationEmails(ctx, { sendNow, sendAtPublish: held ? invites.length : 0 });
+  const taken = await takeInvitationEmails(ctx, { sendNow, sendAtPublish: draft ? invites.length : 0 });
 
   // Seats count under the lock a launch and an import take.
   const writing = db.transaction(async (tx) => {
@@ -92,7 +92,7 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
           email,
           userId,
           role,
-          status: held ? 'held' : 'pending',
+          status: draft ? 'draft' : 'pending',
           createdBy: user.id,
           channelType,
           tenantId,
@@ -101,7 +101,7 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
         }),
       ),
     });
-    const status = held ? 'held' : 'pending';
+    const status = draft ? 'draft' : 'pending';
     await reissueInvitations(txCtx, { invitations: resends.map(({ invitation }) => invitation), role, status, by: user.id });
     return { createdMemberships, inserted };
   });
@@ -112,7 +112,7 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
   });
   for (const { userId } of adds) invalidateCache.user(userId);
 
-  if (!held) {
+  if (!draft) {
     // New invitations and resends go out alike: a resend names the role its invitation holds now, and its inviter.
     const invitations = [...inserted, ...resends.map(({ invitation }) => invitation)];
     await emailWithinCaps(ctx, { invitations, organization, by: user.id, taken });
@@ -132,5 +132,5 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
   });
 
   const outcomes = plan.filter(({ email }) => !refusedEmails.includes(email)).map(toInviteOutcome);
-  return { results: createdMemberships.map((membership) => membershipShownTo(membership, user.id)), outcomes, refusedEmails, held };
+  return { results: createdMemberships.map((membership) => membershipShownTo(membership, user.id)), outcomes, refusedEmails, draft };
 }

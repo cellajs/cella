@@ -4,7 +4,7 @@ import type { OrgContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { assemblyOutcome, cancelAssembly, readAssemblyStatus } from '#/lib/transloadit';
-import { runAsServer } from '#/lib/write-context';
+import { runAsServer } from '#/lib/write-provenance';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { bundlesTable } from '#/modules/bundle/bundle-db';
 import { findBundleStorage } from '#/modules/bundle/bundle-queries';

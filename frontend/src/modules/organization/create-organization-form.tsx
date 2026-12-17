@@ -10,7 +10,7 @@ import { generateId } from 'shared/utils/entity-id';
 import type { z } from 'zod';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import type { CallbackArgs } from '~/modules/common/form/types';
-import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
+import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { InputFormField } from '~/modules/common/form-fields/input-form-field';
@@ -45,7 +45,7 @@ function CreateOrganizationForm({ callback }: CreateOrganizationFormProps) {
 
   const formOptions: UseFormProps<FormValues> = { resolver: formResolver(formSchema), defaultValues: { name: '', slug: '', draft: false } };
 
-  const form = useFormWithDraft<FormValues>(formId, { formOptions });
+  const form = useFormWithUnsaved<FormValues>(formId, { formOptions });
 
   const name = useWatch({ control: form.control, name: 'name' });
 

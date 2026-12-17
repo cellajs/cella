@@ -6,7 +6,7 @@ import { type RefObject, useRef } from 'react';
 import type { Tenant } from 'sdk';
 import { appConfig } from 'shared';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { draftStore } from '~/modules/common/form/draft-store';
+import { unsavedStore } from '~/modules/common/form/unsaved-store';
 import { Sheeter } from '~/modules/common/sheeter/sheeter';
 import { openUpdateTenantSheet } from '~/modules/tenants/table/tenants-columns';
 import { updateTenantFormId } from '~/modules/tenants/update-tenant-form';
@@ -52,13 +52,13 @@ const meta = {
     i18n.addResourceBundle('en', 'c', translations, true, true);
     // The user form compares the edited user with the signed-in one.
     userStore.setState({ user: { ...user, id: 'me' } as never });
-    // A stored draft shows the unsaved badge.
-    const draftIds = [updateUserFormId(user.id), updateTenantFormId(tenant.id)];
-    for (const formId of draftIds) draftStore.getState().setForm(formId, { name: 'Unsaved' });
+    // Stored unsaved values show the unsaved badge.
+    const unsavedFormIds = [updateUserFormId(user.id), updateTenantFormId(tenant.id)];
+    for (const formId of unsavedFormIds) unsavedStore.getState().setForm(formId, { name: 'Unsaved' });
     return () => {
       i18n.removeResourceBundle('en', 'c');
       userStore.setState({ user: null });
-      for (const formId of draftIds) draftStore.getState().resetForm(formId);
+      for (const formId of unsavedFormIds) unsavedStore.getState().resetForm(formId);
     };
   },
 } satisfies Meta<typeof EditSheetTrigger>;

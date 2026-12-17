@@ -22,7 +22,7 @@ describe('health', () => {
     }
   });
 
-  it('is degraded while the listener reconnects: outside writes reach live editors only at the live stamp', async () => {
+  it('is degraded while the listener reconnects: outside writes reach connected editors only at the active stamp', async () => {
     listener.status = 'connecting';
     expect(await fullHealth()).toMatchObject({ status: 'degraded', listener: 'connecting' });
   });

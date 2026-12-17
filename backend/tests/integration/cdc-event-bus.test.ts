@@ -20,7 +20,7 @@ import { memberRole } from '../fixtures';
 import { cleanupEntityHierarchy, seedAttachmentHome } from '../hierarchy-helpers';
 import { clearDatabase, startInProcessCdcWorker, waitFor, waitForEvent } from './test-utils';
 
-describe.skipIf(process.env.TEST_MODE !== 'full')('Full CDC Flow', () => {
+describe.skipIf(process.env.TEST_SUITE !== 'full')('Full CDC Flow', () => {
   let cdcHarness: Awaited<ReturnType<typeof startInProcessCdcWorker>>;
   let testOrg: { id: string; slug: string; tenantId: string };
   let testUser: { id: string; email: string };
@@ -76,8 +76,8 @@ describe.skipIf(process.env.TEST_MODE !== 'full')('Full CDC Flow', () => {
     expect(event.rowData).toMatchObject({ channelType: 'organization', channelId: testOrg.id, organizationId: testOrg.id });
     // The activity names its organization: without it the stream listener has nowhere to route the event.
     expect(event.organizationId).toBe(testOrg.id);
-    // The organization's `membership.changed` signal version moves: a catchup compares it with the client's.
-    await waitFor(async () => ((await readCounts())['s:membership.changed'] ?? 0) >= 1, 15_000, 'membership.changed version on channel_counters');
+    // The organization's `membership.changed` signal counter moves: a catchup compares it with the client's.
+    await waitFor(async () => ((await readCounts())['s:membership.changed'] ?? 0) >= 1, 15_000, 'membership.changed counter on channel_counters');
   });
 
   it('must not hand two memberships removed in one transaction to the API as one event', async () => {
@@ -146,7 +146,7 @@ describe.skipIf(process.env.TEST_MODE !== 'full')('Full CDC Flow', () => {
     expect(event.organizationId).toBe(testOrg.id);
   });
 
-  it('should stamp attachments.seq and bump channel_counters.f:attachment on UPDATE', async () => {
+  it('should write attachments.seq and bump channel_counters.f:attachment on UPDATE', async () => {
     const attachmentId = crypto.randomUUID();
     const attachment = buildInsertableProduct(
       'attachment',
@@ -156,7 +156,7 @@ describe.skipIf(process.env.TEST_MODE !== 'full')('Full CDC Flow', () => {
     await db.insert(attachmentsTable).values(attachment as never);
 
     const counterKey = sql`${testOrg.id}::varchar`;
-    // `f:attachment` is the attachment frontier: it advances by 1 per stamp and equals the stamped row's seq.
+    // `f:attachment` is the attachment frontier: it advances by 1 per sequenced row and equals that row's seq.
     const readCounter = async () => {
       const [row] = await db
         .select({ s: sql<number>`(${channelCountersTable.counts}->>'e:f:attachment')::int` })
@@ -177,7 +177,7 @@ describe.skipIf(process.env.TEST_MODE !== 'full')('Full CDC Flow', () => {
         return !!inserted && inserted.seq > 0 && counter > 0;
       },
       15_000,
-      'CDC insert stamp on attachment',
+      'CDC seq on attachment insert',
     );
 
     const beforeCounter = await readCounter();
@@ -185,21 +185,21 @@ describe.skipIf(process.env.TEST_MODE !== 'full')('Full CDC Flow', () => {
 
     await db.execute(sql`UPDATE attachments SET name = 'cdc-seq-test-updated' WHERE id = ${attachmentId}`);
 
-    let stamped: Awaited<ReturnType<typeof readAttachment>> | undefined;
+    let sequenced: Awaited<ReturnType<typeof readAttachment>> | undefined;
     await waitFor(
       async () => {
-        stamped = await readAttachment();
-        return !!stamped && stamped.seq > beforeSeq;
+        sequenced = await readAttachment();
+        return !!sequenced && sequenced.seq > beforeSeq;
       },
       15_000,
-      'CDC seq stamp on attachment update',
+      'CDC seq on attachment update',
     );
 
-    expect(stamped, 'attachment row should exist').toBeDefined();
-    expect(stamped!.seq, 'seq should be stamped by CDC').toBeGreaterThan(0);
+    expect(sequenced, 'attachment row should exist').toBeDefined();
+    expect(sequenced!.seq, 'seq should be written by CDC').toBeGreaterThan(0);
 
     const afterCounter = await readCounter();
     expect(afterCounter, 'organization f:attachment frontier should advance').toBe(beforeCounter + 1);
-    expect(stamped!.seq, 'attachment.seq should equal new f:attachment frontier').toBe(afterCounter);
+    expect(sequenced!.seq, 'attachment.seq should equal new f:attachment frontier').toBe(afterCounter);
   });
 });

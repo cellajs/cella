@@ -88,7 +88,7 @@ describe('textFromBlock', () => {
 });
 
 describe('textFromDocument', () => {
-  it('flattens a stored block document with mentions', () => {
+  it('flattens a stored description with mentions', () => {
     expect(textFromDocument(JSON.stringify([mentionParagraph]))).toBe('Ask @Ada Lovelace about the spec');
   });
 

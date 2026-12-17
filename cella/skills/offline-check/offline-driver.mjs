@@ -190,7 +190,7 @@ async function reopen(context, page, path) {
   return next;
 }
 
-// Nothing cached, offline: the app shell renders from the device, never the no-connection notice for a menu read.
+// Nothing cached, offline: the app shell renders from the device, never the network-error notice for a menu read.
 await experiment('cold', async () => {
   for (const mode of ['offline', 'unreachable']) {
     const { context, page } = await device();
@@ -204,14 +204,14 @@ await experiment('cold', async () => {
   }
 });
 
-// No stored user, offline: the notice shows, and the page loads by itself once the connection is back.
+// No stored user, offline: the notice shows, and the page loads by itself once back online.
 await experiment('nouser', async () => {
   const { context, page } = await device();
   await cut(context, 'offline');
   await dropStoredUser(page);
   const next = await reopen(context, page, pagePaths.at(-1));
   const seen = await settledPage(next, 5000);
-  check('no stored user, offline: the no-connection notice', seen.error, seen, next);
+  check('no stored user, offline: the network-error notice', seen.error, seen, next);
   await restore(context, 'offline');
   const started = Date.now();
   let back = await view(next);

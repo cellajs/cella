@@ -17,11 +17,11 @@ interface SyncedTable {
 }
 
 /**
- * A range read keeps deleted rows for caches to drop, and orders by `seq` and `id`.
- * A capped page of a range read is then a whole prefix of the range.
+ * A range fetch keeps deleted rows for caches to drop, and orders by `seq` and `id`.
+ * A capped page of a range fetch is then a whole prefix of the range.
  * AND each `where` term with the other filters: a bound inside an OR group bounds nothing.
  */
-export function seqRangeRead(table: SyncedTable, range: SeqRange | undefined): { where: SQL[]; orderBy?: SQL[] } {
+export function seqRangeFetch(table: SyncedTable, range: SeqRange | undefined): { where: SQL[]; orderBy?: SQL[] } {
   if (!range) return { where: [isNull(table.deletedAt)] };
   return { where: [gt(table.seq, range.afterSeq), lte(table.seq, range.untilSeq)], orderBy: [asc(table.seq), asc(table.id)] };
 }
@@ -35,7 +35,7 @@ export const tombstoneKeys = (entityType: ProductEntityType) => [
   ...hierarchy.getOrderedAncestors(entityType).map((ancestor) => appConfig.entityIdColumnKeys[ancestor]),
 ];
 
-/** Turns each soft-deleted row into its tombstone: a reader who never saw the row live learns only that it is gone. */
+/** Turns each soft-deleted row into its tombstone: a reader who never saw the row before its delete learns only that it is gone. */
 export function projectTombstones<T extends { deletedAt: string | null }>(entityType: ProductEntityType, rows: T[]) {
   const kept = new Set(tombstoneKeys(entityType));
   return rows.map((row) =>

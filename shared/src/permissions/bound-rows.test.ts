@@ -47,7 +47,7 @@ const file = (row: Record<string, unknown> = { bundleId: 'b1' }, createdBy = 'pl
 });
 
 describe('a bound row asked about directly', () => {
-  it('is refused for every role, and for row data without the host column or with no id in it', () => {
+  it('is refused for every role, and for row data without the bound host column or with no id in it', () => {
     const options = { productBindings: bindings };
     for (const asked of [author, otherAdmin, plainMember]) {
       expect(getDecision(policyMatrix, asked, file(), options).can.read).toBe(false);

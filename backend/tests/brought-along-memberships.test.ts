@@ -5,13 +5,13 @@ import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { ltiContextMembershipsTable, ltiContextsTable } from '#/modules/auth/flows/lti/lti-contexts-db';
-import { applyLtiRole } from '#/modules/auth/flows/lti/operations/admit-lti-person';
+import { applyLtiRole } from '#/modules/auth/flows/lti/operations/provision-lti-person';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { endBroughtAlongMemberships } from '#/modules/memberships/memberships-queries';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { getIsoDate } from '#/utils/iso-date';
 import { adminRole, memberRole } from './fixtures';
-import { adminDb, createOrganizationAdminUser, createTestOrganization, createTestSession, createTestUser } from './helpers';
+import { createOrganizationAdminUser, createTestOrganization, createTestSession, createTestUser, maintenanceDb } from './helpers';
 import { inviteToOrganization } from './invitations/helpers';
 import { clearSecurityTestData } from './security/helpers';
 import { setTestConfig } from './test-utils';
@@ -25,17 +25,17 @@ describe('endBroughtAlongMemberships', () => {
 
   // The template declares no project type: the `channel_id` check is off until the rows are gone.
   beforeAll(async () => {
-    const { rows } = await adminDb.execute<{ definition: string }>(
+    const { rows } = await maintenanceDb.execute<{ definition: string }>(
       sql`SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname = 'memberships_channel_id_check'`,
     );
     channelIdCheck = rows[0].definition;
-    await adminDb.execute(sql`ALTER TABLE memberships DROP CONSTRAINT memberships_channel_id_check`);
+    await maintenanceDb.execute(sql`ALTER TABLE memberships DROP CONSTRAINT memberships_channel_id_check`);
     org = await createTestOrganization();
   });
 
   afterAll(async () => {
     await clearSecurityTestData();
-    await adminDb.execute(sql.raw(`ALTER TABLE memberships ADD CONSTRAINT memberships_channel_id_check ${channelIdCheck}`));
+    await maintenanceDb.execute(sql.raw(`ALTER TABLE memberships ADD CONSTRAINT memberships_channel_id_check ${channelIdCheck}`));
   });
 
   interface Row {
@@ -120,7 +120,7 @@ describe('endBroughtAlongMemberships', () => {
         userId,
         seat,
         role: memberRole,
-        admission: { via: 'launch', signedInAt: getIsoDate() },
+        provisioning: { via: 'launch', signedInAt: getIsoDate() },
       },
     );
     expect(await isBroughtAlong(seatId)).toBe(false);

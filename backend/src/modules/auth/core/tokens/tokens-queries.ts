@@ -52,25 +52,25 @@ export const lockInvitationToken = async (ctx: DbContext, { id }: { id: string }
  * A system invitation within its lifetime, by its issue: a redeem moves `expiresAt` to the end of the single-use window.
  * A membership invitation's tokens never count here: its row decides.
  */
-const liveSystemInvitationWhere = () =>
+const activeSystemInvitationWhere = () =>
   and(eq(tokensTable.kind, 'invitation'), isNull(tokensTable.invitationId), gt(tokensTable.createdAt, isoDateAgo(tokenPolicies.invitation.ttl)));
 
 /** Whether an unexpired system invitation is addressed to `email`. */
-export const hasLiveSystemInvitationToken = async (ctx: DbContext, { email }: { email: string }) => {
-  const [liveToken] = await ctx.var.db
+export const hasActiveSystemInvitationToken = async (ctx: DbContext, { email }: { email: string }) => {
+  const [activeToken] = await ctx.var.db
     .select({ id: tokensTable.id })
     .from(tokensTable)
-    .where(and(eq(tokensTable.email, email), liveSystemInvitationWhere()))
+    .where(and(eq(tokensTable.email, email), activeSystemInvitationWhere()))
     .limit(1);
-  return !!liveToken;
+  return !!activeToken;
 };
 
 /** How many distinct addresses hold an unexpired system invitation. */
-export const countLiveSystemInvitations = async (ctx: DbContext) => {
+export const countActiveSystemInvitations = async (ctx: DbContext) => {
   const [row] = await ctx.var.db
     .select({ count: countDistinct(tokensTable.email) })
     .from(tokensTable)
-    .where(liveSystemInvitationWhere());
+    .where(activeSystemInvitationWhere());
   return row.count;
 };
 
@@ -83,13 +83,13 @@ export const findSystemInvitationTokens = async (ctx: DbContext, { emails }: { e
       and(inArray(tokensTable.email, emails), eq(tokensTable.kind, 'invitation'), isNull(tokensTable.invitationId), isNull(tokensTable.redeemedAt)),
     );
 
-/** An answered or claimed invitation goes on in the app. Its emailed links have no further use. */
+/** An answered or collected invitation goes on in the app. Its emailed links have no further use. */
 export const deleteInvitationTokens = async (ctx: DbContext, { invitationIds }: { invitationIds: string[] }) => {
   if (!invitationIds.length) return;
   await ctx.var.db.delete(tokensTable).where(inArray(tokensTable.invitationId, invitationIds));
 };
 
-/** An address an account holds needs no invitation to sign up: its system invitations end with the claim. */
+/** An address an account holds needs no invitation to sign up: its system invitations end when it collects its invitations. */
 export const deleteSystemInvitationTokens = async (ctx: DbContext, { email }: { email: string }) => {
   await ctx.var.db.delete(tokensTable).where(and(eq(tokensTable.email, email), eq(tokensTable.kind, 'invitation'), isNull(tokensTable.invitationId)));
 };
@@ -124,7 +124,7 @@ const replacedTokensWhere = {
     token.invitationId ? eq(tokensTable.invitationId, token.invitationId) : and(eq(tokensTable.email, token.email), isNull(tokensTable.invitationId)),
   'sso-connect': (token) => (token.userId ? eq(tokensTable.userId, token.userId) : undefined),
   'step-up': (token) => (token.sessionId ? eq(tokensTable.sessionId, token.sessionId) : undefined),
-  // Every sign-in holds its own second-factor challenge.
+  // Every sign-in holds its own MFA challenge.
   'mfa-challenge': () => undefined,
 } satisfies Record<AddressedTokenKind, (token: ReplacingToken) => SQL | undefined>;
 

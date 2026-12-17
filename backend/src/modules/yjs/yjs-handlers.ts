@@ -23,7 +23,7 @@ app.openapi(yjsRoutes.getYjsToken, async (ctx) => {
 app.openapi(yjsRoutes.pullYjsDocument, async (ctx) => {
   const { stateVector, ...doc } = ctx.req.valid('json');
   const pulled = await pullYjsDocumentOp(ctx, { ...doc, stateVector: fromBase64url(stateVector) });
-  return ctx.json({ generation: pulled.generation, update: toBase64url(pulled.update), stateVector: toBase64url(pulled.stateVector) }, 200);
+  return ctx.json({ seedId: pulled.seedId, update: toBase64url(pulled.update), stateVector: toBase64url(pulled.stateVector) }, 200);
 });
 
 app.openapi(yjsRoutes.pushYjsUpdate, async (ctx) => {

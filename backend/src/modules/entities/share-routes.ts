@@ -55,7 +55,7 @@ export const visitorRoutes = <S extends z.ZodType>(entityType: ProductEntityType
   const typeName = typeNameOf(entityType);
   const params = z.object({ tenantId: validIdSchema });
   const refusals =
-    "A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.";
+    "A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte.";
   const common = { xEnabledBy: { product: entityType }, xGuard: [publicGuard] };
 
   const { [`open${typeName}Share`]: open } = createXRoutes(tags, {

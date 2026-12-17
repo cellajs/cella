@@ -15,10 +15,10 @@ export async function startYjsRelay(): Promise<void> {
   // Starts first so the container platform sees an open port before waitForApi runs.
   startWsServer();
 
-  // Outside writes and other relays' appends reach live sessions through the log listener.
+  // Outside writes and other relays' appends reach open sessions through the log listener.
   startLogListener(onLogNotice, catchUpEverySession);
 
-  // Logs no session holds (a relay crash, an HTTP post) are saved at boot and every `session.finishDelayMs` after.
+  // Logs no session holds (a relay crash, an HTTP post) are materialized at boot and every `session.finishDelayMs` after.
   stopOrphanedLogsTimer = startOrphanedLogsTimer();
 
   if (env.NODE_ENV === 'development') {

@@ -11,14 +11,14 @@ import { createStxForUpdate } from '~/query/writes/stx';
 
 type CreateAttachmentItem = BatchCreateAttachmentsData['body'][number];
 /** Id keys of the ancestors below the organization that can home an attachment; null means org-homed. */
-type PlacementKey = EntityIdColumnKey<HomeChannelType<'attachment'>>;
-const placementKeys: readonly string[] = hierarchy
+type HomeIdKey = EntityIdColumnKey<HomeChannelType<'attachment'>>;
+const homeIdKeys: readonly string[] = hierarchy
   .getOrderedAncestors('attachment')
   .filter((type) => type !== 'organization')
   .map((type) => appConfig.entityIdColumnKeys[type]);
 
-// Placement keys keep the row's own nullability: a strict ancestor stays `string`, so an optimistic row validates.
-export type CreateAttachmentInput = (Omit<CreateAttachmentItem, 'stx' | PlacementKey> & Partial<Pick<Attachment, PlacementKey>>)[];
+// Home id keys keep the row's own nullability: a strict ancestor stays `string`, so an optimistic row validates.
+export type CreateAttachmentInput = (Omit<CreateAttachmentItem, 'stx' | HomeIdKey> & Partial<Pick<Attachment, HomeIdKey>>)[];
 type UpdateAttachmentFields = UpdateAttachmentData['body']['ops'];
 export interface UpdateAttachmentVars {
   id: string;
@@ -32,7 +32,7 @@ export type DeleteAttachmentVars = DeleteVariables<Attachment>;
 export async function createAttachmentsMutationFn({ tenantId, organizationId, data, stx }: CreateAttachmentVars) {
   const body = data.map((item) => {
     const row: Record<string, unknown> = { ...item, stx };
-    for (const key of placementKeys) if (row[key] == null) delete row[key];
+    for (const key of homeIdKeys) if (row[key] == null) delete row[key];
     return zBatchCreateAttachmentsBody.element.parse(row);
   });
   return batchCreateAttachments({ path: { tenantId, organizationId }, body });

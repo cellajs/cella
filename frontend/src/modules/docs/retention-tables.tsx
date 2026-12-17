@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RetentionEntity } from 'shared/retention-schedule';
-import { hoursUntilRemoved, lastCopyHours, retentionAnchorLabels, retentionRecords, retentionSchedule } from '~/modules/docs/retention-schedule';
+import { hoursUntilRemoved, lastCopyHours, retentionAnchorLabels, retentionDataKinds, retentionSchedule } from '~/modules/docs/retention-schedule';
 
 function ScheduleTable({ head, children }: { head: string[]; children: ReactNode }) {
   return (
@@ -88,7 +88,7 @@ export function RetentionEntities() {
   );
 }
 
-export function RetentionRecords() {
+export function RetentionDataKinds() {
   const { t } = useTranslation();
   const duration = useDuration();
 
@@ -103,22 +103,22 @@ export function RetentionRecords() {
         t('c:retention.last_copy_gone'),
       ]}
     >
-      {retentionRecords.map((record) => {
-        const removedHours = hoursUntilRemoved(record);
+      {retentionDataKinds.map((dataKind) => {
+        const removedHours = hoursUntilRemoved(dataKind);
         return (
-          <tr key={`${record.table}:${record.what}`}>
+          <tr key={`${dataKind.table}:${dataKind.what}`}>
             <td>
-              <code>{record.table}</code>
+              <code>{dataKind.table}</code>
             </td>
-            <td>{record.what}</td>
+            <td>{dataKind.what}</td>
             <td>
-              {record.cap ? (
-                <code>{`${record.cap.key}: ${record.cap.count}`}</code>
+              {dataKind.cap ? (
+                <code>{`${dataKind.cap.key}: ${dataKind.cap.count}`}</code>
               ) : (
-                record.period && <code>{`${record.period}: ${record.days}`}</code>
+                dataKind.period && <code>{`${dataKind.period}: ${dataKind.days}`}</code>
               )}
             </td>
-            <td>{t(retentionAnchorLabels[record.anchor])}</td>
+            <td>{t(retentionAnchorLabels[dataKind.anchor])}</td>
             <td>{duration(removedHours)}</td>
             <td>{duration(lastCopyHours(removedHours))}</td>
           </tr>
@@ -128,7 +128,7 @@ export function RetentionRecords() {
   );
 }
 
-/** Copies outside the live data, kept by the deploy's infra. */
+/** Copies outside the database, kept by the deploy's infra. */
 export function RetentionCopies() {
   const { t } = useTranslation();
   const duration = useDuration();

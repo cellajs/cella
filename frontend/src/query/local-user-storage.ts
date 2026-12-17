@@ -7,7 +7,7 @@ import { offlineFilesStore } from '~/modules/attachment/offline/offline-files-st
 import { endSession, sweepForgottenUserDbs } from '~/modules/auth/end-session';
 import { alertStore } from '~/modules/common/alerter/alert-store';
 import { boardStore } from '~/modules/common/board/board-store';
-import { draftStore } from '~/modules/common/form/draft-store';
+import { unsavedStore } from '~/modules/common/form/unsaved-store';
 import { navigationStore } from '~/modules/navigation/navigation-store';
 import { seenStore } from '~/modules/seen/seen-store';
 import { storedUserIds, userStorageKey, userStore } from '~/modules/user/user-store';
@@ -24,7 +24,7 @@ export interface LocalUserStore {
 }
 
 /** Stores persisted in the per-user database's `kv` table; signed out, they live in memory alone. */
-export const localUserStores = [seenStore, navigationStore, draftStore, alertStore, boardStore, offlineFilesStore, ...extraLocalUserStores];
+export const localUserStores = [seenStore, navigationStore, unsavedStore, alertStore, boardStore, offlineFilesStore, ...extraLocalUserStores];
 
 let boundUserId: string | null = null;
 let readyPromise: Promise<void> = Promise.resolve();
@@ -51,11 +51,11 @@ async function restoreQueryCache(): Promise<void> {
   resumeQueue();
 }
 
-/** Every store but the drafts lives in memory here, and so do the queries. */
+/** Every store but the unsaved values lives in memory here, and so do the queries. */
 function bindFrame(userId: string): void {
   boundUserId = userId;
   bindFrameUser(userId);
-  void draftStore.persist.rehydrate();
+  void unsavedStore.persist.rehydrate();
   restoreFrameQueue(queryClient);
   resumeQueue();
 }
@@ -70,7 +70,7 @@ function bindLocalUser(userId: string): void {
   const rehydrations = localUserStores.map((store) => store.persist.rehydrate());
   readyPromise = settleOrReport('local_user_db.bind', longWaitMs, Promise.all([...rehydrations, restoreQueryCache()])).then((answered) => {
     if (answered || getLocalUserDb() !== db) return;
-    // The tab runs without a database until its next load. Closed and reset, a late read fills nothing:
+    // The browser tab runs without a database until its next load. Closed and reset, a late read fills nothing:
     // it would put stored state over what the page loaded since.
     closeLocalUserDb();
     resetPersister();
@@ -107,11 +107,11 @@ if (stored.user?.isAnonymous && stored.session && Date.parse(stored.session.expi
 userStore.subscribe(reconcileLocalUser);
 reconcileLocalUser();
 
-// Finishes a database delete that a sign-out could not, e.g. while another tab held the database open.
+// Finishes a database delete that a sign-out could not, e.g. while another browser tab held the database open.
 void sweepForgottenUserDbs();
 
 if (!memoryBoot) {
-  // Another tab stored another signed-in user, or none: this tab boots again as the stored user, or signed out.
+  // Another browser tab stored another signed-in user, or none: this tab boots again as the stored user, or signed out.
   window.addEventListener('storage', (event) => {
     if (event.key === userStorageKey && storedUserIds(event.newValue).userId !== userStore.getState().user?.id) void endSession('elsewhere');
   });

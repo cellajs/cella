@@ -39,7 +39,7 @@ A brief states what the code does with lines; it never says "probably". A hold w
 
 Strongest model. Writes the attack file first, then judges every row of it against the code and the tests, then writes the report. The attack file is closed once the judging starts: a verdict may say a row was wrong, never rewrite the row.
 
-**Prompt.** "You are the ATTACKER and then the JUDGE for security class `<id> <name>`. Read `roles.md` section Attack-and-judge, the brief `briefs/<id>.md` and the earlier reports it cites. Read and cite code in `<checkout>` (main at `<commit>`). Write `reports/<id>-attacker.md` first, close it, then write `reports/<id>.md`. Probes run against the checkout or a scratch script under the scratchpad, never against a deployed host. Reply with under 200 words: the TL;DR, one line per CONFIRMED gap as `G<n> | gain | fix files | builder tier`, and the counts (confirmed, refuted, unsure)."
+**Prompt.** "You are the ATTACKER and then the JUDGE for security class `<id> <name>`. Read `roles.md` section Attack-and-judge, the brief `briefs/<id>.md` and the earlier reports it cites. Read and cite code in `<checkout>` (main at `<commit>`). Write `reports/<id>-attacker.md` first, close it, then write `reports/<id>.md`. Probes run against the checkout or a scratch script under the scratchpad, never against a deployed host. Reply with under 200 words: the TL;DR, one line per CONFIRMED gap as `G<n> | gain | fix files | fixer tier`, and the counts (confirmed, refuted, unsure)."
 
 For an inventory class the prompt says "You are the JUDGE" and names the brief's table: the judge attacks each row in place of the attack file and writes only the report.
 
@@ -69,18 +69,18 @@ It ends with `## Gaps, by gain` (GAP and UNSURE rows, highest gain first) and `#
 ## 6. Measurements       what only a running stack settles, with the exact request
 ## 7. Decisions          where a fix needs a choice, with the default
 ## 8. Version minimums   package, minimum, advisory, and whether pnpm-workspace.yaml or the lockfile already holds it
-## 9. Fix brief          the builder's input, see below
+## 9. Fix brief          the fixer's input, see below
 ```
 
 The four reasons a test earns its place (`cella/docs/TESTING.md`): it proves an attack fails, reproduces a shipped bug, pins a contract another module or an app depends on, or checks a table-driven rule too wide to eyeball. A test that mirrors its implementation is not a candidate.
 
-**The fix brief (§9).** The first line is the tier: `small` (at most three files, an exact change, no migration) or `large`. Then per confirmed gap: the file and line, the exact change in one or two sentences, the test (file, name after the attack, reason), the doc sentence to correct, and whether the change is breaking (an alignment) or needs a migration. Then the tests the builder runs while iterating, and the commit subject. A judge who cannot write the exact change writes the decision into §7 instead and leaves the gap out of the fix brief.
+**The fix brief (§9).** The first line is the tier: `small` (at most three files, an exact change, no migration) or `large`. Then per confirmed gap: the file and line, the exact change in one or two sentences, the test (file, name after the attack, reason), the doc sentence to correct, and whether the change is breaking (an alignment) or needs a migration. Then the tests the fixer runs while iterating, and the commit subject. A judge who cannot write the exact change writes the decision into §7 instead and leaves the gap out of the fix brief.
 
-## Builder
+## Fixer
 
-Model by the fix brief's tier. Works only in its worktree, reads the report's §9, builds exactly that, verifies in the order SKILL.md gives, and leaves one commit. It pushes nothing and opens no PR: the combiner does that once for the run.
+Model by the fix brief's tier. Works only in its worktree, reads the report's §9, fixes exactly that, verifies in the order SKILL.md gives, and leaves one commit. It pushes nothing and opens no PR: the combiner does that once for the run.
 
-**Prompt.** "You are building the fix for security class `<id> <name>`. Work only in the worktree `<worktree>` (branch `security/<run>-<id>`, from `<base>`, which is main at `<commit>` or another class's branch); read `<main checkout>/.todos/security-review/reports/<id>.md` §9 (the fix brief) and §1 for the attacks behind it, and `cella/AGENTS.md`. Build the fix brief, nothing else; where a line in it does not match the code, stop and say so in your reply instead of guessing. Write each new test before its fix and run it: it fails on the attack's assertion, or it proves nothing. Verify: the fix brief's tests while iterating, then the whole `backend/tests/security` folder once, then `pnpm -C <worktree> check`. Test isolation per `roles.md` section Builder. Commit once with the message below; do not push. Reply with under 150 words: the branch and commit, the tests run with pass counts, each new test with the assertion it failed on before the fix, whether `pnpm check` passed, any migration and its hand-written statements, and any fix-brief line you could not apply."
+**Prompt.** "You are writing the fix for security class `<id> <name>`. Work only in the worktree `<worktree>` (branch `security/<run>-<id>`, from `<base>`, which is main at `<commit>` or another class's branch); read `<main checkout>/.todos/security-review/reports/<id>.md` §9 (the fix brief) and §1 for the attacks behind it, and `cella/AGENTS.md`. Apply the fix brief, nothing else; where a line in it does not match the code, stop and say so in your reply instead of guessing. Write each new test before its fix and run it: it fails on the attack's assertion, or it proves nothing. Verify: the fix brief's tests while iterating, then the whole `backend/tests/security` folder once, then `pnpm -C <worktree> check`. Test isolation per `roles.md` section Fixer. Commit once with the message below; do not push. Reply with under 150 words: the branch and commit, the tests run with pass counts, each new test with the assertion it failed on before the fix, whether `pnpm check` passed, any migration and its hand-written statements, and any fix-brief line you could not apply."
 
 **Test isolation.** A branch with a migration starts a throwaway database (SKILL.md, Test isolation) and passes `DATABASE_TEST_PORT`; a branch without one uses the shared test database. Never root `pnpm test`, `pnpm docker:test` or `docker compose` from a worktree; never a leading `cd`.
 
@@ -90,7 +90,7 @@ Model by the fix brief's tier. Works only in its worktree, reads the report's §
 
 ## Combiner
 
-Strongest model, one per run, after every builder has reported. It turns the class branches into the run's branch and opens the one PR.
+Strongest model, one per run, after every fixer has reported. It turns the class branches into the run's branch and opens the one PR.
 
 **Prompt.** "You are combining the class fixes of security review run `<run>` into one PR. Make the worktree `<worktree>` on branch `fix/security-review-<run>` from main at `<commit>`. Merge these class branches in this order with `--no-ff`: `<list, stacked ones after their base, request-schema sweeps last>`. Read `roles.md` section Combiner. Reply with under 250 words: the PR URL, each conflict and how it was resolved, the migration consolidation, every suite with pass and fail counts, whether `pnpm check` passed, and anything you could not settle."
 
@@ -98,12 +98,12 @@ Strongest model, one per run, after every builder has reported. It turns the cla
 
 **Migrations.** Read every migration the branches added and copy out each hand-written statement. Delete those migrations and their journal and snapshot entries, run `pnpm -C <worktree> generate` once, and put the hand-written statements back before the constraint each protects. Diff the deleted SQL against the generated SQL: every statement is present or the reply says why it is not needed. When `pnpm generate` produces nothing or something unexpected, stop and report; never hand-write a migration.
 
-**Verification.** A throwaway database (the branch has migrations), then the whole backend core suite once: `DATABASE_TEST_PORT=<port> pnpm -C <worktree>/backend exec cross-env TEST_MODE=core vitest run`. A file that fails under load is rerun alone once before it counts. Then the `yjs` and `infra` suites when a class touched them, then `pnpm -C <worktree> check`. A failure the combiner can trace to one class goes back to that class's builder by message; an expectation a fix deliberately changed (a cap answering 400 where a guard answered 401) is updated in its own commit, named in the PR body.
+**Verification.** A throwaway database (the branch has migrations), then the whole backend core suite once: `DATABASE_TEST_PORT=<port> pnpm -C <worktree>/backend exec cross-env TEST_SUITE=core vitest run`. A file that fails under load is rerun alone once before it counts. Then the `yjs` and `infra` suites when a class touched them, then `pnpm -C <worktree> check`. A failure the combiner can trace to one class goes back to that class's fixer by message; an expectation a fix deliberately changed (a cap answering 400 where a guard answered 401) is updated in its own commit, named in the PR body.
 
 **The PR.** Title `fix!: security review <run>` (without `!` when no class is breaking). The body opens with one line per class: id, the commit subject, the gain. Then a paragraph on the migration consolidation, the conflict resolutions that needed a judgment, `## Checked` with every suite and its pass counts and `pnpm check`, the line "To split a class off, cherry-pick its commit onto a branch from main.", a `## Squash body` block with every class's commit subject on its own line for whoever merges (SKILL.md, Gotchas), "Part of #<issue>", a `## Size` section from `pnpm -C <worktree> cella stats --since origin/main --md` with one line per kind that grew, and the attribution lines the session names.
 
 ## Final messages and the ledger
 
-A final message is the only thing the orchestrator reads, so it carries what the ledger row needs and nothing else: the scout's lead count and moved paths, the judge's confirmed lines with tiers and counts, the builder's branch, commit and test results, the combiner's PR URL. The ledger row is `| class | reviewed at | date | confirmed gaps | refuted | PR and commit | tests added | TESTING.md sentence |`; the orchestrator fills it from those messages without opening a file.
+A final message is the only thing the orchestrator reads. It carries what the ledger row needs and nothing else: the scout's lead count and moved paths, the judge's confirmed lines with tiers and counts, the fixer's branch, commit and test results, the combiner's PR URL. The ledger row is `| class | reviewed at | date | confirmed gaps | refuted | PR and commit | tests added | TESTING.md sentence |`; the orchestrator fills it from those messages without opening a file.
 
 An intake's row is `| list | read at | date | items | n/a | holds | leads | new |`, summed over its readers' messages.

@@ -1,15 +1,15 @@
 // review:unreviewed
 
 import { getTableName } from 'drizzle-orm';
-import { productBindingTables } from '#/db/host-columns';
+import { productBindingTables } from '#/db/bound-host-columns';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
 /** SQL names of one product binding's touch; `publishedColumn` is null for a type without drafts. */
 interface BoundHostTables {
   tableName: string;
   hostTableName: string;
-  hostColumn: string;
-  boundVersionColumn: string;
+  boundHostColumn: string;
+  boundCounterColumn: string;
   publishedColumn: string | null;
 }
 
@@ -27,18 +27,18 @@ export const boundHostTrigger = (tables: BoundHostTables) => ({
 });
 
 /** The touch of each product binding. */
-export const boundHostTriggers = productBindingTables.map(({ boundTable, hostTable, hostColumn, versionColumn, publishedColumn }) =>
+export const boundHostTriggers = productBindingTables.map(({ boundTable, hostTable, boundHostColumn, counterColumn, publishedColumn }) =>
   boundHostTrigger({
     tableName: getTableName(boundTable),
     hostTableName: getTableName(hostTable),
-    hostColumn: hostColumn.name,
-    boundVersionColumn: versionColumn.name,
+    boundHostColumn: boundHostColumn.name,
+    boundCounterColumn: counterColumn.name,
     publishedColumn: publishedColumn?.name ?? null,
   }),
 );
 
 /**
- * One binding's touch: each statement that writes bound rows moves the bound version of each live host it names.
+ * One binding's touch: each statement that writes bound rows moves the bound counter of each existing host it names.
  * A draft touches no host: the write that publishes it does, and one that takes a published row back.
  * Hosts lock in id order, the order every other write of product rows takes; a tombstone's removal touches no host.
  * A row keeps its host: an update that changes it fails, except on a draft without a host, which may take one.
@@ -46,14 +46,14 @@ export const boundHostTriggers = productBindingTables.map(({ boundTable, hostTab
 export function boundHostTriggerSql({
   tableName,
   hostTableName,
-  hostColumn,
-  boundVersionColumn,
+  boundHostColumn,
+  boundCounterColumn,
   publishedColumn,
   functionName,
   triggers,
 }: ReturnType<typeof boundHostTrigger>) {
   const isPublished = (row: string) => (publishedColumn ? `${row}.${publishedColumn} IS NOT NULL` : 'true');
-  const mayBind = publishedColumn ? `previous.${hostColumn} IS NULL AND previous.${publishedColumn} IS NULL` : 'false';
+  const mayBind = publishedColumn ? `previous.${boundHostColumn} IS NULL AND previous.${publishedColumn} IS NULL` : 'false';
   const createTriggers = triggers.map(
     ({ event, rows, triggerName }) => `DROP TRIGGER IF EXISTS ${triggerName} ON public.${tableName};
 CREATE TRIGGER ${triggerName} AFTER ${event} ON public.${tableName}
@@ -66,25 +66,25 @@ BEGIN
   IF TG_OP = 'UPDATE' THEN
     IF EXISTS (
       SELECT 1 FROM previous JOIN changed ON changed.id = previous.id
-      WHERE changed.${hostColumn} IS DISTINCT FROM previous.${hostColumn} AND NOT (${mayBind})
+      WHERE changed.${boundHostColumn} IS DISTINCT FROM previous.${boundHostColumn} AND NOT (${mayBind})
     ) THEN
       RAISE EXCEPTION 'A bound row of ${tableName} changed its host: a row takes its host at create or at its publish, once.'
         USING ERRCODE = 'check_violation';
     END IF;
     host_ids := ARRAY(
-      SELECT changed.${hostColumn} FROM changed JOIN previous ON previous.id = changed.id
+      SELECT changed.${boundHostColumn} FROM changed JOIN previous ON previous.id = changed.id
       WHERE ${isPublished('changed')} OR ${isPublished('previous')}
     );
   ELSE
     host_ids := ARRAY(
-      SELECT changed.${hostColumn} FROM changed
+      SELECT changed.${boundHostColumn} FROM changed
       WHERE ${isPublished('changed')} AND (TG_OP = 'INSERT' OR changed.deleted_at IS NULL)
     );
   END IF;
   PERFORM 1 FROM public.${hostTableName} host
   WHERE host.id = ANY (host_ids) AND host.deleted_at IS NULL ORDER BY host.id FOR NO KEY UPDATE;
   UPDATE public.${hostTableName} host
-  SET ${boundVersionColumn} = host.${boundVersionColumn} + 1,
+  SET ${boundCounterColumn} = host.${boundCounterColumn} + 1,
     stx = host.stx || jsonb_build_object('mutationId', gen_random_uuid()::text, 'sourceId', 'server')
   WHERE host.id = ANY (host_ids) AND host.deleted_at IS NULL;
   RETURN NULL;
@@ -97,7 +97,7 @@ async function run(): Promise<SideEffectBlock> {
     tag: 'bound_hosts',
     title: 'Host touch of bound rows',
     sql: boundHostTriggers.length
-      ? `-- Bound hosts: a write of a bound row moves its host's bound version, which the host's readers hear of.
+      ? `-- Bound hosts: a write of a bound row moves its host's bound counter, which the host's readers hear of.
 ${boundHostTriggers.map(boundHostTriggerSql).join('\n\n')}
 `
       : '',

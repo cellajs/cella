@@ -37,5 +37,5 @@ export const userId = (i: number) => benchUuid('user', i);
 export const userEmail = (i: number) => `xbench-user-${String(i).padStart(4, '0')}@xbench.local`;
 export const emailId = (i: number) => benchUuid('email', i);
 export const sessionId = (i: number) => benchUuid('session', i);
-export const sessionToken = (i: number) => `xbench-session-token-${String(i).padStart(12, '0')}`;
+export const sessionSecret = (i: number) => `xbench-session-token-${String(i).padStart(12, '0')}`;
 export const attachmentId = (i: number) => benchUuid('attachment', i);

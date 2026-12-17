@@ -10,7 +10,7 @@ import { getChannelModule, getProductModule } from '~/lib/entity-modules';
 import type { BundleSection, BundleSectionContext } from '~/modules/bundle/types';
 import type { RowBase } from '~/query/lists/types';
 
-// A live row's tombstone fields are empty
+// An existing row's tombstone fields are empty
 const syncFields = new Set(['stx', 'seq', 'deletedAt', 'deletedBy']);
 
 // Fields a read adds for its reader: `included` holds their membership, the counts and the members

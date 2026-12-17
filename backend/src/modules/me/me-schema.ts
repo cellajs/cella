@@ -71,7 +71,7 @@ export const mePendingInvitationSchema = z.object({
     .openapi({ description: 'The name of the organization the channel is in; null for an invitation to an organization.' }),
 });
 
-/** The path of one connected app. */
+/** The path of one authorized app. */
 export const connectedAppParamSchema = z.object({ connectedAppId: validIdSchema });
 
 export const connectedAppSchema = z
@@ -86,7 +86,7 @@ export const connectedAppSchema = z
   })
   .openapi({
     description:
-      'An app the signed-in user consented to: its OAuth client, the scopes it may use and when the consent expires. Listed under Connected apps in account settings, where the user can revoke it.',
+      'An app the signed-in user consented to: its OAuth client, the scopes it may use and when the consent expires. Listed under Authorized apps in account settings, where the user can revoke it.',
     example: mockConnectedApp(),
   });
 

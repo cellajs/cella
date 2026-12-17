@@ -12,7 +12,7 @@ export function filterNoOpFields<T extends Record<string, unknown>>(stored: Reco
   return changed;
 }
 
-/** Per-field LWW by HLC; a stored stamp that is malformed or beyond the clock skew bound always loses. */
+/** Per-field LWW by HLC; a stored HLC timestamp that is malformed or beyond the clock skew bound always loses. */
 export function resolveFieldConflicts<T extends Record<string, unknown>>(
   incomingFields: T,
   incomingTimestamps: Record<string, string>,

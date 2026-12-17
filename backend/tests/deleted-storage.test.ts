@@ -13,7 +13,7 @@ import { runRetention } from '#/modules/entities/operations/run-retention';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { yjsDocumentsTable } from '#/modules/yjs/yjs-db';
 import { getIsoDate } from '#/utils/iso-date';
-import { adminDb as db } from './helpers';
+import { maintenanceDb as db } from './helpers';
 import { cleanupEntityHierarchy, insertAttachmentIn, seedAttachmentHome } from './hierarchy-helpers';
 import { clearSecurityTestData, createTestTenant } from './security/helpers';
 import { createAppClient } from './test-client';
@@ -64,7 +64,7 @@ describe('Deleted storage', async () => {
     await clearSecurityTestData();
   });
 
-  it("deletes a purged or dropped row's files and documents, never a key a live row or a seed names", async () => {
+  it("deletes a purged or dropped row's files and documents, never a key an existing row or a seed names", async () => {
     const { tenant, keyOf, insert } = await seed('deleted-storage');
     const expiredAt = new Date(Date.now() - (appConfig.retention.deletedDays + 1) * 86_400_000).toISOString();
     // A fresh row: retention collects an old row no host names when attachments are an owned embedding.

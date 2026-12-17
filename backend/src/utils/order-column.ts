@@ -4,23 +4,23 @@ import { type AnyColumn, asc, desc, type SQL, type SQLWrapper } from 'drizzle-or
 import type { OrderDirection } from '#/schemas/common-schemas';
 
 interface GetOrderColumnsOpts<T extends Record<string, AnyColumn | SQLWrapper>> {
-  sort: keyof T;
-  order: OrderDirection;
+  field: keyof T;
+  direction: OrderDirection;
   columns: T;
   tieBreaker: AnyColumn | SQLWrapper;
   append?: SQL[];
 }
 
-/** Resolves a list's sort and order, which its request schema defaults, to deterministic `.orderBy()` expressions. */
+/** Resolves a list's field and direction, which its request schema defaults, to deterministic `.orderBy()` expressions. */
 export const getOrderColumns = <T extends Record<string, AnyColumn | SQLWrapper>>({
-  sort,
-  order,
+  field,
+  direction,
   columns,
   tieBreaker,
   append = [],
 }: GetOrderColumnsOpts<T>): SQL[] => {
-  const orderFunc = order === 'asc' ? asc : desc;
-  const selected = columns[sort];
+  const orderFunc = direction === 'asc' ? asc : desc;
+  const selected = columns[field];
   const stableOrder = selected !== tieBreaker ? [orderFunc(tieBreaker)] : [];
   return [orderFunc(selected), ...stableOrder, ...append];
 };

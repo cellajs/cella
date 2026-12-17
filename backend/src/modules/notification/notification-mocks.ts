@@ -37,7 +37,7 @@ export function mockSeedNotification(
     kind,
     productType,
     subjectId: subject.id,
-    contextId: subject.id,
+    threadId: subject.id,
     ...homeChannelOf(productType, subject),
     organizationId: subject.organizationId,
     tenantId: subject.tenantId,

@@ -8,12 +8,12 @@ import { yDocKeyString } from '~/modules/common/yjs/tab-channel';
 import {
   getLocalUserDb,
   type LocalUserDatabase,
-  type ParkedYDocRecord,
+  type ParkedYDocEntry,
   type ParkReason,
   subscribeLocalUserChange,
+  type YDocEntry,
   type YDocKey,
-  type YDocRecord,
-  type YDocUpdateRecord,
+  type YDocUpdateEntry,
 } from '~/query/local-user-db';
 
 /** The longest a load may hold up the provider's connect. */
@@ -30,7 +30,7 @@ const evictIntervalMs = 60_000;
 
 /** A stored document: its metadata, its base and update rows in order, and the newest row id. */
 export interface LoadedYDoc {
-  record: YDocRecord;
+  entry: YDocEntry;
   updates: Uint8Array[];
   appliedUpTo: number;
 }
@@ -87,7 +87,7 @@ export async function deleteStored(db: LocalUserDatabase, key: YDocKey) {
 }
 
 /** A stored document's base and rows in order; inside a transaction over `yDocStates` and `yDocUpdates`. */
-async function readStored(db: LocalUserDatabase, key: YDocKey): Promise<{ updates: Uint8Array[]; rows: YDocUpdateRecord[] }> {
+async function readStored(db: LocalUserDatabase, key: YDocKey): Promise<{ updates: Uint8Array[]; rows: YDocUpdateEntry[] }> {
   const base = await db.yDocStates.get(keyPath(key));
   // Rows of one key come in id order: the compound index orders equal keys by primary key.
   const rows = await rowsOf(db, key).toArray();
@@ -95,13 +95,13 @@ async function readStored(db: LocalUserDatabase, key: YDocKey): Promise<{ update
 }
 
 /** Moves a stored document to `unsaveableYDocs`; inside a `rw` transaction over all four tables. */
-export async function parkStored(Yjs: typeof Y, db: LocalUserDatabase, record: YDocRecord, reason: ParkReason, extra: Uint8Array[]) {
-  const { updates } = await readStored(db, record);
-  const { entityType, entityId, tenantId, organizationId } = record;
+export async function parkStored(Yjs: typeof Y, db: LocalUserDatabase, entry: YDocEntry, reason: ParkReason, extra: Uint8Array[]) {
+  const { updates } = await readStored(db, entry);
+  const { entityType, entityId, tenantId, organizationId } = entry;
   const state = Yjs.mergeUpdates([...updates, ...extra]);
   const parked = { entityType, entityId, tenantId, organizationId, reason, state, at: Date.now() };
   const id = await db.unsaveableYDocs.add(parked);
-  await deleteStored(db, record);
+  await deleteStored(db, entry);
   return { ...parked, id };
 }
 
@@ -110,26 +110,26 @@ export async function loadYDoc(key: YDocKey): Promise<LoadedYDoc | null> {
   const db = getLocalUserDb();
   if (!db) return null;
   return db.transaction('r', db.yDocs, db.yDocStates, db.yDocUpdates, async () => {
-    const record = await db.yDocs.get(keyPath(key));
-    if (!record) return null;
+    const entry = await db.yDocs.get(keyPath(key));
+    if (!entry) return null;
     const { updates, rows } = await readStored(db, key);
-    return { record, updates, appliedUpTo: rows.at(-1)?.id ?? 0 };
+    return { entry, updates, appliedUpTo: rows.at(-1)?.id ?? 0 };
   });
 }
 
 /**
- * Parks the stored document of `generation` from stored state alone: the connection's document may be another history.
+ * Parks the stored document of `seedId` from stored state alone: the connection's document may be another history.
  * @returns The parked row; null when nothing was parked.
  */
-export function parkStoredYDoc(key: YDocKey, generation: string, reason: ParkReason): Promise<ParkedYDocRecord | null> {
+export function parkStoredYDoc(key: YDocKey, seedId: string, reason: ParkReason): Promise<ParkedYDocEntry | null> {
   const db = getLocalUserDb();
   if (!db) return Promise.resolve(null);
   return track(
     loadYjs().then((Yjs) =>
       db.transaction('rw', [db.yDocs, db.yDocStates, db.yDocUpdates, db.unsaveableYDocs], async () => {
-        const record = await db.yDocs.get(keyPath(key));
-        if (record?.generation !== generation) return null;
-        if (record.unsynced) return parkStored(Yjs, db, record, reason, []);
+        const entry = await db.yDocs.get(keyPath(key));
+        if (entry?.seedId !== seedId) return null;
+        if (entry.unsynced) return parkStored(Yjs, db, entry, reason, []);
         await deleteStored(db, key);
         return null;
       }),
@@ -163,8 +163,8 @@ export async function trimYDoc(key: YDocKey): Promise<void> {
   if (!db) return;
   const Yjs = await loadYjs();
   await db.transaction('rw', db.yDocs, db.yDocStates, db.yDocUpdates, async () => {
-    const record = await db.yDocs.get(keyPath(key));
-    if (!record) return;
+    const entry = await db.yDocs.get(keyPath(key));
+    if (!entry) return;
     const base = await db.yDocStates.get(keyPath(key));
     const rows = await rowsOf(db, key).toArray();
     const folded = rows.filter((row) => row.local === 0);
@@ -182,7 +182,7 @@ export async function trimYDoc(key: YDocKey): Promise<void> {
     await db.yDocStates.put({ ...key, state });
     await db.yDocUpdates.bulkDelete(folded.map((row) => row.id));
     const updateBytes = rows.filter((row) => row.local === 1).reduce((sum, row) => sum + row.update.byteLength, 0);
-    await db.yDocs.put({ ...record, bytes: state.byteLength + updateBytes, updateBytes, updatedAt: Date.now() });
+    await db.yDocs.put({ ...entry, bytes: state.byteLength + updateBytes, updateBytes, updatedAt: Date.now() });
   });
   scheduleEviction();
 }
@@ -214,33 +214,33 @@ export async function evictYDocs(): Promise<void> {
   lastEvictionAt = Date.now();
   const now = Date.now();
   const open = openKeys();
-  const evictable = (record: YDocRecord) => record.unsynced === 0 && !open.has(yDocKeyString(record)) && now - record.lastOpenedAt > evictMinAgeMs;
+  const evictable = (entry: YDocEntry) => entry.unsynced === 0 && !open.has(yDocKeyString(entry)) && now - entry.lastOpenedAt > evictMinAgeMs;
 
-  const records = await db.yDocs.orderBy('lastOpenedAt').toArray();
-  let count = records.length;
-  let bytes = records.reduce((sum, record) => sum + record.bytes, 0);
-  const victims: YDocRecord[] = [];
-  for (const record of records) {
-    if (!evictable(record)) continue;
+  const entries = await db.yDocs.orderBy('lastOpenedAt').toArray();
+  let count = entries.length;
+  let bytes = entries.reduce((sum, entry) => sum + entry.bytes, 0);
+  const victims: YDocEntry[] = [];
+  for (const entry of entries) {
+    if (!evictable(entry)) continue;
     if (count <= maxStoredDocs && bytes <= maxStoredBytes) break;
-    victims.push(record);
+    victims.push(entry);
     count--;
-    bytes -= record.bytes;
+    bytes -= entry.bytes;
   }
 
   if (victims.length > 0) {
     await db.transaction('rw', db.yDocs, db.yDocStates, db.yDocUpdates, async () => {
       for (const victim of victims) {
         // Another tab may have edited or opened it since the scan.
-        const record = await db.yDocs.get(keyPath(victim));
-        if (record && evictable(record) && record.lastOpenedAt === victim.lastOpenedAt) await deleteStored(db, victim);
+        const entry = await db.yDocs.get(keyPath(victim));
+        if (entry && evictable(entry) && entry.lastOpenedAt === victim.lastOpenedAt) await deleteStored(db, victim);
       }
     });
   }
   await warnOnStoragePressure({ limitsReached: count > maxStoredDocs || bytes > maxStoredBytes });
 }
 
-export const listUnsavedYDocs = (db: LocalUserDatabase) => db.yDocs.filter((record) => record.unsynced === 1).toArray();
+export const listUnsavedYDocs = (db: LocalUserDatabase) => db.yDocs.filter((entry) => entry.unsynced === 1).toArray();
 
 async function readUnsaved(db: LocalUserDatabase): Promise<UnsavedYDoc[]> {
   return db.transaction('r', db.yDocs, db.unsaveableYDocs, async () => {

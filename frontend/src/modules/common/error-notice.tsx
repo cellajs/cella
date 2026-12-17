@@ -102,7 +102,7 @@ export function ErrorNotice({ error, children, resetErrorBoundary, boundary, hom
 
   return (
     <>
-      {/* At the root no layout hosts the overlays the notice opens. */}
+      {/* At the root no layout renders the overlays the notice opens. */}
       {boundary === 'root' && (
         <>
           <Dialoger />

@@ -12,7 +12,7 @@ import type { HttpLink } from '~/modules/common/yjs/http-transport';
 import type { FinalAnswer } from '~/modules/common/yjs/query';
 import type { AppliedRows, StoreProof, YDocWriter } from '~/modules/common/yjs/store-writer';
 import { yDocKeyString } from '~/modules/common/yjs/tab-channel';
-import type { ParkedYDocRecord, YDocRecord } from '~/query/local-user-db';
+import type { ParkedYDocEntry, YDocEntry } from '~/query/local-user-db';
 import { queryClient } from '~/query/query-client';
 import { createRowsOf } from '~/query/writes/mutation-variables';
 
@@ -71,7 +71,7 @@ export interface DocParts {
 export interface PendingRebase {
   base: string | null;
   state: Uint8Array;
-  parked: Promise<ParkedYDocRecord | null>;
+  parked: Promise<ParkedYDocEntry | null>;
 }
 
 /** One entity's collaborative document and everything that syncs and stores it; its state is in `useConnectionStore`. */
@@ -80,18 +80,18 @@ export interface YjsConnection {
   parts: DocParts;
   /** True once the document is kept in the per-user database: opened for editing. */
   stored: boolean;
-  /** Set from the stored record, the offline seed or the first announcement; a different one later is a reseed. */
-  generation: string | null;
+  /** Set from the stored entry, the offline seed or the first announcement; a different one later is a reseed. */
+  seedId: string | null;
   /**
    * The cached description the document is seeded from while offline with no stored copy; undefined never seeds.
-   * `online` seeds while the browser is online too: the host stopped waiting for a token the API never answered.
+   * `online` seeds while the browser is online too: the editor's component stopped waiting for a token the API never answered.
    */
   offlineSeed?: { description: string | null; online?: boolean };
   /** The description the offline seed was built from; a rebase carries the document's edits since that seed. */
-  seedBase?: YDocRecord['seed'];
-  /** Unsaved edits of a rebuilt seeded document, which go into the fresh document as blocks once it synced. */
+  seedBase?: YDocEntry['seed'];
+  /** Unsaved edits of a rebuilt seeded document, which go into the new document as blocks once it synced. */
   pendingRebase?: PendingRebase;
-  /** True after a rebuild parked edits the caches show: the fresh document's description replaces them once synced. */
+  /** True after a rebuild parked edits the caches show: the new document's description replaces them once synced. */
   restorePending?: boolean;
   /** On expiry with the socket not synced, HTTP takes over if the API answers. */
   wsDeadline?: ReturnType<typeof setTimeout>;
@@ -165,10 +165,10 @@ export function setReady(conn: YjsConnection, transport: Transport): boolean {
   return true;
 }
 
-/** The first announcement sets the generation; false: another generation, a reseed. */
-export function adoptGeneration(conn: YjsConnection, generation: string): boolean {
-  conn.generation ??= generation;
-  return conn.generation === generation;
+/** The first announcement sets the seed id; false: another seed id, a reseed. */
+export function adoptSeedId(conn: YjsConnection, seedId: string): boolean {
+  conn.seedId ??= seedId;
+  return conn.seedId === seedId;
 }
 
 export function connectIfReady(conn: YjsConnection) {

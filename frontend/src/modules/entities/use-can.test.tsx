@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const session = vi.hoisted(() => ({ user: { id: 'user-1' } as { id: string } | null }));
 vi.mock('~/modules/user/user-store', () => ({ useUserStore: (select: (state: typeof session) => unknown) => select(session) }));
-// Never answers: a test that seeds no memberships sees them loading.
+// Never answers: a test that primes no memberships sees them loading.
 vi.mock('sdk', async (importOriginal) => ({ ...(await importOriginal<typeof import('sdk')>()), listMyMemberships: () => new Promise(() => {}) }));
 const checkAccess = vi.hoisted(() => vi.fn());
 vi.mock('shared', async (importOriginal) => {
@@ -69,7 +69,7 @@ describe('useCan', () => {
     expect(checkAccess).not.toHaveBeenCalled();
   });
 
-  it('asks as anonymous without a user, whatever memberships are cached', () => {
+  it('asks as a visitor without a user, whatever memberships are cached', () => {
     session.user = null;
     expect(canWith(on(hierarchy.getMostPrivilegedRole('organization')))('update', 'organization', organization)).toBe(false);
   });

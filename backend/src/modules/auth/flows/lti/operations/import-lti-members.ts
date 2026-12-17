@@ -16,9 +16,9 @@ import {
 } from '#/modules/auth/flows/lti/helpers/platform-memberships';
 import type { LtiContextModel, LtiImportIssue } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { findLtiContextById, recordLtiImport } from '#/modules/auth/flows/lti/lti-contexts-queries';
-import { admitLtiPerson, applyLtiRole, ltiRoleIn } from '#/modules/auth/flows/lti/operations/admit-lti-person';
 import { connectionServiceAccountId } from '#/modules/auth/flows/lti/operations/connection-service-account';
 import { endUnlistedLtiMemberships } from '#/modules/auth/flows/lti/operations/end-lti-memberships';
+import { applyLtiRole, ltiRoleIn, provisionLtiPerson } from '#/modules/auth/flows/lti/operations/provision-lti-person';
 import { isLtiConnection, type LtiConnection } from '#/modules/connections/connections-db';
 import { findConnectionById, holdConnection } from '#/modules/connections/connections-queries';
 import { resolveEntity } from '#/modules/entities/entities-queries';
@@ -63,16 +63,16 @@ const importPerson = async (ctx: DbContext, { connection, context, channel, orga
   const role = ltiRoleIn(channel.entityType, { ltiRoles: person.roles, connection });
   if (!role) return 'no_role';
   const { user_id: sub, name, given_name: givenName, family_name: familyName, email } = person;
-  const admission = { via: 'import', by } as const;
-  const admitted = await admitLtiPerson(ctx, {
+  const provisioning = { via: 'import', by } as const;
+  const provisioned = await provisionLtiPerson(ctx, {
     connection,
     organization,
     memberQuota,
     person: { sub, name, givenName, familyName, email },
-    admission,
+    provisioning,
   });
-  if (!admitted) return 'member_limit';
-  await applyLtiRole(ctx, { organization, contextId: context.id, channel, userId: admitted.userId, seat: admitted.seat, role, admission });
+  if (!provisioned) return 'member_limit';
+  await applyLtiRole(ctx, { organization, contextId: context.id, channel, userId: provisioned.userId, seat: provisioned.seat, role, provisioning });
   return 'imported';
 };
 
@@ -93,7 +93,7 @@ export async function importLtiMembersOp(contextId: string, { isLastAttempt = tr
 
   const by = await connectionServiceAccountId(dbCtx, connection);
   if (!by) return;
-  const record = (readCount: number, issue: LtiImportIssue | null) => recordLtiImport(dbCtx, { id: context.id, readCount, issue, by });
+  const record = (foundCount: number, issue: LtiImportIssue | null) => recordLtiImport(dbCtx, { id: context.id, foundCount, issue, by });
 
   try {
     const [tenant, organization, channel] = await Promise.all([
@@ -136,7 +136,7 @@ const importJobSchema = z.object({ contextId: z.uuid() });
 
 /**
  * The member import's queue: per context one job waits and one runs, and a connection's imports run one at a time.
- * A failed import is retried and never forgets the member list address.
+ * A failed import is retried and never forgets the member list URL.
  */
 export const ltiMemberImportQueue = {
   name: 'lti.import-members',

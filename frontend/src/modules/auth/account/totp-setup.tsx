@@ -13,7 +13,7 @@ import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { SecretBox } from '~/modules/common/secret-box';
 import { Button } from '~/modules/ui/button';
 
-/** The key's challenge cookie lives 5 minutes; the setup expires the key slightly before, to avoid a race. */
+/** The setup key's `totp-challenge` cookie lives 5 minutes; the setup expires the setup key slightly before, to avoid a race. */
 const keyExpiryMs = 4.5 * 60 * 1000;
 
 interface TotpSetupProps {

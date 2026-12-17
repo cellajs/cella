@@ -2,18 +2,18 @@
 
 import type { DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { claimEmailForUser } from '#/modules/user/operations/claim-email';
+import { collectEmailInvitations } from '#/modules/user/operations/collect-email-invitations';
 import { type EmailProofOpts, updateEmailProof, upsertProvenEmail } from '#/modules/user/user-queries';
 
 /**
- * Records an inbox proof on the user's address and claims the invitations waiting for it.
+ * Records an inbox proof on the user's address and collects the invitations waiting for it.
  * @returns false when the account does not hold the address: drift to report, never to ignore.
  */
 export const recordEmailProof = async (ctx: DbContext, { userId, email, via }: EmailProofOpts): Promise<boolean> => {
   const stamped = await updateEmailProof(ctx, { userId, email, via });
   if (!stamped) return false;
 
-  await claimEmailForUser(ctx, { userId, email });
+  await collectEmailInvitations(ctx, { userId, email });
   return true;
 };
 
@@ -26,5 +26,5 @@ export const addProvenEmail = async (ctx: DbContext, { userId, email, via }: Ema
   const row = await upsertProvenEmail(ctx, { userId, email, via });
   if (!row) throw new AppError(409, 'sso_conflict', 'warn');
 
-  await claimEmailForUser(ctx, { userId, email });
+  await collectEmailInvitations(ctx, { userId, email });
 };

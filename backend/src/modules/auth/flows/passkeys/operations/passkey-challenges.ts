@@ -101,7 +101,7 @@ const spendPasskeyChallenge = async (ctx: RequestContext, purpose: PasskeyChalle
 
 /**
  * Verifies a passkey registration response against the registration challenge this browser holds for `userId`.
- * @throws AppError 401 `passkey_verification_failed` without a live registration challenge, 400
+ * @throws AppError 401 `passkey_verification_failed` without an active registration challenge, 400
  *   `passkey_registration_failed` for a response that does not verify.
  */
 export const verifyPasskeyRegistration = async (ctx: RequestContext, attestation: WebAuthnAttestation, userId: string) => {

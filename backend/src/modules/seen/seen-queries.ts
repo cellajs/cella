@@ -35,7 +35,7 @@ interface FindUnseenCountsByUserOpts {
   readableWhereByType: Partial<Record<SeenTrackedProductType, SQL>>;
 }
 
-/** Counts readable, live, unseen rows per home channel after its cutoff; `unseen-sync.ts` mirrors `seenRecencySql`. */
+/** Counts readable, existing, unseen rows per home channel after its cutoff; `unseen-sync.ts` mirrors `seenRecencySql`. */
 export const findUnseenCountsByUser = async (ctx: DbContext, { userId, channels, productTypes, readableWhereByType }: FindUnseenCountsByUserOpts) => {
   const rows: { channelId: string; productType: SeenTrackedProductType; unseenCount: number }[] = [];
   // `or()` of no channels admits every row.

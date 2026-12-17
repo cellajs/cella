@@ -56,24 +56,24 @@ export const membershipBaseSchema = membershipSchema
   .omit({ createdAt: true, createdBy: true, updatedAt: true, updatedBy: true })
   .openapi('MembershipBase', {
     description:
-      "A user's membership in a channel without its audit fields: the role it grants, plus the member's own hide, mute and menu order. Returned for the signed-in user's own memberships, and as `included.membership` on a channel they belong to.",
+      "A user's membership in a channel without its writer fields: the role it grants, plus the member's own hide, mute and menu order. Returned for the signed-in user's own memberships, and as `included.membership` on a channel they belong to.",
     example: mockMembershipBase(),
     'x-tags': schemaTags('embedded', 'memberships', 'cella'),
   });
 
-/** Hide, mute and menu order: each member's own view of a channel, never set or shown for anyone else. */
-export const personalViewKeys = ['hidden', 'muted', 'displayOrder'] as const;
-export type PersonalViewKey = (typeof personalViewKeys)[number];
-const personalViewMask = recordFromKeys(personalViewKeys, () => true as const);
-const optionalPersonalView = membershipBaseSchema.pick(personalViewMask).partial().shape;
+/** Hide, mute and menu order: each member's own settings for a channel, never set or shown for anyone else. */
+export const memberSettingKeys = ['hidden', 'muted', 'displayOrder'] as const;
+export type MemberSettingKey = (typeof memberSettingKeys)[number];
+const memberSettingMask = recordFromKeys(memberSettingKeys, () => true as const);
+const optionalMemberSettings = membershipBaseSchema.pick(memberSettingMask).partial().shape;
 
 /** A membership that may be another member's: hide, mute and menu order come with the caller's own row only. */
-export const memberMembershipSchema = membershipBaseSchema.omit(personalViewMask).extend(optionalPersonalView);
+export const memberMembershipSchema = membershipBaseSchema.omit(memberSettingMask).extend(optionalMemberSettings);
 
-/** An updated membership with its audit fields; hide, mute and menu order as in `memberMembershipSchema`. */
+/** An updated membership with its writer fields; hide, mute and menu order as in `memberMembershipSchema`. */
 export const updatedMembershipSchema = membershipSchema
-  .omit(personalViewMask)
-  .extend(optionalPersonalView)
+  .omit(memberSettingMask)
+  .extend(optionalMemberSettings)
   .openapi('Membership', {
     description:
       "A user's membership in a channel with who made and last changed it: the role it grants, and the member's own hide, mute and menu order on the caller's own row only. `channelType` and `channelId` name the channel.",
@@ -116,8 +116,8 @@ export const membershipInviteResponseSchema = z.object({
   outcomes: inviteOutcomeSchema.array(),
   /** Addresses left out without an outcome: each one's invitation holds a role the caller may not hand out. */
   refusedEmails: validEmailSchema.array(),
-  /** The channel is a draft and the role waits for its publish: the invitations are saved, their emails held. */
-  held: z.boolean(),
+  /** The channel is a draft and the role waits for its publish: the invitations are saved as drafts, their emails unsent. */
+  draft: z.boolean(),
 });
 
 /** The path of one membership in its organization. */
@@ -127,7 +127,7 @@ export const membershipParamSchema = tenantOrgParamSchema.extend({ membershipId:
 export const invitationParamSchema = tenantOrgParamSchema.extend({ invitationId: validIdSchema });
 
 export const membershipUpdateBodySchema = z
-  .object({ role: entityRoleSchema.optional(), ...optionalPersonalView })
+  .object({ role: entityRoleSchema.optional(), ...optionalMemberSettings })
   // With no field to change, the write would only stamp the caller on the row.
   .superRefine(refineWithType((body) => Object.values(body).some((value) => value !== undefined), 'invalid_request'));
 
@@ -151,7 +151,7 @@ export const invitationSchema = z.object({
   id: z.string(),
   email: validEmailSchema,
   role: entityRoleSchema,
-  /** `held` waits for its draft channel's publish to email it; a declined invitation is not listed. */
+  /** `draft` waits for its channel's publish to email it; a declined invitation is not listed. */
   status: z.enum(invitationStatuses),
   createdAt: membershipSchema.shape.createdAt,
   /** When the last email went out; null before the first. */

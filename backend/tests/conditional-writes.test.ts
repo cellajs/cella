@@ -15,7 +15,7 @@ import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { getEntityTable } from '#/tables';
 import { adminRole, defaultHeaders } from './fixtures';
-import { adminDb } from './helpers';
+import { maintenanceDb } from './helpers';
 import { joinAttachmentHome, seedEntityHierarchy } from './hierarchy-helpers';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
 import { lockWaiters, paragraph, seedAttachment } from './security/yjs-helpers';
@@ -50,7 +50,7 @@ describe('Conditional writes', async () => {
   const renameOrganization = (name: string, ifMatch?: string) =>
     call(updateOrganization, { path: orgPath(), body: { name }, headers: headers(ifMatch) });
   const storedOrganizationName = async () => {
-    const [row] = await adminDb
+    const [row] = await maintenanceDb
       .select({ name: organizationsTable.name })
       .from(organizationsTable)
       .where(eq(organizationsTable.id, tenant.organization.id));
@@ -90,7 +90,7 @@ describe('Conditional writes', async () => {
     // The other writer holds the row: the request's locked read waits, then compares the tag with the row that writer left.
     const held = Promise.withResolvers<void>();
     const proceed = Promise.withResolvers<void>();
-    const writer = adminDb.transaction(async (tx) => {
+    const writer = maintenanceDb.transaction(async (tx) => {
       await tx.select({ id: organizationsTable.id }).from(organizationsTable).where(eq(organizationsTable.id, tenant.organization.id)).for('update');
       held.resolve();
       await proceed.promise;
@@ -130,7 +130,7 @@ describe('Conditional writes', async () => {
     const { response, error } = await rename('mine', tag);
     expect(response.status).toBe(412);
     expect(error).toMatchObject({ type: 'precondition_failed' });
-    const [row] = await adminDb.select({ name: attachmentsTable.name }).from(attachmentsTable).where(eq(attachmentsTable.id, id));
+    const [row] = await maintenanceDb.select({ name: attachmentsTable.name }).from(attachmentsTable).where(eq(attachmentsTable.id, id));
     expect(row.name).toBe('theirs');
   });
 
@@ -203,7 +203,7 @@ describe('Stale If-Match on every conditional route', async () => {
 
   /** The tenant's admin joins each channel of the plan as admin: every action must reach the row. */
   const seedHome = async (plan: TestEntityHierarchyPlan) => {
-    await seedEntityHierarchy(adminDb, plan, { tenantId: tenant.tenantId, createdBy: tenant.user.id, slugPrefix: 'stale-if-match' });
+    await seedEntityHierarchy(maintenanceDb, plan, { tenantId: tenant.tenantId, createdBy: tenant.user.id, slugPrefix: 'stale-if-match' });
     await joinAttachmentHome(organization(), plan, tenant.user.id, adminRole);
   };
 
@@ -246,7 +246,7 @@ describe('Stale If-Match on every conditional route', async () => {
       ...(hasPublishedAt(table) && { publishedAt: new Date().toISOString() }),
     });
     // buildInsertableProduct returns a config-derived Record, so the insert type needs a cast.
-    await adminDb.insert(table).values(row as typeof table.$inferInsert);
+    await maintenanceDb.insert(table).values(row as typeof table.$inferInsert);
     return id;
   };
 

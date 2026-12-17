@@ -26,7 +26,7 @@ const row: Row = { id: 'att-1', organizationId: 'org-1', description: 'before', 
 const detailKey = keys.detail.byId(row.id);
 const homeKey = keys.list.home(row.organizationId);
 
-const seed = () => {
+const primeCache = () => {
   queryClient.setQueryData(detailKey, row);
   queryClient.setQueryData(homeKey, { results: [row], totalSize: 1 });
 };
@@ -40,7 +40,7 @@ afterEach(() => {
 describe('registerDescriptionColumns', () => {
   it('merges the derived fields into every collaborative patch, detail and lists alike', () => {
     registerDescriptionColumns('attachment', { columns: ['summary'], derive: (description) => ({ summary: `derived ${description}` }) });
-    seed();
+    primeCache();
 
     patchCollaborativeDescription('attachment', row, 'after');
 

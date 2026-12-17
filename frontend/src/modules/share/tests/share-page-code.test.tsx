@@ -120,7 +120,7 @@ describe('share page', () => {
   });
 
   it('starts no support widget on the share page when the device comes back online', async () => {
-    // Loaded on an earlier page of this tab.
+    // Loaded on an earlier page of this browser tab.
     await import('~/modules/common/chat-support/gleap-support');
     gleap.initialize.mockClear();
 

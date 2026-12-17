@@ -65,7 +65,7 @@ async function buildDemo() {
 }
 
 /**
- * Signs this browser in to a demo: the live demo its session holds, else a newly built demo.
+ * Signs this browser in to a demo: the active demo its session holds, else a newly built demo.
  * Its anonymous session signs in nothing else, never counts as stepped up and ends with the tenant.
  * @returns The demo's tenant, with its organization, and whether this request built it.
  * @throws AppError 409 `demo_signed_in` while an account that is no demo is signed in here; 503 `demo_unavailable` once

@@ -12,7 +12,7 @@ import { openConfirm } from '~/modules/common/confirm/open-confirm';
 import { DeleteQuestion } from '~/modules/common/confirm/popconfirm';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { CopiedIcon } from '~/modules/common/copied-icon';
-import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
+import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { ResponsiveSelect } from '~/modules/common/form-fields/responsive-select';
@@ -73,7 +73,7 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
   };
 
   const formId = `create-connection-${tenant.id}`;
-  const form = useFormWithDraft<FormValues>(formId, { formOptions });
+  const form = useFormWithUnsaved<FormValues>(formId, { formOptions });
 
   const onSubmit = (values: FormValues) =>
     create(

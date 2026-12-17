@@ -1,13 +1,13 @@
 // review:unreviewed
 
-/** The live rows of a type at or below a channel: `e:c:{type}`. */
+/** The existing rows of a type at or below a channel: `e:c:{type}`. */
 export const entityCountPrefix = 'e:c:';
-/** The live rows of a type homed at the channel itself: `e:c:h:{type}`. */
+/** The existing rows of a type homed at the channel itself: `e:c:h:{type}`. */
 export const entityCountHomePrefix = 'e:c:h:';
 /** The newest sequence value of a type in an organization, on its row: `e:f:{type}`. */
 export const frontierPrefix = 'e:f:';
-/** A signal's version on the organization's row, `s:{signal type}`: it only rises, and a recount leaves it alone. */
-export const signalVersionPrefix = 's:';
+/** A signal's counter on the organization's row, `s:{signal type}`: it only rises, and a recount leaves it alone. */
+export const signalCounterPrefix = 's:';
 /** The members of a channel at a role: `m:c:{role}`. Two keys are no role: `m:c:total` and `m:c:pending`, the open invitations. */
 export const memberCountPrefix = 'm:c:';
 /** The members of a channel at any role. */
@@ -15,8 +15,8 @@ export const memberTotalKey = `${memberCountPrefix}total`;
 
 const plainCountPrefixes = [entityCountPrefix, memberCountPrefix];
 /** Last insert and update timestamps of a type's rows homed at the channel: `e:li:h:{type}`, `e:lu:h:{type}`. */
-const stampPrefixes = ['e:li:', 'e:lu:'];
-const maxMergePrefixes = [...stampPrefixes, frontierPrefix];
+const activityAtPrefixes = ['e:li:', 'e:lu:'];
+const maxMergePrefixes = [...activityAtPrefixes, frontierPrefix];
 /** The organization row's sequence reservation counter. */
 const sequenceKey = 'sequence';
 
@@ -26,7 +26,7 @@ const likeAny = (column: string, prefixes: string[]) => prefixes.map((prefix) =>
 /** Whether a key is a plain count (`e:c:`, `m:c:`): its deltas add up, and only plain counts must equal the tables. */
 export const isPlainCountKey = (key: string): boolean => startsWithAny(key, plainCountPrefixes);
 
-/** Whether a key keeps the highest value it was given: a frontier (`e:f:`) or a newest stamp (`e:li:`, `e:lu:`). */
+/** Whether a key keeps the highest value it was given: a frontier (`e:f:`) or a newest activity time (`e:li:`, `e:lu:`). */
 export const isMaxMergeKey = (key: string): boolean => startsWithAny(key, maxMergePrefixes);
 
 /** Whether a recount may never lower a key: values handed out may belong to changes in flight or to deleted rows. */

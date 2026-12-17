@@ -7,7 +7,7 @@ import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { getManagedServiceAccount } from '#/modules/service-accounts/operations/get-managed-service-account';
 import { issueApiKey } from '#/modules/service-accounts/operations/issue-api-key';
-import { countLiveApiKeys, scheduleApiKeyExpiry } from '#/modules/service-accounts/service-accounts-queries';
+import { countActiveApiKeys, scheduleApiKeyExpiry } from '#/modules/service-accounts/service-accounts-queries';
 import type { ApiKeyInput, createApiKeyBodySchema } from '#/modules/service-accounts/service-accounts-schema';
 import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
 import { isoDateIn } from '#/utils/iso-date';
@@ -21,9 +21,9 @@ import { TimeSpan } from '#/utils/time-span';
 export async function createApiKeyOp(ctx: UserContext & OrgContext, serviceAccountId: string, input: z.infer<typeof createApiKeyBodySchema>) {
   const { tenantId } = ctx.var;
   const { account } = await getManagedServiceAccount(ctx, serviceAccountId);
-  requireTenantQuota(ctx, 'apiKey', await countLiveApiKeys(ctx, { tenantId }));
+  requireTenantQuota(ctx, 'apiKey', await countActiveApiKeys(ctx, { tenantId }));
 
-  // One transaction: a bad `rollFrom` never leaves a live key whose plaintext nobody received.
+  // One transaction: a bad `rollFrom` never leaves an active key whose plaintext nobody received.
   const { apiKey, secret } = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     if (!('rollFrom' in input)) return issueApiKey(txCtx, { account, createdBy: ctx.var.actor.id, key: input });

@@ -18,11 +18,11 @@ const tenantMatch = (t: { tenantId: unknown }) => sql`
 /** A row of the transaction's tenant, a soft-deleted one only with `app.include_deleted`. */
 const tenantRowCondition = (t: { tenantId: unknown; deletedAt?: unknown }) => {
   const includeDeleted = sql`${setting('app.include_deleted')} = 'true'`;
-  const liveRow = t.deletedAt ? sql`AND (${t.deletedAt} IS NULL OR ${includeDeleted})` : sql``;
+  const existingRow = t.deletedAt ? sql`AND (${t.deletedAt} IS NULL OR ${includeDeleted})` : sql``;
 
   return sql`
     ${tenantMatch(t)}
-    ${liveRow}
+    ${existingRow}
   `;
 };
 

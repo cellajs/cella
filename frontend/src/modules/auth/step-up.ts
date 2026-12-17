@@ -15,8 +15,8 @@ const openStepUpDialog = (methods: StepUpMethod[]) => {
   return pending;
 };
 
-/** `retryAfterStepUp` through the re-auth dialog; dismissing it fails the action with `StepUpDismissedError`. */
-export const withStepUp = <T>(action: () => Promise<T>) => retryAfterStepUp(action, openStepUpDialog);
+/** `retryAfterStepUp` through the re-auth dialog; dismissing it fails the request with `StepUpDismissedError`. */
+export const withStepUp = <T>(request: () => Promise<T>) => retryAfterStepUp(request, openStepUpDialog);
 
 /** Steps up for `tier` before a ceremony or a form opens: the user proves it's them once, up front. */
 export const ensureStepUp = async (tier: NonNullable<NonNullable<GetStepUpData['query']>['tier']>) => {

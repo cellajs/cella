@@ -27,7 +27,7 @@ describe('the docs name the infra CLI as the engine does', () => {
     const unknown: string[] = [];
     for (const file of infraDocPaths) {
       const text = readFileSync(path.join(repoRoot, file), 'utf8');
-      // Matches `pnpm cella infra` → **Row** (→ **Action**) and `pnpm cella infra <action or documented task>`.
+      // Matches `pnpm cella infra` → **Row** (→ **Command**) and `pnpm cella infra <command or documented task>`.
       for (const match of text.matchAll(/`pnpm cella infra` → \*\*([^*]+)\*\*(?: → \*\*([^*]+)\*\*)?/g)) {
         for (const name of [match[1], match[2]]) if (name && !known.has(name)) unknown.push(`${file}: ${name}`);
       }

@@ -45,24 +45,24 @@ export function clearRangeAnswers(): void {
 
 const kept = (ctx: RequestContext, body: string) => ctx.body(body, 200, { 'Content-Type': 'application/json', 'X-Range-Answer': 'kept' });
 
-async function shareableBody(ctx: RequestContext): Promise<string | undefined> {
+async function keepableBody(ctx: RequestContext): Promise<string | undefined> {
   if (ctx.error || ctx.res.status !== 200) return undefined;
   const body = await ctx.res.clone().text();
   return body.length <= maxRangeAnswerLength ? body : undefined;
 }
 
 /**
- * Shares a range answer among readers of one reader class, for a route whose answer depends on the class and URL alone.
+ * Keeps a range answer for the readers of one reader class, for a route whose answer depends on the class and URL alone.
  * An answer is never served across a write the tenant committed in this process since its read began.
  */
-export const sharedRangeAnswers = (entityType: ProductEntityType) =>
+export const keptRangeAnswers = (entityType: ProductEntityType) =>
   xMiddleware(
     {
-      functionName: 'sharedRangeAnswers',
+      functionName: 'keptRangeAnswers',
       type: 'x-cache',
       requires: ['tenant', 'organization'],
-      name: 'Shared range answers',
-      description: `Readers who passed the guards with the same read grants, roles and access scopes share the answer to one range fetch (\`afterSeq\`, \`untilSeq\`) for ${rangeAnswerLifetimeMs / 1000} seconds. A request that takes it does not count toward the read rate limit.`,
+      name: 'Kept range answers',
+      description: `Readers who passed the guards with the same read grants, roles and access scopes take one kept answer to a range fetch (\`afterSeq\`, \`untilSeq\`) for ${rangeAnswerLifetimeMs / 1000} seconds. A request that takes it does not count toward the read rate limit.`,
     },
     async (ctx, next) => {
       const { afterSeq, untilSeq } = ctx.req.query();
@@ -91,7 +91,7 @@ export const sharedRangeAnswers = (entityType: ProductEntityType) =>
 
       const writes = tenantWriteCount(tenantId);
       const read = next().then(
-        () => shareableBody(ctx),
+        () => keepableBody(ctx),
         () => undefined,
       );
       readsInFlight.set(answerKey, { body: read, writes });

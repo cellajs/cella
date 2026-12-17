@@ -1,17 +1,17 @@
 <!-- review:unreviewed -->
 # Anonymous sessions
 
-This document explains what an anonymous account is, how a server flow mints its session, what that session reaches and when the account goes.
+This page explains what an anonymous account is, how a server flow mints its session, what that session reaches and when the account goes.
 
 ### TL;DR
 
-Someone can use the app before they have an identity, as in a demo. A server flow creates an account without one and signs the browser in with an anonymous session. That session reaches the tenants the flow made the account a member of and the routes about the account itself. The account goes at its sign-out or with its last tenant.
+Someone can use the app before their account is proven, as in a demo. A server flow creates an unproven account and signs the browser in with an anonymous session. That session reaches the tenants the flow made the account a member of and the routes about the account itself. The account goes at its sign-out or with its last tenant.
 
 ## Vocabulary
 
 | Word | What it names |
 | --- | --- |
-| **Anonymous account** | An account without an identity: no proven address, no sign-in method, nothing that ties it to a person |
+| **Anonymous account** | An unproven account: no proven address, no sign-in method, nothing that ties it to a person |
 | **Anonymous session** | The one thing that signs an anonymous account in, minted by the server flow that created the account and expiring with whatever that flow set |
 | **Visitor** | A request with no actor at all (`{ visitor: true }` in the permission engine) |
 | **Demo** | The tenant kind and the feature |
@@ -34,7 +34,7 @@ An LTI launch's first arrival is made with `insertAnonymousUser` too, beside an 
 
 The API never serves the placeholder address. `User.email` and `UserBase.email` are the proven address or `null`, and `User.isAnonymous` says why. A handler you add that returns a `User` loads it with `findServedUserById`, and a member list with `memberSelect`.
 
-The client keys on `isAnonymous`, never on the address, and treats a `null` address as absent: no `mailto:`, no prefilled form, no account to invite by.
+The client goes by `isAnonymous`, never by the address, and treats a `null` address as absent: no `mailto:`, no prefilled form, no account to invite by.
 
 ## What a session reaches
 
@@ -45,9 +45,9 @@ Every other route that authenticates a session, one with `userGuard` and no tena
 A route you add is refused until it says otherwise. You admit a route by this rule:
 
 - A read about the account itself is admitted, since it answers nothing for an anonymous account (`getMe`, `listMyMemberships`, the stream, notifications).
-- An action that claims, emails, connects or pushes is refused (invitations, `createTenant`, push, `deleteMe`).
+- An action that collects, emails, adds an identity or pushes is refused (invitations, `createTenant`, push, `deleteMe`).
 
-Lasting access never depends on the route layer: whatever the routes say, an account without a proven address claims no invitation and accepts none (`isProvenAccount`, 403 `anonymous_account`).
+Lasting access never depends on the route layer: whatever the routes say, an account without a proven address collects no invitation and accepts none (`isProvenAccount`, 403 `anonymous_account`).
 
 ## Lifecycle and limits
 
@@ -57,8 +57,8 @@ Deleting an account never deletes an organization, and refuses while the account
 
 Your flow limits its own minting: the demo has `appConfig.demo.perDay`, a per-address limiter and the bot check. Anonymous sessions and accounts without a membership together hold a tenth of the stream cap: throwaway accounts never crowd out a member's stream.
 
-## An identity later
+## Proven later
 
-An app may let an anonymous account gain an identity and keep its work. The template ships no conversion, but the shape for one is set: proving an address on an anonymous account (an `emails` row through the usual verification, then a fresh session) turns `isAnonymous` false and the account into an ordinary one, with everything it made still its own.
+An app may let an anonymous account become proven and keep its work. The template ships no conversion, but the shape for one is set: proving an address on an anonymous account (an `emails` row through the usual verification, then a fresh session) turns `isAnonymous` false and the account into an ordinary one, with everything it made still its own.
 
 A demo offers none of this on purpose: it stays the throwaway its tenant's removal takes along. For a "sign up to keep your work" flow, you build on that shape.

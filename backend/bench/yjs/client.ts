@@ -34,7 +34,7 @@ export const yjsCounters = [
   'yjs.reconnects',
   'yjs.token_renewals',
   'yjs.token_errors',
-  'yjs.generation_changes',
+  'yjs.seed_id_changes',
   'yjs.refusals',
   'yjs.probes_skipped',
 ] as const;
@@ -176,11 +176,11 @@ export async function openYjsClient(run: TypingRun, role: YjsClient['role'], doc
     else if (status === 'connected') renew();
   });
 
-  let generation: string | null = null;
-  provider.messageHandlers[yjsMessageTypes.Generation] = (_encoder, decoder) => {
+  let seedId: string | null = null;
+  provider.messageHandlers[yjsMessageTypes.SeedId] = (_encoder, decoder) => {
     const next = decoding.readVarString(decoder);
-    if (generation !== null && generation !== next) vu.counter('yjs.generation_changes');
-    generation = next;
+    if (seedId !== null && seedId !== next) vu.counter('yjs.seed_id_changes');
+    seedId = next;
   };
   // Sent after each handshake and on a change: `None` is no refusal.
   provider.messageHandlers[yjsMessageTypes.Refusal] = (_encoder, decoder) => {

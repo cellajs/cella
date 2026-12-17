@@ -9,8 +9,8 @@ import { deleteConnectedIdentities } from '#/modules/user/identities-queries';
 import { deleteSecondaryEmails } from '#/modules/user/user-queries';
 
 /**
- * Removes what a person who took over another user's account may have added to keep signing in: every connected
- * institution account and every address besides the primary. The user's sessions end with them.
+ * Removes what a person who took over another user's account may have added to keep signing in: every institution
+ * identity and every address besides the primary. The user's sessions end with them.
  * @throws What `findRecoveryTarget` throws.
  */
 export async function removeUserIdentitiesOp(ctx: UserContext, userId: string) {

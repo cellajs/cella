@@ -76,7 +76,7 @@ afterEach(() => {
 });
 
 // A refetch replaced optimistic rows until their mutations settled: queued edits, uploads and deletes were undone.
-describe('a list read that ends while rows have pending mutations', () => {
+describe('a list fetch that ends while rows have pending mutations', () => {
   it('keeps each such row as the cache holds it', async () => {
     queryClient.setQueryData(homeKey, list(row('edited', 'mine'), row('uploaded', 'queued upload'), row('other', 'cached')));
     pendingMutation('update', { id: 'edited', ops: { name: 'mine' } });
@@ -104,7 +104,7 @@ describe('a list read that ends while rows have pending mutations', () => {
     expect(names(await result)).toEqual(['edited:stored']);
   });
 
-  // No write cancels a list read: a write that started and settled within one read was undone by it.
+  // No write cancels a list fetch: a write that started and settled within one fetch was undone by it.
   it('keeps what an update, a create and a delete stored that started and settled while the read ran', async () => {
     queryClient.setQueryData(homeKey, list(row('edited', 'cached'), row('deleted', 'cached')));
     const { read, started, answer } = heldRead();
@@ -125,7 +125,7 @@ describe('a list read that ends while rows have pending mutations', () => {
 });
 
 // A first page with pending deletes ended the list once emptied, and shifted the next page to repeat a row.
-describe('a paged list read while rows of it have a pending delete', () => {
+describe('a paged list fetch while rows of it have a pending delete', () => {
   it('hides them and pages by the token the server sent, before and after the delete settles', async () => {
     let server = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => row(id, id));
     const readPage = async (pageToken: string): Promise<ListPage<Row>> => {
@@ -161,7 +161,7 @@ let tokensIssued = 0;
 /** The row a page token names; like a sealed token, each read issues a token of its own. */
 const rowOfToken = (pageToken: string) => pageToken.split('#')[0];
 
-/** Two of the server's rows after the row `pageToken` names, with a fresh token naming the last while more follow. */
+/** Two of the server's rows after the row `pageToken` names, with a new token naming the last while more follow. */
 const pageOf = (server: string[], pageToken: string): ListPage<Row> => {
   const start = pageToken ? server.indexOf(rowOfToken(pageToken)) + 1 : 0;
   const results = server.slice(start, start + 2).map((id) => row(id, id));
@@ -186,7 +186,7 @@ async function twoPageList(queryKey: QueryKey, readPage: (pageToken: string) => 
 }
 
 // A page read in flight dropped the optimistic row of a create made meanwhile.
-describe('a paged list read that started before an optimistic create', () => {
+describe('a paged list fetch that started before an optimistic create', () => {
   it('keeps the created row at the head of the first page, where the cache holds it', async () => {
     const server = ['a', 'b', 'c', 'd'];
     const { read, started, answer } = heldRead();

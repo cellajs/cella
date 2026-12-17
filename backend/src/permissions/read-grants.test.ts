@@ -27,8 +27,8 @@ import {
   deepRow,
   deepSubtreeHierarchy,
 } from 'shared/testing/deep-fixture';
-import { configurePolicyMatrix, getDecision, inRoleOrder, readGrantsOf } from 'shared/testing/policies';
-import { liveRowColumns } from 'shared/testing/unbound-columns';
+import { configurePolicyMatrix, getDecision, inRoleRank, readGrantsOf } from 'shared/testing/policies';
+import { existingRowColumns } from 'shared/testing/unbound-columns';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
 import { canReceiveProductEvent } from '#/modules/entities/helpers/send-to-stream';
@@ -58,7 +58,7 @@ const rootColumnName = toColumnName(rootIdKey);
 const drafts = hierarchy.canDraft('attachment');
 const publishedStates: (string | null)[] = drafts ? ['2026-07-06T12:00:00Z', null] : ['2026-07-06T12:00:00Z'];
 
-/** Scratch table (real Postgres, admin connection): the minimal shape of a product table. */
+/** Scratch table (real Postgres, maintenance connection): the minimal shape of a product table. */
 const baseColumns = {
   id: varchar('id').primaryKey(),
   createdBy: varchar('created_by'),
@@ -128,7 +128,7 @@ const randomPolicies = (random: () => number): PolicyMatrix =>
     const builders = channels as unknown as Record<string, Record<string, (perms: { read: PolicyCellInput }) => void>>;
     for (const ctx of chain) {
       const roles = hierarchy.getRoles(ctx);
-      const cells = inRoleOrder(
+      const cells = inRoleRank(
         roles.map(() => randomReadValue(random)),
         false,
       );
@@ -152,8 +152,8 @@ const membership = (channelType: ChannelEntityType, channelId: string, role: Ent
   });
 
 const randomScenario = (random: () => number): Scenario => {
-  const anonymous = random() < 0.1;
-  if (anonymous) {
+  const visitor = random() < 0.1;
+  if (visitor) {
     return {
       policies: randomPolicies(random),
       memberships: [],
@@ -181,7 +181,7 @@ const rowToCheckOf = (row: ParityRow): RowToCheck => ({
   createdBy: row.createdBy,
   channelIds: { [root]: rootId, ...(homeType && row.homeChannelId !== null ? { [homeType]: row.homeChannelId } : {}) },
   // Row data every row-derived rule reads: `'own'` via createdBy, and no host.
-  fields: { createdBy: row.createdBy, ...liveRowColumns('attachment'), publishedAt: row.publishedAt },
+  fields: { createdBy: row.createdBy, ...existingRowColumns('attachment'), publishedAt: row.publishedAt },
 });
 
 const engineReadableIds = (scenario: Scenario): Set<string> => {
@@ -244,7 +244,7 @@ describe('row-condition parity: engine check ⊆⊇ the scope as SQL', () => {
       const scenario = randomScenario(random);
       const label = `seed 0xa11ce scenario ${i} (memberships: ${scenario.memberships
         .map((m) => `${m.channelType}:${m.channelId}:${m.role}`)
-        .join(', ')}; user: ${scenario.userId ?? 'anonymous'})`;
+        .join(', ')}; user: ${scenario.userId ?? 'visitor'})`;
 
       const fromEngine = engineReadableIds(scenario);
       const fromSql = await sqlReadableIds(scenario);
@@ -315,7 +315,7 @@ interface DeepScenario {
   entityType?: 'item' | 'user';
 }
 
-/** The `Access` union gives an anonymous scenario no memberships. */
+/** The `Access` union gives a visitor scenario no memberships. */
 const randomDeepScenario = (random: () => number, entityType: 'item' | 'user' = 'item'): DeepScenario => {
   const memberships: MembershipBase[] = [];
   if (random() < 0.5) memberships.push(deepMembership('organization', rootId, pick(random, deepChannelRoles.organization)));
@@ -327,7 +327,7 @@ const randomDeepScenario = (random: () => number, entityType: 'item' | 'user' = 
   const readValue = () => (entityType === 'user' ? pick(random, [0, 1] as const) : randomReadValue(random));
   const roleCells = new Map<string, PolicyCellInput | undefined>(
     Object.entries(deepChannelRoles).flatMap(([channelType, roles]) => {
-      const cells = inRoleOrder(roles.map(readValue), entityType === 'user');
+      const cells = inRoleRank(roles.map(readValue), entityType === 'user');
       return roles.map((role, i) => [`${channelType}:${role}`, cells[i]] as const);
     }),
   );
@@ -369,7 +369,7 @@ const deepSqlReadableIds = async (scenario: DeepScenario, deepHierarchy: EntityH
 const deepScenarioLabel = (seed: string, i: number, scenario: DeepScenario): string =>
   `seed ${seed} scenario ${i} (memberships: ${scenario.memberships
     .map((m) => `${m.channelType}:${m.channelId}:${m.role}`)
-    .join(', ')}; user: ${scenario.userId ?? 'anonymous'})`;
+    .join(', ')}; user: ${scenario.userId ?? 'visitor'})`;
 
 beforeAll(async () => {
   await seedDb.execute(sql`drop table if exists test_permission_parity_deep_rows`);
@@ -506,7 +506,7 @@ const rowChannelColumns = (row: ParityRow): Record<string, unknown> => ({
 const dispatchRow = (row: ParityRow): PermissionRowData => ({
   id: row.id,
   createdBy: row.createdBy,
-  ...liveRowColumns('attachment'),
+  ...existingRowColumns('attachment'),
   ...(drafts && { publishedAt: row.publishedAt }),
   ...rowChannelColumns(row),
   organizationId: rootId,

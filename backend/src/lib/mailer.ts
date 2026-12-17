@@ -37,8 +37,8 @@ interface BrevoPlaceholders {
 
 /**
  * Breaks every Brevo tag opener except the mailer's own placeholders: rendered text must never open a template tag.
- * @param content - Rendered HTML, a plain-text subject or an HTML param's value.
- * @param format - `html` for the body and HTML params, `text` for the subject and the plain-text part.
+ * @param content - Rendered HTML, a plain-text subject line or an HTML param's value.
+ * @param format - `html` for the body and HTML params, `text` for the subject line and the plain-text part.
  */
 export function neutralizeBrevoTags(content: string, { params, htmlParams = [] }: BrevoPlaceholders, format: 'html' | 'text'): string {
   const brace = format === 'html' ? '&#123;' : '{\u200B';

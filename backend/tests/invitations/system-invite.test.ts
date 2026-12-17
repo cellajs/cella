@@ -1,12 +1,12 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { inviteUsers, listRequests, sendMagicLink } from 'sdk';
+import { inviteUsers, listSubmissions, sendMagicLink } from 'sdk';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
-import { requestsTable } from '#/modules/requests/requests-db';
-import { stampWaitlistRequestEmailed } from '#/modules/requests/requests-queries';
+import { submissionsTable } from '#/modules/submissions/submissions-db';
+import { stampWaitlistSubmissionEmailed } from '#/modules/submissions/submissions-queries';
 import { hashToken } from '#/utils/hash-token';
 import { defaultHeaders } from '../fixtures';
 import { createSystemAdminUser, createTestSession, createTestUser, emailedLink, openHeldLink } from '../helpers';
@@ -89,9 +89,9 @@ describe('System Invitation', async () => {
   });
 
   describe('Waitlist', () => {
-    it('marks the waitlist request of an invited address as invited, at its first invitation', async () => {
+    it('marks the waitlist submission of an invited address as invited, at its first invitation', async () => {
       const sessionCookie = await createAdminSession();
-      await db.insert(requestsTable).values([
+      await db.insert(submissionsTable).values([
         { email: 'waiting@example.com', kind: 'waitlist' },
         { email: 'waiting@example.com', kind: 'info' },
         { email: 'other@example.com', kind: 'waitlist' },
@@ -99,15 +99,15 @@ describe('System Invitation', async () => {
 
       await makeInviteRequest(['waiting@example.com'], sessionCookie);
 
-      const listed = dataOf(await call(listRequests, { query: {}, headers: { ...defaultHeaders, Cookie: sessionCookie } })).results;
+      const listed = dataOf(await call(listSubmissions, { query: {}, headers: { ...defaultHeaders, Cookie: sessionCookie } })).results;
       expect(listed.filter(({ invited }) => invited).map(({ email, kind }) => ({ email, kind }))).toEqual([
         { email: 'waiting@example.com', kind: 'waitlist' },
       ]);
 
       // A later invitation to the address leaves the first time standing.
-      const invitedAtOf = async () => (await db.select().from(requestsTable).where(eq(requestsTable.kind, 'waitlist'))).map((r) => r.emailedAt);
+      const invitedAtOf = async () => (await db.select().from(submissionsTable).where(eq(submissionsTable.kind, 'waitlist'))).map((r) => r.emailedAt);
       const first = await invitedAtOf();
-      await stampWaitlistRequestEmailed({ var: { db } }, { email: 'waiting@example.com' });
+      await stampWaitlistSubmissionEmailed({ var: { db } }, { email: 'waiting@example.com' });
       expect(await invitedAtOf()).toEqual(first);
     });
   });

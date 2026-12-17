@@ -8,7 +8,7 @@ import { locales } from '#/lib/i18n-locales';
 
 const initOptions: InitOptions = {
   resources: locales,
-  // `AppError` brings this module into the cdc and yjs bundles, which lack the secrets `env` validates at boot.
+  // `AppError` brings this module into the cdc and yjs builds, which lack the secrets `env` validates at boot.
   // biome-ignore lint/style/noProcessEnv: see above
   debug: process.env.DEBUG === 'true',
   ns: ['backend', 'c', 'error'],

@@ -39,7 +39,7 @@ describe('Invitation response', async () => {
     const organization = await createOrg();
     const invitedUser = await createTestUser('invited@example.com');
 
-    const { inactiveMembership } = await createInvitation({
+    const { invitation } = await createInvitation({
       organization,
       email: invitedUser.email,
       userId: invitedUser.id,
@@ -47,7 +47,7 @@ describe('Invitation response', async () => {
     });
     const sessionCookie = await createTestSession(invitedUser);
 
-    const { response: res } = await respondToInvitation(inactiveMembership.id!, 'accept', sessionCookie);
+    const { response: res } = await respondToInvitation(invitation.id!, 'accept', sessionCookie);
 
     expect(res.status).toBe(200);
 
@@ -56,14 +56,14 @@ describe('Invitation response', async () => {
     expect(memberships[0].organizationId).toBe(organization.id);
     expect(memberships[0].role).toBe(memberRole);
 
-    const remainingInactive = await db.select().from(invitationsTable).where(eq(invitationsTable.id, inactiveMembership.id!));
-    expect(remainingInactive).toHaveLength(0);
+    const remainingInvitations = await db.select().from(invitationsTable).where(eq(invitationsTable.id, invitation.id!));
+    expect(remainingInvitations).toHaveLength(0);
   });
 
   it('lets the new member into the organization right after accepting', async () => {
     const organization = await createOrg();
     const invitedUser = await createTestUser('invited@example.com');
-    const { inactiveMembership } = await createInvitation({
+    const { invitation } = await createInvitation({
       organization,
       email: invitedUser.email,
       userId: invitedUser.id,
@@ -73,7 +73,7 @@ describe('Invitation response', async () => {
     const readMembers = () => readMembersAs(organization, sessionCookie);
     expect((await readMembers()).response.status).toBe(403);
 
-    const { response: res } = await respondToInvitation(inactiveMembership.id, 'accept', sessionCookie);
+    const { response: res } = await respondToInvitation(invitation.id, 'accept', sessionCookie);
     expect(res.status).toBe(200);
 
     expect((await readMembers()).response.status).toBe(200);
@@ -83,7 +83,7 @@ describe('Invitation response', async () => {
     const organization = await createOrg();
     const invitedUser = await createTestUser('invited@example.com');
 
-    const { inactiveMembership } = await createInvitation({
+    const { invitation } = await createInvitation({
       organization,
       email: invitedUser.email,
       userId: invitedUser.id,
@@ -91,7 +91,7 @@ describe('Invitation response', async () => {
     });
     const sessionCookie = await createTestSession(invitedUser);
 
-    const { response: res } = await respondToInvitation(inactiveMembership.id!, 'accept', sessionCookie);
+    const { response: res } = await respondToInvitation(invitation.id!, 'accept', sessionCookie);
 
     expect(res.status).toBe(200);
 
@@ -104,7 +104,7 @@ describe('Invitation response', async () => {
     const organization = await createOrg();
     const invitedUser = await createTestUser('invited@example.com');
 
-    const { inactiveMembership } = await createInvitation({
+    const { invitation } = await createInvitation({
       organization,
       email: invitedUser.email,
       userId: invitedUser.id,
@@ -112,28 +112,28 @@ describe('Invitation response', async () => {
     });
     const sessionCookie = await createTestSession(invitedUser);
 
-    const { response: res } = await respondToInvitation(inactiveMembership.id!, 'decline', sessionCookie);
+    const { response: res } = await respondToInvitation(invitation.id!, 'decline', sessionCookie);
 
     expect(res.status).toBe(200);
 
     const memberships = await db.select().from(membershipsTable).where(eq(membershipsTable.userId, invitedUser.id));
     expect(memberships).toHaveLength(0);
 
-    const declinedInactive = await db.select().from(invitationsTable).where(eq(invitationsTable.id, inactiveMembership.id!));
-    expect(declinedInactive).toHaveLength(1);
-    expect(declinedInactive[0].declinedAt).toBeDefined();
+    const declinedInvitations = await db.select().from(invitationsTable).where(eq(invitationsTable.id, invitation.id!));
+    expect(declinedInvitations).toHaveLength(1);
+    expect(declinedInvitations[0].declinedAt).toBeDefined();
   });
 
   it('answers a declining invitee with the organization as a channel base, without its settings or writers', async () => {
     const organization = await createOrg();
     const invitedUser = await createTestUser('invited@example.com');
-    const { inactiveMembership } = await createInvitation({
+    const { invitation } = await createInvitation({
       organization,
       email: invitedUser.email,
       userId: invitedUser.id,
     });
 
-    const path = `/me/invitations/${inactiveMembership.id}:decline`;
+    const path = `/me/invitations/${invitation.id}:decline`;
     const { status, body } = await rawJsonRequest(path, await createTestSession(invitedUser), { method: 'POST' });
 
     expect(status).toBe(200);
@@ -143,17 +143,17 @@ describe('Invitation response', async () => {
   it("retires a declined invitation's emailed link", async () => {
     const organization = await createOrg();
     const invitedUser = await createTestUser('invited@example.com');
-    const { inactiveMembership, rawToken } = await createInvitation({
+    const { invitation, rawToken } = await createInvitation({
       organization,
       email: invitedUser.email,
       userId: invitedUser.id,
       role: memberRole,
     });
 
-    const { response: res } = await respondToInvitation(inactiveMembership.id, 'decline', await createTestSession(invitedUser));
+    const { response: res } = await respondToInvitation(invitation.id, 'decline', await createTestSession(invitedUser));
     expect(res.status).toBe(200);
 
-    expect(await db.select().from(tokensTable).where(eq(tokensTable.invitationId, inactiveMembership.id))).toHaveLength(0);
+    expect(await db.select().from(tokensTable).where(eq(tokensTable.invitationId, invitation.id))).toHaveLength(0);
     const { response, error } = await call(openLinkToken, { path: { kind: 'invitation', token: rawToken }, headers: defaultHeaders });
     await expectRefusal({ response, error }, 401, 'invitation_not_found');
   });
@@ -187,24 +187,24 @@ describe('Invitation response', async () => {
     });
     const unbound = await createInvitation({ organization, email: 'nobody@example.com', role: memberRole });
 
-    for (const { inactiveMembership } of [bound, unbound]) {
-      const { response: res } = await respondToInvitation(inactiveMembership.id, 'accept', attackerSession);
+    for (const { invitation } of [bound, unbound]) {
+      const { response: res } = await respondToInvitation(invitation.id, 'accept', attackerSession);
       expect(res.status).toBe(404);
     }
 
     const attackerMemberships = await db.select().from(membershipsTable).where(eq(membershipsTable.userId, attacker.id));
     expect(attackerMemberships).toHaveLength(0);
 
-    const stillInactive = await db.select().from(invitationsTable);
-    expect(stillInactive.find((row) => row.id === bound.inactiveMembership.id)?.userId).toBe(invitedUser.id);
-    expect(stillInactive.find((row) => row.id === unbound.inactiveMembership.id)?.userId).toBeNull();
+    const pendingInvitations = await db.select().from(invitationsTable);
+    expect(pendingInvitations.find((row) => row.id === bound.invitation.id)?.userId).toBe(invitedUser.id);
+    expect(pendingInvitations.find((row) => row.id === unbound.invitation.id)?.userId).toBeNull();
   });
 
   it('should reject for already processed invitation', async () => {
     const organization = await createOrg();
     const invitedUser = await createTestUser('invited@example.com');
 
-    const { inactiveMembership } = await createInvitation({
+    const { invitation } = await createInvitation({
       organization,
       email: invitedUser.email,
       userId: invitedUser.id,
@@ -212,10 +212,10 @@ describe('Invitation response', async () => {
     });
     const sessionCookie = await createTestSession(invitedUser);
 
-    const { response: firstRes } = await respondToInvitation(inactiveMembership.id!, 'accept', sessionCookie);
+    const { response: firstRes } = await respondToInvitation(invitation.id!, 'accept', sessionCookie);
     expect(firstRes.status).toBe(200);
 
-    const { response: secondRes } = await respondToInvitation(inactiveMembership.id!, 'accept', sessionCookie);
+    const { response: secondRes } = await respondToInvitation(invitation.id!, 'accept', sessionCookie);
     expect(secondRes.status).toBe(404);
   });
 });

@@ -42,7 +42,7 @@ export const config = {
 
   /**
    * Product types with per-member stats in the members table (`include=counts` on GET /members):
-   * a count and a last-activity stamp per type; the first is the "last posted" sort key.
+   * a count and a last activity time per type; the first is the "last posted" sort key.
    */
   memberCountProductTypes: ['attachment'] as const,
 
@@ -63,13 +63,13 @@ export const config = {
    * Not entities, but activities are logged for them. Tenant- or system-owned rows only: rows a user owns
    * (sessions, identities, passkeys, emails) are self-audited account page and notifications.
    */
-  resourceTypes: ['request', 'membership', 'invitation', 'tenant', 'system_role', 'service_account', 'api_key', 'oauth_client'] as const,
+  resourceTypes: ['submission', 'membership', 'invitation', 'tenant', 'system_role', 'service_account', 'api_key', 'oauth_client'] as const,
 
   /**
    * Product embeddings: declares which product entities are embedded as ID arrays inside
    * other product entities. Apps extend when adding new embedding relationships.
    * `lifecycle: 'owned'` additionally lets the nightly retention job delete embedded rows that
-   * no live host references; the default 'shared' only strips references to dead rows.
+   * no existing host references; the default 'shared' only strips references to dead rows.
    */
   productEmbeddings: [] as readonly ProductEmbedding<(typeof hierarchy.productTypes)[number]>[],
 
@@ -124,13 +124,13 @@ export const config = {
    * after `retention.demoTenantDays`.
    */
   tenantKinds: {
-    live: { listed: true, counted: true, invitations: true, publicSharing: true, operatorEmails: true },
-    test: { listed: false, counted: false, invitations: true, publicSharing: true, operatorEmails: false },
+    live: { listed: true, counted: true, invitations: true, shareLinks: true, operatorEmails: true },
+    test: { listed: false, counted: false, invitations: true, shareLinks: true, operatorEmails: false },
     demo: {
       listed: false,
       counted: false,
       invitations: false,
-      publicSharing: false,
+      shareLinks: false,
       operatorEmails: false,
       restrictions: { quotas: { attachment: 1 } },
     },
@@ -150,7 +150,7 @@ export const config = {
     demoTenantDays: 2,
     signInRecordDays: 30,
     deviceDays: 400,
-    requestDays: 90,
+    submissionDays: 90,
     invitationDays: 120,
     declinedInvitationHoldDays: 30,
     bundleDaysAfterReady: 7,
@@ -265,7 +265,7 @@ export const config = {
   apiVersion: 'v1',
   // Session cookies use the host-locked __Host- prefix; changing this version invalidates them.
   cookieVersion: 'v3',
-  clientCacheVersion: 76,
+  clientCacheVersion: 77,
 
   // Authentication
 
@@ -280,7 +280,7 @@ export const config = {
   /**
    * Identity federations institutions sign in through (`sso`). The key is the session's sign-in method, the
    * identities provider slug and the env prefix of the client secret (`SSO_<KEY>_CLIENT_ID` /
-   * `SSO_<KEY>_CLIENT_SECRET`); a federation is live when those are set. Every mode but production signs in through
+   * `SSO_<KEY>_CLIENT_SECRET`); a federation is active when those are set. Every mode but production signs in through
    * its `sandbox`. A tenant's connection names one entry and the institution behind it.
    */
   federations: {
@@ -343,7 +343,7 @@ export const config = {
     users: 100,
     members: 40,
     organizations: 40,
-    requests: 40,
+    submissions: 40,
     attachments: 40,
     invitations: 20,
   },

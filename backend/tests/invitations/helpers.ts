@@ -41,7 +41,7 @@ export async function createInvitation({
     createdBy ??
     (await createOrganizationAdminUser(`inviter-${nanoid(6).toLowerCase()}@example.com`, organization.id, adminRole, organization.tenantId)).id;
 
-  const [inactiveMembership] = await db
+  const [invitation] = await db
     .insert(invitationsTable)
     .values({
       id: invitationId,
@@ -75,7 +75,7 @@ export async function createInvitation({
   /** Cookie header value for the single-use token; only meaningful for an invoked token. */
   const invitationCookie = authCookie('invitation', rawSingleUseToken);
 
-  return { inactiveMembership, token, rawToken, rawSingleUseToken, invitationCookie };
+  return { invitation, token, rawToken, rawSingleUseToken, invitationCookie };
 }
 
 /** Invites `emails` to the organization with `role`, from the browser holding `cookie`. */

@@ -66,7 +66,7 @@ describe('remarkLinkRepoPaths', () => {
 
   it('ignores inline code that is not a file path', () => {
     expect(runOn('pnpm test').type).toBe('inlineCode');
-    expect(runOn('TEST_MODE').type).toBe('inlineCode');
+    expect(runOn('TEST_SUITE').type).toBe('inlineCode');
     expect(runOn('--project=backend').type).toBe('inlineCode');
   });
 

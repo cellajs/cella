@@ -15,7 +15,7 @@ import { appendOutsideWrite, cleanupSeed, outsideUpdate, pushOverHttp, seedOrg, 
 // The real relay over real sockets and the real database (`yjs_role`); its backend round trips are stubbed.
 vi.mock('../../constants', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../constants')>();
-  return { ...original, resourceLimits: { ...original.resourceLimits, session: { liveStampMs: 100, finishDelayMs: 500 } } };
+  return { ...original, resourceLimits: { ...original.resourceLimits, session: { activeStampMs: 100, finishDelayMs: 500 } } };
 });
 vi.mock('../../data/permissions', () => ({ authorizeDocument: vi.fn(async (_userId: string, requested: YjsDocRef) => ({ doc: requested })) }));
 vi.mock('../../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () => true) }));
@@ -41,7 +41,7 @@ const paragraph = (text: string) =>
     },
   ]);
 const seedDescription = paragraph(' could you have a look?');
-/** The stored description the relay seeds from; a test rewrites it as an outside write would. */
+/** The stored description the relay builds the document seed from; a test rewrites it as an outside write would. */
 let description = seedDescription;
 vi.mock('#/modules/yjs/yjs-queries', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#/modules/yjs/yjs-queries')>()),
@@ -104,7 +104,7 @@ afterAll(async () => {
   await admin.end();
 });
 
-/** A synced client that, like the app's, leaves a document of another generation without merging or uploading. */
+/** A synced client that, like the app's, leaves a document of another seed id without merging or uploading. */
 async function connectClient(entityId: string, doc = new Y.Doc()) {
   const token = createSignedToken({ userId, entityType, entityId, tenantId, organizationId });
   const provider = new WebsocketProvider(relay.baseUrl, entityId, doc, {
@@ -112,18 +112,18 @@ async function connectClient(entityId: string, doc = new Y.Doc()) {
     WebSocketPolyfill: WsWebSocket as never,
     disableBc: true,
   });
-  const generations: string[] = [];
+  const seedIds: string[] = [];
   const closes: number[] = [];
   provider.messageHandlers[4] = (_encoder, decoder) => {
-    const generation = decoding.readVarString(decoder);
-    generations.push(generation);
-    if (generations[0] !== generation) provider.destroy();
+    const seedId = decoding.readVarString(decoder);
+    seedIds.push(seedId);
+    if (seedIds[0] !== seedId) provider.destroy();
   };
   provider.on('connection-close', (event) => {
     if (event) closes.push(event.code);
   });
   await synced(provider);
-  return { doc, provider, generations, closes };
+  return { doc, provider, seedIds, closes };
 }
 
 function synced(provider: WebsocketProvider) {
@@ -146,7 +146,7 @@ function firstText(doc: Y.Doc): Y.XmlText {
     return null;
   };
   const text = find(doc.getXmlFragment('document-store'));
-  if (!text) throw new Error('no text node in seeded document');
+  if (!text) throw new Error('no text node in the document built from the document seed');
   return text;
 }
 
@@ -158,7 +158,7 @@ async function startNextGeneration() {
   return { materializeOrphanedLogs, closeDb };
 }
 
-/** A session a crashed relay left behind: a seeded base and one unsaved edit, both a day old. */
+/** A session a crashed relay left behind: a base from the document seed and one unsaved edit, both a day old. */
 async function seedOrphan(entityId: string, edit: string) {
   const base = seedState(seedDescription);
   const doc = new Y.Doc();
@@ -177,14 +177,14 @@ async function seedOrphan(entityId: string, edit: string) {
   );
 }
 
-/** A document seeded a day ago, with nothing logged since and no session on any relay. */
+/** A document whose document seed was stored a day ago, with nothing logged since and no session on any relay. */
 async function seedAtRest(entityId: string): Promise<string> {
-  const { rows } = await admin.query<{ generation: string }>(
+  const { rows } = await admin.query<{ seed_id: string }>(
     `INSERT INTO yjs_documents (entity_type, entity_id, tenant_id, organization_id, state, updated_at)
-     VALUES ($1, $2, $3, $4, $5, now() - interval '1 day') RETURNING generation`,
+     VALUES ($1, $2, $3, $4, $5, now() - interval '1 day') RETURNING seed_id`,
     [entityType, entityId, tenantId, organizationId, Buffer.from(seedState(seedDescription))],
   );
-  return rows[0].generation;
+  return rows[0].seed_id;
 }
 
 const sessionRows = async (entityId: string) => (await admin.query('SELECT 1 FROM yjs_documents WHERE entity_id = $1', [entityId])).rowCount;
@@ -192,7 +192,7 @@ const sessionRows = async (entityId: string) => (await admin.query('SELECT 1 FRO
 /** Top-level block groups in the editor's fragment: two when two histories were merged. */
 const blockGroups = (doc: Y.Doc) => doc.getXmlFragment('document-store').length;
 
-// No log listener runs here: an outside write reaches a session at its live stamp (outside-write.test.ts listens).
+// No log listener runs here: an outside write reaches a session at its active stamp (outside-write.test.ts listens).
 describe('relay end to end', () => {
   it('a burst of keystrokes right after sync all persist and materialize (the lost-first-update regression)', async () => {
     const { doc, provider } = await connectClient(ids.burst);
@@ -214,21 +214,21 @@ describe('relay end to end', () => {
     expect(materialized.at(-1)?.description).toContain('abc could you have a look?');
   });
 
-  it("must not save an idle live session's log via the startup sweep of another relay", async () => {
+  it("must not save an idle open session's log via the startup sweep of another relay", async () => {
     const { doc, provider } = await connectClient(ids.idle);
     const text = firstText(doc);
     text.insert(text.length, '!');
     await until(async () => (await readLog(ctx(ids.idle))).length >= 1);
-    // The live session's own compaction would fold the log too and prove nothing about the sweep: cancel it.
-    const live = getCollab(ctx(ids.idle))!;
-    clearTimeout(live.compactTimer);
-    live.compactTimer = undefined;
-    live.compactDueAt = undefined;
-    // The row and its log now look a day stale; the live session still stamps its row.
+    // The open session's own compaction would fold the log too and prove nothing about the sweep: cancel it.
+    const idleCollab = getCollab(ctx(ids.idle))!;
+    clearTimeout(idleCollab.compactTimer);
+    idleCollab.compactTimer = undefined;
+    idleCollab.compactDueAt = undefined;
+    // The row and its log now look a day stale; the open session still stamps its row.
     await admin.query("UPDATE yjs_documents SET updated_at = now() - interval '1 day' WHERE entity_id = $1", [ids.idle]);
     await admin.query("UPDATE yjs_updates SET created_at = now() - interval '1 day' WHERE entity_id = $1", [ids.idle]);
     await seedOrphan(ids.orphan, 'orphaned');
-    // The live session's next stamp, every `session.liveStampMs`, makes the row fresh again; the sweep runs after it.
+    // The open session's next stamp, every `session.activeStampMs`, makes the row fresh again; the sweep runs after it.
     await until(async () => {
       const { rows } = await admin.query<{ fresh: boolean }>(
         "SELECT updated_at > now() - interval '1 minute' AS fresh FROM yjs_documents WHERE entity_id = $1",
@@ -284,8 +284,8 @@ describe('relay end to end', () => {
     doc.destroy();
   });
 
-  it('an outside write logged without a notice reaches a live client at the live stamp, in the same session and generation', async () => {
-    const { doc, provider, generations, closes } = await connectClient(ids.outside);
+  it('an outside write logged without a notice reaches a connected client at the active stamp, in the same session and seed id', async () => {
+    const { doc, provider, seedIds, closes } = await connectClient(ids.outside);
     const text = firstText(doc);
     // Read before the client's edit is logged, like a write whose handler runs while someone types.
     const read = (await findDocument(ctx(ids.outside)))!;
@@ -293,12 +293,12 @@ describe('relay end to end', () => {
     await until(async () => (await readLog(ctx(ids.outside))).length >= 1);
 
     // The write keeps the block and changes its start: the edit typed at its end concurrently survives.
-    const appended = await appendOutsideWrite(ctx(ids.outside), outsideUpdate(read, paragraph('So, could you have a look?')), read.generation, false);
+    const appended = await appendOutsideWrite(ctx(ids.outside), outsideUpdate(read, paragraph('So, could you have a look?')), read.seedId, false);
     expect(appended.status).toBe('appended');
 
     await until(() => text.toString() === 'So, could you have a look? again');
     expect(closes).toEqual([]);
-    expect(generations).toHaveLength(1);
+    expect(seedIds).toHaveLength(1);
     expect(blockGroups(doc)).toBe(1);
     expect(provider.wsconnected).toBe(true);
 
@@ -310,19 +310,19 @@ describe('relay end to end', () => {
     doc.destroy();
   });
 
-  it('a push over HTTP logged without its notice reaches a live client at the live stamp, and its compaction credits the pusher', async () => {
-    const { doc, provider, generations, closes } = await connectClient(ids.pushed);
+  it('a push over HTTP logged without its notice reaches a connected client at the active stamp, and its compaction credits the pusher', async () => {
+    const { doc, provider, seedIds, closes } = await connectClient(ids.pushed);
     const read = (await findDocument(ctx(ids.pushed)))!;
 
     // The API stopped between the push's commit and its notice.
-    const pushed = await pushOverHttp(ctx(ids.pushed), outsideUpdate(read, paragraph('Pushed: could you have a look?')), read.generation, pusherId, {
+    const pushed = await pushOverHttp(ctx(ids.pushed), outsideUpdate(read, paragraph('Pushed: could you have a look?')), read.seedId, pusherId, {
       notice: false,
     });
     expect(pushed.status).toBe('appended');
 
     await until(() => firstText(doc).toString() === 'Pushed: could you have a look?');
     expect(closes).toEqual([]);
-    expect(generations).toHaveLength(1);
+    expect(seedIds).toHaveLength(1);
     expect(blockGroups(doc)).toBe(1);
 
     expect(await runCompaction(getCollab(ctx(ids.pushed))!)).toBe('ok');
@@ -338,9 +338,9 @@ describe('relay end to end', () => {
   }, async () => {
     // The stamped document is pushed first: at every sweep run its log is as old as the other's.
     for (const entityId of [ids.stamped, ids.posted]) {
-      const generation = await seedAtRest(entityId);
+      const seedId = await seedAtRest(entityId);
       const read = (await findDocument(ctx(entityId)))!;
-      const pushed = await pushOverHttp(ctx(entityId), outsideUpdate(read, paragraph(`Posted to ${entityId}`)), generation, pusherId);
+      const pushed = await pushOverHttp(ctx(entityId), outsideUpdate(read, paragraph(`Posted to ${entityId}`)), seedId, pusherId);
       expect(pushed.status).toBe('appended');
     }
     // A stamp an hour ahead stands for a stamping session, with no timer racing the sweep's grace on a loaded machine.
@@ -375,7 +375,7 @@ describe('relay end to end', () => {
   it('must not log an update sent on a deleted document before its session ends: a restore reseeds without it', async () => {
     const { doc, provider, closes } = await connectClient(ids.late);
 
-    // Retired as the backend's deletion retires it, without its notice, and typed into before the live stamp notices.
+    // Retired as the backend's deletion retires it, without its notice, and typed into before the active stamp notices.
     description = paragraph('restored elsewhere');
     await admin.query('DELETE FROM yjs_documents WHERE entity_id = $1', [ids.late]);
     await admin.query('DELETE FROM yjs_updates WHERE entity_id = $1', [ids.late]);

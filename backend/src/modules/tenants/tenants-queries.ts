@@ -74,14 +74,14 @@ interface FindTenantsPageOpts extends OrderBy<typeof tenantListQuerySchema> {
 }
 
 /** A page of tenants of `kinds`, each with its organization, and the total. */
-export const findTenantsPage = async (ctx: DbContext, { q, status, kinds, sort, order, limit, offset }: FindTenantsPageOpts) => {
+export const findTenantsPage = async (ctx: DbContext, { q, status, kinds, field, direction, limit, offset }: FindTenantsPageOpts) => {
   const filter = and(
     searchFilter([organizationsTable.name, tenantsTable.id], q),
     status ? eq(tenantsTable.status, status) : undefined,
     inArray(tenantsTable.kind, kinds),
   );
 
-  const orderBy = getOrderColumns({ sort, order, columns: tenantOrderColumns, tieBreaker: tenantsTable.id });
+  const orderBy = getOrderColumns({ field, direction, columns: tenantOrderColumns, tieBreaker: tenantsTable.id });
 
   const itemsQuery = selectTenants(ctx)
     .where(filter)

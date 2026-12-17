@@ -13,7 +13,7 @@ import { tenantRead } from '#/db/tenant-transaction';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { filterExistingProductIds } from '#/modules/entities/embedding-queries';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { adminDb, createTestOrganization } from '../helpers';
+import { createTestOrganization, maintenanceDb } from '../helpers';
 import {
   attachmentBody,
   cleanupEntityHierarchy,
@@ -80,12 +80,12 @@ describe('Embedded ids and create homes', async () => {
 
   afterAll(async () => {
     const ids = [readable, ownDraft, hidden, alsoHidden, othersDraft, deleted, foreign, ...created];
-    await adminDb.delete(attachmentsTable).where(inArray(attachmentsTable.id, ids));
-    await cleanupEntityHierarchy(adminDb, ...plans);
+    await maintenanceDb.delete(attachmentsTable).where(inArray(attachmentsTable.id, ids));
+    await cleanupEntityHierarchy(maintenanceDb, ...plans);
     await clearSecurityTestData();
   });
 
-  it('keeps the ids of live rows of the organization the writer reads, its own drafts among them, in the order given', async () => {
+  it('keeps the ids of existing rows of the organization the writer reads, its own drafts among them, in the order given', async () => {
     const ctx = await memberContext();
     const ids = [ownDraft, hidden, foreign, generateId(), othersDraft, deleted, readable];
 
@@ -112,7 +112,10 @@ describe('Embedded ids and create homes', async () => {
         { id: created[1], groupId: readable },
       ]),
     );
-    const stored = await adminDb.select({ groupId: attachmentsTable.groupId }).from(attachmentsTable).where(eq(attachmentsTable.id, created[0]));
+    const stored = await maintenanceDb
+      .select({ groupId: attachmentsTable.groupId })
+      .from(attachmentsTable)
+      .where(eq(attachmentsTable.id, created[0]));
     expect(stored).toEqual([{ groupId: null }]);
   });
 
@@ -120,12 +123,12 @@ describe('Embedded ids and create homes', async () => {
     // The template's attachment takes no id array in its update: this test's contract declares one for the host column.
     const hostContract = evolutionContract.product('attachment', {
       createItem: z.object({ id: z.string() }),
-      updateOps: { attachments: arrayDeltaSchema(z.string()), groupId: z.string() },
+      fieldOps: { attachments: arrayDeltaSchema(z.string()), groupId: z.string() },
     });
     const stx = { mutationId: generateId(), sourceId: 'test', fieldTimestamps: {} };
     const entity = { attachments: [hidden], groupId: hidden, stx };
     const update = async (ops: Record<string, unknown>) =>
-      tenantRead(await memberContext(), (readCtx) => hostContract.resolveUpdateOps(readCtx, entity, ops, stx));
+      tenantRead(await memberContext(), (readCtx) => hostContract.resolveFieldOps(readCtx, entity, ops, stx));
     const add = (ids: string[]) => ({ add: ids, remove: [] });
 
     it('must not add an embedded id the writer cannot read, and keeps the ids the row holds', async () => {

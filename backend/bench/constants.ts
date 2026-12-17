@@ -30,7 +30,7 @@ export const scenarioSettings = {
     /** Edits measured after the warm-ups. */
     edits: 200,
     warmups: 5,
-    /** Pause between two edits: longer than the interval the API bundles an audience's changes in. */
+    /** Pause between two edits: longer than the interval the API holds an audience's changes for. */
     gapMs: 500,
     /** Background edits per second, across all writers. */
     loadPerSecond: 50,

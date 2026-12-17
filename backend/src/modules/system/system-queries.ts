@@ -8,8 +8,8 @@ import { type SystemRoleModel, systemRolesTable } from '#/modules/system/system-
 import { emailsTable } from '#/modules/user/emails-db';
 import { usersTable } from '#/modules/user/user-db';
 
-/** The addresses among `emails` an account has verified. */
-export const findVerifiedEmails = async (ctx: DbContext, { emails }: { emails: string[] }) =>
+/** The addresses among `emails` an account has proven. */
+export const findProvenEmails = async (ctx: DbContext, { emails }: { emails: string[] }) =>
   ctx.var.db.select({ email: emailsTable.email }).from(emailsTable).where(inArray(emailsTable.email, emails));
 
 /** Members of these organizations with one of `roles` who take the newsletter, one row per user. */

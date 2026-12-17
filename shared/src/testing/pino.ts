@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { Log } from '../telemetry/pino.ts';
-import type { ServiceIdentity } from '../telemetry/service-identity.ts';
+import type { ServiceTelemetry } from '../telemetry/service-name.ts';
 
 export type MockLog<TMock> = Record<keyof Log, TMock>;
 
@@ -14,8 +14,8 @@ export const createMockLog = <TMock>(fn: () => TMock): MockLog<TMock> => ({
   fatal: fn(),
 });
 
-/** A service's `lib/pino` module: its log and an identity that exports nothing. */
+/** A service's `lib/pino` module: its log and a service that exports nothing. */
 export const createMockPinoModule = <TMock>(fn: () => TMock) => ({
   log: createMockLog(fn),
-  service: { name: 'test-service' } satisfies ServiceIdentity,
+  service: { name: 'test-service' } satisfies ServiceTelemetry,
 });

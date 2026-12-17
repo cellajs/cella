@@ -20,7 +20,7 @@ interface ResolveChannelBySlugConfig<T extends { id: string; slug: string }, TPa
   detailQueryOptions: (id: string) => QueryExecuteOptions<T, DefaultError, T, T, TQueryKey>;
   /** Called only when no list cache holds the entity and the param is not an id. */
   fetchBySlug: () => Promise<T>;
-  /** The router's: `enter` refetches a stale cached entry in the background, and an entry this call seeded refetches on any cause. */
+  /** The router's: `enter` refetches a stale cached entry in the background, and an entry this call primed refetches on any cause. */
   cause: RouteCause;
 }
 
@@ -42,17 +42,17 @@ export async function resolveChannelBySlug<
   if (cached) {
     const options = detailQueryOptions(cached.id);
 
-    // Seeds the detail for an instant read, stamped never fetched: a list row lacks the detail's counts.
-    const seeded = !queryClient.getQueryData(options.queryKey);
-    if (seeded) writeKeepingInvalidated<T>(options.queryKey, () => cached, { updatedAt: 0 });
+    // Primes the detail for an instant read, dated never fetched: a list row lacks the detail's counts.
+    const primed = !queryClient.getQueryData(options.queryKey);
+    if (primed) writeKeepingInvalidated<T>(options.queryKey, () => cached, { updatedAt: 0 });
 
-    // Offline too, a static read answers the detail the seed wrote without running its query
+    // Offline too, a static read answers the primed detail without running its query
     const read = await queryClient.query({ ...options, staleTime: 'static' });
     // The list row and the cached detail can name two slugs after a rename: the server's row decides.
     const slugsDisagree = isOnline && read.slug !== cached.slug;
     entity = slugsDisagree ? await queryClient.query({ ...options, staleTime: 0 }) : read;
     // The plain `query(options)` refetch runs online only: offline, it would leave the detail query in an error state.
-    if (!slugsDisagree && (cause === 'enter' || seeded) && isOnline) void queryClient.query(options).catch(() => {});
+    if (!slugsDisagree && (cause === 'enter' || primed) && isOnline) void queryClient.query(options).catch(() => {});
   } else if (isOnline && isUuid(idOrSlug)) {
     // A link by id may name a channel no list holds yet
     entity = await queryClient.query(detailQueryOptions(idOrSlug));

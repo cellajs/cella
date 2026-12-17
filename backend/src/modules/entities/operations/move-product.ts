@@ -6,7 +6,7 @@ import type { ProductEntityType } from 'shared';
 import type { ActorContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { requirePreconditionsChecked } from '#/core/preconditions';
-import { resolveServerUpdateOps } from '#/core/stx/resolve-update';
+import { resolveServerFieldOps } from '#/core/stx/resolve-update';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { servedRow, type UnservedColumnsOf } from '#/db/utils/served-columns';
@@ -42,7 +42,7 @@ export async function writeServerUpdate(
   stx: StxBase | undefined,
   columns: Record<string, unknown> = {},
 ): Promise<{ row: EntityModel<ProductEntityType>; written: boolean }> {
-  const resolved = resolveServerUpdateOps(entity, ops, stx);
+  const resolved = resolveServerFieldOps(entity, ops, stx);
   if (!resolved.changed) {
     requirePreconditionsChecked(txCtx, entityType);
     return { row: entity, written: false };

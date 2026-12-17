@@ -69,7 +69,7 @@ export function useIsStoredYDoc({ entityType, entityId }: YDocKey): boolean {
       watchLocalUserDb(
         (db) => db.yDocs.get([entityType, entityId]),
         undefined,
-        (record) => setStoredId(record ? id : null),
+        (entry) => setStoredId(entry ? id : null),
       ),
     [entityType, entityId, id],
   );

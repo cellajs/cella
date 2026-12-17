@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { attachmentsRouteSearchParamsSchema, attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
 import { operationsTableRouteSearchParamsSchema } from '~/modules/docs/search-params-schemas';
 import { membersRouteSearchParamsSchema, membersSearchDefaults } from '~/modules/memberships/search-params-schemas';
-import { requestsRouteSearchParamsSchema, requestsSearchDefaults } from '~/modules/requests/search-params-schemas';
+import { submissionsRouteSearchParamsSchema, submissionsSearchDefaults } from '~/modules/submissions/search-params-schemas';
 import { tenantsRouteSearchParamsSchema, tenantsSearchDefaults } from '~/modules/tenants/search-params-schemas';
 import { usersRouteSearchParamsSchema, usersSearchDefaults } from '~/modules/user/search-params-schemas';
 
@@ -13,13 +13,13 @@ type Parse = (search: Record<string, unknown>) => Record<string, unknown>;
 const cases: Array<{ name: string; parse: Parse; defaults: Record<string, unknown>; filters?: string[] }> = [
   { name: 'attachments', parse: (search) => attachmentsRouteSearchParamsSchema.parse(search), defaults: attachmentsSearchDefaults },
   { name: 'members', parse: (search) => membersRouteSearchParamsSchema.parse(search), defaults: membersSearchDefaults, filters: ['role'] },
-  { name: 'requests', parse: (search) => requestsRouteSearchParamsSchema.parse(search), defaults: requestsSearchDefaults },
+  { name: 'submissions', parse: (search) => submissionsRouteSearchParamsSchema.parse(search), defaults: submissionsSearchDefaults },
   { name: 'tenants', parse: (search) => tenantsRouteSearchParamsSchema.parse(search), defaults: tenantsSearchDefaults, filters: ['status'] },
   { name: 'users', parse: (search) => usersRouteSearchParamsSchema.parse(search), defaults: usersSearchDefaults, filters: ['role'] },
 ];
 
 describe('list search defaults', () => {
-  // A stripped URL or a stale bookmark opens the list on the view's defaults, which can differ from the API's.
+  // A stripped URL or a stale bookmark opens the list on its default filters, which can differ from the API's.
   it.each(cases)('$name reads an absent orderBy as its default', ({ parse, defaults }) => {
     expect(parse({})).toMatchObject({ orderBy: defaults.orderBy });
   });

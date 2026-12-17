@@ -10,7 +10,7 @@ const transportKeys = [
   'refreshToken',
   'idToken',
   'codeVerifier',
-  'sessionToken',
+  'sessionSecret',
   'nonce',
   'password',
 ];

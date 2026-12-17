@@ -117,7 +117,7 @@ export type NullableAncestorType<E extends string> = NullableAncestorOf<Hierarch
 
 export type EntityActionType = (typeof appConfig.entityActions)[number];
 
-/** A range read: the rows whose `seq` lies in (afterSeq, untilSeq]. A row CDC has not stamped holds a `seq` below 0. */
+/** A range fetch: the rows whose `seq` lies in (afterSeq, untilSeq]. A row CDC has not sequenced holds a `seq` below 0. */
 export interface SeqRange {
   afterSeq: number;
   untilSeq: number;

@@ -108,7 +108,7 @@ describe('issueToken', () => {
     const [first, other] = [await invitationTo(), await invitationTo()];
 
     const [rotated, system] = await issueTokens(ctx, [
-      { kind: 'invitation', email, invitationId: first.inactiveMembership.id },
+      { kind: 'invitation', email, invitationId: first.invitation.id },
       { kind: 'invitation', email },
     ]);
 
@@ -122,7 +122,7 @@ describe('issueToken', () => {
     expect(await rowOf(rotated.token.id)).toBeDefined();
   });
 
-  it('keeps every open second-factor challenge', async () => {
+  it('keeps every open MFA challenge', async () => {
     const user = await createTestUser(address());
     const first = await issueToken(ctx, { kind: 'mfa-challenge', email: user.email, userId: user.id });
     const second = await issueToken(ctx, { kind: 'mfa-challenge', email: user.email, userId: user.id });
@@ -237,7 +237,7 @@ describe('readCookieToken', () => {
 });
 
 describe('spendCookieToken', () => {
-  it('spends a challenge once: of two concurrent spends exactly one gets it', async () => {
+  it('spends an MFA challenge once: of two concurrent spends exactly one gets it', async () => {
     const user = await createTestUser(address());
     const { token, rawToken } = await issueToken(ctx, { kind: 'mfa-challenge', email: user.email, userId: user.id });
     const cookie = authCookie('mfa-challenge', rawToken);
@@ -291,7 +291,7 @@ describe('spendCookieToken', () => {
     expect(await rowOf(token.id)).toBeUndefined();
   });
 
-  it('signs nobody in with an expired challenge, and removes it', async () => {
+  it('signs nobody in with an expired MFA challenge, and removes it', async () => {
     const user = await createTestUser(address());
     const { token, rawToken } = await issueToken(ctx, { kind: 'mfa-challenge', email: user.email, userId: user.id });
     await expire(token.id);

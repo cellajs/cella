@@ -60,7 +60,7 @@ const attachment = (id: string, overrides: Partial<Attachment> = {}) =>
   }) as Attachment;
 const [att1, att2, att3] = ['01970000-0000-7000-8000-000000000001', '01970000-0000-7000-8000-000000000002', '01970000-0000-7000-8000-000000000003'];
 
-const seedHomeList = (items: Attachment[] = []) => queryClient.setQueryData(homeKey, { results: items, totalSize: items.length });
+const primeHomeList = (items: Attachment[] = []) => queryClient.setQueryData(homeKey, { results: items, totalSize: items.length });
 const homeList = () => queryClient.getQueryData<{ results: Attachment[] }>(homeKey)?.results ?? [];
 const queued = (operation: 'create' | 'update' | 'delete') => mutationsOf('attachment', operation).filter(({ state }) => state.isPaused);
 const settled = async (operation: 'create' | 'update' | 'delete') =>
@@ -85,7 +85,7 @@ afterEach(resetMutationHooks);
 
 describe('an edit of a row whose create is queued offline', () => {
   it('sends a field the create body does not take, such as the description, as an update after the create', async () => {
-    seedHomeList();
+    primeHomeList();
     goOffline(batchCreateAttachments, updateAttachment);
     const { create, update } = hooks();
     create.mutate([attachment(att1)] as never);
@@ -124,7 +124,7 @@ describe('an edit of a row whose create is queued offline', () => {
 
 describe('a delete of a row whose create is queued offline', () => {
   it('cancels a create that never left the device, and sends the delete after a create that may have committed', async () => {
-    seedHomeList([attachment(att1)]);
+    primeHomeList([attachment(att1)]);
     goOffline(batchCreateAttachments, batchDeleteAttachments);
     const { create, remove } = hooks();
     // The first create runs and parks; the second waits unsent behind the first in the scope.
@@ -159,7 +159,7 @@ describe('a delete of a row whose create is queued offline', () => {
 
 describe('a remote change of a row with a pending mutation', () => {
   it('leaves a row deleted offline out of the list when catchup reads it, and sends the delete once online', async () => {
-    seedHomeList([attachment(att1), attachment(att2)]);
+    primeHomeList([attachment(att1), attachment(att2)]);
     goOffline(batchDeleteAttachments);
     hooks().remove.mutate([attachment(att1)]);
     await vi.waitFor(() => expect(queued('delete')).toHaveLength(1));
@@ -194,7 +194,7 @@ describe('a remote change of a row with a pending mutation', () => {
     await readRange();
 
     batchDeleteAttachments.mockImplementation(async () => ({ results: [], refusedIds: [att1] }));
-    // The list read answers the stored rows, live ones only (`liveRows`).
+    // The list fetch answers the stored rows, existing ones only (`existingRows`).
     listAttachments.mockResolvedValue({ results: [renamed, attachment(att2, { deletedAt: null })], totalSize: 2 });
     await goOnline();
     await settled('delete');
@@ -206,7 +206,7 @@ describe('a remote change of a row with a pending mutation', () => {
 
   // A settle that takes only the edited fields loses a remote edit of another field for good.
   it('shows a remote edit of another field, kept from the cache while an edit was queued, once that edit settles', async () => {
-    seedHomeList([attachment(att1, { contentType: 'image/png' })]);
+    primeHomeList([attachment(att1, { contentType: 'image/png' })]);
     goOffline(updateAttachment);
     hooks().update.mutate({ id: att1, ops: { name: 'Renamed offline' } });
     await vi.waitFor(() => expect(queued('update')).toHaveLength(1));
@@ -226,7 +226,7 @@ describe('a remote change of a row with a pending mutation', () => {
   });
 
   it('keeps the optimistic row of a queued create when a range fetch names its id', async () => {
-    seedHomeList();
+    primeHomeList();
     goOffline(batchCreateAttachments);
     hooks().create.mutate([attachment(att1, { name: 'Typed offline' })] as never);
     await vi.waitFor(() => expect(queued('create')).toHaveLength(1));
@@ -239,13 +239,13 @@ describe('a remote change of a row with a pending mutation', () => {
 });
 
 describe('the echo of the tab’s own write', () => {
-  // An echo that writes the stored stamps into the cached row makes the answer's derived columns read as unwritten.
+  // An echo that writes the stored HLC timestamps into the cached row makes the answer's derived columns read as unwritten.
   it('takes the columns the server derived from a new description when the echo arrives before the answer', async () => {
     // The template's attachment derives no column from its description: `name` stands in for an app's title.
     registerDescriptionColumns('attachment', { columns: ['name'] });
     onTestFinished(() => registerDescriptionColumns('attachment', { columns: [] }));
     const elsewhere = { mutationId: 'm-0', sourceId: 'elsewhere', fieldTimestamps: { description: '100:0000:aaaaa' } };
-    seedHomeList([attachment(att1, { description: 'old', name: 'old', stx: elsewhere })]);
+    primeHomeList([attachment(att1, { description: 'old', name: 'old', stx: elsewhere })]);
     userStore.setState({ user: { id: 'user-a' } as never });
     onTestFinished(() => userStore.getState().reset());
     let answer = (_row: Attachment) => {};
@@ -253,7 +253,7 @@ describe('the echo of the tab’s own write', () => {
     hooks().update.mutate({ id: att1, ops: { description: 'new' } });
     await vi.waitFor(() => expect(updateAttachment).toHaveBeenCalledOnce());
 
-    // The server stamps the description anew and derives the name; its stream change arrives before the answer.
+    // The server gives the description a new HLC timestamp and derives the name; its stream change arrives before the answer.
     const stored = attachment(att1, {
       description: 'new',
       name: 'new',

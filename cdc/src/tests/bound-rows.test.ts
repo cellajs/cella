@@ -17,7 +17,7 @@ const bound = { id: 'att-bound', organizationId: 'org-1', bundleId: 'bundle-1', 
 const unbound = { id: 'att-unbound', organizationId: 'org-1', bundleId: null, createdAt, updatedAt: createdAt };
 
 describe('a bound row in CDC', () => {
-  it('gets no sequence value and moves no counter or stamp on create, update or soft delete, beside a row that does', () => {
+  it('gets no sequence value and moves no counter or activity time on create, update or soft delete, beside a row that does', () => {
     const plan = planFlushDeltas([
       tableChange({ tableMeta: attachment, action: 'create', rowData: bound }),
       tableChange({ tableMeta: attachment, action: 'update', rowData: { ...bound, name: 'renamed' }, oldRowData: bound }),

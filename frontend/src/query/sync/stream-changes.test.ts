@@ -5,7 +5,7 @@ import type { StreamChange } from 'sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RemovedRows } from '~/query/sync/sync-events';
 
-// Mock the boundaries: the cache operations, the fetch queue, the tab's source id and the signed-in user.
+// Mock the boundaries: the cache operations, the fetch queue, the browser tab's source id and the signed-in user.
 const invalidateDetail = vi.fn();
 const removeRow = vi.fn();
 const removeEntityDetailsBelow = vi.fn();
@@ -79,7 +79,7 @@ describe('the echo of a tab’s own write', () => {
 });
 
 describe('a frame whose handling fails', () => {
-  it('has its view read again: nothing tells which of its rows the caches took', () => {
+  it('has its lane read again: nothing tells which of its rows the caches took', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     enqueueRange.mockImplementationOnce(() => {
       throw new Error('handler failed');

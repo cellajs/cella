@@ -5,7 +5,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { Spinner } from '~/modules/common/spinner';
-import { type LegalSubject, legalConfig } from '~/modules/legal/legal-config';
+import { type LegalPageId, legalConfig } from '~/modules/legal/legal-config';
 import { LegalDialogNavContext } from '~/modules/legal/legal-cross-link';
 import { legalTextComponents } from '~/modules/legal/legal-text-components';
 import { cn } from '~/utils/cn';
@@ -14,21 +14,21 @@ import { tw } from '~/utils/tw';
 const legalDialogId = 'legal';
 
 /** A cross-link swaps terms and privacy in place, without navigating to /legal. */
-function LegalDialog({ initialSubject }: { initialSubject: LegalSubject }) {
+function LegalDialog({ initialPage }: { initialPage: LegalPageId }) {
   const { t } = useTranslation();
-  const [subject, setSubject] = useState(initialSubject);
-  const SubjectText = legalTextComponents[subject];
+  const [page, setPage] = useState(initialPage);
+  const PageText = legalTextComponents[page];
 
   useEffect(() => {
-    dialoger.getState().update(legalDialogId, { title: t(legalConfig[subject].label) });
+    dialoger.getState().update(legalDialogId, { title: t(legalConfig[page].label) });
     dialoger.getState().scrollToTop(legalDialogId);
-  }, [subject, t]);
+  }, [page, t]);
 
   return (
-    <LegalDialogNavContext value={setSubject}>
+    <LegalDialogNavContext value={setPage}>
       <Suspense fallback={<Spinner size="lg" className="mt-10" />}>
         <div className="prose max-w-none">
-          <SubjectText />
+          <PageText />
         </div>
       </Suspense>
     </LegalDialogNavContext>
@@ -36,15 +36,15 @@ function LegalDialog({ initialSubject }: { initialSubject: LegalSubject }) {
 }
 
 /** `Trans` passes the link text as `children`. */
-function LegalNoticeLink({ subject, children }: { subject: LegalSubject; children?: ReactNode }) {
+function LegalNoticeLink({ page, children }: { page: LegalPageId; children?: ReactNode }) {
   const { t } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   const openDialog = () =>
-    dialoger.getState().create(<LegalDialog initialSubject={subject} />, {
+    dialoger.getState().create(<LegalDialog initialPage={page} />, {
       id: legalDialogId,
       triggerRef,
-      title: t(legalConfig[subject].label),
+      title: t(legalConfig[page].label),
       className: tw('p-6 sm:max-w-4xl'),
       layout: 'page',
     });
@@ -77,11 +77,7 @@ export function LegalNotice({ mode, className }: LegalNoticeProps) {
 
   return (
     <p className={cn('text-center', className)}>
-      <Trans
-        t={t}
-        i18nKey={noticeKeys[mode]}
-        components={{ terms: <LegalNoticeLink subject="terms" />, privacy: <LegalNoticeLink subject="privacy" /> }}
-      />
+      <Trans t={t} i18nKey={noticeKeys[mode]} components={{ terms: <LegalNoticeLink page="terms" />, privacy: <LegalNoticeLink page="privacy" /> }} />
     </p>
   );
 }

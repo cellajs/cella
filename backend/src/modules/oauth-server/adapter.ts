@@ -68,7 +68,7 @@ function kidOf(assertion: string): string | undefined {
   }
 }
 
-/** The provider never fetches an LTI tool's addresses: its key set comes inline, read through the guarded fetch. */
+/** The provider never fetches an LTI tool's URLs: its key set comes inline, read through the guarded fetch. */
 async function findLtiTokenClient(id: string, assertion: string): Promise<ProviderClientMetadata | undefined> {
   if (!isSwitchOn({ feature: 'ltiPlatform' })) return undefined;
   const found = await findLtiInstallationByClient({ var: { db: baseDb } }, { clientId: id });

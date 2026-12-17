@@ -38,7 +38,7 @@ const contextBindings = async (installationId: string, tenantId: string, ctx: Re
   const channelType = appConfig.channelEntityTypes.find((type) => type === ctx.req.param('channelType'));
   const [channelId, organizationId] = [ctx.req.param('channelId')?.toLowerCase(), ctx.req.param('organizationId')?.toLowerCase()];
   if (!channelType || !channelId || !organizationId || !isUuid(channelId) || !isUuid(organizationId)) return [];
-  const tabs = await findLtiChannelTabs(dbCtx, { tenantId, channelId, order: 'asc' });
+  const tabs = await findLtiChannelTabs(dbCtx, { tenantId, channelId, direction: 'asc' });
   const tab = tabs.find(
     ({ resourceLink: link }) => link.installationId === installationId && link.organizationId === organizationId && link.channelType === channelType,
   );

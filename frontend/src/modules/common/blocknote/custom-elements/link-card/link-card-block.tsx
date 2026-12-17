@@ -37,7 +37,7 @@ interface LinkCardViewProps {
 function LinkCardView({ props, resolving = false, failedNote = false }: LinkCardViewProps) {
   const { t } = useTranslation();
   const { url, title, description, image, icon } = safeLinkCardProps(props);
-  // A live document may hold what a client wrote through Yjs: a url that is no link shows as its text.
+  // An open document may hold what a client wrote through Yjs: a url that is no link shows as its text.
   if (!url) return <p>{typeof props.url === 'string' ? props.url : ''}</p>;
 
   // Never the page's own name for its site, which may claim any site.

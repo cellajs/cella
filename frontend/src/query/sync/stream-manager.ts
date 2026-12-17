@@ -13,15 +13,15 @@ import { devtools } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
 import { isDebugMode } from '~/env';
 import { reportNetworkFailure, reportReachable } from '~/lib/connectivity';
-import { embeddedSessionToken, isEmbedded } from '~/lib/embedded-context';
+import { embeddedSessionSecret, isEmbedded } from '~/lib/embedded-context';
 import { captureHandledError } from '~/lib/monitoring';
 import { getRegisteredProductEntityTypes } from '~/query/lists/entity-query-registry';
 import { setSyncHealth, syncHealthSchema } from '~/query/lists/sync-stale-state';
 import { subscribeLocalUserChange } from '~/query/local-user-db';
-import { declareViewsFromMemberships, handleStreamCatchup } from '~/query/sync/catchup';
+import { declareLanesFromMemberships, handleStreamCatchup } from '~/query/sync/catchup';
 import { handleStreamChange } from '~/query/sync/stream-changes';
 import { handleStreamSignal } from '~/query/sync/stream-signals';
-import { catchupViews } from '~/query/sync/sync-store';
+import { catchupLanes } from '~/query/sync/sync-store';
 import { initTabCoordinator, type LeaderMessage, onLeaderMessage, postToFollowers } from '~/query/sync/tab-coordinator';
 import { isLeader, tabCoordinatorStore } from '~/query/sync/tab-coordinator-store';
 import { settleWithin } from '~/utils/waits';
@@ -32,7 +32,7 @@ const streamName = 'Stream';
  * The URL stays out of history and logs, and the token counts only beside the browser key cookie.
  */
 const streamUrl = () =>
-  `${appConfig.apiUrl}/me/stream${isEmbedded ? `?${new URLSearchParams({ [embeddedSessionParam]: embeddedSessionToken() })}` : ''}`;
+  `${appConfig.apiUrl}/me/stream${isEmbedded ? `?${new URLSearchParams({ [embeddedSessionParam]: embeddedSessionSecret() })}` : ''}`;
 const initialBackoffMs = 5_000;
 const maxBackoffMs = 60_000;
 const backoffFactor = 2;
@@ -55,11 +55,11 @@ interface StreamStoreState {
   setStatus: (status: StreamStatus) => void;
 }
 
-/** @param signal - Aborted past the round's bound: a late answer reaches neither followers nor this tab's cache. */
+/** @param signal - Aborted past the round's bound: a late answer reaches neither followers nor this browser tab's cache. */
 async function fetchAndProcessCatchup(signal: AbortSignal): Promise<void> {
-  declareViewsFromMemberships();
-  const views = catchupViews(getRegisteredProductEntityTypes());
-  const response = await catchUpMyStream({ body: { views: views.length > 0 ? views : undefined }, signal });
+  declareLanesFromMemberships();
+  const lanes = catchupLanes(getRegisteredProductEntityTypes());
+  const response = await catchUpMyStream({ body: { lanes: lanes.length > 0 ? lanes : undefined }, signal });
   signal.throwIfAborted();
   // Posted before processing: followers fetch their gaps in parallel and get the answer even if processing fails.
   if (isLeader()) postToFollowers({ type: 'catchup', response });
@@ -81,7 +81,7 @@ class StreamManager {
   private abortController: AbortController | null = null;
   /** Set once a catchup failure is reported, until the stream is live: a run of failures reports only its first. */
   private catchupFailureReported = false;
-  /** Set by a refused session: no reconnect follows, not even back online, until the tab shows or `reconnect` runs. */
+  /** Set by a refused session: no reconnect follows, not even back online, until the browser tab shows or `reconnect` runs. */
   private sessionRefused = false;
   private backoffMs = initialBackoffMs;
   private connectedAt: number | null = null;
@@ -91,7 +91,7 @@ class StreamManager {
   private silenceTimeout: ReturnType<typeof setTimeout> | null = null;
   /** Time of the last frame of any kind on the open EventSource. */
   private lastFrameAt = 0;
-  /** What this tab's own stream last said of CDC, kept while the stream is down until the next stream's first ping. */
+  /** What this browser tab's own stream last said of CDC, kept while the stream is down until the next stream's first ping. */
   private cdcAway = false;
 
   /**
@@ -152,7 +152,7 @@ class StreamManager {
     this.connectSSE(signal);
   }
 
-  /** The coordinator delivers the leader's messages only while this tab follows. */
+  /** The coordinator delivers the leader's messages only while this browser tab follows. */
   private followLeader(message: LeaderMessage): void {
     // A follower has no stream of its own to judge by: it takes the leader's word, also before it connects.
     if (message.type === 'sync-health') {
@@ -160,7 +160,7 @@ class StreamManager {
       if (health) setSyncHealth(health);
       return;
     }
-    // A tab that left the app, or has not connected yet, takes no frames and no answers.
+    // A browser tab that left the app, or has not connected yet, takes no frames and no answers.
     if (this.store.getState().status === 'disconnected') return;
     if (message.type === 'catchup') {
       const response = readFrame(zCatchUpMyStreamResponse, message.response, 'catchup');
@@ -175,7 +175,7 @@ class StreamManager {
     }
   }
 
-  /** A round of its own or the leader's answer: after a failure this tab connects again, as a leader does. */
+  /** A round of its own or the leader's answer: after a failure this browser tab connects again, as a leader does. */
   private settleFollowerCatchup(catchup: Promise<void>): void {
     const signal = this.abortController?.signal;
     catchup.then(

@@ -113,7 +113,7 @@ describe('endSession', () => {
 
     await endSession('lost');
 
-    const record = await bindLocalUserDb(person.id).yDocs.get(['attachment', 'doc-1']);
-    expect(record?.unsynced).toBe(1);
+    const entry = await bindLocalUserDb(person.id).yDocs.get(['attachment', 'doc-1']);
+    expect(entry?.unsynced).toBe(1);
   });
 });

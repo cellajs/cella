@@ -23,7 +23,7 @@ type RowOutcome<M> =
 
 /**
  * Reads the rows of `ids` the caller may update, locked in id order until the enclosing transaction ends.
- * @returns The rows by stored id; an id the caller may not update, or that names no live row, is absent.
+ * @returns The rows by stored id; an id the caller may not update, or that names no existing row, is absent.
  * @public
  */
 export const lockUpdatableRows = async <K extends ProductEntityType>(txCtx: ActorContext, entityType: K, ids: string[]) => {

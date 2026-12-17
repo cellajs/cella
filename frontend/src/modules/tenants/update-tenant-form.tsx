@@ -8,7 +8,7 @@ import type { Tenant, UpdateTenantData } from 'sdk';
 import { zUpdateTenantBody } from 'sdk/zod.gen';
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import type { z } from 'zod';
-import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
+import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { SelectFormField } from '~/modules/common/form-fields/select-form-field';
@@ -46,7 +46,7 @@ export function UpdateTenantForm({ tenant }: { tenant: Tenant }) {
 
   const formOptions: UseFormProps<FormValues> = { resolver: formResolver(formSchema), defaultValues: formValuesOf(formSchema, tenant) };
 
-  const form = useFormWithDraft<FormValues>(updateTenantFormId(tenant.id), { formOptions });
+  const form = useFormWithUnsaved<FormValues>(updateTenantFormId(tenant.id), { formOptions });
 
   const onSubmit = (changes: Partial<FormValues>) =>
     mutate(

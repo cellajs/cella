@@ -8,7 +8,7 @@ import { AuthEmailButton, AuthHeader } from '~/modules/auth/auth-header';
 import { authStore, useAuthStore } from '~/modules/auth/auth-store';
 import { LegalNotice } from '~/modules/auth/legal-notice';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
-import { WaitlistForm } from '~/modules/requests/waitlist-form';
+import { WaitlistForm } from '~/modules/submissions/waitlist-form';
 
 export function WaitlistStep() {
   const { t } = useTranslation();

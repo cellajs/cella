@@ -7,7 +7,7 @@ import { appConfig, type EntityRole, type TenantKind, type TokenKind } from 'sha
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import { expect, onTestFinished, vi } from 'vitest';
-import { baseDb as db, getAdminDb } from '#/db/db';
+import { baseDb as db, getMaintenanceDb } from '#/db/db';
 import { env } from '#/env';
 import { mailer } from '#/lib/mailer';
 import { rateLimitsTable } from '#/middlewares/rate-limiter/rate-limits-db';
@@ -40,8 +40,8 @@ import { createAppClient } from './test-client';
 
 export type ErrorResponse = z.infer<typeof apiErrorSchema>;
 
-/** The admin connection, past RLS: on it tests see rows that a `runtime_role` connection would hide. */
-export const adminDb = getAdminDb('test setup');
+/** The maintenance connection, past RLS: on it tests see rows that a `runtime_role` connection would hide. */
+export const maintenanceDb = getMaintenanceDb('test setup');
 
 type Answer = Response | { response: Response; error?: unknown } | { status: number; body?: unknown };
 
@@ -82,7 +82,7 @@ export const failNextEmailSend = () => {
 };
 
 /** Ends the window of every bucket under `keyPrefix`; email caps keep their buckets across tests and runs. */
-export const endRateLimitWindows = (keyPrefix: string) => adminDb.delete(rateLimitsTable).where(like(rateLimitsTable.key, `${keyPrefix}:%`));
+export const endRateLimitWindows = (keyPrefix: string) => maintenanceDb.delete(rateLimitsTable).where(like(rateLimitsTable.key, `${keyPrefix}:%`));
 
 /** The link at `key` in the last email (or the last email to `email`) and the raw token at its end. */
 export function emailedLink(key: string, email?: string) {
@@ -131,7 +131,7 @@ export function keysNamed(body: unknown, names: readonly string[], path = 'body'
   ]);
 }
 
-/** Inserts a live MFA challenge for `user` like a sign-in with `authMethod`; returns the raw token. */
+/** Inserts an active MFA challenge for `user` like a sign-in with `authMethod`; returns the raw token. */
 export async function createMfaToken(user: { id: string; email: string }, authMethod: AuthMethod = 'magic') {
   return (await insertTestToken('mfa-challenge', user, { expiresInMs: 10 * 60 * 1000, authMethod })).raw;
 }
@@ -187,7 +187,7 @@ export async function createSystemAdminUser(email: string) {
 
 /** Gives `user` the `admin` system role. `runtime_role` may only read `system_roles`: a trigger refuses its writes. */
 export const grantSystemAdmin = (user: { id: string }) =>
-  adminDb.insert(systemRolesTable).values({ id: user.id, userId: user.id, role: 'admin', createdAt: mockPastIsoDate() });
+  maintenanceDb.insert(systemRolesTable).values({ id: user.id, userId: user.id, role: 'admin', createdAt: mockPastIsoDate() });
 
 /** Registers a software passkey to `user`; returns its row id and the authenticator that answers its challenges. */
 export async function insertPasskey(user: { id: string }, { counter = 0 } = {}) {

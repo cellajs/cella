@@ -10,39 +10,39 @@ import { useCurrentSection } from '~/hooks/use-scroll-spy';
 import type { TKey } from '~/lib/i18n-locales';
 import { ExpandRow } from '~/modules/common/expand-row';
 import { SpyNavItem } from '~/modules/common/spy-nav-item';
-import type { LegalSubject } from '~/modules/legal/legal-config';
+import type { LegalPageId } from '~/modules/legal/legal-config';
 import { type LegalSectionConfig, legalOverviewId } from '~/modules/legal/legal-types';
 import { Collapsible, CollapsibleContent } from '~/modules/ui/collapsible';
 import { cn } from '~/utils/cn';
 
-interface LegalSubjectConfig {
-  id: LegalSubject;
+interface LegalPageConfig {
+  id: LegalPageId;
   label: TKey;
   sections: readonly LegalSectionConfig[];
 }
 
 interface LegalAsideProps {
-  subjects: LegalSubjectConfig[];
-  currentSubject: LegalSubject;
+  pages: LegalPageConfig[];
+  currentPage: LegalPageId;
   className?: string;
 }
 
-export function LegalAside({ subjects, currentSubject, className }: LegalAsideProps) {
+export function LegalAside({ pages, currentPage, className }: LegalAsideProps) {
   const { t } = useTranslation();
 
   const isMobile = useBreakpointBelow('sm');
 
   const [layoutId] = useState(() => nanoid());
 
-  const [expanded, setExpanded] = useState<LegalSubject | null>(currentSubject);
-  const [prevSubject, setPrevSubject] = useState(currentSubject);
+  const [expanded, setExpanded] = useState<LegalPageId | null>(currentPage);
+  const [prevPage, setPrevPage] = useState(currentPage);
 
-  if (prevSubject !== currentSubject) {
-    setExpanded(currentSubject);
-    setPrevSubject(currentSubject);
+  if (prevPage !== currentPage) {
+    setExpanded(currentPage);
+    setPrevPage(currentPage);
   }
 
-  const toggleExpanded = (id: LegalSubject) => {
+  const toggleExpanded = (id: LegalPageId) => {
     setExpanded((prev) => (prev === id ? null : id));
   };
 
@@ -51,11 +51,11 @@ export function LegalAside({ subjects, currentSubject, className }: LegalAsidePr
 
   return (
     <nav aria-label={t('c:legal')} className={cn('no-focus-ring:gap-0 mb-6 flex w-full flex-col gap-2', className)}>
-      {subjects.map(({ id, label, sections }) => {
-        const isActive = id === currentSubject;
+      {pages.map(({ id, label, sections }) => {
+        const isActive = id === currentPage;
         const isExpanded = expanded === id;
         const subjectSections = sections.filter((section) => section.label);
-        // At the overview a click collapses the open subject; further down, a click scrolls back to the overview.
+        // At the overview a click collapses the open page; further down, a click scrolls back to the overview.
         const isAtSubject = isActive && currentSection === legalOverviewId;
         const toggle = () => toggleExpanded(id);
 
@@ -75,7 +75,7 @@ export function LegalAside({ subjects, currentSubject, className }: LegalAsidePr
                     draggable={false}
                     onClick={() => {
                       if (!isExpanded || isAtSubject) toggle();
-                      // A link to the current subject only changes the hash, which doesn't scroll
+                      // A link to the current page only changes the hash, which doesn't scroll
                       if (isActive && !isAtSubject) requestAnimationFrame(() => scrollToSectionById(legalOverviewId));
                     }}
                     className="focus-inset group-data-[active=true]/subject:bg-accent w-full justify-start pl-5 text-left font-medium group-data-[active=true]/subject:font-semibold"

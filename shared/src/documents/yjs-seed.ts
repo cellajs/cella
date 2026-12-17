@@ -40,7 +40,7 @@ export function parseDescription(description: string | null): DescriptionBlock[]
   return blocks.length === 0 ? emptyDocument() : blocks;
 }
 
-/** Bump when seeds are built differently: a new value changes every seed and generation. */
+/** Bump when seeds are built differently: a new value changes every seed and seed id. */
 const seedFormat = 'yjs-seed-1';
 
 function encodeSeed(blocks: DescriptionBlock[], clientID: number): Uint8Array {
@@ -54,7 +54,7 @@ function encodeSeed(blocks: DescriptionBlock[], clientID: number): Uint8Array {
   }
 }
 
-/** A version 8 UUID of 16 hash bytes: the generation column and its schemas take a UUID. */
+/** A version 8 UUID of 16 hash bytes: the seed id column and its schemas take a UUID. */
 function uuidFromBytes(bytes: Uint8Array): string {
   const b = Uint8Array.from(bytes.subarray(0, 16));
   const view = new DataView(b.buffer);
@@ -64,15 +64,15 @@ function uuidFromBytes(bytes: Uint8Array): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** A document's first state and the generation that names it. */
+/** A document's first state and the seed id that names it. */
 export interface YjsSeed {
   state: Uint8Array;
-  generation: string;
+  seedId: string;
 }
 
 /**
- * A document's seed, byte-identical on the server and an offline client: seeds of one generation merge as one history.
- * A description that converts differently, in another BlockNote or Yjs version too, gets another generation.
+ * A document's seed, byte-identical on the server and an offline client: seeds with one seed id merge as one history.
+ * A description that converts differently, in another BlockNote or Yjs version too, gets another seed id.
  * @throws Error when the description is not a blocks array or holds a block or inline type the server schema lacks.
  */
 export function buildYjsSeed({ entityType, entityId }: Pick<YjsDocKey, 'entityType' | 'entityId'>, description: string | null): YjsSeed {
@@ -85,7 +85,7 @@ export function buildYjsSeed({ entityType, entityId }: Pick<YjsDocKey, 'entityTy
   const hash = digest(input);
   // Never 0: the content hash was taken under client id 0.
   const clientID = new DataView(hash.buffer, hash.byteOffset).getUint32(0) || 1;
-  return { state: encodeSeed(blocks, clientID), generation: uuidFromBytes(hash.subarray(16)) };
+  return { state: encodeSeed(blocks, clientID), seedId: uuidFromBytes(hash.subarray(16)) };
 }
 
 /** A document's description in its stored form, blocks as JSON; throws when the document does not convert. */
@@ -139,7 +139,7 @@ export function mergeBlocks<T extends { id?: string }>(base: T[], local: T[], se
 }
 
 /**
- * Carries an offline document's edits on its seed into `target`, the server's document of another generation.
+ * Carries an offline document's edits on its seed into `target`, the server's document of another seed id.
  * @param description The text the offline seed was built from.
  * @returns False, with `target` untouched, when the edits conflict with the server's changes.
  */

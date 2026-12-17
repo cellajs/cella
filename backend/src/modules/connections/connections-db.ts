@@ -18,7 +18,7 @@ export const connectionStatuses = ['pending', 'active', 'disabled'] as const;
 /** The unique pair of an LTI connection's issuer and client id, across tenants; `pgConstraintMap` names its refusal. */
 export const ltiClientIdIndex = 'connections_issuer_client_id_idx';
 
-/** A tenant's trusted identity source, outside RLS because a sign-in reads it before any tenant context exists. */
+/** A tenant's trusted identity source, outside RLS because a sign-in reads it before any transaction names a tenant. */
 export const connectionsTable = snakeCase.table(
   'connections',
   {

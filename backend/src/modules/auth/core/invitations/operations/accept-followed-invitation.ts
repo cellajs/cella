@@ -4,7 +4,7 @@ import type { NotificationLinkSearch } from 'shared/notification-link';
 import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { readMemberships } from '#/middlewares/guard/membership-cache';
-import { findLiveCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { findActiveCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { findInvitationById } from '#/modules/memberships/invitations-queries';
 import { acceptInvitationOp } from '#/modules/memberships/operations/answer-invitation';
 import type { UserModel } from '#/modules/user/user-db';
@@ -22,7 +22,7 @@ export interface FollowedInvitation {
  * Read it before the sign-in proves the inbox: that proof's claim deletes the links of the invitations it claims.
  */
 export const findFollowedInvitation = async (ctx: RequestContext): Promise<FollowedInvitation | null> => {
-  const token = await findLiveCookieToken(ctx, 'invitation');
+  const token = await findActiveCookieToken(ctx, 'invitation');
   if (!token?.invitationId) return null;
   return { invitationId: token.invitationId, email: token.email };
 };

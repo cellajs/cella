@@ -19,7 +19,7 @@ import type { ExpiryRule, SweepRule } from '#/tables';
 /** Rows one statement touches at most: each statement commits on its own, which keeps the transactions CDC reads small. */
 const batchSize = 1000;
 
-/** The condition under which no live row of one host names the embedded row `e`, in its organization. */
+/** The condition under which no existing row of one host names the embedded row `e`, in its organization. */
 const notNamedBy = ({ table, column, isArray }: HostReference): string =>
   isArray
     ? `AND NOT EXISTS (SELECT 1 FROM ${table} h, unnest(h.${column}) AS named(id)
@@ -28,7 +28,7 @@ const notNamedBy = ({ table, column, isArray }: HostReference): string =>
           WHERE h.deleted_at IS NULL AND h.organization_id = e.organization_id AND h.${column} = e.id)`;
 
 /**
- * Soft-deletes one batch of an owned embedding's rows that no live host names, past the unreferenced-items period.
+ * Soft-deletes one batch of an owned embedding's rows that no existing host names, past the unreferenced-items period.
  * The tombstone takes new `stx` ids: with the last writer's ids, that writer's tab would take the delete for an echo.
  */
 export const unreferencedBatchSql = ({ table, hosts }: UnreferencedRule): string => `UPDATE ${table} t

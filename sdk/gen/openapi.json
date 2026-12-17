@@ -80,7 +80,7 @@
       {
         "key": "x-anonymous",
         "id": "xAnonymous",
-        "description": "An anonymous session (an account without an identity, such as a demo takes) may call the endpoint. Without it, an endpoint that binds the session to no tenant refuses one with 403 `anonymous_session_restricted`",
+        "description": "An anonymous session (an unproven account, such as a demo takes) may call the endpoint. Without it, an endpoint that binds the session to no tenant refuses one with 403 `anonymous_session_restricted`",
         "required": false,
         "kind": "metadata"
       },
@@ -91,9 +91,9 @@
         "required": false,
         "kind": "middleware",
         "values": {
-          "sharedRangeAnswers": {
-            "name": "Shared range answers",
-            "description": "Readers who passed the guards with the same read grants, roles and access scopes share the answer to one range fetch (`afterSeq`, `untilSeq`) for 2 seconds. A request that takes it does not count toward the read rate limit."
+          "keptRangeAnswers": {
+            "name": "Kept range answers",
+            "description": "Readers who passed the guards with the same read grants, roles and access scopes take one kept answer to a range fetch (`afterSeq`, `untilSeq`) for 2 seconds. A request that takes it does not count toward the read rate limit."
           }
         }
       },
@@ -443,7 +443,7 @@
     },
     {
       "name": "activities",
-      "description": "Audit entries written by CDC: each create, update and delete of a captured row, with who wrote it, and the security events the API records, such as sign-ins and refused requests. Activities provide an audit trail and can be extended for webhook delivery.",
+      "description": "Activities written by CDC: each create, update and delete of a captured row, with who wrote it, and the security events the API records, such as sign-ins and refused requests. Activities provide an audit trail and can be extended for webhook delivery.",
       "x-parent": "cella",
       "x-kind": "hidden"
     },
@@ -544,12 +544,6 @@
       "x-kind": "module"
     },
     {
-      "name": "requests",
-      "description": "Endpoints for handling incoming requests such as contact form submissions, info requests and waitlist entries.",
-      "x-parent": "cella",
-      "x-kind": "module"
-    },
-    {
       "name": "seen",
       "description": "Endpoints for tracking entity view counts and marking entities as seen by the current user.",
       "x-parent": "cella",
@@ -562,6 +556,12 @@
       "x-kind": "module"
     },
     {
+      "name": "submissions",
+      "description": "Endpoints for handling submissions from the public forms: contact form messages, info requests and waitlist entries.",
+      "x-parent": "cella",
+      "x-kind": "module"
+    },
+    {
       "name": "system",
       "description": "System level endpoints for system admins: inviting users to the app by email, updating and deleting any user, joining an organization as its admin, and sending a newsletter to the members of chosen organizations.",
       "x-parent": "cella",
@@ -569,7 +569,7 @@
     },
     {
       "name": "tenants",
-      "description": "Tenants: the top-level isolation boundaries Row-Level Security (RLS) partitions data by. A tenant holds one organization and carries its quotas, rate limits and sign-in policy. Its kind says what it is for: live for customers, test for staff and automated runs, demo for a visitor's throwaway. System admins list and update tenants, a signed-in user creates one of their own, a visitor takes a demo, and a tenant deleted past the deleted-tenant period or past its expiry is removed with everything in it.",
+      "description": "Tenants: the top-level isolation boundaries Row-Level Security (RLS) partitions data by. A tenant holds one organization and carries its quotas, rate limits and sign-in methods. Its kind says what it is for: live for customers, test for staff and automated runs, demo for a visitor's throwaway. System admins list and update tenants, a signed-in user creates one of their own, a visitor takes a demo, and a tenant deleted past the deleted-tenant period or past its expiry is removed with everything in it.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -587,7 +587,7 @@
     },
     {
       "name": "yjs",
-      "description": "Endpoints for Yjs collaborative editing support: a short-lived token per entity for the Yjs relay, and pull and push routes that carry a document's updates through the API while the relay is out of reach. The relay's materialize route, which saves the merged collaborative document to its entity, is served on the internal listener only.",
+      "description": "Endpoints for Yjs collaborative editing support: a short-lived token per entity for the Yjs relay, and pull and push routes that carry a document's updates through the API while the relay is out of reach. The relay's materialize route, which writes the merged collaborative document to its entity, is served on the internal listener only.",
       "x-parent": "cella",
       "x-kind": "module"
     }
@@ -660,7 +660,7 @@
         }
       }
     ],
-    "records": [
+    "dataKinds": [
       {
         "table": "bundles",
         "what": "Exports and their zips",
@@ -770,9 +770,9 @@
         "job": "retention"
       },
       {
-        "table": "requests",
+        "table": "submissions",
         "what": "Contact messages, waitlist entries and info requests",
-        "period": "requestDays",
+        "period": "submissionDays",
         "days": 90,
         "anchor": "creation",
         "job": "retention"
@@ -966,7 +966,7 @@
             }
           },
           "WWW-Authenticate": {
-            "description": "On a route that takes an API key or access token, unless the request carries a session cookie: a `Bearer` challenge naming where the resource publishes its metadata (RFC 9728) and, for a refused key or token, `error=\"invalid_token\"` with the reason.",
+            "description": "On a route that takes an API key or access token, unless the request carries a session cookie: a `Bearer` challenge naming where the resource publishes its metadata (RFC 9728) and, for a refused API key or access token, `error=\"invalid_token\"` with the reason.",
             "schema": {
               "type": "string"
             }
@@ -1318,7 +1318,7 @@
             }
           }
         ],
-        "description": "The request carries no valid session, API key or access token, or it expired. Sign in again, or send a valid key or token.",
+        "description": "The request carries no valid session, API key or access token, or it expired. Sign in again, or send a valid API key or access token.",
         "example": {
           "type": "unauthorized",
           "title": "Not signed in",
@@ -1859,11 +1859,11 @@
               }
             },
             "required": ["original"],
-            "description": "Storage object keys per variant, keyed by variant name; only generated variants are present."
+            "description": "Storage keys by variant name; only generated variants are present."
           },
           "publishedAt": {
             "type": ["string", "null"],
-            "description": "When the file became readable beyond its uploader; null while only an unpublished document holds it."
+            "description": "When the file became readable beyond its uploader; null while only a draft row holds it."
           },
           "organizationId": {
             "type": "string",
@@ -2132,7 +2132,7 @@
                     },
                     "required": ["id", "email", "createdAt", "lastUsedAt"]
                   },
-                  "description": "Every identity the account holds through this connection; empty when not connected"
+                  "description": "Every identity the account holds through this connection; empty when none was added"
                 }
               },
               "required": ["connectionId", "name", "federation", "identities"]
@@ -2345,7 +2345,7 @@
           }
         },
         "required": ["institutions", "secondaryEmails", "totp", "sessions", "passkeys"],
-        "description": "How the signed-in user signs in: the institutions of their organizations (connected or not), proven addresses besides the primary, passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.",
+        "description": "How the signed-in user signs in: the institutions of their organizations (with an identity added or not), proven addresses besides the primary, passkeys, TOTP, and their active sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.",
         "example": {
           "institutions": [],
           "secondaryEmails": [],
@@ -2914,9 +2914,9 @@
             "type": ["string", "null"],
             "description": "The one row the signal is about; null when it is about the organization as a whole"
           },
-          "version": {
+          "counter": {
             "type": "integer",
-            "description": "A versioned signal's version on its organization after the change it is about, as catchup returns it; absent on any other signal, from CDC of an earlier release and on a change delivered again"
+            "description": "A counted signal's counter on its organization after the change it is about, as catchup returns it; absent on any other signal, from CDC of an earlier release and on a change delivered again"
           },
           "requestId": {
             "type": "string",
@@ -2925,7 +2925,7 @@
           },
           "spreadWindow": {
             "type": "integer",
-            "description": "Server-suggested spread window (ms) of a signal sent to every reader of an organization: each client acts on it at its own slot in the window. Absent on a signal to a narrower audience"
+            "description": "Server-suggested spread window (ms) of a signal sent to every reader of an organization: each client acts on it at its own moment in the window. Absent on a signal to a narrower audience"
           }
         },
         "required": ["type", "organizationId", "subjectId"],
@@ -3005,14 +3005,14 @@
           },
           "domain": {
             "type": "string",
-            "description": "The domain the LTI tool names itself by: a label it picks, which its addresses need not lie on"
+            "description": "The domain the LTI tool names itself by: a label it picks, which its URLs need not lie on"
           },
           "launchOrigins": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The distinct origins the LTI tool's launches go to: its login initiation, redirect and target addresses. What an approval trusts"
+            "description": "The distinct origins the LTI tool's launches go to: its login initiation, redirect and target URLs. What an approval trusts"
           },
           "keySetOrigin": {
             "type": "string",
@@ -3023,15 +3023,15 @@
           },
           "clientUri": {
             "type": ["string", "null"],
-            "description": "The LTI tool's home page, an HTTPS address it named; null when it named none"
+            "description": "The LTI tool's home page, an HTTPS URL it named; null when it named none"
           },
           "tosUri": {
             "type": ["string", "null"],
-            "description": "Its terms of service, an HTTPS address it named; null when it named none"
+            "description": "Its terms of service, an HTTPS URL it named; null when it named none"
           },
           "policyUri": {
             "type": ["string", "null"],
-            "description": "Its privacy policy, an HTTPS address it named; null when it named none"
+            "description": "Its privacy policy, an HTTPS URL it named; null when it named none"
           },
           "claims": {
             "type": "array",
@@ -3500,7 +3500,7 @@
           "displayOrder",
           "organizationId"
         ],
-        "description": "A user's membership in a channel without its audit fields: the role it grants, plus the member's own hide, mute and menu order. Returned for the signed-in user's own memberships, and as `included.membership` on a channel they belong to.",
+        "description": "A user's membership in a channel without its writer fields: the role it grants, plus the member's own hide, mute and menu order. Returned for the signed-in user's own memberships, and as `included.membership` on a channel they belong to.",
         "example": {
           "id": "ee163b99-3dce-4900-a23a-1256a303215e",
           "tenantId": "7om1aq",
@@ -4107,43 +4107,6 @@
         },
         "x-tags": ["data", "organizations", "cella"]
       },
-      "Request": {
-        "type": "object",
-        "properties": {
-          "createdAt": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "message": {
-            "type": ["string", "null"]
-          },
-          "email": {
-            "type": "string",
-            "maxLength": 255
-          },
-          "kind": {
-            "type": "string",
-            "enum": ["waitlist", "info", "contact"]
-          },
-          "invited": {
-            "type": "boolean"
-          }
-        },
-        "required": ["createdAt", "id", "message", "email", "kind", "invited"],
-        "description": "A message from the public site: a contact message, a waitlist sign-up or an info request. Anyone can send one, signed in or not; system admins list them.",
-        "example": {
-          "id": "e68c8b33-2f0c-44fd-8cfc-a9c440c0ea73",
-          "email": "al.braun57@gmail.com",
-          "kind": "contact",
-          "message": "Amitto sapiente antiquus temptatio verus mollitia.",
-          "createdAt": "2024-03-17T12:06:02.574Z",
-          "invited": false
-        },
-        "x-tags": ["data", "requests", "cella"]
-      },
       "ServiceAccount": {
         "type": "object",
         "properties": {
@@ -4352,6 +4315,43 @@
           }
         },
         "x-tags": ["data", "service-accounts", "cella"]
+      },
+      "Submission": {
+        "type": "object",
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "message": {
+            "type": ["string", "null"]
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["waitlist", "info", "contact"]
+          },
+          "invited": {
+            "type": "boolean"
+          }
+        },
+        "required": ["createdAt", "id", "message", "email", "kind", "invited"],
+        "description": "A message from the public site: a contact message, a waitlist sign-up or an info request. Anyone can send one, signed in or not; system admins list them.",
+        "example": {
+          "id": "88b4f5b4-4b0a-4da2-b7b0-7d7f101faf16",
+          "email": "carolyne.vonrueden@hotmail.com",
+          "kind": "contact",
+          "message": "Odio deprecator tres cum allatus agnosco cauda ascit cernuus.",
+          "createdAt": "2024-03-29T05:16:02.736Z",
+          "invited": false
+        },
+        "x-tags": ["data", "submissions", "cella"]
       },
       "Tenant": {
         "type": "object",
@@ -4823,7 +4823,7 @@
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-cache": ["sharedRangeAnswers"],
+        "x-cache": ["keptRangeAnswers"],
         "x-rate-limiter": ["machineBurstLimiter", "readLimiter"],
         "parameters": [
           {
@@ -4892,10 +4892,10 @@
           {
             "schema": {
               "type": "integer",
-              "description": "Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too."
+              "description": "Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not sequenced yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too."
             },
             "required": false,
-            "description": "Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.",
+            "description": "Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not sequenced yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.",
             "name": "afterSeq",
             "in": "query"
           },
@@ -5083,7 +5083,7 @@
                               },
                               "publishedAt": {
                                 "type": ["string", "null"],
-                                "description": "When the file became readable beyond its uploader; null while only an unpublished document holds it."
+                                "description": "When the file became readable beyond its uploader; null while only a draft row holds it."
                               },
                               "organizationId": {
                                 "type": "string",
@@ -5112,7 +5112,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -5696,7 +5696,7 @@
                         }
                       },
                       "required": ["original"],
-                      "description": "Storage object keys per variant, keyed by variant name; only generated variants are present."
+                      "description": "Storage keys by variant name; only generated variants are present."
                     },
                     "groupId": {
                       "type": ["string", "null"],
@@ -6842,13 +6842,13 @@
         }
       }
     },
-    "/public/tenants/{tenantId}/attachments:open-share": {
+    "/share/tenants/{tenantId}/attachments:open-share": {
       "post": {
         "security": [],
         "operationId": "openAttachmentShare",
         "tags": ["attachments", "cella", "product"],
         "summary": "Open shared attachment",
-        "description": "Answers the attachment a share code opens as its visitor view: what a visitor of its share link reads, with no id but the row's own and its files'. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.",
+        "description": "Answers the attachment a share code opens as its visitor view: what a visitor of its share link reads, with no id but the row's own and its files'. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -6949,13 +6949,13 @@
         }
       }
     },
-    "/public/tenants/{tenantId}/attachments:presign-share-urls": {
+    "/share/tenants/{tenantId}/attachments:presign-share-urls": {
       "post": {
         "security": [],
         "operationId": "presignAttachmentShareUrls",
         "tags": ["attachments", "cella", "product"],
         "summary": "Get presigned URLs of a shared attachment",
-        "description": "Signs download URLs for up to 50 files of the attachment a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no public read answer the same 404, byte for byte.",
+        "description": "Signs download URLs for up to 50 files of the attachment a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -7079,18 +7079,18 @@
         }
       }
     },
-    "/auth/health": {
+    "/auth/sign-in-offer": {
       "get": {
         "security": [],
-        "operationId": "getAuthHealth",
+        "operationId": "getSignInOffer",
         "tags": ["auth", "cella"],
-        "summary": "Auth health check",
-        "description": "Returns auth health status including whether the client IP is rate-limited for email enumeration protection.",
+        "summary": "Get sign-in offer",
+        "description": "Returns what the sign-in page may offer now, including whether the client IP is rate-limited for email enumeration protection.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
         "responses": {
           "200": {
-            "description": "Auth health status",
+            "description": "Sign-in offer",
             "content": {
               "application/json": {
                 "schema": {
@@ -7210,7 +7210,7 @@
         "x-rate-limiter": ["readLimiter"],
         "responses": {
           "200": {
-            "description": "Pending sign-in address\n\nThe address of the account the held MFA challenge signs in to.",
+            "description": "Pending sign-in address\n\nThe address of the account the pending MFA challenge signs in to.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7305,7 +7305,7 @@
         "operationId": "redeemLinkToken",
         "tags": ["auth", "cella"],
         "summary": "Redeem held link",
-        "description": "Redeems the invitation link this browser holds, confirmed on the page opening it led to, and hands the browser a single-use token session in a cookie. Answers where the browser goes next, which the page navigates to.",
+        "description": "Redeems the invitation link this browser holds, confirmed on the page opening it led to, and hands the browser a single-use cookie. Answers where the browser goes next, which the page navigates to.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
         "parameters": [
@@ -7321,7 +7321,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Link redeemed\n\nWhere the browser goes next: the app with the token session.",
+            "description": "Link redeemed\n\nWhere the browser goes next: the app with the single-use cookie.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7357,7 +7357,7 @@
         "operationId": "getRedeemedLink",
         "tags": ["auth", "cella"],
         "summary": "Get redeemed link",
-        "description": "Gets basic data of the token held in the single-use token session: its address, the sender of an invitation and, for a membership invitation, what it assigns. It answers only while the session is valid.",
+        "description": "Gets basic data of the token held in the single-use cookie: its address, the sender of an invitation and, for a membership invitation, what it assigns. It answers only while the cookie is valid.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
         "parameters": [
@@ -7467,7 +7467,7 @@
         "operationId": "acceptInvitationToken",
         "tags": ["auth", "cella"],
         "summary": "Accept invitation token as current user",
-        "description": "Accepts the membership invitation held in the single-use token session as the signed-in user, who must hold the invited address. An account on another address first confirms it (`confirmInvitationAddress`); until then the answer is 403 `invitation_address_unproven`. An account without a proven address accepts none (403 `anonymous_account`). Only an invitation not yet claimed by another user can be accepted this way.",
+        "description": "Accepts the membership invitation held in the single-use cookie as the signed-in user, who must hold the invited address. An account on another address first confirms it (`confirmInvitationAddress`); until then the answer is 403 `invitation_address_unproven`. An account without a proven address accepts none (403 `anonymous_account`). Only an invitation not yet collected by another user can be accepted this way.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["tokenLimiter"],
         "responses": {
@@ -7512,7 +7512,7 @@
         "operationId": "confirmInvitationAddress",
         "tags": ["auth", "cella"],
         "summary": "Confirm the invited address",
-        "description": "Emails the address the invitation in the single-use token session went to a new link for the signed-in account. The new link replaces the older ones; opened from that inbox, it lets the account accept, and the address stays off the account. An account without a proven address claims none (403 `anonymous_account`).",
+        "description": "Emails the address the invitation in the single-use cookie went to a new link for the signed-in account. The new link replaces the older ones; opened from that inbox, it lets the account accept, and the address stays off the account. An account without a proven address collects none (403 `anonymous_account`).",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["spamLimiter"],
         "responses": {
@@ -7616,7 +7616,7 @@
         "operationId": "getMyAuth",
         "tags": ["auth", "cella"],
         "summary": "Get auth data",
-        "description": "Returns authentication related data of current user, including sessions, passkeys, TOTP and the institutions the user can connect.",
+        "description": "Returns authentication related data of current user, including sessions, passkeys, TOTP and the institutions whose identity the user can add.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -8040,8 +8040,8 @@
         ],
         "operationId": "removeMyIdentity",
         "tags": ["auth", "cella"],
-        "summary": "Disconnect an institution account",
-        "description": "Disconnects an institution account from the current user: it no longer signs in to the account. Every other session of the user ends, and the user is emailed. An id the user does not hold answers 204 too.",
+        "summary": "Remove an institution identity",
+        "description": "Removes an institution identity from the current user: it no longer signs in to the account. Every other session of the user ends, and the user is emailed. An id the user does not hold answers 204 too.",
         "x-guard": ["userGuard", "stepUpGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -8057,7 +8057,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Account disconnected"
+            "description": "Identity removed"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -8126,8 +8126,8 @@
         ],
         "operationId": "removeUserIdentities",
         "tags": ["auth", "cella"],
-        "summary": "Remove a user's connected accounts",
-        "description": "Disconnects every institution account of the user and removes every address besides their primary, for an account someone else got into: either may be theirs. Every session of the user ends as well, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
+        "summary": "Remove a user's identities",
+        "description": "Removes every institution identity of the user and every address besides their primary, for an account someone else got into: either may be theirs. Every session of the user ends as well, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -8143,7 +8143,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Connected accounts removed",
+            "description": "Identities removed",
             "content": {
               "application/json": {
                 "schema": {
@@ -8151,7 +8151,7 @@
                   "properties": {
                     "identities": {
                       "type": "number",
-                      "description": "Institution accounts disconnected"
+                      "description": "Institution identities removed"
                     },
                     "emails": {
                       "type": "number",
@@ -8238,12 +8238,12 @@
         }
       }
     },
-    "/auth/held-magic-link": {
+    "/auth/pending-magic-link": {
       "get": {
         "security": [],
-        "operationId": "getHeldMagicLink",
+        "operationId": "getPendingMagicLink",
         "tags": ["auth", "cella"],
-        "summary": "Get held magic link",
+        "summary": "Get pending magic link",
         "description": "For a magic link opened in a browser that did not request it: the address it signs in, so the holder can recognize the account before confirming.",
         "x-enabled-by": {
           "authMethod": "magic"
@@ -8252,7 +8252,7 @@
         "x-rate-limiter": ["tokenLimiter"],
         "responses": {
           "200": {
-            "description": "Pending sign-in address\n\nThe full address the held link signs in to, as the confirm page shows it.",
+            "description": "Pending sign-in address\n\nThe full address the pending link signs in to, as the confirm page shows it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8551,7 +8551,7 @@
         "operationId": "createPasskey",
         "tags": ["auth", "cella"],
         "summary": "Create passkey",
-        "description": "Register a passkey for passwordless authentication by verifying a signed challenge and linking it to the current user. Multiple passkeys can be created for different devices/browsers.",
+        "description": "Register a passkey for passwordless authentication by verifying a signed passkey challenge and linking it to the current user. Multiple passkeys can be created for different devices/browsers.",
         "x-enabled-by": {
           "authMethod": "passkey"
         },
@@ -8775,7 +8775,7 @@
         "operationId": "generatePasskeyChallenge",
         "tags": ["auth", "cella"],
         "summary": "Generate passkey challenge",
-        "description": "Starts the passkey registration or authentication flow by generating a challenge tied to this device.",
+        "description": "Starts the passkey registration or authentication flow by generating a passkey challenge tied to this device.",
         "x-enabled-by": {
           "authMethod": "passkey"
         },
@@ -8870,7 +8870,7 @@
         "operationId": "signInWithPasskey",
         "tags": ["auth", "cella"],
         "summary": "Verify passkey",
-        "description": "Validates the signed challenge and completes passkey based authentication.",
+        "description": "Validates the signed passkey challenge and completes passkey based authentication.",
         "x-enabled-by": {
           "authMethod": "passkey"
         },
@@ -9101,8 +9101,8 @@
         ],
         "operationId": "startSsoConnect",
         "tags": ["auth", "cella"],
-        "summary": "Start connecting an institution account",
-        "description": "Ties this browser's next institution sign-in with `kind=connect` to the current user, for ten minutes and once: the callback connects that account to the user that started it. Call it right before sending the browser there.",
+        "summary": "Start adding an institution identity",
+        "description": "Ties this browser's next institution sign-in with `kind=connect` to the current user, for ten minutes and once: the callback adds that identity to the user that started it. Call it right before sending the browser there.",
         "x-enabled-by": {
           "authMethod": "sso"
         },
@@ -9110,7 +9110,7 @@
         "x-rate-limiter": ["pointsLimiter"],
         "responses": {
           "204": {
-            "description": "Connect started",
+            "description": "Identity add started",
             "headers": {
               "Set-Cookie": {
                 "schema": {
@@ -9142,7 +9142,7 @@
         "operationId": "startSso",
         "tags": ["auth", "cella"],
         "summary": "Sign in through an institution",
-        "description": "Sends the browser to the connection's federation, pinned to the institution's identity providers, so its own picker is skipped. `kind=connect` connects the institution account to the signed-in user instead; other types are refused.",
+        "description": "Sends the browser to the connection's federation, straight to the institution's identity providers, so its own picker is skipped. `kind=connect` adds the institution identity to the signed-in user instead; other types are refused.",
         "x-enabled-by": {
           "authMethod": "sso"
         },
@@ -9385,7 +9385,7 @@
         "operationId": "sendSsoRecoveryLink",
         "tags": ["auth", "cella"],
         "summary": "Send an SSO recovery link",
-        "description": "For a browser whose institution sign-in was refused because an account already holds the asserted address or the institution does not prove it: emails a magic link to that address, which returns to the account page to connect the institution account. Takes no input; the browser holds the offer for ten minutes and spends it by asking.",
+        "description": "For a browser whose institution sign-in was refused because an account already holds the asserted address or the institution does not prove it: emails a magic link to that address, which returns to the account page to add the institution identity. Takes no input; the browser holds the offer for ten minutes and spends it by asking.",
         "x-enabled-by": {
           "authMethod": "sso"
         },
@@ -9429,7 +9429,7 @@
         "operationId": "registerLtiPlatform",
         "tags": ["auth", "cella"],
         "summary": "Register at an LTI platform",
-        "description": "The registration link an organization admin pastes into an LTI platform, which opens it in a frame (LTI Dynamic Registration). Checks the one-use link, the tenant's quota of LTI connections and the configuration's address, then spends the link, reads the platform's OpenID configuration, registers the app as an LTI tool and stores the connection for the link's tenant. A refusal before the link is spent leaves it usable. Any LTI platform may frame the page, which holds no session.",
+        "description": "The registration link an organization admin pastes into an LTI platform, which opens it in a frame (LTI Dynamic Registration). Checks the one-use link, the tenant's quota of LTI connections and the configuration's URL, then spends the link, reads the platform's OpenID configuration, registers the app as an LTI tool and stores the connection for the link's tenant. A refusal before the link is spent leaves it usable. Any LTI platform may frame the page, which holds no session.",
         "x-enabled-by": {
           "authMethod": "lti"
         },
@@ -9451,10 +9451,10 @@
             "schema": {
               "type": "string",
               "maxLength": 2048,
-              "description": "The address of the platform's OpenID configuration"
+              "description": "The URL of the platform's OpenID configuration"
             },
             "required": true,
-            "description": "The address of the platform's OpenID configuration",
+            "description": "The URL of the platform's OpenID configuration",
             "name": "openid_configuration",
             "in": "query"
           },
@@ -9475,7 +9475,7 @@
             "description": "Registered\n\nA page with one line of text that sends the platform the close message as it loads."
           },
           "400": {
-            "description": "Registration refused\n\nA page naming why the configuration address, the platform or its answer was refused, with a button that sends the close message. A refused address leaves the link usable."
+            "description": "Registration refused\n\nA page naming why the configuration URL, the platform or its answer was refused, with a button that sends the close message. A refused URL leaves the link usable."
           },
           "401": {
             "description": "Registration link refused\n\nThe refusal page: the link was used before, never existed or expired."
@@ -9697,7 +9697,7 @@
         "operationId": "receiveLtiLaunch",
         "tags": ["auth", "cella"],
         "summary": "Receive an LTI launch",
-        "description": "The launch address a platform posts the ID token to, cross-site by design: the CSRF check leaves it out. Acts on nothing: answers a page that reads the login's value back from the frame's own storage, or else from platform storage, accepting an answer from the platform's origin alone, and posts it with the ID token and the state to the finish route. The page refuses outside a frame.",
+        "description": "The launch URL a platform posts the ID token to, cross-site by design: the CSRF check leaves it out. Acts on nothing: answers a page that reads the login's value back from the frame's own storage, or else from platform storage, accepting an answer from the platform's origin alone, and posts it with the ID token and the state to the finish route. The page refuses outside a frame.",
         "x-enabled-by": {
           "authMethod": "lti"
         },
@@ -9939,7 +9939,7 @@
         "operationId": "redeemLtiHandoff",
         "tags": ["auth", "cella"],
         "summary": "Redeem an LTI handoff",
-        "description": "Posted by the embedded page a finished launch opened, with the code from its address fragment. Spends the hand-over and only then starts the embedded session, answering its token, which the page keeps in memory alone and sends with every request. The code works once, for two minutes, only beside the browser key cookie the launch set and while its LTI connection is active: a second redemption, another browser, another platform's site and a deleted or disabled connection get a 401. A system admin outside the addresses allowed for system access gets a 403, as at any sign-in.",
+        "description": "Posted by the embedded page a finished launch opened, with the code from its URL fragment. Spends the hand-over and only then starts the embedded session, answering its secret, which the page keeps in memory alone and sends with every request. The code works once, for two minutes, only beside the browser key cookie the launch set and while its LTI connection is active: a second redemption, another browser, another platform's site and a deleted or disabled connection get a 401. A system admin outside the addresses allowed for system access gets a 403, as at any sign-in.",
         "x-enabled-by": {
           "authMethod": "lti"
         },
@@ -10026,10 +10026,10 @@
               "type": "string",
               "enum": ["system", "factor", "code", "account", "enroll"],
               "default": "account",
-              "description": "The kind of action asked about: `system` reads system routes, `factor` hands out lasting access, `code` connects an institution account or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor."
+              "description": "The step-up kind asked about: `system` reads system routes, `factor` hands out lasting access, `code` adds an institution identity or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor."
             },
             "required": false,
-            "description": "The kind of action asked about: `system` reads system routes, `factor` hands out lasting access, `code` connects an institution account or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor.",
+            "description": "The step-up kind asked about: `system` reads system routes, `factor` hands out lasting access, `code` adds an institution identity or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor.",
             "name": "tier",
             "in": "query"
           }
@@ -10044,7 +10044,7 @@
                   "properties": {
                     "steppedUp": {
                       "type": "boolean",
-                      "description": "The session proved its user present recently enough for the tier."
+                      "description": "The session proved its user present recently enough for the step-up kind."
                     },
                     "methods": {
                       "type": "array",
@@ -10052,7 +10052,7 @@
                         "type": "string",
                         "enum": ["passkey", "totp", "email", "enroll"]
                       },
-                      "description": "What the user can offer to step up for the tier."
+                      "description": "What the user can offer to step up for the step-up kind."
                     }
                   },
                   "required": ["steppedUp", "methods"]
@@ -10402,7 +10402,7 @@
                       },
                       "membershipsUrl": "https://lms.example.com/api/lti/courses/biology-101/memberships",
                       "importRanAt": "2024-12-15T19:00:35.514Z",
-                      "importReadCount": 42,
+                      "importFoundCount": 42,
                       "importIssue": null,
                       "createdAt": "2024-12-10T01:14:23.660Z"
                     }
@@ -10446,9 +10446,9 @@
                             "type": ["string", "null"],
                             "description": "When the last member import ran; null before the first"
                           },
-                          "importReadCount": {
+                          "importFoundCount": {
                             "type": ["integer", "null"],
-                            "description": "How many people the last member import read from the platform"
+                            "description": "How many people the last member import found on the platform"
                           },
                           "importIssue": {
                             "type": ["string", "null"],
@@ -10467,7 +10467,7 @@
                               "inactive",
                               null
                             ],
-                            "description": "Why the last member import stopped short: the connection must be registered again, the app refused an address the platform names, the platform refused the scope, the token or the member list, the import failed and is tried again or was tried for the last time, the platform listed more people than one import reads, the member limit left people out, or the connection, the organization or the context's channel is not active. Null when it read and wrote everyone."
+                            "description": "Why the last member import stopped short: the connection must be registered again, the app refused a URL the platform names, the platform refused the scope, the access token or the member list, the import failed and is tried again or was tried for the last time, the platform listed more people than one import reads, the member limit left people out, or the connection, the organization or the context's channel is not active. Null when it read and wrote everyone."
                           },
                           "createdAt": {
                             "type": "string",
@@ -10483,7 +10483,7 @@
                           "channel",
                           "membershipsUrl",
                           "importRanAt",
-                          "importReadCount",
+                          "importFoundCount",
                           "importIssue",
                           "createdAt"
                         ]
@@ -10501,7 +10501,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -10616,10 +10616,10 @@
           {
             "schema": {
               "type": "integer",
-              "description": "Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too."
+              "description": "Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not sequenced yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too."
             },
             "required": false,
-            "description": "Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.",
+            "description": "Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not sequenced yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.",
             "name": "afterSeq",
             "in": "query"
           },
@@ -10824,7 +10824,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -10864,7 +10864,7 @@
         "operationId": "createBundle",
         "tags": ["bundles", "cella", "product"],
         "summary": "Create bundle",
-        "description": "Creates a bundle of pending volumes, within the tenant quota and the caller's own cap of live bundles. Its channel is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.",
+        "description": "Creates a bundle of pending volumes, within the tenant quota and the caller's own cap of active bundles. Its channel is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.",
         "x-enabled-by": {
           "product": "bundle"
         },
@@ -12162,7 +12162,7 @@
         "operationId": "catchUpMyStream",
         "tags": ["entities", "cella"],
         "summary": "Stream catchup",
-        "description": "Fetch what a client missed since its last sync: a frontier per declared view (an organization, a product type and its cursor in the body), and per organization the versions of its versioned signals.",
+        "description": "Fetch what a client missed since its last sync: a frontier per declared lane (an organization, a product type and its cursor in the body), and per organization the counters of its counted signals.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -12173,7 +12173,7 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "views": {
+                  "lanes": {
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -12189,13 +12189,13 @@
                         "cursor": {
                           "type": "integer",
                           "minimum": 0,
-                          "description": "Sequence value this view has fully ingested (0 = baseline not yet established)"
+                          "description": "Sequence value this lane has fully ingested (0 = baseline not yet established)"
                         }
                       },
                       "required": ["organizationId", "productType", "cursor"]
                     },
                     "maxItems": 256,
-                    "description": "Client-declared views: an organization, a product type and its cursor per view"
+                    "description": "Client-declared lanes: an organization, a product type and its cursor per lane"
                   }
                 }
               }
@@ -12204,7 +12204,7 @@
         },
         "responses": {
           "200": {
-            "description": "Catchup summary",
+            "description": "Catchup answer",
             "content": {
               "application/json": {
                 "example": {
@@ -12215,7 +12215,7 @@
                       }
                     }
                   },
-                  "views": [],
+                  "lanes": [],
                   "generation": 1
                 },
                 "schema": {
@@ -12231,7 +12231,7 @@
                             "additionalProperties": {
                               "type": "integer"
                             },
-                            "description": "Versions by signal type: bump-only counters a client compares with the ones it stored"
+                            "description": "Counters by signal type: bump-only numbers a client compares with the ones it stored"
                           },
                           "propagation": {
                             "type": "array",
@@ -12263,7 +12263,7 @@
                                 },
                                 "untilSeq": {
                                   "type": "integer",
-                                  "description": "Highest sequence value among the rows the hint covers, all of which the caller may read: a client whose view of the embedded product is opaque takes it as that view's cursor"
+                                  "description": "Highest sequence value among the rows the hint covers, all of which the caller may read: a client whose lane of the embedded product is opaque takes it as that lane's cursor"
                                 }
                               },
                               "required": ["embeddedProductType", "update", "remove", "untilSeq"]
@@ -12276,9 +12276,9 @@
                         },
                         "required": ["signals"]
                       },
-                      "description": "Per organization: signal versions, propagation hints and the spread window, { [organizationId]: { signals, propagation?, spreadWindow? } }"
+                      "description": "Per organization: signal counters, propagation hints and the spread window, { [organizationId]: { signals, propagation?, spreadWindow? } }"
                     },
-                    "views": {
+                    "lanes": {
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -12301,14 +12301,14 @@
                         },
                         "required": ["organizationId", "productType", "status"]
                       },
-                      "description": "Per-view answers for client-declared views (same order as the request)"
+                      "description": "Per-lane answers for client-declared lanes (same order as the request)"
                     },
                     "generation": {
                       "type": "integer",
                       "description": "Generation of the sync books. A client that holds another one refetches its synced data and takes the frontiers as baselines"
                     }
                   },
-                  "required": ["organizations", "views", "generation"]
+                  "required": ["organizations", "lanes", "generation"]
                 }
               }
             }
@@ -12689,7 +12689,7 @@
         "operationId": "startLtiToolRegistration",
         "tags": ["lti-platform", "cella"],
         "summary": "Start LTI tool registration",
-        "description": "Starts an LTI tool's Dynamic Registration: answers the LTI tool's registration address with the platform's configuration address and a one-use registration token added, to open in a frame or a new tab. The LTI tool registers itself with the token; its registration is private to the organization's tenant and waits for an admin's approval. Requires permission to update the organization.",
+        "description": "Starts an LTI tool's Dynamic Registration: answers the LTI tool's registration URL with the platform's configuration URL and a one-use registration token added, to open in a frame or a new tab. The LTI tool registers itself with the token; its registration is private to the organization's tenant and waits for an admin's approval. Requires permission to update the organization.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -12725,7 +12725,7 @@
                   "registrationUrl": {
                     "type": "string",
                     "maxLength": 2048,
-                    "description": "The LTI tool's registration address, which its Dynamic Registration instructions give"
+                    "description": "The LTI tool's registration URL, which its Dynamic Registration instructions give"
                   }
                 },
                 "required": ["registrationUrl"]
@@ -12735,7 +12735,7 @@
         },
         "responses": {
           "200": {
-            "description": "Registration address",
+            "description": "Registration URL",
             "content": {
               "application/json": {
                 "example": {
@@ -12747,7 +12747,7 @@
                   "properties": {
                     "url": {
                       "type": "string",
-                      "description": "The address to open: the LTI tool's registration address with the platform's configuration and a one-use token"
+                      "description": "The URL to open: the LTI tool's registration URL with the platform's configuration and a one-use token"
                     },
                     "expiresAt": {
                       "type": "string",
@@ -12934,7 +12934,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -13156,7 +13156,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -13744,7 +13744,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -13927,7 +13927,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -14343,7 +14343,7 @@
         "operationId": "listLtiMembers",
         "tags": ["lti-platform", "cella"],
         "summary": "Get LTI members",
-        "description": "The members of a channel where an installed LTI tool has a tab that opens, as Names and Role Provisioning Services 2.0 (NRPS) lists them, for the LTI tool's own token. The channel is the LTI context a launch of that tab names, and a launch's NRPS claim carries this address. Each member is the id a launch sends as `sub`, their LTI roles there from their membership there, and the personal claims a launch would carry. It answers whom the installation's least privileged role there may see, ordered by id, and a `Link` header continues to the next page. `limit` is a hint, at least 25. A resource link's members (`rlid`) and the differences link are not served. A channel where it has no tab that opens, a channel above or below one, or a channel type the app does not have, answers 403, as for an installation placed nowhere",
+        "description": "The members of a channel where an installed LTI tool has a tab that opens, as Names and Role Provisioning Services 2.0 (NRPS) lists them, for the LTI tool's own access token. The channel is the LTI context a launch of that tab names, and a launch's NRPS claim carries this URL. Each member is the id a launch sends as `sub`, their LTI roles there from their membership there, and the personal claims a launch would carry. It answers whom the installation's least privileged role there may see, ordered by id, and a `Link` header continues to the next page. `limit` is a hint, at least 25. A resource link's members (`rlid`) and the differences link are not served. A channel where it has no tab that opens, a channel above or below one, or a channel type the app does not have, answers 403, as for an installation placed nowhere",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -14401,10 +14401,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most members one page holds: a hint. Absent or 0 means 40; below 25 means 25, above 1000 means 1000. A page may hold fewer."
+              "description": "Most members one list page holds: a hint. Absent or 0 means 40; below 25 means 25, above 1000 means 1000. A list page may hold fewer."
             },
             "required": false,
-            "description": "Most members one page holds: a hint. Absent or 0 means 40; below 25 means 25, above 1000 means 1000. A page may hold fewer.",
+            "description": "Most members one list page holds: a hint. Absent or 0 means 40; below 25 means 25, above 1000 means 1000. A list page may hold fewer.",
             "name": "limit",
             "in": "query"
           },
@@ -14436,7 +14436,7 @@
             "description": "LTI members",
             "headers": {
               "Link": {
-                "description": "The next page as `<address>; rel=\"next\"`, while the channel lists more",
+                "description": "The next page as `<url>; rel=\"next\"`, while the channel lists more",
                 "schema": {
                   "type": "string"
                 }
@@ -14465,7 +14465,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "The address this page was read at"
+                      "description": "The URL this page was read at"
                     },
                     "context": {
                       "type": "object",
@@ -14522,7 +14522,7 @@
                           },
                           "picture": {
                             "type": "string",
-                            "description": "The address of their picture, when released and they have one"
+                            "description": "The URL of their picture, when released and they have one"
                           }
                         },
                         "required": ["user_id", "roles", "status"]
@@ -14558,7 +14558,7 @@
         "operationId": "initiateLtiLaunchLogin",
         "tags": ["lti-platform", "cella"],
         "summary": "Initiate LTI login",
-        "description": "The page a launch frame loads: it posts the login initiation (1EdTech Security Framework, section 5.1.1.1) to the LTI tool's login address, with hints that refer to the launch record. Loading it leaves the record for the launch endpoint, which spends it.",
+        "description": "The page a launch frame loads: it posts the login initiation (1EdTech Security Framework, section 5.1.1.1) to the LTI tool's login URL, with hints that refer to the launch record. Loading it leaves the record for the launch endpoint, which spends it.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -15248,7 +15248,7 @@
                               },
                               "status": {
                                 "type": "string",
-                                "enum": ["held", "pending", "declined"]
+                                "enum": ["draft", "pending", "declined"]
                               },
                               "statusChangedAt": {
                                 "type": "string"
@@ -15328,7 +15328,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -15667,7 +15667,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -15696,7 +15696,7 @@
         ],
         "operationId": "listConnectedApps",
         "tags": ["me", "cella"],
-        "summary": "Get connected apps",
+        "summary": "Get authorized apps",
         "description": "Lists the OAuth clients the user consented to (MCP clients, registered apps) with their scopes.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
@@ -15739,7 +15739,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Connected apps",
+            "description": "Authorized apps",
             "content": {
               "application/json": {
                 "example": {
@@ -15793,7 +15793,7 @@
                           }
                         },
                         "required": ["id", "clientId", "clientName", "scopes", "resources", "createdAt", "expiresAt"],
-                        "description": "An app the signed-in user consented to: its OAuth client, the scopes it may use and when the consent expires. Listed under Connected apps in account settings, where the user can revoke it.",
+                        "description": "An app the signed-in user consented to: its OAuth client, the scopes it may use and when the consent expires. Listed under Authorized apps in account settings, where the user can revoke it.",
                         "example": {
                           "id": "01J9Z2Q0X7ZQ4S5M8NX3F2ABCD",
                           "clientId": "https://vscode.dev/oauth/client-metadata.json",
@@ -15817,7 +15817,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -15846,7 +15846,7 @@
         ],
         "operationId": "deleteConnectedApp",
         "tags": ["me", "cella"],
-        "summary": "Revoke connected app",
+        "summary": "Revoke authorized app",
         "description": "Revokes a consent and deletes every token issued under it.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -16032,7 +16032,7 @@
                     }
                   ],
                   "refusedEmails": [],
-                  "held": false
+                  "draft": false
                 },
                 "schema": {
                   "type": "object",
@@ -16103,11 +16103,11 @@
                         "maxLength": 255
                       }
                     },
-                    "held": {
+                    "draft": {
                       "type": "boolean"
                     }
                   },
-                  "required": ["results", "outcomes", "refusedEmails", "held"]
+                  "required": ["results", "outcomes", "refusedEmails", "draft"]
                 }
               }
             }
@@ -16915,7 +16915,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -16951,7 +16951,7 @@
         "operationId": "listInvitations",
         "tags": ["memberships", "cella"],
         "summary": "Get list of invitations",
-        "description": "Returns the held and pending invitations of a channel entity, identified by ID, to a user who may update it and whose roles read its people, as inviting requires; an archived channel still lists them. Each row names the address it went to, its role and its inviter, and looks the same whether an account holds the address or not.",
+        "description": "Returns the draft and pending invitations of a channel entity, identified by ID, to a user who may update it and whose roles read its people, as inviting requires; an archived channel still lists them. Each row names the address it went to, its role and its inviter, and looks the same whether an account holds the address or not.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
@@ -17104,7 +17104,7 @@
                           },
                           "status": {
                             "type": "string",
-                            "enum": ["held", "pending", "declined"]
+                            "enum": ["draft", "pending", "declined"]
                           },
                           "createdAt": {
                             "type": "string"
@@ -17134,7 +17134,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -17170,7 +17170,7 @@
         "operationId": "resendInvitation",
         "tags": ["memberships", "cella"],
         "summary": "Resend pending invitation",
-        "description": "Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and one held in a draft channel waits for its publish. An address the tenant emailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation emails. Requires what sending it requires: update permission on the invited channel and the right to hand out its role; the public auth resend endpoint stays for invitees holding an expired token.",
+        "description": "Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and a draft one waits for its channel's publish. An address the tenant emailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation emails. Requires what sending it requires: update permission on the invited channel and the right to hand out its role; the public auth resend endpoint stays for invitees holding an expired token.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "parameters": [
@@ -17466,7 +17466,7 @@
                             "type": "string",
                             "format": "uuid"
                           },
-                          "contextId": {
+                          "threadId": {
                             "type": "string",
                             "format": "uuid"
                           },
@@ -17577,7 +17577,7 @@
                           "kind",
                           "productType",
                           "subjectId",
-                          "contextId",
+                          "threadId",
                           "channelId",
                           "channelType",
                           "organizationId",
@@ -17602,7 +17602,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     },
                     "unreadCount": {
                       "type": "integer",
@@ -17636,7 +17636,7 @@
         "operationId": "markNotificationsRead",
         "tags": ["notifications", "cella"],
         "summary": "Mark notifications as read",
-        "description": "Marks specific notifications read by id, everything sharing one context, or all unread notifications when the body is empty. An empty `ids` marks none, and `ids` with `contextId` is refused. Idempotent.",
+        "description": "Marks specific notifications read by id, everything in one thread, or all unread notifications when the body is empty. An empty `ids` marks none, and `ids` with `threadId` is refused. Idempotent.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "requestBody": {
@@ -17654,10 +17654,10 @@
                     },
                     "maxItems": 200
                   },
-                  "contextId": {
+                  "threadId": {
                     "type": "string",
                     "maxLength": 50,
-                    "description": "Mark everything sharing one context read"
+                    "description": "Mark everything in one thread read"
                   }
                 }
               }
@@ -18313,7 +18313,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -19249,7 +19249,7 @@
         "operationId": "publishOrganization",
         "tags": ["organizations", "cella", "channel"],
         "summary": "Publish organization",
-        "description": "Publishes a draft organization, then sends the invitations it held for every role except its prepare roles. Safe to repeat: on a published organization it sends invitations an earlier call left waiting.",
+        "description": "Publishes a draft organization, then sends its draft invitations, of every role except its prepare roles. Safe to repeat: on a published organization it sends invitations an earlier call left waiting.",
         "parameters": [
           {
             "name": "If-Match",
@@ -19368,7 +19368,7 @@
                     "invitationCount": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Invitations held while it was a draft and sent now."
+                      "description": "Invitations saved while it was a draft and sent now."
                     }
                   },
                   "required": ["organization", "invitationCount"]
@@ -19679,310 +19679,6 @@
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          }
-        }
-      }
-    },
-    "/requests": {
-      "post": {
-        "security": [],
-        "operationId": "createRequest",
-        "tags": ["requests", "cella"],
-        "summary": "Create request",
-        "description": "Submits a request: a contact form message, an info request or a waitlist entry. Every submission gets the same answer: a waitlist entry from an address that has an account gets an email pointing to sign-in, and a repeat of a waitlist entry or info request is dropped. A waitlist entry answers 404 while the app keeps no waitlist.",
-        "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["spamLimiter"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "email": {
-                    "type": "string",
-                    "format": "email",
-                    "minLength": 4,
-                    "maxLength": 255
-                  },
-                  "kind": {
-                    "type": "string",
-                    "enum": ["waitlist", "info", "contact"]
-                  },
-                  "message": {
-                    "type": ["string", "null"],
-                    "maxLength": 5000
-                  }
-                },
-                "required": ["email", "kind", "message"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Request received"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      },
-      "get": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "listRequests",
-        "tags": ["requests", "cella"],
-        "summary": "Get list of requests",
-        "description": "Returns a list of submitted requests of every kind: contact form, info request and waitlist.",
-        "x-guard": ["userGuard", "sysAdminGuard"],
-        "x-rate-limiter": ["readLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it."
-            },
-            "required": false,
-            "description": "The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.",
-            "name": "pageToken",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
-            },
-            "required": false,
-            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
-            "name": "maxPageSize",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "description": "Results to pass over after the page token's position, or from the start without a token."
-            },
-            "required": false,
-            "description": "Results to pass over after the page token's position, or from the start without a token.",
-            "name": "skip",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 255,
-              "description": "Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word."
-            },
-            "required": false,
-            "description": "Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word.",
-            "name": "q",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "id",
-                "id asc",
-                "id desc",
-                "email",
-                "email asc",
-                "email desc",
-                "kind",
-                "kind asc",
-                "kind desc",
-                "createdAt",
-                "createdAt asc",
-                "createdAt desc"
-              ],
-              "default": "createdAt desc",
-              "description": "A field to order by, then `asc` or `desc`; ascending when left out.",
-              "example": "createdAt desc"
-            },
-            "required": false,
-            "description": "A field to order by, then `asc` or `desc`; ascending when left out.",
-            "name": "orderBy",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Requests",
-            "content": {
-              "application/json": {
-                "example": {
-                  "results": [
-                    {
-                      "id": "ebbb3603-89ce-485d-bbd9-1cd87f54ea01",
-                      "email": "marielle_donnelly-bashirian18@gmail.com",
-                      "kind": "contact",
-                      "message": "Canonicus capio aedificium consequuntur velum.",
-                      "createdAt": "2024-09-19T17:10:46.529Z",
-                      "invited": false
-                    },
-                    {
-                      "id": "d772a771-fc15-4065-be63-546594859fc3",
-                      "email": "ollie_effertz@gmail.com",
-                      "kind": "contact",
-                      "message": "Cognomen deprimo compono defungo vix ullam abeo adimpleo tergo tardus.",
-                      "createdAt": "2024-03-06T02:06:40.920Z",
-                      "invited": false
-                    }
-                  ],
-                  "totalSize": 2
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Request"
-                      }
-                    },
-                    "nextPageToken": {
-                      "type": "string",
-                      "description": "Pass as `pageToken` to read the next page. Absent on the last page."
-                    },
-                    "totalSize": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "description": "Results across all pages, after filters: an exact count."
-                    },
-                    "positionLost": {
-                      "type": "boolean",
-                      "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
-                    }
-                  },
-                  "required": ["results", "totalSize"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/requests:batch-delete": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "batchDeleteRequests",
-        "tags": ["requests", "cella"],
-        "summary": "Delete requests",
-        "description": "Deletes one or more requests from the system by their IDs. An ID that names no request comes back in `refusedIds`.",
-        "x-guard": ["userGuard", "sysAdminGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "ids": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 50
-                    },
-                    "minItems": 1,
-                    "maxItems": 50
-                  }
-                },
-                "required": ["ids"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {},
-                      "maxItems": 0
-                    },
-                    "refusedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "Ids the batch refused"
-                    },
-                    "refusalReasons": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "description": "Map of reason code to refused ids"
-                    }
-                  },
-                  "required": ["results", "refusedIds"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
           }
         }
       }
@@ -20525,7 +20221,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -20796,7 +20492,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -21103,6 +20799,310 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/submissions": {
+      "post": {
+        "security": [],
+        "operationId": "createSubmission",
+        "tags": ["submissions", "cella"],
+        "summary": "Create submission",
+        "description": "Submits a contact form message, an info request or a waitlist entry. Every submission gets the same answer: a waitlist entry from an address that has an account gets an email pointing to sign-in, and a repeat of a waitlist entry or info request is dropped. A waitlist entry answers 404 while the app keeps no waitlist.",
+        "x-guard": ["publicGuard"],
+        "x-rate-limiter": ["spamLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "minLength": 4,
+                    "maxLength": 255
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["waitlist", "info", "contact"]
+                  },
+                  "message": {
+                    "type": ["string", "null"],
+                    "maxLength": 5000
+                  }
+                },
+                "required": ["email", "kind", "message"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Submission received"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      },
+      "get": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "listSubmissions",
+        "tags": ["submissions", "cella"],
+        "summary": "Get list of submissions",
+        "description": "Returns a list of submissions of every kind: contact form, info request and waitlist.",
+        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-rate-limiter": ["readLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it."
+            },
+            "required": false,
+            "description": "The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.",
+            "name": "pageToken",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
+            },
+            "required": false,
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
+            "name": "maxPageSize",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "description": "Results to pass over after the page token's position, or from the start without a token."
+            },
+            "required": false,
+            "description": "Results to pass over after the page token's position, or from the start without a token.",
+            "name": "skip",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "description": "Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word."
+            },
+            "required": false,
+            "description": "Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word.",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "id",
+                "id asc",
+                "id desc",
+                "email",
+                "email asc",
+                "email desc",
+                "kind",
+                "kind asc",
+                "kind desc",
+                "createdAt",
+                "createdAt asc",
+                "createdAt desc"
+              ],
+              "default": "createdAt desc",
+              "description": "A field to order by, then `asc` or `desc`; ascending when left out.",
+              "example": "createdAt desc"
+            },
+            "required": false,
+            "description": "A field to order by, then `asc` or `desc`; ascending when left out.",
+            "name": "orderBy",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Submissions",
+            "content": {
+              "application/json": {
+                "example": {
+                  "results": [
+                    {
+                      "id": "ebbb3603-89ce-485d-bbd9-1cd87f54ea01",
+                      "email": "marielle_donnelly-bashirian18@gmail.com",
+                      "kind": "contact",
+                      "message": "Canonicus capio aedificium consequuntur velum.",
+                      "createdAt": "2024-09-19T17:10:46.529Z",
+                      "invited": false
+                    },
+                    {
+                      "id": "d772a771-fc15-4065-be63-546594859fc3",
+                      "email": "ollie_effertz@gmail.com",
+                      "kind": "contact",
+                      "message": "Cognomen deprimo compono defungo vix ullam abeo adimpleo tergo tardus.",
+                      "createdAt": "2024-03-06T02:06:40.920Z",
+                      "invited": false
+                    }
+                  ],
+                  "totalSize": 2
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Submission"
+                      }
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "Pass as `pageToken` to read the next page. Absent on the last page."
+                    },
+                    "totalSize": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Results across all pages, after filters: an exact count."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                    }
+                  },
+                  "required": ["results", "totalSize"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/submissions:batch-delete": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "batchDeleteSubmissions",
+        "tags": ["submissions", "cella"],
+        "summary": "Delete submissions",
+        "description": "Deletes one or more submissions from the system by their IDs. An ID that names no submission comes back in `refusedIds`.",
+        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 50
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  }
+                },
+                "required": ["ids"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {},
+                      "maxItems": 0
+                    },
+                    "refusedIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Ids the batch refused"
+                    },
+                    "refusalReasons": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "description": "Map of reason code to refused ids"
+                    }
+                  },
+                  "required": ["results", "refusedIds"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -21988,7 +21988,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -22693,7 +22693,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -23197,7 +23197,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -23579,7 +23579,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -23701,7 +23701,7 @@
         "operationId": "pullYjsDocument",
         "tags": ["yjs", "cella"],
         "summary": "Pull Yjs document",
-        "description": "Returns what the caller's copy of one product entity's collaborative document lacks, for a client that cannot reach the Yjs relay: the document's generation, an update holding what the caller's state vector lacks, and the server's state vector. A document never opened is seeded from the stored description first, as the relay seeds it; a description the server cannot convert answers 400 `invalid_request`, and its document stays unopened. The caller must be allowed to update the entity, as for a Yjs token. A POST, since a state vector can outgrow a URL. Costs no API points.",
+        "description": "Returns what the caller's copy of one product entity's collaborative document lacks, for a client that cannot reach the Yjs relay: the document's seed id, an update holding what the caller's state vector lacks, and the server's state vector. A document never opened is seeded from the stored description first, as the relay seeds it; a description the server cannot convert answers 400 `invalid_request`, and its document stays unopened. The caller must be allowed to update the entity, as for a Yjs token. A POST, since a state vector can outgrow a URL. Costs no API points.",
         "x-enabled-by": {
           "service": "yjs"
         },
@@ -23762,10 +23762,10 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "generation": {
+                    "seedId": {
                       "type": "string",
                       "format": "uuid",
-                      "description": "The document's generation: another one than the caller holds means the server reseeded it"
+                      "description": "The document's seed id: another one than the caller holds means the server reseeded it"
                     },
                     "update": {
                       "type": "string",
@@ -23778,7 +23778,7 @@
                       "description": "The server's state vector, so the caller can post what the server lacks"
                     }
                   },
-                  "required": ["generation", "update", "stateVector"]
+                  "required": ["seedId", "update", "stateVector"]
                 }
               }
             }
@@ -23817,7 +23817,7 @@
         "operationId": "pushYjsUpdate",
         "tags": ["yjs", "cella"],
         "summary": "Push Yjs update",
-        "description": "Appends one Yjs update to a product entity's collaborative document, for a client that cannot reach the Yjs relay. The answer follows the commit, so a 200 means the server holds the update; the relay passes it to live collab sessions and folds it into the document. An update made in another generation than the document's answers 409 `document_reseeded` with the current one in `meta.generation`, and with null when the document has no row: pull, which seeds it, then post again. At most 512 KB of update per request, base64url-encoded. The caller must be allowed to update the entity, as for a Yjs token. Costs no API points.",
+        "description": "Appends one Yjs update to a product entity's collaborative document, for a client that cannot reach the Yjs relay. The answer follows the commit, so a 200 means the server holds the update; the relay passes it to open collab sessions and folds it into the document. An update made under another seed id than the document's answers 409 `document_reseeded` with the current one in `meta.seedId`, and with null when the document has no row: pull, which seeds it, then post again. At most 512 KB of update per request, base64url-encoded. The caller must be allowed to update the entity, as for a Yjs token. Costs no API points.",
         "x-enabled-by": {
           "service": "yjs"
         },
@@ -23858,10 +23858,10 @@
                     "type": "string",
                     "maxLength": 50
                   },
-                  "generation": {
+                  "seedId": {
                     "type": "string",
                     "format": "uuid",
-                    "description": "The generation the update was made in"
+                    "description": "The seed id the update was made under"
                   },
                   "update": {
                     "type": "string",
@@ -23870,7 +23870,7 @@
                     "description": "One Yjs update of at most 512 KB"
                   }
                 },
-                "required": ["entityType", "entityId", "generation", "update"]
+                "required": ["entityType", "entityId", "seedId", "update"]
               }
             }
           }

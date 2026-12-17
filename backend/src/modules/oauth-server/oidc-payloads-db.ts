@@ -13,7 +13,7 @@ export const oidcPayloadsTable = snakeCase.table(
     type: varchar({ length: 64 }).notNull(),
     payload: jsonb().$type<AdapterPayload>().notNull(),
     grantId: varchar({ length: maxLength.field }),
-    /** The consenting user, lifted from the payload so "Connected apps" and a per-user revoke are index reads. */
+    /** The consenting user, lifted from the payload so "Authorized apps" and a per-user revoke are index reads. */
     accountId: varchar({ length: maxLength.field }),
     uid: varchar({ length: maxLength.field }),
     expiresAt: isoTimestamp(),

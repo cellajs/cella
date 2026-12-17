@@ -5,7 +5,7 @@ import type { PermissionRowData } from 'shared/sync/permission-row-data';
 import type { TraceContext } from 'shared/telemetry/tracing';
 import type { PerRowActivityColumns } from '#/lib/activity-bus';
 import type { CdcMessageInput } from '#/lib/cdc-socket';
-import type { auditOnlyColumns } from '#/modules/activities/activities-schema';
+import type { unsentActivityColumns } from '#/modules/activities/activities-schema';
 import { wsClient } from '../network/websocket-client';
 import type { CdcActivity } from '../pipeline/parse-message';
 import type { CdcRowData, PendingChange } from '../types';
@@ -19,7 +19,7 @@ interface RecordedActivity extends CdcActivity {
   id: string;
 }
 
-type SentActivity = Omit<RecordedActivity, keyof typeof auditOnlyColumns>;
+type SentActivity = Omit<RecordedActivity, keyof typeof unsentActivityColumns>;
 
 function toSentActivity(activity: RecordedActivity): SentActivity {
   const { kind, outcome, source, proofType, proofId, requestId, traceId, context, changes, details, ...wire } = activity;
@@ -73,11 +73,11 @@ export function sendMessageToApi(
   activity: RecordedActivity,
   rowData: CdcRowData,
   traceContext: TraceContext,
-  { movedFrom, signalVersions }: { movedFrom?: PermissionRowData | null; signalVersions?: Record<string, number> } = {},
+  { movedFrom, signalCounters }: { movedFrom?: PermissionRowData | null; signalCounters?: Record<string, number> } = {},
 ): void {
   const message: CdcRowMessage = { activity: toSentActivity(activity), rowData, _trace: traceContext };
   if (movedFrom) message.movedFrom = movedFrom;
-  if (signalVersions) message.signalVersions = signalVersions;
+  if (signalCounters) message.signalCounters = signalCounters;
   if (activity.requestId) message.requestId = activity.requestId;
   wsClient.send(message);
 }

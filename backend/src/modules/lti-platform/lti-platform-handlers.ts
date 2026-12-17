@@ -23,7 +23,7 @@ import {
 } from '#/modules/lti-platform/operations/manage-lti-resource-links';
 import { initiateLtiLoginOp, startLtiLaunchOp } from '#/modules/lti-platform/operations/start-lti-launch';
 import { startLtiToolRegistrationOp } from '#/modules/lti-platform/operations/start-lti-tool-registration';
-import { readListPage, windowOf } from '#/utils/list-page';
+import { readListPage, sliceOf } from '#/utils/list-page';
 
 const app = new OpenAPIHono<Env>();
 
@@ -32,13 +32,13 @@ app.openapi(ltiPlatformRoutes.startLtiToolRegistration, async (ctx) => ctx.json(
 app.openapi(ltiPlatformRoutes.listLtiInstallations, async (ctx) => {
   const query = ctx.req.valid('query');
   const installations = await getLtiInstallationsOp(ctx, query);
-  return ctx.json(await readListPage(ctx, query, async (page) => windowOf(installations, page)), 200);
+  return ctx.json(await readListPage(ctx, query, async (page) => sliceOf(installations, page)), 200);
 });
 
 app.openapi(ltiPlatformRoutes.listLtiInstallationTabs, async (ctx) => {
   const query = ctx.req.valid('query');
   const tabs = await getLtiInstallationTabsOp(ctx, ctx.req.valid('param').ltiInstallationId, query);
-  return ctx.json(await readListPage(ctx, query, async (page) => windowOf(tabs, page)), 200);
+  return ctx.json(await readListPage(ctx, query, async (page) => sliceOf(tabs, page)), 200);
 });
 
 app.openapi(ltiPlatformRoutes.approveLtiInstallation, async (ctx) => {
@@ -61,7 +61,7 @@ const tabs = new OpenAPIHono<Env>();
 tabs.openapi(ltiTabRoutes.listLtiTabs, async (ctx) => {
   const query = ctx.req.valid('query');
   const results = await getLtiTabsOp(ctx, query);
-  return ctx.json(await readListPage(ctx, query, async (page) => windowOf(results, page)), 200);
+  return ctx.json(await readListPage(ctx, query, async (page) => sliceOf(results, page)), 200);
 });
 
 export const ltiTabHandlers = tabs;
@@ -71,7 +71,7 @@ const resourceLinks = new OpenAPIHono<Env>();
 resourceLinks.openapi(ltiResourceLinkRoutes.listLtiResourceLinks, async (ctx) => {
   const query = ctx.req.valid('query');
   const links = await getLtiResourceLinksOp(ctx, query);
-  return ctx.json(await readListPage(ctx, query, async (page) => windowOf(links, page)), 200);
+  return ctx.json(await readListPage(ctx, query, async (page) => sliceOf(links, page)), 200);
 });
 
 resourceLinks.openapi(ltiResourceLinkRoutes.createLtiResourceLink, async (ctx) =>

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
 vi.mock('shared', () => ({ appConfig: { slug: 'test', yjsUrl: 'http://relay.test', services: { yjs: { enabled: true } } } }));
-const broadcasts: { key: string; generation: string; update: Uint8Array; rowId: number | null }[] = [];
+const broadcasts: { key: string; seedId: string; update: Uint8Array; rowId: number | null }[] = [];
 vi.mock('~/modules/common/yjs/tab-channel', () => ({
   postTabMessage: (msg: (typeof broadcasts)[number]) => broadcasts.push(msg),
   yDocKeyString: (key: { entityType: string; entityId: string }) => `${key.entityType}:${key.entityId}`,
@@ -36,7 +36,7 @@ let db: Db;
 
 const key = { entityType: 'attachment', entityId: 'doc-1' } as const;
 const tenant = { tenantId: 'tenant-1', organizationId: 'org-1' };
-const scope = { ...tenant, generation: 'gen-1' };
+const scope = { ...tenant, seedId: 'gen-1' };
 const docScope = { ...key, tenantId: scope.tenantId, organizationId: scope.organizationId };
 const keyPath = ['attachment', 'doc-1'] as ['attachment', string];
 
@@ -54,7 +54,7 @@ afterEach(async () => {
 });
 
 function startWriter(doc: Y.Doc, opts: Parameters<typeof createYDocWriter>[3] = {}): Writer {
-  const writer = createYDocWriter(docScope, doc, scope.generation, opts);
+  const writer = createYDocWriter(docScope, doc, scope.seedId, opts);
   if (!writer) throw new Error('no database bound');
   return writer;
 }
@@ -83,7 +83,7 @@ function remoteEdit(doc: Y.Doc, writer: Writer, text: string): Uint8Array {
 }
 
 const rows = () => db.yDocUpdates.where('[entityType+entityId]').equals(keyPath).toArray();
-const record = () => db.yDocs.get(keyPath);
+const entry = () => db.yDocs.get(keyPath);
 const deleteStoredDoc = () =>
   db.transaction('rw', db.yDocs, db.yDocStates, db.yDocUpdates, async () => {
     await db.yDocs.delete(keyPath);
@@ -104,7 +104,7 @@ describe('yjs store: writing and loading', () => {
     doc.getText('t').insert(0, 'synced ');
     const writer = startWriter(doc);
     await flushYjsStore();
-    expect((await record())?.unsynced).toBe(0);
+    expect((await entry())?.unsynced).toBe(0);
     expect(await rows()).toHaveLength(0);
 
     editLocally(doc, writer, 'mine ');
@@ -113,9 +113,9 @@ describe('yjs store: writing and loading', () => {
 
     const stored = await rows();
     expect(stored.map((row) => row.local).sort()).toEqual([0, 1]);
-    expect((await record())?.unsynced).toBe(1);
+    expect((await entry())?.unsynced).toBe(1);
     const loaded = await loadYDoc(key);
-    expect(loaded?.record.generation).toBe('gen-1');
+    expect(loaded?.entry.seedId).toBe('gen-1');
     expect(loaded?.appliedUpTo).toBe(Math.max(...stored.map((row) => row.id as number)));
     expect(loaded?.updates).toHaveLength(3);
     expect(await storedText()).toBe('synced mine theirs');
@@ -130,7 +130,7 @@ describe('yjs store: writing and loading', () => {
     expect(broadcasts).toHaveLength(0);
     await flushYjsStore();
     const [row] = await rows();
-    expect(broadcasts).toEqual([{ type: 'update', key: 'attachment:doc-1', generation: 'gen-1', update: row.update, rowId: row.id }]);
+    expect(broadcasts).toEqual([{ type: 'update', key: 'attachment:doc-1', seedId: 'gen-1', update: row.update, rowId: row.id }]);
 
     // An update another tab stored is not stored again; one it failed to store (null `rowId`) is stored, not local.
     writer.append(Y.encodeStateAsUpdate(doc), false, { rowId: 42 });
@@ -156,7 +156,7 @@ describe('yjs store: writing and loading', () => {
     expect(stored).toHaveLength(1);
     expect(stored[0].local).toBe(1);
     expect(stored[0].update).toEqual(Y.encodeStateAsUpdate(typed));
-    expect((await record())?.unsynced).toBe(1);
+    expect((await entry())?.unsynced).toBe(1);
     await deleteStoredDoc();
 
     // Evicted or dropped by another tab while this tab holds the document open with an unsynced edit.
@@ -169,11 +169,11 @@ describe('yjs store: writing and loading', () => {
     await flushYjsStore();
 
     expect(await storedText()).toBe('unsaved later');
-    expect((await record())?.unsynced).toBe(1);
+    expect((await entry())?.unsynced).toBe(1);
     expect((await rows()).filter((row) => row.local === 1)).toHaveLength(1);
   });
 
-  it('must not mix two generations in one stored document: the new one parks the old unsynced edits, and a writer of the old one then fails', async () => {
+  it('must not mix two seed ids in one stored document: the new one parks the old unsynced edits, and a writer of the old one then fails', async () => {
     const old = new Y.Doc();
     const oldWriter = startWriter(old);
     editLocally(old, oldWriter, 'never saved');
@@ -185,7 +185,7 @@ describe('yjs store: writing and loading', () => {
     createYDocWriter(docScope, fresh, 'gen-2');
     await flushYjsStore();
 
-    expect((await record())?.generation).toBe('gen-2');
+    expect((await entry())?.seedId).toBe('gen-2');
     expect(await storedText()).toBe('reseeded');
     const [parked] = await db.unsaveableYDocs.toArray();
     expect(parked).toMatchObject({ reason: 'replaced', tenantId: 'tenant-1' });
@@ -198,7 +198,7 @@ describe('yjs store: writing and loading', () => {
     await flushYjsStore();
     expect(oldWriter.failed).toBe(true);
     expect(await storedText()).toBe('reseeded');
-    // The edit still reaches tabs on the same generation, with no row to name.
+    // The edit still reaches tabs on the same seed id, with no row to name.
     expect(broadcasts.at(-1)?.rowId).toBeNull();
   });
 });
@@ -230,10 +230,10 @@ describe('yjs store: proofs', () => {
     expect(byId.get(mine)).toBe(0);
     expect(byId.get(theirs)).toBe(1);
     expect([...byId.values()].filter((local) => local === 1)).toHaveLength(2);
-    expect((await record())?.unsynced).toBe(1);
+    expect((await entry())?.unsynced).toBe(1);
   });
 
-  it("a handshake proof clears exactly the rows the document held as it went out, never a later one or another generation's", async () => {
+  it("a handshake proof clears exactly the rows the document held as it went out, never a later one or another seed id's", async () => {
     const doc = new Y.Doc();
     const applied = { upTo: 0, ids: new Set<number>() };
     const writer = startWriter(doc, { applied });
@@ -253,10 +253,10 @@ describe('yjs store: proofs', () => {
 
     const local = async () => (await rows()).filter((row) => row.local === 1).map((row) => row.id);
     expect(await local()).toEqual([later]);
-    expect((await record())?.unsynced).toBe(1);
+    expect((await entry())?.unsynced).toBe(1);
 
-    // No proof of this generation covers another generation's rows.
-    await db.yDocs.update(keyPath, { generation: 'gen-2' });
+    // No proof of this seed id covers another seed id's rows.
+    await db.yDocs.update(keyPath, { seedId: 'gen-2' });
     await writer.prove({ type: 'handshake', applied: { upTo: Number.MAX_SAFE_INTEGER, ids: new Set() } });
     expect(await local()).toEqual([later]);
   });
@@ -376,7 +376,7 @@ describe('yjs store: parking', () => {
     doc.destroy();
     await parking;
 
-    expect(await record()).toBeUndefined();
+    expect(await entry()).toBeUndefined();
     expect(await rows()).toHaveLength(0);
     expect(await db.yDocStates.get(keyPath)).toBeUndefined();
     const [parked] = await db.unsaveableYDocs.toArray();
@@ -388,9 +388,9 @@ describe('yjs store: parking', () => {
     // Parked: nothing more is written.
     editLocally(doc, writer, '!');
     await flushYjsStore();
-    expect(await record()).toBeUndefined();
+    expect(await entry()).toBeUndefined();
 
-    // With no writer, only the stored state is parked: a connection's document may hold another generation's history.
+    // With no writer, only the stored state is parked: a connection's document may hold another seed id's history.
     const stored = new Y.Doc();
     const storedWriter = startWriter(stored);
     editLocally(stored, storedWriter, 'gen-1 edits');
@@ -403,23 +403,23 @@ describe('yjs store: parking', () => {
     const storedCheck = new Y.Doc();
     Y.applyUpdate(storedCheck, parkedWithoutWriter.state);
     expect(storedCheck.getText('t').toString()).toBe('gen-1 edits');
-    expect(await record()).toBeUndefined();
+    expect(await entry()).toBeUndefined();
   });
 
-  it("must not park or delete another generation's stored document with no writer, and reports that it parked nothing", async () => {
+  it("must not park or delete another seed id's stored document with no writer, and reports that it parked nothing", async () => {
     const doc = new Y.Doc();
     const writer = startWriter(doc);
     editLocally(doc, writer, 'gen-1 edits');
     await flushYjsStore();
 
     expect(await parkStoredYDoc(key, 'gen-0', 'replaced')).toBeNull();
-    expect(await record()).toMatchObject({ generation: 'gen-1', unsynced: 1 });
+    expect(await entry()).toMatchObject({ seedId: 'gen-1', unsynced: 1 });
     expect(await db.unsaveableYDocs.count()).toBe(0);
 
-    // A clean stored document of another generation is not deleted either.
+    // A clean stored document of another seed id is not deleted either.
     await writer.prove({ type: 'clean' });
     expect(await parkStoredYDoc(key, 'gen-0', 'denied')).toBeNull();
-    expect(await record()).toMatchObject({ generation: 'gen-1', unsynced: 0 });
+    expect(await entry()).toMatchObject({ seedId: 'gen-1', unsynced: 0 });
   });
 
   it('lists stored documents with unsynced edits and parked ones, live', async () => {

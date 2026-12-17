@@ -16,7 +16,7 @@ import { runDigest } from '#/modules/notification/operations/run-digest';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders, memberRole } from '../fixtures';
-import { adminDb, emailsTo } from '../helpers';
+import { emailsTo, maintenanceDb } from '../helpers';
 import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -46,7 +46,7 @@ describe('Notification access', async () => {
         kind: 'mention',
         productType: 'attachment',
         subjectId,
-        contextId: subjectId,
+        threadId: subjectId,
         channelId: tenant.organization.id,
         channelType: 'organization',
         organizationId: tenant.organization.id,
@@ -69,7 +69,9 @@ describe('Notification access', async () => {
     }) as unknown as ProductActivityEvent;
 
   const fanOutMention = async () => {
-    onTestFinished(async () => void (await adminDb.delete(notificationsTable).where(eq(notificationsTable.subjectId, attachmentIds.mentioning))));
+    onTestFinished(
+      async () => void (await maintenanceDb.delete(notificationsTable).where(eq(notificationsTable.subjectId, attachmentIds.mentioning))),
+    );
     await fanOutNotifications(createdEvent(attachmentIds.mentioning));
   };
 
@@ -102,8 +104,8 @@ describe('Notification access', async () => {
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
     expect(response.status).toBe(201);
-    await adminDb.update(attachmentsTable).set({ name: 'Old item' }).where(eq(attachmentsTable.id, attachmentIds.old));
-    await adminDb.update(attachmentsTable).set({ name: 'Fresh item' }).where(eq(attachmentsTable.id, attachmentIds.fresh));
+    await maintenanceDb.update(attachmentsTable).set({ name: 'Old item' }).where(eq(attachmentsTable.id, attachmentIds.old));
+    await maintenanceDb.update(attachmentsTable).set({ name: 'Fresh item' }).where(eq(attachmentsTable.id, attachmentIds.fresh));
     const mentions = [
       {
         id: generateId(),
@@ -113,7 +115,7 @@ describe('Notification access', async () => {
         children: [],
       },
     ];
-    await adminDb
+    await maintenanceDb
       .update(attachmentsTable)
       .set({ name: 'Mentioning item', description: JSON.stringify(mentions) })
       .where(eq(attachmentsTable.id, attachmentIds.mentioning));
@@ -128,7 +130,7 @@ describe('Notification access', async () => {
     ]);
 
     await db.delete(membershipsTable).where(and(eq(membershipsTable.userId, leaver.id), eq(membershipsTable.organizationId, tenant.organization.id)));
-    await adminDb.update(attachmentsTable).set({ name: 'Renamed secret plan' }).where(eq(attachmentsTable.id, attachmentIds.secret));
+    await maintenanceDb.update(attachmentsTable).set({ name: 'Renamed secret plan' }).where(eq(attachmentsTable.id, attachmentIds.secret));
     await db
       .update(organizationsTable)
       .set({ name: 'Renamed organization', thumbnailUrl: 'https://example.com/organization.png' })
@@ -142,7 +144,7 @@ describe('Notification access', async () => {
   });
 
   afterAll(async () => {
-    await adminDb.delete(notificationsTable).where(inArray(notificationsTable.userId, [leaver.id, stayer.id]));
+    await maintenanceDb.delete(notificationsTable).where(inArray(notificationsTable.userId, [leaver.id, stayer.id]));
     await clearSecurityTestData();
   });
 

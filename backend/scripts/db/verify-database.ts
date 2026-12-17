@@ -34,7 +34,7 @@ const pinnedSearchPath = 'search_path=public, pg_temp';
 const runtimeDefinerFunctions = runtimeFunctions.filter(({ definer }) => definer).map(({ name }) => name);
 
 /**
- * Definer trigger functions, each filling a `definerFedTables` table the runtime role may not write.
+ * Definer trigger functions, each filling a `definerFedTables` table `runtime_role` may not write.
  * A trigger fires its function without EXECUTE, and PostgreSQL calls a trigger function only as a trigger.
  */
 const definerTriggerFunctions = [
@@ -64,13 +64,13 @@ async function holds(db: DbOrTx, query: SQL): Promise<boolean> {
 const missingFrom = (expected: readonly string[], present: readonly string[]) => expected.filter((item) => !present.includes(item));
 
 /**
- * Reads the catalog against the end state the side-effect blocks, the job store install and the release grants leave.
+ * Reads the catalog against the end state the side-effect blocks, the job store install and the release's GRANT statements leave.
  * @returns One finding per broken rule, as `<rule>:<object>`; empty when every rule holds.
  */
 export async function verifyDatabase(db: DbOrTx): Promise<string[]> {
   const tables = classifyRlsTables();
   const groups = await Promise.all([
-    // The runtime role and the relay's login hold no attribute, membership or object that their grants cannot take back,
+    // `runtime_role` and the relay's login hold no attribute, membership or object that a release cannot take back,
     // and no privilege beyond them: a widening by an app or the provider fails the release by name.
     loginFindings(db, 'runtime_role', runtimeDefinerFunctions),
     loginFindings(db, 'yjs_role', []),
@@ -85,7 +85,7 @@ export async function verifyDatabase(db: DbOrTx): Promise<string[]> {
 }
 
 /**
- * A service's login holds no attribute, membership or owned object its grants cannot take back, no CREATE on the
+ * A service's login holds no attribute, membership or owned object a release cannot take back, no CREATE on the
  * database or a schema, no non-DML table privilege in `public` or the job store, and no EXECUTE on a definer function
  * beyond `definers`.
  */
@@ -151,9 +151,9 @@ async function definerFindings(db: DbOrTx, functions: readonly string[]): Promis
   return missingFrom(functions, pinned).map((fn) => `definer:${fn}`);
 }
 
-/** Privileges beyond the grant maps: definer-fed writes, relay row locks, function calls and owner name resolution. */
+/** Privileges beyond the privilege maps: definer-fed writes, relay row locks, function calls and owner name resolution. */
 async function privilegeFindings(db: DbOrTx, { definerFedTables, relayLockedTables }: TableClasses): Promise<string[]> {
-  // Definer-fed tables take rows from their definer triggers alone, whatever an app's grant map gives the runtime role.
+  // Definer-fed tables take rows from their definer triggers alone, whatever an app's privilege map gives `runtime_role`.
   const definerFedWrites = await namesOf(
     db,
     sql`SELECT c.relname::text || ':' || p.priv AS name FROM pg_class c CROSS JOIN unnest('{INSERT,UPDATE}'::text[]) AS p(priv)
@@ -162,7 +162,7 @@ async function privilegeFindings(db: DbOrTx, { definerFedTables, relayLockedTabl
   );
 
   // Beyond its tables' privileges the relay holds UPDATE on the id of each product row it locks, and nothing on a column.
-  const columnGrants = await db.execute<{ relname: string; attname: string; priv: string; held: boolean }>(
+  const columnPrivileges = await db.execute<{ relname: string; attname: string; priv: string; held: boolean }>(
     sql`SELECT c.relname::text, a.attname::text, p.priv, has_column_privilege('yjs_role', c.oid, a.attnum, p.priv) AS held
     FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
     CROSS JOIN unnest('{SELECT,INSERT,UPDATE,REFERENCES}'::text[]) AS p(priv)
@@ -172,10 +172,10 @@ async function privilegeFindings(db: DbOrTx, { definerFedTables, relayLockedTabl
         OR (p.priv = 'UPDATE' AND a.attname = 'id' AND c.relname = ANY (${textArray(relayLockedTables)})))`,
     'objects',
   );
-  const lockedColumn = ({ relname, attname, priv }: (typeof columnGrants)[number]) =>
+  const lockedColumn = ({ relname, attname, priv }: (typeof columnPrivileges)[number]) =>
     priv === 'UPDATE' && attname === 'id' && relayLockedTables.includes(relname);
 
-  // A function in public the runtime role executes is listed; the relay executes none. A trigger function needs no EXECUTE.
+  // A function in public `runtime_role` executes is listed; the relay executes none. A trigger function needs no EXECUTE.
   const functions = await db.execute<{ signature: string; proname: string; runtime: boolean; relay: boolean }>(
     sql`SELECT p.oid::regprocedure::text AS signature, p.proname::text,
       has_function_privilege('runtime_role', p.oid, 'EXECUTE') AS runtime, has_function_privilege('yjs_role', p.oid, 'EXECUTE') AS relay
@@ -202,9 +202,9 @@ async function privilegeFindings(db: DbOrTx, { definerFedTables, relayLockedTabl
   return [
     ...(await definerFindings(db, definerTriggerFunctions)),
     ...definerFedWrites.map((write) => `definer-fed-write:${write}`),
-    ...columnGrants
-      .filter((grant) => grant.held !== lockedColumn(grant))
-      .map((grant) => `${grant.held ? 'relay-column-grant-excess' : 'relay-column-grant'}:${grant.relname}.${grant.attname}:${grant.priv}`),
+    ...columnPrivileges
+      .filter((column) => column.held !== lockedColumn(column))
+      .map((column) => `${column.held ? 'relay-column-grant-excess' : 'relay-column-grant'}:${column.relname}.${column.attname}:${column.priv}`),
     ...functions
       .filter(({ proname, runtime }) => runtime !== callable.includes(proname))
       .map(({ signature, runtime }) => `${runtime ? 'function-execute-excess' : 'function-execute'}:${signature}`),
@@ -226,8 +226,8 @@ interface Relation {
   relay: string[];
 }
 
-/** Ownership, RLS, the DML grants, persistence, partitioning and replica identity of the relations in public. */
-async function relationFindings(db: DbOrTx, { rlsTables, runtimeGrants, relayGrants, definerFedTables }: TableClasses): Promise<string[]> {
+/** Ownership, RLS, the DML privileges, persistence, partitioning and replica identity of the relations in public. */
+async function relationFindings(db: DbOrTx, { rlsTables, runtimePrivileges, relayPrivileges, definerFedTables }: TableClasses): Promise<string[]> {
   const relations = await db.execute<Relation>(
     sql`SELECT c.relname::text, c.relkind, pg_get_userbyid(c.relowner)::text AS owner, c.relrowsecurity AND NOT c.relforcerowsecurity AS rls,
       c.relpersistence, c.relreplident,
@@ -241,26 +241,26 @@ async function relationFindings(db: DbOrTx, { rlsTables, runtimeGrants, relayGra
   const byName = new Map(relations.map((relation) => [relation.relname, relation]));
 
   /** The DML a login holds on every relation against its map, in both directions, and each map entry names a relation. */
-  const grantFindings = (held: 'runtime' | 'relay', grants: Record<string, RuntimePrivilege[]>, finding: string) => [
+  const privilegeMapFindings = (held: 'runtime' | 'relay', privileges: Record<string, RuntimePrivilege[]>, finding: string) => [
     ...relations.flatMap((relation) =>
       dmlPrivileges
-        .filter((privilege) => relation[held].includes(privilege) !== (grants[relation.relname]?.includes(privilege) ?? false))
+        .filter((privilege) => relation[held].includes(privilege) !== (privileges[relation.relname]?.includes(privilege) ?? false))
         .map((privilege) => `${relation[held].includes(privilege) ? `${finding}-excess` : finding}:${relation.relname}:${privilege}`),
     ),
-    ...Object.keys(grants)
+    ...Object.keys(privileges)
       .filter((table) => !byName.has(table))
       .map((table) => `${finding}-table:${table}`),
   ];
 
   // The owner (admin_role) bypasses the policies of a table whose RLS is enabled, not forced: the only bypass a managed
-  // provider can give CDC and the admin connection.
+  // provider can give CDC and the maintenance connection.
   const ownedTables = [...rlsTables, ...allAdminOnlyWriteTables.map(({ tableName }) => tableName), ...definerFedTables];
 
   return [
     ...ownedTables.filter((table) => byName.get(table)?.owner !== 'admin_role').map((table) => `owner:${table}`),
     ...rlsTables.filter((table) => !byName.get(table)?.rls).map((table) => `rls-enabled-not-forced:${table}`),
-    ...grantFindings('runtime', runtimeGrants, 'grant'),
-    ...grantFindings('relay', relayGrants, 'relay-grant'),
+    ...privilegeMapFindings('runtime', runtimePrivileges, 'grant'),
+    ...privilegeMapFindings('relay', relayPrivileges, 'relay-grant'),
     ...unloggedTables.filter((table) => byName.get(table)?.relpersistence !== 'u').map((table) => `unlogged:${table}`),
     ...relations.filter(({ relkind }) => relkind === 'p').map(({ relname }) => `partitioned:${relname}`),
     // An update or a delete sends CDC the whole old row.
@@ -308,7 +308,7 @@ async function tenantFindings(db: DbOrTx, { rlsTables, tenantTablesOutsideRls, t
   const organizationsTable = getTableName(entityTables.organization);
   const tenantKeys = await singleColumnKeys(db, 'tenant_id', [organizationsTable]);
 
-  // Every channel table keys its slug inside the tenant (channelSlugConstraints). A unique key on slug alone would let a
+  // Every channel table makes its slug unique inside the tenant (channelSlugConstraints). A unique key on slug alone would let a
   // create or a slug check in one tenant tell another tenant's channel names.
   const channelTables = appConfig.channelEntityTypes.map((type) => getTableName(entityTables[type]));
   const tenantSlugKeys = await namesOf(

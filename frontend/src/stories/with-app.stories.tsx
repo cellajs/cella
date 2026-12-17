@@ -9,7 +9,7 @@ import { withApp } from '~/stories/with-app';
 
 const greetingKey = ['story', 'greeting'];
 
-/** Reads the URL and a seeded query, and navigates: the three things the harness provides. */
+/** Reads the URL and a primed query, and navigates: the three things the harness provides. */
 function HarnessProbe() {
   const search = useSearch({ strict: false }) as { tab?: string };
   const router = useRouter();
@@ -31,17 +31,17 @@ const meta = {
   title: 'stories/withApp',
   component: HarnessProbe,
   decorators: [withApp],
-  parameters: { app: { url: '/?tab=settings', queryData: [[greetingKey, 'seeded']] } },
+  parameters: { app: { url: '/?tab=settings', queryData: [[greetingKey, 'primed']] } },
 } satisfies Meta<typeof HarnessProbe>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const SeedsQueriesAndRoutes: Story = {
+export const PrimesQueriesAndRoutes: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(await canvas.findByText('greeting: seeded')).toBeVisible();
+    await expect(await canvas.findByText('greeting: primed')).toBeVisible();
     await expect(canvas.getByText('tab: settings')).toBeVisible();
 
     await userEvent.click(canvas.getByRole('button', { name: 'members' }));

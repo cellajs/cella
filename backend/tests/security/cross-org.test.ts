@@ -31,7 +31,7 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
-import { adminDb, expectRefusal, insertOrgMembership } from '../helpers';
+import { expectRefusal, insertOrgMembership, maintenanceDb } from '../helpers';
 import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createInvitation } from '../invitations/helpers';
 import { createAppClient, dataOf, type TestResult } from '../test-client';
@@ -77,7 +77,7 @@ describe('Cross-organization API isolation', async () => {
   const invitedByAttacker = 'cross-org-newcomer@security-test.com';
 
   const headers = (as: Session) => ({ ...defaultHeaders, Cookie: as.sessionCookie });
-  const attachmentRow = async (id: string) => (await adminDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0];
+  const attachmentRow = async (id: string) => (await maintenanceDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0];
   const tenantStatus = async (id: string) =>
     (await db.select({ status: tenantsTable.status }).from(tenantsTable).where(eq(tenantsTable.id, id)))[0]?.status;
   const membershipRow = async (id: string) => (await db.select().from(membershipsTable).where(eq(membershipsTable.id, id)))[0];
@@ -107,8 +107,7 @@ describe('Cross-organization API isolation', async () => {
       .select({ id: membershipsTable.id })
       .from(membershipsTable)
       .where(and(eq(membershipsTable.userId, userB.id), eq(membershipsTable.channelId, orgB.id)));
-    invitationB = (await createInvitation({ organization: orgB, email: 'cross-org-invitee@security-test.com', createdBy: userB.id }))
-      .inactiveMembership;
+    invitationB = (await createInvitation({ organization: orgB, email: 'cross-org-invitee@security-test.com', createdBy: userB.id })).invitation;
   });
 
   afterAll(async () => {

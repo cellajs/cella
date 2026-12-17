@@ -10,11 +10,11 @@ import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { findAttachmentsPage } from '#/modules/attachment/attachment-queries';
 import type { attachmentListQuerySchema } from '#/modules/attachment/attachment-schema';
 import { listedProductsWhere } from '#/permissions/readable-rows';
-import type { PageWindow } from '#/utils/list-page';
+import type { PageSlice } from '#/utils/list-page';
 import { projectTombstones, seqRangeOf } from '#/utils/seq-range';
 
-/** The attachments the caller may read in the organization; a range read also returns deleted rows, as tombstones. */
-export async function getAttachmentsOp(ctx: OrgContext, input: z.infer<typeof attachmentListQuerySchema>, { offset, limit }: PageWindow) {
+/** The attachments the caller may read in the organization; a range fetch also returns deleted rows, as tombstones. */
+export async function getAttachmentsOp(ctx: OrgContext, input: z.infer<typeof attachmentListQuerySchema>, { offset, limit }: PageSlice) {
   const organizationId = ctx.var.organization.id;
   const { q, orderBy, channelId, shared } = input;
   const range = seqRangeOf(input);

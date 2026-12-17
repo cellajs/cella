@@ -100,13 +100,13 @@ function CreateApiKeyForm({ organization, onCreated }: CreateApiKeyFormProps) {
   );
 }
 
-/** A live key with its account, or an account without a live key. */
+/** An active key with its account, or an account without an active key. */
 interface ActiveItem {
-  /** The key's id, or the account's when it has no live key. */
+  /** The key's id, or the account's when it has no active key. */
   id: string;
   account: ServiceAccount;
   apiKey?: ApiKey;
-  /** True on the account's newest live key, which shows the account's last use. */
+  /** True on the account's newest active key, which shows the account's last use. */
   showActivity?: boolean;
 }
 
@@ -128,9 +128,9 @@ export function ApiKeysList({ organization }: { organization: EnrichedOrganizati
   const ended: { id: string; account: ServiceAccount; apiKey: ApiKey }[] = [];
   accounts.forEach((account, index) => {
     const keys = keyLists[index].data.results;
-    const liveKeys = keys.filter((apiKey) => !isEndedKey(apiKey));
-    if (!liveKeys.length) active.push({ id: account.id, account });
-    for (const [keyIndex, apiKey] of liveKeys.entries()) active.push({ id: apiKey.id, account, apiKey, showActivity: keyIndex === 0 });
+    const activeKeys = keys.filter((apiKey) => !isEndedKey(apiKey));
+    if (!activeKeys.length) active.push({ id: account.id, account });
+    for (const [keyIndex, apiKey] of activeKeys.entries()) active.push({ id: apiKey.id, account, apiKey, showActivity: keyIndex === 0 });
     for (const apiKey of keys.filter(isEndedKey)) ended.push({ id: apiKey.id, account, apiKey });
   });
   const endedTime = (apiKey: ApiKey) => new Date(keyEndedAt(apiKey) ?? 0).getTime();

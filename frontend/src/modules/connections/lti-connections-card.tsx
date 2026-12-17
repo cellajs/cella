@@ -46,11 +46,11 @@ const importIssues = {
 
 function ImportState({ context }: { context: LtiContext }) {
   const { t } = useTranslation();
-  const { membershipsUrl, importRanAt, importReadCount, importIssue } = context;
+  const { membershipsUrl, importRanAt, importFoundCount, importIssue } = context;
 
   if (!membershipsUrl) return <p className="text-muted-foreground">{t('c:lti_import.no_memberships')}</p>;
   if (!importRanAt) return <p className="text-muted-foreground">{t('c:lti_import.not_run')}</p>;
-  if (!importIssue) return <p>{t('c:lti_import.read', { count: importReadCount ?? 0, time: dateRelative(importRanAt) })}</p>;
+  if (!importIssue) return <p>{t('c:lti_import.found', { count: importFoundCount ?? 0, time: dateRelative(importRanAt) })}</p>;
   return (
     <p className="flex flex-wrap gap-x-2">
       <span className="text-warning">{t(importIssues[importIssue])}</span>

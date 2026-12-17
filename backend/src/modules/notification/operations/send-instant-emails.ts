@@ -17,7 +17,7 @@ import {
   stampNotificationsEmailed,
   type WrittenNotification,
 } from '#/modules/notification/notification-queries';
-import { findContextNames, type NotificationSubjectRow } from '#/modules/notification/notification-sources';
+import { findThreadNames, type NotificationSubjectRow } from '#/modules/notification/notification-sources';
 import { log } from '#/utils/logger';
 import { pick } from '#/utils/pick';
 
@@ -45,7 +45,7 @@ export async function sendInstantEmails(rows: WrittenNotification[], subjects: M
 
   const actors = await findUsersMinimal(dbCtx, { userIds: sendable.map((row) => row.actorId).filter((id) => id !== null) });
   const channels = await findChannelsMinimal(dbCtx, { channelIds: sendable.map((row) => row.channelId) });
-  const contextNames = await findContextNames(sendable.map((row) => ({ ...row, id: row.contextId })));
+  const threadNames = await findThreadNames(sendable.map((row) => ({ ...row, id: row.threadId })));
 
   let emailed = 0;
 
@@ -63,10 +63,10 @@ export async function sendInstantEmails(rows: WrittenNotification[], subjects: M
         email: user.email,
         lng: user.languageCode,
         name: user.name,
-        subjectName: contextNames.get(notification.contextId) ?? '',
+        subjectName: threadNames.get(notification.threadId) ?? '',
         excerpt: htmlToExcerpt(descriptionText(subject.description), excerptLength),
         link: buildNotificationLink(appConfig.frontendUrl, {
-          ...pick(notification, ['tenantId', 'organizationId', 'channelId', 'channelType', 'productType', 'subjectId', 'contextId']),
+          ...pick(notification, ['tenantId', 'organizationId', 'channelId', 'channelType', 'productType', 'subjectId', 'threadId']),
           nid: notification.id,
         }),
       };

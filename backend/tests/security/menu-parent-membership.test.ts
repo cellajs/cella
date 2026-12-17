@@ -14,7 +14,7 @@ import { planInvites } from '#/modules/memberships/operations/plan-invites';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { membershipActorVars } from '#/permissions/access';
 import { adminRole, memberRole } from '../fixtures';
-import { adminDb, createOrganizationAdminUser, createTestOrganization } from '../helpers';
+import { createOrganizationAdminUser, createTestOrganization, maintenanceDb } from '../helpers';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
 
@@ -51,13 +51,13 @@ describe('a nested channel takes only members of its menu parent', () => {
 
   // The template declares no course or section type: the `channel_id` check is off and `course_id` on until the rows are gone.
   beforeAll(async () => {
-    const { rows } = await adminDb.execute<{ definition: string }>(
+    const { rows } = await maintenanceDb.execute<{ definition: string }>(
       sql`SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname = 'memberships_channel_id_check'`,
     );
     channelIdCheck = rows[0].definition;
-    await adminDb.execute(sql`ALTER TABLE memberships DROP CONSTRAINT memberships_channel_id_check`);
+    await maintenanceDb.execute(sql`ALTER TABLE memberships DROP CONSTRAINT memberships_channel_id_check`);
     for (const table of ['memberships', 'invitations'])
-      await adminDb.execute(sql.raw(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS course_id uuid`));
+      await maintenanceDb.execute(sql.raw(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS course_id uuid`));
     org = await createTestOrganization();
     // Test mock: a section row the hierarchy does not type, carrying its course's id as an app's row does.
     section = { entityType: 'section', id: generateId(), organizationId: org.id, tenantId: org.tenantId, courseId } as unknown as MembershipChannel;
@@ -65,8 +65,8 @@ describe('a nested channel takes only members of its menu parent', () => {
 
   afterAll(async () => {
     await clearSecurityTestData();
-    await adminDb.execute(sql.raw(`ALTER TABLE memberships ADD CONSTRAINT memberships_channel_id_check ${channelIdCheck}`));
-    for (const table of ['memberships', 'invitations']) await adminDb.execute(sql.raw(`ALTER TABLE ${table} DROP COLUMN IF EXISTS course_id`));
+    await maintenanceDb.execute(sql.raw(`ALTER TABLE memberships ADD CONSTRAINT memberships_channel_id_check ${channelIdCheck}`));
+    for (const table of ['memberships', 'invitations']) await maintenanceDb.execute(sql.raw(`ALTER TABLE ${table} DROP COLUMN IF EXISTS course_id`));
   });
 
   const orgMember = async (name: string, role = memberRole) =>
@@ -98,7 +98,7 @@ describe('a nested channel takes only members of its menu parent', () => {
     expect(await db.select().from(membershipsTable).where(eq(membershipsTable.channelId, section.id))).toHaveLength(0);
   });
 
-  it('plans no invitation, held or sent, for an organization member outside the course or an address no account holds', async () => {
+  it('plans no invitation, draft or sent, for an organization member outside the course or an address no account holds', async () => {
     const inviter = await orgMember('inviter', adminRole);
     const outsider = await orgMember('planned-outsider');
     const insider = await orgMember('planned-insider');
@@ -112,18 +112,18 @@ describe('a nested channel takes only members of its menu parent', () => {
       },
     };
 
-    for (const held of [false, true]) {
+    for (const draft of [false, true]) {
       const plan = await planInvites(ctx, {
         emails: [outsider.email, unknown, insider.email],
         entity: section,
         channelType: 'section' as ChannelEntityType,
-        held,
+        draft,
       });
       expect(plan.map(({ email, outcome }) => ({ email, outcome }))).toEqual([
         { email: outsider.email, outcome: 'outside_parent' },
         { email: unknown, outcome: 'outside_parent' },
         // Rightful: a course member the inviter sees joins at once, or on publish.
-        { email: insider.email, outcome: held ? 'invite' : 'add' },
+        { email: insider.email, outcome: draft ? 'invite' : 'add' },
       ]);
     }
   });

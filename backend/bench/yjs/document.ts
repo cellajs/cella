@@ -21,7 +21,7 @@ function paragraphOf(doc: Y.Doc): { paragraph: Y.XmlElement | null; text: Y.XmlT
 /** The text node people type into; null until `prepareParagraph` of one client reached this document. */
 export const typedText = (doc: Y.Doc): Y.XmlText | null => paragraphOf(doc).text;
 
-export const liveText = (doc: Y.Doc): string => typedText(doc)?.toString() ?? '';
+export const openText = (doc: Y.Doc): string => typedText(doc)?.toString() ?? '';
 
 /** Adds a text node to type into: in the seeded paragraph, or in a new block shaped like the relay's seed. */
 export function prepareParagraph(doc: Y.Doc): void {

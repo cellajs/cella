@@ -4,12 +4,12 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { eq, inArray, or, sql } from 'drizzle-orm';
 import { type Pgoutput, PgoutputPlugin } from 'pg-logical-replication';
 import { appConfig, hierarchy } from 'shared';
-import { activityContextPrefix, securityEventPrefix } from 'shared/sync/replication';
+import { provenancePrefix, securityEventPrefix } from 'shared/sync/replication';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoidTenant } from 'shared/utils/nanoid';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { activitiesTable } from '#/modules/activities/activities-db';
-import type { WriteContext } from '#/modules/activities/activity-messages';
+import type { WriteProvenance } from '#/modules/activities/activity-messages';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockAttachment } from '#/modules/attachment/attachment-mocks';
@@ -43,7 +43,7 @@ async function probeReady(): Promise<boolean> {
 
 const ready = await probeReady();
 
-/** A flush records activity rows, sequence values, counters and row stamps in one transaction. */
+/** A flush records activity rows, sequence values, counters and sequenced rows in one transaction. */
 describe.skipIf(!ready)('Recording a flush (integration)', () => {
   const tenantId = nanoidTenant();
   const organizationId = generateId();
@@ -213,7 +213,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     expect(await counts()).toEqual(recorded);
   });
 
-  it('stamps a row created and edited in one flush with its last position', async () => {
+  it('sequences a row created and edited in one flush with its last position', async () => {
     const id = await insertAttachment();
     const created = await changeFor('insert', id, nextLsn());
     const oldRow = await storedRow(id);
@@ -337,7 +337,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     }
   });
 
-  it('names the actor of the write context on a delete, and none on a grant written without one', async () => {
+  it('names the actor of the write provenance on a delete, and none on a system role assignment written without one', async () => {
     const userId = generateId();
     await cdcDb.insert(actorsTable).values({ id: userId, kind: 'user' });
     await cdcDb.insert(usersTable).values({ ...mockUser(), id: userId });
@@ -355,7 +355,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
       createdBy: userId,
       updatedBy: userId,
     });
-    const context: WriteContext = {
+    const provenance: WriteProvenance = {
       source: 'request',
       actorId: generateId(),
       proofType: 'session',
@@ -369,10 +369,10 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     try {
       const stream = await captureStream(async () => {
         await cdcDb.transaction(async (tx) => {
-          await tx.execute(sql`SELECT pg_logical_emit_message(true, ${activityContextPrefix}, ${JSON.stringify(context)})`);
+          await tx.execute(sql`SELECT pg_logical_emit_message(true, ${provenancePrefix}, ${JSON.stringify(provenance)})`);
           await tx.delete(membershipsTable).where(eq(membershipsTable.id, membershipId));
         });
-        // A system role assigned by SQL, like from a console: no context, and the row names no writer.
+        // A system role assigned by SQL, like from a console: no provenance, and the row names no writer.
         await cdcDb.insert(systemRolesTable).values({ id: systemRoleId, userId, role: appConfig.systemRoles[0] });
       });
       await deliver(stream);
@@ -382,7 +382,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
         .from(activitiesTable)
         .where(or(eq(activitiesTable.subjectId, membershipId), eq(activitiesTable.subjectId, systemRoleId)));
       const bySubject = new Map(rows.map((row) => [row.subjectId, row]));
-      const { actorId, ...recorded } = context;
+      const { actorId, ...recorded } = provenance;
       expect(bySubject.get(membershipId)).toMatchObject({ type: 'membership.deleted', kind: 'access', actorId, ...recorded });
       expect(bySubject.get(systemRoleId)).toMatchObject({
         type: 'system_role.created',
@@ -459,7 +459,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     }
   });
 
-  it("records an organization's own update as about that organization, moves its `channel.updated` and no count, and hands the version to the API", async () => {
+  it("records an organization's own update as about that organization, moves its `channel.updated` and no count, and hands the counter to the API", async () => {
     const storedOrganization = async () =>
       (await cdcDb.execute<Record<string, unknown>>(sql`SELECT * FROM organizations WHERE id = ${organizationId}`)).rows[0];
     const oldRow = await storedOrganization();
@@ -475,12 +475,12 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
 
       const [activity] = await cdcDb.select().from(activitiesTable).where(eq(activitiesTable.subjectId, organizationId));
       expect(activity).toMatchObject({ type: 'organization.updated', organizationId });
-      // The version moves on the organization's own row, and no count does: the recount counts no organization.
+      // The counter moves on the organization's own row, and no count does: the recount counts no organization.
       const recorded = await counts();
       expect(recorded).toEqual({ ...before, 's:channel.updated': (before['s:channel.updated'] ?? 0) + 1 });
-      // The API sends the live signal with this version: catchup returns it to a client that missed the signal.
+      // The API sends the live signal with this counter: catchup returns it to a client that missed the signal.
       expect(sent).toMatchObject([
-        { activity: { type: 'organization.updated', organizationId }, signalVersions: { 'channel.updated': recorded['s:channel.updated'] } },
+        { activity: { type: 'organization.updated', organizationId }, signalCounters: { 'channel.updated': recorded['s:channel.updated'] } },
       ]);
     } finally {
       await cdcDb.delete(activitiesTable).where(eq(activitiesTable.subjectId, organizationId));
@@ -490,7 +490,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
   it('records a source transaction larger than one statement takes', async () => {
     const id = await insertAttachment();
     const template = await changeFor('insert', id, nextLsn());
-    // 2,500 changes of one row: more than one chunk of activity rows, one row to stamp.
+    // 2,500 changes of one row: more than one chunk of activity rows, one row to sequence.
     const changes: PendingChange[] = Array.from({ length: 2500 }, () =>
       pendingChange(nextLsn(), { ...template.result, activity: { ...template.result.activity }, rowData: { ...template.result.rowData } }),
     );

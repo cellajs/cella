@@ -57,24 +57,24 @@ export const openDedicatedConnection = async (onError: (error: Error) => void): 
   return client;
 };
 
-let adminConnection: DB | undefined;
+let maintenanceConnection: DB | undefined;
 
 /**
- * The table owner's pool, which bypasses RLS; a public read in a request goes through `publicTenantRead`.
+ * The table owner's pool, which bypasses RLS; a visitor read in a request goes through `visitorTenantRead`.
  * Call it at the point of use, never at module scope: an API without in-process jobs may lack `DATABASE_ADMIN_URL`.
  * Biome refuses its import in `backend/src` outside the files of the owner override in `biome.jsonc`.
  * @param purpose - Names the calling code in the error thrown.
  * @throws Inside a request (`ambientRequest`), with NODB set, or without `DATABASE_ADMIN_URL`.
  */
-export const getAdminDb = (purpose: string): DB => {
+export const getMaintenanceDb = (purpose: string): DB => {
   if (ambientRequest())
-    throw new Error(`Admin database access (${purpose}) refused: a request reads through the runtime pool, never the table owner.`);
-  if (env.NODB) throw new Error(`Admin database access (${purpose}) attempted while NODB is set.`);
+    throw new Error(`Maintenance database access (${purpose}) refused: a request reads through the runtime pool, never the table owner.`);
+  if (env.NODB) throw new Error(`Maintenance database access (${purpose}) attempted while NODB is set.`);
   if (!env.DATABASE_ADMIN_URL) throw new Error(`DATABASE_ADMIN_URL is required for ${purpose}`);
-  // The migrate companion bounds every admin statement: a blocked lock fails the release with a named error.
-  adminConnection ??= connect(env.DATABASE_ADMIN_URL, 5, { sessionTimeouts: env.SERVICE === 'migrate' ? migrateSessionTimeouts : undefined });
-  return adminConnection;
+  // The migrate companion bounds every maintenance statement: a blocked lock fails the release with a named error.
+  maintenanceConnection ??= connect(env.DATABASE_ADMIN_URL, 5, { sessionTimeouts: env.SERVICE === 'migrate' ? migrateSessionTimeouts : undefined });
+  return maintenanceConnection;
 };
 
-/** The admin pool for seeds: RLS never hides what they insert. */
-export const getSeedDb = (): DB => getAdminDb('seeds');
+/** The maintenance pool for seeds: RLS never hides what they insert. */
+export const getSeedDb = (): DB => getMaintenanceDb('seeds');

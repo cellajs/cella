@@ -14,7 +14,7 @@ import { loadCachedTokenGrant, type TokenGrantEntry, type UserToken } from '#/mi
 import { machineBurstLimiter } from '#/middlewares/rate-limiter/limiters';
 import { updateLastSeenAt } from '#/middlewares/update-last-seen';
 import { usedGrantRefusal } from '#/modules/oauth-server/grant-policy';
-import { findLiveGrantBindings } from '#/modules/oauth-server/oauth-server-queries';
+import { findActiveGrantBindings } from '#/modules/oauth-server/oauth-server-queries';
 import { bearerChallenge, type ResourceRef } from '#/modules/oauth-server/resources';
 import { bearerJwtFrom, type VerifiedAccessToken, verifyAccessToken } from '#/modules/oauth-server/verify-access-token';
 import { apiKeyFrom, apiKeyRefusal, parseApiKey } from '#/modules/service-accounts/helpers/api-key';
@@ -84,10 +84,10 @@ export const setActorFromToken = async (ctx: Context<Env>, jwt: string, route: {
 
 /** A revoked grant stops the token, and a membership change narrows it, at the next request in every process. */
 const resolveUserToken = async (token: UserToken): Promise<{ user: UserModel; bindingsVersion: string }> => {
-  const live = await findLiveGrantBindings({ var: { db: baseDb } }, { grantId: token.grantId, userId: token.actorId });
-  if (!live) throw unauthorized('grant_revoked');
+  const active = await findActiveGrantBindings({ var: { db: baseDb } }, { grantId: token.grantId, userId: token.actorId });
+  if (!active) throw unauthorized('grant_revoked');
 
-  const { bindingsVersion } = live;
+  const { bindingsVersion } = active;
   const entry = await loadCachedTokenGrant(token, bindingsVersion, () => readTokenGrant(token));
   if (entry.refusal !== null) throw unauthorized(entry.refusal);
   return { user: entry.user, bindingsVersion };
@@ -109,7 +109,7 @@ const resolveServiceToken = async (token: Extract<VerifiedAccessToken, { kind: '
   return found.account;
 };
 
-/** Cached by hash; a revoke, roll or disable invalidates the account's cached keys. */
+/** Cached by hash; a revoke, roll or disable invalidates the account's cached API keys. */
 const resolveApiKey = (hash: string) => loadCachedApiKey(hash, () => findApiKeyWithAccount({ var: { db: baseDb } }, { key: { hash } }));
 
 const setActorFromApiKey = async (ctx: Context<Env>, raw: string): Promise<void> => {
@@ -153,7 +153,7 @@ export const machineGuard = xMiddleware(
       throw unauthorized('missing_api_key');
     }
 
-    // Secret keys are for servers: a request from a browser page carries an Origin and is refused outright.
+    // API keys are for servers: a request from a browser page carries an Origin and is refused outright.
     if (ctx.req.header('origin')) throw new AppError(403, 'forbidden', 'warn', { meta: { reason: 'browser_origin' } });
 
     await challengeRefusal(ctx, ref, () => setActorFromApiKey(ctx, raw));

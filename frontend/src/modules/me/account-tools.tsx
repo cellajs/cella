@@ -29,7 +29,7 @@ export function AccountConnectedAppsCard() {
   const { t } = useTranslation();
 
   return (
-    <ToolCard title="c:connected_apps" description={t('c:connected_apps.text')}>
+    <ToolCard title="c:authorized_apps" description={t('c:authorized_apps.text')}>
       <ConnectedAppsList />
     </ToolCard>
   );

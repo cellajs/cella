@@ -16,8 +16,8 @@ import { getBackendServices, startDaemons } from '#/lib/module';
 import { stopPgBoss } from '#/lib/pg-boss';
 import { connectSystemRoom } from '#/lib/system-room';
 import { otel } from '#/lib/tracing';
-import { validateBroughtAlongRoleOpensNothing } from '#/modules/auth/flows/lti/operations/admit-lti-person';
-import { closeChangeBundles } from '#/modules/entities/stream/change-bundles';
+import { validateBroughtAlongRoleOpensNothing } from '#/modules/auth/flows/lti/operations/provision-lti-person';
+import { sendHeldChangesOnStop } from '#/modules/entities/stream/held-changes';
 import { validateLeastRoleAdministersNothing } from '#/permissions/federation-roles';
 import { baseApp as app } from '#/routes';
 import { timestamp } from '#/utils/console';
@@ -52,7 +52,7 @@ const main = async () => {
     throw new Error(`Could not connect to PostgreSQL. Is Docker running? Try: pnpm docker\n  Original error: ${msg}`);
   }
 
-  stops.push(startGeoipRefresh(), closeChangeBundles, await startDaemons('api'));
+  stops.push(startGeoipRefresh(), sendHeldChangesOnStop, await startDaemons('api'));
   // Detached: a slow homeserver never holds the boot.
   void connectSystemRoom();
 

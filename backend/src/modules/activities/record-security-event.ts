@@ -6,7 +6,7 @@ import { securityEventPrefix } from 'shared/sync/replication';
 import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { onBackendModuleRegister } from '#/lib/module';
-import { currentWriteContext } from '#/lib/write-context';
+import { currentWriteProvenance } from '#/lib/write-provenance';
 import type { ActivityOutcome } from '#/modules/activities/activities-db';
 import type { ActivityDetails, SecurityEventMessage } from '#/modules/activities/activity-messages';
 import type { SecurityEventDeclaration, SecurityEventType } from '#/modules/activities/security-event-types';
@@ -55,7 +55,7 @@ export async function recordSecurityEvent(type: SecurityEventType, facts: Securi
       const value = facts.details?.[key];
       if (value !== undefined) details[key] = value;
     }
-    const context = (await currentWriteContext(actorId)) ?? {
+    const provenance = (await currentWriteProvenance(actorId)) ?? {
       source: 'none' as const,
       actorId: actorId ?? null,
       proofType: null,
@@ -65,7 +65,7 @@ export async function recordSecurityEvent(type: SecurityEventType, facts: Securi
       context: null,
     };
     const message: SecurityEventMessage = {
-      ...context,
+      ...provenance,
       type,
       kind: declaration.kind,
       outcome,

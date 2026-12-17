@@ -75,9 +75,9 @@ export async function fanOutNotifications(event: ProductActivityEvent): Promise<
   await sendInstantEmails(told, subjects);
 }
 
-/** True for a host update that only moves `boundVersion`: the changed bound row notifies through its own type. */
+/** True for a host update that only moves `boundCounter`: the changed bound row notifies through its own type. */
 const isTouch = (action: ActivityAction, { changedFields }: ActivityRow): boolean =>
-  action === 'update' && !!changedFields?.length && changedFields.every((field) => field === 'boundVersion');
+  action === 'update' && !!changedFields?.length && changedFields.every((field) => field === 'boundCounter');
 
 /** Replication emits a published draft as a create: a mention written in the draft notifies at publish. */
 function mayAddMentions(action: ActivityAction, { changedFields }: ActivityRow): boolean {
@@ -105,7 +105,7 @@ async function fanOutRow(
 
   if (readsMentions) for (const mentioned of deriveDescription(row.description).mentions) add(mentioned, 'mention');
 
-  const { resolveRecipients, resolveContextId } = source.declaration;
+  const { resolveRecipients, resolveThreadId } = source.declaration;
   if (resolveRecipients) {
     const recipients = await tenantReadById(tenantId, (tx) => resolveRecipients(tx, row));
     for (const recipient of recipients) add(recipient.userId, recipient.kind);
@@ -117,10 +117,10 @@ async function fanOutRow(
   const allowed = await filterByReadAccess(tenantId, entityType, row, home.channelId, [...candidates.values()]);
   if (allowed.length === 0) return [];
 
-  const contextId = resolveContextId?.(row) ?? row.id;
+  const threadId = resolveThreadId?.(row) ?? row.id;
   const place = { tenantId, organizationId, ...home, productType: entityType, subjectId: row.id };
   const told = await insertNotificationsIgnoringDuplicates(dbCtx, {
-    rows: allowed.map<NotificationInsert>((recipient) => ({ ...recipient, ...place, contextId, activityId, actorId })),
+    rows: allowed.map<NotificationInsert>((recipient) => ({ ...recipient, ...place, threadId, activityId, actorId })),
   });
 
   if (told.length === 0) return [];
@@ -131,7 +131,7 @@ async function fanOutRow(
 
   if (isPushSendConfigured()) {
     const primaryKind = told.some((recipient) => recipient.kind === 'mention') ? 'mention' : told[0].kind;
-    const url = buildNotificationLink(appConfig.frontendUrl, { ...place, contextId });
+    const url = buildNotificationLink(appConfig.frontendUrl, { ...place, threadId });
     await sendNotificationPush(
       told.map((recipient) => recipient.userId),
       { t: 'notif', activityId, channelId: home.channelId, kind: primaryKind, url },

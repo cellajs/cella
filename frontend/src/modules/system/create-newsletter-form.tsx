@@ -15,7 +15,7 @@ import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { AlertBanner } from '~/modules/common/alerter/alert-banner';
 import { blocknoteHasContent } from '~/modules/common/blocknote/helpers/blocknote-has-content';
-import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
+import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { InputFormField } from '~/modules/common/form-fields/input-form-field';
 import { LazyBlockNoteContentFormField } from '~/modules/common/form-fields/lazy-blocknote-form-field';
@@ -32,7 +32,7 @@ import { formResolver } from '~/utils/form-resolver';
 // Imported on submit, so @blocknote/core stays off the boot path.
 const loadBlocknoteHelpers = () => import('~/modules/common/blocknote/helpers/blocknote-helpers');
 
-/** Id of both the form's draft and the sheet it renders in. */
+/** Id of both the form's unsaved values and the sheet it renders in. */
 export const newsletterFormId = 'create-newsletter';
 
 // A newsletter goes out to every member it picks, so it never leaves without a subject
@@ -50,7 +50,7 @@ export function CreateNewsletterForm({ organizationIds }: { organizationIds: str
     defaultValues: { organizationIds, subject: '', roles: [], content: '' },
   };
 
-  const form = useFormWithDraft<FormValues>(newsletterFormId, { formOptions });
+  const form = useFormWithUnsaved<FormValues>(newsletterFormId, { formOptions });
 
   const { mutate: send, isPending } = useMutation<SendNewsletterResponse, ApiError, MutationData<SendNewsletterData>>({
     mutationFn: (variables) => withStepUp(() => sendNewsletter(variables)),
@@ -67,7 +67,7 @@ export function CreateNewsletterForm({ organizationIds }: { organizationIds: str
 
   const onSubmit = async (values: FormValues) => {
     const { blocksToHTML } = await loadBlocknoteHelpers();
-    // The selected organizations override a restored draft's.
+    // The selected organizations override those of restored unsaved values.
     const body = { ...values, organizationIds, content: blocksToHTML(values.content) };
     send({ body, query: { toSelf: testOnly } });
   };

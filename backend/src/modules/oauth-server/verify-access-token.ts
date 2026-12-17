@@ -23,7 +23,7 @@ export type VerifiedAccessToken =
   | (VerifiedToken & { kind: 'service_account'; keyId: string })
   | (VerifiedToken & { kind: 'installation' });
 
-/** A method the enum does not know (an app renamed one) reads as null, which a tenant sign-in policy refuses. */
+/** A method the enum does not know (an app renamed one) reads as null, which a tenant's sign-in methods refuse. */
 const authMethodClaimSchema = z.enum(knownAuthMethods).nullable().catch(null);
 
 /** The claims a token of this issuer may carry, one release older included; which ones it needs depends on `actor_kind`. */

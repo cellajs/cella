@@ -16,7 +16,7 @@ import { clearSecurityTestData, createFactorOrgUser, orgContextOf } from './help
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-/** A file uploaded into an unpublished document (`draft` at create) is its uploader's until a host publishes it. */
+/** A file uploaded into a draft row (`draft` at create) is its uploader's until a host publishes it. */
 describe('Draft attachments', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
   const call = await createAppClient();

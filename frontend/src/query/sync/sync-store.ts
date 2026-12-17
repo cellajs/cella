@@ -6,16 +6,16 @@ import { devtools } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
 import { isDebugMode } from '~/env';
 
-/** One product type of one organization: what catchup asks about, and what one range read covers. */
-export interface View {
+/** One product type of one organization: what catchup asks about, and what one range fetch covers. */
+export interface Lane {
   organizationId: string;
   productType: ProductEntityType;
 }
 
-interface OrgRecord {
+interface OrgCheckpoint {
   /** Per product type, the sequence value the cached queries are complete to; absent until a catchup gives a start. */
   cursors: Partial<Record<ProductEntityType, number>>;
-  /** Versions of the organization's versioned signals whose handlers ran on this cache, by type. */
+  /** Counters of the organization's counted signals whose handlers ran on this cache, by type. */
   signals: Record<string, number>;
   /** The user's roles the cached queries were read under, as sorted `channelId:role`; absent until a catchup notes them. */
   roles?: string[];
@@ -25,81 +25,81 @@ interface OrgRecord {
  * What the cached rows are complete to. The persister stores it with them and hands both back together.
  * A change of its shape raises `clientCacheVersion`: nothing checks a stored one.
  */
-export interface SyncRecord {
+export interface SyncCheckpoint {
   /** Generation of the server's sync books the cursors belong to; null before the first catchup. */
   generation: number | null;
   /** When this device last processed a catchup, on its own clock in epoch ms; null before the first. */
   caughtUpAt: number | null;
-  /** The organizations the next catchup asks about; each costs a view per product type. */
-  orgs: Record<string, OrgRecord>;
+  /** The organizations the next catchup asks about; each costs a lane per product type. */
+  orgs: Record<string, OrgCheckpoint>;
 }
 
-const emptyRecord: SyncRecord = { generation: null, caughtUpAt: null, orgs: {} };
+const emptyCheckpoint: SyncCheckpoint = { generation: null, caughtUpAt: null, orgs: {} };
 
-/** The record is changed through the functions below, and its cursors by `sync-cursor.ts` alone. */
-export const syncStore = createStore<SyncRecord>()(devtools(() => emptyRecord, { name: 'SyncStore', enabled: isDebugMode }));
+/** The checkpoint is changed through the functions below, and its cursors by `sync-cursor.ts` alone. */
+export const syncStore = createStore<SyncCheckpoint>()(devtools(() => emptyCheckpoint, { name: 'SyncStore', enabled: isDebugMode }));
 
-export const cursorOf = ({ organizationId, productType }: View): number | undefined =>
+export const cursorOf = ({ organizationId, productType }: Lane): number | undefined =>
   syncStore.getState().orgs[organizationId]?.cursors[productType];
 
-function updateOrg(organizationId: string, change: (org: OrgRecord) => Partial<OrgRecord>): void {
+function updateOrg(organizationId: string, change: (org: OrgCheckpoint) => Partial<OrgCheckpoint>): void {
   syncStore.setState(({ orgs }) => {
     const org = orgs[organizationId] ?? { cursors: {}, signals: {} };
     return { orgs: { ...orgs, [organizationId]: { ...org, ...change(org) } } };
   });
 }
 
-export const setCursor = ({ organizationId, productType }: View, cursor: number): void =>
+export const setCursor = ({ organizationId, productType }: Lane, cursor: number): void =>
   updateOrg(organizationId, ({ cursors }) => ({ cursors: { ...cursors, [productType]: cursor } }));
 
-/** Keeps the record of these organizations alone, with an empty one for each that is new. */
+/** Keeps the checkpoint of these organizations alone, with an empty one for each that is new. */
 export function keepOrgs(organizationIds: Set<string>): void {
   const { orgs } = syncStore.getState();
   if (Object.keys(orgs).length === organizationIds.size && [...organizationIds].every((id) => orgs[id])) return;
   syncStore.setState({ orgs: Object.fromEntries([...organizationIds].map((id) => [id, orgs[id] ?? { cursors: {}, signals: {} }])) });
 }
 
-export const signalVersionOf = (organizationId: string, type: string): number => syncStore.getState().orgs[organizationId]?.signals[type] ?? 0;
+export const signalCounterOf = (organizationId: string, type: string): number => syncStore.getState().orgs[organizationId]?.signals[type] ?? 0;
 
-export const setSignalVersion = (organizationId: string, type: string, version: number): void =>
-  updateOrg(organizationId, ({ signals }) => ({ signals: { ...signals, [type]: version } }));
+export const setSignalCounter = (organizationId: string, type: string, counter: number): void =>
+  updateOrg(organizationId, ({ signals }) => ({ signals: { ...signals, [type]: counter } }));
 
 export const setRoles = (organizationId: string, roles: string[]): void => updateOrg(organizationId, () => ({ roles }));
 
 /**
- * Takes only the next version whose live handlers ran, which the next catchup skips; a gap leaves the run to catchup.
- * An older catchup answer may set the version back: the signal then runs at most twice more, and is never lost.
+ * Takes only the next counter whose live handlers ran, which the next catchup skips; a gap leaves the run to catchup.
+ * An older catchup answer may set the counter back: the signal then runs at most twice more, and is never lost.
  */
-export function noteHeardSignal(organizationId: string, type: string, version: number): void {
-  if (syncStore.getState().orgs[organizationId] && signalVersionOf(organizationId, type) + 1 === version)
-    setSignalVersion(organizationId, type, version);
+export function noteHeardSignal(organizationId: string, type: string, counter: number): void {
+  if (syncStore.getState().orgs[organizationId] && signalCounterOf(organizationId, type) + 1 === counter)
+    setSignalCounter(organizationId, type, counter);
 }
 
-type CatchupView = NonNullable<CatchUpMyStreamData['body']['views']>[number];
+type CatchupLane = NonNullable<CatchUpMyStreamData['body']['lanes']>[number];
 
 /** Matches the cap in `streamCatchupBodySchema`: a longer body fails SDK validation, and with it the whole catchup. */
-const maxCatchupViews = 256;
+const maxCatchupLanes = 256;
 
-export function catchupViews(productTypes: readonly ProductEntityType[]): CatchupView[] {
-  const views = Object.keys(syncStore.getState().orgs).flatMap((organizationId) =>
+export function catchupLanes(productTypes: readonly ProductEntityType[]): CatchupLane[] {
+  const lanes = Object.keys(syncStore.getState().orgs).flatMap((organizationId) =>
     // 0 tells the server there is no start yet.
     productTypes.map((productType) => ({ organizationId, productType, cursor: cursorOf({ organizationId, productType }) ?? 0 })),
   );
-  // A partial sync beats none: the dropped views do not advance, and org pruning keeps this unreachable.
-  if (views.length > maxCatchupViews) {
-    console.warn(`[SyncStore] Catchup views truncated ${views.length} → ${maxCatchupViews}; sync coverage is partial`);
+  // A partial sync beats none: the dropped lanes do not advance, and org pruning keeps this unreachable.
+  if (lanes.length > maxCatchupLanes) {
+    console.warn(`[SyncStore] Catchup lanes truncated ${lanes.length} → ${maxCatchupLanes}; sync coverage is partial`);
   }
-  return views.slice(0, maxCatchupViews);
+  return lanes.slice(0, maxCatchupLanes);
 }
 
 /**
- * Takes the record the restored rows were stored with.
- * @returns false when this page has a record of its own already, which says nothing of those rows.
+ * Takes the checkpoint the restored rows were stored with.
+ * @returns false when this page has a checkpoint of its own already, which says nothing of those rows.
  */
-export function restoreSyncRecord(stored: SyncRecord | undefined): boolean {
-  if (!stored || syncStore.getState() !== emptyRecord) return false;
+export function restoreSyncCheckpoint(stored: SyncCheckpoint | undefined): boolean {
+  if (!stored || syncStore.getState() !== emptyCheckpoint) return false;
   syncStore.setState(stored, true);
   return true;
 }
 
-export const resetSyncRecord = (): void => syncStore.setState(emptyRecord, true);
+export const resetSyncCheckpoint = (): void => syncStore.setState(emptyCheckpoint, true);

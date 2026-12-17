@@ -21,7 +21,7 @@ defineFrontendModule({
           {
             slot: 'account.settings',
             id: 'connected-apps',
-            label: 'c:connected_apps',
+            label: 'c:authorized_apps',
             order: 40,
             render: () => <AccountConnectedAppsCard />,
           } as const,

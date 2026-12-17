@@ -9,7 +9,7 @@ import { NetworkError } from '~/lib/api';
 import type { QueryMeta } from '~/query/query-meta';
 import type { DehydratedMutation } from '~/query/types';
 
-// The env's navigator has no locks API: a tab's liveness falls back to the age of its record.
+// The env's navigator has no locks API: a tab's liveness falls back to the age of its entry.
 vi.stubGlobal('document', { addEventListener: vi.fn(), visibilityState: 'visible' });
 const addWindowListener = vi.fn();
 Object.assign(window, { addEventListener: addWindowListener });
@@ -24,7 +24,7 @@ const { flushPersister, resetPersister, restorePersistedCache, shouldPersistQuer
 const { bindLocalUserDb, getLocalUserDb, sweepLocalUserDbs } = await import('~/query/local-user-db');
 const { registerVariablesVersion } = await import('~/query/writes/mutation-variables');
 const { resetReleaseStale } = await import('~/service-worker/app-update');
-const { authHealthQueryOptions, heldMagicLinkQueryOptions, redeemedLinkQueryOptions } = await import('~/modules/auth/query');
+const { signInOfferQueryOptions, pendingMagicLinkQueryOptions, redeemedLinkQueryOptions } = await import('~/modules/auth/query');
 const { yjsTokenQueryOptions } = await import('~/modules/common/yjs/query');
 const { totpKeyQueryOptions } = await import('~/modules/auth/account/query');
 const { organizationsListQueryOptions } = await import('~/modules/organization/query');
@@ -36,7 +36,7 @@ const pageHideListeners: (() => void)[] = addWindowListener.mock.calls.filter(([
 const [productType] = appConfig.productEntityTypes;
 const productKey = (organizationId: string) => [productType, 'list', organizationId];
 const thisTabId = () => sessionStorageMap.get(`${appConfig.slug}-tab-session-id`);
-const tabRecords = async () => getLocalUserDb()!.meta.where('key').startsWith('rq:mut:').toArray();
+const tabEntries = async () => getLocalUserDb()!.meta.where('key').startsWith('rq:mut:').toArray();
 const storedSync = async () => (await getLocalUserDb()!.meta.get('rq'))?.sync;
 const storedQuery = async (queryKey: unknown[]) => getLocalUserDb()!.queries.get(`rq:${JSON.stringify(queryKey)}`);
 
@@ -86,7 +86,7 @@ describe('the queries the persister saves', () => {
     const client = new QueryClient();
     const yjsToken = yjsTokenQueryOptions({ entityType: 'attachment', entityId: 'attachment-1', tenantId: 'tenant-1', organizationId: 'org-1' });
     await client.query({ ...yjsToken, queryFn: async () => 'a-bearer-token' });
-    await client.query({ ...heldMagicLinkQueryOptions, queryFn: async () => ({ email: 'other@example.com' }) });
+    await client.query({ ...pendingMagicLinkQueryOptions, queryFn: async () => ({ email: 'other@example.com' }) });
     await client.query({ ...redeemedLinkQueryOptions('invitation', 'token-1'), queryFn: async () => ({ email: 'invited@example.com' }) });
     await client.query({ ...totpKeyQueryOptions(), queryFn: async () => ({ totpUri: 'otpauth://totp/x', manualKey: 'SECRET' }) });
     await client.query({ queryKey: ['organization', 'list'], queryFn: async () => [] });
@@ -116,12 +116,12 @@ describe('the cache as the persister saves it and the bind restores it', () => {
   });
 
   // A toast rule in `meta` is a function the store refuses: the whole write failed, queued writes included (0.40.0).
-  it('stores the cache when a list, a probe or a queued write carries a toast rule, as the organization list, the health probe and the organization create do', async () => {
+  it('stores the cache when a list, a probe or a queued write carries a toast rule, as the organization list, the sign-in offer and the organization create do', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const client = await reload();
     const organizations = organizationsListQueryOptions({});
     await client.infiniteQuery({ ...organizations, queryFn: async () => ({ results: [], totalSize: 0 }) });
-    await client.query({ ...authHealthQueryOptions, queryFn: async () => ({ restrictedMode: false, emailEnabled: true, federations: [] }) });
+    await client.query({ ...signInOfferQueryOptions, queryFn: async () => ({ restrictedMode: false, emailEnabled: true, federations: [] }) });
     client.setQueryData(productKey('org-1'), [{ id: 'p1' }]);
     const variables = { body: [{ name: 'Offline org' }] };
     queueWrite(client, ['organization', 'create'], variables, { suppressGlobalErrorToast: (error) => error.type === 'slug_exists' });
@@ -131,7 +131,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     expect(logged).not.toHaveBeenCalled();
     expect(reloaded.getQueryData(productKey('org-1'))).toEqual([{ id: 'p1' }]);
     expect(reloaded.getQueryData(organizations.queryKey)).toMatchObject({ pages: [{ results: [] }] });
-    expect(reloaded.getQueryData(authHealthQueryOptions.queryKey)).toMatchObject({ restrictedMode: false });
+    expect(reloaded.getQueryData(signInOfferQueryOptions.queryKey)).toMatchObject({ restrictedMode: false });
     expect(
       reloaded
         .getMutationCache()
@@ -148,7 +148,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     queueWrite(client, [productType, 'create'], { title: 'offline edit' });
     await save();
     const db = getLocalUserDb()!;
-    // The meta record of an older layout carried every query that was no product list: it goes with the bust.
+    // The meta entry of an older layout carried every query that was no product list: it goes with the bust.
     await db.meta.put(Object.assign({ ...(await db.meta.get('rq'))!, clientCacheVersion: appConfig.clientCacheVersion - 1 }, { bundledQueries: [] }));
 
     const reloaded = await reload();
@@ -172,7 +172,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     await save();
     const db = getLocalUserDb()!;
     await db.meta.put({ ...(await db.meta.get('rq'))!, clientCacheVersion: appConfig.clientCacheVersion + 1 });
-    const [own] = await tabRecords();
+    const [own] = await tabEntries();
     const unread = { ...storedWrite(updateKey, { rowId: 'p2' }), meta: { variablesVersion: 2 } };
     await db.meta.put({ ...own, mutations: [...own.mutations!, unread] });
 
@@ -189,8 +189,8 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     await save();
 
     expect((await storedQuery(['me']))?.state.data).toEqual({ name: 'user' });
-    const [record] = await tabRecords();
-    expect(record.mutations?.map(({ state }) => state.variables)).toEqual([{ rowId: 'p2' }, { id: 'p1' }, { id: 'p3' }]);
+    const [entry] = await tabEntries();
+    expect(entry.mutations?.map(({ state }) => state.variables)).toEqual([{ rowId: 'p2' }, { id: 'p1' }, { id: 'p3' }]);
   });
 
   // An edit queued after a newer release wrote the cache survives a close of this tab.
@@ -205,14 +205,14 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     client.setQueryData(productKey('org-1'), [{ id: 'p1', name: 'offline edit' }]);
     await save();
 
-    const [record] = await tabRecords();
-    expect(record.key).toBe(`rq:mut:${thisTabId()}`);
-    expect(record.mutations?.map(({ state }) => state.variables)).toEqual([{ id: 'p1', ops: { name: 'offline edit' } }]);
+    const [entry] = await tabEntries();
+    expect(entry.key).toBe(`rq:mut:${thisTabId()}`);
+    expect(entry.mutations?.map(({ state }) => state.variables)).toEqual([{ id: 'p1', ops: { name: 'offline edit' } }]);
     expect((await db.meta.get('rq'))?.clientCacheVersion).toBe(appConfig.clientCacheVersion + 1);
     expect(await storedQuery(productKey('org-1'))).toBeUndefined();
   });
 
-  it('stores a query that is no product list as a record of its own, and restores it from there', async () => {
+  it('stores a query that is no product list as an entry of its own, and restores it from there', async () => {
     const client = await reload();
     client.setQueryData(['me'], { name: 'user' });
     await save();
@@ -301,7 +301,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     queueWrite(client, [productType, 'update'], { id: 'p1', ops: { name: 'offline edit' } });
     await save();
     const db = getLocalUserDb()!;
-    const [own] = await tabRecords();
+    const [own] = await tabEntries();
     await db.meta.put({ ...own, key: 'rq:mut:open-tab' });
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -312,7 +312,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     await reload(new QueryClient({ defaultOptions: { hydrate: { deserializeData: unreadable } } }));
 
     expect(await db.queries.count()).toBe(0);
-    expect((await tabRecords()).map(({ mutations }) => mutations?.length)).toEqual([1, 1]);
+    expect((await tabEntries()).map(({ mutations }) => mutations?.length)).toEqual([1, 1]);
     logged.mockRestore();
   });
 
@@ -337,7 +337,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     await vi.advanceTimersByTimeAsync(999);
     vi.useRealTimers();
 
-    await vi.waitFor(async () => expect((await tabRecords()).length).toBe(1), { timeout: 500 });
+    await vi.waitFor(async () => expect((await tabEntries()).length).toBe(1), { timeout: 500 });
     expect(await getLocalUserDb()!.queries.count()).toBe(1);
   });
 
@@ -354,12 +354,12 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     await vi.advanceTimersByTimeAsync(999);
     vi.useRealTimers();
 
-    const storedVariables = async () => (await tabRecords())[0]?.mutations?.map(({ state }) => state.variables);
+    const storedVariables = async () => (await tabEntries())[0]?.mutations?.map(({ state }) => state.variables);
     await vi.waitFor(async () => expect(await storedVariables()).toEqual([{ id: 'p1', ops: { name: 'folded edit' } }]), { timeout: 500 });
   });
 
   // A cursor reached disk before its rows: a tab killed between skipped that range at its next catchup.
-  it('keeps the sync record off disk while the write that holds its rows fails', async () => {
+  it('keeps the sync checkpoint off disk while the write that holds its rows fails', async () => {
     const db = getLocalUserDb()!;
     const client = await reload();
     client.setQueryData(productKey('org-1'), [{ id: 'p1', name: 'from the stream' }]);
@@ -377,7 +377,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     logged.mockRestore();
   });
 
-  it('stores the sync record with the snapshot taken beside it, never with an older one', async () => {
+  it('stores the sync checkpoint with the snapshot taken beside it, never with an older one', async () => {
     const db = getLocalUserDb()!;
     const client = await reload();
     client.setQueryData(productKey('org-1'), [{ id: 'p1' }]);
@@ -395,7 +395,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
   });
 
   // A catchup that ran first took the restored lists as absent and moved past changes they lack.
-  it('invalidates every restored query when a catchup gave the page a record before the restore ended', async () => {
+  it('invalidates every restored query when a catchup gave the page a checkpoint before the restore ended', async () => {
     const client = await reload();
     client.setQueryData(productKey('org-1'), [{ id: 'p1' }]);
     setCursor({ organizationId: 'org-1', productType }, 7);
@@ -412,7 +412,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
   });
 
   // The list of a closed tab was shown as complete to the cursor of a tab that never held it.
-  it('trusts a product query another tab stored only where the tab of the stored record held the same rows as fresh', async () => {
+  it('trusts a product query another tab stored only where the tab of the stored checkpoint held the same rows as fresh', async () => {
     const [same, other, invalidated, member] = [productKey('org-1'), productKey('org-2'), productKey('org-3'), ['member', 'list']];
     const client = await reload();
     for (const queryKey of [same, other, invalidated, member])
@@ -421,14 +421,14 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     setCursor({ organizationId: 'org-1', productType }, 500);
     await save();
     const db = getLocalUserDb()!;
-    const record = await db.meta.get('rq');
-    if (!record) throw new Error('not stored');
+    const entry = await db.meta.get('rq');
+    if (!entry) throw new Error('not stored');
 
-    // The other tab stores its copies, then this tab its record again. A tab's own edit keeps the `seq` from before it.
+    // The other tab stores its copies, then this tab its entry again. A tab's own edit keeps the `seq` from before it.
     for (const queryKey of [same, invalidated]) client.setQueryData(queryKey, [{ id: 'r1', name: 'old', seq: 2 }], { updatedAt: 2000 });
     for (const queryKey of [other, member]) client.setQueryData(queryKey, [{ id: 'r1', name: 'new', seq: 2 }], { updatedAt: 2000 });
     await save();
-    await db.meta.put(record);
+    await db.meta.put(entry);
 
     const next = await reload();
     expect(next.getQueryState(same)?.isInvalidated).toBe(false);
@@ -440,7 +440,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
 });
 
 describe('the queued writes of every tab', () => {
-  // A queue in the shared meta record let a tab's write overwrite another tab's queue: each tab writes its own record.
+  // A queue in the shared meta entry let a tab's write overwrite another tab's queue: each tab writes its own entry.
   it('restores every queued write once: no tab overwrites the queue of another, or takes over one still open', async () => {
     const client = await reload();
     queueWrite(client, [productType, 'update'], { id: 'own' });
@@ -448,7 +448,7 @@ describe('the queued writes of every tab', () => {
     const db = getLocalUserDb()!;
     // A tab that is still open has written its own queue...
     await db.meta.put({
-      key: 'rq:mut:other-live-tab',
+      key: 'rq:mut:other-open-tab',
       timestamp: Date.now(),
       mutations: [storedWrite([productType, 'update'], { id: 'other' })],
     });
@@ -466,11 +466,11 @@ describe('the queued writes of every tab', () => {
       .getAll()
       .map(({ state }) => (state.variables as { id: string }).id);
     expect(ids.sort()).toEqual(['crashed', 'own']);
-    // The open tab keeps its record, the dead one's is taken over, and this tab's own stays until its next write.
-    expect((await tabRecords()).map((record) => record.key).sort()).toEqual(['rq:mut:other-live-tab', `rq:mut:${thisTabId()}`].sort());
+    // The open tab keeps its entry, the dead one's is taken over, and this tab's own stays until its next write.
+    expect((await tabEntries()).map((entry) => entry.key).sort()).toEqual(['rq:mut:other-open-tab', `rq:mut:${thisTabId()}`].sort());
   });
 
-  // The restore deleted a dead tab's record and stored its queue only at this tab's first write, up to a second later.
+  // The restore deleted a dead tab's entry and stored its queue only at this tab's first write, up to a second later.
   it("keeps a dead tab's queue when this tab reloads before its first write", async () => {
     const db = getLocalUserDb()!;
     await db.meta.put({ key: 'rq', timestamp: Date.now() });
@@ -511,8 +511,8 @@ describe('a queued write across a change of its variables shape', () => {
     await save();
     // The store as a release before versions left it: a queue without stamps.
     const db = getLocalUserDb()!;
-    const [record] = await tabRecords();
-    await db.meta.put({ ...record, mutations: (record.mutations ?? []).map(({ meta: _stamp, ...mutation }) => mutation) });
+    const [entry] = await tabEntries();
+    await db.meta.put({ ...entry, mutations: (entry.mutations ?? []).map(({ meta: _stamp, ...mutation }) => mutation) });
 
     const restored = await reload();
 

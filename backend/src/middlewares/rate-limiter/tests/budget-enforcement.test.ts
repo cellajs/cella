@@ -139,7 +139,7 @@ describe('points budget enforcement (end to end)', () => {
       expect((await hammer(app, 130)).allowed).toBe(100);
     });
 
-    it('refuses in-process counting for a window longer than an hour, which the counter would drop an idle key inside', () => {
+    it('refuses in-process counting for a window longer than an hour, which the counter would drop an idle limiter key inside', () => {
       const daily = { points: 10, duration: 60 * 60 * 24 };
       expect(() => rateLimiter('limit', 'daily', ['tenantId'], { limits: daily, countsInProcess: true })).toThrow('at most an hour');
     });

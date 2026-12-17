@@ -61,12 +61,12 @@ export const requireTenantInvites = ({ kind }: { kind: TenantKind }): void => {
 };
 
 /**
- * Refuses public sharing in a tenant whose kind shares nothing: a demo hosts no public page.
- * A visitor's read gets the same rule from `publicTenantRead`.
+ * Refuses a share link in a tenant whose kind has none: a demo hosts no public page.
+ * A visitor read gets the same rule from `visitorTenantRead`.
  * @throws AppError 403 `restrict_by_tenant_kind` with the kind in `meta.kind`.
  */
-export const requireTenantPublicSharing = ({ kind }: { kind: TenantKind }): void => {
-  if (appConfig.tenantKinds[kind].publicSharing) return;
+export const requireTenantShareLinks = ({ kind }: { kind: TenantKind }): void => {
+  if (appConfig.tenantKinds[kind].shareLinks) return;
   throw new AppError(403, 'restrict_by_tenant_kind', 'warn', { meta: { resource: 'public', kind } });
 };
 

@@ -11,7 +11,7 @@ export type QueryMeta = {
   suppressGlobalErrorToast?: boolean | ((error: ApiError) => boolean);
   /** Version of a persisted mutation's variables shape; set by the persister. */
   variablesVersion?: number;
-  /** The form a create was sent from, whose draft takes the values back on a refusal (`refused-drafts.ts`). */
+  /** The form a create was sent from, which takes the values back on a refusal (`refused-values.ts`). */
   draftFormId?: string;
 };
 

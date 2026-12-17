@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { appConfig, hierarchy, pathSegments } from 'shared';
-import { backgroundTierMs, userReadShare } from 'shared/sync/sync-pace';
+import { backgroundTierMs, userReadFraction } from 'shared/sync/sync-pace';
 import { rateLimitWaitMs } from '~/lib/rate-limits';
 import { isFilterSegment } from '~/query/lists/create-query-keys';
 import { hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
@@ -44,7 +44,7 @@ export interface SyncTier {
 const tierOnScreen: SyncTier = { min: 0, max: 0 };
 const tierBackground: SyncTier = backgroundTierMs;
 
-/** Rows below the organization show when a mounted list reads them: slug and board routes do not name every home. */
+/** Rows below the organization show when a mounted list fetches them: slug and board routes do not name every home. */
 export function isPathOnScreen(organizationId: string, path: string): boolean {
   if (getRouteOrganizationId() !== organizationId) return false;
   const [, ...channelIds] = pathSegments(path);
@@ -54,5 +54,5 @@ export function isPathOnScreen(organizationId: string, path: string): boolean {
 /** The one sync priority: rows on screen read live, the others in the background. */
 export function getSyncTier(organizationId: string, path: string): SyncTier {
   if (!isPathOnScreen(organizationId, path)) return tierBackground;
-  return document.hidden || rateLimitWaitMs(userReadShare) > 0 ? tierBackground : tierOnScreen;
+  return document.hidden || rateLimitWaitMs(userReadFraction) > 0 ? tierBackground : tierOnScreen;
 }

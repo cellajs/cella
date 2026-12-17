@@ -2,7 +2,7 @@
 
 import { getTableName } from 'drizzle-orm';
 import { appConfig, hierarchy } from 'shared';
-import type { RetentionAnchor, RetentionEntity, RetentionKey, RetentionRecord, RetentionRule, RetentionSchedule } from 'shared/retention-schedule';
+import type { RetentionAnchor, RetentionDataKind, RetentionEntity, RetentionKey, RetentionRule, RetentionSchedule } from 'shared/retention-schedule';
 import {
   copyRules,
   expiryRules,
@@ -76,7 +76,7 @@ export function describeRetention(): RetentionSchedule {
     };
   });
 
-  const records: RetentionRecord[] = [
+  const dataKinds: RetentionDataKind[] = [
     ...expiryRules.map((expiry) => ({ table: expiryTableOf(expiry), what: expiry.what, ...rule(expiry.period, expiry.anchor, 'retention') })),
     ...sweepRules.map(({ table, what, period, anchor, cap }) => ({
       table,
@@ -94,5 +94,5 @@ export function describeRetention(): RetentionSchedule {
   const steps = appRetentionSteps.map(({ what }) => ({ what }));
   const copies = copyRules.map(({ what, period, anchor }) => ({ what, period, days: retention[period], anchor }));
 
-  return { jobs, entities, records, steps, copies };
+  return { jobs, entities, dataKinds, steps, copies };
 }

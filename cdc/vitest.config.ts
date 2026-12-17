@@ -4,11 +4,11 @@ import path from 'node:path';
 import { testCdcDatabaseUrl } from 'shared/testing/test-db';
 import { defineProject } from 'vitest/config';
 
-const testMode = process.env.TEST_MODE || 'core';
+const testSuite = process.env.TEST_SUITE || 'core';
 
 // Same gating as the Yjs relay's Vitest config.
 const excludePatterns = ['**/node_modules/**'];
-if (testMode === 'core') excludePatterns.push('src/tests/integration/**');
+if (testSuite === 'core') excludePatterns.push('src/tests/integration/**');
 
 export default defineProject({
   resolve: {
@@ -24,7 +24,7 @@ export default defineProject({
     include: ['src/**/*.test.ts'],
     exclude: excludePatterns,
     // Integration files share one database: the file running the pipeline would record the rows other files write.
-    fileParallelism: testMode === 'core',
+    fileParallelism: testSuite === 'core',
     env: {
       NODE_ENV: 'test',
       DATABASE_CDC_URL: testCdcDatabaseUrl,

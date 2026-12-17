@@ -13,7 +13,7 @@ import { useCanUploadAttachments } from '~/modules/attachment/helpers/use-can-up
 import type { BlockNoteContentApi } from '~/modules/common/blocknote/blocknote-editor';
 import { openConfirm } from '~/modules/common/confirm/open-confirm';
 import type { CallbackArgs } from '~/modules/common/form/types';
-import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
+import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { LazyBlockNoteContentFormField } from '~/modules/common/form-fields/lazy-blocknote-form-field';
@@ -47,7 +47,7 @@ export function UpdateOrganizationDetailsForm({ organization, callback }: Update
 
   const formOptions: UseFormProps<FormValues> = { resolver: formResolver(formSchema), defaultValues: toFormValues(organization) };
 
-  const form = useFormWithDraft<FormValues>(updateOrganizationDetailsFormId(organization.id), { formOptions });
+  const form = useFormWithUnsaved<FormValues>(updateOrganizationDetailsFormId(organization.id), { formOptions });
 
   // The editor reads its content once, at creation: a reset remounts it to show the saved text.
   const [editorKey, setEditorKey] = useState(0);

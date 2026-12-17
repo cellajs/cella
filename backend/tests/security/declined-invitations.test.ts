@@ -49,14 +49,14 @@ describe('Rejected invitations', async () => {
     const organization = await createTestOrganization();
     const invitee = await createTestUser('declined-invitee@security-test.com');
     const sessionCookie = await createTestSession(invitee);
-    const { inactiveMembership } = await createInvitation({ organization, email: invitee.email, createdBy: invitee.id, userId: invitee.id });
+    const { invitation } = await createInvitation({ organization, email: invitee.email, createdBy: invitee.id, userId: invitee.id });
 
-    expect((await respond(inactiveMembership.id, 'decline', sessionCookie)).response.status).toBe(200);
+    expect((await respond(invitation.id, 'decline', sessionCookie)).response.status).toBe(200);
 
-    const { response, error } = await respond(inactiveMembership.id, 'accept', sessionCookie);
+    const { response, error } = await respond(invitation.id, 'accept', sessionCookie);
     await expectRefusal({ response, error }, 404, 'not_found');
     expect(await membershipsIn(invitee.id, organization.id)).toEqual([]);
-    expect(await declinedAtOf(inactiveMembership.id)).not.toBeNull();
+    expect(await declinedAtOf(invitation.id)).not.toBeNull();
   });
 
   it('must not accept a declined invitation via a surviving invitation token', async () => {
@@ -64,13 +64,13 @@ describe('Rejected invitations', async () => {
     const invitee = await createTestUser('declined-token-invitee@security-test.com');
     const sessionCookie = await createTestSession(invitee);
     // A decline retires the invitation's tokens; a token row that survives anyway must still lead nowhere.
-    const { inactiveMembership, invitationCookie } = await createInvitation({
+    const { invitation, invitationCookie } = await createInvitation({
       organization,
       email: invitee.email,
       createdBy: invitee.id,
       token: 'invoked',
     });
-    await storeDecline(inactiveMembership.id);
+    await storeDecline(invitation.id);
 
     const { response, error } = await call(acceptInvitationToken, {
       headers: { ...defaultHeaders, Cookie: [sessionCookie, invitationCookie].join('; ') },
@@ -83,7 +83,7 @@ describe('Rejected invitations', async () => {
     const organization = await createTestOrganization();
     const byId = await createTestUser('pending-by-id@security-test.com');
     const byIdInvitation = await createInvitation({ organization, email: byId.email, userId: byId.id });
-    const accepted = await respond(byIdInvitation.inactiveMembership.id, 'accept', await createTestSession(byId));
+    const accepted = await respond(byIdInvitation.invitation.id, 'accept', await createTestSession(byId));
     expect(accepted.response.status).toBe(200);
     expect(await membershipsIn(byId.id, organization.id)).toHaveLength(1);
 
@@ -99,16 +99,16 @@ describe('Rejected invitations', async () => {
   it('must not bind a declined invitation via an inbox proof', async () => {
     const owner = await createTestUser('proven-owner@security-test.com');
     const declined = await createInvitation({ organization: await createTestOrganization(), email: owner.email, createdBy: owner.id });
-    await storeDecline(declined.inactiveMembership.id);
+    await storeDecline(declined.invitation.id);
     const pending = await createInvitation({ organization: await createTestOrganization(), email: owner.email, createdBy: owner.id });
 
     expect(await recordEmailProof({ var: { db } }, { userId: owner.id, email: owner.email, via: 'magic' })).toBe(true);
 
     const boundUserOf = async (id: string) =>
       (await db.select({ userId: invitationsTable.userId }).from(invitationsTable).where(eq(invitationsTable.id, id)))[0]?.userId;
-    expect(await boundUserOf(declined.inactiveMembership.id)).toBeNull();
+    expect(await boundUserOf(declined.invitation.id)).toBeNull();
     // The pending invitation to the same address is claimed (positive control).
-    expect(await boundUserOf(pending.inactiveMembership.id)).toBe(owner.id);
+    expect(await boundUserOf(pending.invitation.id)).toBe(owner.id);
   });
 
   it('must not reopen a declined invitation before the sweep removes it', async () => {
@@ -116,7 +116,7 @@ describe('Rejected invitations', async () => {
     const admin = await createOrgUser(call, organization.tenantId, organization.id, 'hold-admin', adminRole);
     const email = 'declined-recently@security-test.com';
     const declined = await createInvitation({ organization, email, createdBy: admin.id });
-    await storeDecline(declined.inactiveMembership.id);
+    await storeDecline(declined.invitation.id);
     const path = { tenantId: organization.tenantId, organizationId: organization.id };
     const headers = { ...defaultHeaders, Cookie: admin.sessionCookie };
 
@@ -124,12 +124,12 @@ describe('Rejected invitations', async () => {
     expect(invited.response.status).toBe(200);
     expect(invited.data).toMatchObject({ outcomes: [{ email, outcome: 'declined', declinedAt: expect.any(String) }] });
     expect(emailsTo(email)).toEqual([]);
-    expect(await declinedAtOf(declined.inactiveMembership.id)).not.toBeNull();
+    expect(await declinedAtOf(declined.invitation.id)).not.toBeNull();
 
     // Withdrawing the declined row is refused: the next invite would start a fresh invitation.
-    const withdrawn = await call(deleteInvitation, { path: { ...path, invitationId: declined.inactiveMembership.id }, headers });
+    const withdrawn = await call(deleteInvitation, { path: { ...path, invitationId: declined.invitation.id }, headers });
     await expectRefusal(withdrawn, 404, 'not_found');
-    expect(await declinedAtOf(declined.inactiveMembership.id)).not.toBeNull();
+    expect(await declinedAtOf(declined.invitation.id)).not.toBeNull();
   });
 
   it('must not list or count a declined invitation as pending', async () => {
@@ -142,7 +142,7 @@ describe('Rejected invitations', async () => {
       .where(eq(tenantsTable.id, organization.tenantId));
     const admin = await createOrgUser(call, organization.tenantId, organization.id, 'declined-admin', adminRole);
     const declined = await createInvitation({ organization, email: 'declined-address@security-test.com', createdBy: admin.id });
-    await storeDecline(declined.inactiveMembership.id);
+    await storeDecline(declined.invitation.id);
     await createInvitation({ organization, email: 'pending-address@security-test.com', createdBy: admin.id });
 
     const query = new URLSearchParams({ channelId: organization.id, channelType: 'organization' });

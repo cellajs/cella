@@ -10,14 +10,14 @@ import type { bundleListQuerySchema } from '#/modules/bundle/bundle-schema';
 import type { OrderBy } from '#/schemas/common-schemas';
 import { getOrderColumns } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
-import { type SeqRange, seqRangeRead } from '#/utils/seq-range';
+import { type SeqRange, seqRangeFetch } from '#/utils/seq-range';
 import { searchFilter } from '#/utils/sql';
 
 /** Inserts the bundle and returns it; empty when a row with its id exists. */
 export const insertBundle = async (ctx: DbContext, bundle: InsertBundleModel) =>
   ctx.var.db.insert(bundlesTable).values(bundle).onConflictDoNothing().returning();
 
-/** The live bundle with its secret column, locked until the enclosing transaction ends; access is not checked. */
+/** The active bundle with its secret column, locked until the enclosing transaction ends; access is not checked. */
 export const lockBundle = async (ctx: DbContext, { id, tenantId, organizationId }: { id: string; tenantId: string; organizationId: string }) => {
   const rows = await ctx.var.db
     .select()
@@ -43,8 +43,8 @@ export const findBundleStorage = async (ctx: DbContext, { id, organizationId }: 
   return rows.at(0);
 };
 
-/** How many live bundles `createdBy` holds in the request's tenant. */
-export const countLiveBundlesOf = async (ctx: ActorContext, createdBy: string) => {
+/** How many active bundles `createdBy` holds in the request's tenant. */
+export const countActiveBundlesOf = async (ctx: ActorContext, createdBy: string) => {
   const [row] = await ctx.var.db
     .select({ total: count() })
     .from(bundlesTable)
@@ -75,13 +75,13 @@ interface FindBundlesPageOpts extends OrderBy<typeof bundleListQuerySchema> {
 /** A page of bundles as served. */
 export const findBundlesPage = async (ctx: ActorContext, opts: FindBundlesPageOpts) => {
   const { db } = ctx.var;
-  const { q, sort, order, limit, offset, range } = opts;
-  const rangeRead = seqRangeRead(bundlesTable, range);
-  const filters = [...opts.filters, ...rangeRead.where];
+  const { q, field, direction, limit, offset, range } = opts;
+  const rangeFetch = seqRangeFetch(bundlesTable, range);
+  const filters = [...opts.filters, ...rangeFetch.where];
   const search = searchFilter([bundlesTable.name], q);
   if (search) filters.push(search);
 
-  const orderBy = rangeRead.orderBy ?? getOrderColumns({ sort, order, columns: bundleOrderColumns, tieBreaker: bundlesTable.id });
+  const orderBy = rangeFetch.orderBy ?? getOrderColumns({ field, direction, columns: bundleOrderColumns, tieBreaker: bundlesTable.id });
   const whereClause = and(...filters);
   const itemsQuery = db
     .select(servedColumns(bundlesTable))

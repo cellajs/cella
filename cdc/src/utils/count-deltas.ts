@@ -2,8 +2,8 @@
 
 import type { ActivityAction, EntityHierarchy, EntityType } from 'shared';
 import { hierarchy } from 'shared';
-import { entityCountHomePrefix, entityCountPrefix, signalVersionPrefix } from '#/modules/entities/counter-keys';
-import { type VersionedSignal, versionedSignalsOf } from '#/modules/entities/stream/versioned-signals';
+import { entityCountHomePrefix, entityCountPrefix, signalCounterPrefix } from '#/modules/entities/counter-keys';
+import { type CountedSignal, countedSignalsOf } from '#/modules/entities/stream/counted-signals';
 import type { CdcActivity } from '../pipeline/parse-message';
 import type { CdcRowData, TableMeta } from '../types';
 import { isCountableRow } from './countability';
@@ -13,13 +13,13 @@ import { getStringValue } from './get-string-value';
 export interface CountDelta {
   /** The channel whose `channel_counters` row takes the deltas. */
   channelKey: string;
-  /** An activity stamp key (`e:li:h:<type>`, `e:lu:h:<type>`) carries epoch ms and merges as a maximum. */
+  /** An activity time key (`e:li:h:<type>`, `e:lu:h:<type>`) carries epoch ms and merges as a maximum. */
   deltas: Record<string, number>;
 }
 
 /**
- * Counter deltas of one change, plus a version bump on its organization's row per versioned signal the change moves.
- * @param signals - Defaults to the versioned signals of the table's type for this action.
+ * Counter deltas of one change, plus a counter bump on its organization's row per counted signal the change moves.
+ * @param signals - Defaults to the counted signals of the table's type for this action.
  */
 export function getCountDeltas(
   tableMeta: TableMeta,
@@ -27,12 +27,12 @@ export function getCountDeltas(
   newRow: CdcRowData,
   oldRow: CdcRowData | null,
   h: EntityHierarchy = hierarchy,
-  signals: VersionedSignal[] = versionedSignalsOf(tableMeta.type, activity.action, h),
+  signals: CountedSignal[] = countedSignalsOf(tableMeta.type, activity.action, h),
 ): CountDelta[] {
   const deltas = getTableDeltas(tableMeta, activity, newRow, oldRow, h);
   if (!activity.organizationId || signals.length === 0) return deltas;
-  const versions = Object.fromEntries(signals.map(({ type }) => [`${signalVersionPrefix}${type}`, 1]));
-  return [...deltas, { channelKey: activity.organizationId, deltas: versions }];
+  const signalBumps = Object.fromEntries(signals.map(({ type }) => [`${signalCounterPrefix}${type}`, 1]));
+  return [...deltas, { channelKey: activity.organizationId, deltas: signalBumps }];
 }
 
 function getTableDeltas(
@@ -57,19 +57,19 @@ function getTableDeltas(
     const countAction = deriveCountAction(tableMeta.type, action, newRow, oldRow);
     const deltas = countAction ? getEntityDeltas(countAction, organizationId, tableMeta.type, newRow, oldRow, h) : [];
 
-    // A create or an update stamps the home channel; a publish arrives as a create, and a restore stamps nothing.
+    // A create or an update moves the home channel's activity time; a publish arrives as a create, and a restore moves none.
     if (h.isProduct(tableMeta.type) && countAction !== null && countAction !== 'delete') {
-      const stampKey =
+      const activityAtKey =
         action === 'create' && countAction === 'create' ? `e:li:h:${tableMeta.type}` : countAction === 'update' ? `e:lu:h:${tableMeta.type}` : null;
-      if (stampKey) {
-        // `e:li:h:` prefers `publishedAt` for CDC and the recalculation to stamp the same instant.
-        const stampSource = stampKey.startsWith('e:li:')
+      if (activityAtKey) {
+        // `e:li:h:` prefers `publishedAt` for CDC and the recalculation to record the same instant.
+        const activityAtSource = activityAtKey.startsWith('e:li:')
           ? (getStringValue(newRow, 'publishedAt') ?? getStringValue(newRow, 'createdAt'))
           : getStringValue(newRow, 'updatedAt');
-        const parsedMs = stampSource ? Date.parse(stampSource) : Number.NaN;
+        const parsedMs = activityAtSource ? Date.parse(activityAtSource) : Number.NaN;
         deltas.push({
           channelKey: h.resolveHomeId(tableMeta.type, newRow) ?? organizationId,
-          deltas: { [stampKey]: Number.isNaN(parsedMs) ? Date.now() : parsedMs },
+          deltas: { [activityAtKey]: Number.isNaN(parsedMs) ? Date.now() : parsedMs },
         });
       }
     }
@@ -119,7 +119,7 @@ function getMembershipDelta(action: ActivityAction, newRow: CdcRowData, oldRow: 
   return null;
 }
 
-/** `m:c:pending` counts held and pending invitations, never a declined one. */
+/** `m:c:pending` counts draft and pending invitations, never a declined one. */
 function getInvitationDelta(action: ActivityAction, newRow: CdcRowData, oldRow: CdcRowData | null): CountDelta | null {
   const channelId = getStringValue(newRow, 'channelId');
   if (!channelId) return null;

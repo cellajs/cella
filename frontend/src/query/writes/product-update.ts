@@ -15,9 +15,9 @@ import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
 import { type AnswerFields, mergeAnsweredRow } from '~/query/writes/answered-row';
 import { sendQueuedUpdates, type UpdateSenders } from '~/query/writes/batched-update';
+import { createEntityError } from '~/query/writes/entity-error';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 import { queuedUpdateOf, type UpdateVariables } from '~/query/writes/mutation-variables';
-import { createResourceError } from '~/query/writes/resource-error';
 import { createStxForUpdate } from '~/query/writes/stx';
 
 interface ProductRow extends RowBase {
@@ -29,7 +29,7 @@ interface ProductRow extends RowBase {
 
 interface ProductUpdateConfig<TOps, TRow> extends UpdateSenders<TOps, TRow> {
   keys: EntityKeys & { all: [ProductEntityType] };
-  /** Per field, the columns the server stamps when it stores that field. */
+  /** Per field, the columns the server derives when it stores that field. */
   derivedKeys?: AnswerFields['derivedKeys'];
 }
 
@@ -61,10 +61,10 @@ export function patchRow(entityType: ProductEntityType, id: string, ops: object)
 }
 
 /** Puts back the row an edit replaced; false when the row left the cache meanwhile, which a rollback must not undo. */
-export function restoreRow(previous: ProductRow): boolean {
+export function putBackRow(previous: ProductRow): boolean {
   if (!findInCache(previous.entityType, previous.id)) return false;
   overwriteRows([previous]);
-  // Embedded copies hold the edit under a newer stamp than the restored row: the hosts refetch.
+  // Embedded copies hold the edit under a newer HLC timestamp than the row put back: the hosts refetch.
   invalidateEmbeddingHosts(previous.entityType, previous.organizationId);
   return true;
 }
@@ -77,7 +77,7 @@ export function writeAnsweredRow(answered: ProductRow, fields: AnswerFields): vo
   patchEmbeddingHostsOf(answered.entityType, [answered.id], 'update');
 }
 
-/** A product's update mutation for its live hook and its offline-replay defaults, composed of the three steps above. */
+/** A product's update mutation for its hook and its offline-replay defaults, composed of the three steps above. */
 export function productUpdateOptions<TRow extends ProductRow, TOps extends object>({
   keys,
   derivedKeys,
@@ -86,7 +86,7 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
   batchable,
 }: ProductUpdateConfig<TOps, TRow>): UseMutationOptions<TRow, ApiError, UpdateVariables<TOps>, { previous: ProductRow | undefined }> {
   const [entityType] = keys.all;
-  const handleError = createResourceError(entityType);
+  const handleError = createEntityError(entityType);
 
   return {
     mutationKey: keys.update,
@@ -94,13 +94,13 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
     mutationFn: (variables, context) => sendQueuedUpdates(variables, context, { single, many, batchable }),
     meta: { suppressGlobalErrorToast: true },
     onMutate: async ({ id, ops }) => {
-      // A list read under way keeps the rows of pending mutations as cached; a detail read would replace the edit.
+      // A list fetch under way keeps the rows of pending mutations as cached; a detail fetch would replace the edit.
       await cancelKeepingInvalidated(keys.detail.byId(id));
       return { previous: patchRow(entityType, id, ops) };
     },
     onError: (error, _variables, context) => {
       // Deleted while the update was under way: nothing to report.
-      if (context?.previous && !restoreRow(context.previous)) return;
+      if (context?.previous && !putBackRow(context.previous)) return;
       handleError('update', error);
     },
     onSuccess: (updated, { ops }) => writeAnsweredRow(updated, { mutatedKeys: ops ? Object.keys(ops) : [], derivedKeys }),
@@ -113,7 +113,7 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
   };
 }
 
-/** A product update's variables, stamped as the edit is made: each scalar field takes a stamp, a set delta none. */
+/** A product update's variables, timestamped as the edit is made: each scalar field takes an HLC timestamp, a set delta none. */
 export function productUpdateVariables<TOps extends object>(
   { tenantId, organizationId }: QueryOrgContext,
   id: string,

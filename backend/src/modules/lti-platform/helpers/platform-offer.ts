@@ -12,7 +12,7 @@ export const ltiIssuerPaths = {
   authorization: '/lti/authorize',
 } as const;
 
-/** The address of one of the platform's LTI routes, under the issuer. */
+/** The URL of one of the platform's LTI routes, under the issuer. */
 export const ltiIssuerUrl = (route: keyof typeof ltiIssuerPaths) => `${appConfig.oauthUrl}${ltiIssuerPaths[route]}`;
 
 /** The message types an LTI tool may register for: the platform launches into a resource link and nothing else. */
@@ -24,7 +24,7 @@ const ltiFieldClaims = {
   picture: ['picture'],
 } as const satisfies Record<LtiReleasableField, readonly string[]>;
 
-/** Every claim a launch can carry about the person: the issuer and subject always, the others once released. */
+/** Every claim a launch can carry about the person: the issuer and the OIDC subject always, the others once released. */
 export const ltiClaimsSupported: readonly string[] = ['iss', 'sub', ...Object.values(ltiFieldClaims).flat()];
 
 /** The platform's OpenID configuration (LTI Dynamic Registration 1.0, section 2.1). */
@@ -34,7 +34,7 @@ export const ltiPlatformConfiguration = ({ jwksUri, tokenEndpoint }: { jwksUri: 
   registration_endpoint: ltiIssuerUrl('registration'),
   jwks_uri: jwksUri,
   token_endpoint: tokenEndpoint,
-  // The client assertion's audience. The token endpoint's own address is accepted only at the host the provider sees.
+  // The client assertion's audience. The token endpoint's own URL is accepted only at the host the provider sees.
   authorization_server: appConfig.oauthUrl,
   token_endpoint_auth_methods_supported: ['private_key_jwt'],
   token_endpoint_auth_signing_alg_values_supported: ['RS256'],

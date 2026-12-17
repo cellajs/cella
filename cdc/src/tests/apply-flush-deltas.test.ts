@@ -63,7 +63,7 @@ describe('applyFlushDeltas', () => {
     expect(changes[2].seq).toBe(5);
   });
 
-  it('phase 1 merges sequence + org counts; phase 2 writes the org frontier, the other counts and the stamp-back', async () => {
+  it('phase 1 merges sequence + org counts; phase 2 writes the org frontier, the other counts and the seq written back', async () => {
     upsertReturnValue = { sequence: 2, 'e:c:task': 2 };
 
     const changes = [mockChange('t1'), mockChange('t2')];
@@ -81,14 +81,14 @@ describe('applyFlushDeltas', () => {
     // Phase-1 org reservation, then the org frontier and the proj-1 counts in one statement.
     const upserts = dbOps.filter((op) => op.type === 'upsert');
     expect(upserts.map((op) => op.channelKeys)).toEqual([['org-1'], ['org-1', 'proj-1']]);
-    // Per table: the rows are locked in id order, then stamped by one bulk UPDATE.
+    // Per table: the rows are locked in id order, then sequenced by one bulk UPDATE.
     const executes = dbOps.filter((op) => op.type === 'execute');
     expect(executes).toHaveLength(2);
     expect(executes[0].sql).toContain('FOR NO KEY UPDATE');
     expect(executes[1].sql).toContain('UPDATE');
   });
 
-  it('every stamped change bumps the frontier: tombstones of published rows included', async () => {
+  it('every sequenced change bumps the frontier: tombstones of published rows included', async () => {
     // Drafts never reach apply: the publication row filter and the parse-message guard remove them.
     upsertReturnValue = { sequence: 2 };
 
@@ -113,7 +113,7 @@ describe('applyFlushDeltas', () => {
     expect(dbOps.filter((op) => op.type === 'execute')).toHaveLength(2);
   });
 
-  it('stamps a row that changed twice in one flush once, with its last position', async () => {
+  it('sequences a row that changed twice in one flush once, with its last position', async () => {
     upsertReturnValue = { sequence: 3 };
     const changes = [mockChange('t1'), mockChange('t2'), mockChange('t1')];
 
@@ -121,8 +121,9 @@ describe('applyFlushDeltas', () => {
 
     // Each change keeps the position it was given, for its message to the API.
     expect(changes.map((change) => change.seq)).toEqual([1, 2, 3]);
-    const stamp = vi.mocked(db.execute).mock.calls.at(-1)?.[0] as unknown as { queryChunks: unknown[] };
-    const params = JSON.stringify(stamp.queryChunks);
+    // The mock types its argument as a query; the test reads the SQL object drizzle passed.
+    const sequencing = vi.mocked(db.execute).mock.calls.at(-1)?.[0] as unknown as { queryChunks: unknown[] };
+    const params = JSON.stringify(sequencing.queryChunks);
     expect(params.match(/"t1"/g)).toHaveLength(1);
     expect(params.match(/"t2"/g)).toHaveLength(1);
   });
@@ -146,7 +147,7 @@ describe('mergeDelta', () => {
     expect(merged({ membership: 2, 'e:c:task': 1 }, { 'e:c:task': 2, 'm:c:admin': 1 })).toEqual({ membership: 2, 'e:c:task': 3, 'm:c:admin': 1 });
   });
 
-  it('must not add up activity stamps: the later one stays', () => {
+  it('must not add up activity times: the later one stays', () => {
     const held = { 'e:li:h:task': 1_751_000_000_000, 'e:lu:h:task': 1_751_000_000_000 };
 
     expect(merged({ ...held }, { 'e:li:h:task': 1_750_000_000_000, 'e:lu:h:task': 1_750_000_000_000 })).toEqual(held);

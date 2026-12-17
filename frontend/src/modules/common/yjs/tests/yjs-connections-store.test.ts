@@ -216,10 +216,10 @@ afterEach(async () => {
 const keyOf = (entityId: string) => ({ entityType: 'attachment' as const, entityId });
 const keyPath = (entityId: string) => ['attachment', entityId] as ['attachment', string];
 
-/** Stores a document as an earlier page left it: `text`, of `generation`, with its edit unsynced when asked. */
-async function seedStored(entityId: string, text: string, opts: { generation?: string; unsynced?: boolean } = {}) {
+/** Stores a document as an earlier page left it: `text`, of `seedId`, with its edit unsynced when asked. */
+async function seedStored(entityId: string, text: string, opts: { seedId?: string; unsynced?: boolean } = {}) {
   const doc = new Y.Doc();
-  const writer = createYDocWriter({ ...keyOf(entityId), ...scope }, doc, opts.generation ?? 'gen-1');
+  const writer = createYDocWriter({ ...keyOf(entityId), ...scope }, doc, opts.seedId ?? 'gen-1');
   await flushYjsStore();
   let update: Uint8Array = new Uint8Array();
   doc.once('update', (u: Uint8Array) => {
@@ -234,7 +234,7 @@ async function seedStored(entityId: string, text: string, opts: { generation?: s
   await flushYjsStore();
 }
 
-/** Mounts one editor's connection, as the host does once it holds a token. */
+/** Mounts one editor's connection, as the editor's component does once it holds a token. */
 async function mountConnection(entityId = `doc-${++counter}`) {
   tokens.set(entityId, 'token-v1');
   let latest: Hook = null;
@@ -248,17 +248,17 @@ async function mountConnection(entityId = `doc-${++counter}`) {
   return { entityId, provider, state: () => latest, conn: () => findConnection(`attachment:${entityId}`)! };
 }
 
-/** The relay announces the document's generation, before every handshake answer. */
-const announce = (provider: MockProvider, generation: string) =>
+/** The relay announces the document's seed id, before every handshake answer. */
+const announce = (provider: MockProvider, seedId: string) =>
   act(async () => {
-    const decoder = decoding.createDecoder(encoding.encode((encoder) => encoding.writeVarString(encoder, generation)));
+    const decoder = decoding.createDecoder(encoding.encode((encoder) => encoding.writeVarString(encoder, seedId)));
     provider.messageHandlers[4]?.(undefined, decoder, provider, true, 4);
   });
-const handshake = (provider: MockProvider, generation = 'gen-1') =>
+const handshake = (provider: MockProvider, seedId = 'gen-1') =>
   act(async () => {
     provider.openSocket();
     provider.sendSync(0);
-    const decoder = decoding.createDecoder(encoding.encode((encoder) => encoding.writeVarString(encoder, generation)));
+    const decoder = decoding.createDecoder(encoding.encode((encoder) => encoding.writeVarString(encoder, seedId)));
     provider.messageHandlers[4]?.(undefined, decoder, provider, true, 4);
     provider.synced = true;
     provider.emit('sync', true);
@@ -284,7 +284,7 @@ const settled = async () => {
 };
 
 describe('yjs connection with the store: loading before connect', () => {
-  it("must not merge a late load of another generation: its unsynced edits are parked, and the document keeps the relay's", async () => {
+  it("must not merge a late load of another seed id: its unsynced edits are parked, and the document keeps the relay's", async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await seedStored('slow-2', 'old history', { unsynced: true });
     let open = () => {};
@@ -302,7 +302,7 @@ describe('yjs connection with the store: loading before connect', () => {
     expect(parked).toMatchObject({ reason: 'replaced' });
     expect(await db.yDocs.get(keyPath('slow-2'))).toBeUndefined();
     expect(provider.doc.getText('t').toString()).toBe('');
-    expect(conn().generation).toBe('gen-2');
+    expect(conn().seedId).toBe('gen-2');
   });
 
   it('must not connect once a slow load answers when a token refusal stopped the connection meanwhile', async () => {
@@ -331,7 +331,7 @@ describe('yjs connection with the store: opened for editing', () => {
     expect(await db.yDocs.get(keyPath(focused.entityId))).toBeUndefined();
     await handshake(focused.provider);
     await settled();
-    expect(await db.yDocs.get(keyPath(focused.entityId))).toMatchObject({ generation: 'gen-1', unsynced: 0 });
+    expect(await db.yDocs.get(keyPath(focused.entityId))).toMatchObject({ seedId: 'gen-1', unsynced: 0 });
     await act(async () => root?.unmount());
 
     // A warm editor, synced but never focused or edited, stores nothing; its first local edit stores a local row.
@@ -468,14 +468,14 @@ describe('yjs connection with the store: an upload that outlives its editor', ()
     hold?.release();
   });
 
-  it("must not write an upload's end into a document a rebuild replaced: the hold waits for the fresh one to sync, and gives none once it stopped", async () => {
+  it("must not write an upload's end into a document a rebuild replaced: the hold waits for the new one to sync, and gives none once it stopped", async () => {
     const { provider, state, conn } = await mountConnection();
     await handshake(provider);
     const hold = state()?.holdDocument(['block-1']);
     await announce(provider, 'gen-2');
     const rebuilt = providers.at(-1)!;
     expect(rebuilt).not.toBe(provider);
-    // The fresh document's presence names the block too
+    // The new document's presence names the block too
     expect((conn().parts.awareness as unknown as MockAwareness).setLocalStateField).toHaveBeenLastCalledWith('uploads', {
       by: null,
       blocks: ['block-1'],
@@ -526,7 +526,7 @@ describe('yjs connection with the store: sign-out', () => {
 
 describe('yjs connection with the store: other tabs', () => {
   function otherTab() {
-    const received: { type: string; key: string; generation: string; update?: Uint8Array; vector?: Uint8Array; rowId?: number | null }[] = [];
+    const received: { type: string; key: string; seedId: string; update?: Uint8Array; vector?: Uint8Array; rowId?: number | null }[] = [];
     const channel = new BroadcastChannel(`test:${owner}:ydoc-tabs:2`);
     channel.onmessage = (event) => received.push(event.data);
     return { channel, received };
@@ -539,14 +539,14 @@ describe('yjs connection with the store: other tabs', () => {
     return Y.encodeStateAsUpdate(peer, before);
   };
 
-  it('applies an update to a connection of the same document and generation, and ignores another generation’s', async () => {
+  it('applies an update to a connection of the same document and seed id, and ignores another seed id’s', async () => {
     await seedStored('tabs-1', 'base ');
     const tab = otherTab();
     const { provider } = await mountConnection('tabs-1');
     await vi.waitFor(() => expect(provider.doc.getText('t').toString()).toBe('base '));
 
-    tab.channel.postMessage({ type: 'update', key: 'attachment:tabs-1', generation: 'gen-2', update: peerEdit(provider.doc, 'stale'), rowId: 1 });
-    tab.channel.postMessage({ type: 'update', key: 'attachment:tabs-1', generation: 'gen-1', update: peerEdit(provider.doc, 'peer'), rowId: 2 });
+    tab.channel.postMessage({ type: 'update', key: 'attachment:tabs-1', seedId: 'gen-2', update: peerEdit(provider.doc, 'stale'), rowId: 1 });
+    tab.channel.postMessage({ type: 'update', key: 'attachment:tabs-1', seedId: 'gen-1', update: peerEdit(provider.doc, 'peer'), rowId: 2 });
 
     await vi.waitFor(() => expect(provider.doc.getText('t').toString()).toBe('base peer'));
     tab.channel.close();
@@ -561,13 +561,13 @@ describe('yjs connection with the store: other tabs', () => {
     provider.doc.on('update', (_update: Uint8Array, origin: unknown) => origins.push(origin));
     const before = (await rows('tabs-2')).length;
 
-    tab.channel.postMessage({ type: 'update', key: 'attachment:tabs-2', generation: 'gen-1', update: peerEdit(provider.doc, 'stored'), rowId: 99 });
+    tab.channel.postMessage({ type: 'update', key: 'attachment:tabs-2', seedId: 'gen-1', update: peerEdit(provider.doc, 'stored'), rowId: 99 });
     await vi.waitFor(() => expect(provider.doc.getText('t').toString()).toBe('base stored'));
     await settled();
     expect(await rows('tabs-2')).toHaveLength(before);
     expect(conn().parts.applied.ids.has(99)).toBe(true);
 
-    tab.channel.postMessage({ type: 'update', key: 'attachment:tabs-2', generation: 'gen-1', update: peerEdit(provider.doc, '!'), rowId: null });
+    tab.channel.postMessage({ type: 'update', key: 'attachment:tabs-2', seedId: 'gen-1', update: peerEdit(provider.doc, '!'), rowId: null });
     await vi.waitFor(() => expect(provider.doc.getText('t').toString()).toBe('base stored!'));
     await settled();
     expect((await rows('tabs-2')).slice(before).map((row) => row.local)).toEqual([0]);
@@ -583,10 +583,10 @@ describe('yjs connection with the store: boot resume', () => {
   it('opens a background connection that fetches its token, uploads through the handshake, and goes once clean', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     await seedStored('resume-1', 'typed offline', { unsynced: true });
-    const record = (await db.yDocs.get(keyPath('resume-1')))!;
+    const entry = (await db.yDocs.get(keyPath('resume-1')))!;
     tokenQuery.mockResolvedValueOnce('token-resume');
 
-    const done = resumeConnection(record);
+    const done = resumeConnection(entry);
     await vi.waitFor(() => expect(providers.at(-1)?.connect).toHaveBeenCalled());
     const provider = providers.at(-1)!;
     expect(provider.params.token).toBe('token-resume');
@@ -636,7 +636,7 @@ describe('yjs connection with the store: offline seed', () => {
   const seedOf = (entityId: string, description: string | null) => buildYjsSeed({ entityType: 'attachment', entityId }, description);
   const fragmentText = (doc: Y.Doc) => doc.getXmlFragment(yjsFragmentName).toString();
 
-  /** Mounts an editor's connection as the host does offline: no token, and the cached description to seed from. */
+  /** Mounts an editor's connection as the editor's component does offline: no token, and the cached description to seed from. */
   async function mountOffline(entityId: string, description: string | null, opts: { token?: string } = {}) {
     if (opts.token) tokens.set(entityId, opts.token);
     let latest: Hook = null;
@@ -662,7 +662,7 @@ describe('yjs connection with the store: offline seed', () => {
     await vi.waitFor(() => expect(state()?.phase).toBe('ready'));
 
     const seed = seedOf(entityId, description);
-    expect(conn().generation).toBe(seed.generation);
+    expect(conn().seedId).toBe(seed.seedId);
     expect(Buffer.from(Y.encodeStateVector(provider.doc)).equals(Buffer.from(Y.encodeStateVectorFromUpdate(seed.state)))).toBe(true);
     expect(fragmentText(provider.doc)).toContain('Written before going offline');
     expect(provider.connect).not.toHaveBeenCalled();
@@ -674,16 +674,16 @@ describe('yjs connection with the store: offline seed', () => {
     await editLocally(provider, 'typed offline');
     await settled();
     expect(state()?.unsaved).toBe(true);
-    expect(await db.yDocs.get(keyPath(entityId))).toMatchObject({ generation: seed.generation, unsynced: 1 });
+    expect(await db.yDocs.get(keyPath(entityId))).toMatchObject({ seedId: seed.seedId, unsynced: 1 });
     expect((await rows(entityId)).map((row) => row.local)).toEqual([1]);
   });
 
-  it('must not seed over a stored copy: the stored document and its generation open, offline too', async () => {
-    await seedStored('seed-2', 'stored text', { generation: 'gen-stored' });
+  it('must not seed over a stored copy: the stored document and its seed id open, offline too', async () => {
+    await seedStored('seed-2', 'stored text', { seedId: 'gen-stored' });
     online = false;
     const { provider, state, conn } = await mountOffline('seed-2', paragraph('cached'));
     await vi.waitFor(() => expect(state()?.phase).toBe('ready'));
-    expect(conn().generation).toBe('gen-stored');
+    expect(conn().seedId).toBe('gen-stored');
     expect(provider.doc.getText('t').toString()).toBe('stored text');
     expect(fragmentText(provider.doc)).toBe('');
   });
@@ -695,7 +695,7 @@ describe('yjs connection with the store: offline seed', () => {
     await vi.waitFor(() => expect(state()?.phase).not.toBe('loading'));
     await settled();
     expect(state()?.phase).not.toBe('ready');
-    expect(conn().generation).toBeNull();
+    expect(conn().seedId).toBeNull();
 
     // A create already sent does not hold the seed back.
     queuedMutations = [{ state: { status: 'success', variables: { data: [{ id: 'seed-4' }] } } }];
@@ -708,7 +708,7 @@ describe('yjs connection with the store: offline seed', () => {
     await vi.waitFor(() => expect(atHand.state()?.phase).not.toBe('loading'));
     await settled();
     expect(atHand.state()?.phase).not.toBe('ready');
-    expect(atHand.conn().generation).toBeNull();
+    expect(atHand.conn().seedId).toBeNull();
     await act(async () => root?.unmount());
 
     online = false;
@@ -729,7 +729,7 @@ describe('yjs connection with the store: offline seed', () => {
     expect(state()?.phase).not.toBe('ready');
     await goOnline(false);
     await vi.waitFor(() => expect(state()?.phase).toBe('ready'));
-    expect(conn().generation).toBe(seedOf(entityId, description).generation);
+    expect(conn().seedId).toBe(seedOf(entityId, description).seedId);
   });
 
   it('merges with the server’s seed of the same description: no rebuild, and the offline edits are saved by the handshake', async () => {
@@ -742,7 +742,7 @@ describe('yjs connection with the store: offline seed', () => {
     expect(state()?.unsaved).toBe(true);
 
     await goOnline(true);
-    await handshake(provider, seedOf(entityId, description).generation);
+    await handshake(provider, seedOf(entityId, description).seedId);
     await relaySaved(provider);
     expect(state()?.rebuilds).toBe(0);
     expect(state()?.unsaved).toBe(false);
@@ -752,7 +752,7 @@ describe('yjs connection with the store: offline seed', () => {
     expect((await rows(entityId)).filter((row) => row.local === 1)).toEqual([]);
   });
 
-  it('parks the offline edits when the server holds another generation, and never seeds that document offline again', async () => {
+  it('parks the offline edits when the server holds another seed id, and never seeds that document offline again', async () => {
     online = false;
     const { entityId, provider, state, conn } = await mountOffline('seed-9', paragraph('stale cache'));
     await vi.waitFor(() => expect(state()?.phase).toBe('ready'));
@@ -768,10 +768,10 @@ describe('yjs connection with the store: offline seed', () => {
 
     await goOnline(false);
     expect(state()?.phase).not.toBe('ready');
-    expect(conn().generation).toBeNull();
+    expect(conn().seedId).toBeNull();
   });
 
-  describe('rebase onto a server document of another generation', () => {
+  describe('rebase onto a server document of another seed id', () => {
     const blockText = (doc: Y.Doc, index: number) => {
       const group = doc.getXmlFragment(yjsFragmentName).get(0) as Y.XmlElement;
       return ((group.get(index) as Y.XmlElement).get(0) as Y.XmlElement).get(0) as Y.XmlText;
@@ -788,7 +788,7 @@ describe('yjs connection with the store: offline seed', () => {
       );
     const textsOf = (doc: Y.Doc) => parseBlocks(descriptionOf(doc))?.map(inlineTextFromBlock);
 
-    /** Edited since the server seeded it: the generation stays the original text's, and `cached` holds the edit. */
+    /** Edited since the server seeded it: the seed id stays the original text's, and `cached` holds the edit. */
     const editedOnServer = (entityId: string, change?: (doc: Y.Doc) => void) => {
       const server = new Y.Doc();
       Y.applyUpdate(server, seedOf(entityId, twoBlocks('Original', 'Second')).state);
@@ -859,28 +859,28 @@ describe('yjs connection with the store: offline seed', () => {
 
     await act(async () => open());
     await vi.waitFor(() => expect(state()?.phase).toBe('ready'));
-    expect(conn().generation).toBe('gen-1');
+    expect(conn().seedId).toBe('gen-1');
     expect(provider.doc.getText('t').toString()).toBe('stored edit');
     expect(await db.unsaveableYDocs.count()).toBe(0);
   });
 
-  it('greets other tabs under the seed’s generation, so two tabs that seeded the same description exchange their edits', async () => {
+  it('greets other tabs under the seed id of its seed, so two tabs that seeded the same description exchange their edits', async () => {
     const channel = new BroadcastChannel(`test:${owner}:ydoc-tabs:2`);
-    const received: { type: string; generation: string }[] = [];
+    const received: { type: string; seedId: string }[] = [];
     channel.onmessage = (event) => received.push(event.data);
     online = false;
     const description = paragraph('two tabs');
     const { entityId, provider, state } = await mountOffline('seed-11', description);
     await vi.waitFor(() => expect(state()?.phase).toBe('ready'));
-    const { generation } = seedOf(entityId, description);
-    await vi.waitFor(() => expect(received).toContainEqual(expect.objectContaining({ type: 'hello', generation })));
+    const { seedId } = seedOf(entityId, description);
+    await vi.waitFor(() => expect(received).toContainEqual(expect.objectContaining({ type: 'hello', seedId })));
 
     // The other tab seeded the same bytes: its edit applies on top of this tab's seed.
     const peer = new Y.Doc();
     Y.applyUpdate(peer, seedOf(entityId, description).state);
     const before = Y.encodeStateVector(peer);
     peer.getText('t').insert(0, 'from the other tab');
-    channel.postMessage({ type: 'update', key: `attachment:${entityId}`, generation, update: Y.encodeStateAsUpdate(peer, before), rowId: null });
+    channel.postMessage({ type: 'update', key: `attachment:${entityId}`, seedId, update: Y.encodeStateAsUpdate(peer, before), rowId: null });
     await vi.waitFor(() => expect(provider.doc.getText('t').toString()).toBe('from the other tab'));
     expect(provider.doc.getXmlFragment(yjsFragmentName).length).toBe(1);
     channel.close();

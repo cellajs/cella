@@ -11,7 +11,7 @@ import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { maxHintRows } from '#/modules/entities/operations/propagation-hints';
 import { adminRole, defaultHeaders, memberRole } from './fixtures';
-import { adminDb, createTestOrganization } from './helpers';
+import { createTestOrganization, maintenanceDb } from './helpers';
 import { cleanupEntityHierarchy, insertAttachmentRow, joinAttachmentHome, seedAttachmentHome } from './hierarchy-helpers';
 import { clearSecurityTestData, createOrgUser } from './security/helpers';
 import { createAppClient, dataOf } from './test-client';
@@ -59,8 +59,8 @@ describe('Catchup propagation hints', async () => {
   };
 
   const hintsOf = async (as: { sessionCookie: string }, organizationId = organization.id) => {
-    const view = { organizationId, productType: 'attachment' as const, cursor };
-    const caught = await call(catchUpMyStream, { body: { views: [view] }, headers: { ...defaultHeaders, Cookie: as.sessionCookie } });
+    const lane = { organizationId, productType: 'attachment' as const, cursor };
+    const caught = await call(catchUpMyStream, { body: { lanes: [lane] }, headers: { ...defaultHeaders, Cookie: as.sessionCookie } });
     expect(caught.response.status).toBe(200);
     return dataOf(caught).organizations[organizationId]?.propagation;
   };
@@ -77,13 +77,13 @@ describe('Catchup propagation hints', async () => {
     readable = await insertAttachment(member.id, cursor + 1);
     hidden = await insertAttachment(admin.id, cursor + 2);
     removed = await insertAttachment(member.id, cursor + 3, { deletedAt: new Date().toISOString(), deletedBy: member.id });
-    await adminDb.insert(channelCountersTable).values({ channelKey: organization.id, counts: { 'e:f:attachment': cursor + 3 } });
+    await maintenanceDb.insert(channelCountersTable).values({ channelKey: organization.id, counts: { 'e:f:attachment': cursor + 3 } });
   });
 
   afterAll(async () => {
-    await adminDb.delete(attachmentsTable).where(eq(attachmentsTable.tenantId, organization.tenantId));
-    await adminDb.delete(channelCountersTable).where(eq(channelCountersTable.channelKey, organization.id));
-    await cleanupEntityHierarchy(adminDb, plan);
+    await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.tenantId, organization.tenantId));
+    await maintenanceDb.delete(channelCountersTable).where(eq(channelCountersTable.channelKey, organization.id));
+    await cleanupEntityHierarchy(maintenanceDb, plan);
     await clearSecurityTestData();
   });
 
@@ -101,7 +101,7 @@ describe('Catchup propagation hints', async () => {
   it('tells the caller the highest position among the rows it may read, never that of a row it cannot', async () => {
     const later = await insertAttachment(admin.id, cursor + 4);
     onTestFinished(async () => {
-      await adminDb.delete(attachmentsTable).where(eq(attachmentsTable.id, later));
+      await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.id, later));
     });
 
     expect((await hintsOf(member))?.map(({ untilSeq }) => untilSeq)).toEqual([cursor + 3]);
@@ -113,13 +113,13 @@ describe('Catchup propagation hints', async () => {
     const bulkAdmin = await createOrgUser(call, bulk.tenantId, bulk.id, 'hints-bulk-admin', adminRole);
     const bulkPlan = await seedAttachmentHome(bulk, bulkAdmin.id);
     onTestFinished(async () => {
-      await adminDb.delete(attachmentsTable).where(eq(attachmentsTable.tenantId, bulk.tenantId));
-      await adminDb.delete(channelCountersTable).where(eq(channelCountersTable.channelKey, bulk.id));
-      await cleanupEntityHierarchy(adminDb, bulkPlan);
+      await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.tenantId, bulk.tenantId));
+      await maintenanceDb.delete(channelCountersTable).where(eq(channelCountersTable.channelKey, bulk.id));
+      await cleanupEntityHierarchy(maintenanceDb, bulkPlan);
     });
     const rows = Array.from({ length: maxHintRows + 1 }, (_, index) => attachmentRow(bulk, bulkPlan, bulkAdmin.id, cursor + 1 + index));
     await Promise.all(rows.map(insertAttachmentRow));
-    await adminDb.insert(channelCountersTable).values({ channelKey: bulk.id, counts: { 'e:f:attachment': cursor + rows.length } });
+    await maintenanceDb.insert(channelCountersTable).values({ channelKey: bulk.id, counts: { 'e:f:attachment': cursor + rows.length } });
 
     expect(await hintsOf(bulkAdmin, bulk.id)).toEqual([
       { embeddedProductType: 'attachment', update: [], remove: [], overflow: true, untilSeq: expect.any(Number) },

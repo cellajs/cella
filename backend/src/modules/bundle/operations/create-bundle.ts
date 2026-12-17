@@ -11,7 +11,7 @@ import { dispatchMutation } from '#/lib/mutation-bus';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { bundlesTable, type InsertBundleModel, pendingVolume } from '#/modules/bundle/bundle-db';
-import { countLiveBundlesOf, insertBundle } from '#/modules/bundle/bundle-queries';
+import { countActiveBundlesOf, insertBundle } from '#/modules/bundle/bundle-queries';
 import { type BundleResponse, bundleContract, type bundleCreateBodyStxSchema } from '#/modules/bundle/bundle-schema';
 import { requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-refusals';
 import { insertWithinTenantQuota, lockTenantQuota } from '#/modules/tenants/quota-lock';
@@ -21,16 +21,16 @@ import { findReplayedRows } from '#/utils/idempotency';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
-/** Live bundles one person holds at once: the tenant's quota is shared, and one person must not fill it. */
-export const liveBundlesPerCreator = 10;
+/** Active bundles one person holds at once: the tenant's quota is shared, and one person must not fill it. */
+export const activeBundlesPerCreator = 10;
 
 /**
  * Creates a bundle of `volumeCount` pending volumes.
  * @returns The bundle, and `created` when this request inserted it.
  * @throws AppError 404 for a channel the caller does not read or outside the organization.
  * @throws AppError 503 `bundle_unavailable` on a server that cannot pack or store a bundle.
- * @throws AppError 403 `restrict_by_app` past the tenant's quota, `bundle_limit_reached` past `liveBundlesPerCreator`.
- * @throws AppError 409 `resource_already_exists` when the id names a row that is not the caller's live bundle.
+ * @throws AppError 403 `restrict_by_app` past the tenant's quota, `bundle_limit_reached` past `activeBundlesPerCreator`.
+ * @throws AppError 409 `resource_already_exists` when the id names a row that is not the caller's active bundle.
  */
 export async function createBundleOp(
   ctx: OrgContext,
@@ -58,13 +58,13 @@ export async function createBundleOp(
       createdBy: ctx.var.actor.id,
       stx: buildStx(stx),
     };
-    const { columns: placement } = await resolveRowHome(txCtx, 'bundle', {}, values);
+    const { columns: homeColumns } = await resolveRowHome(txCtx, 'bundle', {}, values);
     // Locked before the count: two creates by one person count one after the other.
     await lockTenantQuota(txCtx, { tenantId: organization.tenantId, key: 'bundle' });
-    if ((await countLiveBundlesOf(txCtx, ctx.var.actor.id)) >= liveBundlesPerCreator) {
-      throw new AppError(403, 'bundle_limit_reached', 'warn', { entityType: 'bundle', meta: { quota: liveBundlesPerCreator } });
+    if ((await countActiveBundlesOf(txCtx, ctx.var.actor.id)) >= activeBundlesPerCreator) {
+      throw new AppError(403, 'bundle_limit_reached', 'warn', { entityType: 'bundle', meta: { quota: activeBundlesPerCreator } });
     }
-    const bundle = { ...values, ...placement } satisfies InsertBundleModel;
+    const bundle = { ...values, ...homeColumns } satisfies InsertBundleModel;
 
     const rows = await insertWithinTenantQuota(txCtx, 'bundle', () => insertBundle(txCtx, bundle));
     await dispatchMutation(txCtx, 'bundle.created', { after: rows });

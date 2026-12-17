@@ -42,7 +42,7 @@ describe('sendNotificationPush', () => {
     expect(sent).toEqual([endpointOf('u1'), endpointOf('u2')]);
   });
 
-  it('skips users with a live SSE connection: their inbox refreshes off onChangeEvent', async () => {
+  it('skips users with an active SSE connection: their inbox refreshes off onChangeEvent', async () => {
     const { deps, sent } = makeDeps({ hasOpenStream: (userId) => userId === 'u1' });
     await sendNotificationPush(['u1', 'u2'], payload, deps);
     expect(sent).toEqual([endpointOf('u2')]);

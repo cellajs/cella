@@ -18,8 +18,8 @@ const seedDb = getSeedDb();
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /**
- * Recalculation must agree with CDC's incremental writes: `sequence` is the max stamped seq, `e:f:{type}` the max
- * seq per type, `e:c:{type}` the count of live published rows.
+ * Recalculation must agree with CDC's incremental writes: `sequence` is the max seq CDC wrote, `e:f:{type}` the max
+ * seq per type, `e:c:{type}` the count of existing published rows.
  */
 describe('recountChannelCounters (sequence + frontier)', async () => {
   const call = await createAppClient();
@@ -97,16 +97,16 @@ describe('recountChannelCounters (sequence + frontier)', async () => {
   };
 
   it('rebuilds sequence, frontier, subtree and home counters from row state', async () => {
-    // Recalculation is an admin path: it reads every RLS table without tenant context.
+    // Recalculation is an admin path: it reads every RLS table in a transaction without a tenant.
     await recountChannelCounters({ var: { db: seedDb } });
 
     const orgRow = await readCounts(tenant.organization.id);
     const orgCounts = orgRow.counts as Record<string, number>;
-    // Sequence reservation counter: max stamped value across product tables.
+    // Sequence reservation counter: max seq across sequenced product rows.
     expect(orgCounts.sequence).toBe(47);
     // Organization frontier includes tombstones (they keep their seq for delta reads).
     expect(orgCounts[`e:f:${PRODUCT}`]).toBe(47);
-    // Subtree live count excludes the soft-deleted row.
+    // The subtree count of existing rows excludes the soft-deleted row.
     expect(orgCounts[`e:c:${PRODUCT}`]).toBe(2);
 
     // Home keys go to the home node, the deepest strict ancestor.

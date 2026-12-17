@@ -88,7 +88,7 @@ export interface DerivedDescription {
   name: string;
   /** Search text of every block, URL terms included, at most 900 characters: enough for a list filter. */
   keywords: string;
-  /** The `findSummarySource` block as a one-block document, rendered at view time; empty without a source block. */
+  /** The `findSummarySource` block as a one-block description, rendered at view time; empty without a source block. */
   summary: string;
   /** Plain-text length of the summary block, 0 without one. */
   summaryLength: number;
@@ -97,7 +97,7 @@ export interface DerivedDescription {
   /** Mentioned user ids (unique, document order): mention nodes at any depth, then HTML mention spans. */
   mentions: string[];
   counts: DescriptionCounts;
-  /** The parsed document; empty when the body is not a block document. */
+  /** The parsed blocks; empty when the body holds no blocks. */
   blocks: DescriptionBlock[];
 }
 

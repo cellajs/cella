@@ -3,7 +3,7 @@
 import { getUser, listMembers } from 'sdk';
 import { appConfig } from 'shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { getAdminDb } from '#/db/db';
+import { getMaintenanceDb } from '#/db/db';
 import { mockPastIsoDate } from '#/mocks';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
@@ -77,7 +77,7 @@ describe('The MFA setting of other users', async () => {
     adminElsewhere = { sessionCookie: await createTestSession(user) };
 
     const sysAdminUser = await createOrgUser(call, tenantId, organizationId, 'mfa-sysadmin');
-    await getAdminDb('test setup').insert(systemRolesTable).values({ userId: sysAdminUser.id, role: 'admin', createdAt: mockPastIsoDate() });
+    await getMaintenanceDb('test setup').insert(systemRolesTable).values({ userId: sysAdminUser.id, role: 'admin', createdAt: mockPastIsoDate() });
     // The role counts only for an account with a second factor.
     await insertPasskey(sysAdminUser);
     sysAdmin = sysAdminUser;

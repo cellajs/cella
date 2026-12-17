@@ -148,7 +148,7 @@ export const useRevokeConnectedAppMutation = () =>
     mutationFn: ({ path }) => deleteConnectedApp({ path }),
     onSuccess: (_data, { path: { connectedAppId } }) => {
       cacheRemove(meKeys.connectedApps, [{ id: connectedAppId }]);
-      toaster.success(t('c:success.revoke_resource', { resource: t('c:connected_app') }));
+      toaster.success(t('c:success.revoke_resource', { resource: t('c:authorized_app') }));
     },
-    onError: (error) => console.error('Error revoking connected app:', error),
+    onError: (error) => console.error('Error revoking authorized app:', error),
   });

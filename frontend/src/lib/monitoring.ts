@@ -29,13 +29,13 @@ import { settleWithin } from '~/utils/waits';
 /** A local page reports only where `VITE_MONITORING` asks for it: not every machine runs the receiver its config names. */
 const monitoringEnabled = !!monitoringDsn && (appConfig.isDeployed || env.VITE_MONITORING) && !memoryBoot;
 
-/** A session keeps the user it started with. */
+/** A page-load session keeps the user it started with. */
 const identify = (userId: string | null) => setUser(userId ? { id: userId } : null);
 
 const pageSessionId = (): string | undefined => getIsolationScope().getSession()?.sid;
 
 /** The server records this `baggage` entry on the request's spans; the SDK's own entries follow it. */
-export const setSessionBaggage = (headers: Headers) => {
+export const setPageSessionBaggage = (headers: Headers) => {
   const sessionId = pageSessionId();
   if (sessionId) headers.set('baggage', `session.id=${sessionId}`);
 };

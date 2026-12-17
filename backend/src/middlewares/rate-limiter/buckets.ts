@@ -59,7 +59,7 @@ const insuranceOf = (store: LimiterStore) => (store instanceof RateLimiterDrizzl
 const msUntil = (expire: Date | null) => (expire ? Math.max(expire.getTime() - Date.now(), 0) : -1);
 
 /**
- * Adds `cost` to a bucket's row in one statement; with `within`, a live row takes it only up to `within` points.
+ * Adds `cost` to a bucket's row in one statement; with `within`, an active row takes it only up to `within` points.
  * @returns The row with the cost, or none when `within` refused it.
  */
 const addToRow = (key: string, cost: number, duration: number, within?: number) => {
@@ -196,7 +196,7 @@ export const blockSpentBucket = async (store: LimiterStore, rateLimitKey: string
 };
 
 /**
- * The refusal carries the wait alone: the key names an identifier, which no client needs and no log line repeats.
+ * The refusal carries the wait alone: the limiter key names an identifier, which no client needs and no log line repeats.
  * @param type - The limiter's own refusal type, when a client shows a more specific message than "too many requests".
  */
 export const refuseRateLimited = (limitState: RateLimiterRes, type: ErrorKey = 'too_many_requests') => {
@@ -213,7 +213,7 @@ export const reportRateLimit = (ctx: RequestContext, policy: string, quota: numb
   ctx.header('RateLimit', `"${policy}";r=${Math.max(remaining, 0)};t=${Math.max(0, Math.ceil(msLeft / 1000))}`, { append: true });
 };
 
-/** One part of a rate-limit key; `rate_limits` holds an IP or email address only as its keyed pseudonym. */
+/** One part of a limiter key; `rate_limits` holds an IP or email address only as its HMAC pseudonym. */
 export const keyPartOf = (identifier: RateLimitIdentifier, value: string): string => {
   if (identifier === 'ip') return `ip:${hashRateLimitIdentifier('ip', toRateLimitIp(value))}`;
   if (identifier === 'email') return `email:${hashRateLimitIdentifier('email', value)}`;

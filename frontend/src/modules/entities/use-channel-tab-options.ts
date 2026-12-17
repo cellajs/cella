@@ -5,7 +5,7 @@ import type { ActorRef } from 'sdk';
 import type { EntityActionType, EntityType } from 'shared';
 import { type ArrangedChannel, channelSlotConfig, type PlacementAction } from '~/lib/placements';
 import type { NavTabOptions } from '~/modules/common/page/tab-routes';
-import { heldContextRoles } from '~/modules/entities/context-roles';
+import { heldChannelRoles } from '~/modules/entities/channel-roles';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { type CanRow, canAccess, currentAccess, useCan } from '~/modules/entities/use-can';
 import { useLtiTabs } from '~/modules/lti-platform/lti-tabs';
@@ -38,7 +38,7 @@ export function useChannelTabOptions(channel: TabsChannel): NavTabOptions {
 
   return {
     allowedActions: channelTabActions(can, channel),
-    pairs: heldContextRoles(channel, myMemberships?.results ?? []),
+    pairs: heldChannelRoles(channel, myMemberships?.results ?? []),
     slotConfig: channelSlotConfig(channel, `${channel.entityType}.tabs`),
     dataTabs: tabs,
   };

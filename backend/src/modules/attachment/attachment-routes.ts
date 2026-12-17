@@ -3,7 +3,7 @@
 import { batchUpdateMax } from 'shared/sync/sync-pace';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, tenantGuard } from '#/middlewares/guard';
-import { sharedRangeAnswers } from '#/middlewares/range-answers';
+import { keptRangeAnswers } from '#/middlewares/range-answers';
 import { bulkPointsLimiter, presignedUrlLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
   mockAttachmentsPageResponse,
@@ -38,7 +38,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     method: 'get',
     path: '/',
     xEnabledBy: { product: 'attachment' },
-    xCache: [sharedRangeAnswers('attachment')],
+    xCache: [keptRangeAnswers('attachment')],
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xMcpTool: {
       description: 'List attachments of the organization with optional search, sorting and paging. Returns metadata and the description as text.',

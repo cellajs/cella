@@ -54,7 +54,7 @@ afterEach(async () => {
 describe('Ending a session closes its stream and its cached entry', async () => {
   const call = await createAppClient();
 
-  it('must not keep a signed-out session live via its open stream or the auth cache', async () => {
+  it('must not keep a signed-out session active via its open stream or the auth cache', async () => {
     const user = await createTestUser('sign-out@security-test.com');
     const [ending, other] = [await insertSession(user), await insertSession(user)];
     await warmSession(ending);
@@ -71,7 +71,7 @@ describe('Ending a session closes its stream and its cached entry', async () => 
     await warmSession(other);
   });
 
-  it('must not keep a session revoked from another device live via its open stream or the auth cache', async () => {
+  it('must not keep a session revoked from another device active via its open stream or the auth cache', async () => {
     const user = await createTestUser('revoke-other@security-test.com');
     const [current, revoked] = [await insertSession(user), await insertSession(user)];
     await warmSession(current);
@@ -89,7 +89,7 @@ describe('Ending a session closes its stream and its cached entry', async () => 
     await warmSession(current);
   });
 
-  it("must not keep an ended session's stream live via another stream of the user that stopped reading", async () => {
+  it("must not keep an ended session's stream open via another stream of the user that stopped reading", async () => {
     const user = await createTestUser('stalled-sibling@security-test.com');
     const [current, stalled, other] = [await insertSession(user), await insertSession(user), await insertSession(user)];
     // Opened first: the session ending reaches this stalled stream before the others.
@@ -105,7 +105,7 @@ describe('Ending a session closes its stream and its cached entry', async () => 
     expectStillOpen(user.id, currentStream);
   });
 
-  it('must not keep pre-MFA sessions live via their open streams or the auth cache once MFA is on', async () => {
+  it('must not keep pre-MFA sessions active via their open streams or the auth cache once MFA is on', async () => {
     const user = await createTotpUser('mfa-on@security-test.com');
     await db.update(usersTable).set({ mfaRequired: false }).where(eq(usersTable.id, user.id));
     await insertPasskey(user);
@@ -154,11 +154,11 @@ describe('Ending a session closes its stream and its cached entry', async () => 
     });
 
     const signIn = async (user: { id: string }, deviceId: string) => {
-      const { sessionId, sessionToken } = await createSession(user, browser(deviceId), 'passkey');
-      return asSession(sessionId, authCookie('session', sessionToken, 7 * 24 * 60 * 60));
+      const { sessionId, sessionSecret } = await createSession(user, browser(deviceId), 'passkey');
+      return asSession(sessionId, authCookie('session', sessionSecret, 7 * 24 * 60 * 60));
     };
 
-    it('must not keep a session evicted by the session cap live via its open stream or the auth cache', async () => {
+    it('must not keep a session evicted by the session cap active via its open stream or the auth cache', async () => {
       const user = await createTestUser('cap@security-test.com');
       const oldest = await insertSession(user, { ageMs: 120_000 });
       const newer = await insertSession(user, { ageMs: 60_000 });
@@ -177,7 +177,7 @@ describe('Ending a session closes its stream and its cached entry', async () => 
       await warmSession(newest);
     });
 
-    it('must not keep a session replaced in the same browser live via its open stream or the auth cache', async () => {
+    it('must not keep a session replaced in the same browser active via its open stream or the auth cache', async () => {
       const user = await createTestUser('replace@security-test.com');
       const deviceId = nanoid(24);
       const earlier = await signIn(user, deviceId);
@@ -198,7 +198,7 @@ describe('Ending a session closes its stream and its cached entry', async () => 
       await warmSession(later);
     });
 
-    it("must not keep another account's session live once a same-site passkey sign-in in its browser overwrites its cookie", async () => {
+    it("must not keep another account's session active once a same-site passkey sign-in in its browser overwrites its cookie", async () => {
       const walkedAway = await createTestUser('walked-away@security-test.com');
       const next = await createTestUser('next-at-browser@security-test.com');
       const passkey = await insertPasskey(next);
@@ -216,7 +216,7 @@ describe('Ending a session closes its stream and its cached entry', async () => 
     });
   });
 
-  it('must not keep a deleted account live via its open streams or the auth cache', async () => {
+  it('must not keep a deleted account active via its open streams or the auth cache', async () => {
     const user = await createTestUser('delete-me@security-test.com');
     const bystander = await createTestUser('bystander@security-test.com');
     const [current, other] = [await insertSession(user), await insertSession(user)];
@@ -253,7 +253,7 @@ describe('Ending a session closes its stream and its cached entry', async () => 
     await warmSession(session);
   });
 
-  it("must not keep a user a system admin deleted live via the user's open streams or the auth cache", async () => {
+  it("must not keep a user a system admin deleted active via the user's open streams or the auth cache", async () => {
     const admin = await createSystemAdminUser('deleter@security-test.com');
     const adminSession = await insertSession(admin);
     const user = await createTestUser('deleted@security-test.com');

@@ -247,7 +247,7 @@ export const mcpRequestLimiter = rateLimiter('limit', 'mcpRequest', ['actorId'],
 });
 
 /**
- * Pace of every GET route that declares no limiter; a refused range read keeps its range and waits for `Retry-After`.
+ * Pace of every GET route that declares no limiter; a refused range fetch keeps its range and waits for `Retry-After`.
  * Counted in process: a transaction per read would cost as much as the read.
  */
 export const readLimiter = rateLimiter('limit', 'read', [['actorId', 'ip']], {

@@ -6,9 +6,9 @@ import { baseDb } from '#/db/db';
 import { findStepUpFacts } from '#/modules/auth/core/sessions/sessions-queries';
 import {
   countingFactorMethods,
+  type StepUpKind,
   type StepUpMethod,
   type StepUpState,
-  type StepUpTier,
   stepUpWindow,
 } from '#/modules/auth/core/step-up/helpers/step-up';
 import { hashToken } from '#/utils/hash-token';
@@ -21,11 +21,11 @@ interface StepUpContext {
 }
 
 /**
- * Whether a session stands stepped up now for `tier`, and what its user can offer when it does not.
+ * Whether a session stands stepped up now for `kind`, and what its user can offer when it does not.
  * Read fresh from the database on every call: a stamp set in another process counts at once.
  * For a system-role account an SSO sign-in never counts, and an emailed code never replaces a factor it holds.
  */
-export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<StepUpState> => {
+export const readStepUp = async (ctx: StepUpContext, kind: StepUpKind): Promise<StepUpState> => {
   const { session, stepUpCookie } = ctx.var;
   const row = await findStepUpFacts(dbCtx, {
     sessionId: session.id,
@@ -44,9 +44,9 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
   const ssoQualifies = row.stampedVia === 'sso' && !row.hasSystemRole;
 
   if (factors.length === 0) {
-    if (tier === 'factor' || tier === 'system') {
+    if (kind === 'factor' || kind === 'system') {
       const steppedUp = ssoQualifies;
-      // With no factor method on there is nothing to set up: the tier then passes on an institution's MFA alone.
+      // With no factor method on there is nothing to set up: the kind then passes on an institution's MFA alone.
       const canEnroll = countingFactorMethods().length > 0 && row.hasProvenEmail;
       return {
         steppedUp,
@@ -56,16 +56,16 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
         provenAt: steppedUp ? row.steppedUpAt : null,
       };
     }
-    const emailOnly = row.hasSystemRole && tier !== 'account';
+    const emailOnly = row.hasSystemRole && kind !== 'account';
     const stamped = emailOnly ? row.stampedVia === 'email' : !!row.stampedVia;
-    const signInQualifies = signedInRecently && !emailOnly && tier !== 'code';
+    const signInQualifies = signedInRecently && !emailOnly && kind !== 'code';
     const provenAt = stamped ? row.steppedUpAt : signInQualifies ? row.createdAt : null;
     const proof = stamped ? row.stampedVia : null;
     return { steppedUp: provenAt !== null, methods: row.hasProvenEmail ? ['email'] : [], factor: null, proof, provenAt };
   }
 
   // The step-up cookie ends with the window: a stamp from any time of this session counts for a system read without it.
-  if (tier === 'system') {
+  if (kind === 'system') {
     const factor = factors.find((method) => method === session.authMethod || method === row.steppedUpVia) ?? null;
     return { steppedUp: factor !== null, methods: factors, factor, proof: null, provenAt: null };
   }
@@ -76,7 +76,7 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
 
   // With MFA off the mailbox signs the account in: letting the mailbox replace a lost factor weakens nothing.
   const offersRecovery = row.hasProvenEmail && !row.mfaRequired && !row.hasSystemRole;
-  const recovery: StepUpMethod[] = offersRecovery ? [tier === 'enroll' ? 'email' : 'enroll'] : [];
+  const recovery: StepUpMethod[] = offersRecovery ? [kind === 'enroll' ? 'email' : 'enroll'] : [];
   const recovered = recovery.includes('email') && row.stampedVia === 'email';
 
   const byStamp = !!stampedWith || ssoQualifies || recovered;
@@ -88,11 +88,11 @@ export const readStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<
 export const stepUpRequired = (methods: StepUpMethod[]) => new AppError(403, 'step_up_required', 'info', { meta: { methods } });
 
 /**
- * Refuses a session not stepped up for `tier`; the routes that step up admit no anonymous session.
+ * Refuses a session not stepped up for `kind`; the routes that step up admit no anonymous session.
  * @throws AppError 403 `step_up_required` with what the user can offer in `meta.methods`.
  */
-export const requireStepUp = async (ctx: StepUpContext, tier: StepUpTier): Promise<StepUpState> => {
-  const state = await readStepUp(ctx, tier);
+export const requireStepUp = async (ctx: StepUpContext, kind: StepUpKind): Promise<StepUpState> => {
+  const state = await readStepUp(ctx, kind);
   if (!state.steppedUp) throw stepUpRequired(state.methods);
   return state;
 };

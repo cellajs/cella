@@ -29,7 +29,7 @@ interface PullYjsDocumentOpts {
 }
 
 interface PulledYjsDocument {
-  generation: string;
+  seedId: string;
   /** What the caller lacks, as one update: every missing struct and the whole delete set. */
   update: Uint8Array;
   /** The server's state vector, so the caller can post what the server lacks. */
@@ -68,5 +68,5 @@ export async function pullYjsDocumentOp(ctx: OrgContext, { entityType, entityId,
   if (!document) throw new AppError(404, 'not_found', 'warn', { entityType });
 
   const state = mergeLog(document.base, document.rows).state ?? emptyUpdate;
-  return { generation: document.generation, update: Y.diffUpdate(state, stateVector), stateVector: Y.encodeStateVectorFromUpdate(state) };
+  return { seedId: document.seedId, update: Y.diffUpdate(state, stateVector), stateVector: Y.encodeStateVectorFromUpdate(state) };
 }

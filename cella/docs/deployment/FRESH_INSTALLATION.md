@@ -1,13 +1,13 @@
 <!-- review:unreviewed -->
 # Fresh installation
 
-This document walks through installing a Cella app's first environment on [Scaleway](https://www.scaleway.com/en/docs/) with the [Infra CLI](../../infra/README.md).
+This page walks through installing a Cella app's first environment on [Scaleway](https://www.scaleway.com/en/docs/) with the [Infra CLI](../../infra/README.md).
 
 ### TL;DR
 
 A fresh install takes a domain, the Pulumi CLI, Docker and an Owner API key. A private repository also takes a read-only GitHub token. The wizard follows a launch checklist.
 
-In one Owner moment it writes the identities and makes a one-day operator key, on which it makes the state storage and the first infrastructure. You commit the stack file. It ends at the first deploy or your first release. From then on a schedule deploys every release, and the first admin signs in with a magic link.
+In one Owner moment it writes the IAM applications and makes a one-day operator key, on which it makes the state storage and the first infrastructure. You commit the stack file. It ends at the first deploy or your first release. From then on a schedule deploys every release, and the first admin signs in with a magic link.
 
 ## How the CLI runs
 
@@ -37,7 +37,7 @@ The checklist's first rows check the domain, Pulumi, Docker buildx and the repos
 
 ## 2. Your Owner API key
 
-The key serves the install's **Owner moment**, which writes the identities and their keys. You paste it once at the **Owner key** prompt. The CLI refuses a key without an expiry or with more than a day left. Later Owner moments, such as an identity update or a key rotation, take a key made for the occasion.
+The key serves the install's **Owner moment**, which writes the IAM applications and their keys. You paste it once at the **Owner key** prompt. The CLI refuses a key without an expiry or with more than a day left. Later Owner moments, such as an identity update or a key rotation, take a key made for the occasion.
 
 1. Easiest: as an organization Owner, generate an [API key for your user](https://console.scaleway.com/iam/users) with an expiry of hours. The console path is User menu → API keys → Generate.
 2. Or an Application in [IAM → Applications](https://console.scaleway.com/iam/applications) with **ProjectManager + IAMManager** on the organization, with a key that expires.
@@ -51,7 +51,7 @@ pnpm cella infra
 The first install has two parts, one per key. The Owner moment runs on the Owner API key you paste:
 
 1. Picks or creates the Scaleway project.
-2. Creates the deploy and uploads identities with their policies and keys.
+2. Creates the deploy and uploads IAM applications with their policies and keys.
 3. Lets the app's operators reach this environment.
 4. Makes a one-day key of `<app>-operator` for the rest of this install. The key stays in this run's memory.
 5. Does the same for the app's observer, and writes its read-only key to `~/.config/<app>/observer.env` on this machine.
@@ -82,7 +82,7 @@ Revoke the Owner API key at [IAM → API Keys](https://console.scaleway.com/iam/
 
 ## 5. Sign in as first admin
 
-The install stores the email you gave it as the **required** `admin-email` runtime secret. Every boot of the backend machine seeds one admin from it while the users table is empty. Setting it in **env** starts a blocked deploy again.
+The install stores the email you gave it as the **required** `admin-email` runtime secret. Every boot of the backend machine provisions one admin from it while the users table is empty. Setting it in **env** starts a blocked deploy again.
 
 1. Open the app and request a magic link for the admin email.
 2. Sign in. If magic links do not arrive, store the API key of Brevo or your own email provider in **env**. **env-import**, under **more**, sets several values at once, such as a file exported from another host.

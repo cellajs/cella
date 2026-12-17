@@ -84,7 +84,7 @@ interface FoldOps {
 }
 type FoldRow = { id: string } & Record<string, unknown>;
 
-/** An update that paused offline: the client flags it `replayed`, and its stamps decide each field on the server. */
+/** An update that paused offline: the client flags it `replayed`, and its HLC timestamps decide each field on the server. */
 const replay = (id: string, ops: FoldOps, millis: number): UpdateVariables<FoldOps> => ({
   tenantId: 'ten-1',
   organizationId: 'org-1',
@@ -134,7 +134,7 @@ async function runQueue(
 }
 
 describe('sendQueuedUpdates, a row edited more than once while offline', () => {
-  it('folds the edits of each row into one item, every field under the stamp of the edit that wrote it last', async () => {
+  it('folds the edits of each row into one item, every field under the HLC timestamp of the edit that wrote it last', async () => {
     const many = vi.fn(async ({ items }: { items: QueuedUpdateItem[] }) => ({
       results: items.map(({ id, ops }) => ({ id, ...ops })),
       refusedIds: [],
@@ -176,9 +176,9 @@ describe('sendQueuedUpdates, a row edited more than once while offline', () => {
     );
 
     expect(many).not.toHaveBeenCalled();
-    expect(sent.map(({ id, ops, stx }) => ({ id, ops, stamps: stx.fieldTimestamps }))).toEqual([
-      { id: 'row-a', ops: { note: 'N1', name: 'A2' }, stamps: { note: '10:0000:abcde', name: '11:0000:abcde' } },
-      { id: 'row-b', ops: { name: 'B1' }, stamps: { name: '12:0000:abcde' } },
+    expect(sent.map(({ id, ops, stx }) => ({ id, ops, timestamps: stx.fieldTimestamps }))).toEqual([
+      { id: 'row-a', ops: { note: 'N1', name: 'A2' }, timestamps: { note: '10:0000:abcde', name: '11:0000:abcde' } },
+      { id: 'row-b', ops: { name: 'B1' }, timestamps: { name: '12:0000:abcde' } },
     ]);
     expect(settled.map(({ mutationId, data }) => [mutationId, data?.id])).toEqual([
       ['m-10', 'row-a'],

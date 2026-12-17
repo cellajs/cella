@@ -16,7 +16,7 @@ import { appendYjsUpdate } from '#/modules/yjs/operations/append-yjs-update';
 import { retireYjsDocuments } from '#/modules/yjs/operations/retire-yjs-documents';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { findYjsDocument } from '#/modules/yjs/yjs-queries';
-import { adminDb, createTestOrganization } from '../../../../tests/helpers';
+import { createTestOrganization, maintenanceDb } from '../../../../tests/helpers';
 
 /** Transactions run like the relay's: the suite holds under `runtime_role` too. */
 describe('the Yjs log', () => {
@@ -40,10 +40,10 @@ describe('the Yjs log', () => {
 
   afterAll(async () => {
     await listener.end();
-    await adminDb.delete(yjsUpdatesTable).where(eq(yjsUpdatesTable.tenantId, tenantId));
-    await adminDb.delete(yjsDocumentsTable).where(eq(yjsDocumentsTable.tenantId, tenantId));
-    await adminDb.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
-    await adminDb.delete(tenantsTable).where(eq(tenantsTable.id, tenantId));
+    await maintenanceDb.delete(yjsUpdatesTable).where(eq(yjsUpdatesTable.tenantId, tenantId));
+    await maintenanceDb.delete(yjsDocumentsTable).where(eq(yjsDocumentsTable.tenantId, tenantId));
+    await maintenanceDb.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
+    await maintenanceDb.delete(tenantsTable).where(eq(tenantsTable.id, tenantId));
   });
 
   const docOf = (): YjsDocRef => ({ entityType, entityId: randomUUID(), tenantId, organizationId });
@@ -82,7 +82,7 @@ describe('the Yjs log', () => {
       vi.waitUntil(
         async () => {
           if (pid === undefined) return false;
-          const { rows } = await adminDb.execute<{ waiting: boolean }>(
+          const { rows } = await maintenanceDb.execute<{ waiting: boolean }>(
             sql`SELECT wait_event_type = 'Lock' AS waiting FROM pg_stat_activity WHERE pid = ${pid} AND datname = current_database()`,
           );
           return rows[0]?.waiting === true;
@@ -93,11 +93,11 @@ describe('the Yjs log', () => {
   };
 
   const seed = async (doc: YjsDocRef, state: Uint8Array = new Uint8Array()) => {
-    const [row] = await adminDb
+    const [row] = await maintenanceDb
       .insert(yjsDocumentsTable)
       .values({ ...doc, state: Buffer.from(state) })
-      .returning({ generation: yjsDocumentsTable.generation });
-    return row.generation;
+      .returning({ seedId: yjsDocumentsTable.seedId });
+    return row.seedId;
   };
 
   const textUpdate = (text: string) => {
@@ -107,8 +107,8 @@ describe('the Yjs log', () => {
   };
 
   const rowsOf = async ({ entityId }: YjsDocRef) => ({
-    docs: (await adminDb.select().from(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, entityId))).length,
-    log: (await adminDb.select().from(yjsUpdatesTable).where(eq(yjsUpdatesTable.entityId, entityId))).length,
+    docs: (await maintenanceDb.select().from(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, entityId))).length,
+    log: (await maintenanceDb.select().from(yjsUpdatesTable).where(eq(yjsUpdatesTable.entityId, entityId))).length,
   });
 
   const heardFor = ({ entityId }: YjsDocRef) => heard.map(decodeLogNotice).filter((notice) => notice?.entityId === entityId);
@@ -116,24 +116,24 @@ describe('the Yjs log', () => {
   /** Waits for a notice sent now; notices arrive in commit order, and every earlier one arrives first. */
   const barrier = async () => {
     const token = `barrier-${randomUUID()}`;
-    await adminDb.execute(sql`SELECT pg_notify(${yjsLogChannel}, ${token})`);
+    await maintenanceDb.execute(sql`SELECT pg_notify(${yjsLogChannel}, ${token})`);
     await vi.waitUntil(() => heard.includes(token), { timeout: 5000, interval: 10 });
   };
 
   it('appends updates and reads them back under the base, oldest first, with their senders', async () => {
     const doc = docOf();
     const base = textUpdate('base');
-    const generation = await seed(doc, base);
+    const seedId = await seed(doc, base);
     const userId = randomUUID();
     const [a, b] = [textUpdate('a'), textUpdate('b')];
 
-    const first = await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: a, userId, generation }));
-    const second = await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: b, userId: null, generation }));
+    const first = await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: a, userId, seedId }));
+    const second = await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: b, userId: null, seedId }));
     if (first.status !== 'appended' || second.status !== 'appended') throw new Error('both appends must land');
     expect(second.id).toBeGreaterThan(first.id);
 
     expect(await asSystem((tx) => findYjsDocument(ctxOf(tx), { doc }))).toEqual({
-      generation,
+      seedId,
       base,
       rows: [
         { id: first.id, payload: a, userId },
@@ -154,7 +154,7 @@ describe('the Yjs log', () => {
         },
       }),
     );
-    const opts = { doc: docOf(), userId: null, generation: randomUUID() };
+    const opts = { doc: docOf(), userId: null, seedId: randomUUID() };
     expect(await appendYjsUpdate(untouchable, { ...opts, update: new Uint8Array(yjsMaxUpdateBytes + 1) })).toEqual({ status: 'too-large' });
     expect(await appendYjsUpdate(untouchable, { ...opts, update: new Uint8Array([1, 2, 3]) })).toEqual({ status: 'malformed' });
     expect(await appendYjsUpdate(untouchable, { ...opts, update: Y.encodeStateAsUpdate(new Y.Doc()) })).toEqual({ status: 'empty' });
@@ -163,42 +163,42 @@ describe('the Yjs log', () => {
   it('must not grow a document past its byte cap, base and log together', async () => {
     const doc = docOf();
     // Base and log a few bytes short of the cap: any update passes it.
-    const generation = await seed(doc, new Uint8Array(yjsMaxDocumentBytes / 2));
-    await adminDb.insert(yjsUpdatesTable).values({ ...doc, userId: null, payload: Buffer.alloc(yjsMaxDocumentBytes / 2 - 8) });
-    const append = () => asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('typed'), userId: null, generation }));
+    const seedId = await seed(doc, new Uint8Array(yjsMaxDocumentBytes / 2));
+    await maintenanceDb.insert(yjsUpdatesTable).values({ ...doc, userId: null, payload: Buffer.alloc(yjsMaxDocumentBytes / 2 - 8) });
+    const append = () => asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('typed'), userId: null, seedId }));
 
     expect(await append()).toEqual({ status: 'too-large' });
     expect(await rowsOf(doc)).toEqual({ docs: 1, log: 1 });
 
     // Positive control: with the log folded away, the same update is logged.
-    await adminDb.delete(yjsUpdatesTable).where(eq(yjsUpdatesTable.entityId, doc.entityId));
+    await maintenanceDb.delete(yjsUpdatesTable).where(eq(yjsUpdatesTable.entityId, doc.entityId));
     expect(await append()).toMatchObject({ status: 'appended' });
   });
 
   it('must not log an update for a document with no row (16)', async () => {
     const doc = docOf();
-    expect(await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('a'), userId: null, generation: randomUUID() }))).toEqual({
+    expect(await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('a'), userId: null, seedId: randomUUID() }))).toEqual({
       status: 'no-document',
     });
     expect(await rowsOf(doc)).toEqual({ docs: 0, log: 0 });
   });
 
-  it('must not log an update of another generation: it answers the current one (15)', async () => {
+  it('must not log an update of another seed id: it answers the current one (15)', async () => {
     const doc = docOf();
-    const generation = await seed(doc);
-    expect(await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('a'), userId: null, generation: randomUUID() }))).toEqual({
+    const seedId = await seed(doc);
+    expect(await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('a'), userId: null, seedId: randomUUID() }))).toEqual({
       status: 'reseeded',
-      generation,
+      seedId,
     });
     expect(await rowsOf(doc)).toEqual({ docs: 1, log: 0 });
   });
 
   it('must not log an append whose transaction rolls back', async () => {
     const doc = docOf();
-    const generation = await seed(doc);
+    const seedId = await seed(doc);
     await expect(
       asSystem(async (tx) => {
-        await appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('a'), userId: null, generation });
+        await appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('a'), userId: null, seedId });
         throw new Error('the write fails after the append');
       }),
     ).rejects.toThrow('the write fails after the append');
@@ -208,8 +208,8 @@ describe('the Yjs log', () => {
   it('retires documents, base and log, and announces each retired one', async () => {
     const [first, second, unseeded] = [docOf(), docOf(), docOf()];
     for (const doc of [first, second]) {
-      const generation = await seed(doc);
-      await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('a'), userId: null, generation }));
+      const seedId = await seed(doc);
+      await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('a'), userId: null, seedId }));
     }
 
     await asSystem((tx) => retireYjsDocuments(ctxOf(tx), { entityType, entityIds: [first.entityId, second.entityId, unseeded.entityId] }));
@@ -223,9 +223,9 @@ describe('the Yjs log', () => {
 
   it('must not leave an append in flight behind a retirement: the retirement waits for it, then takes its row (17)', async () => {
     const doc = docOf();
-    const generation = await seed(doc);
+    const seedId = await seed(doc);
 
-    const append = holdOpen((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('late'), userId: null, generation }));
+    const append = holdOpen((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('late'), userId: null, seedId }));
     expect((await append.ran).status).toBe('appended');
     const retire = tracked((tx) => retireYjsDocuments(ctxOf(tx), { entityType, entityIds: [doc.entityId] }));
     await retire.waitsForLock();
@@ -234,19 +234,19 @@ describe('the Yjs log', () => {
     await append.done;
     await retire.done;
     expect(await rowsOf(doc)).toEqual({ docs: 0, log: 0 });
-    expect(await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('after'), userId: null, generation }))).toEqual({
+    expect(await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('after'), userId: null, seedId }))).toEqual({
       status: 'no-document',
     });
   });
 
   it('reads base and log as one: a base replace waits for the read, an append does not, and a read waits for a compaction (D3)', async () => {
     const doc = docOf();
-    const generation = await seed(doc, textUpdate('base'));
+    const seedId = await seed(doc, textUpdate('base'));
 
     const read = holdOpen((tx) => findYjsDocument(ctxOf(tx), { doc }));
     await read.ran;
     // An append holds the row FOR KEY SHARE, which the read's FOR SHARE lets through.
-    const appended = await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('more'), userId: null, generation }));
+    const appended = await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('more'), userId: null, seedId }));
     if (appended.status !== 'appended') throw new Error('the append must land');
     const folded = Y.mergeUpdates([textUpdate('base'), textUpdate('more')]);
     const compact = tracked(async (tx) => {
@@ -262,7 +262,7 @@ describe('the Yjs log', () => {
     await compact.done;
 
     const refold = Y.mergeUpdates([folded, textUpdate('again')]);
-    const again = await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('again'), userId: null, generation }));
+    const again = await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('again'), userId: null, seedId }));
     if (again.status !== 'appended') throw new Error('the append must land');
     const compacting = holdOpen(async (tx) => {
       await tx
@@ -276,6 +276,6 @@ describe('the Yjs log', () => {
     await reread.waitsForLock();
     compacting.release();
     await compacting.done;
-    expect(await reread.done).toEqual({ generation, base: refold, rows: [] });
+    expect(await reread.done).toEqual({ seedId, base: refold, rows: [] });
   });
 });

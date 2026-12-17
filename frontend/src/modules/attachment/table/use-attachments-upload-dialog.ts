@@ -4,7 +4,7 @@ import i18n from 'i18next';
 import { appConfig } from 'shared';
 import { parseUploadedAttachments } from '~/modules/attachment/helpers/parse-uploaded';
 import { useAttachmentCreateMutation } from '~/modules/attachment/query';
-import type { AttachmentPlacement } from '~/modules/attachment/types';
+import type { AttachmentHomeIds } from '~/modules/attachment/types';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { closeUploader, openUploader } from '~/modules/common/uploader/open-uploader';
 import type { UploadResults } from '~/modules/common/uploader/types';
@@ -14,13 +14,13 @@ import type { EnrichedChannel } from '~/modules/entities/types';
 /** Uploads into `channel`: a channel below the organization homes the uploads on itself. */
 export const useAttachmentsUploadDialog = (channel: EnrichedChannel) => {
   const organizationId = channelOrganizationId(channel);
-  const placement: AttachmentPlacement | undefined =
+  const homeIds: AttachmentHomeIds | undefined =
     channel.entityType === 'organization' ? undefined : { [appConfig.entityIdColumnKeys[channel.entityType]]: channel.id };
   const createAttachments = useAttachmentCreateMutation(channel.tenantId, organizationId);
 
   const open = () => {
     const onComplete = async (result: UploadResults<'attachment'>) => {
-      const attachments = parseUploadedAttachments(result, organizationId, placement);
+      const attachments = parseUploadedAttachments(result, organizationId, homeIds);
 
       // Close the uploader either way; the optimistic row is what the user watches from here.
       closeUploader();

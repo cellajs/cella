@@ -26,7 +26,7 @@ import { FormField, FormItem, FormLabel } from '~/modules/ui/form';
 import { InviteBulkField, InviteEmailField, type InviteFieldProps, InviteSearchField } from '~/modules/user/invite/invite-fields';
 import { InviteGroups } from '~/modules/user/invite/invite-groups';
 import { inviteFormId } from '~/modules/user/invite/invite-result';
-import { type InviteForm, inviteDialogId, useInviteFormDraft, useInviteSubmit } from '~/modules/user/invite/invite-submit';
+import { type InviteForm, inviteDialogId, useInviteForm, useInviteSubmit } from '~/modules/user/invite/invite-submit';
 import { useInviteCheck } from '~/modules/user/invite/use-invite-check';
 import { useInviteList } from '~/modules/user/invite/use-invite-list';
 import { focusOnMount } from '~/utils/focus-on-mount';
@@ -95,12 +95,12 @@ interface SubmitLabelOptions {
   invite: number;
   resend: number;
   isEmpty: boolean;
-  held: boolean;
+  draft: boolean;
 }
 
-const submitLabel = ({ invite, resend, isEmpty, held }: SubmitLabelOptions): TKey => {
+const submitLabel = ({ invite, resend, isEmpty, draft }: SubmitLabelOptions): TKey => {
   if (!invite && !resend) return isEmpty ? 'c:invite' : 'c:nothing_to_send';
-  if (held) return 'c:save';
+  if (draft) return 'c:save';
   if (invite && resend) return 'c:invite_and_resend';
   return resend ? 'c:resend' : 'c:invite';
 };
@@ -124,10 +124,10 @@ interface InviteRoleFieldProps {
   form: InviteForm;
   channel: EnrichedChannel;
   /** The picked role's email waits for its draft channel's publish. */
-  held: boolean;
+  draft: boolean;
 }
 
-function InviteRoleField({ form, channel, held }: InviteRoleFieldProps) {
+function InviteRoleField({ form, channel, draft }: InviteRoleFieldProps) {
   const { t } = useTranslation();
 
   return (
@@ -145,7 +145,7 @@ function InviteRoleField({ form, channel, held }: InviteRoleFieldProps) {
               <ClockIcon />
               <AlertDescription>
                 <NamedText
-                  i18nKey={held ? 'c:invite_held.text' : 'c:invite_prepare.text'}
+                  i18nKey={draft ? 'c:invite_draft.text' : 'c:invite_prepare.text'}
                   name={channel.name}
                   values={{ roles: t(`c:${value}`, { count: 2 }) }}
                 />
@@ -163,7 +163,7 @@ interface InviteUsersProps {
 }
 
 /**
- * A mode switch swaps only the field: the form, its draft and a running send survive the switch.
+ * A mode switch swaps only the field: the form, its unsaved values and a running send survive the switch.
  * A send closes its overlay once nothing is left to send again.
  */
 export function InviteUsers({ channel }: InviteUsersProps) {
@@ -173,12 +173,12 @@ export function InviteUsers({ channel }: InviteUsersProps) {
 
   const [inviteMode, setInviteMode] = useState<InviteMode | null>(null);
 
-  const form = useInviteFormDraft(channel?.id, channel?.entityType);
+  const form = useInviteForm(channel?.id, channel?.entityType);
   const list = useInviteList(form);
   const role = useWatch({ control: form.control, name: 'role' });
 
-  const held = !!channel && isUnpublishedDraft(channel) && !hierarchy.getPrepareRoles(channel.entityType).includes(role);
-  const check = useInviteCheck(channel, list.emails, list.unparsed, held, list.people, role);
+  const draft = !!channel && isUnpublishedDraft(channel) && !hierarchy.getPrepareRoles(channel.entityType).includes(role);
+  const check = useInviteCheck(channel, list.emails, list.unparsed, draft, list.people, role);
 
   const { onSubmit, isPending } = useInviteSubmit({
     channel,
@@ -226,13 +226,13 @@ export function InviteUsers({ channel }: InviteUsersProps) {
             {inviteMode && Field ? (
               <motion.div key="invite-form" {...scaleInMotion} className="flex flex-col gap-6">
                 <Field channel={channel} check={check} list={list} autoFocus onToEmail={() => chooseMode('email')} />
-                {channel && <InviteRoleField form={form} channel={channel} held={held} />}
-                {/* The chooser stands alone: a list kept from a draft or an earlier mode shows after the pick */}
-                {list.hasList && <InviteGroups check={check} list={list} held={held} role={channel ? role : undefined} />}
+                {channel && <InviteRoleField form={form} channel={channel} draft={draft} />}
+                {/* The chooser stands alone: a list kept from unsaved values or an earlier mode shows after the pick */}
+                {list.hasList && <InviteGroups check={check} list={list} draft={draft} role={channel ? role : undefined} />}
                 <FormActions>
                   <SubmitButton disabled={!invite && !resend} loading={isPending}>
                     <SendIcon />
-                    {t(submitLabel({ invite, resend, isEmpty, held }))}
+                    {t(submitLabel({ invite, resend, isEmpty, draft }))}
                   </SubmitButton>
                   <CancelButton dirty={form.isDirty} onClick={cancel} />
                 </FormActions>

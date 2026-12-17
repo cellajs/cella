@@ -23,7 +23,7 @@ const institutionAccountSchema = z.object({
   connectionId: z.string(),
   name: z.string(),
   federation: federationRefSchema,
-  identities: z.array(z.object(identityShape)).describe('Every identity the account holds through this connection; empty when not connected'),
+  identities: z.array(z.object(identityShape)).describe('Every identity the account holds through this connection; empty when none was added'),
 });
 
 export const meAuthSchema = z
@@ -40,7 +40,7 @@ export const meAuthSchema = z
   })
   .openapi('MeAuth', {
     description:
-      'How the signed-in user signs in: the institutions of their organizations (connected or not), proven addresses besides the primary, passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.',
+      'How the signed-in user signs in: the institutions of their organizations (with an identity added or not), proven addresses besides the primary, passkeys, TOTP, and their active sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.',
     example: mockMeAuthResponse(),
     'x-tags': schemaTags('data', 'auth', 'cella'),
   });
@@ -62,8 +62,8 @@ export const factorRemovedSchema = z.object({
   mfaDisabled: z.boolean().describe('Whether MFA turned off because a required method is gone'),
 });
 
-/** What an administrator's removal of a user's connected accounts did. */
+/** What an administrator's removal of a user's identities did. */
 export const identitiesRemovedSchema = z.object({
-  identities: z.number().describe('Institution accounts disconnected'),
+  identities: z.number().describe('Institution identities removed'),
   emails: z.number().describe('Addresses besides the primary removed'),
 });

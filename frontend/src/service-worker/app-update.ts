@@ -121,7 +121,7 @@ let staleRelease = false;
 /** Whether a newer release runs beside this one, which then writes none of the stored queries. */
 export const isReleaseStale = (): boolean => staleRelease;
 
-/** Records that this release is stale after a newer release announces itself in another tab or wrote the store, and looks for the update: a worker it finds raises the reload prompt. */
+/** Records that this release is stale after a newer release announces itself in another browser tab or wrote the store, and looks for the new release: a worker it finds raises the reload prompt. */
 export function setReleaseStale(): void {
   if (staleRelease) return;
   staleRelease = true;

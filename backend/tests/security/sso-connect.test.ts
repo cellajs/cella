@@ -59,18 +59,18 @@ afterEach(async () => {
 
 const pins = () => db.select().from(tokensTable).where(eq(tokensTable.kind, 'sso-connect'));
 
-/** A connect is pinned to the account that starts it, by a token only this browser's Lax cookie carries. */
-describe('starting an institution connect', async () => {
+/** An identity add is pinned to the account that starts it, by a token only this browser's Lax cookie carries. */
+describe('starting an identity add', async () => {
   const call = await createAppClient();
 
-  it('must not pin a connect via a request without a session', async () => {
+  it('must not pin an identity add via a request without a session', async () => {
     const { response } = await call(startSsoConnect, { headers: defaultHeaders });
 
     expect(response.status).toBe(401);
     expect(await pins()).toHaveLength(0);
   });
 
-  it('pins a connect to the signed-in account, in a Lax cookie (positive control)', async () => {
+  it('pins an identity add to the signed-in account, in a Lax cookie (positive control)', async () => {
     const user = await createTestUser('connecting@security-test.com');
     const session = await insertTestSession(user, { steppedUpVia: 'email' });
 

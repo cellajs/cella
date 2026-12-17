@@ -16,7 +16,7 @@ import type { organizationListQuerySchema } from '#/modules/organization/organiz
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import type { OrderBy } from '#/schemas/common-schemas';
 import { getIsoDate } from '#/utils/iso-date';
-import type { PageWindow } from '#/utils/list-page';
+import type { PageSlice } from '#/utils/list-page';
 import { getOrderColumns } from '#/utils/order-column';
 
 /** The organization a tenant holds (organizations.tenant_id is unique); undefined before it is created. */
@@ -112,14 +112,14 @@ export const publishOrganization = (ctx: TenantDbContext, { id, actorId }: { id:
 
 type ListedOrganizationsOpts = ChannelListFilters & OrderBy<typeof organizationListQuerySchema>;
 
-/** A page of the live organizations the caller reads among `filters`, in the list's order, and their total. */
-export const findListedOrganizations = async (ctx: UserContext, { sort, order, ...filters }: ListedOrganizationsOpts, page: PageWindow) => {
+/** A page of the existing organizations the caller reads among `filters`, in the list's order, and their total. */
+export const findListedOrganizations = async (ctx: UserContext, { field, direction, ...filters }: ListedOrganizationsOpts, page: PageSlice) => {
   const { where, sortColumns, total } = channelListQuery(ctx, 'organization', filters);
   const itemsQuery = ctx.var.db
     .select(servedColumns(organizationsTable))
     .from(organizationsTable)
     .where(where)
-    .orderBy(...getOrderColumns({ sort, order, columns: sortColumns, tieBreaker: organizationsTable.id }))
+    .orderBy(...getOrderColumns({ field, direction, columns: sortColumns, tieBreaker: organizationsTable.id }))
     .limit(page.limit)
     .offset(page.offset);
   return resolveListTotal(itemsQuery, total);

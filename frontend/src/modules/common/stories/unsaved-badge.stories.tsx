@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { draftStore } from '~/modules/common/form/draft-store';
+import { unsavedStore } from '~/modules/common/form/unsaved-store';
 import { UnsavedBadge } from '~/modules/common/unsaved-badge';
 
 const meta = { title: 'common/UnsavedBadge', component: UnsavedBadge, tags: ['autodocs'], parameters: { layout: 'centered' } } satisfies Meta<
@@ -11,18 +11,18 @@ const meta = { title: 'common/UnsavedBadge', component: UnsavedBadge, tags: ['au
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const draftFormId = 'story-form';
+const storyFormId = 'story-form';
 
-/** Stores a draft for the story's form: the badge shows while one is stored. */
-const withDraft = {
+/** Stores unsaved values for the story's form: the badge shows while they are stored. */
+const withUnsaved = {
   beforeEach: () => {
-    draftStore.getState().setForm(draftFormId, { name: 'Unsaved' });
-    return () => draftStore.getState().resetForm(draftFormId);
+    unsavedStore.getState().setForm(storyFormId, { name: 'Unsaved' });
+    return () => unsavedStore.getState().resetForm(storyFormId);
   },
 };
 
-export const Default: Story = { args: { title: 'Settings', formId: draftFormId }, ...withDraft };
+export const Default: Story = { args: { title: 'Settings', formId: storyFormId }, ...withUnsaved };
 
-export const WithReactNodeTitle: Story = { args: { title: <strong>Profile</strong>, formId: draftFormId }, ...withDraft };
+export const WithReactNodeTitle: Story = { args: { title: <strong>Profile</strong>, formId: storyFormId }, ...withUnsaved };
 
-export const Hidden: Story = { name: 'Without a draft', args: { title: 'Settings', formId: 'story-form-clean' } };
+export const Hidden: Story = { name: 'Without unsaved values', args: { title: 'Settings', formId: 'story-form-clean' } };

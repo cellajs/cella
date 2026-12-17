@@ -1,7 +1,7 @@
 <!-- review:reviewed by:flipvanhaaren (2026-12-17, 28b49c50) -->
 # Architecture
 
-This document explains how a Cella app fits together on [PostgreSQL](https://www.postgresql.org/docs/), [Hono](https://hono.dev/) and [TanStack Query](https://tanstack.com/query/latest).
+This page explains how a Cella app fits together on [PostgreSQL](https://www.postgresql.org/docs/), [Hono](https://hono.dev/) and [TanStack Query](https://tanstack.com/query/latest).
 
 ### TL;DR
 
@@ -33,7 +33,7 @@ Below is a typical production stack. Yjs, OAuth and MCP are optional. For stagin
 
 | Principle | What it means |
 | --- | --- |
-| **PostgreSQL holds the truth** | Business data, relationships, audit history, and sync ordering start in one database and its Write-Ahead Log (WAL). |
+| **PostgreSQL holds the truth** | Business data, relationships, activity history, and sync ordering start in one database and its Write-Ahead Log (WAL). |
 | **OpenAPI defines the contract** | Hono routes with Zod schemas generate one OpenAPI 3.1 document, the source of the typed [SDK](../../sdk/README.md) and the API docs. Shared mocks serve docs, seeds, tests and load tests. |
 | **TanStack Query holds server state** | Reads, optimistic writes, realtime changes, and restored offline data converge in one cache. |
 | **One hierarchy configuration** | Configuration defines entities, their parents, roles, and the behavior derived from them. |
@@ -55,7 +55,7 @@ Cella favors a narrow, opinionated stack: it simply needs React, TanStack Router
  │                                      │  │  └───────────────────────────────────┘  │  │ │
  │                                      │  └─────────────────────────────────────────┘  │ │
  │ other resources:                     │                                               │ │
- │ system role · request                │  other resources: api key · service account   │ │
+ │ system role · submission             │  other resources: api key · service account   │ │
  │                                      └───────────────────────────────────────────────┘ │
  └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -79,7 +79,7 @@ You declare entity hierarchy and relations in [hierarchy-config.ts](../../shared
 
 ## Selective sync engine
 
-Channel entities stay conventional CRUD. Product entities get live updates and offline use through the same API and query cache ([Sync engine](./SYNC_ENGINE.md)).
+Channel entities stay conventional CRUD. Product entities get live changes and offline use through the same API and query cache ([Sync engine](./SYNC_ENGINE.md)).
 
 ## Trust boundaries
 
@@ -108,7 +108,7 @@ What a delete or an archive does depends on the entity:
 
 Whichever way a row leaves, the files and collaborative document it stored go after it.
 
-Your app sets every period in `appConfig.retention`. The nightly `retention` job removes rows past their period. The hourly `tenants-removal` job removes a deleted tenant past its period and a tenant past its expiry, such as a demo. [Data retention](./DATA_RETENTION.md) lists, per entity type and record, when the row and its last copy are gone.
+Your app sets every period in `appConfig.retention`. The nightly `retention` job removes rows past their period. The hourly `tenants-removal` job removes a deleted tenant past its period and a tenant past its expiry, such as a demo. [Data retention](./DATA_RETENTION.md) lists, per entity type and data kind, when the row and its last copy are gone.
 
 ## Scaling
 

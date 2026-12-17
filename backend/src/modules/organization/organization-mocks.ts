@@ -68,7 +68,7 @@ export const mockOrganizationResponse = (key = 'organization:default') =>
   });
 export const mockOrganizationPublishResponse = () => ({ organization: mockOrganizationResponse(), invitationCount: 12 });
 
-/** The update body a caller with a key or token sends: only the fields it changes. */
+/** The update body a caller with an API key or access token sends: only the fields it changes. */
 export const mockUpdateOrganizationBody = () => {
   const { name, timeZone } = mockOrganizationResponse();
   return { name: `${name} Group`, timeZone };

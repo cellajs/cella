@@ -126,7 +126,7 @@ export const notificationsSeed = async () => {
         const actorId = (author ?? faker.helpers.arrayElement(members)).userId;
 
         const notification = mockSeedNotification(entityType, subject, 'mention', admin.id, actorId);
-        if (source.declaration.resolveContextId) notification.contextId = source.declaration.resolveContextId(subject);
+        if (source.declaration.resolveThreadId) notification.threadId = source.declaration.resolveThreadId(subject);
         rows.push(notification);
         edits.push({
           table,

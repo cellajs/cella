@@ -3,7 +3,7 @@
 import { and, eq } from 'drizzle-orm';
 import { batchDeleteMembers } from 'sdk';
 import { appConfig, hierarchy } from 'shared';
-import { liveRowColumns } from 'shared/testing/unbound-columns';
+import { existingRowColumns } from 'shared/testing/unbound-columns';
 import { generateId } from 'shared/utils/entity-id';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -58,7 +58,7 @@ const emitAttachmentDeleted = (org: { id: string; tenantId: string }, authorId: 
       {
         rowData: {
           ...ancestorColumns,
-          ...liveRowColumns('attachment'),
+          ...existingRowColumns('attachment'),
           id,
           organizationId: org.id,
           tenantId: org.tenantId,

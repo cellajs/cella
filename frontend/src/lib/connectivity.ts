@@ -83,7 +83,7 @@ export async function recheckNow(): Promise<boolean> {
   return reachable;
 }
 
-/** Re-checks while the app is offline, and at once when the tab becomes visible. */
+/** Re-checks while the app is offline, and at once when the browser tab becomes visible. */
 export function startConnectivity(): () => void {
   const unsubscribe = onlineManager.subscribe((online) => {
     recheckCount = 0;

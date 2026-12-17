@@ -55,7 +55,7 @@ export interface GenOperationSummary {
   hasResponseBody: boolean;
   /** Whether a 2xx response has an example value */
   hasExample: boolean;
-  /** Dynamic x-extensions keyed by camelCase name */
+  /** Dynamic x-extensions by camelCase name */
   extensions: Record<string, string[]>;
   /** The label each value in `extensions` shows: its declared name, else the value */
   extensionNames: string[];

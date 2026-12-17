@@ -51,7 +51,7 @@ export const findLtiContextById = async (ctx: DbContext, { id }: { id: string })
 /**
  * Records an LTI context; a recorded context keeps its channel, which the caller checks against `values.channelId`.
  * Only the connection that holds the row writes it, or a connection that takes it over once the holder is deleted.
- * @returns The row as stored; undefined, with the row unchanged, when another live connection holds it.
+ * @returns The row as stored; undefined, with the row unchanged, when another active connection holds it.
  */
 export const upsertLtiContext = async (ctx: DbContext, { values, by }: { values: Omit<InsertLtiContextModel, 'createdBy'>; by: UserId }) => {
   const { connectionId, label, title } = values;
@@ -95,7 +95,7 @@ interface RecordLtiContextMembershipsOpts {
 }
 
 /**
- * Records the memberships this context gives a person it admits; a membership given another way stays unrecorded.
+ * Records the memberships this context gives a person it provisions; a membership given another way stays unrecorded.
  * Runs under the person's identity lock.
  */
 export const recordLtiContextMemberships = async (
@@ -120,9 +120,9 @@ export const recordLtiContextMemberships = async (
     .where(and(eq(rows.contextId, contextId), eq(rows.listed, false), inArray(rows.membershipId, membershipIdsOf(ctx, userId))));
 };
 
-const admittedAt = sql`coalesce(${ltiContextMembershipsTable.updatedAt}, ${ltiContextMembershipsTable.createdAt})`;
+const provisionedAt = sql`coalesce(${ltiContextMembershipsTable.updatedAt}, ${ltiContextMembershipsTable.createdAt})`;
 
-/** People a member list of the context held, not admitted again since `before`, with their platform subject. */
+/** People a member list of the context held, not provisioned again since `before`, with their platform subject. */
 export const findLtiContextPeopleBefore = async (
   ctx: DbContext,
   { context, before }: { context: Pick<LtiContextModel, 'id' | 'tenantId' | 'issuer'>; before: string },
@@ -140,10 +140,10 @@ export const findLtiContextPeopleBefore = async (
         eq(identitiesTable.provider, context.issuer),
       ),
     )
-    .where(and(eq(ltiContextMembershipsTable.contextId, context.id), eq(ltiContextMembershipsTable.listed, true), sql`${admittedAt} < ${before}`));
+    .where(and(eq(ltiContextMembershipsTable.contextId, context.id), eq(ltiContextMembershipsTable.listed, true), sql`${provisionedAt} < ${before}`));
 
 /**
- * Deletes the context's rows of listed memberships, not admitted since `before`, that another context also gave.
+ * Deletes the context's rows of listed memberships, not provisioned since `before`, that another context also gave.
  * Runs under the person's identity lock.
  * @returns The memberships only this context gave; their rows stay and go with the membership.
  */
@@ -166,7 +166,7 @@ export const releaseLtiContextMemberships = async (
     })
     .from(rows)
     .innerJoin(membershipsTable, eq(membershipsTable.id, rows.membershipId))
-    .where(and(eq(rows.contextId, contextId), eq(membershipsTable.userId, userId), eq(rows.listed, true), sql`${admittedAt} < ${before}`));
+    .where(and(eq(rows.contextId, contextId), eq(membershipsTable.userId, userId), eq(rows.listed, true), sql`${provisionedAt} < ${before}`));
   const shared = held.filter(({ shared }) => shared).map(({ id }) => id);
   if (shared.length) await ctx.var.db.delete(rows).where(and(eq(rows.contextId, contextId), inArray(rows.membershipId, shared)));
   return held.filter(({ shared }) => !shared).map(({ id, channelType, role }) => ({ id, channelType, role }));
@@ -174,23 +174,23 @@ export const releaseLtiContextMemberships = async (
 
 interface RecordLtiImportOpts {
   id: string;
-  readCount: number;
+  foundCount: number;
   issue: LtiImportIssue | null;
   /** The connection's service account, which the import writes as. */
   by: ActorId;
 }
 
-/** These refusals forget the member list address until a launch names it again. */
+/** These refusals forget the member list URL until a launch names it again. */
 const addressDroppingIssues = new Set<LtiImportIssue | null>(['scope_not_granted', 'members_refused']);
 
 /** Records a context's member import: when it ran, how many people it read and why it stopped short. */
-export const recordLtiImport = async (ctx: DbContext, { id, readCount, issue, by }: RecordLtiImportOpts) => {
+export const recordLtiImport = async (ctx: DbContext, { id, foundCount, issue, by }: RecordLtiImportOpts) => {
   const at = getIsoDate();
   await ctx.var.db
     .update(ltiContextsTable)
     .set({
       importRanAt: at,
-      importReadCount: readCount,
+      importFoundCount: foundCount,
       importIssue: issue,
       ...(addressDroppingIssues.has(issue) && { membershipsUrl: null }),
       ...updateStamps(by, at),
@@ -204,7 +204,7 @@ interface FindOrganizationLtiContextsOpts {
   /** One connection's contexts; every connection's when omitted. */
   connectionId?: string;
   /** Order by when a launch first recorded the context. */
-  order: OrderDirection;
+  direction: OrderDirection;
   offset: number;
   limit: number;
 }
@@ -212,7 +212,7 @@ interface FindOrganizationLtiContextsOpts {
 /** A page of the organization's LTI contexts and total, without contexts whose channel the caller cannot read. */
 export async function findOrganizationLtiContexts(
   ctx: DbContext & TenantOrgIdsContext & AccessContext,
-  { tenantId, organizationId, connectionId, order, offset, limit }: FindOrganizationLtiContextsOpts,
+  { tenantId, organizationId, connectionId, direction, offset, limit }: FindOrganizationLtiContextsOpts,
 ) {
   const mappedWhere = and(
     eq(ltiContextsTable.tenantId, tenantId),
@@ -240,7 +240,12 @@ export async function findOrganizationLtiContexts(
   if (!byId.size) return { items: [], total: 0 };
 
   const where = and(mappedWhere, inArray(ltiContextsTable.channelId, [...byId.keys()]));
-  const orderBy = getOrderColumns({ sort: 'createdAt', order, columns: { createdAt: ltiContextsTable.createdAt }, tieBreaker: ltiContextsTable.id });
+  const orderBy = getOrderColumns({
+    field: 'createdAt',
+    direction,
+    columns: { createdAt: ltiContextsTable.createdAt },
+    tieBreaker: ltiContextsTable.id,
+  });
   const itemsQuery = ctx.var.db
     .select()
     .from(ltiContextsTable)

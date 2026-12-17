@@ -177,7 +177,7 @@ describe('deriveDescription summary', () => {
   const summaryOf = (blocks: DescriptionBlock[]) => deriveDescription(JSON.stringify(blocks));
   const emptyParagraph: DescriptionBlock = { type: 'paragraph', props: {}, content: [] };
 
-  it('is the first block with text, as a one-block document, with its plain-text length', () => {
+  it('is the first block with text, as a one-block description, with its plain-text length', () => {
     const first = {
       type: 'paragraph',
       props: {},

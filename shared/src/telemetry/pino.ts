@@ -12,7 +12,7 @@ import { isRecord } from '../utils/as-record.ts';
 import { failedQueryReason, isFailedQueryMessage, replaceInStack } from './failed-query.ts';
 import type { OtelLogTransportOptions } from './otel-log-transport.ts';
 import { redactText, redactUrl } from './redact-url.ts';
-import type { ServiceIdentity } from './service-identity.ts';
+import type { ServiceTelemetry } from './service-name.ts';
 
 interface CreateLoggerOptions {
   /** Absent, tests log nothing and other modes log at `info`. */
@@ -22,7 +22,7 @@ interface CreateLoggerOptions {
   /** pino-pretty options over the console defaults; unused where the console writes JSON. */
   transportOptions?: Record<string, unknown>;
   /** Names the exported logs; outside tests they ship to its sink beside the console. */
-  service?: ServiceIdentity;
+  service?: ServiceTelemetry;
   /** Writes every line here and builds no console or OTel target (tests). */
   destination?: pino.DestinationStream;
 }
@@ -209,5 +209,5 @@ export const createLog = (logger: pino.Logger): Log => {
 type ServiceLogEnv = Pick<z.infer<typeof serviceEnvBase>, 'PINO_LOG_LEVEL'>;
 
 /** A service's `Log`; pass the backend's `redactPaths` export so that the service redacts the keys the API does. */
-export const createServiceLog = (service: ServiceIdentity, env: ServiceLogEnv, redactPaths: readonly string[]): Log =>
+export const createServiceLog = (service: ServiceTelemetry, env: ServiceLogEnv, redactPaths: readonly string[]): Log =>
   createLog(createLogger({ level: env.PINO_LOG_LEVEL, service, redactPaths }));

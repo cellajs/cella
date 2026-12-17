@@ -6,7 +6,7 @@ import { createOtelSDK } from 'shared/telemetry/otel';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { toClientError } from '#/lib/error';
 import { collectingExporter, defaultHeaders, type ExportedSpan } from '../fixtures';
-import { failedInsertReason, failRequestInserts } from './helpers';
+import { failedInsertReason, failSubmissionInserts } from './helpers';
 
 // The backend's `baseLog`, built the way the app builds it but writing its lines to `logged`.
 const logged = vi.hoisted(() => ({ lines: [] as string[] }));
@@ -29,13 +29,13 @@ describe('failed queries in telemetry', () => {
   let status = 0;
 
   beforeAll(async () => {
-    const undoFailingInserts = await failRequestInserts();
+    const undoFailingInserts = await failSubmissionInserts();
     const otel = createOtelSDK({ service: { name: 'test-api' }, traceExporter: collectingExporter(exported) });
     otel.start();
     const { baseApp } = await import('#/routes');
 
-    // Postgres refuses the insert of this contact request, so the query fails with its values bound.
-    const response = await baseApp.request('/requests', {
+    // Postgres refuses the insert of this contact message. The query fails with its values bound.
+    const response = await baseApp.request('/submissions', {
       method: 'POST',
       headers: defaultHeaders,
       body: JSON.stringify({ email: `${nanoid(8)}@example.test`, kind: 'contact', message: `failing:${secret}` }),

@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { pgTable, varchar } from 'drizzle-orm/pg-core';
 import type { Access, EntityHierarchy, PolicyCellInput, PolicyMatrix, ProductEntityType, VisitorViews } from 'shared';
 import { coursesMatrixFixture, type MatrixFixture, matrixRow, projectsMatrixFixture } from 'shared/testing/app-matrices';
-import { configurePolicyMatrix, getDecision, inRoleOrder, readGrantsOf } from 'shared/testing/policies';
+import { configurePolicyMatrix, getDecision, inRoleRank, readGrantsOf } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
@@ -31,7 +31,7 @@ interface Row {
   /** Ancestor id per level, null where the row leaves the level unset. */
   chain: Record<string, string | null>;
   createdBy: string | null;
-  /** A live share's code, which no list reads and no visitor here presents. */
+  /** An active share's code, which no list query takes and no visitor here presents. */
   shareCode: string | null;
 }
 
@@ -89,7 +89,7 @@ const randomScenario = (random: () => number, { hierarchy, permissions }: Matrix
           if (entityType !== product) return;
           for (const level of chain) {
             const roles = hierarchy.getRoles(level);
-            const cells = inRoleOrder(
+            const cells = inRoleRank(
               roles.map(() => pick(random, [0, 1, 'own'] as PolicyCellInput[])),
               false,
             );
@@ -118,14 +118,14 @@ const randomScenario = (random: () => number, { hierarchy, permissions }: Matrix
     for (const id of idsAt(level)) if (random() < (chain.includes(level) ? 0.35 : 0.15)) memberships.push(membership(level, id));
   }
 
-  const anonymous = random() < 0.08;
-  const access: Access<MembershipBase> = anonymous ? { visitor: true } : { actorId: pick(random, users), bindings: memberships, scopes: null };
+  const visitor = random() < 0.08;
+  const access: Access<MembershipBase> = visitor ? { visitor: true } : { actorId: pick(random, users), bindings: memberships, scopes: null };
   const holds = memberships.map((m) => `${m.channelType}:${m.channelId}:${m.role}`).join(', ');
   return {
     policies,
     visitorViews,
     access,
-    label: `${product} scenario ${i} (${real ? 'matrix' : 'random cells'}; ${anonymous ? 'anonymous' : holds})`,
+    label: `${product} scenario ${i} (${real ? 'matrix' : 'random cells'}; ${visitor ? 'visitor' : holds})`,
   };
 };
 

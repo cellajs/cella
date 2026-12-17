@@ -23,7 +23,7 @@ import type { AppendYjsUpdateOpts } from '#/modules/yjs/operations/append-yjs-up
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { defaultHeaders } from './fixtures';
-import { adminDb, createSystemAdminUser, createTestSession, expectRefusal, membersOf, rawJsonRequest } from './helpers';
+import { createSystemAdminUser, createTestSession, expectRefusal, maintenanceDb, membersOf, rawJsonRequest } from './helpers';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestOrgUser, type TestTenant } from './security/helpers';
 import { lockWaiters, paragraph, seedAttachment } from './security/yjs-helpers';
 import { createAppClient } from './test-client';
@@ -132,7 +132,7 @@ const blockGroups = (state: Uint8Array) => docOf(state).getXmlFragment(yjsFragme
 
 /**
  * Pull and push for a client that cannot reach the relay; both routes authorize like the token route.
- * Yjs rows sit under RLS, and the tests arrange and read them on the admin connection.
+ * Yjs rows sit under RLS, and the tests arrange and read them on the maintenance connection.
  */
 describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
@@ -154,10 +154,10 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       headers: headers(cookie),
     });
 
-  const push = (cookie: string | undefined, entityId: string, generation: string, update: Uint8Array, scope = ownScope()) =>
+  const push = (cookie: string | undefined, entityId: string, seedId: string, update: Uint8Array, scope = ownScope()) =>
     call(pushYjsUpdate, {
       path: scope,
-      body: { entityType: 'attachment', entityId, generation, update: toBase64url(update) },
+      body: { entityType: 'attachment', entityId, seedId, update: toBase64url(update) },
       headers: headers(cookie),
     });
 
@@ -165,35 +165,35 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     const { data, response } = await answer;
     expect(response.status).toBe(200);
     if (!data) throw new Error('the pull must answer');
-    const { generation, update, stateVector } = data;
-    return { generation, update: fromBase64url(update), stateVector: fromBase64url(stateVector) };
+    const { seedId, update, stateVector } = data;
+    return { seedId, update: fromBase64url(update), stateVector: fromBase64url(stateVector) };
   };
 
   /** An attachment in `tenant` holding `description`; `createdBy` defaults to the tenant's user. */
   const arrange = async (description: string | null, { tenant = owner, createdBy }: { tenant?: TestTenant; createdBy?: string } = {}) => {
     const attachment = await seedAttachment(tenant, { createdBy, description: '', members: tenant === owner ? [member.id] : [] });
-    await adminDb.update(attachmentsTable).set({ description }).where(eq(attachmentsTable.id, attachment.id));
+    await maintenanceDb.update(attachmentsTable).set({ description }).where(eq(attachmentsTable.id, attachment.id));
     removals.push(async () => {
-      await adminDb.delete(yjsUpdatesTable).where(eq(yjsUpdatesTable.entityId, attachment.id));
-      await adminDb.delete(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, attachment.id));
+      await maintenanceDb.delete(yjsUpdatesTable).where(eq(yjsUpdatesTable.entityId, attachment.id));
+      await maintenanceDb.delete(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, attachment.id));
       await attachment.remove();
     });
     return attachment;
   };
 
   const stored = async (entityId: string) => {
-    const [document] = await adminDb
-      .select({ state: yjsDocumentsTable.state, generation: yjsDocumentsTable.generation })
+    const [document] = await maintenanceDb
+      .select({ state: yjsDocumentsTable.state, seedId: yjsDocumentsTable.seedId })
       .from(yjsDocumentsTable)
       .where(eq(yjsDocumentsTable.entityId, entityId));
-    const log = await adminDb
+    const log = await maintenanceDb
       .select({ id: yjsUpdatesTable.id, payload: yjsUpdatesTable.payload, userId: yjsUpdatesTable.userId })
       .from(yjsUpdatesTable)
       .where(eq(yjsUpdatesTable.entityId, entityId))
       .orderBy(asc(yjsUpdatesTable.id));
     const rows = log.map((row) => ({ ...row, payload: new Uint8Array(row.payload) }));
     const state = document ? mergeLog(new Uint8Array(document.state), rows).state : null;
-    return { generation: document?.generation ?? null, rows, state };
+    return { seedId: document?.seedId ?? null, rows, state };
   };
 
   const heardFor = (entityId: string) => heard.map(decodeLogNotice).filter((notice) => notice?.entityId === entityId);
@@ -201,7 +201,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
   /** Waits until every notification committed before now is heard: Postgres delivers them in commit order. */
   const barrier = async () => {
     const token = `barrier-${randomUUID()}`;
-    await adminDb.execute(sql`SELECT pg_notify(${yjsLogChannel}, ${token})`);
+    await maintenanceDb.execute(sql`SELECT pg_notify(${yjsLogChannel}, ${token})`);
     await vi.waitUntil(() => heard.includes(token), { timeout: 5000, interval: 10 });
   };
 
@@ -224,19 +224,19 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
   });
 
   describe('pull (30)', () => {
-    it('seeds a document never opened from its description, and answers all of it with its generation and vector', async () => {
+    it('seeds a document never opened from its description, and answers all of it with its seed id and vector', async () => {
       const attachment = await arrange(paragraph('original'));
-      expect(await stored(attachment.id)).toEqual({ generation: null, rows: [], state: null });
+      expect(await stored(attachment.id)).toEqual({ seedId: null, rows: [], state: null });
 
       const answer = await pulled(pull(owner.sessionCookie, attachment.id));
       const after = await stored(attachment.id);
-      expect(answer.generation).toBe(after.generation);
+      expect(answer.seedId).toBe(after.seedId);
       expect(after.rows).toEqual([]);
       expect(textsOf(answer.update)).toEqual(['original']);
       expect(Y.decodeStateVector(answer.stateVector)).toEqual(Y.decodeStateVector(Y.encodeStateVector(docOf(after.state!))));
 
-      // A second pull reads the same document: one seed, one generation.
-      expect((await pulled(pull(owner.sessionCookie, attachment.id))).generation).toBe(answer.generation);
+      // A second pull reads the same document: one seed, one seed id.
+      expect((await pulled(pull(owner.sessionCookie, attachment.id))).seedId).toBe(answer.seedId);
       // A seed appends nothing, so nothing is announced.
       await barrier();
       expect(heardFor(attachment.id)).toEqual([]);
@@ -255,7 +255,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       const reader = docOf(first.update);
       const writer = docOf(first.update);
       const typed = typeInto(writer, 'typed ');
-      expect((await push(owner.sessionCookie, attachment.id, first.generation, typed)).response.status).toBe(200);
+      expect((await push(owner.sessionCookie, attachment.id, first.seedId, typed)).response.status).toBe(200);
 
       const second = await pulled(pull(owner.sessionCookie, attachment.id, Y.encodeStateVector(reader)));
       // Only the writer's structs: the seed the reader holds is not sent again.
@@ -273,14 +273,14 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     it('must not take a state vector Yjs cannot decode: 400, and nothing is seeded', async () => {
       const attachment = await arrange(paragraph('original'));
       await expectRefusal(await pull(owner.sessionCookie, attachment.id, new Uint8Array([5, 1])), 400, 'invalid_request');
-      expect((await stored(attachment.id)).generation).toBeNull();
+      expect((await stored(attachment.id)).seedId).toBeNull();
     });
 
     it('must not open a document over a description that does not convert: 400, and nothing is seeded', async () => {
       // A block type only a newer client knows: an empty seed would replace that block at the next write.
       const attachment = await arrange(JSON.stringify([{ id: 'x', type: 'no-such-block', props: {}, content: [], children: [] }]));
       await expectRefusal(await pull(owner.sessionCookie, attachment.id), 400, 'invalid_request');
-      expect((await stored(attachment.id)).generation).toBeNull();
+      expect((await stored(attachment.id)).seedId).toBeNull();
     });
   });
 
@@ -294,28 +294,31 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     it('must not let a member who may read but not update the entity pull or push: 403, view only', async () => {
       // Members update their own attachments only ('own' in the permission config).
       const attachment = await arrange(paragraph('original'));
-      const { generation } = await pulled(pull(owner.sessionCookie, attachment.id));
+      const { seedId } = await pulled(pull(owner.sessionCookie, attachment.id));
       await expectRefusal(await pull(member.sessionCookie, attachment.id), 403, 'forbidden', 'pull');
-      await expectRefusal(await push(member.sessionCookie, attachment.id, generation, new Uint8Array([0, 0])), 403, 'forbidden', 'push');
+      await expectRefusal(await push(member.sessionCookie, attachment.id, seedId, new Uint8Array([0, 0])), 403, 'forbidden', 'push');
 
       // Positive control: a member edits what they created.
       const own = await arrange(paragraph('theirs'), { createdBy: member.id });
       const theirs = await pulled(pull(member.sessionCookie, own.id));
-      expect((await push(member.sessionCookie, own.id, theirs.generation, typeInto(docOf(theirs.update), 'mine '))).response.status).toBe(200);
+      expect((await push(member.sessionCookie, own.id, theirs.seedId, typeInto(docOf(theirs.update), 'mine '))).response.status).toBe(200);
     });
 
     it('must not let a system admin without a membership that grants update pull or push: collaboration confers no bypass', async () => {
       const attachment = await arrange(paragraph('original'));
-      const { generation } = await pulled(pull(owner.sessionCookie, attachment.id));
+      const { seedId } = await pulled(pull(owner.sessionCookie, attachment.id));
       const admin = await createSystemAdminUser('yjs-http-sysadmin@security-test.com');
       const adminCookie = await createTestSession(admin);
       await expectRefusal(await pull(adminCookie, attachment.id), 403, 'forbidden', 'pull');
-      await expectRefusal(await push(adminCookie, attachment.id, generation, new Uint8Array([0, 0])), 403, 'forbidden', 'push');
+      await expectRefusal(await push(adminCookie, attachment.id, seedId, new Uint8Array([0, 0])), 403, 'forbidden', 'push');
     });
 
     it('answers 404, deleted, for a missing, a soft-deleted and an out-of-scope entity, and seeds nothing for them', async () => {
       const deleted = await arrange(paragraph('gone'));
-      await adminDb.update(attachmentsTable).set({ deletedAt: sql`now()`, deletedBy: owner.user.id }).where(eq(attachmentsTable.id, deleted.id));
+      await maintenanceDb
+        .update(attachmentsTable)
+        .set({ deletedAt: sql`now()`, deletedBy: owner.user.id })
+        .where(eq(attachmentsTable.id, deleted.id));
       const theirs = await arrange(paragraph('theirs'), { tenant: other });
 
       for (const [label, entityId] of [
@@ -326,8 +329,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
         await expectRefusal(await pull(owner.sessionCookie, entityId), 404, 'not_found', `pull ${label}`);
         await expectRefusal(await push(owner.sessionCookie, entityId, randomUUID(), new Uint8Array([0, 0])), 404, 'not_found', `push ${label}`);
       }
-      expect((await stored(deleted.id)).generation).toBeNull();
-      expect((await stored(theirs.id)).generation).toBeNull();
+      expect((await stored(deleted.id)).seedId).toBeNull();
+      expect((await stored(theirs.id)).seedId).toBeNull();
     });
 
     it("must not pull or push through another tenant's path: the tenant guard answers 403", async () => {
@@ -335,15 +338,15 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       const theirScope = { tenantId: other.tenantId, organizationId: other.organization.id };
       await expectRefusal(await pull(owner.sessionCookie, theirs.id, emptyVector, theirScope), 403, 'forbidden', 'pull');
       await expectRefusal(await push(owner.sessionCookie, theirs.id, randomUUID(), new Uint8Array([0, 0]), theirScope), 403, 'forbidden', 'push');
-      expect((await stored(theirs.id)).generation).toBeNull();
+      expect((await stored(theirs.id)).seedId).toBeNull();
     });
   });
 
   describe('push (32)', () => {
     it("appends under the caller and answers after the commit: the 200 is the client's Saved", async () => {
       const attachment = await arrange(paragraph('original'));
-      const { generation, update } = await pulled(pull(owner.sessionCookie, attachment.id));
-      const { data, response } = await push(owner.sessionCookie, attachment.id, generation, typeInto(docOf(update), 'typed '));
+      const { seedId, update } = await pulled(pull(owner.sessionCookie, attachment.id));
+      const { data, response } = await push(owner.sessionCookie, attachment.id, seedId, typeInto(docOf(update), 'typed '));
       expect(response.status).toBe(200);
       expect(data).toEqual({ status: 'appended' });
 
@@ -354,13 +357,13 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
 
     it('announces an append once it committed, never before, one notification per request', async () => {
       const attachment = await arrange(paragraph('original'));
-      const { generation, update } = await pulled(pull(owner.sessionCookie, attachment.id));
+      const { seedId, update } = await pulled(pull(owner.sessionCookie, attachment.id));
       const client = docOf(update);
 
       const gate = armHold('append');
-      const pushing = push(owner.sessionCookie, attachment.id, generation, typeInto(client, 'one '));
+      const pushing = push(owner.sessionCookie, attachment.id, seedId, typeInto(client, 'one '));
       await gate.reached;
-      expect(appends.at(-1)).toMatchObject({ userId: owner.user.id, generation });
+      expect(appends.at(-1)).toMatchObject({ userId: owner.user.id, seedId });
       // The row is inserted and its transaction still open: no one sees it, and no relay hears of it.
       await barrier();
       expect(heardFor(attachment.id)).toEqual([]);
@@ -373,8 +376,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       expect(heardFor(attachment.id)).toEqual([{ tenantId: owner.tenantId, entityType: 'attachment', entityId: attachment.id, logIds: [first.id] }]);
 
       // Two pushes send two notifications, each naming its own row.
-      expect((await push(owner.sessionCookie, attachment.id, generation, typeInto(client, 'two '))).response.status).toBe(200);
-      expect((await push(owner.sessionCookie, attachment.id, generation, typeInto(client, 'three '))).response.status).toBe(200);
+      expect((await push(owner.sessionCookie, attachment.id, seedId, typeInto(client, 'two '))).response.status).toBe(200);
+      expect((await push(owner.sessionCookie, attachment.id, seedId, typeInto(client, 'three '))).response.status).toBe(200);
       const rows = (await stored(attachment.id)).rows;
       await barrier();
       expect(heardFor(attachment.id).map((notice) => notice && 'logIds' in notice && notice.logIds)).toEqual(rows.map((row) => [row.id]));
@@ -382,10 +385,10 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
 
     it('must not log or announce an append whose transaction rolls back', async () => {
       const attachment = await arrange(paragraph('original'));
-      const { generation, update } = await pulled(pull(owner.sessionCookie, attachment.id));
+      const { seedId, update } = await pulled(pull(owner.sessionCookie, attachment.id));
 
       armHold('append', { fail: true }).release();
-      const { response } = await push(owner.sessionCookie, attachment.id, generation, typeInto(docOf(update), 'lost '));
+      const { response } = await push(owner.sessionCookie, attachment.id, seedId, typeInto(docOf(update), 'lost '));
       expect(response.status).toBe(500);
       expect((await stored(attachment.id)).rows).toEqual([]);
       await barrier();
@@ -394,10 +397,10 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
 
     it('answers an update that carries nothing with empty, and logs and announces nothing', async () => {
       const attachment = await arrange(paragraph('original'));
-      const { generation, update } = await pulled(pull(owner.sessionCookie, attachment.id));
+      const { seedId, update } = await pulled(pull(owner.sessionCookie, attachment.id));
       // The handshake post of a client that holds nothing the server lacks.
       const nothing = Y.encodeStateAsUpdate(docOf(update), Y.encodeStateVector(docOf(update)));
-      const { data, response } = await push(owner.sessionCookie, attachment.id, generation, nothing);
+      const { data, response } = await push(owner.sessionCookie, attachment.id, seedId, nothing);
       expect(response.status).toBe(200);
       expect(data).toEqual({ status: 'empty' });
       expect((await stored(attachment.id)).rows).toEqual([]);
@@ -407,40 +410,40 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
 
     it('must not log an update Yjs cannot decode: 400', async () => {
       const attachment = await arrange(paragraph('original'));
-      const { generation } = await pulled(pull(owner.sessionCookie, attachment.id));
-      await expectRefusal(await push(owner.sessionCookie, attachment.id, generation, new Uint8Array([255, 255, 255])), 400, 'invalid_request');
+      const { seedId } = await pulled(pull(owner.sessionCookie, attachment.id));
+      await expectRefusal(await push(owner.sessionCookie, attachment.id, seedId, new Uint8Array([255, 255, 255])), 400, 'invalid_request');
       expect((await stored(attachment.id)).rows).toEqual([]);
     });
 
-    it('must not log an update of another generation: 409 with the current one', async () => {
+    it('must not log an update of another seed id: 409 with the current one', async () => {
       const attachment = await arrange(paragraph('original'));
-      const { generation, update } = await pulled(pull(owner.sessionCookie, attachment.id));
+      const { seedId, update } = await pulled(pull(owner.sessionCookie, attachment.id));
       const answer = await push(owner.sessionCookie, attachment.id, randomUUID(), typeInto(docOf(update), 'stale '));
       await expectRefusal(answer, 409, 'document_reseeded');
-      expect(membersOf(answer.error)).toEqual({ generation });
+      expect(membersOf(answer.error)).toEqual({ seedId });
       expect((await stored(attachment.id)).rows).toEqual([]);
     });
 
-    it('must not log an update of a document with no row: 409 with a null generation, and a pull, which seeds, lets it in', async () => {
+    it('must not log an update of a document with no row: 409 with a null seed id, and a pull, which seeds, lets it in', async () => {
       const attachment = await arrange(paragraph('original'));
       const offline = docOf();
       offline.getXmlFragment(yjsFragmentName).insert(0, [new Y.XmlText('offline')]);
       const answer = await push(owner.sessionCookie, attachment.id, randomUUID(), Y.encodeStateAsUpdate(offline));
       await expectRefusal(answer, 409, 'document_reseeded');
-      expect(membersOf(answer.error)).toEqual({ generation: null });
-      expect(await stored(attachment.id)).toEqual({ generation: null, rows: [], state: null });
+      expect(membersOf(answer.error)).toEqual({ seedId: null });
+      expect(await stored(attachment.id)).toEqual({ seedId: null, rows: [], state: null });
 
-      const { generation, update } = await pulled(pull(owner.sessionCookie, attachment.id));
-      expect((await push(owner.sessionCookie, attachment.id, generation, typeInto(docOf(update), 'then '))).response.status).toBe(200);
+      const { seedId, update } = await pulled(pull(owner.sessionCookie, attachment.id));
+      expect((await push(owner.sessionCookie, attachment.id, seedId, typeInto(docOf(update), 'then '))).response.status).toBe(200);
     });
 
     it('must not accept an update past the 512 KB chunk, nor a body past the 1 MB limit', async () => {
       const attachment = await arrange(paragraph('original'));
-      const { generation } = await pulled(pull(owner.sessionCookie, attachment.id));
+      const { seedId } = await pulled(pull(owner.sessionCookie, attachment.id));
       const pushOf = (update: string) =>
         rawJsonRequest(`/tenants/${owner.tenantId}/organizations/${owner.organization.id}/yjs/push`, owner.sessionCookie, {
           method: 'POST',
-          body: { entityType: 'attachment', entityId: attachment.id, generation, update },
+          body: { entityType: 'attachment', entityId: attachment.id, seedId, update },
         });
       const chunk = (bytes: number) => Buffer.alloc(bytes).toString('base64url');
 
@@ -457,7 +460,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       expect((await pull(limited.sessionCookie, own.id)).response.status).toBe(200);
 
       const key = `${yjsHttpLimiter.keyPrefix}:${keyPartOf('actorId', limited.id)}`;
-      const [bucket] = await adminDb
+      const [bucket] = await maintenanceDb
         .update(rateLimitsTable)
         .set({ points: yjsHttpLimiter.buckets[0].limits.points })
         .where(eq(rateLimitsTable.key, key))
@@ -471,10 +474,10 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
 
   it('must not leave a push in flight behind a retirement: the deletion waits for it, then takes its row (33)', async () => {
     const attachment = await arrange(paragraph('original'));
-    const { generation, update } = await pulled(pull(owner.sessionCookie, attachment.id));
+    const { seedId, update } = await pulled(pull(owner.sessionCookie, attachment.id));
 
     const gate = armHold('append');
-    const pushing = push(owner.sessionCookie, attachment.id, generation, typeInto(docOf(update), 'late '));
+    const pushing = push(owner.sessionCookie, attachment.id, seedId, typeInto(docOf(update), 'late '));
     await gate.reached;
     // The deletion retires the document in its transaction: deleting the document row waits for the push's key share.
     const deleting = call(batchDeleteAttachments, {
@@ -487,11 +490,11 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     expect((await pushing).response.status).toBe(200);
     expect((await deleting).response.status).toBe(200);
 
-    expect(await stored(attachment.id)).toEqual({ generation: null, rows: [], state: null });
+    expect(await stored(attachment.id)).toEqual({ seedId: null, rows: [], state: null });
     // The client is told the entity is gone, and nothing seeds it again.
-    await expectRefusal(await push(owner.sessionCookie, attachment.id, generation, typeInto(docOf(update), 'later ')), 404, 'not_found');
+    await expectRefusal(await push(owner.sessionCookie, attachment.id, seedId, typeInto(docOf(update), 'later ')), 404, 'not_found');
     await expectRefusal(await pull(owner.sessionCookie, attachment.id), 404, 'not_found');
-    expect((await stored(attachment.id)).generation).toBeNull();
+    expect((await stored(attachment.id)).seedId).toBeNull();
   });
 
   describe('a seed against an outside write (34)', () => {
@@ -508,7 +511,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       // The write holds the entity row; with no document row yet, it appends nothing.
       const written = Promise.withResolvers<void>();
       const committed = Promise.withResolvers<void>();
-      const write = adminDb.transaction(async (tx) => {
+      const write = maintenanceDb.transaction(async (tx) => {
         await tx
           .update(attachmentsTable)
           .set({ description: paragraph('written') })
@@ -541,7 +544,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
 
       // The write is an outside write in the seeded document; the client's next pull brings that row.
       const after = await stored(attachment.id);
-      expect(after.generation).toBe(first.generation);
+      expect(after.seedId).toBe(first.seedId);
       expect(after.rows.map((row) => row.userId)).toEqual([null]);
       const client = docOf(first.update);
       Y.applyUpdate(client, (await pulled(pull(owner.sessionCookie, attachment.id, Y.encodeStateVector(client)))).update);

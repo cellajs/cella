@@ -155,7 +155,7 @@ const resubmission = (request: AuthenticationRequest) => {
  * The launch endpoint (1EdTech Security Framework 5.1.1): answers a page that posts the ID token to the LTI tool.
  * It signs only for the browser session that started the launch (section 5.1.1.3).
  * A request without a session cookie gets the `resubmission` page once, then fails with `login_required`.
- * A refusal goes back to `redirect_uri` as an error with its `state`, save the 400 no address of the LTI tool may hear.
+ * A refusal goes back to `redirect_uri` as an error with its `state`, save the 400 no URL of the LTI tool may hear.
  * @param sessionId - The app session the request presents, null without one.
  * @throws AppError 400 `lti_launch_refused` for a request without a known LTI `client_id` or with a `redirect_uri`
  *   that client did not register, refused in place.
@@ -166,11 +166,11 @@ export async function authorizeLtiLaunchOp(params: Record<string, unknown>, sess
   const registration = request?.client_id ? await findLtiRegistration(dbCtx, { clientId: request.client_id }) : undefined;
   const redirectUri = request?.redirect_uri;
   if (!request || !registration || !redirectUri || !registration.redirectUris.includes(redirectUri)) {
-    // An LTI tool's admin reads which address was offered: commonly a target with a query its library sent as is.
+    // An LTI tool's admin reads which URL was offered: commonly a target with a query its library sent as is.
     throw new AppError(400, 'lti_launch_refused', 'warn', { meta: { clientId: request?.client_id ?? null, redirectUri: redirectUri ?? null } });
   }
 
-  // The LTI tool's endpoint may redirect to any address of its own that it registered.
+  // The LTI tool's endpoint may redirect to any URL of its own that it registered.
   const answer = (fields: Record<string, string>) => ({
     action: redirectUri,
     fields: { ...fields, ...(request.state && { state: request.state }) },

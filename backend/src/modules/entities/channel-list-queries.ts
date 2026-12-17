@@ -35,7 +35,7 @@ export type ChannelListFilters = {
   q?: string;
   /** Only rows of this organization. */
   organizationId?: string;
-  /** Also lists archived channels; without it a list holds live ones alone. */
+  /** Also lists archived channels; without it a list holds unarchived ones alone. */
   includeArchived?: boolean;
   /** The list's own narrowing, such as to a parent channel. */
   narrowedBy?: (SQL | undefined)[];

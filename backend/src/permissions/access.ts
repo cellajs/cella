@@ -13,7 +13,7 @@ export const membershipActorVars = <B extends ActorBinding>(personId: string, me
   actor: { kind: 'user' as const, id: personId, bindings: memberships, scopes: null },
 });
 
-/** The actor and its bindings in one object for every check and list read; a share code counts for a visitor alone. */
+/** The actor and its bindings in one object for every check and list query; a share code counts for a visitor alone. */
 export const accessFrom = (ctx: AccessContext): Access<ActorBinding> =>
   ctx.var.actor
     ? {

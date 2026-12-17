@@ -7,7 +7,7 @@ export type RetentionKey = keyof RetentionConfig;
 
 /**
  * `end` counts from a revocation, else the expiry; `lastChange` from the last write, else the creation.
- * `removal` is the removal of the row a record belongs to, `cap` a per-user cap past which the least recent rows go,
+ * `removal` is the removal of the row the aged rows belong to, `cap` a per-user cap past which the least recent rows go,
  * `replacement` a newer version or a delete replacing a stored copy, `completion` the end of the work the row tracks.
  */
 export type RetentionAnchor =
@@ -41,7 +41,7 @@ export interface RetentionRule extends RetentionPeriod {
 }
 
 /** The rows of one table that age out under one rule. */
-export interface RetentionRecord extends RetentionRule {
+export interface RetentionDataKind extends RetentionRule {
   table: string;
   what: string;
   /** For anchor `cap`: the `appConfig` key and its count per user. */
@@ -57,13 +57,13 @@ export interface RetentionEntity {
   kind: 'account' | 'tenant' | 'channel' | 'product';
   /** From the delete to the removal of the row. */
   hold?: RetentionRule;
-  /** An owned embedding: a row no live host names becomes a tombstone this long after its creation. */
+  /** An owned embedding: a row no existing host names becomes a tombstone this long after its creation. */
   unreferenced?: RetentionRule;
   /** Its stored files and collaborative document go after the row, at the next run of `job`. */
   storage?: { files: boolean; document: boolean; job: string };
 }
 
-/** A copy outside the live data, which the deploy's infra expires. */
+/** A copy outside the database, which the deploy's infra expires. */
 export interface RetentionCopy extends RetentionPeriod {
   what: string;
 }
@@ -73,7 +73,7 @@ export interface RetentionSchedule {
   /** By job name: the longest wait between two runs, in hours. */
   jobs: Record<string, { everyHours: number }>;
   entities: RetentionEntity[];
-  records: RetentionRecord[];
+  dataKinds: RetentionDataKind[];
   /** The app's steps, which the `retention` job runs before anything ages out. */
   steps: { what: string }[];
   copies: RetentionCopy[];

@@ -17,7 +17,7 @@ export const listPageSchema = <O, I>(schema: z.ZodType<O, I>, totalSize = totalS
       .literal(true)
       .optional()
       .describe(
-        "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.",
+        "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.",
       ),
   });
 

@@ -47,7 +47,8 @@ export function PhoneSearchChips({
   const popupRef = useRef<HTMLDivElement>(null);
 
   const search = useSearchChips({ value, onSearch, onReset, onSearchEnd, chips, groups, syntax });
-  const { words, draft, typingWord, inputRef, pickingKey, setPickingKey, pickingChip, pickingGroup, hasAlternatives, hasChips, hasSearch } = search;
+  const { words, typedText, typingWord, inputRef, pickingKey, setPickingKey, pickingChip, pickingGroup, hasAlternatives, hasChips, hasSearch } =
+    search;
 
   const [isOpen, setIsOpen] = useState(false);
   const [fieldRise, setFieldRise] = useState<string>();
@@ -80,7 +81,7 @@ export function PhoneSearchChips({
   useEventListener(
     'popstate',
     () => {
-      search.abandonDraft();
+      search.abandonTyped();
       close();
     },
     { enabled: isOpen },
@@ -171,7 +172,7 @@ export function PhoneSearchChips({
         open={isOpen}
         onOpenChange={(next) => {
           if (next) return;
-          search.abandonDraft();
+          search.abandonTyped();
           close();
         }}
         // Base UI calls the latest render's callback: the query holds what the pick or commit just changed
@@ -208,7 +209,7 @@ export function PhoneSearchChips({
                   placeholder={dialogLabel}
                   truncatePlaceholder
                   enterKeyHint="search"
-                  value={draft}
+                  value={typedText}
                   onKeyDown={(event) => search.handleKeyDown(event, () => pick({ type: 'text' }))}
                   className="text-base"
                   wrapClassName="pl-(--search-icon-start)"

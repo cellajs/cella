@@ -7,11 +7,11 @@ import { tokenPolicies } from '#/modules/auth/core';
 import { findInvitationsPage } from '#/modules/memberships/invitations-queries';
 import type { invitationListQuerySchema } from '#/modules/memberships/memberships-schema';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { requirePeopleRead } from '#/permissions/visible-people';
-import type { PageWindow } from '#/utils/list-page';
+import { requirePeopleRead } from '#/permissions/readable-people';
+import type { PageSlice } from '#/utils/list-page';
 
 /**
- * A channel's held and pending invitations, also for an archived channel.
+ * A channel's draft and pending invitations, also for an archived channel.
  * A row names the invited address and nothing about an account that may hold it: anyone may invite any address.
  * @throws AppError 403 `forbidden` (`entityType` the channel's) when the caller may not update the channel.
  * @throws AppError 403 `forbidden` (`entityType: 'user'`) when the caller's roles do not read the channel's people.
@@ -19,7 +19,7 @@ import type { PageWindow } from '#/utils/list-page';
 export async function listInvitationsOp(
   ctx: UserContext & OrgContext,
   input: z.infer<typeof invitationListQuerySchema>,
-  { offset, limit }: PageWindow,
+  { offset, limit }: PageSlice,
 ) {
   const { channelId, channelType, orderBy } = input;
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'update', { ignoreArchive: true });

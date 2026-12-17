@@ -63,16 +63,16 @@ const requestDetailRows = (lng: string, { at, regionCode, browser, os }: Request
   return rows;
 };
 
-/** A request's origin on one line, without the time a room stamps; undefined outside a request or when unknown. */
-export const requestOrigin = (lng: string, details: RequestDetails | null) => {
+/** A request's source details on one line, without the time a room stamps; undefined outside a request or when unknown. */
+export const sourceDetailsLine = (lng: string, details: RequestDetails | null) => {
   if (!details) return undefined;
-  const origin = requestDetailRows(lng, details).slice(0, -1);
-  return origin.map((row) => row.value).join(', ') || undefined;
+  const rows = requestDetailRows(lng, details).slice(0, -1);
+  return rows.map((row) => row.value).join(', ') || undefined;
 };
 
 /**
  * The frame of one send in `lng`; request details need the template's declaration and a request.
- * An email about what another person did never shows that person's whereabouts.
+ * An email about what another person did never shows that person's source details.
  */
 export function emailFrame<TStatic>(
   template: Pick<EmailTemplateDef<TStatic>, 'requestDetails'>,

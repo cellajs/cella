@@ -88,7 +88,7 @@ describe('Invitation email caps', async () => {
   });
 
   // An inviter to a full draft organization must not spend the tenant's daily cap with invitations the limit refuses.
-  it('must not spend the day on invitations the member limit refuses, held ones included', async () => {
+  it('must not spend the day on invitations the member limit refuses, draft ones included', async () => {
     const { organization, first } = await tenantWithAdmins('refused-draft');
     const restrictions = defaultRestrictions();
     const limit = async (user: RestrictionCap) => {
@@ -107,9 +107,9 @@ describe('Invitation email caps', async () => {
       await expectRefusal(await invite(organization, first, [`refused-draft-${name}@security-test.com`]), 403, 'restrict_by_org');
     }
     await limit('unlimited');
-    const held = await invite(organization, first, ['refused-draft-d@security-test.com']);
-    expect(held.response.status).toBe(200);
-    expect(held.data).toMatchObject({ held: true });
+    const draft = await invite(organization, first, ['refused-draft-d@security-test.com']);
+    expect(draft.response.status).toBe(200);
+    expect(draft.data).toMatchObject({ draft: true });
   });
 
   it.each([

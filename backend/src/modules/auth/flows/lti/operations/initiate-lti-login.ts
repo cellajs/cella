@@ -11,11 +11,11 @@ import type { ltiLoginParamsSchema } from '#/modules/auth/flows/lti/lti-schema';
 import { findActiveLtiConnections } from '#/modules/connections/connections-queries';
 import { log } from '#/utils/logger';
 
-/** Connections and tokens sit outside RLS, and a login runs before any tenant context exists. */
+/** Connections and tokens sit outside RLS, and a login runs before any transaction names a tenant. */
 const dbCtx = { var: { db: baseDb } };
 
 /**
- * A login initiation (1EdTech Security Framework 1.1, section 5.1.1); no redirect address comes from the request.
+ * A login initiation (1EdTech Security Framework 1.1, section 5.1.1); no redirect URL comes from the request.
  * @throws AppError 401 `lti_platform_unknown` for an issuer and client id of no active connection, 401
  *   `lti_launch_invalid` without a login hint.
  */

@@ -46,9 +46,9 @@ interface Session {
   id: string;
   sessionCookie: string;
 }
-/** `viewer` reads; `manager`, an organization admin with the same read of people, invites and manages members. */
+/** `reader` reads; `manager`, an organization admin with the same read of people, invites and manages members. */
 interface Askers {
-  viewer: Session;
+  reader: Session;
   manager: Session;
 }
 
@@ -97,24 +97,24 @@ describe('who sees whom', async () => {
 
   /** Whether the asker finds or reaches the person, by operation; `lti-api-access.test.ts` covers `listLtiMembers`. */
   const surfaces: Record<string, (askers: Askers) => Promise<boolean>> = {
-    listUsers: async ({ viewer }) => {
-      return dataOf(await call(listUsers, { query: {}, headers: headersOf(viewer) })).results.some(({ id }) => id === target.id);
+    listUsers: async ({ reader }) => {
+      return dataOf(await call(listUsers, { query: {}, headers: headersOf(reader) })).results.some(({ id }) => id === target.id);
     },
-    'listUsers search': async ({ viewer }) => {
-      return dataOf(await call(listUsers, { query: { q: 'visibility-target' }, headers: headersOf(viewer) })).results.some(
+    'listUsers search': async ({ reader }) => {
+      return dataOf(await call(listUsers, { query: { q: 'visibility-target' }, headers: headersOf(reader) })).results.some(
         ({ id }) => id === target.id,
       );
     },
-    getUser: async ({ viewer }) => {
-      const answer = await call(getUser, { path: { userId: target.id }, headers: headersOf(viewer) });
+    getUser: async ({ reader }) => {
+      const answer = await call(getUser, { path: { userId: target.id }, headers: headersOf(reader) });
       return answer.response.status === 200 || refused(answer, 'getUser');
     },
-    listOrganizations: async ({ viewer }) => {
-      const answer = await call(listOrganizations, { query: { memberUserId: target.id }, headers: headersOf(viewer) });
+    listOrganizations: async ({ reader }) => {
+      const answer = await call(listOrganizations, { query: { memberUserId: target.id }, headers: headersOf(reader) });
       return answer.response.status === 200 || refused(answer, 'listOrganizations');
     },
-    listMembers: async ({ viewer }) => {
-      const answer = await call(listMembers, { path: orgPath(), query: channel(), headers: headersOf(viewer) });
+    listMembers: async ({ reader }) => {
+      const answer = await call(listMembers, { path: orgPath(), query: channel(), headers: headersOf(reader) });
       if (answer.response.status !== 200) return refused(answer, 'listMembers');
       return dataOf(answer).results.some(({ id }) => id === target.id);
     },
@@ -165,7 +165,7 @@ describe('who sees whom', async () => {
 
     beforeAll(async () => {
       askers = {
-        viewer: await createOrgUser(call, org.tenantId, org.id, `visibility-viewer-${read}`, memberRole),
+        reader: await createOrgUser(call, org.tenantId, org.id, `visibility-reader-${read}`, memberRole),
         manager: await createFactorOrgUser(call, org.tenantId, org.id, `visibility-manager-${read}`, adminRole),
       };
     });
@@ -175,10 +175,10 @@ describe('who sees whom', async () => {
     });
 
     it('always finds themself', async () => {
-      const { viewer } = askers;
-      const listed = dataOf(await call(listUsers, { query: {}, headers: headersOf(viewer) }));
-      expect(listed.results.map(({ id }) => id)).toContain(viewer.id);
-      expect((await call(getUser, { path: { userId: viewer.id }, headers: headersOf(viewer) })).response.status).toBe(200);
+      const { reader } = askers;
+      const listed = dataOf(await call(listUsers, { query: {}, headers: headersOf(reader) }));
+      expect(listed.results.map(({ id }) => id)).toContain(reader.id);
+      expect((await call(getUser, { path: { userId: reader.id }, headers: headersOf(reader) })).response.status).toBe(200);
     });
   });
 
@@ -190,7 +190,7 @@ describe('who sees whom', async () => {
     beforeAll(async () => {
       const admin = await createSystemAdminUser('visibility-sysadmin@security-test.com');
       const session = { id: admin.id, sessionCookie: await createTestSession(admin) };
-      askers = { viewer: session, manager: session };
+      askers = { reader: session, manager: session };
     });
 
     // The users table keeps the system role's reach; inside the organization the admin acts only as a member.
@@ -231,7 +231,7 @@ describe('the invite plan of a member the inviter does not see', async () => {
       emails: [member.email, outsider.email],
       entity: { id: generateId() },
       channelType: belowOrganization,
-      held: false,
+      draft: false,
     });
     return planned.map((item) => ({ ...toInviteOutcome(item), email: undefined, kind: item.outcome, keys: Object.keys(item).sort() }));
   };

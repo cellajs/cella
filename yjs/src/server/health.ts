@@ -16,7 +16,7 @@ const healthRoutes = createHealthApp({
   version,
   full: () => {
     const listener = logListenerStatus();
-    // A listener that is down leaves outside writes to the live stamp, up to a minute late: degraded, not down.
+    // A listener that is down leaves outside writes to the active stamp, up to a minute late: degraded, not down.
     const listenerGrade = listener === 'connecting' ? 'degraded' : 'healthy';
     const status = worstStatus(gradeEventLoop(getEventLoopDelayMs()), listenerGrade);
     return {

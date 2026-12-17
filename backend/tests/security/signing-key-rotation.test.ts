@@ -44,8 +44,8 @@ describe('signing key rotation', async () => {
 
   afterEach(async () => await clearSecurityTestData());
 
-  /** A well-formed service token for a live API key, signed with `key` as the holder of a leaked key would. */
-  async function forgedServiceToken(key: SigningKey) {
+  /** A well-formed access token for an active API key, signed with `key` as the holder of a leaked key would. */
+  async function forgedAccessToken(key: SigningKey) {
     const org = await createTestOrganization();
     const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
     const { clientId: accountId, keyId } = await serviceAccountWithKey(org, admin.sessionCookie);
@@ -67,25 +67,25 @@ describe('signing key rotation', async () => {
     return { status: read.response.status, error: read.error };
   }
 
-  it('must not act via a token signed by a key the keystore no longer holds', async () => {
-    expect(await forgedServiceToken(await removedKey())).toMatchObject({ status: 401, error: { reason: 'invalid_token' } });
+  it('must not act via an access token signed by a key the keystore no longer holds', async () => {
+    expect(await forgedAccessToken(await removedKey())).toMatchObject({ status: 401, error: { reason: 'invalid_token' } });
   });
 
-  // The runtime role can insert this row, but without the encryption key only a copied real ciphertext decrypts.
-  it('must not act via a token signed by a key planted in the keystore', async () => {
+  // `runtime_role` can insert this row, but without the encryption key only a copied real ciphertext decrypts.
+  it('must not act via an access token signed by a key planted in the keystore', async () => {
     const planted = await removedKey();
     const [real] = await baseDb.select().from(signingKeysTable).where(eq(signingKeysTable.status, 'current'));
     await baseDb.delete(signingKeysTable).where(eq(signingKeysTable.status, 'previous'));
     await baseDb.insert(signingKeysTable).values({ id: planted.kid, status: 'previous', privateJwk: real.privateJwk });
     try {
-      expect(await forgedServiceToken(planted)).toMatchObject({ status: 401, error: { reason: 'invalid_token' } });
+      expect(await forgedAccessToken(planted)).toMatchObject({ status: 401, error: { reason: 'invalid_token' } });
     } finally {
       await baseDb.delete(signingKeysTable).where(eq(signingKeysTable.id, planted.kid));
     }
   });
 
-  it('still verifies a token signed by the current key (positive control)', async () => {
-    expect(await forgedServiceToken(current)).toMatchObject({ status: 200 });
+  it('still verifies an access token signed by the current key (positive control)', async () => {
+    expect(await forgedAccessToken(current)).toMatchObject({ status: 200 });
   });
 
   async function ageNextKey() {
@@ -95,13 +95,13 @@ describe('signing key rotation', async () => {
       .where(eq(signingKeysTable.status, 'next'));
   }
 
-  it('still verifies a token signed by the retired key after one rotation, not after a second', async () => {
+  it('still verifies an access token signed by the retired key after one rotation, not after a second', async () => {
     await ageNextKey();
     expect(await rotateSigningKeys()).toBe(true);
-    expect(await forgedServiceToken(current)).toMatchObject({ status: 200 });
+    expect(await forgedAccessToken(current)).toMatchObject({ status: 200 });
 
     await ageNextKey();
     expect(await rotateSigningKeys()).toBe(true);
-    expect(await forgedServiceToken(current)).toMatchObject({ status: 401, error: { reason: 'invalid_token' } });
+    expect(await forgedAccessToken(current)).toMatchObject({ status: 401, error: { reason: 'invalid_token' } });
   });
 });

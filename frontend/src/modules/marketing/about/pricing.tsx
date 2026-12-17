@@ -8,7 +8,7 @@ import type { TKey } from '~/lib/i18n-locales';
 import { openContactDialog } from '~/modules/common/contact-form/open-contact-dialog';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { pricingPlans } from '~/modules/marketing/marketing-config';
-import { WaitlistForm } from '~/modules/requests/waitlist-form';
+import { WaitlistForm } from '~/modules/submissions/waitlist-form';
 import { Badge } from '~/modules/ui/badge';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';

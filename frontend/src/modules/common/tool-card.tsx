@@ -11,7 +11,7 @@ interface ToolCardProps {
   title?: TKey;
   resource?: TKey;
   description?: ReactNode;
-  /** The draft id of the form inside: the title shows the form's unsaved badge. */
+  /** The id of the form inside: the title shows the form's unsaved badge. */
   formId?: string;
   className?: string;
   children: ReactNode;

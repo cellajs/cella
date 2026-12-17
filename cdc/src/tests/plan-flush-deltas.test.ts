@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { describe, expect, it } from 'vitest';
-import { planFlushDeltas, signalVersionsOf } from '../utils/plan-flush-deltas';
+import { planFlushDeltas, signalCountersOf } from '../utils/plan-flush-deltas';
 import { tableChange, tableMetaOf } from './factories';
 
 // `attachment` parents on organization: its sequence and count deltas share one channel key, its `organizationId`.
@@ -10,7 +10,7 @@ const membershipEntry = () => tableMetaOf('resource', 'membership');
 const invitationEntry = () => tableMetaOf('resource', 'invitation');
 
 describe('membership count deltas (via planFlushDeltas)', () => {
-  it('membership create: role + total count, plus the version of membership.changed', () => {
+  it('membership create: role + total count, plus the counter of membership.changed', () => {
     const plan = planFlushDeltas([
       tableChange({
         tableMeta: membershipEntry(),
@@ -87,7 +87,7 @@ describe('planFlushDeltas', () => {
     expect(plan.organizationSequenceGroups[0].orgKey).toBe('org-1');
     expect(plan.organizationSequenceGroups[0].changes).toHaveLength(5);
 
-    // Without `createdAt`, the activity stamp falls back to Date.now().
+    // Without `createdAt`, the activity time falls back to Date.now().
     expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({
       'e:c:attachment': 5,
       'e:c:h:attachment': 5,
@@ -95,7 +95,7 @@ describe('planFlushDeltas', () => {
     });
   });
 
-  it('flush with non-stampable changes (deletes): no seq groups, count deltas accumulated', () => {
+  it('flush with non-sequenceable changes (deletes): no seq groups, count deltas accumulated', () => {
     const changes = [
       tableChange({
         tableMeta: attachmentEntry(),
@@ -156,11 +156,11 @@ describe('planFlushDeltas', () => {
   });
 });
 
-describe('activity stamps (e:li:h:{type} / e:lu:h:{type})', () => {
+describe('activity times (e:li:h:{type} / e:lu:h:{type})', () => {
   const createdAt = '2026-07-01T10:00:00.000Z';
   const createdAtMs = Date.parse(createdAt);
 
-  it('attachment create stamps e:li:h:attachment with the row createdAt at the home key', () => {
+  it('attachment create sets e:li:h:attachment to the row createdAt at the home key', () => {
     const plan = planFlushDeltas([
       tableChange({ tableMeta: attachmentEntry(), action: 'create', rowData: { id: 'att-1', organizationId: 'org-1', createdAt } }),
     ]);
@@ -189,12 +189,12 @@ describe('activity stamps (e:li:h:{type} / e:lu:h:{type})', () => {
     ]);
     const after = Date.now();
 
-    const stamp = plan.countDeltasByChannelKey.get('org-1')?.['e:li:h:attachment'];
-    expect(stamp).toBeGreaterThanOrEqual(before);
-    expect(stamp).toBeLessThanOrEqual(after);
+    const activityAt = plan.countDeltasByChannelKey.get('org-1')?.['e:li:h:attachment'];
+    expect(activityAt).toBeGreaterThanOrEqual(before);
+    expect(activityAt).toBeLessThanOrEqual(after);
   });
 
-  it('a row created directly published stamps li: from publishedAt', () => {
+  it('a row created directly published takes li: from publishedAt', () => {
     const publishedAt = '2026-07-01T10:00:00.500Z';
     const plan = planFlushDeltas([
       tableChange({ tableMeta: attachmentEntry(), action: 'create', rowData: { id: 'att-1', organizationId: 'org-1', createdAt, publishedAt } }),
@@ -207,7 +207,7 @@ describe('activity stamps (e:li:h:{type} / e:lu:h:{type})', () => {
     });
   });
 
-  it('genuine update stamps e:lu:h:attachment with the row updatedAt, not e:li:h:', () => {
+  it('genuine update sets e:lu:h:attachment to the row updatedAt, not e:li:h:', () => {
     const updatedAt = '2026-07-05T10:00:00.000Z';
     const plan = planFlushDeltas([
       tableChange({
@@ -233,12 +233,12 @@ describe('activity stamps (e:li:h:{type} / e:lu:h:{type})', () => {
     ]);
     const after = Date.now();
 
-    const stamp = plan.countDeltasByChannelKey.get('org-1')?.['e:lu:h:attachment'];
-    expect(stamp).toBeGreaterThanOrEqual(before);
-    expect(stamp).toBeLessThanOrEqual(after);
+    const activityAt = plan.countDeltasByChannelKey.get('org-1')?.['e:lu:h:attachment'];
+    expect(activityAt).toBeGreaterThanOrEqual(before);
+    expect(activityAt).toBeLessThanOrEqual(after);
   });
 
-  it('soft-deletes never stamp', () => {
+  it('soft-deletes never move an activity time', () => {
     const plan = planFlushDeltas([
       tableChange({
         tableMeta: attachmentEntry(),
@@ -251,7 +251,7 @@ describe('activity stamps (e:li:h:{type} / e:lu:h:{type})', () => {
     expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({ 'e:c:attachment': -1, 'e:c:h:attachment': -1 });
   });
 
-  it('restore does not stamp either (remapped create is not a new post)', () => {
+  it('restore moves no activity time either (remapped create is not a new post)', () => {
     const plan = planFlushDeltas([
       tableChange({
         tableMeta: attachmentEntry(),
@@ -270,7 +270,7 @@ describe('draft lifecycle count deltas (publication row filter delivery)', () =>
   const createdAt = '2026-07-01T10:00:00.000Z';
   const publishedAt = '2026-07-04T09:00:00.000Z';
 
-  it('a publish edge arrives as INSERT: counts as a create and stamps li: from publishedAt', () => {
+  it('a publish edge arrives as INSERT: counts as a create and takes li: from publishedAt', () => {
     const plan = planFlushDeltas([
       tableChange({
         tableMeta: attachmentEntry(),
@@ -287,7 +287,7 @@ describe('draft lifecycle count deltas (publication row filter delivery)', () =>
     expect(plan.organizationSequenceGroups).toHaveLength(1);
   });
 
-  it('an unpublish arrives as DELETE with the old published row: counts as a delete, stamps nothing', () => {
+  it('an unpublish arrives as DELETE with the old published row: counts as a delete, moves no activity time', () => {
     // CDC deletes snapshot the old row into rowData; oldRowData is null.
     const plan = planFlushDeltas([
       tableChange({
@@ -310,7 +310,7 @@ describe('draft lifecycle count deltas (publication row filter delivery)', () =>
     ]);
 
     expect(plan.countDeltasByChannelKey.get('org-1')).toBeUndefined();
-    expect(plan.organizationSequenceGroups).toHaveLength(1); // still sequence-stamped (tombstone is delta-fetchable)
+    expect(plan.organizationSequenceGroups).toHaveLength(1); // still sequenced (tombstone is delta-fetchable)
   });
 
   it('soft-deleting a PUBLISHED row is a delete with its tombstone and decrements (the two dimensions compose)', () => {
@@ -326,7 +326,7 @@ describe('draft lifecycle count deltas (publication row filter delivery)', () =>
     expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({ 'e:c:attachment': -1, 'e:c:h:attachment': -1 });
   });
 
-  it('restoring a PUBLISHED row from trash re-counts it but does not stamp li: (old content)', () => {
+  it('restoring a PUBLISHED row from trash re-counts it but does not move li: (old content)', () => {
     const plan = planFlushDeltas([
       tableChange({
         tableMeta: attachmentEntry(),
@@ -340,12 +340,12 @@ describe('draft lifecycle count deltas (publication row filter delivery)', () =>
   });
 });
 
-/** A live signal carries its version: a client that heard the signal skips that version at its next catchup. */
-describe('signalVersionsOf: the version each change gives its signals', () => {
+/** A live signal carries its counter: a client that heard the signal skips that counter at its next catchup. */
+describe('signalCountersOf: the counter each change gives its signals', () => {
   const membership = (id: string, organizationId: string) =>
     tableChange({ tableMeta: membershipEntry(), action: 'create', rowData: { id, organizationId, channelId: organizationId, role: 'member' } });
 
-  it('gives the changes of one organization consecutive versions in commit order, the last one the counter the flush left', () => {
+  it('gives the changes of one organization consecutive counters in commit order, the last one the value the flush left', () => {
     const changes = [membership('mem-1', 'org-1'), membership('mem-2', 'org-2'), membership('mem-3', 'org-1')];
     const attachment = tableChange({ tableMeta: attachmentEntry(), action: 'create', rowData: { id: 'att-1', organizationId: 'org-1' } });
     const counters = new Map([
@@ -353,19 +353,19 @@ describe('signalVersionsOf: the version each change gives its signals', () => {
       ['org-2', { 's:membership.changed': 3 }],
     ]);
 
-    const versions = signalVersionsOf([...changes, attachment], counters);
+    const countersByChange = signalCountersOf([...changes, attachment], counters);
 
-    expect(changes.map((change) => versions.get(change))).toEqual([
+    expect(changes.map((change) => countersByChange.get(change))).toEqual([
       { 'membership.changed': 6 },
       { 'membership.changed': 3 },
       { 'membership.changed': 7 },
     ]);
-    expect(versions.has(attachment)).toBe(false);
+    expect(countersByChange.has(attachment)).toBe(false);
   });
 
-  it('gives no version without the counter of its organization', () => {
+  it('gives no counter without the counter row of its organization', () => {
     const change = membership('mem-1', 'org-1');
 
-    expect(signalVersionsOf([change], new Map()).has(change)).toBe(false);
+    expect(signalCountersOf([change], new Map()).has(change)).toBe(false);
   });
 });

@@ -11,12 +11,12 @@ import { usersTable } from '#/modules/user/user-db';
 import { mockUser } from '#/modules/user/user-mocks';
 import { defaultHeaders, memberRole } from '../fixtures';
 import {
-  adminDb,
   createOrganizationAdminUser,
   createSystemAdminUser,
   createTestOrganization,
   createTestSession,
   emailedLink,
+  maintenanceDb,
   sentEmails,
 } from '../helpers';
 import { clearSecurityTestData } from './helpers';
@@ -26,14 +26,14 @@ vi.unmock('#/middlewares/rate-limiter/core');
 
 const signUp = async (label: string) => {
   const user = await createAccount({ var: { db: baseDb } }, { newUser: mockUser({ email: `${label}@example.test` }), via: 'magic' });
-  await adminDb.update(usersTable).set({ newsletter: true }).where(eq(usersTable.id, user.id));
+  await maintenanceDb.update(usersTable).set({ newsletter: true }).where(eq(usersTable.id, user.id));
   return user;
 };
 
 /** Every setting an unsubscribe link may switch, read past RLS. */
 const emailSettings = async (userId: string) => {
-  const [user] = await adminDb.select({ newsletter: usersTable.newsletter }).from(usersTable).where(eq(usersTable.id, userId));
-  const [preferences] = await adminDb
+  const [user] = await maintenanceDb.select({ newsletter: usersTable.newsletter }).from(usersTable).where(eq(usersTable.id, userId));
+  const [preferences] = await maintenanceDb
     .select({ digest: notificationPreferencesTable.digest, mentionEmails: notificationPreferencesTable.mentionEmails })
     .from(notificationPreferencesTable)
     .where(eq(notificationPreferencesTable.userId, userId));
@@ -108,7 +108,7 @@ describe('Unsubscribe links', () => {
       ['digest', { ...everythingOn, digest: 'off' }],
     ] as const) {
       const owner = await signUp(`${category}-reader`);
-      await adminDb.insert(notificationPreferencesTable).values({ userId: owner.id });
+      await maintenanceDb.insert(notificationPreferencesTable).values({ userId: owner.id });
       const link = buildUnsubscribeLink(owner.id, category);
 
       // Email scanners and link previews open links on their own: opening leads to the confirmation page only.
@@ -130,7 +130,7 @@ describe('Unsubscribe links', () => {
     const organization = await createTestOrganization();
     const member = async (label: string, newsletter: boolean) => {
       const user = await createOrganizationAdminUser(`${label}@example.test`, organization.id, memberRole, organization.tenantId);
-      await adminDb.update(usersTable).set({ newsletter }).where(eq(usersTable.id, user.id));
+      await maintenanceDb.update(usersTable).set({ newsletter }).where(eq(usersTable.id, user.id));
       return user;
     };
     const reader = await member('newsletter-reader', true);

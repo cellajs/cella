@@ -45,7 +45,7 @@ export const useMarkNotificationsReadMutation = () =>
 
       const readAt = new Date().toISOString();
       const shouldMark = (item: ListNotificationsResponse['results'][number]) => {
-        if (body.contextId) return item.contextId === body.contextId;
+        if (body.threadId) return item.threadId === body.threadId;
         if (body.ids?.length) return body.ids.includes(item.id);
         return true;
       };
@@ -54,7 +54,7 @@ export const useMarkNotificationsReadMutation = () =>
       queryClient.setQueryData(notificationsQueryOptions().queryKey, {
         ...previous,
         results,
-        ...(!body.contextId && !body.ids?.length && { unreadCount: 0 }),
+        ...(!body.threadId && !body.ids?.length && { unreadCount: 0 }),
       });
     },
     onSettled: () => invalidateNotifications(),

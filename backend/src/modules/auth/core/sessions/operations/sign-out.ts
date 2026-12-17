@@ -32,20 +32,20 @@ const deleteSignedOutCookies = (ctx: RequestContext, embedded: boolean) => {
  * Signs this browser out of the session the request asks for; signing out an anonymous session ends the demo it is the
  * admin of, then deletes its account.
  * Every write, a token spend included, runs before any cookie is deleted: a retry after a failure finishes the job.
- * @throws AppError 401 when the browser holds no such session and no second-factor challenge; 409 `last_admin` when an
+ * @throws AppError 401 when the browser holds no such session and no MFA challenge; 409 `last_admin` when an
  * anonymous account is the last admin of an organization that is no demo.
  */
 export const signOutOp = async (ctx: RequestContext) => {
   const embedded = asksForEmbeddedSession(ctx);
   if (!embedded) {
-    // A held magic link goes here; an institution connect dies with the session below: its connect token serves only that session.
+    // A pending magic link goes here; an identity add dies with the session below: its connect token serves only that session.
     await dropHeldLink(ctx, 'magic');
 
     if (getAuthCookie(ctx, 'mfa-challenge')) {
       await spendCookieToken(ctx, 'mfa-challenge', { deleteCookie: 'by-caller' });
       log.info('User mfa canceled');
 
-      // A cancel from the MFA page carries no session cookie: ending the challenge is the whole sign-out.
+      // A cancel from the MFA page carries no session cookie: ending the MFA challenge is the whole sign-out.
       if (!getAuthCookie(ctx, 'session')) {
         deleteSignedOutCookies(ctx, embedded);
         return;
@@ -63,7 +63,7 @@ export const signOutOp = async (ctx: RequestContext) => {
     log.info('User signed out', { userId: session.userId, anonymous: session.authMethod === 'anonymous' });
     await recordSecurityEvent('auth.sign_out', { outcome: 'success', actorId: session.userId, subject: { entityType: 'user', id: session.userId } });
   } catch (err) {
-    // The cookies go on a refusal, which leaves no live session to end; a failed read or write keeps them.
+    // The cookies go on a refusal, which leaves no active session to end; a failed read or write keeps them.
     if (err instanceof AppError && err.status === 401) deleteSignedOutCookies(ctx, embedded);
     throw err;
   }

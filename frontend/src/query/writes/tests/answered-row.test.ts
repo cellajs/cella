@@ -54,11 +54,11 @@ describe('mergeAnsweredRow', () => {
     // `labels` is skipped like the stubbed relations of a lite response.
     expect(merge()).toEqual({ ...answered, labels: ['mine'] });
 
-    // A response that carries the cached copy's description stamp did not write it: a collaborative patch survives.
+    // A response that carries the cached copy's description HLC timestamp did not write it: a collaborative patch survives.
     expect(merge({ ...answered, description: 'lagging', stx })).toMatchObject({ status: 'done elsewhere', description: 'old' });
   });
 
-  it('takes from the response only what this mutation changed, the columns the server derived from it and the stamps while another edit of the row is queued, so its optimistic value survives', () => {
+  it('takes from the response only what this mutation changed, the columns the server derived from it and the HLC timestamps while another edit of the row is queued, so its optimistic value survives', () => {
     queryClient.getMutationCache().build(
       queryClient,
       { mutationKey: ['task', 'update'] },

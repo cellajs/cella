@@ -10,11 +10,11 @@ import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import { removeRow, writeServerRows } from '~/query/sync/cache-ops';
-import { cursorOf, keepOrgs, setCursor, setRoles, syncStore, type View } from '~/query/sync/sync-store';
+import { cursorOf, keepOrgs, type Lane, setCursor, setRoles, syncStore } from '~/query/sync/sync-store';
 import { rowIdsOfMutations, succeededSince } from '~/query/writes/mutation-queue';
 import { whenVisible } from '~/utils/waits';
 
-// A cached product query holds every change up to its view's cursor, or it is invalidated.
+// A cached product query holds every change up to its lane's cursor, or it is invalidated.
 // Only this file moves a cursor, so only this file can break that.
 
 // #region State
@@ -33,17 +33,17 @@ interface ReadUnderWay {
 /** By query hash. */
 const readsUnderWay = new Map<string, ReadUnderWay>();
 
-/** Views the last catchup answered `opaque`: it names no frontier, and invalidates their queries at every connection. */
-const opaqueViews = new Set<string>();
+/** Lanes the last catchup answered `opaque`: it names no frontier, and invalidates their queries at every connection. */
+const opaqueLanes = new Set<string>();
 
 /** When what is on screen refetches after a start over, in epoch ms; null when none is due. */
 let refetchDueAt: number | null = null;
 let refetchTimer: ReturnType<typeof setTimeout> | undefined;
 
-const opaqueKey = ({ organizationId, productType }: View) => `${organizationId}:${productType}`;
-export const isOpaqueView = (view: View): boolean => opaqueViews.has(opaqueKey(view));
-export const noteOpaqueView = (view: View): void => void opaqueViews.add(opaqueKey(view));
-export const forgetOpaqueViews = (): void => opaqueViews.clear();
+const opaqueKey = ({ organizationId, productType }: Lane) => `${organizationId}:${productType}`;
+export const isOpaqueLane = (lane: Lane): boolean => opaqueLanes.has(opaqueKey(lane));
+export const noteOpaqueLane = (lane: Lane): void => void opaqueLanes.add(opaqueKey(lane));
+export const forgetOpaqueLanes = (): void => opaqueLanes.clear();
 
 export const isRefetchDue = (): boolean => refetchDueAt !== null;
 export const msUntilRefetch = (): number => Math.max(0, (refetchDueAt ?? 0) - Date.now());
@@ -52,13 +52,13 @@ export const msUntilRefetch = (): number => Math.max(0, (refetchDueAt ?? 0) - Da
 
 // #region The cursor moves
 
-/** Changes of a view between two sequence values, which compare only within one generation of the books. */
-export interface ViewRange extends View, SeqRange {
+/** Changes of a lane between two sequence values, which compare only within one generation of the books. */
+export interface LaneRange extends Lane, SeqRange {
   generation: number | null;
 }
 
 /** The range as announced now. */
-export const rangeOf = (organizationId: string, productType: ProductEntityType, range: SeqRange): ViewRange => ({
+export const rangeOf = (organizationId: string, productType: ProductEntityType, range: SeqRange): LaneRange => ({
   organizationId,
   productType,
   ...range,
@@ -72,10 +72,10 @@ interface RangeRows {
 }
 
 /**
- * Writes the rows a range read answered and moves the cursor past them, in one step.
- * @returns The rows it wrote: none when another read passed the range; null when the range counts in no current record.
+ * Writes the rows a range fetch answered and moves the cursor past them, in one step.
+ * @returns The rows it wrote: none when another read passed the range; null when the range counts in no current checkpoint.
  */
-export function applyRange(range: ViewRange, { rows, complete }: RangeRows, refetch: 'active' | 'none'): RowBase[] | null {
+export function applyRange(range: LaneRange, { rows, complete }: RangeRows, refetch: 'active' | 'none'): RowBase[] | null {
   const { generation, orgs } = syncStore.getState();
   // The books were rebuilt or the organization left while the range was read.
   if (range.generation !== generation || !orgs[range.organizationId]) return null;
@@ -91,33 +91,33 @@ export function applyRange(range: ViewRange, { rows, complete }: RangeRows, refe
     for (const row of unread) if (read.queryKey[1] === 'list' || read.queryKey[2] === row.id) read.rows.set(row.id, row);
   }
 
-  // A view without a start stays without: only a catchup knows what came before this range.
-  const next = cursor !== undefined || isOpaqueView(range) ? range.untilSeq : undefined;
+  // A lane without a start stays without: only a catchup knows what came before this range.
+  const next = cursor !== undefined || isOpaqueLane(range) ? range.untilSeq : undefined;
   const startsPast = cursor !== undefined && cursor < range.afterSeq;
-  if (!complete || startsPast) invalidateView(range, refetch, next);
+  if (!complete || startsPast) invalidateLane(range, refetch, next);
   else if (next !== undefined) setCursor(range, next);
   return unread;
 }
 
-/** Invalidates every cached query of the view, and with `cursor` moves past changes nobody read. */
-export function invalidateView(view: View, refetch: 'active' | 'none', cursor?: number): void {
-  if (cursor !== undefined) setCursor(view, cursor);
-  for (const read of readsOf(view)) read.missed = true;
+/** Invalidates every cached query of the lane, and with `cursor` moves past changes nobody read. */
+export function invalidateLane(lane: Lane, refetch: 'active' | 'none', cursor?: number): void {
+  if (cursor !== undefined) setCursor(lane, cursor);
+  for (const read of readsOf(lane)) read.missed = true;
 
-  const { list, detail } = getEntityQueryKeys(view.productType);
+  const { list, detail } = getEntityQueryKeys(lane.productType);
   // A start over reads what is on screen at its own moment.
   const refetchType = refetchDueAt === null ? refetch : 'none';
-  void queryClient.invalidateQueries({ queryKey: list.org(view.organizationId), refetchType });
+  void queryClient.invalidateQueries({ queryKey: list.org(lane.organizationId), refetchType });
   void queryClient.invalidateQueries({
     queryKey: detail.base,
     refetchType,
-    predicate: ({ state }) => isRecord(state.data) && state.data.organizationId === view.organizationId,
+    predicate: ({ state }) => isRecord(state.data) && state.data.organizationId === lane.organizationId,
   });
 }
 
 /**
- * Notes the user's roles, and invalidates every view of an organization whose cached queries were read under others:
- * no range read names the rows a role opened or closed.
+ * Notes the user's roles, and invalidates every lane of an organization whose cached queries were read under others:
+ * no range fetch names the rows a role opened or closed.
  */
 export function noteRoles(memberships: MembershipBase[]): void {
   for (const [organizationId, { roles: known }] of Object.entries(syncStore.getState().orgs)) {
@@ -126,17 +126,17 @@ export function noteRoles(memberships: MembershipBase[]): void {
     if (known?.join() === roles.join()) continue;
     setRoles(organizationId, roles);
     if (!known) continue;
-    for (const productType of getRegisteredProductEntityTypes()) invalidateView({ organizationId, productType }, 'active');
+    for (const productType of getRegisteredProductEntityTypes()) invalidateLane({ organizationId, productType }, 'active');
   }
 }
 
-/** Takes a row this reader can no longer fetch out of every cached query of the view. */
-export function dropRow(view: View, id: string): void {
-  removeRow(view.productType, id, view.organizationId);
-  for (const read of readsOf(view)) read.missed = true;
+/** Takes a row this reader can no longer fetch out of every cached query of the lane. */
+export function dropRow(lane: Lane, id: string): void {
+  removeRow(lane.productType, id, lane.organizationId);
+  for (const read of readsOf(lane)) read.missed = true;
 }
 
-/** Empties each organization's record and invalidates every cached product query; the ones on screen refetch after `delayMs`. */
+/** Empties each organization's checkpoint and invalidates every cached product query; the ones on screen refetch after `delayMs`. */
 export function startOver(delayMs: number): void {
   clearTimeout(refetchTimer);
   refetchDueAt = Date.now() + delayMs;
@@ -169,14 +169,14 @@ async function refetchOnScreen(): Promise<void> {
 // #region Queries being read
 
 /** A list key names its organization; a detail key does not, so each detail of the type counts. */
-const readsOf = ({ organizationId, productType }: View): ReadUnderWay[] =>
+const readsOf = ({ organizationId, productType }: Lane): ReadUnderWay[] =>
   [...readsUnderWay.values()].filter(({ queryKey: [type, kind, id] }) => type === productType && (kind !== 'list' || id === organizationId));
 
 /** Does to the query again what sync did to it while it was read. */
 function repeatOnceRead(query: Query, productType: ProductEntityType, { rows, missed, startedAt, organizationId }: ReadUnderWay): void {
   // Past a miss the rows may be older than what the other queries were read with since.
   if (rows.size && !missed) {
-    // A write of this tab that succeeded meanwhile stored a newer row than the range held.
+    // A write of this browser tab that succeeded meanwhile stored a newer row than the range held.
     const own = rowIdsOfMutations(queryClient, productType, { predicate: (mutation) => succeededSince(mutation, startedAt) });
     writeServerRows(
       productType,

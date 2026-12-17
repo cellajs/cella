@@ -241,7 +241,7 @@ describe('Service accounts and API keys', async () => {
     await expectRefusal(await call(createServiceAccount, { path, body: { name: 'CI bot', role: memberRole }, headers }), 403, 'forbidden');
   });
 
-  it('stops a key once its issuer may no longer issue it, until another admin rolls it', async () => {
+  it('stops a key once its creator may no longer create it, until another admin rolls it', async () => {
     const ada = await issueKey({ role: adminRole });
     const rename = (key: string) =>
       call(updateOrganization, {

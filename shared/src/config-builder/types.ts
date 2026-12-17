@@ -92,7 +92,7 @@ export interface TenantKindConfig<Q extends string = string> {
   /** May invite, which emails third parties. */
   invitations: boolean;
   /** May share publicly: share links to product rows and their link previews. */
-  publicSharing: boolean;
+  shareLinks: boolean;
   /** The operator hears of its tenants' creation and removal. */
   operatorEmails: boolean;
   /** Laid over `defaultRestrictions` at a tenant's creation. */
@@ -182,7 +182,7 @@ export interface RetentionConfig {
    */
   deletedDays: number;
   /**
-   * A row made ahead of its use that nothing used, from its creation: an owned embedded row no live host names, which
+   * A row made ahead of its use that nothing used, from its creation: an owned embedded row no existing host names, which
    * counts toward the quota meanwhile, and an account an LTI member import made, until its holder signs in. At least 1.
    */
   unusedDays: number;
@@ -193,7 +193,7 @@ export interface RetentionConfig {
   /** Known devices, from their last sign-in, and push subscriptions, from when they were last seen. */
   deviceDays: number;
   /** Contact messages, waitlist entries and info requests. */
-  requestDays: number;
+  submissionDays: number;
   /** A pending invitation, from the last of creation, release and resend; a held one goes with its draft channel. */
   invitationDays: number;
   /** A declined invitation; until then no invite emails its address. */
@@ -280,7 +280,7 @@ export interface CompanyConfig {
   name: string;
   /** The company's own website, linked from its name in the marketing footer; unset, the name is plain text. */
   companyUrl?: string;
-  /** Shown on the contact page; receives requests and tenant removal reports. */
+  /** Shown on the contact page; receives submissions and tenant removal reports. */
   email: string;
   phone?: string;
   address?: CompanyAddress;
@@ -310,7 +310,7 @@ export interface ProductEmbedding<P extends string = string> {
 export interface ProductBinding<P extends string = string> {
   readonly boundProductType: P;
   readonly hostProductType: P;
-  /** Its host column: null when unbound, set at create or once by a draft before publishing. */
+  /** Its bound host column: null when unbound, set at create or once by a draft before publishing. */
   readonly column: string;
 }
 
@@ -479,7 +479,7 @@ export interface RequiredConfig {
      */
     dsn: string;
     /**
-     * OTLP/HTTP base URL of every service's telemetry, keyed by `OTEL_EXPORTER_OTLP_HEADERS`.
+     * OTLP/HTTP base URL of every service's telemetry, authenticated by `OTEL_EXPORTER_OTLP_HEADERS`.
      * A machine's `OTEL_EXPORTER_OTLP_ENDPOINT` overrides it.
      */
     otlpEndpoint: string;

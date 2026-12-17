@@ -134,7 +134,7 @@ describe('OAuth authorization server', async () => {
     // No proof: where to get a token, with no error, since nothing was refused.
     const tenantId = client.org.tenantId;
     expect(await challenge(tenantId, { 'Content-Type': 'application/json' })).toBe(`Bearer resource_metadata="${metadata(tenantId)}"`);
-    // A refused key or token: `invalid_token` and why, so the client knows to get a new one.
+    // A refused API key or access token: `invalid_token` and why, so the client knows to get a new one.
     expect(await challenge(tenantId, bearerHeaders(`${client.clientSecret}x`))).toBe(
       `Bearer error="invalid_token", error_description="invalid_api_key", resource_metadata="${metadata(tenantId)}"`,
     );
@@ -195,7 +195,7 @@ describe('OAuth authorization server', async () => {
     }
   });
 
-  it('lists a consent as a connected app and revokes it with its tokens', async () => {
+  it('lists a consent as an authorized app and revokes it with its tokens', async () => {
     const { org, user, headers } = await orgWithAdmin();
     const resource = resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id });
     const grant = new oauth.provider.Grant({ accountId: user.id, clientId: 'https://client.example/metadata.json' });

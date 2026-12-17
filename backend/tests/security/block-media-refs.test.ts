@@ -12,7 +12,7 @@ import { materializeDescriptionOp } from '#/modules/yjs/operations/materialize-d
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { log } from '#/utils/logger';
 import { defaultHeaders } from '../fixtures';
-import { adminDb, expectRefusal } from '../helpers';
+import { expectRefusal, maintenanceDb } from '../helpers';
 import { cleanupEntityHierarchy, insertAttachmentIn, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -71,17 +71,17 @@ describe('Block media references', async () => {
     });
 
   const storedDescription = async () => {
-    const [row] = await adminDb
+    const [row] = await maintenanceDb
       .select({ description: attachmentsTable.description })
       .from(attachmentsTable)
       .where(eq(attachmentsTable.id, attachmentId));
     return row?.description ?? null;
   };
 
-  const resetDescription = () => adminDb.update(attachmentsTable).set({ description: original }).where(eq(attachmentsTable.id, attachmentId));
+  const resetDescription = () => maintenanceDb.update(attachmentsTable).set({ description: original }).where(eq(attachmentsTable.id, attachmentId));
 
   const storedWelcomeText = async () => {
-    const [row] = await adminDb
+    const [row] = await maintenanceDb
       .select({ welcomeText: organizationsTable.welcomeText })
       .from(organizationsTable)
       .where(eq(organizationsTable.id, owner.organization.id));
@@ -103,8 +103,8 @@ describe('Block media references', async () => {
   });
 
   afterAll(async () => {
-    await adminDb.delete(attachmentsTable).where(eq(attachmentsTable.id, attachmentId));
-    await cleanupEntityHierarchy(adminDb, plan);
+    await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.id, attachmentId));
+    await cleanupEntityHierarchy(maintenanceDb, plan);
     await clearSecurityTestData();
   });
 

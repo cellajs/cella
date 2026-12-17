@@ -5,17 +5,17 @@ import { zApiError } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defaultHeaders } from '../fixtures';
-import { failRequestInserts } from './helpers';
+import { failSubmissionInserts } from './helpers';
 
 const testMode = appConfig.mode;
 
-/** Sends a request whose insert Postgres refuses (see `failRequestInserts`), in the given app mode. */
+/** Sends a submission whose insert Postgres refuses (see `failSubmissionInserts`), in the given app mode. */
 const failQueryIn = async (mode: typeof appConfig.mode) => {
   Reflect.set(appConfig, 'mode', mode);
   const { baseApp } = await import('#/routes');
   // Built at run time: the test proves this value never reaches the client.
   const marker = `marker_${nanoid(16)}`;
-  const response = await baseApp.request('/requests', {
+  const response = await baseApp.request('/submissions', {
     method: 'POST',
     headers: defaultHeaders,
     body: JSON.stringify({ email: `${nanoid(8)}@example.test`, kind: 'contact', message: `failing:${marker}` }),
@@ -29,7 +29,7 @@ describe('Server error messages', () => {
   let undoFailingInserts: () => Promise<void>;
 
   beforeAll(async () => {
-    undoFailingInserts = await failRequestInserts();
+    undoFailingInserts = await failSubmissionInserts();
   });
 
   afterAll(async () => await undoFailingInserts());

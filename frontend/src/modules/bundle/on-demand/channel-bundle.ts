@@ -163,7 +163,7 @@ async function manifestChannels(
 /** Up to this many attachment ids read one by one; more read the organization's list once. */
 const filesByIdLimit = 10;
 
-/** The live attachment rows among `ids` that the caller may read, homed anywhere in the organization. */
+/** The existing attachment rows among `ids` that the caller may read, homed anywhere in the organization. */
 async function readAttachmentRows({ tenantId, organizationId }: ChannelBundleScope, ids: string[], signal: AbortSignal): Promise<RowBase[]> {
   const wanted = new Set(ids);
   if (wanted.size > filesByIdLimit)

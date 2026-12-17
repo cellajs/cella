@@ -8,11 +8,11 @@ export type GridMode = 'compact' | 'mobile';
 
 export type ActiveModes = Readonly<Record<GridMode, boolean>>;
 
-/** While its mode is active, the column renders left of the host cell's content, in column order: no track, header or focus of its own. */
+/** While its mode is active, the column renders left of the merge target's cell content, in column order: no track, header or focus of its own. */
 export interface ColumnMergeRule {
-  /** Key of the host column, which must be visible and not merged itself. */
+  /** Key of the merge target, which must be visible and not merged itself. */
   readonly into: string;
-  /** Pixels or a CSS length; the host's header moves past the slots only when each of them sets a width. */
+  /** Pixels or a CSS length; the merge target's header moves past the slots only when each of them sets a width. */
   readonly width?: number | string;
 }
 
@@ -87,7 +87,7 @@ export interface Column<TRow> {
   readonly wrapText?: number | boolean;
   /** Overrides the newline-counting row height heuristic, e.g. with {@link estimateWrappedLines}. */
   readonly estimateLines?: (row: TRow, ctx: EstimateLinesContext) => number;
-  /** Mobile wins over compact, and a missing host disables the merge. */
+  /** Mobile wins over compact, and a missing merge target disables the merge. */
   readonly modes?: Partial<Record<GridMode, ColumnModeOverrides>>;
   readonly editorOptions?: {
     /** Cursor of an editable cell: a pointer for `'select'`, a text cursor otherwise. */
@@ -109,7 +109,7 @@ export interface CalculatedColumn<TRow> extends Column<TRow> {
   readonly focusable: boolean;
   readonly renderCell: (props: RenderCellProps<TRow>) => ReactNode;
   readonly renderHeaderCell: (props: RenderHeaderCellProps<TRow>) => ReactNode;
-  /** Columns merged in by an active `modes` rule. Set only on host columns; merged columns leave the grid's columns. */
+  /** Columns merged in by an active `modes` rule. Set only on merge targets; merged columns leave the grid's columns. */
   readonly mergedSlots?: MergedSlots<TRow>;
 }
 

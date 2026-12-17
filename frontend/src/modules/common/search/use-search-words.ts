@@ -6,7 +6,7 @@ import { typingPause } from '~/modules/common/search/search-field';
 
 const wordSeparators = /[\s,]+/;
 const splitOnSeparators = (text: string) => text.split(wordSeparators);
-const joinQuery = (words: string[], draft: string) => [...words, draft.trim()].filter(Boolean).join(' ');
+const joinQuery = (words: string[], typedText: string) => [...words, typedText.trim()].filter(Boolean).join(' ');
 
 const isComposing = (event: Event) => event instanceof InputEvent && event.isComposing;
 
@@ -21,14 +21,14 @@ interface SearchWordsOptions {
 export function useSearchWords({ value, onSearch, split = splitOnSeparators }: SearchWordsOptions) {
   const splitWords = (text: string) => split(text).filter(Boolean);
   const [words, setWords] = useState(() => splitWords(value));
-  const [draft, setDraft] = useState('');
-  // The chip word taken back into the draft; abandoning the draft restores its chip
+  const [typedText, setTypedText] = useState('');
+  // The chip word taken back into the typed text; abandoning the typed text restores its chip
   const [takenBack, setTakenBack] = useState<string | null>(null);
 
-  const query = joinQuery(words, draft);
+  const query = joinQuery(words, typedText);
   const typedQuery = useDebounce(query, typingPause);
   const sentRef = useRef(value);
-  const typingWord = draft.trim();
+  const typingWord = typedText.trim();
 
   const send = (next: string, typing = '') => {
     sentRef.current = next;
@@ -44,7 +44,7 @@ export function useSearchWords({ value, onSearch, split = splitOnSeparators }: S
   const takeValue = useEffectEvent((next: string) => {
     sentRef.current = next;
     setWords(splitWords(next));
-    setDraft('');
+    setTypedText('');
     setTakenBack(null);
   });
   useEffect(() => {
@@ -54,22 +54,22 @@ export function useSearchWords({ value, onSearch, split = splitOnSeparators }: S
   const withWord = (list: string[], word: string | null) => (word && !list.includes(word) ? [...list, word] : list);
 
   /** Makes the word being typed a chip and applies at once; returns the resulting query. */
-  const commitDraft = () => {
+  const commitTyped = () => {
     const nextWords = withWord(words, typingWord);
     setWords(nextWords);
-    setDraft('');
+    setTypedText('');
     setTakenBack(null);
     const next = joinQuery(nextWords, '');
     if (next !== sentRef.current) send(next);
     return next;
   };
 
-  /** Drops the draft; a word taken back into the input becomes a chip again. */
-  const abandonDraft = () => {
-    if (!draft) return;
+  /** Drops the typed text; a word taken back into the input becomes a chip again. */
+  const abandonTyped = () => {
+    if (!typedText) return;
     const nextWords = withWord(words, takenBack);
     setWords(nextWords);
-    setDraft('');
+    setTypedText('');
     setTakenBack(null);
     send(joinQuery(nextWords, ''));
   };
@@ -77,19 +77,19 @@ export function useSearchWords({ value, onSearch, split = splitOnSeparators }: S
   const typeInput = (next: string, event: Event) => {
     const parts = isComposing(event) ? [next] : split(next);
     const finished = parts.slice(0, -1).filter((part) => part && !words.includes(part));
-    const nextDraft = parts.at(-1) ?? '';
+    const nextTyped = parts.at(-1) ?? '';
     if (finished.length) setWords([...words, ...finished]);
-    if (!nextDraft) setTakenBack(null);
-    setDraft(nextDraft);
+    if (!nextTyped) setTakenBack(null);
+    setTypedText(nextTyped);
   };
 
   const removeWord = (removed: string) => {
     const next = words.filter((other) => other !== removed);
     setWords(next);
-    send(joinQuery(next, draft));
+    send(joinQuery(next, typedText));
   };
 
-  /** Moves a chip's word into the input for retyping; the draft it replaces becomes a chip. */
+  /** Moves a chip's word into the input for retyping; the typed text it replaces becomes a chip. */
   const takeBackWord = (word: string) => {
     setWords(
       withWord(
@@ -97,7 +97,7 @@ export function useSearchWords({ value, onSearch, split = splitOnSeparators }: S
         typingWord,
       ),
     );
-    setDraft(word);
+    setTypedText(word);
     setTakenBack(word);
   };
 
@@ -111,20 +111,20 @@ export function useSearchWords({ value, onSearch, split = splitOnSeparators }: S
   /** Forgets every word; the caller's reset writes the empty search. */
   const clearWords = () => {
     setWords([]);
-    setDraft('');
+    setTypedText('');
     setTakenBack(null);
     sentRef.current = '';
   };
 
   return {
     words,
-    draft,
+    typedText,
     typingWord,
     query,
     /** The typed words are not applied yet: a count shown now belongs to an earlier search. */
     isPending: query !== value,
-    commitDraft,
-    abandonDraft,
+    commitTyped,
+    abandonTyped,
     typeInput,
     removeWord,
     takeBackWord,

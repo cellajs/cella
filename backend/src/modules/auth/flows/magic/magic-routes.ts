@@ -28,18 +28,18 @@ export const authMagicLinkRoutes = createXRoutes(['auth', 'cella'], {
       ...errors(403),
     },
   }),
-  getHeldMagicLink: xRoute({
+  getPendingMagicLink: xRoute({
     method: 'get',
-    path: '/held-magic-link',
+    path: '/pending-magic-link',
     xEnabledBy: { authMethod: 'magic' },
     xGuard: [publicGuard],
     xRateLimiter: [tokenLimiter('magic')],
-    summary: 'Get held magic link',
+    summary: 'Get pending magic link',
     description:
       'For a magic link opened in a browser that did not request it: the address it signs in, so the holder can recognize the account before confirming.',
     responses: {
       200: json(
-        'Pending sign-in address\n\nThe full address the held link signs in to, as the confirm page shows it.',
+        'Pending sign-in address\n\nThe full address the pending link signs in to, as the confirm page shows it.',
         z.object({ email: z.string() }),
       ),
       ...errors(401),

@@ -83,7 +83,7 @@ function serverReturns(...items: TaskRow[]) {
   registerEntityQueryKeys(keys, async () => ({ results: items, totalSize: items.length }));
 }
 
-function seedCaches(item: TaskRow, { withDetail = true } = {}) {
+function primeCaches(item: TaskRow, { withDetail = true } = {}) {
   if (withDetail) queryClient.setQueryData(detailKey, item);
   queryClient.setQueryData(homeKey, listOf(item));
   queryClient.setQueryData(filteredKey, listOf(item));
@@ -114,7 +114,7 @@ afterEach(() => {
 
 describe('a remote change of a row with a pending mutation', () => {
   it('stays out of every cache until the mutation settles', async () => {
-    seedCaches(row('optimistic'));
+    primeCaches(row('optimistic'));
     buildPendingUpdate('task-1');
     serverReturns(row('server', { stx: written({ description: 'T2' }) }));
 
@@ -129,9 +129,9 @@ describe('Yjs-owned fields on a server row', () => {
   it.each([{ withDetail: true }, { withDetail: false }])(
     'keeps a collaborative patch in every cached copy over a read that lags the relay, detail cached: $withDetail',
     async ({ withDetail }) => {
-      seedCaches(row('older'), { withDetail });
+      primeCaches(row('older'), { withDetail });
       patchCollaborativeDescription(task, row('older'), 'newer');
-      // The relay has not saved yet: the server row holds the older body under the seeded row's stamp.
+      // The relay has not materialized yet: the server row holds the older body under the primed row's HLC timestamp.
       serverReturns(row('older'));
 
       await readRange(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
@@ -142,8 +142,8 @@ describe('Yjs-owned fields on a server row', () => {
     },
   );
 
-  it('takes the description from a server write of it, which carries a new stamp', async () => {
-    seedCaches(row('older'));
+  it('takes the description from a server write of it, which carries a new HLC timestamp', async () => {
+    primeCaches(row('older'));
     patchCollaborativeDescription(task, row('older'), 'newer');
     serverReturns(row('saved', { stx: written({ description: 'T2' }) }));
 
@@ -155,9 +155,9 @@ describe('Yjs-owned fields on a server row', () => {
   });
 
   it('keeps a patch on a row never edited since its create when another field is written meanwhile', async () => {
-    seedCaches(row('created', { stx: written({}) }));
+    primeCaches(row('created', { stx: written({}) }));
     patchCollaborativeDescription(task, row('created', { stx: written({}) }), 'edited');
-    // Another user's write of a different field: the stale row stamps that field alone.
+    // Another user's write of a different field: the stale row gives that field alone a new HLC timestamp.
     serverReturns(row('created', { name: 'Reordered', stx: written({ name: 'T5' }) }));
 
     await readRange(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });
@@ -167,7 +167,7 @@ describe('Yjs-owned fields on a server row', () => {
   });
 
   it('applies an incoming row that carries no stx at all', async () => {
-    seedCaches(row('local', { stx: written({}) }));
+    primeCaches(row('local', { stx: written({}) }));
     const { stx: _stx, ...withoutStx } = row('server');
     serverReturns(withoutStx as TaskRow);
 
@@ -177,9 +177,9 @@ describe('Yjs-owned fields on a server row', () => {
     expect(homeRow()?.description).toBe('server');
   });
 
-  it('guards a derived field by the description stamp', async () => {
+  it('guards a derived field by the description HLC timestamp', async () => {
     registerDescriptionColumns(task, { columns: ['summary'] });
-    seedCaches(row('patched', { summary: 'patched summary' }));
+    primeCaches(row('patched', { summary: 'patched summary' }));
     serverReturns(row('older', { summary: 'older summary' }));
 
     await readRange(task, 'org-1', 'tenant-1', { afterSeq: 4, untilSeq: 5 });

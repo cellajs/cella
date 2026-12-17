@@ -64,7 +64,7 @@ describe('A tenant that no longer serves its members', async () => {
       headers: session.headers,
     });
     await openStream(ben.id, session);
-    const catchup = await call(catchUpMyStream, { body: { views: [] }, headers: session.headers });
+    const catchup = await call(catchUpMyStream, { body: { lanes: [] }, headers: session.headers });
 
     return {
       people: dataOf(people).results.map((user) => user.id),

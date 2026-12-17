@@ -10,7 +10,7 @@ interface YjsMaterializerContext {
   var: OrgContext['var'] & Pick<Env['Variables'], 'user'>;
 }
 
-/** The entity's update op, called inside `yjsMaterializeWindow`, which marks the row's write as the relay's. */
+/** The entity's update operation, called inside `yjsMaterializeWindow`, which marks the row's write as the relay's. */
 export type YjsMaterializer = (ctx: YjsMaterializerContext, id: string, input: { ops: { description: string }; stx: StxBase }) => Promise<unknown>;
 
 /** Undefined for a type without a materializer, which holds no collaborative documents. */

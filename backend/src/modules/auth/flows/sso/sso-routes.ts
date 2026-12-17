@@ -32,10 +32,10 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
     xEnabledBy: { authMethod: 'sso' },
     xGuard: [userGuard, stepUpCodeGuard],
     xRateLimiter: [singlePointsLimiter],
-    summary: 'Start connecting an institution account',
+    summary: 'Start adding an institution identity',
     description:
-      "Ties this browser's next institution sign-in with `kind=connect` to the current user, for ten minutes and once: the callback connects that account to the user that started it. Call it right before sending the browser there.",
-    responses: { 204: { description: 'Connect started', headers: z.object({ 'Set-Cookie': cookieSchema }) } },
+      "Ties this browser's next institution sign-in with `kind=connect` to the current user, for ten minutes and once: the callback adds that identity to the user that started it. Call it right before sending the browser there.",
+    responses: { 204: { description: 'Identity add started', headers: z.object({ 'Set-Cookie': cookieSchema }) } },
   }),
   startSso: xRoute({
     method: 'get',
@@ -44,7 +44,7 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
     xGuard: [publicGuard],
     summary: 'Sign in through an institution',
     description:
-      "Sends the browser to the connection's federation, pinned to the institution's identity providers, so its own picker is skipped. `kind=connect` connects the institution account to the signed-in user instead; other types are refused.",
+      "Sends the browser to the connection's federation, straight to the institution's identity providers, so its own picker is skipped. `kind=connect` adds the institution identity to the signed-in user instead; other types are refused.",
     request: { params: ssoConnectionParamSchema, query: ssoStartQuerySchema },
     responses: { 302: { description: 'Redirect to the federation', headers: locationSchema }, ...errors(401, 403, 404) },
   }),
@@ -80,7 +80,7 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
     middleware: requireNoBot,
     summary: 'Send an SSO recovery link',
     description:
-      'For a browser whose institution sign-in was refused because an account already holds the asserted address or the institution does not prove it: emails a magic link to that address, which returns to the account page to connect the institution account. Takes no input; the browser holds the offer for ten minutes and spends it by asking.',
+      'For a browser whose institution sign-in was refused because an account already holds the asserted address or the institution does not prove it: emails a magic link to that address, which returns to the account page to add the institution identity. Takes no input; the browser holds the offer for ten minutes and spends it by asking.',
     responses: {
       200: json('Recovery link sent\n\nThe body names the address the link went to.', z.object({ email: z.string() })),
       ...errors(401, 403),

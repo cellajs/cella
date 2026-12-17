@@ -37,4 +37,4 @@ export const hoursUntilRemoved = ({ days, job }: RetentionRule) => days * 24 + j
 export const lastCopyHours = (removedHours: number, storage?: RetentionEntity['storage']) =>
   removedHours + (storage ? jobs[storage.job].everyHours : 0) + copyDays * 24;
 
-export const retentionRecords = retentionSchedule.records.filter((record) => record.period !== 'demoTenantDays' || appConfig.has.demos);
+export const retentionDataKinds = retentionSchedule.dataKinds.filter((dataKind) => dataKind.period !== 'demoTenantDays' || appConfig.has.demos);

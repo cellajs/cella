@@ -20,11 +20,11 @@ export interface UnsavedEdit {
   entityType: ProductEntityType;
   /** Why the edits can never be saved, once parked; null while they can still save. */
   parkReason: ParkReason | null;
-  /** The live document, for edits held in memory only. */
+  /** The open document, for edits held in memory only. */
   yDoc?: Y.Doc;
 }
 
-/** Stored documents with unsynced edits, parked ones, then in-memory edits no stored row lists already. */
+/** Stored documents with unsynced edits, parked ones, then in-memory edits no stored entry lists already. */
 function combine(stored: UnsavedYDoc[], unstored: UnstoredYDoc[]): UnsavedEdit[] {
   const seen = new Map<string, number>();
   const withKey = (edit: Omit<UnsavedEdit, 'key'>): UnsavedEdit => {
@@ -56,8 +56,8 @@ function useUnsavedEdits(): UnsavedEdit[] | undefined {
 async function readFirstLine({ entityId, entityType, parkReason, yDoc }: Omit<UnsavedEdit, 'key'>): Promise<string | null> {
   if (yDoc) return firstLineOf(yDoc.getXmlFragment(yjsFragmentName));
   if (parkReason) {
-    const row = await getLocalUserDb()?.unsaveableYDocs.where('[entityType+entityId]').equals([entityType, entityId]).last();
-    return row ? firstLineOfUpdates([row.state]) : null;
+    const parked = await getLocalUserDb()?.unsaveableYDocs.where('[entityType+entityId]').equals([entityType, entityId]).last();
+    return parked ? firstLineOfUpdates([parked.state]) : null;
   }
   const loaded = await loadYDoc({ entityType, entityId });
   return loaded ? firstLineOfUpdates(loaded.updates) : null;

@@ -6,7 +6,7 @@ import { baseDb } from '#/db/db';
 import { imageFields } from '#/db/storage-columns';
 import { tenantReadById } from '#/db/tenant-transaction';
 import { deleteStoredObjects, isObjectStorageConfigured, publicKeyOf } from '#/lib/object-storage';
-import { findLiveAttachmentKeys } from '#/modules/attachment/attachment-queries';
+import { findExistingAttachmentKeys } from '#/modules/attachment/attachment-queries';
 import { findNamedImageKeys } from '#/modules/entities/entities-queries';
 import { log } from '#/utils/logger';
 
@@ -21,7 +21,7 @@ interface DeleteReplacedImagesOpts {
 }
 
 /**
- * Deletes images a committed write replaced that no row of the holder and no live attachment of the tenant names.
+ * Deletes images a committed write replaced that no row of the holder and no existing attachment of the tenant names.
  * An image outside the holder's prefix is never deleted.
  */
 export async function deleteReplacedImages({ holder, before, after }: DeleteReplacedImagesOpts): Promise<void> {
@@ -41,7 +41,7 @@ export async function deleteReplacedImages({ holder, before, after }: DeleteRepl
     const [images, attachments] = await Promise.all([
       findNamedImageKeys({ var: { db: baseDb } }, { keys, holder }),
       'tenantId' in holder
-        ? tenantReadById(holder.tenantId, (db) => findLiveAttachmentKeys({ var: { db } }, { tenantId: holder.tenantId, keys }))
+        ? tenantReadById(holder.tenantId, (db) => findExistingAttachmentKeys({ var: { db } }, { tenantId: holder.tenantId, keys }))
         : new Set<string>(),
     ]);
     const unnamed = keys.filter((key) => !images.has(key) && !attachments.has(key));

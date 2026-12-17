@@ -3,7 +3,7 @@
 import { getTableName } from 'drizzle-orm';
 import type { Pgoutput } from 'pg-logical-replication';
 import { isChannel } from 'shared';
-import type { WriteContext } from '#/modules/activities/activity-messages';
+import type { WriteProvenance } from '#/modules/activities/activity-messages';
 import { entityCountPrefix } from '#/modules/entities/counter-keys';
 import { resourceLimits } from '../constants';
 import type { CdcActivity, ParseMessageResult } from '../pipeline/parse-message';
@@ -32,12 +32,12 @@ interface OpenTransaction {
   commitLsn: string;
   /** Activities take it as `createdAt`, part of their key: a change delivered twice is recorded once. */
   commitTime: string;
-  /** From the transaction's context message. */
-  context: WriteContext | null;
+  /** From the transaction's provenance message. */
+  provenance: WriteProvenance | null;
 }
 
-/** A context's actor, when set, wins over the row's writer column. */
-function applyContext(activity: CdcActivity, { actorId, ...recorded }: WriteContext): void {
+/** The provenance's actor, when set, wins over the row's writer column. */
+function applyProvenance(activity: CdcActivity, { actorId, ...recorded }: WriteProvenance): void {
   Object.assign(activity, { ...recorded, actorId: actorId ?? activity.actorId } satisfies Partial<CdcActivity>);
 }
 
@@ -84,7 +84,7 @@ export class TransactionBuffer {
     // The replication client reads position 0/0 as null, and no commit lies there.
     if (msg.commitLsn === null) throw new Error(`BEGIN of transaction ${msg.xid} carries no commit position`);
     const committedAt = commitTimeMs(msg);
-    this.transaction = { xid: msg.xid, commitLsn: msg.commitLsn, commitTime: new Date(committedAt).toISOString(), context: null };
+    this.transaction = { xid: msg.xid, commitLsn: msg.commitLsn, commitTime: new Date(committedAt).toISOString(), provenance: null };
     return committedAt;
   }
 
@@ -131,10 +131,10 @@ export class TransactionBuffer {
     this.cascadeCounts = new Map();
   }
 
-  /** The last context wins: a nested write sends the same body again. */
-  setContext(context: WriteContext): void {
-    if (!this.transaction) throw new Error('A write context arrived outside a transaction');
-    this.transaction.context = context;
+  /** The last provenance wins: a nested write sends the same body again. */
+  setProvenance(provenance: WriteProvenance): void {
+    if (!this.transaction) throw new Error('A provenance message arrived outside a transaction');
+    this.transaction.provenance = provenance;
   }
 
   /** Whether the open transaction is discarded: its changes are counted, not parsed or kept. */
@@ -170,8 +170,8 @@ export class TransactionBuffer {
       log.info('Suppressed cascaded deletes', { suppressedCount, keptCount: kept.length, deletedChannelIds: [...this.deletedChannelIds] });
     }
     this.attachCascadeCounts(kept);
-    const context = this.transaction?.context;
-    if (context) for (const { result } of kept) applyContext(result.activity, context);
+    const provenance = this.transaction?.provenance;
+    if (provenance) for (const { result } of kept) applyProvenance(result.activity, provenance);
     this.reset();
 
     if (kept.length > 0) await this.onKeptChanges(kept);

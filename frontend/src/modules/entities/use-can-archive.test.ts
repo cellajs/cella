@@ -40,7 +40,7 @@ describe('archivedChannelIds', () => {
     expect([...archivedChannelIds(task)]).toEqual(['p1']);
   });
 
-  it('counts a home channel the cache does not hold as live', () => {
+  it('counts a home channel the cache does not hold as unarchived', () => {
     expect([...archivedChannelIds(task)]).toEqual([]);
   });
 });

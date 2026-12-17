@@ -10,7 +10,7 @@ import type { SecurityEventType } from '#/modules/activities/security-event-type
 export type RateLimitMode = 'limit' | 'success' | 'fail' | 'failseries';
 /** Who a limiter counts; `actorId`, a signed-in user or service account, is set by a guard. */
 export type RateLimitIdentifier = 'ip' | 'email' | 'actorId' | 'tenantId';
-/** One key part: an identifier, or a chain where the first available one wins; an unresolved chain answers 400. */
+/** One limiter key part: an identifier, or a chain where the first available one wins; an unresolved chain answers 400. */
 export type RateLimitKeyPart = RateLimitIdentifier | RateLimitIdentifier[];
 export type Identifiers = Record<RateLimitIdentifier, string | null>;
 
@@ -48,7 +48,7 @@ type OutcomeLimits = Partial<BucketLimits> & LimiterStatusLists;
 /** A limiter in the API docs: `duration` and `blockDuration` in seconds; a tenant budget shows its ceiling. */
 export type RateLimitPolicy = GenRateLimitPolicy;
 
-/** A route limiter; `keyPrefix` (`<key>_<mode>`) starts the keys of its rows. */
+/** A route limiter; `keyPrefix` (`<key>_<mode>`) starts the limiter keys of its rows. */
 export interface RateLimiterHandler extends XMiddlewareHandler {
   keyPrefix: string;
   buckets: Bucket[];
@@ -73,7 +73,7 @@ export interface BudgetOpts extends LimiterBaseOpts {
   getConsumePoints?: (ctx: RequestContext) => number | Promise<number>;
   /** Tenant budget clamped to the static `limits.points` ceiling; null means no tenant limit and uses that ceiling. */
   getPointsBudget?: (ctx: RequestContext) => number | null;
-  /** For a `limit` of at most an hour: a key counts in process until 80% of its budget, in the database past that. */
+  /** For a `limit` of at most an hour: a limiter key counts in process until 80% of its budget, in the database past that. */
   countsInProcess?: boolean;
   /** Answers with the budget left in `RateLimit` headers; must stay off for a budget others also spend. */
   reportsRateLimit?: boolean;
@@ -82,7 +82,7 @@ export interface BudgetOpts extends LimiterBaseOpts {
 /** The options of a mode that counts by the handler's answer: `success`, `fail` and `failseries`. */
 interface OutcomeOpts extends LimiterBaseOpts {
   limits?: OutcomeLimits;
-  /** Recorded for each counted failure; a refused attempt records none, keeping a key's rows within the budget. */
+  /** Recorded for each counted failure; a refused attempt records none, keeping a limiter key's rows within the budget. */
   failureEvent?: SecurityEventType;
 }
 

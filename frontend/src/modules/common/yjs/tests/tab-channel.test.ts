@@ -26,7 +26,7 @@ const update = (rowId: number | null) =>
   ({
     type: 'update',
     key: yDocKeyString({ entityType: 'attachment', entityId: 'doc-1' }),
-    generation: 'gen-1',
+    seedId: 'gen-1',
     update: new Uint8Array([1, 2]),
     rowId,
   }) as const;

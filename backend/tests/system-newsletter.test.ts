@@ -9,7 +9,7 @@ import { mockPastIsoDate } from '#/mocks';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { usersTable } from '#/modules/user/user-db';
 import { adminRole, defaultHeaders } from './fixtures';
-import { adminDb, createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, emailsTo } from './helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, emailsTo, maintenanceDb } from './helpers';
 import { clearSecurityTestData } from './security/helpers';
 import { createAppClient } from './test-client';
 
@@ -21,7 +21,7 @@ describe('System newsletter', async () => {
   it('emails a member of two chosen organizations once', async () => {
     const admin = await createSystemAdminUser('newsletter-admin@example.test');
     const member = await createTestUser('newsletter-member@example.test');
-    await adminDb.update(usersTable).set({ newsletter: true }).where(eq(usersTable.id, member.id));
+    await maintenanceDb.update(usersTable).set({ newsletter: true }).where(eq(usersTable.id, member.id));
 
     const organizations = [await createTestOrganization(), await createTestOrganization()];
     await db.insert(membershipsTable).values(

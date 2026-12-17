@@ -5,7 +5,7 @@ import { PgBoss } from 'pg-boss';
 import pc from 'picocolors';
 import { appConfig } from 'shared';
 import { sleep } from 'shared/utils/sleep';
-import { getAdminDb } from '#/db/db';
+import { getMaintenanceDb } from '#/db/db';
 import { env } from '#/env';
 import { createQueues } from '#/lib/jobs';
 import { jobsOptions, jobsSchema } from '#/lib/pg-boss';
@@ -22,11 +22,11 @@ const ownerOnlyQueueColumns = ['name', 'policy', 'partition', 'table_name'];
 const runtimeJobFunctions = ['job_now', 'create_queue'];
 
 /**
- * Grants the runtime role what it needs on the job store, then checks that it holds nothing more.
- * The runtime role only reads `bam`, updates no column of `ownerOnlyQueueColumns` and executes only `runtimeJobFunctions`.
- * @throws When `runtime_role` still holds a privilege the check lists, through PUBLIC or a role it is a member of.
+ * Gives `runtime_role` the privileges it needs on the job store, then checks that it holds nothing more.
+ * `runtime_role` only reads `bam`, updates no column of `ownerOnlyQueueColumns` and executes only `runtimeJobFunctions`.
+ * @throws When `runtime_role` still holds a privilege the check lists, through PUBLIC or a login it is a member of.
  */
-function jobsGrantsSql(): string {
+function jobsPrivilegesSql(): string {
   const ownerOnly = `'{${ownerOnlyQueueColumns.join(',')}}'::text[]`;
   const callable = `'{${runtimeJobFunctions.join(',')}}'::text[]`;
   return `DO $$
@@ -62,13 +62,13 @@ BEGIN
       WHERE p.pronamespace = '${jobsSchema}'::regnamespace AND p.proname <> ALL (${callable})
         AND has_function_privilege('runtime_role', p.oid, 'EXECUTE'));
   IF cardinality(widened) > 0 THEN
-    RAISE EXCEPTION 'Job store grants: runtime_role holds more than the runtime needs: %', array_to_string(widened, ', ');
+    RAISE EXCEPTION 'Job store privileges: runtime_role holds more than the runtime needs: %', array_to_string(widened, ', ');
   END IF;
 END $$;
 `;
 }
 
-/** Waits for pg-boss's background index builds so the owner finishes them, not a runtime role later. */
+/** Waits for pg-boss's background index builds so the owner finishes them, not `runtime_role` later. */
 async function waitForBackgroundMigrations(boss: PgBoss): Promise<void> {
   const deadline = Date.now() + backgroundMigrationWaitMs;
   for (;;) {
@@ -83,12 +83,12 @@ async function waitForBackgroundMigrations(boss: PgBoss): Promise<void> {
 }
 
 /**
- * Refuses to start pg-boss as owner over a row the runtime role could have written for the owner to run.
+ * Refuses to start pg-boss as owner over a row `runtime_role` could have written for the owner to run.
  * Such a row is a `bam` command not completed, or a queue whose `table_name` pg-boss would not derive.
  * @throws Naming each command and queue.
  */
 async function refuseRuntimeWrittenCommands(): Promise<void> {
-  const db = getAdminDb('job store install');
+  const db = getMaintenanceDb('job store install');
   const { rows: present } = await db.execute<{ installed: boolean }>(sql`SELECT to_regclass(${`${jobsSchema}.bam`}) IS NOT NULL AS installed`);
   if (!present[0]?.installed) return;
   const schema = sql.raw(jobsSchema);
@@ -120,7 +120,7 @@ export async function installJobsSchema(): Promise<void> {
   try {
     await waitForBackgroundMigrations(boss);
     await createQueues(boss);
-    await getAdminDb('job store grants').execute(sql.raw(jobsGrantsSql()));
+    await getMaintenanceDb('job store privileges').execute(sql.raw(jobsPrivilegesSql()));
     const queues = (await boss.getQueues()).length;
     console.info(`${timestamp()} ${pc.green('✔')} Job store ready: schema ${jobsSchema}, ${queues} queues${durationSuffix(startedAt)}`);
   } finally {

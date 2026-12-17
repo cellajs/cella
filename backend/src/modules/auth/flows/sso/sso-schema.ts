@@ -27,7 +27,7 @@ export const ssoEntrySchema = z
     example: mockSsoEntryResponse(),
   });
 
-/** A round trip signs in, or connects the institution account to the signed-in user. */
+/** A round trip signs in, or adds the institution identity to the signed-in user. */
 const ssoFlowKinds = ['auth', 'connect'] as const;
 
 export const ssoStartQuerySchema = z.object({ kind: z.enum(ssoFlowKinds).default('auth'), redirectPath: z.string().max(maxLength.url).optional() });
@@ -35,7 +35,7 @@ export const ssoStartQuerySchema = z.object({ kind: z.enum(ssoFlowKinds).default
 /** The request of a route that starts a round trip. */
 export type SsoStartContext = Context<Env, string, { out: { query: z.infer<typeof ssoStartQuerySchema> } }>;
 
-/** The state cookie of one round trip; `connectionId` is the institution the start was pinned to. */
+/** The state cookie of one round trip; `connectionId` is the institution the start named. */
 export const roundTripSchema = z.object({
   state: z.string(),
   federation: z.string(),

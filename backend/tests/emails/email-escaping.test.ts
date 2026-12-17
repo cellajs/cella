@@ -63,7 +63,7 @@ describe('email templates escape names interpolated into HTML', () => {
     expect(html).toContain('&lt;a href=');
   });
 
-  it('must not inject a link into a digest line via a context title', () => {
+  it('must not inject a link into a digest line via a thread title', () => {
     expect(describeDigestRow('comment', hostile, 'en')).not.toMatch(anchorToEvil);
     expect(describeDigestRow('comment', hostile, 'en')).toContain('<strong>&lt;a href=');
     expect(describeDigestRow('comment', 'Roadmap', 'en')).toBe('New comment on <strong>Roadmap</strong>');

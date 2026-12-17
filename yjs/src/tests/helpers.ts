@@ -73,7 +73,7 @@ export function mockSocketContext(overrides: { userId?: string; requested?: YjsD
 /** The fake storage's key for a document. */
 export const storageKey = ({ tenantId, entityType, entityId }: YjsDocKey) => `${tenantId}:${entityType}:${entityId}`;
 
-const YMessage = { Sync: 0, Awareness: 1, Generation: 4, Saved: 5, Refusal: 6, Renewal: 7 } as const;
+const YMessage = { Sync: 0, Awareness: 1, SeedId: 4, Saved: 5, Refusal: 6, Renewal: 7 } as const;
 const YSync = { Step1: 0, Step2: 1, Update: 2 } as const;
 
 /** The relay's `Saved` frame: its message type and no body. */
@@ -105,10 +105,10 @@ export const buildRenewal = (token: string) =>
     encoding.writeVarString(encoder, token);
   });
 
-/** The generation a relay frame announces; null for any other frame. */
-export function decodeGeneration(message: Uint8Array): string | null {
+/** The seed id a relay frame announces; null for any other frame. */
+export function decodeSeedId(message: Uint8Array): string | null {
   const decoder = decoding.createDecoder(message);
-  if (decoding.readVarUint(decoder) !== YMessage.Generation) return null;
+  if (decoding.readVarUint(decoder) !== YMessage.SeedId) return null;
   return decoding.readVarString(decoder);
 }
 
@@ -203,13 +203,13 @@ export interface MockWebSocket extends CollabSocket {
 /** Use at top level: vi.mock('../data/storage', () => storageMock()) */
 export const storageMock = () => ({
   findDocument: vi.fn().mockResolvedValue(null),
-  seedDocument: vi.fn().mockResolvedValue({ generation: 'gen-1', base: new Uint8Array(), rows: [] }),
+  seedDocument: vi.fn().mockResolvedValue({ seedId: 'gen-1', base: new Uint8Array(), rows: [] }),
   appendUpdate: vi.fn().mockResolvedValue({ status: 'appended', id: 1 }),
   findLog: vi.fn().mockResolvedValue([]),
   foldLog: vi.fn().mockResolvedValue('ok'),
   discardLogRows: vi.fn().mockResolvedValue(undefined),
   retireDocument: vi.fn().mockResolvedValue(undefined),
-  stampDocumentLive: vi.fn().mockResolvedValue({ exists: true, lastLogId: null }),
+  stampDocumentActive: vi.fn().mockResolvedValue({ exists: true, lastLogId: null }),
   findOrphanedLogs: vi.fn().mockResolvedValue([]),
 });
 
@@ -226,8 +226,8 @@ interface FakeRow {
  */
 export function fakeStorage(delay?: (call: string) => Promise<void> | undefined) {
   const bases = new Map<string, Uint8Array>();
-  /** A base a test sets without a generation reads as `gen-0`. */
-  const generations = new Map<string, string>();
+  /** A base a test sets without a seed id reads as `gen-0`. */
+  const seedIds = new Map<string, string>();
   const logs = new Map<string, FakeRow[]>();
   const descriptions = new Map<string, string | null>();
   const gone = new Set<string>();
@@ -240,15 +240,15 @@ export function fakeStorage(delay?: (call: string) => Promise<void> | undefined)
   };
   const row = (k: string) => {
     const state = bases.get(k);
-    return state ? { state, generation: generations.get(k) ?? 'gen-0' } : null;
+    return state ? { state, seedId: seedIds.get(k) ?? 'gen-0' } : null;
   };
   const read = (k: string) => {
     const current = row(k);
-    return current ? { generation: current.generation, base: current.state, rows: [...(logs.get(k) ?? [])] } : null;
+    return current ? { seedId: current.seedId, base: current.state, rows: [...(logs.get(k) ?? [])] } : null;
   };
   const store = {
     bases,
-    generations,
+    seedIds,
     logs,
     descriptions,
     gone,
@@ -262,25 +262,25 @@ export function fakeStorage(delay?: (call: string) => Promise<void> | undefined)
       if (gone.has(k)) return null;
       if (!bases.has(k)) {
         bases.set(k, toSeed(descriptions.get(k) ?? null).state);
-        generations.set(k, `gen-${++seeds}`);
+        seedIds.set(k, `gen-${++seeds}`);
       }
       return read(k);
     }),
-    /** A test omits `generation` to arrange a log; the relay passes one and appends only to that generation's row. */
+    /** A test omits `seedId` to arrange a log; the relay passes one and appends only to that seed id's row. */
     appendUpdate: vi.fn(
       async (
         doc: YjsDocRef,
         userId: string | null,
         payload: Uint8Array,
-        generation?: string,
+        seedId?: string,
         _maxHeldBytes?: number,
         onLogged?: (id: number) => void,
       ): Promise<AppendResult> => {
         await wait('appendUpdate');
         const current = row(key(doc));
-        if (generation !== undefined && !current) return { status: 'no-document' };
-        if (generation !== undefined && current && current.generation !== generation) {
-          return { status: 'reseeded', generation: current.generation };
+        if (seedId !== undefined && !current) return { status: 'no-document' };
+        if (seedId !== undefined && current && current.seedId !== seedId) {
+          return { status: 'reseeded', seedId: current.seedId };
         }
         const list = logs.get(key(doc)) ?? [];
         const id = nextId++;
@@ -290,16 +290,16 @@ export function fakeStorage(delay?: (call: string) => Promise<void> | undefined)
         return { status: 'appended', id };
       },
     ),
-    findLog: vi.fn(async (doc: YjsDocKey, generation: string) => {
+    findLog: vi.fn(async (doc: YjsDocKey, seedId: string) => {
       await wait('findLog');
       const current = row(key(doc));
-      return current?.generation === generation ? [...(logs.get(key(doc)) ?? [])] : null;
+      return current?.seedId === seedId ? [...(logs.get(key(doc)) ?? [])] : null;
     }),
-    foldLog: vi.fn(async (doc: YjsDocKey, merged: Uint8Array, ids: number[], generation?: string) => {
+    foldLog: vi.fn(async (doc: YjsDocKey, merged: Uint8Array, ids: number[], seedId?: string) => {
       await wait('foldLog');
       const current = row(key(doc));
       if (!current) return 'retired' as const;
-      if (generation !== undefined && current.generation !== generation) return 'reseeded' as const;
+      if (seedId !== undefined && current.seedId !== seedId) return 'reseeded' as const;
       const log = logs.get(key(doc)) ?? [];
       if (ids.some((id) => !log.some((logged) => logged.id === id))) return 'overlap' as const;
       bases.set(key(doc), merged);
@@ -319,11 +319,11 @@ export function fakeStorage(delay?: (call: string) => Promise<void> | undefined)
     retireDocument: vi.fn(async (doc: YjsDocKey) => {
       await wait('retireDocument');
       bases.delete(key(doc));
-      generations.delete(key(doc));
+      seedIds.delete(key(doc));
       logs.delete(key(doc));
     }),
-    stampDocumentLive: vi.fn(async (doc: YjsDocKey) => {
-      await wait('stampDocumentLive');
+    stampDocumentActive: vi.fn(async (doc: YjsDocKey) => {
+      await wait('stampDocumentActive');
       const log = logs.get(key(doc)) ?? [];
       return { exists: bases.has(key(doc)), lastLogId: bases.has(key(doc)) ? (log.at(-1)?.id ?? null) : null };
     }),
@@ -386,7 +386,7 @@ export async function startRelayServer() {
       for (const collab of docs.map((doc) => sessions.getCollab(doc))) {
         clearTimeout(collab?.compactTimer);
         clearTimeout(collab?.finishTimer);
-        clearInterval(collab?.liveTimer);
+        clearInterval(collab?.stampTimer);
       }
       wss.close();
       httpServer.close();

@@ -16,7 +16,7 @@ interface DraftBannerProps {
   publishForm: ReactNode;
 }
 
-/** Band under a draft channel's page header, for those who may publish it. Publishing sends the held invitations. */
+/** Band under a draft channel's page header, for those who may publish it. Publishing sends the draft invitations. */
 export function DraftBanner({ channel, publishForm }: DraftBannerProps) {
   const { t } = useTranslation();
   const buttonRef = useRef<HTMLButtonElement>(null);

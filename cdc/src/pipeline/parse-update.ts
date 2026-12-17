@@ -5,23 +5,23 @@ import { hierarchy, isProduct } from 'shared';
 import { isReferenceStripWrite } from '../embeddings/embedding-strip';
 import { createActivity } from '../lib/create-activity';
 import type { TableMeta } from '../types';
-import { changesOf } from '../utils/audited-changes';
 import { convertRowKeys } from '../utils/convert-row-keys';
 import { getChangedFields } from '../utils/get-changed-fields';
 import { isTombstone } from '../utils/is-tombstone';
 import { pickPermissionRowData } from '../utils/permission-row-data';
+import { changesOf } from '../utils/recorded-changes';
 import { stripRowData } from '../utils/strip-row-data';
 import type { ParseMessageResult } from './parse-message';
 
 /**
- * None is a user's edit: CDC stamps `seq`, every write rewrites `stx`, and `path` is generated from placement columns.
+ * None is a user's edit: CDC writes `seq`, every write rewrites `stx`, and `path` is generated from the channel id columns.
  * `isReferenceStripWrite` relies on `stx` staying out of the diff.
  */
-const stampedFields = new Set(['stx', 'seq', 'path']);
+const bookkeepingFields = new Set(['stx', 'seq', 'path']);
 
 /**
  * An update as CDC records it; a product's soft delete becomes a `delete` carrying the tombstone and the row before it.
- * @returns null for an update of `stampedFields` or `updatedAt` alone, of a tombstone, or by CDC's embedding strip.
+ * @returns null for an update of `bookkeepingFields` or `updatedAt` alone, of a tombstone, or by CDC's embedding strip.
  * @throws When the update carries no old row, which a table with REPLICA IDENTITY FULL always sends.
  */
 export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdate): ParseMessageResult | null {
@@ -29,7 +29,7 @@ export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdat
   const rowData = convertRowKeys(message.new, tableMeta.columnNameMap);
   const oldRowData = convertRowKeys(message.old, tableMeta.columnNameMap);
 
-  const changedFields = getChangedFields(oldRowData, rowData).filter((field) => !stampedFields.has(field));
+  const changedFields = getChangedFields(oldRowData, rowData).filter((field) => !bookkeepingFields.has(field));
 
   // A write that changes no field still moves updatedAt.
   if (changedFields.every((field) => field === 'updatedAt')) return null;

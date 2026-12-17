@@ -16,7 +16,7 @@ import { updateAttachmentMutationFn } from '~/modules/attachment/query-mutations
 const ctx = { tenantId: 'ten-1', organizationId: 'org-1' };
 
 describe('a mutation replayed from the offline queue', () => {
-  it('reuses the stx persisted in its variables: same mutationId and HLCs, no restamp (D4)', async () => {
+  it('reuses the stx persisted in its variables: same mutationId and HLC timestamps, none made anew (D4)', async () => {
     const persistedStx = { mutationId: 'original-mutation-id', sourceId: 'tab-1', fieldTimestamps: { name: '1710500000123:0001:abcde' } };
     await updateAttachmentMutationFn({ ...ctx, id: 'att-1', ops: { name: 'Renamed' }, stx: persistedStx });
 

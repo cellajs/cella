@@ -20,5 +20,5 @@ export const autoPostPage = (
   return protocolPage(ctx, { body, script: submitScript, frameAncestors: launchFrameAncestors, formAction: formOrigins.join(' ') });
 };
 
-/** Shows a refused launch's error title and text in the frame, for a refusal no address of the LTI tool may receive. */
+/** Shows a refused launch's error title and text in the frame, for a refusal no URL of the LTI tool may receive. */
 export const launchRefusalPage = (ctx: RequestContext, err: unknown) => refusalPage(ctx, err, launchFrameAncestors);

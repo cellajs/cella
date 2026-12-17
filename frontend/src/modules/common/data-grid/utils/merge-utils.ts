@@ -24,7 +24,7 @@ export function resolveModeOverrides<TRow>(column: Column<TRow>, activeModes: Ac
   return resolved;
 }
 
-/** Aligns the host header's name over the cell's main content; `undefined` while a slot sizes to its content. */
+/** Aligns the merge target header's name over the cell's main content; `undefined` while a slot sizes to its content. */
 export function getMergedHeaderPadding<TRow>(column: CalculatedColumn<TRow>): string | undefined {
   const slots = column.mergedSlots;
   if (!slots?.length || slots.some(({ width }) => width == null)) return undefined;
@@ -50,6 +50,6 @@ export function warnInvalidMergeRule(columnKey: string, into: string): void {
   if (warnedMergeKeys.has(pair)) return;
   warnedMergeKeys.add(pair);
   console.warn(
-    `[DataGrid] merge rule on column "${columnKey}" is inactive: host column "${into}" is not a grid column at the current breakpoint/mode. Falling back to normal visibility.`,
+    `[DataGrid] merge rule on column "${columnKey}" is inactive: merge target "${into}" is not a grid column at the current breakpoint/mode. Falling back to normal visibility.`,
   );
 }

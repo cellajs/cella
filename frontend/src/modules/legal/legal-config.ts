@@ -5,7 +5,7 @@ import { objectKeys } from 'shared/utils/object-keys';
 import { appDataTypes, appRetentionRows, appSubprocessors } from '~/modules/legal/legal-config.app';
 import type { LegalTexts, RetentionRow, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';
 
-export type LegalSubject = keyof typeof legalConfig;
+export type LegalPageId = keyof typeof legalConfig;
 
 /** Sections are declared statically so the legal page needs no DOM scanning. */
 export const legalConfig = {
@@ -51,9 +51,9 @@ export const legalConfig = {
   },
 } as const satisfies LegalTexts;
 
-export const legalSubjects = nonEmpty(objectKeys(legalConfig));
+export const legalPageIds = nonEmpty(objectKeys(legalConfig));
 
-export const defaultLegalSubject = legalSubjects[0];
+export const defaultLegalPageId = legalPageIds[0];
 
 const templateSubprocessors: Subprocessor[] = [
   {
@@ -123,8 +123,8 @@ const templateDataTypes: SharedDataType[] = [
     dataCategories: ['device and browser', 'hashed IP address with country and network'],
   },
   {
-    slug: 'requests',
-    name: 'Requests',
+    slug: 'submissions',
+    name: 'Submissions',
     purpose: `Answer your contact messages${appConfig.has.waitlist ? ', waitlist entries' : ''} and requests for information.`,
     legalBasis: 'Legitimate interest',
     dataCategories: ['name', 'email address', 'message'],
@@ -226,7 +226,7 @@ const templateRetentionRows: RetentionRow[] = [
       { text: 'c:retention.push_cap_note', count: appConfig.maxPushSubscriptionsPerUser },
     ],
   },
-  { slug: 'requests', data: 'c:retention.requests', removed: 'c:retention.days_after_creation', count: retention.requestDays },
+  { slug: 'submissions', data: 'c:retention.submissions', removed: 'c:retention.days_after_creation', count: retention.submissionDays },
   {
     slug: 'invitations',
     data: 'c:retention.invitations',

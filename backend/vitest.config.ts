@@ -5,13 +5,13 @@ import { testDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db'
 import { testYjsTokenKeyMaterial } from 'shared/testing/yjs-token-keys';
 import { defineConfig } from 'vitest/config';
 
-const testMode = process.env.TEST_MODE || 'core';
+const testSuite = process.env.TEST_SUITE || 'core';
 // `runtime` runs the suite as `runtime_role` under RLS, the parity proof that authorization does not depend on RLS.
 const dbRole = process.env.TEST_DB_ROLE === 'runtime' ? 'runtime' : 'admin';
 
 const includePatterns = ['src/**/*.test.ts', 'tests/**/*.test.ts', 'bench/**/*.test.ts'];
 const excludePatterns = ['**/node_modules/**'];
-if (testMode === 'core') excludePatterns.push('tests/integration/**');
+if (testSuite === 'core') excludePatterns.push('tests/integration/**');
 
 export default defineConfig({
   resolve: {

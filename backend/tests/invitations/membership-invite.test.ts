@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
-import { requestsTable } from '#/modules/requests/requests-db';
-import { insertRequest } from '#/modules/requests/requests-queries';
+import { submissionsTable } from '#/modules/submissions/submissions-db';
+import { insertSubmission } from '#/modules/submissions/submissions-queries';
 import { addProvenEmail } from '#/modules/user/operations/email-proof';
 import { hashToken } from '#/utils/hash-token';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
@@ -60,7 +60,7 @@ describe('Membership Invitation', async () => {
 
   const outcomesOf = (invited: Awaited<ReturnType<typeof makeInviteRequest>>) => dataOf(invited).outcomes.map(({ outcome }) => outcome);
 
-  const getInactiveMemberships = async (organizationId: string) =>
+  const getInvitations = async (organizationId: string) =>
     await db.select().from(invitationsTable).where(eq(invitationsTable.organizationId, organizationId));
 
   it('should invite new users to organization', async () => {
@@ -76,15 +76,15 @@ describe('Membership Invitation', async () => {
     expect(invited.response.status).toBe(200);
     expect(outcomesOf(invited)).toEqual(['invite', 'invite']);
 
-    const inactiveMemberships = await getInactiveMemberships(organization.id);
-    expect(inactiveMemberships).toHaveLength(2);
-    expect(inactiveMemberships[0].email).toBe('user1@example.com');
-    expect(inactiveMemberships[1].email).toBe('user2@example.com');
-    expect(inactiveMemberships[0].role).toBe(memberRole);
-    expect(inactiveMemberships[1].role).toBe(memberRole);
+    const invitations = await getInvitations(organization.id);
+    expect(invitations).toHaveLength(2);
+    expect(invitations[0].email).toBe('user1@example.com');
+    expect(invitations[1].email).toBe('user2@example.com');
+    expect(invitations[0].role).toBe(memberRole);
+    expect(invitations[1].role).toBe(memberRole);
 
     // The last email carries the link of its own address's token.
-    const [token] = await db.select().from(tokensTable).where(eq(tokensTable.invitationId, inactiveMemberships[1].id));
+    const [token] = await db.select().from(tokensTable).where(eq(tokensTable.invitationId, invitations[1].id));
     expect(token.secretHash).toBe(hashToken(emailedLink('inviteLink').token));
   });
 
@@ -102,10 +102,10 @@ describe('Membership Invitation', async () => {
     expect(invited.response.status).toBe(200);
     expect(outcomesOf(invited)).toEqual(['invite']);
 
-    const inactiveMemberships = await getInactiveMemberships(organization.id);
-    expect(inactiveMemberships).toHaveLength(1);
-    expect(inactiveMemberships[0].userId).toBe(existingUser.id);
-    expect(inactiveMemberships[0].role).toBe(adminRole);
+    const invitations = await getInvitations(organization.id);
+    expect(invitations).toHaveLength(1);
+    expect(invitations[0].userId).toBe(existingUser.id);
+    expect(invitations[0].role).toBe(adminRole);
   });
 
   it('binds an invitation sent to a proven secondary address of an existing user', async () => {
@@ -123,7 +123,7 @@ describe('Membership Invitation', async () => {
     expect(invited.response.status).toBe(200);
     expect(outcomesOf(invited)).toEqual(['invite']);
 
-    const [invitation] = await getInactiveMemberships(organization.id);
+    const [invitation] = await getInvitations(organization.id);
     expect(invitation.userId).toBe(existingUser.id);
     // A known address gets no token: the invitation is answered in-app.
     expect(await db.select().from(tokensTable).where(eq(tokensTable.invitationId, invitation.id))).toHaveLength(0);
@@ -143,16 +143,16 @@ describe('Membership Invitation', async () => {
     expect(invited.response.status).toBe(200);
     expect(outcomesOf(invited)).toEqual(['invite', 'invite']);
 
-    const inactiveMemberships = await getInactiveMemberships(organization.id);
-    expect(inactiveMemberships).toHaveLength(2);
+    const invitations = await getInvitations(organization.id);
+    expect(invitations).toHaveLength(2);
 
-    const existingUserMembership = inactiveMemberships.find((im) => im.userId === existingUser.id);
-    const newUserMembership = inactiveMemberships.find((im) => im.userId === null);
+    const existingUserInvitation = invitations.find((im) => im.userId === existingUser.id);
+    const newUserInvitation = invitations.find((im) => im.userId === null);
 
-    expect(existingUserMembership).toBeDefined();
-    expect(newUserMembership).toBeDefined();
-    expect(existingUserMembership?.email).toBe('existing@example.com');
-    expect(newUserMembership?.email).toBe('newuser@example.com');
+    expect(existingUserInvitation).toBeDefined();
+    expect(newUserInvitation).toBeDefined();
+    expect(existingUserInvitation?.email).toBe('existing@example.com');
+    expect(newUserInvitation?.email).toBe('newuser@example.com');
   });
 
   it('should handle already invited users', async () => {
@@ -184,18 +184,18 @@ describe('Membership Invitation', async () => {
       planSees.invitations = true;
     }
 
-    expect(await getInactiveMemberships(organization.id)).toHaveLength(1);
+    expect(await getInvitations(organization.id)).toHaveLength(1);
     expect(await linksTo('raced@example.com')).toEqual(firstLinks);
   });
 
-  it("answers an invited address's waitlist request at once", async () => {
+  it("answers an invited address's waitlist submission at once", async () => {
     const { organization, sessionCookie } = await createOrgAndAdmin();
-    await insertRequest({ var: { db } }, { email: 'waiting@example.com', kind: 'waitlist' });
+    await insertSubmission({ var: { db } }, { email: 'waiting@example.com', kind: 'waitlist' });
 
     await makeInviteRequest(organization.tenantId, organization.id, { emails: ['waiting@example.com'], role: memberRole }, sessionCookie);
 
-    const [request] = await db.select().from(requestsTable).where(eq(requestsTable.email, 'waiting@example.com'));
-    expect(request.emailedAt).not.toBeNull();
+    const [submission] = await db.select().from(submissionsTable).where(eq(submissionsTable.email, 'waiting@example.com'));
+    expect(submission.emailedAt).not.toBeNull();
   });
 
   it('refuses a system admin who invites themself into an organization it is no member of: the join is the way in', async () => {

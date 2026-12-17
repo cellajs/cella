@@ -123,12 +123,12 @@ interface InviteGroupsProps {
   check: InviteCheck;
   list: InviteList;
   /** The invite waits for its draft channel's publish, which changes what a new address gets. */
-  held: boolean;
+  draft: boolean;
   role?: InviteRole;
 }
 
 /** A tile per outcome, with only the biggest problem open. */
-export function InviteGroups({ check, list, held, role }: InviteGroupsProps) {
+export function InviteGroups({ check, list, draft, role }: InviteGroupsProps) {
   const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -137,7 +137,7 @@ export function InviteGroups({ check, list, held, role }: InviteGroupsProps) {
   const [pinned, setPinned] = useState<Partial<Record<InviteGroupKey, boolean>>>({});
 
   const present = inviteTiles.filter(({ key }) => check.groups[key].length);
-  // Tile of the last single addition once checked; a paste, a restored draft or a mode switch leaves `list.last` null.
+  // Tile of the last single addition once checked; a paste, restored unsaved values or a mode switch leaves `list.last` null.
   const lastView = list.last && check.viewOf(list.last.address);
   const landed = lastView && !lastView.checking ? lastView.group : null;
   const biggest = present.find(({ key }) => key !== 'new')?.key ?? null;
@@ -193,7 +193,7 @@ export function InviteGroups({ check, list, held, role }: InviteGroupsProps) {
                 </span>
               }
               status={{ variant: tileVariant[key], label: t(word), ripple: landed === key ? list.revision : undefined }}
-              meta={key === 'new' && held ? lowercaseLabel(t('c:invite_state_on_publish')) : lowercaseLabel(t(note))}
+              meta={key === 'new' && draft ? lowercaseLabel(t('c:invite_state_on_publish')) : lowercaseLabel(t(note))}
               lead={
                 key === 'fix' ? (
                   addresses.map((address) => (

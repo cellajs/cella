@@ -17,17 +17,17 @@ const ssoConnectionConfigSchema = z.object({
   idpEntityIds: z.array(idpEntityIdSchema).optional().describe("The institution's IdP entity ids, passed as login_hint"),
 });
 
-const platformAddressSchema = z.string().max(maxLength.url);
+const platformUrlSchema = z.string().max(maxLength.url);
 
 /** An LTI connection's protocol part: the platform's endpoints from its configuration. */
 const ltiConnectionConfigSchema = z.object({
-  authorizationEndpoint: platformAddressSchema.describe("The platform's OIDC authorization endpoint, where a launch's login goes"),
-  tokenEndpoint: platformAddressSchema.describe("The platform's token endpoint, for its services"),
-  authorizationServer: platformAddressSchema
+  authorizationEndpoint: platformUrlSchema.describe("The platform's OIDC authorization endpoint, where a launch's login goes"),
+  tokenEndpoint: platformUrlSchema.describe("The platform's token endpoint, for its services"),
+  authorizationServer: platformUrlSchema
     .optional()
     .describe('The audience of a token request at the platform, when it names one apart from its token endpoint'),
-  jwksUri: platformAddressSchema.describe("The platform's key set, which signs its launches"),
-  pageOrigin: platformAddressSchema
+  jwksUri: platformUrlSchema.describe("The platform's key set, which signs its launches"),
+  pageOrigin: platformUrlSchema
     .optional()
     .describe(
       "The origin of the platform's own pages, which may frame the LTI tool's login and launch pages beside its authorization endpoint: Canvas's account domain, recorded at registration; absent when the platform named none",

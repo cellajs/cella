@@ -20,7 +20,7 @@ const resetHint = '   Reset the test volume: `pnpm docker:test:reset && pnpm doc
 /** Postgres codes for a duplicate column, table and object. */
 const alreadyExistsCodes = new Set(['42701', '42P07', '42710']);
 
-/** Provisions the RLS roles, then migrates the test databases as a release does; nothing repairs the catalog a migration produced. */
+/** Provisions the RLS logins, then migrates the test databases as a release does; nothing repairs the catalog a migration produced. */
 export default async function globalSetup(project: TestProject) {
   if (!testDatabaseUrl) {
     console.error(`\n${crossMark}  Backend tests require a database: DATABASE_URL not set`);
@@ -61,8 +61,8 @@ export default async function globalSetup(project: TestProject) {
 
   const pool = new pg.Pool({ connectionString: testDatabaseUrl });
 
-  // Roles first: the migrations and the grants fail without them.
-  // `admin_role` lacks BYPASSRLS: Scaleway cannot grant it, and the suite must prove the owner-bypass path.
+  // Logins first: the migrations and the GRANT statements fail without them.
+  // `admin_role` lacks BYPASSRLS: Scaleway cannot give it, and the suite must prove the owner-bypass path.
   await pool.query(`
     DO $$
     BEGIN
@@ -139,7 +139,7 @@ async function importMigrationStep(env: Partial<NodeJS.ProcessEnv>) {
   }
 }
 
-/** Migrates one test database, then grants and verifies it as a release does. */
+/** Migrates one test database, then gives the logins their privileges and verifies it as a release does. */
 async function prepareDatabase(url: string, { runMigrations, grantAndVerify }: Awaited<ReturnType<typeof importMigrationStep>>) {
   const pool = new pg.Pool({ connectionString: url });
   try {

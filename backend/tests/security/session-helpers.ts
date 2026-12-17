@@ -22,7 +22,7 @@ export interface TestSession {
 
 export const asSession = (id: string, cookie: string): TestSession => ({ id, cookie, headers: { ...defaultHeaders, Cookie: cookie } });
 
-/** A live session row and the signed cookie that presents it. */
+/** An active session row and the signed cookie that presents it. */
 export async function insertSession(
   user: { id: string },
   opts: { kind?: SessionKind; ageMs?: number; expiresInMs?: number } = {},

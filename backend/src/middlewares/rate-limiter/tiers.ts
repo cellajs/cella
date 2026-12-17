@@ -57,7 +57,7 @@ export const reserveTiers = async (tiers: Tier[], key: string, refusalType?: Err
 };
 
 /**
- * Settles a reserved attempt once its outcome is known: nothing but a counted failure ever blocks a key.
+ * Settles a reserved attempt once its outcome is known: nothing but a counted failure ever blocks a limiter key.
  * @returns The tiers this failure locked out by taking their last attempt, once per lockout.
  */
 export const settleTiers = async ({ key, held }: Reservation, outcome: Outcome): Promise<Tier[]> => {

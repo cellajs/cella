@@ -44,7 +44,7 @@ vi.mock('../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () =
 const { getCollab } = await import('../collab/sessions');
 
 const entityType = 'attachment';
-/** A document of tenant-1, keyed like the relay keys its session and rows. */
+/** A document of tenant-1, identified as the relay identifies its session and rows. */
 const docOf = (entityId: string): YjsDocKey => ({ entityType, entityId, tenantId: 'tenant-1' });
 const relay = await startRelayServer();
 const usedDocs = new Set<string>();
@@ -294,7 +294,7 @@ describe('upgrade: a socket joins its document only once authorized', () => {
     expect(getCollab({ entityType, entityId: doc, tenantId: 'tenant-x' })).toBeUndefined();
     expect(storage.logs.get(storageKey({ entityType, entityId: doc, tenantId: 'tenant-x' }))).toBeUndefined();
 
-    // Positive control: the row's own tenant opens the document, with a session keyed by that tenant.
+    // Positive control: the row's own tenant opens the document, with a session for that tenant.
     await open('user-h', doc);
     await until(() => socketCount(doc) === 1);
     expect(getCollab(docOf(doc))?.doc.tenantId).toBe('tenant-1');

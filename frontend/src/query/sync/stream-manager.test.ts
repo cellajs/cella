@@ -7,10 +7,10 @@ import type { LeaderMessage } from '~/query/sync/tab-coordinator';
 vi.mock('shared', () => ({ appConfig: { apiUrl: 'http://api.test', slug: 'test' } }));
 vi.mock('~/env', () => ({ isDebugMode: false }));
 vi.mock('~/lib/monitoring', () => ({ captureHandledError: vi.fn() }));
-vi.mock('~/query/sync/sync-store', () => ({ catchupViews: () => [] }));
+vi.mock('~/query/sync/sync-store', () => ({ catchupLanes: () => [] }));
 vi.mock('~/query/lists/entity-query-registry', () => ({ getRegisteredProductEntityTypes: () => [] }));
 
-// Each case imports a fresh page: the hoisted mocks hand every page these same functions.
+// Each case imports a new page: the hoisted mocks hand every page these same functions.
 const sink = vi.hoisted(() => ({
   catchUpMyStream: vi.fn(),
   handleStreamCatchup: vi.fn((_response: CatchUpMyStreamResponse) => Promise.resolve()),
@@ -19,7 +19,7 @@ const sink = vi.hoisted(() => ({
   setSyncHealth: vi.fn(),
 }));
 vi.mock('sdk', () => ({ catchUpMyStream: sink.catchUpMyStream }));
-vi.mock('~/query/sync/catchup', () => ({ declareViewsFromMemberships: vi.fn(), handleStreamCatchup: sink.handleStreamCatchup }));
+vi.mock('~/query/sync/catchup', () => ({ declareLanesFromMemberships: vi.fn(), handleStreamCatchup: sink.handleStreamCatchup }));
 vi.mock('~/query/sync/stream-changes', () => ({ handleStreamChange: sink.handleStreamChange }));
 vi.mock('~/query/sync/stream-signals', () => ({ handleStreamSignal: sink.handleStreamSignal }));
 vi.mock('~/query/lists/sync-stale-state', async (importOriginal) => ({
@@ -37,7 +37,7 @@ const tabs = vi.hoisted(() => {
     onLeaderMessage: (fn: (message: LeaderMessage) => void) => {
       handler = fn;
     },
-    /** Hands this tab a message the leader posted. */
+    /** Hands this browser tab a message the leader posted. */
     receive: (message: LeaderMessage) => handler?.(message),
     isLeader: () => state.isLeader,
     store: {
@@ -109,7 +109,7 @@ vi.stubGlobal('document', { addEventListener: vi.fn(), removeEventListener: vi.f
 /** Flush pending microtasks so awaited catchup continuations run. */
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-const answer: CatchUpMyStreamResponse = { organizations: {}, views: [], generation: 3 };
+const answer: CatchUpMyStreamResponse = { organizations: {}, lanes: [], generation: 3 };
 const answered = () => Promise.resolve(answer);
 
 const changeFrame = (organizationId: string): StreamChange => ({
@@ -129,7 +129,7 @@ const posted = (type: LeaderMessage['type']) => tabs.postToFollowers.mock.calls.
 
 let current: { disconnect: () => void } | undefined;
 
-/** A fresh page's stream manager; each catchup request waits for `resolveCatchup` unless `catchup` answers it. */
+/** A new page's stream manager; each catchup request waits for `resolveCatchup` unless `catchup` answers it. */
 async function createHarness(catchup?: () => Promise<CatchUpMyStreamResponse>) {
   vi.resetModules();
   const { streamManager: manager } = await import('~/query/sync/stream-manager');
@@ -341,7 +341,7 @@ describe('a catchup answer, from the leader to its follower tabs', () => {
     expect(h.manager.store.getState().status).toBe('live');
   });
 
-  // A tab back from a public page while another led read what it missed only at a later frame of the same view.
+  // A browser tab back from a public page while another led read what it missed only at a later frame of the same lane.
   it('is processed by a follower, which runs one catchup of its own when it connects', async () => {
     tabs.setLeader(false);
     const h = await createHarness(answered);
@@ -413,7 +413,7 @@ describe('StreamManager changes and signals in follower tabs', () => {
     expect(sink.handleStreamChange).toHaveBeenCalledExactlyOnceWith(change);
     expect(sink.handleStreamSignal).toHaveBeenCalledExactlyOnceWith(signal);
 
-    // A public page disconnects the stream: the tab keeps its channel, and takes no frame or answer from it.
+    // A public page disconnects the stream: the browser tab keeps its channel, and takes no frame or answer from it.
     h.manager.disconnect();
     tabs.receive({ type: 'stream-change', change });
     tabs.receive({ type: 'stream-signal', signal });

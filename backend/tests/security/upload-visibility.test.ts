@@ -11,7 +11,7 @@ import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders, overrideConfig, transloaditTestKeys } from '../fixtures';
-import { adminDb, createSystemAdminUser, createTestSession, expectRefusal } from '../helpers';
+import { createSystemAdminUser, createTestSession, expectRefusal, maintenanceDb } from '../helpers';
 import { insertAttachmentIn, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -67,7 +67,7 @@ describe('Upload visibility', async () => {
     const capped = await createTestTenant(call, 'upload-quota');
     const restrictions = defaultRestrictions();
     restrictions.quotas.attachment = 2;
-    await adminDb.update(tenantsTable).set({ restrictions }).where(eq(tenantsTable.id, capped.tenantId));
+    await maintenanceDb.update(tenantsTable).set({ restrictions }).where(eq(tenantsTable.id, capped.tenantId));
     invalidateCache.tenant(capped.tenantId);
     const organization = { id: capped.organization.id, tenantId: capped.tenantId };
     const plan = await seedAttachmentHome(organization, capped.user.id);

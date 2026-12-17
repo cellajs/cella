@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { getAdminDb } from '#/db/db';
+import { getMaintenanceDb } from '#/db/db';
 import { mockPastIsoDate } from '#/mocks';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
 import {
@@ -45,7 +45,7 @@ describe('System roles in the user list', async () => {
     member = await createOrgUser(call, organization.tenantId, organization.id, 'role-list-member');
     // The system admin is also a member here: the member's list includes them.
     sysAdmin = await createOrgUser(call, organization.tenantId, organization.id, 'role-list-sysadmin');
-    await getAdminDb('test setup').insert(systemRolesTable).values({ userId: sysAdmin.id, role: 'admin', createdAt: mockPastIsoDate() });
+    await getMaintenanceDb('test setup').insert(systemRolesTable).values({ userId: sysAdmin.id, role: 'admin', createdAt: mockPastIsoDate() });
     // The role counts only for an account with a second factor.
     await insertPasskey(sysAdmin);
   });

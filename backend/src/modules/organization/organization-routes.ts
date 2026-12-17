@@ -82,7 +82,7 @@ export const organizationRoutes = createXRoutes(['organizations', 'cella', 'chan
     xRateLimiter: [singlePointsLimiter],
     summary: 'Publish organization',
     description:
-      'Publishes a draft organization, then sends the invitations it held for every role except its prepare roles. Safe to repeat: on a published organization it sends invitations an earlier call left waiting.',
+      'Publishes a draft organization, then sends its draft invitations, of every role except its prepare roles. Safe to repeat: on a published organization it sends invitations an earlier call left waiting.',
     request: { params: tenantOrgParamSchema },
     responses: { 200: json('Organization was published', organizationPublishResponseSchema, mockOrganizationPublishResponse()), ...errors(404) },
   }),

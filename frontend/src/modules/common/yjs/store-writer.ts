@@ -19,7 +19,7 @@ import {
   writers,
 } from '~/modules/common/yjs/stored-docs';
 import { postTabMessage, yDocKeyString } from '~/modules/common/yjs/tab-channel';
-import { getLocalUserDb, type LocalUserDatabase, type ParkedYDocRecord, type ParkReason, type YDocKey, type YDocRecord } from '~/query/local-user-db';
+import { getLocalUserDb, type LocalUserDatabase, type ParkedYDocEntry, type ParkReason, type YDocEntry, type YDocKey } from '~/query/local-user-db';
 
 /** A document's update rows are trimmed into its base past this many rows, or past `trimBytes`. */
 const trimRows = 100;
@@ -46,7 +46,7 @@ export interface YDocWriter {
   /** Clears local rows: every row in `applied` (handshake), or this tab's own (clean). */
   prove: (proof: StoreProof) => Promise<void>;
   /** Moves the document to `unsaveableYDocs` and stops writing. A rejection leaves the edits only in the document. */
-  park: (reason: ParkReason) => Promise<ParkedYDocRecord>;
+  park: (reason: ParkReason) => Promise<ParkedYDocEntry>;
   /** Deletes the stored document, and writes nothing more. */
   drop: () => Promise<void>;
   /** True once storing failed for good (the quota, after eviction and one retry); edits still sync online. */
@@ -60,8 +60,8 @@ interface YDocWriterOptions {
   applied?: AppliedRows;
   /** Runs when `pending` or `failed` changed, never while the writer is built. */
   onChange?: () => void;
-  /** The text of the offline seed the document started from, stored with its record. */
-  seed?: YDocRecord['seed'];
+  /** The text of the offline seed the document started from, stored with its entry. */
+  seed?: YDocEntry['seed'];
   /** The document holds edits no row has: the first write stores the whole document as a local row. */
   unsaved?: boolean;
 }
@@ -77,7 +77,7 @@ interface Batch {
   local: Uint8Array[];
   /** Updates from the relay, the HTTP routes, or a tab whose own write failed: one row, not local. */
   remote: Uint8Array[];
-  /** The writer's first batch: stamps `lastOpenedAt` and replaces a stored document of another generation. */
+  /** The writer's first batch: stamps `lastOpenedAt` and replaces a stored document of another seed id. */
   isFirst: boolean;
   /** The document holds unsaved edits no row has: a local row of its whole state. */
   fullLocal: boolean;
@@ -94,7 +94,7 @@ interface Commit {
   created: boolean;
   /** The document's update rows passed a trim threshold. */
   trimDue: boolean;
-  /** The stored document is another generation's: this writer's document was replaced. */
+  /** The stored document is another seed id's: this writer's document was replaced. */
   superseded: boolean;
 }
 
@@ -118,14 +118,14 @@ class StoreWriter implements YDocWriter {
   private readonly db: LocalUserDatabase;
   private readonly doc: Y.Doc;
   /** The history the stored rows belong to. */
-  private readonly generation: string;
+  private readonly seedId: string;
   private readonly options: YDocWriterOptions;
 
-  constructor(docRef: YjsDocRef, db: LocalUserDatabase, doc: Y.Doc, generation: string, options: YDocWriterOptions) {
+  constructor(docRef: YjsDocRef, db: LocalUserDatabase, doc: Y.Doc, seedId: string, options: YDocWriterOptions) {
     this.docRef = docRef;
     this.db = db;
     this.doc = doc;
-    this.generation = generation;
+    this.seedId = seedId;
     this.options = options;
     this.key = { entityType: docRef.entityType, entityId: docRef.entityId };
     writers.add(this);
@@ -190,16 +190,16 @@ class StoreWriter implements YDocWriter {
       if (this.closed) return;
       await this.db
         .transaction('rw', this.db.yDocs, this.db.yDocUpdates, async () => {
-          const record = await this.db.yDocs.get(keyPath(this.key));
-          // Another generation's rows are another history, which this proof says nothing about.
-          if (!record || record.generation !== this.generation) return;
+          const entry = await this.db.yDocs.get(keyPath(this.key));
+          // Another seed id's rows are another history, which this proof says nothing about.
+          if (!entry || entry.seedId !== this.seedId) return;
           await rowsOf(this.db, this.key)
             .filter((row) => row.local === 1 && covers(row.id))
             .modify({ local: 0 });
           const left = await rowsOf(this.db, this.key)
             .filter((row) => row.local === 1)
             .count();
-          await this.db.yDocs.put({ ...record, unsynced: left > 0 ? 1 : 0 });
+          await this.db.yDocs.put({ ...entry, unsynced: left > 0 ? 1 : 0 });
         })
         // A proof that failed leaves rows local, which is the safe direction: the next proof clears them.
         .catch((error) => console.warn('[yjs-store] Proof not stored', error));
@@ -207,7 +207,7 @@ class StoreWriter implements YDocWriter {
     });
   }
 
-  park(reason: ParkReason): Promise<ParkedYDocRecord> {
+  park(reason: ParkReason): Promise<ParkedYDocEntry> {
     this.close();
     // Encoded before returning: the caller destroys the document next. The writer's first write loaded Yjs.
     const state = loadedYjs()?.encodeStateAsUpdate(this.doc);
@@ -215,8 +215,8 @@ class StoreWriter implements YDocWriter {
       const Yjs = await loadYjs();
       const extra = state ?? Yjs.encodeStateAsUpdate(this.doc);
       return this.db.transaction('rw', [this.db.yDocs, this.db.yDocStates, this.db.yDocUpdates, this.db.unsaveableYDocs], async () => {
-        const record = await this.db.yDocs.get(keyPath(this.key));
-        if (record?.generation === this.generation) return parkStored(Yjs, this.db, record, reason, [extra]);
+        const entry = await this.db.yDocs.get(keyPath(this.key));
+        if (entry?.seedId === this.seedId) return parkStored(Yjs, this.db, entry, reason, [extra]);
         const parked = { ...this.docRef, reason, state: extra, at: Date.now() };
         return { ...parked, id: await this.db.unsaveableYDocs.add(parked) };
       });
@@ -227,8 +227,8 @@ class StoreWriter implements YDocWriter {
     this.close();
     return this.enqueueTask(async () => {
       await this.db.transaction('rw', this.db.yDocs, this.db.yDocStates, this.db.yDocUpdates, async () => {
-        const record = await this.db.yDocs.get(keyPath(this.key));
-        if (record?.generation === this.generation) await deleteStored(this.db, this.key);
+        const entry = await this.db.yDocs.get(keyPath(this.key));
+        if (entry?.seedId === this.seedId) await deleteStored(this.db, this.key);
       });
     });
   }
@@ -269,7 +269,7 @@ class StoreWriter implements YDocWriter {
   }
 
   private broadcast(update: Uint8Array, rowId: number | null) {
-    postTabMessage({ type: 'update', key: yDocKeyString(this.key), generation: this.generation, update, rowId });
+    postTabMessage({ type: 'update', key: yDocKeyString(this.key), seedId: this.seedId, update, rowId });
   }
 
   private async write(batch: Batch) {
@@ -296,7 +296,7 @@ class StoreWriter implements YDocWriter {
         if (isQuotaError(error)) await relieveQuota(this.key);
       }
     }
-    if (commit?.superseded) this.fail(new Error('the stored document is another generation'));
+    if (commit?.superseded) this.fail(new Error('the stored document is another seed id'));
     if (this.closed) return;
 
     // A document written whole holds no row this writer wrote before.
@@ -315,24 +315,24 @@ class StoreWriter implements YDocWriter {
     Yjs: typeof Y,
     { batch, local, remote, unproven }: { batch: Batch; local: Uint8Array | null; remote: Uint8Array | null; unproven: boolean },
   ): Promise<Commit> {
-    const { db, key, docRef, doc, generation } = this;
+    const { db, key, docRef, doc, seedId } = this;
     return db.transaction('rw', [db.yDocs, db.yDocStates, db.yDocUpdates, db.unsaveableYDocs], async () => {
       const now = Date.now();
       const result: Commit = { ownRowId: null, broadcastRowId: null, created: false, trimDue: false, superseded: false };
-      let record = await db.yDocs.get(keyPath(key));
+      let entry = await db.yDocs.get(keyPath(key));
 
-      if (record && record.generation !== generation) {
+      if (entry && entry.seedId !== seedId) {
         // A later batch finds a document another tab replaced: this writer's document is stale.
         if (!batch.isFirst) return { ...result, superseded: true };
         // Starting on a reseed: the stored document is another history, whose unsaved edits are parked.
-        if (record.unsynced) await parkStored(Yjs, db, record, 'replaced', []);
+        if (entry.unsynced) await parkStored(Yjs, db, entry, 'replaced', []);
         else await deleteStored(db, key);
-        record = undefined;
+        entry = undefined;
       }
 
       const addRow = (update: Uint8Array, isLocal: boolean) => db.yDocUpdates.add({ ...key, update, local: isLocal ? 1 : 0 });
 
-      if (!record) {
+      if (!entry) {
         // Unproven own rows of a document deleted under this tab are gone, but `doc` still holds their edits.
         const state = Yjs.encodeStateAsUpdate(doc);
         await db.yDocStates.put({ ...key, state });
@@ -342,7 +342,7 @@ class StoreWriter implements YDocWriter {
         await db.yDocs.put({
           ...docRef,
           ...(this.options.seed && { seed: this.options.seed }),
-          generation,
+          seedId,
           unsynced: unsaved ? 1 : 0,
           bytes: state.byteLength + updateBytes,
           updateBytes,
@@ -367,13 +367,13 @@ class StoreWriter implements YDocWriter {
         result.broadcastRowId = result.ownRowId;
         added += local.byteLength;
       }
-      const next: YDocRecord = {
-        ...record,
-        bytes: record.bytes + added,
-        updateBytes: record.updateBytes + added,
-        unsynced: result.ownRowId !== null ? 1 : record.unsynced,
+      const next: YDocEntry = {
+        ...entry,
+        bytes: entry.bytes + added,
+        updateBytes: entry.updateBytes + added,
+        unsynced: result.ownRowId !== null ? 1 : entry.unsynced,
         updatedAt: now,
-        lastOpenedAt: batch.isFirst ? now : record.lastOpenedAt,
+        lastOpenedAt: batch.isFirst ? now : entry.lastOpenedAt,
       };
       await db.yDocs.put(next);
       const rows = await rowsOf(db, key).count();
@@ -389,11 +389,11 @@ class StoreWriter implements YDocWriter {
   }
 }
 
-/** Starts storing `doc` of history `generation` on the bound user's database; null while no database is bound. */
-export function createYDocWriter(docRef: YjsDocRef, doc: Y.Doc, generation: string, options: YDocWriterOptions = {}): YDocWriter | null {
+/** Starts storing `doc` of history `seedId` on the bound user's database; null while no database is bound. */
+export function createYDocWriter(docRef: YjsDocRef, doc: Y.Doc, seedId: string, options: YDocWriterOptions = {}): YDocWriter | null {
   const db = getLocalUserDb();
   if (!db) return null;
   void loadYjs();
   const { entityType, entityId, tenantId, organizationId } = docRef;
-  return new StoreWriter({ entityType, entityId, tenantId, organizationId }, db, doc, generation, options);
+  return new StoreWriter({ entityType, entityId, tenantId, organizationId }, db, doc, seedId, options);
 }

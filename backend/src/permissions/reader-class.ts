@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { type Access, type ProductEntityType, readGrants } from 'shared';
 import type { ActorBinding } from '#/core/context';
 
-/** Reader classes of unmasked access, keyed by its `bindings` array: a membership change replaces the array. */
+/** Reader classes of unmasked access, by its `bindings` array: a membership change replaces the array. */
 const readerClasses = new WeakMap<readonly ActorBinding[], Map<string, string | null>>();
 
 /**

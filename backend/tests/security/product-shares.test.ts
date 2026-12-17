@@ -10,7 +10,7 @@ import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders, memberRole } from '../fixtures';
-import { adminDb, expectRefusal } from '../helpers';
+import { expectRefusal, maintenanceDb } from '../helpers';
 import { insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -37,7 +37,7 @@ describe('Product shares', async () => {
     headers: { ...defaultHeaders, Cookie: sessionCookie },
   });
   const shareOf = async (id: string) => {
-    const [row] = await adminDb
+    const [row] = await maintenanceDb
       .select({ shared: attachmentsTable.shared, shareCode: attachmentsTable.shareCode })
       .from(attachmentsTable)
       .where(eq(attachmentsTable.id, id));

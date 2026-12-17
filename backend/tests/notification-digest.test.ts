@@ -9,7 +9,7 @@ import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { notificationPreferencesTable, notificationsTable } from '#/modules/notification/notification-db';
 import { runDigest } from '#/modules/notification/operations/run-digest';
 import { adminRole, defaultHeaders } from './fixtures';
-import { adminDb, emailsTo, failNextEmailSend } from './helpers';
+import { emailsTo, failNextEmailSend, maintenanceDb } from './helpers';
 import { attachmentBody, seedAttachmentHome } from './hierarchy-helpers';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './security/helpers';
 import { createAppClient } from './test-client';
@@ -49,7 +49,7 @@ describe('Weekly digest by default', async () => {
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
     expect(response.status).toBe(201);
-    await adminDb.update(attachmentsTable).set({ name: 'Weekly item' }).where(eq(attachmentsTable.id, attachmentId));
+    await maintenanceDb.update(attachmentsTable).set({ name: 'Weekly item' }).where(eq(attachmentsTable.id, attachmentId));
 
     await db.insert(notificationsTable).values({
       createdAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
@@ -58,7 +58,7 @@ describe('Weekly digest by default', async () => {
       kind: 'comment',
       productType: 'attachment',
       subjectId: attachmentId,
-      contextId: attachmentId,
+      threadId: attachmentId,
       channelId: tenant.organization.id,
       channelType: 'organization',
       organizationId: tenant.organization.id,
@@ -68,7 +68,7 @@ describe('Weekly digest by default', async () => {
   });
 
   afterAll(async () => {
-    await adminDb.delete(notificationsTable).where(eq(notificationsTable.userId, member.id));
+    await maintenanceDb.delete(notificationsTable).where(eq(notificationsTable.userId, member.id));
     await clearSecurityTestData();
   });
 
@@ -136,7 +136,7 @@ describe('Digest window', async () => {
 
     const createdAt = { before: lastRun.getTime() - hour / 2, after: lastRun.getTime() + hour / 2, during: thisRun.getTime() + 60 * 1000 };
     for (const key of ['before', 'after', 'during'] as const) {
-      await adminDb.update(attachmentsTable).set({ name: titles[key] }).where(eq(attachmentsTable.id, subjectIds[key]));
+      await maintenanceDb.update(attachmentsTable).set({ name: titles[key] }).where(eq(attachmentsTable.id, subjectIds[key]));
       await db.insert(notificationsTable).values({
         createdAt: new Date(createdAt[key]).toISOString(),
         userId: member.id,
@@ -144,7 +144,7 @@ describe('Digest window', async () => {
         kind: 'comment',
         productType: 'attachment',
         subjectId: subjectIds[key],
-        contextId: subjectIds[key],
+        threadId: subjectIds[key],
         channelId: tenant.organization.id,
         channelType: 'organization',
         organizationId: tenant.organization.id,
@@ -156,7 +156,7 @@ describe('Digest window', async () => {
   });
 
   afterAll(async () => {
-    await adminDb.delete(notificationsTable).where(eq(notificationsTable.userId, member.id));
+    await maintenanceDb.delete(notificationsTable).where(eq(notificationsTable.userId, member.id));
     await clearSecurityTestData();
   });
 

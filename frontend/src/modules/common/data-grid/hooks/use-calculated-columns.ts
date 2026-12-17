@@ -33,7 +33,7 @@ function calculateColumns<TRow>(
 
   const isVisibleAtBreakpoint = (column: Column<TRow>) => isBreakpointWithin(currentBreakpoint, column.minBreakpoint, column.maxBreakpoint);
 
-  // A merge applies only to a visible, unmerged host; a column with an invalid rule stays in the grid.
+  // A merge applies only to a visible, unmerged merge target; a column with an invalid rule stays in the grid.
   const validMerges = new Map<string, ColumnMergeRule>();
   {
     const gridKeys = new Set<string>();
@@ -53,7 +53,7 @@ function calculateColumns<TRow>(
   for (const rawColumn of rawColumns) {
     if (rawColumn.hidden) continue;
 
-    // Merged columns skip the breakpoint check: they move into their host cell.
+    // Merged columns skip the breakpoint check: they move into their merge target's cell.
     const mergeRule = validMerges.get(rawColumn.key);
     if (mergeRule == null && !isVisibleAtBreakpoint(rawColumn)) continue;
 
@@ -82,20 +82,20 @@ function calculateColumns<TRow>(
     column.idx = idx;
   });
 
-  // Every host is in `columns`: invalid rules were dropped above.
+  // Every merge target is in `columns`: invalid rules were dropped above.
   if (slotColumns.length > 0) {
-    const slotsByHost = new Map<string, typeof slotColumns>();
+    const slotsByTarget = new Map<string, typeof slotColumns>();
     for (const slot of slotColumns) {
-      const hostSlots = slotsByHost.get(slot.rule.into);
-      if (hostSlots) hostSlots.push(slot);
-      else slotsByHost.set(slot.rule.into, [slot]);
+      const targetSlots = slotsByTarget.get(slot.rule.into);
+      if (targetSlots) targetSlots.push(slot);
+      else slotsByTarget.set(slot.rule.into, [slot]);
     }
-    for (const host of columns) {
-      const hostSlots = slotsByHost.get(host.key);
-      if (!hostSlots) continue;
-      host.mergedSlots = hostSlots.map(({ column, rule }) => {
-        // Slot columns share the host's idx to keep row-change metadata in bounds.
-        column.idx = host.idx;
+    for (const target of columns) {
+      const targetSlots = slotsByTarget.get(target.key);
+      if (!targetSlots) continue;
+      target.mergedSlots = targetSlots.map(({ column, rule }) => {
+        // Slot columns share the merge target's idx to keep row-change metadata in bounds.
+        column.idx = target.idx;
         return { column, width: rule.width };
       });
     }

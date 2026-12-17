@@ -183,4 +183,4 @@ const mockInviteOutcomes = () => [
 
 export const mockMembershipCheckResponse = () => ({ outcomes: mockInviteOutcomes() });
 
-export const mockMembershipInviteResponse = () => ({ results: [], outcomes: mockInviteOutcomes(), refusedEmails: [], held: false });
+export const mockMembershipInviteResponse = () => ({ results: [], outcomes: mockInviteOutcomes(), refusedEmails: [], draft: false });

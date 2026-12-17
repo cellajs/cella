@@ -23,7 +23,7 @@ import { log } from '#/utils/logger';
 const served = (rows: AttachmentModel[]) => rows.map((row) => servedRow(attachmentsTable, row));
 
 /**
- * Creates a batch of attachments; an id neither created nor the caller's live row goes in `refusedIds`.
+ * Creates a batch of attachments; an id neither created nor the caller's existing row goes in `refusedIds`.
  * @returns `created` is true when this request inserted a row; a replayed item comes back as its stored row.
  * @throws AppError 403 `restrict_by_app` past the tenant's attachment quota.
  * @throws AppError 400 `storage_key` for a key outside the uploader's prefix.
@@ -65,8 +65,8 @@ export async function createAttachmentsOp(
         stx: buildStx(stx),
       };
       // The ancestor columns come from the home channel's own row.
-      const { columns: placement } = await resolveRowHome(txCtx, 'attachment', att, values);
-      attachmentsToInsert.push({ ...values, ...placement } satisfies InsertAttachmentModel);
+      const { columns: homeColumns } = await resolveRowHome(txCtx, 'attachment', att, values);
+      attachmentsToInsert.push({ ...values, ...homeColumns } satisfies InsertAttachmentModel);
     }
 
     const rows = await insertWithinTenantQuota(txCtx, 'attachment', () => insertAttachments(txCtx, { attachments: attachmentsToInsert }));

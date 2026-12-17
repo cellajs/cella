@@ -20,10 +20,10 @@ describe('a product body that names a share column', () => {
   const [entityType] = appConfig.productEntityTypes;
   const createItem = z.object({ id: z.string(), name: z.string() });
 
-  it.each(['shareCode', 'shared', 'sharedBy', 'shareEndsAt'])('refuses %s in a create item or in update ops', (column) => {
+  it.each(['shareCode', 'shared', 'sharedBy', 'shareEndsAt'])('refuses %s in a create item or in field operations', (column) => {
     const field = { [column]: z.string() };
-    expect(() => evolutionContract.product(entityType, { createItem: createItem.extend(field), updateOps: {} })).toThrow(column);
-    expect(() => evolutionContract.product(entityType, { createItem, updateOps: field })).toThrow(column);
+    expect(() => evolutionContract.product(entityType, { createItem: createItem.extend(field), fieldOps: {} })).toThrow(column);
+    expect(() => evolutionContract.product(entityType, { createItem, fieldOps: field })).toThrow(column);
   });
 });
 
@@ -33,8 +33,8 @@ describe('a body that names the id of a channel above its type', () => {
   const item = 'item' as unknown as ProductEntityType;
   const createItem = z.object({ id: z.string() });
 
-  it.each(['projectId', 'courseSectionId', 'courseId', 'organizationId'])('refuses %s in the update ops of a product', (column) => {
-    expect(() => evolutionContract.product(item, { createItem, updateOps: { [column]: z.string() } })).toThrow(column);
+  it.each(['projectId', 'courseSectionId', 'courseId', 'organizationId'])('refuses %s in the field operations of a product', (column) => {
+    expect(() => evolutionContract.product(item, { createItem, fieldOps: { [column]: z.string() } })).toThrow(column);
   });
 
   it('refuses one in the update body of a channel, and leaves the id of a channel that is no ancestor', () => {

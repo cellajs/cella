@@ -24,13 +24,13 @@ export const yjsPullBodySchema = yjsDocumentSchema.extend({
 });
 
 export const yjsPullResponseSchema = z.object({
-  generation: z.uuid().describe("The document's generation: another one than the caller holds means the server reseeded it"),
+  seedId: z.uuid().describe("The document's seed id: another one than the caller holds means the server reseeded it"),
   update: yjsBytesSchema.describe("What the caller's state vector lacks, as one Yjs update"),
   stateVector: yjsBytesSchema.describe("The server's state vector, so the caller can post what the server lacks"),
 });
 
 export const yjsPushBodySchema = yjsDocumentSchema.extend({
-  generation: z.uuid().describe('The generation the update was made in'),
+  seedId: z.uuid().describe('The seed id the update was made under'),
   update: yjsBytesBodySchema(base64urlLength(yjsHttpChunkBytes)).describe('One Yjs update of at most 512 KB'),
 });
 
@@ -48,7 +48,7 @@ export const yjsMaterializeBodySchema = z.object({
   /** The log's senders, newest first; the first who may still update the entity is credited with the write. */
   editors: z.array(validUuidSchema).min(1).max(50),
   /**
-   * Outside writes merged into `description`, by id; another outside write of the document refuses the save (409).
+   * Outside writes merged into `description`, by id; another outside write of the document refuses the write (409).
    * Absent means none: a window that holds an outside write then gets 409.
    */
   outsideWriteIds: z.array(z.number().int()).max(yjsMaxOutsideWriteIds).default([]),

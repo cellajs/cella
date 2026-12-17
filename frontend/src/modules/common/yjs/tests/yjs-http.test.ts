@@ -5,7 +5,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import type { ParkedYDocRecord, ParkReason } from '~/query/local-user-db';
+import type { ParkedYDocEntry, ParkReason } from '~/query/local-user-db';
 
 /** The browser socket the provider's WebSocket polyfill extends. */
 class FakeSocket {
@@ -89,14 +89,14 @@ const warning = vi.fn();
 const base64url = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64url');
 const fromBase64url = (text: string) => new Uint8Array(Buffer.from(text, 'base64url'));
 
-/** The server's document and generation behind the mocked routes, and the update each push carried. */
-const server = { doc: new Y.Doc(), generation: 'gen-1', pushes: [] as Uint8Array[] };
+/** The server's document and seed id behind the mocked routes, and the update each push carried. */
+const server = { doc: new Y.Doc(), seedId: 'gen-1', pushes: [] as Uint8Array[] };
 const pullYjsDocument = vi.fn(async ({ body }: { body: { stateVector: string } }) => ({
-  generation: server.generation,
+  seedId: server.seedId,
   update: base64url(Y.encodeStateAsUpdate(server.doc, fromBase64url(body.stateVector))),
   stateVector: base64url(Y.encodeStateVector(server.doc)),
 }));
-const appendToServer = async ({ body }: { body: { update: string; generation: string } }) => {
+const appendToServer = async ({ body }: { body: { update: string; seedId: string } }) => {
   const update = fromBase64url(body.update);
   server.pushes.push(update);
   Y.applyUpdate(server.doc, update);
@@ -106,7 +106,7 @@ const pushYjsUpdate = vi.fn(appendToServer);
 vi.mock('sdk', () => ({
   getYjsToken: vi.fn(),
   pullYjsDocument: (options: { body: { stateVector: string } }) => pullYjsDocument(options),
-  pushYjsUpdate: (options: { body: { update: string; generation: string } }) => pushYjsUpdate(options),
+  pushYjsUpdate: (options: { body: { update: string; seedId: string } }) => pushYjsUpdate(options),
 }));
 
 vi.mock('y-websocket', () => ({ WebsocketProvider: MockProvider }));
@@ -147,7 +147,7 @@ const writer = {
   append: vi.fn(),
   prove: vi.fn(async () => {}),
   park: vi.fn(
-    async (reason: ParkReason): Promise<ParkedYDocRecord> => ({
+    async (reason: ParkReason): Promise<ParkedYDocEntry> => ({
       entityType: 'attachment',
       entityId: 'doc',
       tenantId: 'tenant-1',
@@ -227,7 +227,7 @@ beforeEach(() => {
   visibility = 'visible';
   server.doc = new Y.Doc();
   server.doc.getText('t').insert(0, 'stored. ');
-  server.generation = 'gen-1';
+  server.seedId = 'gen-1';
   server.pushes = [];
   pullYjsDocument.mockClear();
   pushYjsUpdate.mockClear();
@@ -254,9 +254,9 @@ describe('yjs over HTTP: the switch', () => {
     expect(pullYjsDocument).toHaveBeenCalledOnce();
     expect(transportOf(state())).toBe('http');
     expect(state()?.phase).toBe('ready');
-    // The pull is the handshake's answer: the server's document and its generation.
+    // The pull is the handshake's answer: the server's document and its seed id.
     expect(doc.getText('t').toString()).toBe('stored. ');
-    expect(conn.generation).toBe('gen-1');
+    expect(conn.seedId).toBe('gen-1');
     expect(writer.append).toHaveBeenCalledWith(expect.any(Uint8Array), false, undefined);
   });
 });
@@ -315,7 +315,7 @@ describe('yjs over HTTP: final answers', () => {
       [refusal(404), 'deleted'],
       [refusal(403), 'denied'],
       [refusal(400), 'refused'],
-      [refusal(409, { generation: 'gen-2' }), 'replaced'],
+      [refusal(409, { seedId: 'gen-2' }), 'replaced'],
     ] as const;
 
     for (const [error, reason] of answers) {
@@ -332,7 +332,7 @@ describe('yjs over HTTP: final answers', () => {
   });
 
   it('pulls on a 409 with no document, which seeds it, then posts again', async () => {
-    const { state } = await refusedEdit(refusal(409, { generation: null }));
+    const { state } = await refusedEdit(refusal(409, { seedId: null }));
 
     expect(pullYjsDocument).toHaveBeenCalledTimes(2);
     expect(pushYjsUpdate).toHaveBeenCalledTimes(2);

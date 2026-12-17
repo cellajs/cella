@@ -3,7 +3,7 @@
 import { onlineManager } from '@tanstack/react-query';
 import type { Attachment } from 'sdk';
 import { attachmentCreateOptions, attachmentDeleteOptions, prepareAttachmentDelete } from '~/modules/attachment/query';
-import type { AttachmentPlacement } from '~/modules/attachment/types';
+import type { AttachmentHomeIds } from '~/modules/attachment/types';
 import { queryClient } from '~/query/query-client';
 import { untilHeldForUpdate } from '~/query/writes/mutation-retry';
 import { createStxForCreate } from '~/query/writes/stx';
@@ -14,19 +14,19 @@ export function persistAttachments(
   {
     tenantId,
     organizationId,
-    placement,
+    homeIds,
     draft,
   }: {
     tenantId: string;
     organizationId: string;
     /** Absent when the organization is home. */
-    placement?: AttachmentPlacement;
-    /** True for uploads into an unpublished document: they stay the uploader's until a host publishes them. */
+    homeIds?: AttachmentHomeIds;
+    /** True for uploads into a draft row: they stay the uploader's until a host publishes them. */
     draft?: boolean;
   },
 ): Promise<void> {
   if (!attachments.length) return Promise.resolve();
-  const data = attachments.map((attachment) => ({ ...attachment, ...placement, draft }));
+  const data = attachments.map((attachment) => ({ ...attachment, ...homeIds, draft }));
   const mutation = queryClient.getMutationCache().build(queryClient, attachmentCreateOptions);
   const created = mutation.execute({ tenantId, organizationId, data, stx: createStxForCreate() }).then(() => {});
   // The mutation's onError already reports a failed create.

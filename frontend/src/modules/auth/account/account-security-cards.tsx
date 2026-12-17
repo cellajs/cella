@@ -36,7 +36,7 @@ export function AccountSessionsCard() {
   );
 }
 
-/** Removes a connected account or an address after a step-up, with what else the removal ends. */
+/** Removes an institution identity or an address after a step-up, with what else the removal ends. */
 function RemoveSignInPath({ path, label }: { path: SignInPath; label: string }) {
   const { t } = useTranslation();
   const { mutate, isPending } = useRemoveSignInPathMutation();
@@ -74,11 +74,11 @@ function IdentityTile({ icon, title, identity, via }: IdentityTileProps) {
     <ExpandableTile
       {...{ icon, title }}
       value={identity.id}
-      meta={identity.email ?? t('c:connected_on', { date: dateShort(identity.createdAt) })}
-      actions={<RemoveSignInPath path={{ identityId: identity.id }} label={t('c:disconnect')} />}
+      meta={identity.email ?? t('c:added_on', { date: dateShort(identity.createdAt) })}
+      actions={<RemoveSignInPath path={{ identityId: identity.id }} label={t('c:remove')} />}
       details={
         <>
-          <ExpandableTileDetail label={t('c:connected')}>{dateShort(identity.createdAt)}</ExpandableTileDetail>
+          <ExpandableTileDetail label={t('c:added')}>{dateShort(identity.createdAt)}</ExpandableTileDetail>
           <ExpandableTileDetail label={t('c:last_used')}>
             {identity.lastUsedAt ? dateShort(identity.lastUsedAt) : t('c:never_used')}
           </ExpandableTileDetail>
@@ -152,7 +152,7 @@ export function AccountAuthenticationCard() {
             {toConnect && (
               <Alert variant="info" className="mb-3">
                 <InfoIcon />
-                <AlertDescription>{t('c:connect_institution_prompt.text', { institution: toConnect.name })}</AlertDescription>
+                <AlertDescription>{t('c:add_institution_prompt.text', { institution: toConnect.name })}</AlertDescription>
               </Alert>
             )}
             <div className="mb-8 flex flex-col gap-2">
@@ -177,7 +177,7 @@ export function AccountAuthenticationCard() {
                     onClick={() => connectTo(connectionId)}
                   >
                     <BuildingIcon />
-                    <span className="truncate">{t('c:connect_institution', { institution: name })}</span>
+                    <span className="truncate">{t('c:add_institution', { institution: name })}</span>
                   </Button>
                 );
               })}

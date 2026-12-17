@@ -2,13 +2,13 @@
 
 # Frontend Vite plugins
 
-The frontend Vite config treats documentation as content, not application source. Markdown and MDX files under `src/content/docs` become lazy React page chunks. Thin MDX pages may import repository documents so canonical engineering docs appear in the app without copying.
+The frontend Vite config treats documentation as content, not application source. Markdown and MDX files under `src/content/docs` become lazy React page chunks. Thin MDX pages may import repository pages so canonical engineering docs appear in the app without copying.
 
 `docs-frontmatter.ts` builds three virtual modules without importing page components: `virtual:docs-frontmatter` holds page metadata and headings for navigation; `virtual:docs-search-sections` holds bounded plaintext sections loaded only by search; `virtual:docs-sizes` holds each page's character and word count, loaded only by the pages table. Heading extraction must match the MDX `rehype-slug` config in `vite.config.ts`, including its `spy-` prefix and per-file GitHub slugger state.
 
-Wrapper pages combine their own metadata with imported repository documents. `updatedAt` is the newest of the frontmatter `updatedAt` stamp and the commit dates of the wrapper and imported bodies. A stamp written by the editor counts only until a later commit overtakes it. Filesystem mtime is the fallback for untracked files and repos without usable Git history. `git-updated-at.ts` resolves those dates.
+Wrapper pages combine their own metadata with imported repository pages. `updatedAt` is the newest of the frontmatter `updatedAt` stamp and the commit dates of the wrapper and imported bodies. A stamp written by the editor counts only until a later commit overtakes it. Filesystem mtime is the fallback for untracked files and repos without usable Git history. `git-updated-at.ts` resolves those dates.
 
-The route map for imported repository documents derives from the wrapper pages' own imports (`repoDocRouteMap`). A moved document cannot leave a stale route.
+The route map for imported repository pages derives from the wrapper pages' own imports (`repoDocRouteMap`). A moved page cannot leave a stale route.
 
 `changelog-releases.ts` reads the version and date of each release from the changelog the changelog page imports, and dates the release a build ships at the build: a release PR's heading carries the day it was opened. The service worker carries that list, and a waiting worker names its release to the reload prompt from it.
 
@@ -18,7 +18,7 @@ Development builds add `docs-editor.ts`, which lets the pages table rewrite fron
 
 The frontmatter watcher rebuilds the virtual indexes after each write and sends the new page index and sizes to the open app, which updates the table, the sidebar and the page in place. Only an edit to the root `index.mdx` reloads the app, as the docs config it holds is read once.
 
-`remark-link-repo-paths.ts` links inline repository paths and relative links in imported repository documents to GitHub, validating every target against the repository root first. Content-root documents keep their authored application routes.
+`remark-link-repo-paths.ts` links inline repository paths and relative links in imported repository pages to GitHub, validating every target against the repository root first. Content-root pages keep their authored application routes.
 
 `locales-plugin.ts` is separate from the docs pipeline: at every start and build it writes `shared/locales/resources.gen.d.ts`, the English texts as types, and in dev the merged locale cache that i18n Ally reads (`../../shared/locales/README.md`). `write-locale-types.ts` writes the same types without Vite, for the install and the typecheck, since the file is not in git. The app itself bundles and lazy-loads locales as modules (`src/lib/i18n-locales.ts`), so other languages ship as hashed chunks the service worker precaches.
 

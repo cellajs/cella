@@ -6,16 +6,16 @@ import { activityChannelColumns } from '#/db/utils/channel-relation-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
 import type { ActorId } from '#/db/utils/ids';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
-import type { ActivityContext, ActivityDetails } from '#/modules/activities/activity-messages';
+import type { ActivityDetails, SourceDetails } from '#/modules/activities/activity-messages';
 import type { SecurityEventType } from '#/modules/activities/security-event-types';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 
-/** How an activity is filtered: `content` is a product row change, the rest audit records. */
+/** How an activity is filtered: `content` is a product row change, the other kinds sort every other activity. */
 export const activityKinds = ['content', 'access', 'admin', 'auth'] as const;
 
 export const activityOutcomes = ['success', 'denied', 'failed'] as const;
 
-/** `none`: written outside the API and the jobs service; `legacy`: recorded before activities carried their context. */
+/** `none`: written outside the API and the jobs service; `legacy`: recorded before activities carried their provenance. */
 export const activitySources = ['request', 'job', 'none', 'legacy'] as const;
 
 /** The proof a request acted with. */
@@ -31,7 +31,7 @@ export const activitiesTable = snakeCase.table(
   {
     id: varchar({ length: maxLength.id }).primaryKey(),
     tenantId: varchar({ length: tenantIdLength }),
-    /** A user or a service account: the actor of the write's context, else the row's writer column, else null. */
+    /** A user or a service account: the actor of the write's provenance, else the row's writer column, else null. */
     actorId: uuid().$type<ActorId>(),
     entityType: varchar({ enum: appConfig.entityTypes }),
     resourceType: varchar({ enum: appConfig.resourceTypes }),
@@ -55,8 +55,8 @@ export const activitiesTable = snakeCase.table(
     requestId: uuid(),
     /** W3C trace id; null without telemetry. */
     traceId: varchar({ length: 32 }),
-    context: jsonb().$type<ActivityContext>(),
-    /** The old and the new value of each audited column a change moved; never product content. */
+    context: jsonb().$type<SourceDetails>(),
+    /** The old and the new value of each recorded column a change moved; never product content. */
     changes: jsonb().$type<Record<string, [unknown, unknown]>>(),
     /** The declared detail keys of a security event. */
     details: jsonb().$type<ActivityDetails>(),

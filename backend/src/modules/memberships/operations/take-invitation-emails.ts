@@ -71,7 +71,7 @@ export async function takeInvitationEmails(
 
 /**
  * Gives back what `takeInvitationEmails` reserved.
- * @param emails - The addresses whose email did not go out; without it, everything, a held invitation's points included.
+ * @param emails - The addresses whose email did not go out; without it, everything, a draft invitation's points included.
  */
 export async function refundInvitationEmails(ctx: InvitationEmailsContext, { reserved }: TakenInvitationEmails, emails?: string[]): Promise<void> {
   const { tenantId } = ctx.var;

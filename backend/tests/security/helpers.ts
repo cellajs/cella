@@ -4,7 +4,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { type GeneratePasskeyChallengeResponse, generatePasskeyChallenge, signInWithPasskey } from 'sdk';
 import type { EntityRole, TenantKind } from 'shared';
 import { expect } from 'vitest';
-import { baseDb as db, getAdminDb } from '#/db/db';
+import { baseDb as db, getMaintenanceDb } from '#/db/db';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationMemberContext } from '#/modules/organization/operations/member-context';
@@ -90,11 +90,11 @@ export const orgMembershipOf = async (userId: string, organizationId: string) =>
 
 /** The context `orgGuard` leaves for a member of the organization, read from the database. */
 export async function orgContextOf(organization: { id: string }, userId: string) {
-  const adminDb = getAdminDb('test setup');
-  const [organizationRow] = await adminDb.select().from(organizationsTable).where(eq(organizationsTable.id, organization.id));
+  const maintenanceDb = getMaintenanceDb('test setup');
+  const [organizationRow] = await maintenanceDb.select().from(organizationsTable).where(eq(organizationsTable.id, organization.id));
   const tenant = await loadTenant(organizationRow.tenantId);
   if (!tenant) throw new Error(`orgContextOf: no tenant ${organizationRow.tenantId}`);
-  const [user] = await adminDb.select().from(usersTable).where(eq(usersTable.id, userId));
+  const [user] = await maintenanceDb.select().from(usersTable).where(eq(usersTable.id, userId));
   return organizationMemberContext({ var: { db } }, { user, tenant, organization: organizationRow });
 }
 
@@ -119,24 +119,24 @@ export async function clearSecurityTestData() {
   ]);
 }
 
-/** Postgres's error message for an insert `failRequestInserts` refuses. */
+/** Postgres's error message for an insert `failSubmissionInserts` refuses. */
 export const failedInsertReason = 'insert refused by a test trigger';
 
-/** Makes Postgres refuse the insert of a public request whose message starts with `failing:`; resolves to the undo. */
-export async function failRequestInserts() {
-  const adminDb = getAdminDb('test trigger');
-  await adminDb.execute(
+/** Makes Postgres refuse the insert of a submission whose message starts with `failing:`; resolves to the undo. */
+export async function failSubmissionInserts() {
+  const maintenanceDb = getMaintenanceDb('test trigger');
+  await maintenanceDb.execute(
     sql.raw(`
-      CREATE OR REPLACE FUNCTION test_fail_request_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+      CREATE OR REPLACE FUNCTION test_fail_submission_insert() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN RAISE EXCEPTION '${failedInsertReason}'; END $$;
-      DROP TRIGGER IF EXISTS test_fail_request_insert ON requests;
-      CREATE TRIGGER test_fail_request_insert BEFORE INSERT ON requests
-        FOR EACH ROW WHEN (NEW.message LIKE 'failing:%') EXECUTE FUNCTION test_fail_request_insert();
+      DROP TRIGGER IF EXISTS test_fail_submission_insert ON submissions;
+      CREATE TRIGGER test_fail_submission_insert BEFORE INSERT ON submissions
+        FOR EACH ROW WHEN (NEW.message LIKE 'failing:%') EXECUTE FUNCTION test_fail_submission_insert();
     `),
   );
   return async () => {
-    await adminDb.execute(
-      sql.raw('DROP TRIGGER IF EXISTS test_fail_request_insert ON requests; DROP FUNCTION IF EXISTS test_fail_request_insert();'),
+    await maintenanceDb.execute(
+      sql.raw('DROP TRIGGER IF EXISTS test_fail_submission_insert ON submissions; DROP FUNCTION IF EXISTS test_fail_submission_insert();'),
     );
   };
 }

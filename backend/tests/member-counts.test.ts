@@ -6,7 +6,7 @@ import { buildTestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { getAdminDb } from '#/db/db';
+import { getMaintenanceDb } from '#/db/db';
 import { hasPublishedAt } from '#/db/utils/draft-rows';
 import { buildInsertableProduct } from '#/mocks/product-mock-registry';
 import { getEntityTable } from '#/tables';
@@ -15,7 +15,7 @@ import { seedEntityHierarchy } from './hierarchy-helpers';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './security/helpers';
 import { createAppClient, dataOf } from './test-client';
 
-/** Under the runtime role (`pnpm test:core:runtime`) a count read without the request's tenant sees no rows. */
+/** Under `runtime_role` (`pnpm test:core:runtime`) a count read without the request's tenant sees no rows. */
 describe('member counts (include=counts)', async () => {
   const call = await createAppClient();
   const statType = appConfig.memberCountProductTypes[0];
@@ -29,9 +29,9 @@ describe('member counts (include=counts)', async () => {
     const member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, `${label}-member`, memberRole);
     memberId = member.id;
 
-    const adminDb = getAdminDb('test setup');
+    const maintenanceDb = getMaintenanceDb('test setup');
     const plan = buildTestEntityHierarchyPlan({ entityType: statType, organizationId: tenant.organization.id, makeChannelId: () => generateId() });
-    await seedEntityHierarchy(adminDb, plan, { tenantId: tenant.tenantId, createdBy: memberId, slugPrefix: label });
+    await seedEntityHierarchy(maintenanceDb, plan, { tenantId: tenant.tenantId, createdBy: memberId, slugPrefix: label });
     const table = getEntityTable(statType);
     const rows = Array.from({ length: authored }, (_, index) =>
       buildInsertableProduct(
@@ -50,7 +50,7 @@ describe('member counts (include=counts)', async () => {
       ),
     );
     // buildInsertableProduct returns a config-derived Record, so the insert type needs a cast.
-    await adminDb.insert(table).values(rows as (typeof table.$inferInsert)[]);
+    await maintenanceDb.insert(table).values(rows as (typeof table.$inferInsert)[]);
   });
 
   afterAll(async () => await clearSecurityTestData());

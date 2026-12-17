@@ -5,20 +5,20 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { getSection } from '~/hooks/scroll-spy';
 import { useScrollSpy } from '~/hooks/use-scroll-spy';
 import { LegalAside } from '~/modules/legal/legal-aside';
-import type { LegalSubject } from '~/modules/legal/legal-config';
+import type { LegalPageId } from '~/modules/legal/legal-config';
 import { getRouter } from '~/routes/-router-instance';
 import { bars, SpyPage } from '~/stories/spy-page';
 import { withApp } from '~/stories/with-app';
 
-/** The legal page's subject nav, a scroll-spy aside. */
+/** The legal pages' nav, a scroll-spy aside. */
 const meta = { title: 'legal/LegalAside', decorators: [withApp], parameters: { layout: 'fullscreen' } } satisfies Meta;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const subjects = [
+const pages = [
   {
-    id: 'terms' as LegalSubject,
+    id: 'terms' as LegalPageId,
     label: 'c:terms_of_use' as const,
     sections: [
       { id: 'overview', label: 'Overview' },
@@ -27,7 +27,7 @@ const subjects = [
     ],
   },
   {
-    id: 'privacy' as LegalSubject,
+    id: 'privacy' as LegalPageId,
     label: 'c:privacy_policy' as const,
     sections: [
       { id: 'overview', label: null },
@@ -37,11 +37,9 @@ const subjects = [
   },
 ];
 
-/** The current subject is open and only its rows turn active; `overview` is active while the spy holds no section. */
+/** The current page is open and only its rows turn active; `overview` is active while the spy holds no section. */
 export const Legal: Story = {
-  render: () => (
-    <SpyPage ids={['overview', 'introduction', 'cookies']} aside={<LegalAside subjects={subjects} currentSubject={'terms' as LegalSubject} />} />
-  ),
+  render: () => <SpyPage ids={['overview', 'introduction', 'cookies']} aside={<LegalAside pages={pages} currentPage={'terms' as LegalPageId} />} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
@@ -74,10 +72,10 @@ const legalIds = ['overview', 'introduction', 'cookies'];
 
 function LegalSpyPage() {
   useScrollSpy(legalIds);
-  return <SpyPage ids={legalIds} aside={<LegalAside subjects={subjects} currentSubject={'terms' as LegalSubject} />} />;
+  return <SpyPage ids={legalIds} aside={<LegalAside pages={pages} currentPage={'terms' as LegalPageId} />} />;
 }
 
-/** A subject click scrolls up to the overview, and at the overview collapses the subject. The chevron only toggles. */
+/** A page click scrolls up to the overview, and at the overview collapses the page. The chevron only toggles. */
 export const LegalSubjectReclick: Story = {
   render: () => <LegalSpyPage />,
   play: async ({ canvasElement }) => {

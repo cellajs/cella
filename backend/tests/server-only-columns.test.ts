@@ -11,7 +11,7 @@ import { buildInsertableProduct } from '#/mocks';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { getEntityTable } from '#/tables';
 import { overrideConfig, transloaditTestKeys } from './fixtures';
-import { adminDb, keysNamed, rawJsonRequest } from './helpers';
+import { keysNamed, maintenanceDb, rawJsonRequest } from './helpers';
 import { attachmentBody, seedEntityHierarchy } from './hierarchy-helpers';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
 import { createAppClient } from './test-client';
@@ -44,7 +44,7 @@ describe('Server-only columns in responses', async () => {
   const { paths = {}, components } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'server-only columns', version: '0' } });
   const schemas: Record<string, SchemaNode> = components?.schemas ?? {};
 
-  // Every product list with a range read, by the entity type its items name.
+  // Every product list with a range fetch, by the entity type its items name.
   const productLists = Object.entries(paths).flatMap(([path, item]) => {
     const operation = item.get;
     if (!operation?.parameters?.some((parameter) => 'name' in parameter && parameter.name === 'afterSeq')) return [];
@@ -80,12 +80,16 @@ describe('Server-only columns in responses', async () => {
     restoreEnv = overrideConfig(env, transloaditTestKeys);
     tenant = await createTestTenant(call, 'server-only-columns');
 
-    // A live row and a tombstone per product; `seq` stands in for the CDC stamp.
+    // An existing row and a tombstone per product; `seq` stands in for the CDC stamp.
     for (const { entityType } of productLists) {
       const plan = toStrictHomePlan(
         buildTestEntityHierarchyPlan({ entityType, organizationId: tenant.organization.id, makeChannelId: () => generateId() }),
       );
-      await seedEntityHierarchy(adminDb, plan, { tenantId: tenant.tenantId, createdBy: tenant.user.id, slugPrefix: `server-only-${entityType}` });
+      await seedEntityHierarchy(maintenanceDb, plan, {
+        tenantId: tenant.tenantId,
+        createdBy: tenant.user.id,
+        slugPrefix: `server-only-${entityType}`,
+      });
       const table = getEntityTable(entityType);
       const now = new Date().toISOString();
       const [liveId, deletedId] = [generateId(), generateId()];
@@ -110,7 +114,7 @@ describe('Server-only columns in responses', async () => {
           `server-only-${entityType}-${seq}`,
         );
       // buildInsertableProduct returns a config-derived Record, so the insert type needs a cast.
-      await adminDb.insert(table).values([row(liveId, 1, null), row(deletedId, 2, now)] as (typeof table.$inferInsert)[]);
+      await maintenanceDb.insert(table).values([row(liveId, 1, null), row(deletedId, 2, now)] as (typeof table.$inferInsert)[]);
       seeded.set(entityType, { plan, liveId, deletedId });
     }
   });
@@ -125,7 +129,7 @@ describe('Server-only columns in responses', async () => {
     return [
       { route: `GET ${entityType} list`, send: () => send(listPath()), status: 200, shows: () => [seededRows(entityType).liveId] },
       {
-        route: `GET ${entityType} range read with a tombstone`,
+        route: `GET ${entityType} range fetch with a tombstone`,
         send: () => send(`${listPath()}?afterSeq=0&untilSeq=2&maxPageSize=100`),
         status: 200,
         shows: () => [seededRows(entityType).liveId, seededRows(entityType).deletedId],

@@ -71,7 +71,7 @@ const checkTemplateShape = () => {
       run('pnpm', ['sdk']);
       run('pnpm', ['ts']);
       if (process.argv.includes('--tests')) {
-        run('pnpm', ['--filter', 'backend', 'exec', 'cross-env', 'TEST_MODE=core', 'vitest', 'run', ...suites, ...vitestOptions]);
+        run('pnpm', ['--filter', 'backend', 'exec', 'cross-env', 'TEST_SUITE=core', 'vitest', 'run', ...suites, ...vitestOptions]);
       }
     } catch (error) {
       failed = true;
@@ -98,7 +98,7 @@ const checkAppShape = () => {
     }
     writeFileSync(permissionsPath, permissions.replace(appShapePermissionsEdit.from, appShapePermissionsEdit.to));
     try {
-      run('pnpm', ['exec', 'cross-env', 'TEST_MODE=core', 'vitest', 'run', '--silent=passed-only', ...vitestOptions]);
+      run('pnpm', ['exec', 'cross-env', 'TEST_SUITE=core', 'vitest', 'run', '--silent=passed-only', ...vitestOptions]);
     } catch {
       // The run has printed its failures.
       failed = true;

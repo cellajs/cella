@@ -10,10 +10,10 @@ import { deleteInvitationTokens } from '#/modules/auth/core';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import type { InvitationModel } from '#/modules/memberships/invitations-db';
 import {
-  bindInvitations,
+  collectInvitations,
   declineInvitation,
   deleteInvitations,
-  findClaimableInvitation,
+  findCollectableInvitation,
   findPendingInvitationForUser,
 } from '#/modules/memberships/invitations-queries';
 import { clearBroughtAlong, lockMembershipsOfUsers } from '#/modules/memberships/memberships-queries';
@@ -40,7 +40,7 @@ interface AcceptPath {
   /** The refusal when the locked read finds the invitation gone. */
   onMissing: () => AppError;
   /** Writes under the invitation's lock once its sender holds. */
-  claim?: (ctx: DbContext, invitation: InvitationModel) => Promise<unknown>;
+  collect?: (ctx: DbContext, invitation: InvitationModel) => Promise<unknown>;
 }
 
 const notFound = (id: string) => new AppError(404, 'not_found', 'warn', { meta: { resource: 'invitation', id } });
@@ -51,7 +51,7 @@ const notFound = (id: string) => new AppError(404, 'not_found', 'warn', { meta: 
  * @returns Whether the invitation lapsed and was deleted.
  * @throws AppError 409 `write_conflict` when the sender changed again on the second run.
  */
-const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationModel, { lookup, onMissing, claim }: AcceptPath) => {
+const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationModel, { lookup, onMissing, collect }: AcceptPath) => {
   const userId = ctx.var.user.id;
   let senderId = invitationSenderId(read);
   for (let run = 0; run < 2; run++) {
@@ -62,7 +62,7 @@ const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationMo
       const invitation = await lookup(txCtx, true);
       if (!invitation) throw onMissing();
       if (invitationSenderId(invitation) !== senderId) return { senderId: invitationSenderId(invitation) };
-      await claim?.(txCtx, invitation);
+      await collect?.(txCtx, invitation);
 
       // A role the configuration dropped since the invite is given to nobody; the inviter may withdraw the invitation.
       const declared: readonly string[] = hierarchy.getRoles(invitation.channelType);
@@ -128,7 +128,7 @@ const acceptVia = async (ctx: InvitationAnswerContext, invitationId: string, pat
 
 /**
  * Accepts an invitation bound to the signed-in user; its emailed links stop working.
- * @throws AppError 404 `not_found` alike for a missing, held, declined, lapsed or another user's invitation.
+ * @throws AppError 404 `not_found` alike for a missing, draft, declined, lapsed or another user's invitation.
  * @throws AppError 403 `channel_archived` for a channel archived or below an archived one.
  * @throws AppError 403 `anonymous_account` for an account without a proven address.
  * @throws AppError 400 `invalid_role` for a role its channel no longer declares.
@@ -150,16 +150,16 @@ export const acceptInvitationOp = (ctx: InvitationAnswerContext, invitationId: s
 export const acceptInvitationByTokenOp = (ctx: InvitationAnswerContext, invitationId: string) => {
   const userId = ctx.var.user.id;
   return acceptVia(ctx, invitationId, {
-    lookup: (lookupCtx, forUpdate) => findClaimableInvitation(lookupCtx, { id: invitationId, userId, forUpdate }),
+    lookup: (lookupCtx, forUpdate) => findCollectableInvitation(lookupCtx, { id: invitationId, userId, forUpdate }),
     // Of two accounts racing for the same unbound invitation, the one that locks it first binds it and wins.
     onMissing: () => new AppError(409, 'user_mismatch', 'warn', { meta: { id: invitationId } }),
-    claim: (txCtx, invitation) => bindInvitations(txCtx, { ids: [invitation.id], userId }),
+    collect: (txCtx, invitation) => collectInvitations(txCtx, { ids: [invitation.id], userId }),
   });
 };
 
 /**
  * Declines an invitation bound to the signed-in user; its emailed links stop working.
- * @throws AppError 404 `not_found` alike for a missing, held, declined, lapsed or another user's invitation.
+ * @throws AppError 404 `not_found` alike for a missing, draft, declined, lapsed or another user's invitation.
  */
 export async function declineInvitationOp(ctx: InvitationAnswerContext, invitationId: string) {
   const userId = ctx.var.user.id;

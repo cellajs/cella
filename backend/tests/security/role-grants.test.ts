@@ -300,7 +300,7 @@ describe('Role grants above the actor', async () => {
     it("must not judge an accept on the sender it read before another admin's resend in flight", async () => {
       const shared = await fixture('resent');
       const invitee = await createTestUser(`resent-${nanoid(6).toLowerCase()}@security-test.com`);
-      const { inactiveMembership } = await createInvitation({
+      const { invitation } = await createInvitation({
         organization: shared.org,
         email: invitee.email,
         createdBy: shared.admin.id,
@@ -312,11 +312,11 @@ describe('Role grants above the actor', async () => {
         tx
           .update(invitationsTable)
           .set({ updatedBy: shared.otherAdmin.id, updatedAt: new Date().toISOString() })
-          .where(eq(invitationsTable.id, inactiveMembership.id)),
+          .where(eq(invitationsTable.id, invitation.id)),
       );
 
       const attempt = call(acceptInvitation, {
-        path: { invitationId: inactiveMembership.id },
+        path: { invitationId: invitation.id },
         headers: headers({ sessionCookie: await createTestSession(invitee) }),
       });
       await commit();
@@ -331,7 +331,7 @@ describe('Role grants above the actor', async () => {
       const shared = await fixture('lapsed');
       const invited = async (label: string, sender: User) => {
         const invitee = await createTestUser(`${label}-${nanoid(6).toLowerCase()}@security-test.com`);
-        const { inactiveMembership } = await createInvitation({
+        const { invitation } = await createInvitation({
           organization: shared.org,
           email: invitee.email,
           createdBy: sender.id,
@@ -340,7 +340,7 @@ describe('Role grants above the actor', async () => {
         });
         const accept = async () =>
           call(acceptInvitation, {
-            path: { invitationId: inactiveMembership.id },
+            path: { invitationId: invitation.id },
             headers: headers({ sessionCookie: await createTestSession(invitee) }),
           });
         return { invitee, accept };
@@ -361,7 +361,7 @@ describe('Role grants above the actor', async () => {
     it("must not revive a demoted sender's invitation at its role when another admin invites its address at a lower one", async () => {
       const shared = await fixture('revived');
       const invitee = await createTestUser(`revived-${nanoid(6).toLowerCase()}@security-test.com`);
-      const { inactiveMembership } = await createInvitation({
+      const { invitation } = await createInvitation({
         organization: shared.org,
         email: invitee.email,
         createdBy: shared.admin.id,
@@ -373,7 +373,7 @@ describe('Role grants above the actor', async () => {
       const { data } = await invite(shared, shared.otherAdmin, invitee.email, memberRole);
       expect(data).toMatchObject({ outcomes: [{ email: invitee.email, outcome: 'resend' }], refusedEmails: [] });
       const accepted = await call(acceptInvitation, {
-        path: { invitationId: inactiveMembership.id },
+        path: { invitationId: invitation.id },
         headers: headers({ sessionCookie: await createTestSession(invitee) }),
       });
 
@@ -403,7 +403,7 @@ describe('Role grants above the actor', async () => {
       expect(await orgMembershipOf(member.id, org.id)).toBeUndefined();
 
       const invitee = await createTestUser(`retired-${nanoid(6).toLowerCase()}@security-test.com`);
-      const { inactiveMembership: invitation } = await createInvitation({
+      const { invitation } = await createInvitation({
         organization: org,
         email: invitee.email,
         createdBy: admin.id,

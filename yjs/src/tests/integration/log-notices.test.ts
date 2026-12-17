@@ -39,8 +39,8 @@ async function barrier(): Promise<void> {
   await until(() => heard.includes(token), 5000);
 }
 
-async function appended(doc: YjsDocRef, generation: string, key: string): Promise<number> {
-  const result = await appendUpdate(doc, userId, mapUpdate(key, 1), generation, 0);
+async function appended(doc: YjsDocRef, seedId: string, key: string): Promise<number> {
+  const result = await appendUpdate(doc, userId, mapUpdate(key, 1), seedId, 0);
   if (result.status !== 'appended') throw new Error(`append ${result.status}`);
   return result.id;
 }
@@ -68,12 +68,12 @@ describe("a relay's appends announce themselves after commit, batched", () => {
   it('notifies nothing in the append transaction, then one notice per document with every row of the batch', async () => {
     const one = docOf();
     const two = docOf();
-    const oneGeneration = await insertDocument(admin, one, mapUpdate('seed', true));
-    const twoGeneration = await insertDocument(admin, two, mapUpdate('seed', true));
+    const oneSeedId = await insertDocument(admin, one, mapUpdate('seed', true));
+    const twoSeedId = await insertDocument(admin, two, mapUpdate('seed', true));
 
-    const first = await appended(one, oneGeneration, 'a');
-    const second = await appended(two, twoGeneration, 'b');
-    const third = await appended(one, oneGeneration, 'c');
+    const first = await appended(one, oneSeedId, 'a');
+    const second = await appended(two, twoSeedId, 'b');
+    const third = await appended(one, oneSeedId, 'c');
     // Committed, and nothing heard: a notice in the append transaction would have arrived before the barrier.
     await barrier();
     expect(heardFor(one)).toEqual([]);
@@ -87,11 +87,11 @@ describe("a relay's appends announce themselves after commit, batched", () => {
 
   it('announces nothing for an append that rolled back', async () => {
     const doc = docOf();
-    const generation = await insertDocument(admin, doc, mapUpdate('seed', true));
+    const seedId = await insertDocument(admin, doc, mapUpdate('seed', true));
     let logged: number | undefined;
 
     await expect(
-      appendUpdate(doc, userId, mapUpdate('lost', 1), generation, 0, (id) => {
+      appendUpdate(doc, userId, mapUpdate('lost', 1), seedId, 0, (id) => {
         logged = id;
         throw new Error('the transaction fails after the insert');
       }),

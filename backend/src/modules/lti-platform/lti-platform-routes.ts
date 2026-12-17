@@ -44,10 +44,10 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Start LTI tool registration',
     description:
-      "Starts an LTI tool's Dynamic Registration: answers the LTI tool's registration address with the platform's configuration address and a one-use registration token added, to open in a frame or a new tab. The LTI tool registers itself with the token; its registration is private to the organization's tenant and waits for an admin's approval. Requires permission to update the organization.",
+      "Starts an LTI tool's Dynamic Registration: answers the LTI tool's registration URL with the platform's configuration URL and a one-use registration token added, to open in a frame or a new tab. The LTI tool registers itself with the token; its registration is private to the organization's tenant and waits for an admin's approval. Requires permission to update the organization.",
     request: { params: tenantOrgParamSchema, body: jsonBody(startLtiToolRegistrationBodySchema) },
     responses: {
-      200: json('Registration address', ltiToolRegistrationStartSchema, {
+      200: json('Registration URL', ltiToolRegistrationStartSchema, {
         url: 'https://peer-review.example.com/lti/register?openid_configuration=https%3A%2F%2Fapp.example.com%2Foauth%2Flti%2Fopenid-configuration&registration_token=example-registration-token',
         expiresAt: '2026-11-18T13:00:00.000Z',
       }),
@@ -244,7 +244,7 @@ export const ltiResourceLinkRoutes = createXRoutes(['lti-platform', 'cella'], {
   }),
 });
 
-/** The page a launch frame loads, outside any session: the launch record in its address is the proof. */
+/** The page a launch frame loads, outside any session: the launch record in its URL is the proof. */
 export const ltiLaunchRoutes = createXRoutes(['lti-platform', 'cella'], {
   initiateLtiLaunchLogin: xRoute({
     method: 'get',
@@ -254,7 +254,7 @@ export const ltiLaunchRoutes = createXRoutes(['lti-platform', 'cella'], {
     xRateLimiter: [ltiLaunchLimiter],
     summary: 'Initiate LTI login',
     description:
-      "The page a launch frame loads: it posts the login initiation (1EdTech Security Framework, section 5.1.1.1) to the LTI tool's login address, with hints that refer to the launch record. Loading it leaves the record for the launch endpoint, which spends it.",
+      "The page a launch frame loads: it posts the login initiation (1EdTech Security Framework, section 5.1.1.1) to the LTI tool's login URL, with hints that refer to the launch record. Loading it leaves the record for the launch endpoint, which spends it.",
     request: { query: initiateLtiLoginQuerySchema },
     responses: {
       200: { description: 'Login initiation\n\nA page that posts the login initiation to the LTI tool as it loads.' },
@@ -274,13 +274,13 @@ const ltiMemberRouteConfigs = {
     // A token carries the access scope, which an LTI tool asks for by its NRPS name alone.
     security: [{ oauth2: [ltiNrps.scope] }],
     summary: 'Get LTI members',
-    description: `The members of a channel where an installed LTI tool has a tab that opens, as Names and Role Provisioning Services 2.0 (NRPS) lists them, for the LTI tool's own token. The channel is the LTI context a launch of that tab names, and a launch's NRPS claim carries this address. Each member is the id a launch sends as \`sub\`, their LTI roles there from their membership there, and the personal claims a launch would carry. It answers whom the installation's least privileged role there may see, ordered by id, and a \`Link\` header continues to the next page. \`limit\` is a hint, at least ${minLtiMembersPage}. A resource link's members (\`rlid\`) and the differences link are not served. A channel where it has no tab that opens, a channel above or below one, or a channel type the app does not have, answers 403, as for an installation placed nowhere`,
+    description: `The members of a channel where an installed LTI tool has a tab that opens, as Names and Role Provisioning Services 2.0 (NRPS) lists them, for the LTI tool's own access token. The channel is the LTI context a launch of that tab names, and a launch's NRPS claim carries this URL. Each member is the id a launch sends as \`sub\`, their LTI roles there from their membership there, and the personal claims a launch would carry. It answers whom the installation's least privileged role there may see, ordered by id, and a \`Link\` header continues to the next page. \`limit\` is a hint, at least ${minLtiMembersPage}. A resource link's members (\`rlid\`) and the differences link are not served. A channel where it has no tab that opens, a channel above or below one, or a channel type the app does not have, answers 403, as for an installation placed nowhere`,
 
     request: { params: ltiMembershipsParamSchema, query: listLtiMembersQuerySchema },
     responses: {
       200: {
         description: 'LTI members',
-        headers: { Link: { description: 'The next page as `<address>; rel="next"`, while the channel lists more', schema: { type: 'string' } } },
+        headers: { Link: { description: 'The next page as `<url>; rel="next"`, while the channel lists more', schema: { type: 'string' } } },
         content: { [ltiNrps.mediaType]: { schema: ltiMembershipContainerSchema, example: mockLtiMembershipContainerResponse() } },
       },
     },

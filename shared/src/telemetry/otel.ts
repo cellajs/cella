@@ -38,7 +38,7 @@ import { serviceResource } from './otel-resource.ts';
 import type { OtlpSignal } from './otlp-sink.ts';
 import { type ObservedPool, registerPoolMetrics } from './pool-metrics.ts';
 import { registerProcessMetrics } from './process-metrics.ts';
-import type { ServiceIdentity } from './service-identity.ts';
+import type { ServiceTelemetry } from './service-name.ts';
 import { createRedactingSpanProcessor } from './tracing/redacting-span-processor.ts';
 
 const exportOffMsg = '[otel] telemetry export is off: set OTEL_EXPORTER_OTLP_ENDPOINT, or monitoring.otlpEndpoint and OTEL_EXPORTER_OTLP_HEADERS';
@@ -104,7 +104,7 @@ const samplerFromEnv = (): Sampler => {
 };
 
 export interface OtelSDKOptions {
-  service: ServiceIdentity;
+  service: ServiceTelemetry;
   /** Registered by `start()` when spans are recorded; each hooks module loading from its construction on. */
   instrumentations?: Instrumentation[];
   /** Additional span processors (e.g. SpanStoreProcessor for devtools/debug logging). */

@@ -15,7 +15,7 @@ import {
 import { AsideAnchor } from '~/modules/common/aside-anchor';
 import { PageAside } from '~/modules/common/page/aside';
 import { AsideLayout } from '~/modules/common/page/aside-layout';
-import { heldContextRoles } from '~/modules/entities/context-roles';
+import { heldChannelRoles } from '~/modules/entities/channel-roles';
 import { useCan } from '~/modules/entities/use-can';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 
@@ -40,7 +40,7 @@ export function useChannelSettingsSections<C extends ChannelEntityType>(entity: 
   ];
 
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
-  const pairs = heldContextRoles(entity, myMemberships?.results ?? []);
+  const pairs = heldChannelRoles(entity, myMemberships?.results ?? []);
 
   const tools: ChannelSettingsSection<C>[] = getTools(slot);
 

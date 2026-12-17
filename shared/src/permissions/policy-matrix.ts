@@ -54,15 +54,15 @@ const createChannelPolicyBuilder = (entityType: EntityType, channelType: Channel
   return builder;
 };
 
-/** A cell's reach for the order checks: a row condition opens more than 0 and less than 1. */
+/** A cell's reach for the rank checks: a row condition opens more than 0 and less than 1. */
 export const cellReach = (cell: PolicyCell): number => (cell === 1 ? 2 : isRowCondition(cell) ? 1 : 0);
 
 /**
- * Refuses a role order the cells contradict: grants and least-role fallbacks read the order as rank.
+ * Refuses a role rank the cells contradict: grants and least-role fallbacks read a channel's declaration order as its role rank.
  * Elevated roles come first, and no role holds a channel or `user` cell an earlier one lacks.
  * The last role, which every inviter may hand out, holds no cell of any type another role lacks.
  */
-const validateRoleOrder = (entityTypes: readonly EntityType[], policies: PolicyMatrix, { hierarchy, channelEntityTypes }: ResolvedHierarchy) => {
+const validateRoleRank = (entityTypes: readonly EntityType[], policies: PolicyMatrix, { hierarchy, channelEntityTypes }: ResolvedHierarchy) => {
   for (const channelType of channelEntityTypes) {
     const roles = hierarchy.getRoles(channelType);
     const isElevated = (role: string) => hierarchy.elevatedRoles.has(`${channelType}:${role}`);
@@ -133,7 +133,7 @@ export interface PermissionsConfigResult {
  * @throws Error for a row condition on `create`.
  * @throws Error for a visitor view on a channel type or `user`, and when the callback throws for `user`.
  * @throws Error for `visitorView()` called twice on one type.
- * @throws Error for a role order the cells contradict, or an elevated role declared after one that is not.
+ * @throws Error for a role rank the cells contradict, or an elevated role declared after one that is not.
  * @throws Error for an `update` or `delete` cell a role that is not elevated holds on a channel below its own.
  */
 export const configurePermissions = (
@@ -179,7 +179,7 @@ export const configurePermissions = (
 
     if (entries.length > 0) policies[entityType] = entries;
   }
-  validateRoleOrder(entityTypes, policies, resolved);
+  validateRoleRank(entityTypes, policies, resolved);
   validateParentManagers(entityTypes, policies, resolved);
 
   return { policyMatrix: policies, visitorViews, accessScopes: deriveAccessScopes(policies) };

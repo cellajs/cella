@@ -31,7 +31,7 @@ export const tokensTable = snakeCase.table(
     userId: uuid()
       .references(() => usersTable.id, { onDelete: 'cascade' })
       .$type<UserId>(),
-    /** A membership invitation's link goes with its row, so no answered or deleted invitation keeps a live link. */
+    /** A membership invitation's link goes with its row: no answered or deleted invitation keeps an active link. */
     invitationId: uuid().references(() => invitationsTable.id, { onDelete: 'cascade' }),
     /** For a sign-in link: the invitation the asking browser had followed, accepted at the click on any device. */
     followedInvitationId: uuid().references(() => invitationsTable.id, { onDelete: 'set null' }),
@@ -45,7 +45,7 @@ export const tokensTable = snakeCase.table(
      * for a `magic` recovery link: the connection whose institution asserted the address.
      */
     connectionId: uuid().references(() => connectionsTable.id, { onDelete: 'set null' }),
-    /** For an `lti-launch` record: the resource link it launches. A removed placement takes its live launches along. */
+    /** For an `lti-launch` record: the resource link it launches. A removed placement takes its active launches along. */
     ltiResourceLinkId: uuid().references(() => ltiResourceLinksTable.id, { onDelete: 'cascade' }),
     createdBy: uuid()
       .references(() => usersTable.id, { onDelete: 'cascade' })

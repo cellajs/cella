@@ -33,7 +33,7 @@ const extensionMap = {
   'x-anonymous': {
     id: 'xAnonymous',
     description:
-      'An anonymous session (an account without an identity, such as a demo takes) may call the endpoint. Without it, an endpoint that binds the session to no tenant refuses one with 403 `anonymous_session_restricted`',
+      'An anonymous session (an unproven account, such as a demo takes) may call the endpoint. Without it, an endpoint that binds the session to no tenant refuses one with 403 `anonymous_session_restricted`',
     required: false,
     kind: 'metadata',
   },
@@ -95,8 +95,8 @@ export const toolAction = (method: string): EntityActionType => (method.toUpperC
 /** Route props, one per `extensionMap` entry plus `xScope`; `createXRoute` takes each out of the route config. */
 export interface XRouteProps {
   /**
-   * The scope an API key or access token needs, or any one of a list; `scopeGuard` refuses a key or token without one.
-   * A route a key or token reaches fails at load without `xScope`, except an MCP tool route, scoped by `xMcpTool`.
+   * The scope an API key or access token needs, or any one of a list; `scopeGuard` refuses an API key or access token without one.
+   * A route an API key or access token reaches fails at boot without `xScope`, except an MCP tool route, scoped by `xMcpTool`.
    */
   xScope?: AccessScope | readonly AccessScope[];
   /** The config switch the route belongs to; `createXRoute` refuses the route while it is off, before its guards. */
@@ -138,7 +138,7 @@ export function createSpecificationExtensions(getValue: (key: MiddlewareExtensio
 
 /**
  * The spec's `x-extensions`: each extension with the values its middleware documented.
- * @param valueMetadata - Per extension type, keyed by middleware function name.
+ * @param valueMetadata - Per extension type, by middleware function name.
  */
 export function buildExtensionEntries(valueMetadata: ReadonlyMap<string, ReadonlyMap<string, ExtensionValueMetadata>>): ExtensionEntry[] {
   return Object.entries(extensionMap).map(([key, metadata]) => {

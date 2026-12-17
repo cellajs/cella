@@ -4,7 +4,7 @@ import '~/query/tests/query-client-env';
 import { hierarchy } from 'shared';
 import { describe, expect, it, vi } from 'vitest';
 
-// The options need placement ids only, but their module imports the router at load.
+// The options need home ids only, but their module imports the router at load.
 vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ state: { matches: [] } }) }));
 
 const { matchesCanonicalHome } = await import('~/query/lists/write-rows');

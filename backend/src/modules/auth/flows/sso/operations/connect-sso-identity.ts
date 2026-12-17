@@ -31,8 +31,8 @@ export const touchSsoIdentity = async (
 };
 
 /**
- * Connects an institution account to the user the `sso-connect` token names; the new identity is verified at once.
- * @throws AppError 401 `sso-connect_not_found` without a live connect token, 409 `sso_conflict` when the institution account
+ * Adds an institution identity to the user the `sso-connect` token names; the new identity is verified at once.
+ * @throws AppError 401 `sso-connect_not_found` without an active connect token, 409 `sso_conflict` when the institution account
  *   belongs to another user, and `addProvenEmail`'s 409 when another account holds the asserted address.
  */
 export const connectSsoIdentity = async (

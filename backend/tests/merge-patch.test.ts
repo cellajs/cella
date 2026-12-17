@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders } from './fixtures';
-import { adminDb, createSystemAdminUser, createTestSession } from './helpers';
+import { createSystemAdminUser, createTestSession, maintenanceDb } from './helpers';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
@@ -35,7 +35,7 @@ describe('Merge patch updates', async () => {
     const patch = (toolsConfig: object | null) =>
       patchAt(`/tenants/${tenant.tenantId}/organizations/${tenant.organization.id}`, tenant.sessionCookie, { toolsConfig });
     const stored = async () => {
-      const [row] = await adminDb
+      const [row] = await maintenanceDb
         .select({ toolsConfig: organizationsTable.toolsConfig })
         .from(organizationsTable)
         .where(eq(organizationsTable.id, tenant.organization.id));
@@ -58,7 +58,10 @@ describe('Merge patch updates', async () => {
     const cookie = await createTestSession(admin);
     const patch = (restrictions: object) => patchAt(`/tenants/${tenant.tenantId}`, cookie, { restrictions });
     const stored = async () => {
-      const [row] = await adminDb.select({ restrictions: tenantsTable.restrictions }).from(tenantsTable).where(eq(tenantsTable.id, tenant.tenantId));
+      const [row] = await maintenanceDb
+        .select({ restrictions: tenantsTable.restrictions })
+        .from(tenantsTable)
+        .where(eq(tenantsTable.id, tenant.tenantId));
       return row.restrictions;
     };
 

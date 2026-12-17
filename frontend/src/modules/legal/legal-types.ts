@@ -2,7 +2,7 @@
 
 import type { TKey } from '~/lib/i18n-locales';
 
-/** First section of each subject; the page wrapper holds its spy anchor to show the subject title on a jump. */
+/** First section of each legal page; the page wrapper holds its spy anchor to show the page title on a jump. */
 export const legalOverviewId = 'overview';
 
 export interface LegalSectionConfig {

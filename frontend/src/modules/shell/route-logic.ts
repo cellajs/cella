@@ -4,7 +4,7 @@ import { type ParsedLocation, redirect } from '@tanstack/react-router';
 import { redeemLtiHandoff } from 'sdk';
 import type { NotificationLinkSearch } from 'shared/notification-link';
 import { ApiError, isNetworkError } from '~/lib/api';
-import { keepEmbeddedSessionToken, takeEmbeddedHandoffCode } from '~/lib/embedded-context';
+import { keepEmbeddedSessionSecret, takeEmbeddedHandoffCode } from '~/lib/embedded-context';
 import { memoryBoot } from '~/lib/memory-boot';
 import { requireSession } from '~/modules/auth/route-logic';
 import { getEmbeddedChannelRoute } from '~/modules/entities/channel-route';
@@ -35,7 +35,7 @@ export async function appLayoutBeforeLoad({ location, cause }: { location: Parse
 async function startSignedInApp(): Promise<void> {
   // Catchup needs the restored cache: it treats a list not restored yet as uncached and skips its gap for good.
   await localUserStorageReady();
-  // Catchup builds its views from the cached memberships; the loader reports a failure.
+  // Catchup builds its lanes from the cached memberships; the loader reports a failure.
   await queryClient.query({ ...myMembershipsQueryOptions(), staleTime: 'static' }).catch(() => {});
   if (memoryBoot) return;
   // Start stream early so catchup runs in parallel with route loaders
@@ -67,7 +67,7 @@ export async function embedLayoutBeforeLoad(cause: RouteCause): Promise<void> {
   if (!userStore.getState().user) {
     const code = takeEmbeddedHandoffCode();
     try {
-      if (code) keepEmbeddedSessionToken((await redeemLtiHandoff({ body: { code } })).token);
+      if (code) keepEmbeddedSessionSecret((await redeemLtiHandoff({ body: { code } })).token);
       await readMe();
     } catch (error) {
       if (code && isNetworkError(error)) throw Object.assign(new Error(), { name: 'embedded_handoff_failed' });

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { describe, expect, it, vi } from 'vitest';
-import { onRowsRemoved, publishRowsRemoved } from '~/query/sync/sync-events';
+import { emitRowsRemoved, onRowsRemoved } from '~/query/sync/sync-events';
 
 const removed = {
   productType: 'attachment' as const,
@@ -21,7 +21,7 @@ describe('syncEvents', () => {
     const offHealthy = onRowsRemoved(healthy);
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    expect(() => publishRowsRemoved(removed)).not.toThrow();
+    expect(() => emitRowsRemoved(removed)).not.toThrow();
     expect(healthy).toHaveBeenCalledOnce();
 
     consoleError.mockRestore();

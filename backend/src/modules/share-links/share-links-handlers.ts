@@ -5,7 +5,7 @@ import type { ProductEntityType } from 'shared';
 import { productLinkLetter } from 'shared/numbered-products';
 import { productShareLink, sharedRowUrl } from 'shared/product-share-link';
 import type { Env, RequestContext } from '#/core/context';
-import { publicTenantRead } from '#/db/tenant-transaction';
+import { visitorTenantRead } from '#/db/tenant-transaction';
 import { readSharedRow } from '#/modules/entities/operations/read-shared-product';
 import { mountedVisitorViews, presentShareCode } from '#/modules/entities/visitor-view';
 import { sharedRowPage, shareNotFoundPage } from '#/modules/share-links/share-link-page';
@@ -16,7 +16,7 @@ import { shareLinkRoutes } from '#/modules/share-links/share-links-routes';
 const labelMatchesRow = (entityType: ProductEntityType, row: Record<string, unknown>, label: string | undefined) =>
   label === undefined || label === `${productLinkLetter(entityType)}${row.number}`;
 
-/** Refusals read alike; an unknown code, an unmounted view or a tenant with no public read skips the row read. */
+/** Refusals read alike; an unknown code, an unmounted visitor view or a tenant with no visitor read skips the row read. */
 const sharePage = async (ctx: RequestContext, code: string, label?: string) => {
   const access = presentShareCode(ctx, code);
   const shared = await findSharedRow(ctx, code);
@@ -24,7 +24,7 @@ const sharePage = async (ctx: RequestContext, code: string, label?: string) => {
   const page =
     shared &&
     view &&
-    (await publicTenantRead(shared.tenantId, async (readCtx) => {
+    (await visitorTenantRead(shared.tenantId, async (readCtx) => {
       const row = await readSharedRow(readCtx, shared.entityType, access);
       if (!row || !labelMatchesRow(shared.entityType, row, label)) return undefined;
       const unfurl = view.unfurl(view.schema.parse(await view.view(readCtx, row)));

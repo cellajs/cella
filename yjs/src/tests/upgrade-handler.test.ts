@@ -9,7 +9,7 @@ import { WebSocket as WsWebSocket } from 'ws';
 import { resourceLimits } from '../constants';
 import { createExpiredToken, createSignedToken, deferred, openSocket, recordCrashes, startRelayServer, until } from './helpers';
 
-// `authorizeDocument` grants the requested document; `hold` keeps it pending, `error` fails it like a database outage.
+// `authorizeDocument` allows the requested document; `hold` keeps it pending, `error` fails it like a database outage.
 const authorizeGate: { delayMs: number; allowed: boolean; deleted: boolean; hold: Promise<void> | null; error: Error | null } = {
   delayMs: 0,
   allowed: true,

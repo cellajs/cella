@@ -53,7 +53,7 @@ export const toCheckFor = (entityType: EntityType, row: CanRow): RowToCheck | nu
   return ancestorIds && rowToCheckFrom(entityType, ancestorIds, { id: newRowId });
 };
 
-/** Archived channels a write on `row` acts in or below, per the cache; a channel the cache lacks counts as live. */
+/** Archived channels a write on `row` acts in or below, per the cache; a channel the cache lacks counts as unarchived. */
 export const archivedChannelIds = (row: CanRow): ReadonlySet<string> => {
   const own = hierarchy.isChannel(row.entityType) && row.archived ? [row.id] : [];
   const above = hierarchy

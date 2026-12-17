@@ -31,7 +31,7 @@ const location = {
   channelId: 'project-1',
   productType: 'attachment' as const,
   subjectId: 'subject-1',
-  contextId: 'host-1',
+  threadId: 'host-1',
 };
 
 /** A project row as the enrichment leaves it in the list cache. */
@@ -52,7 +52,7 @@ describe('getProductRoute', () => {
     findInCache.mockReturnValue(undefined);
   });
 
-  it('opens the host at the context id', () => {
+  it('opens the host at the thread id', () => {
     getProductDeepLink.mockReturnValue({ hostParam: 'itemId' });
     expect(getProductRoute(location)?.search).toEqual({ itemId: 'host-1' });
   });

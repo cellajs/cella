@@ -34,13 +34,13 @@ setTestConfig({ enabledAuthMethods: ['passkey', 'totp', 'magic'] });
 
 afterEach(async () => await clearSecurityTestData());
 
-type Tier = 'factor' | 'account' | 'enroll';
+type StepUpKind = 'factor' | 'account' | 'enroll';
 
 /** A step-up stamps only the session it proves presence on, and signs nobody in. */
 describe('step-up', async () => {
   const call = await createAppClient();
 
-  const stateOf = async (session: TestSession, tier: Tier = 'account') =>
+  const stateOf = async (session: TestSession, tier: StepUpKind = 'account') =>
     dataOf(await call(getStepUp, { query: { tier }, headers: session.headers }));
 
   const passkeyHolder = async (label: string) => {
@@ -117,7 +117,7 @@ describe('step-up', async () => {
     expect(await sessionRow(otherDevice.id)).toMatchObject({ revocationReason: 'other_session' });
   });
 
-  it('must not count a platform launch or a demo as a recent sign-in, nor pass the factor tier without a factor', async () => {
+  it('must not count a platform launch or a demo as a recent sign-in, nor pass the factor kind without a factor', async () => {
     const user = await createTestUser('launched@security-test.com');
     const signedInNow = async (authMethod: 'magic' | 'lti' | 'anonymous') => {
       const { id, cookie } = await insertTestSession(user, { authMethod });
@@ -129,7 +129,7 @@ describe('step-up', async () => {
     expect((await stateOf(await signedInNow('lti'))).steppedUp).toBe(false);
     expect((await stateOf(await signedInNow('anonymous'))).steppedUp).toBe(false);
 
-    // With every factor method off, the factor tier has nothing to set up and never falls back to the sign-in.
+    // With every factor method off, the factor kind has nothing to set up and never falls back to the sign-in.
     setTestConfig({ enabledAuthMethods: ['magic'] });
     onTestFinished(() => setTestConfig({ enabledAuthMethods: ['passkey', 'totp', 'magic'] }));
     expect(await stateOf(await signedInNow('magic'), 'factor')).toEqual({ steppedUp: false, methods: [] });
@@ -165,7 +165,7 @@ describe('step-up', async () => {
     await expectRefusal(await call(stepUp, { body: { emailCode: code }, headers: asking.headers }), 401, 'invalid_proof');
   });
 
-  it('must leave one live step-up code after concurrent requests', async () => {
+  it('must leave one active step-up code after concurrent requests', async () => {
     const user = await createTestUser('code-burst@security-test.com');
     const session = await insertStaleSession(user);
 
@@ -179,14 +179,14 @@ describe('step-up', async () => {
       .from(tokensTable)
       .where(and(eq(tokensTable.kind, 'step-up'), eq(tokensTable.sessionId, session.id)));
     expect(codes).toHaveLength(1);
-    // A refused request emails nothing, and of the emailed codes only the stored one is live.
+    // A refused request emails nothing, and of the emailed codes only the stored one is active.
     const emailed = sentEmails().map(({ statics }) => String(statics.code));
     expect(emailed).toHaveLength(sent.length);
     const stored = await Promise.all(emailed.map((code) => tokenRowOf('step-up', code)));
-    const live = emailed.filter((_, index) => stored[index]);
-    expect(live).toHaveLength(1);
+    const active = emailed.filter((_, index) => stored[index]);
+    expect(active).toHaveLength(1);
 
-    expect((await call(stepUp, { body: { emailCode: live[0] }, headers: session.headers })).response.status).toBe(204);
+    expect((await call(stepUp, { body: { emailCode: active[0] }, headers: session.headers })).response.status).toBe(204);
   });
 
   it('must not put the code where a lock screen or an email list shows it', () => {

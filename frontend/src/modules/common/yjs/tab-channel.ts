@@ -3,12 +3,12 @@
 import { getLocalUserDb, subscribeLocalUserChange, type YDocKey } from '~/query/local-user-db';
 
 /**
- * A message between one user's tabs, carrying `generation`: a tab never merges another generation's edits.
+ * A message between one user's tabs, carrying `seedId`: a tab never merges another seed id's edits.
  * `rowId` is null when the sender failed to store `update`; peers answer a `hello` with what its `vector` lacks.
  */
 export type TabMessage =
-  | { type: 'update'; key: string; generation: string; update: Uint8Array; rowId: number | null }
-  | { type: 'hello'; key: string; generation: string; vector: Uint8Array };
+  | { type: 'update'; key: string; seedId: string; update: Uint8Array; rowId: number | null }
+  | { type: 'hello'; key: string; seedId: string; vector: Uint8Array };
 
 export const yDocKeyString = (key: YDocKey) => `${key.entityType}:${key.entityId}`;
 

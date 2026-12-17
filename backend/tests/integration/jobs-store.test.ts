@@ -19,7 +19,7 @@ async function waitFor(holds: () => boolean, timeoutMs = 10_000): Promise<void> 
   }
 }
 
-/** As in production: the owner installs the store and its queues, and `runtime_role` uses them through grants alone. */
+/** As in production: the owner installs the store and its queues, and `runtime_role` uses them through its privileges alone. */
 describe('job store as runtime_role', () => {
   let boss: PgBoss;
   let owner: PgBoss;
@@ -79,7 +79,7 @@ describe('job store as runtime_role', () => {
     await owner.deleteQueue(testQueue);
   });
 
-  it('supervises the store as the runtime role', async () => {
+  it('supervises the store as `runtime_role`', async () => {
     await expect(boss.supervise()).resolves.toBeUndefined();
   });
 

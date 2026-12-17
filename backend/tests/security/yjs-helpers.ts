@@ -4,7 +4,7 @@ import { eq, sql } from 'drizzle-orm';
 import { generateId } from 'shared/utils/entity-id';
 import { vi } from 'vitest';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
-import { adminDb } from '../helpers';
+import { maintenanceDb } from '../helpers';
 import { cleanupEntityHierarchy, insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import type { TestTenant } from './helpers';
 
@@ -12,7 +12,7 @@ import type { TestTenant } from './helpers';
 export const paragraph = (text: string) =>
   JSON.stringify([{ id: generateId(), type: 'paragraph', props: {}, content: [{ type: 'text', text, styles: {} }], children: [] }]);
 
-/** Seeds an attachment and reads it on the admin connection: a check under `runtime_role` would pass vacuously. */
+/** Seeds an attachment and reads it on the maintenance connection: a check under `runtime_role` would pass vacuously. */
 export async function seedAttachment(
   { tenantId, organization, user }: TestTenant,
   { description, createdBy = user.id, members = [] }: { description: string; createdBy?: string; members?: string[] },
@@ -24,7 +24,7 @@ export async function seedAttachment(
   await insertAttachmentIn(plan, { id, tenantId, description, createdBy });
 
   const read = async () => {
-    const [stored] = await adminDb
+    const [stored] = await maintenanceDb
       .select({ description: attachmentsTable.description, updatedBy: attachmentsTable.updatedBy })
       .from(attachmentsTable)
       .where(eq(attachmentsTable.id, id));
@@ -36,8 +36,8 @@ export async function seedAttachment(
     /** The stored row's description and last writer, or null once the row is gone. */
     read,
     remove: async () => {
-      await adminDb.delete(attachmentsTable).where(eq(attachmentsTable.id, id));
-      await cleanupEntityHierarchy(adminDb, plan);
+      await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.id, id));
+      await cleanupEntityHierarchy(maintenanceDb, plan);
     },
   };
 }
@@ -46,7 +46,7 @@ export async function seedAttachment(
 export async function holdAttachmentRow(id: string) {
   const held = Promise.withResolvers<void>();
   const released = Promise.withResolvers<void>();
-  const done = adminDb.transaction(async (tx) => {
+  const done = maintenanceDb.transaction(async (tx) => {
     await tx.select({ id: attachmentsTable.id }).from(attachmentsTable).where(eq(attachmentsTable.id, id)).for('update');
     held.resolve();
     await released.promise;
@@ -59,7 +59,7 @@ export async function holdAttachmentRow(id: string) {
 export const lockWaiters = (count: number) =>
   vi.waitUntil(
     async () => {
-      const { rows } = await adminDb.execute<{ waiting: number }>(
+      const { rows } = await maintenanceDb.execute<{ waiting: number }>(
         sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
       );
       return rows[0].waiting >= count;

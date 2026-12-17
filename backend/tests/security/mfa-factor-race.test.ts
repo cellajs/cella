@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
 import { usersTable } from '#/modules/user/user-db';
-import { adminDb, createTotpUser, insertPasskey } from '../helpers';
+import { createTotpUser, insertPasskey, maintenanceDb } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, passkeysOf } from './helpers';
 import { insertSteppedUpSession } from './session-helpers';
@@ -33,9 +33,9 @@ const stateOf = async (userId: string) => {
   return { mfaRequired: user.mfaRequired, totps: totps.length, passkeys: passkeys.length };
 };
 
-/** Runs inside the toggle's request, on the `adminDb` connection the helpers open at import. */
+/** Runs inside the toggle's request, on the `maintenanceDb` connection the helpers open at import. */
 const aQueryWaitsForALock = async () => {
-  const result = await adminDb.execute<{ waiting: number }>(
+  const result = await maintenanceDb.execute<{ waiting: number }>(
     sql`select count(*)::int as waiting from pg_locks join pg_stat_activity using (pid) where not granted and datname = current_database()`,
   );
   return result.rows[0].waiting > 0;

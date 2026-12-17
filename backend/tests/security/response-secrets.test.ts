@@ -84,7 +84,7 @@ describe('Secret columns in responses', async () => {
     admin = await createFactorOrgUser(call, organization.tenantId, organization.id, 'secrets-admin', adminRole);
 
     const inviteeUser = await createTestUser('secrets-invitee@security-test.com');
-    const invitation = await createInvitation({
+    const invited = await createInvitation({
       organization,
       email: inviteeUser.email,
       createdBy: admin.id,
@@ -92,9 +92,9 @@ describe('Secret columns in responses', async () => {
       token: 'invoked',
     });
     invitee = {
-      invitationId: invitation.inactiveMembership.id,
-      tokenId: invitation.token.id,
-      invitationCookie: invitation.invitationCookie,
+      invitationId: invited.invitation.id,
+      tokenId: invited.token.id,
+      invitationCookie: invited.invitationCookie,
     };
   });
 

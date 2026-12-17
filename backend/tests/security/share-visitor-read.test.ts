@@ -16,7 +16,7 @@ import { streamSubscriber } from '#/modules/entities/stream/tests/stream-subscri
 import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
 import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders } from '../fixtures';
-import { adminDb } from '../helpers';
+import { maintenanceDb } from '../helpers';
 import { insertAttachmentIn, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -44,7 +44,7 @@ describe('Share visitor read', async () => {
 
   const { baseApp } = await import('#/routes');
   const post = (tenantId: string, verb: string, body: unknown, cookie?: string) =>
-    baseApp.request(`/public/tenants/${tenantId}/attachments:${verb}`, {
+    baseApp.request(`/share/tenants/${tenantId}/attachments:${verb}`, {
       method: 'POST',
       headers: { ...headers, ...(cookie && { Cookie: cookie }) },
       body: JSON.stringify(body),
@@ -60,7 +60,7 @@ describe('Share visitor read', async () => {
       headers: { ...defaultHeaders, Cookie: live.sessionCookie },
     });
   const codeOf = async (id: string) =>
-    (await adminDb.select({ shareCode: attachmentsTable.shareCode }).from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0]?.shareCode;
+    (await maintenanceDb.select({ shareCode: attachmentsTable.shareCode }).from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0]?.shareCode;
 
   beforeAll(async () => {
     live = await createTestTenant(call, 'share-read-live');
@@ -106,7 +106,7 @@ describe('Share visitor read', async () => {
       'an ended share': { tenantId: live.tenantId, shareCode: ended.shareCode },
       'a deleted row': { tenantId: live.tenantId, shareCode: deleted.shareCode },
       'an unpublished row': { tenantId: live.tenantId, shareCode: draft.shareCode },
-      'a tenant that serves no public read': { tenantId: demo.tenantId, shareCode: demoShare.shareCode },
+      'a tenant that serves no visitor read': { tenantId: demo.tenantId, shareCode: demoShare.shareCode },
       "a tenant other than the share's": { tenantId: other.tenantId, shareCode: code },
       'no code': { tenantId: live.tenantId, shareCode: '' },
     });
@@ -145,12 +145,12 @@ describe('Share visitor read', async () => {
     expect(await bodyOf(await presign(live.tenantId, newCode(), [sharedId]))).toBe(reference);
 
     // No presign route without a share code exists: a signed-out request to that path answers 404.
-    const anonymous = await baseApp.request(`/public/tenants/${live.tenantId}/organizations/${live.organization.id}/attachments:presign-urls`, {
+    const visitor = await baseApp.request(`/share/tenants/${live.tenantId}/organizations/${live.organization.id}/attachments:presign-urls`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ items: [{ attachmentId: sharedId, variant: 'original' }] }),
     });
-    expect(anonymous.status).toBe(404);
+    expect(visitor.status).toBe(404);
   });
 
   it("must not sign a file of the share's organization beyond the shared row", async () => {
@@ -177,7 +177,7 @@ describe('Share visitor read', async () => {
   it('must not reopen a share whose end has passed with its old code', async () => {
     expect((await shareRow(renewedId, { shareEndsAt: new Date(Date.now() + 60_000).toISOString() })).response.status).toBe(200);
     const oldCode = await codeOf(renewedId);
-    await adminDb
+    await maintenanceDb
       .update(attachmentsTable)
       .set({ shareEndsAt: new Date(Date.now() - 1000).toISOString() })
       .where(eq(attachmentsTable.id, renewedId));
@@ -192,8 +192,8 @@ describe('Share visitor read', async () => {
   });
 
   it("must not let a session add to a visitor's read", async () => {
-    const anonymous = await bodyOf(await open(live.tenantId, code));
-    expect(await bodyOf(await open(live.tenantId, code, other.sessionCookie))).toBe(anonymous);
+    const visitor = await bodyOf(await open(live.tenantId, code));
+    expect(await bodyOf(await open(live.tenantId, code, other.sessionCookie))).toBe(visitor);
 
     // The organization's admin reads the ended share's row as a member, never through its code.
     const reference = await bodyOf(await open(live.tenantId, newCode()));
@@ -207,7 +207,7 @@ describe('Share visitor read', async () => {
     });
 
     it('must not carry the code in a frame of the share write, even from a row image that holds it', async () => {
-      const [row] = await adminDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, sharedId));
+      const [row] = await maintenanceDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, sharedId));
       expect(row?.shareCode).toBe(code);
 
       const received: string[] = [];

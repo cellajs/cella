@@ -35,7 +35,7 @@ import { initSeed } from './00-init.seed';
 import { seedAttachmentRecord } from './20-attachment.seed';
 import { countersSeed } from './50-counters.seed';
 import { notificationsSeed } from './55-notifications.seed';
-import { textDocument } from './description-document';
+import { textDescription } from './description-document';
 import { seedAssets } from './seed-assets';
 import { seedAppShowcase } from './showcase.app';
 import showcaseJson from './showcase.app.json' with { type: 'json' };
@@ -128,7 +128,7 @@ const planOrganization = (org: ShowcaseOrganization, adminOrder: number) =>
     const organization = {
       ...mockOrganization({ id, name: org.name, createdAt }),
       createdBy: adminId,
-      welcomeText: textDocument(`Welcome to ${org.name}!`),
+      welcomeText: textDescription(`Welcome to ${org.name}!`),
     };
     const channel = { id, tenantId: organization.tenantId };
 

@@ -26,7 +26,7 @@ const dbCtx = { var: { db: baseDb } };
 
 /**
  * One hourly digest run; a missed hour or a failed send is picked up by the next run.
- * Only a crash between a send and its `lastDigestAt` stamp emails one window twice.
+ * Only a crash between a send and its `lastDigestAt` stamp emails one digest window twice.
  */
 export async function runDigest(now: Date = new Date()): Promise<{ sent: number; skipped: number }> {
   // The wall clock, since a test passes a `now` of its own.
@@ -57,7 +57,7 @@ export async function runDigest(now: Date = new Date()): Promise<{ sent: number;
       const { userId, languageCode } = recipient;
       const sections = await buildDigestForUser(dbCtx, { userId, since: recipient.windowStart, before: runAt, lng: languageCode });
 
-      // An empty window is settled too: the recipient is not re-evaluated all day.
+      // An empty digest window is settled too: the recipient is not re-evaluated all day.
       if (sections.length === 0) {
         skipped++;
       } else {
@@ -75,7 +75,7 @@ export async function runDigest(now: Date = new Date()): Promise<{ sent: number;
 
       await settleDigestWindow(dbCtx, { userId, ranAt: runAt });
     } catch (error) {
-      // One bad recipient must not stop the run; the window stays open and retries next run.
+      // One bad recipient must not stop the run; the digest window stays open and retries next run.
       log.error('Digest failed for recipient', { error, userId: recipient.userId });
     }
   }

@@ -17,7 +17,7 @@ export class TTLCache<T> {
   private readonly defaultTtlMs: number;
   private readonly flightScope = `ttl-cache:${cacheCount++}`;
   /** Counts invalidations: a read that started under an earlier count stores nothing. */
-  private generation = 0;
+  private clearCount = 0;
 
   constructor(options: TTLCacheOpts) {
     this.defaultTtlMs = options.defaultTtlMs;
@@ -43,16 +43,16 @@ export class TTLCache<T> {
     const cached = this.cache.get(key);
     if (cached !== undefined) return cached;
 
-    const generation = this.generation;
-    return coalesce(`${this.flightScope}:${generation}:${key}`, async () => {
+    const clearCount = this.clearCount;
+    return coalesce(`${this.flightScope}:${clearCount}:${key}`, async () => {
       const value = await read();
-      if (value !== undefined && generation === this.generation) this.set(key, value);
+      if (value !== undefined && clearCount === this.clearCount) this.set(key, value);
       return value;
     });
   }
 
   delete(key: string): boolean {
-    this.generation++;
+    this.clearCount++;
     return this.cache.delete(key);
   }
 
@@ -61,7 +61,7 @@ export class TTLCache<T> {
   }
 
   invalidateWhere(picks: (value: T, key: string) => boolean): number {
-    this.generation++;
+    this.clearCount++;
     let deleted = 0;
     for (const [key, value] of this.cache.entries()) {
       if (picks(value, key)) {
@@ -73,7 +73,7 @@ export class TTLCache<T> {
   }
 
   clear(): void {
-    this.generation++;
+    this.clearCount++;
     this.cache.clear();
   }
 }

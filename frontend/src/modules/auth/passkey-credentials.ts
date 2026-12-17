@@ -83,7 +83,7 @@ export const getPasskeyRegistrationCredential = async () => {
   return { attestation, nameOnDevice, userHandle };
 };
 
-/** Only an MFA challenge lists the account's passkeys; otherwise the browser offers its discoverable ones. */
+/** Only a passkey challenge for an MFA sign-in lists the account's passkeys; otherwise the browser offers its discoverable ones. */
 export const getPasskeyVerifyCredential = async ({ purpose }: { purpose: PasskeyVerifyPurpose }) => {
   const { challenge, credentials } = await getChallenge({ purpose });
 
@@ -92,14 +92,14 @@ export const getPasskeyVerifyCredential = async ({ purpose }: { purpose: Passkey
   return { assertion, purpose };
 };
 
-/** The step-up challenge is bound to the signed-in account. */
+/** The step-up passkey challenge is bound to the signed-in account. */
 export const getPasskeyStepUpCredential = async () => {
   const { challenge, credentials } = await generateStepUpPasskeyChallenge();
 
   return startAuthentication({ optionsJSON: requestOptions(challenge, credentials) });
 };
 
-/** A base64url challenge from the backend, which the WebAuthn options JSON takes as is. */
+/** A base64url passkey challenge from the backend, which the WebAuthn options JSON takes as is. */
 const getChallenge = (body: PasskeyChallengeBody) => generatePasskeyChallenge({ body });
 
 const generatePasskeyName = () => {

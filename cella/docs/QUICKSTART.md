@@ -1,7 +1,7 @@
 <!-- review:reviewed by:flipvanhaaren (2026-12-17, c008fe83) -->
 # Quickstart
 
-This document explains how you can get started building a modern web app with cella.
+This page explains how you can get started building a modern web app with cella.
 
 
 ## Create

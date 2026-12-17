@@ -18,7 +18,7 @@ import { tenantRemovedEmail } from '../../../../emails';
 
 const dbCtx = { var: { db: baseDb } };
 
-/** Counts of the tenant's members and live rows per product type, one line each. */
+/** Counts of the tenant's members and existing rows per product type, one line each. */
 async function countTenantRows(tenantId: string): Promise<string[]> {
   const [members] = await baseDb.select({ total: count() }).from(membershipsTable).where(eq(membershipsTable.tenantId, tenantId));
   const products = await tenantReadById(tenantId, async (db) => {

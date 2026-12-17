@@ -8,7 +8,7 @@ import type { attachmentsSearchSchema } from '~/modules/attachment/search-params
 export type AttachmentsSearch = z.infer<typeof attachmentsSearchSchema>;
 
 /** The id column of an attachment's home channel below the organization; the server derives the ancestors. */
-export type AttachmentPlacement = Partial<EntityIdColumns<ChannelTypeBelowOrganization, string | null>>;
+export type AttachmentHomeIds = Partial<EntityIdColumns<ChannelTypeBelowOrganization, string | null>>;
 
 /** An optimistic row must not be queued for cloud ops (presigned URLs, downloads). */
 export const isPersisted = (attachment: Attachment): boolean => !('_optimistic' in attachment);

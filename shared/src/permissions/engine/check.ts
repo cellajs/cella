@@ -233,8 +233,8 @@ export const channelReadGrantsOf = (
 };
 
 /**
- * Whether the grants read every row at or below a channel: only that reader may see the type's total or newest stamp.
- * Such a total or stamp tells nothing the reader could not list.
+ * Whether the grants read every row at or below a channel: only that reader may see the type's total or newest activity time.
+ * Such a total or activity time tells nothing the reader could not list.
  * @param idAt - The channel's id and the ids of the channels above it, by channel type.
  */
 export const readsWholeChannel = (grants: readonly Grant[], idAt: Partial<Record<string, string | null>>): boolean =>

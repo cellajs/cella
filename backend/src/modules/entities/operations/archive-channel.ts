@@ -88,7 +88,7 @@ export async function archiveChannelOp(
     { includeDeleted: true },
   );
 
-  // CDC delivers each changed row to its readers as the versioned `channel.updated`.
+  // CDC delivers each changed row to its readers as the counted `channel.updated`.
   if (changedIds.length) invalidateCache.org(tenantId, organizationId);
   log.info(archived ? 'Channel archived' : 'Channel unarchived', { channelType, channelId: channel.id, changedIds, refusedIds });
 

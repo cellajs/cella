@@ -23,7 +23,7 @@ export function ConnectedAppsList() {
   };
 
   if (!items.length)
-    return <ContentPlaceholder size="sm" icon={PlugZapIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:connected_apps') }} />;
+    return <ContentPlaceholder size="sm" icon={PlugZapIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:authorized_apps') }} />;
 
   return (
     <Accordion className="flex flex-col gap-2">
@@ -33,7 +33,7 @@ export function ConnectedAppsList() {
           value={app.id}
           icon={<PlugZapIcon />}
           title={app.clientName}
-          meta={t('c:connected_on', { date: dateShort(app.createdAt) })}
+          meta={t('c:authorized_on', { date: dateShort(app.createdAt) })}
           details={
             <>
               {app.expiresAt && <ExpandableTileDetail label={t('c:expires_at')}>{dateShort(app.expiresAt)}</ExpandableTileDetail>}

@@ -5,7 +5,7 @@ import type { UsedGrantRefusal } from '#/modules/oauth-server/grant-policy';
 import type { VerifiedAccessToken } from '#/modules/oauth-server/verify-access-token';
 import type { UserModel } from '#/modules/user/user-db';
 
-/** The grant policy's verdict on a person's live grant in one tenant, with the user row for the token's actor. */
+/** The grant policy's verdict on a person's active grant in one tenant, with the user row for the token's actor. */
 export type TokenGrantEntry = { refusal: UsedGrantRefusal } | { refusal: null; user: UserModel };
 
 interface CachedVerdict {
@@ -52,7 +52,7 @@ export const dropCachedTokenGrant = (userId: string, grantId: string): void => {
   tokenGrantCache.invalidateByPrefix(`${userId}:${grantId}:`);
 };
 
-/** After a change to a tenant's policy, or with `clientId` to one installation in the tenant. */
+/** After a change to a tenant's status or sign-in methods, or with `clientId` to one installation in the tenant. */
 export const dropCachedTokenGrantsInTenant = (tenantId: string, clientId?: string): void => {
   tokenGrantCache.invalidateWhere((verdict) => verdict.tenantId === tenantId && (clientId === undefined || verdict.clientId === clientId));
 };

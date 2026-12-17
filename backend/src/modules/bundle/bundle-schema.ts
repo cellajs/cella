@@ -84,7 +84,7 @@ const bundleCreateBodySchema = z.object({
     .max(bundleLimits.bytesPerVolume * bundleLimits.volumesPerBundle),
 });
 
-export const bundleContract = evolutionContract.product('bundle', { createItem: bundleCreateBodySchema, updateOps: {} });
+export const bundleContract = evolutionContract.product('bundle', { createItem: bundleCreateBodySchema, fieldOps: {} });
 
 export const bundleCreateBodyStxSchema = bundleContract.createItemSchema;
 

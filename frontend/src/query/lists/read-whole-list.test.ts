@@ -65,11 +65,11 @@ function backend(
 
 const read = <T>(fetchPage: (page: PageRequest) => Promise<Page<T>>, signal?: AbortSignal) => readWholeList(fetchPage, { list: 'row', signal });
 
-/** Ids of rows live at both the start and the end of a read that `held` lacks. */
+/** Ids of rows that exist at both the start and the end of a read that `held` lacks. */
 const missed = (start: Row[], end: Row[], held: Row[]) => {
-  const live = new Set(end.map(({ id }) => id));
+  const existing = new Set(end.map(({ id }) => id));
   const got = new Set(held.map(({ id }) => id));
-  return start.filter(({ id }) => live.has(id) && !got.has(id)).map(({ id }) => id);
+  return start.filter(({ id }) => existing.has(id) && !got.has(id)).map(({ id }) => id);
 };
 
 /** A read's rows, or the name of its error. */
@@ -158,7 +158,7 @@ describe('readWholeList', () => {
     [8, 1],
     [9, 2],
     [25, 2],
-  ])('holds every live row when %i rows of a read page leave the list, in %i passes', async (removed, passes) => {
+  ])('holds every existing row when %i rows of a read page leave the list, in %i passes', async (removed, passes) => {
     const start = rowsOf(3000);
     const list = [...start];
     const endpoint = backend(list, { beforePage: (served, rows) => served === 1 && rows.splice(100, removed) });
@@ -354,8 +354,8 @@ async function churnRead(seed: number, rate: number, mix: Partial<Record<Write, 
     return servePage(list, request, 50);
   };
   const result = await outcome(fetchPage);
-  const live = new Set(list.map(({ id }) => id));
-  const steady = start.filter(({ id }) => live.has(id));
+  const existing = new Set(list.map(({ id }) => id));
+  const steady = start.filter(({ id }) => existing.has(id));
   return { result, steady, moved, created, startIds: new Set(start.map(({ id }) => id)), requests: served };
 }
 
@@ -363,7 +363,7 @@ async function churnRead(seed: number, rate: number, mix: Partial<Record<Write, 
 describe('readWholeList under random writes', () => {
   const runs = 100;
 
-  it('lacks no row live throughout and holds no row that never was, in creation order, failing by name only under heavy churn', async () => {
+  it('lacks no row that exists throughout and holds no row that never was, in creation order, failing by name only under heavy churn', async () => {
     const failures: Record<string, number> = {};
     for (const [label, rate, mix] of [
       ['light', 0.25, { create: 2, remove: 2 }],
@@ -385,7 +385,7 @@ describe('readWholeList under random writes', () => {
     expect(failures).toMatchObject({ light: 0, busy: 0 });
   });
 
-  it('lacks no row live throughout that did not move, in an order writes change', async () => {
+  it('lacks no row that exists throughout that did not move, in an order writes change', async () => {
     for (const rate of [0.25, 1, 4]) {
       for (let run = 0; run < runs; run++) {
         const { result, steady, moved } = await churnRead(run * 104729 + rate * 100, rate, { create: 1, remove: 1, moveFar: 1, moveNear: 1 }, false);

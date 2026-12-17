@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { type Access, appConfig, type EntityActionType, type EntityRole, type RowToCheck } from 'shared';
-import { liveRowColumns } from 'shared/testing/unbound-columns';
+import { existingRowColumns } from 'shared/testing/unbound-columns';
 import { describe, expect, it, vi } from 'vitest';
 import { canReceiveProductEvent, readerFrames, type SubscriberAccess } from '#/modules/entities/helpers/send-to-stream';
 import { organizationMembership } from '#/modules/entities/stream/tests/stream-subscriber';
@@ -42,7 +42,7 @@ const attachmentRow = (id: string, organizationId: string, extra: Record<string,
   id,
   organizationId,
   ...nullAncestorScopes,
-  ...liveRowColumns('attachment'),
+  ...existingRowColumns('attachment'),
   createdBy: 'author-user',
   ...extra,
 });

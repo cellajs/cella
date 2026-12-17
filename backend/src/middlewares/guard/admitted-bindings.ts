@@ -2,18 +2,18 @@
 
 import type { Context } from 'hono';
 import type { DbContext, Env, GuardVariables, ServiceActor, UserActor } from '#/core/context';
-import { refusingConnection } from '#/middlewares/guard/sign-in-policy';
+import { refusingConnection } from '#/middlewares/guard/sign-in-methods';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { statusRefusal } from '#/modules/tenants/tenant-serving';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
 
-/** How a person signed in, which their tenants' sign-in policies judge. */
+/** How a person signed in, which their tenants' sign-in methods judge. */
 export type SignedInPerson = Pick<UserActor, 'id' | 'authMethod' | 'connectionId'>;
 
 /**
  * Why the tenant admits none of the actor's bindings now.
- * @param signIn - Left out for a service account and before a session exists: no sign-in policy judges those.
- * @returns The refusal, with the connection to sign in through when the sign-in policy refuses; null when admitted.
+ * @param signIn - Left out for a service account and before a session exists: no sign-in methods judge those.
+ * @returns The refusal, with the connection to sign in through when the sign-in methods refuse; null when admitted.
  */
 export const admissionRefusal = async (
   ctx: DbContext,

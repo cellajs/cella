@@ -4,7 +4,7 @@ import type { z } from '@hono/zod-openapi';
 import { getColumns } from 'drizzle-orm';
 import type { ActorBinding } from '#/core/context';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
-import { membershipBaseSchema, type PersonalViewKey, personalViewKeys } from '#/modules/memberships/memberships-schema';
+import { type MemberSettingKey, memberSettingKeys, membershipBaseSchema } from '#/modules/memberships/memberships-schema';
 import { pick } from '#/utils/pick';
 
 export type MembershipBase = z.infer<typeof membershipBaseSchema>;
@@ -21,14 +21,14 @@ export const membershipBaseSelect: MembershipBaseSelect = pick(getColumns(member
 /** A membership row's `MembershipBase` fields, by the schema's keys: an app's extra channel id columns come along. */
 export const toMembershipBase = (membership: MembershipBase): MembershipBase => pick(membership, membershipBaseKeys);
 
-/** A membership as `viewerId` may see it; hide, mute and menu order are left out unless it is the viewer's own. */
-export const membershipShownTo = <M extends Pick<MembershipBase, 'userId' | PersonalViewKey>>(
+/** A membership as `readerId` may see it; hide, mute and menu order are left out unless it is the reader's own. */
+export const membershipShownTo = <M extends Pick<MembershipBase, 'userId' | MemberSettingKey>>(
   membership: M,
-  viewerId: string,
-): M | Omit<M, PersonalViewKey> => {
-  if (membership.userId === viewerId) return membership;
+  readerId: string,
+): M | Omit<M, MemberSettingKey> => {
+  if (membership.userId === readerId) return membership;
   const shown = { ...membership };
-  for (const key of personalViewKeys) Reflect.deleteProperty(shown, key);
+  for (const key of memberSettingKeys) Reflect.deleteProperty(shown, key);
   return shown;
 };
 

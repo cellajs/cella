@@ -39,14 +39,17 @@ export interface ModuleNotifications<TRow extends NotificationSubjectRow = Notif
   /** Recipients beyond mentions, each with a notification kind. */
   // biome-ignore lint/style/useConsistentMethodSignatures: a registry holds this for any row, which the method form's looser parameter check allows
   resolveRecipients?(tx: DbOrTx, row: TRow): Promise<NotificationCandidate[]>;
-  /** Grouping/deep-link context id for a row (e.g. the host thread); defaults to the row's own id. */
+  /**
+   * The row's thread: the row that groups its notifications, names them in the inbox, instant email and digest, and
+   * that their link opens. Defaults to the row's own id; a comment's thread is the row it belongs to.
+   */
   // biome-ignore lint/style/useConsistentMethodSignatures: a registry holds this for any row, which the method form's looser parameter check allows
-  resolveContextId?(row: TRow): string;
+  resolveThreadId?(row: TRow): string;
   /** False for a created row whose mentioned users were already told, e.g. a merge; defaults to true. */
   // biome-ignore lint/style/useConsistentMethodSignatures: a registry holds this for any row, which the method form's looser parameter check allows
   readsMentionsOnCreate?(row: TRow): boolean;
-  /** Display names for context ids, read inside a tenant transaction. */
-  loadContextNames?: (tx: DbOrTx, ids: string[]) => Promise<Map<string, string>>;
+  /** Display names for thread ids, read inside a tenant transaction. */
+  loadThreadNames?: (tx: DbOrTx, ids: string[]) => Promise<Map<string, string>>;
 }
 
 /** The notifications a module declares for its product. */
@@ -61,22 +64,22 @@ export function getNotificationSource(entityType: ProductEntityType): Notificati
   return declaration && { entityType, declaration };
 }
 
-/** Live, published rows for the ids, with served columns only and the description only when `body` is set. */
+/** Existing, published rows for the ids, with served columns only and the description only when `body` is set. */
 export async function findSubjectRows(source: NotificationSource, tx: DbOrTx, ids: string[], { body = false } = {}) {
   const table: SubjectTable = getEntityTable(source.entityType);
   const { description, ...columns } = servedColumns(table);
   const rows = await tx
     .select(body ? { ...columns, description } : columns)
     .from(table)
-    .where(liveRowsWhere(table, ids));
+    .where(existingRowsWhere(table, ids));
   // A product row satisfies NotificationSubjectRow; the generic table select is untyped.
   return rows as NotificationSubjectRow[];
 }
 
-async function loadContextNames(source: NotificationSource, tx: DbOrTx, ids: string[]) {
-  if (source.declaration.loadContextNames) return source.declaration.loadContextNames(tx, ids);
+async function loadThreadNames(source: NotificationSource, tx: DbOrTx, ids: string[]) {
+  if (source.declaration.loadThreadNames) return source.declaration.loadThreadNames(tx, ids);
   const table: SubjectTable = getEntityTable(source.entityType);
-  const rows = await tx.select({ id: table.id, name: table.name }).from(table).where(liveRowsWhere(table, ids));
+  const rows = await tx.select({ id: table.id, name: table.name }).from(table).where(existingRowsWhere(table, ids));
   return new Map(rows.map((row) => [String(row.id), String(row.name ?? '')]));
 }
 
@@ -85,17 +88,17 @@ async function loadContextNames(source: NotificationSource, tx: DbOrTx, ids: str
 interface SubjectRef {
   tenantId: string;
   productType: ProductEntityType;
-  /** The subject or context id; a ref with a null id is skipped. */
+  /** The subject or thread id; a ref with a null id is skipped. */
   id: string | null;
 }
 
 /** Display names for the refs' ids, keyed by id. */
-export async function findContextNames(refs: SubjectRef[]): Promise<Map<string, string>> {
+export async function findThreadNames(refs: SubjectRef[]): Promise<Map<string, string>> {
   const names = new Map<string, string>();
   for (const { tenantId, productType, ids } of groupByTenantAndType(refs)) {
     const source = getNotificationSource(productType);
     if (!source) continue;
-    const found = await tenantReadById(tenantId, (tx) => loadContextNames(source, tx, ids));
+    const found = await tenantReadById(tenantId, (tx) => loadThreadNames(source, tx, ids));
     for (const [id, name] of found) names.set(id, name);
   }
   return names;
@@ -114,6 +117,6 @@ export function groupByTenantAndType(refs: SubjectRef[]) {
   return [...groups.values()].map((group) => ({ ...group, ids: [...group.ids] }));
 }
 
-function liveRowsWhere(table: SubjectTable, ids: string[]): SQL | undefined {
+function existingRowsWhere(table: SubjectTable, ids: string[]): SQL | undefined {
   return and(inArray(table.id, ids), isNull(table.deletedAt), publishedWhere(table));
 }

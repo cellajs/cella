@@ -56,7 +56,7 @@ const matchingYjsPublicKey = (privateKey: string | undefined): string | undefine
   return matching === publicKey ? undefined : matching;
 };
 
-/** Each federation's client id and secret, optional: a federation is live only once both are set. */
+/** Each federation's client id and secret, optional: a federation is active only once both are set. */
 const federationSecrets = Object.fromEntries(
   Object.keys(appConfig.federations).flatMap((key) => {
     const prefix = `SSO_${key.toUpperCase()}`;
@@ -75,7 +75,7 @@ const envSchema = z
     // A measured development stack, such as a bench's testbed, leaves out the checks of every answer; a test never does.
     SKIP_AUTHORING_CHECKS: envFlag('false'),
     DATABASE_URL: databaseUrlEnv('runtime_role'),
-    // Admin role, which skips RLS as the tables' owner (no BYPASSRLS); only migrate, seed and maintenance need it.
+    // `admin_role`, the maintenance login, which skips RLS as the tables' owner (no BYPASSRLS); only migrate, seed and maintenance need it.
     DATABASE_ADMIN_URL: appConfig.isLocal ? z.url().default(localDatabaseUrl('dev', 'postgres')) : z.url().optional(),
     // Runtime pool ceiling; each deployed service sets its own in cella/infra/description.yml against max_connections.
     DATABASE_POOL_MAX: z.coerce.number().default(20),

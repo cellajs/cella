@@ -13,13 +13,13 @@ import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { maxLength } from '#/schemas';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders } from '../fixtures';
-import { adminDb, expectRefusal } from '../helpers';
+import { expectRefusal, maintenanceDb } from '../helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestOrgUser, type TestTenant } from './helpers';
 import { holdAttachmentRow, lockWaiters, paragraph, seedAttachment } from './yjs-helpers';
 
-/** A seed's state, for tests that need a document's first state and not its generation. */
+/** A seed's state, for tests that need a document's first state and not its seed id. */
 const seedState = (description: string | null) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
@@ -80,11 +80,11 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
   const withDocument = async () => {
     const live = await seedAttachment(owner, { description: original });
     removals.push(async () => {
-      await adminDb.delete(yjsUpdatesTable).where(eq(yjsUpdatesTable.entityId, live.id));
-      await adminDb.delete(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, live.id));
+      await maintenanceDb.delete(yjsUpdatesTable).where(eq(yjsUpdatesTable.entityId, live.id));
+      await maintenanceDb.delete(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, live.id));
       await live.remove();
     });
-    await adminDb.insert(yjsDocumentsTable).values({
+    await maintenanceDb.insert(yjsDocumentsTable).values({
       entityType: 'attachment',
       entityId: live.id,
       ...ownScope(),
@@ -103,7 +103,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
 
   const serverRowsOf = async (entityId: string) =>
     (
-      await adminDb
+      await maintenanceDb
         .select({ id: yjsUpdatesTable.id })
         .from(yjsUpdatesTable)
         .where(and(eq(yjsUpdatesTable.entityId, entityId), isNull(yjsUpdatesTable.userId)))
@@ -169,7 +169,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
 
   it('must not write while its tenant is suspended or deleted, as tenantGuard refuses every request there', async () => {
     const setStatus = async (status: 'active' | 'suspended' | 'deleted') => {
-      await adminDb.update(tenantsTable).set({ status }).where(eq(tenantsTable.id, owner.tenantId));
+      await maintenanceDb.update(tenantsTable).set({ status }).where(eq(tenantsTable.id, owner.tenantId));
       invalidateCache.tenant(owner.tenantId);
     };
     try {

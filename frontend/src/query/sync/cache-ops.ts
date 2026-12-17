@@ -22,7 +22,7 @@ import { isRow, listRows } from '~/query/lists/list-data';
 import type { RowBase } from '~/query/lists/types';
 import { isTombstone, spliceRowsIntoLists } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
-import type { View } from '~/query/sync/sync-store';
+import type { Lane } from '~/query/sync/sync-store';
 import { hasMutationOfRow } from '~/query/writes/mutation-queue';
 
 /** While true, a remote write skips the row: optimistic state survives until the mutation's answer replaces it. */
@@ -91,27 +91,27 @@ function lacksWrittenRow({ queryKey, state }: Query, entityType: ProductEntityTy
 export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], organizationId: string): void {
   const keys = getEntityQueryKeys(entityType);
   const tombstones = rows.filter(isTombstone);
-  const live = rows.filter((row) => {
+  const toApply = rows.filter((row) => {
     if (isTombstone(row)) return false;
     if (!hasPendingMutationOfRow(entityType, row.id)) return true;
     console.debug(`[CacheOps] Skipping remote apply for ${entityType}:${row.id}, has pending mutation`);
     return false;
   });
-  const references = new Map(live.map((row) => [row.id, findInCache<RowBase>(entityType, row.id)]));
+  const references = new Map(toApply.map((row) => [row.id, findInCache<RowBase>(entityType, row.id)]));
 
   for (const { id } of tombstones) queryClient.removeQueries({ queryKey: keys.detail.byId(id) });
-  for (const row of live) {
+  for (const row of toApply) {
     const guarded = guardYjsOwnedFields(entityType, row, references.get(row.id));
     writeKeepingInvalidated<RowBase>(keys.detail.byId(row.id), (old) => old && { ...old, ...guarded });
   }
 
-  const { seen, spliced, sawFilteredList } = spliceRowsIntoLists(entityType, organizationId, [...tombstones, ...live], (entity, cachedItem) =>
+  const { seen, spliced, sawFilteredList } = spliceRowsIntoLists(entityType, organizationId, [...tombstones, ...toApply], (entity, cachedItem) =>
     guardYjsOwnedFields(entityType, entity, cachedItem ?? references.get(entity.id)),
   );
 
   // A new row that no list takes stays invisible; the cause is a home list cached outside `keys.list.home`.
   if (!sawFilteredList) {
-    for (const row of live) {
+    for (const row of toApply) {
       const homeChannelId = hierarchy.resolveHomeId(entityType, row);
       if (!homeChannelId || seen.has(row.id) || spliced.has(row.id)) continue;
       console.warn(
@@ -123,10 +123,10 @@ export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], 
 
   // Filtered lists filter on the server: a row one lacks may have come to match it, which its next read tells.
   for (const query of queryClient.getQueryCache().findAll({ queryKey: keys.list.org(organizationId) })) {
-    if (query.state.data !== undefined && lacksWrittenRow(query, entityType, live)) query.invalidate();
+    if (query.state.data !== undefined && lacksWrittenRow(query, entityType, toApply)) query.invalidate();
   }
   // A new row is worth a read now: one invalidation per write lets the active lists refetch and place it.
-  const newRows = live.filter((row) => !seen.has(row.id));
+  const newRows = toApply.filter((row) => !seen.has(row.id));
   if (!newRows.length) return;
   void queryClient.invalidateQueries({
     queryKey: keys.list.org(organizationId),
@@ -134,7 +134,7 @@ export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], 
   });
 }
 
-/** The caller invalidates the view of a range that came back short or not `ok`; only `error` may retry. */
+/** The caller invalidates the lane of a range that came back short or not `ok`; only `error` may retry. */
 interface RangeAnswer {
   status: 'ok' | 'overflow' | 'unsupported' | 'refused' | 'error';
   rows: RowBase[];
@@ -146,7 +146,7 @@ const failedRange = (status: Exclude<RangeAnswer['status'], 'ok'>): RangeAnswer 
 
 /** Reads the rows of one range; it writes nothing. */
 export async function fetchRange(
-  { organizationId, productType, afterSeq, untilSeq }: View & SeqRange,
+  { organizationId, productType, afterSeq, untilSeq }: Lane & SeqRange,
   tenantId: string | null,
 ): Promise<RangeAnswer> {
   const label = `${productType} after ${afterSeq} until ${untilSeq}`;
@@ -177,7 +177,7 @@ export async function fetchRange(
     return { status: 'ok', rows, complete: rows.some((row) => (seqOf(row) ?? 0) >= untilSeq) };
   } catch (error) {
     console.warn(`[CacheOps] Range fetch failed for ${label}, falling back to invalidation`, error);
-    // A refusal, as of a view this reader lost, is final.
+    // A refusal, as of a lane this reader lost, is final.
     return failedRange(error instanceof ApiError && error.status < 500 && !isRateLimited(error) ? 'refused' : 'error');
   }
 }

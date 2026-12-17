@@ -6,7 +6,7 @@ import type { UserId } from '#/db/utils/ids';
 import { issueTokens } from '#/modules/auth/core';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import type { InvitationModel } from '#/modules/memberships/invitations-db';
-import { lockPendingInvitations, releaseHeldInvitations, stampInvitationsEmailed } from '#/modules/memberships/invitations-queries';
+import { lockPendingInvitations, releaseDraftInvitations, stampInvitationsEmailed } from '#/modules/memberships/invitations-queries';
 import { sendChannelInviteEmails } from '#/modules/memberships/operations/send-invitation-emails';
 import {
   type InvitationEmailsContext,
@@ -15,7 +15,7 @@ import {
   type TakenInvitationEmails,
   takeInvitationEmails,
 } from '#/modules/memberships/operations/take-invitation-emails';
-import { stampWaitlistRequestEmailed } from '#/modules/requests/requests-queries';
+import { stampWaitlistSubmissionEmailed } from '#/modules/submissions/submissions-queries';
 import { findUserById } from '#/modules/user/user-queries';
 import type { EntityModel } from '#/tables';
 import { log } from '#/utils/logger';
@@ -74,7 +74,7 @@ async function emailInvitations(ctx: DbContext, { ids, organization, by }: Email
     if (!sent) continue;
 
     await stampInvitationsEmailed(ctx, { ids: group.map(({ id }) => id), by });
-    await Promise.all(group.map(({ email }) => stampWaitlistRequestEmailed(ctx, { email })));
+    await Promise.all(group.map(({ email }) => stampWaitlistSubmissionEmailed(ctx, { email })));
     emailed.push(...group);
   }
 
@@ -109,20 +109,20 @@ export async function emailWithinCaps(ctx: DbContext & InvitationEmailsContext, 
   return emailed;
 }
 
-interface EmailHeldInvitationsOpts extends Pick<EmailInvitationsOpts, 'organization'> {
+interface EmailDraftInvitationsOpts extends Pick<EmailInvitationsOpts, 'organization'> {
   /** A published channel and its descendants. */
   channelIds: string[];
 }
 
 /**
- * Emails invitations held during the channel's draft; their release to pending lets only one publish email them.
+ * Emails the channel's draft invitations; their move to pending lets only one publish email them.
  * A failed email waits as pending for a resend; no cap is taken, as each counted toward the tenant's day when made.
  */
-export async function emailHeldInvitations(ctx: DbContext & InvitationEmailsContext, { channelIds, organization }: EmailHeldInvitationsOpts) {
-  const released = await releaseHeldInvitations(ctx, { channelIds });
+export async function emailDraftInvitations(ctx: DbContext & InvitationEmailsContext, { channelIds, organization }: EmailDraftInvitationsOpts) {
+  const released = await releaseDraftInvitations(ctx, { channelIds });
   if (!released.length) return [];
 
   const emailed = await emailWithinCaps(ctx, { invitations: released, organization, taken: nothingTaken() });
-  log.info('Held invitations emailed', { count: emailed.length, released: released.length });
+  log.info('Draft invitations emailed', { count: emailed.length, released: released.length });
   return emailed;
 }

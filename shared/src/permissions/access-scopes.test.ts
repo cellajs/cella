@@ -13,7 +13,7 @@ describe('deriveAccessScopes', () => {
     expect(accessScopes.all).toEqual(['attachment:read', 'attachment:write', 'organization:read', 'organization:write']);
   });
 
-  // A people policy grants only `read`: no scope lets a token change people.
+  // A people policy grants only `read`: no scope lets an access token change people.
   it('derives `user:read` alone for people, and reads no one without it', () => {
     const withPeople = deriveAccessScopes({ ...matrix, user: {} } as unknown as PolicyMatrix);
     expect(withPeople.all).toEqual([...accessScopes.all, 'user:read']);
@@ -35,7 +35,7 @@ describe('deriveAccessScopes', () => {
   });
 });
 
-describe('accessScopes.allows (the key or token mask)', () => {
+describe('accessScopes.allows (the API key or access token mask)', () => {
   it('leaves an unscoped key untouched', () => {
     expect(accessScopes.allows(null, 'attachment', 'delete')).toBe(true);
     expect(accessScopes.allows(undefined, 'organization', 'create')).toBe(true);

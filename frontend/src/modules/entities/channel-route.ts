@@ -57,13 +57,13 @@ export const getNearestAncestorRoute = (channel: EnrichedChannel & { organizatio
 };
 
 /** Sets `param` and `hostParam`: the router strips a search param the target route's `validateSearch` leaves out. */
-function getSubjectSearch({ productType, subjectId, contextId }: ProductLocation): Record<string, string> {
+function getSubjectSearch({ productType, subjectId, threadId }: ProductLocation): Record<string, string> {
   if (!productType || !subjectId) return {};
 
   const { param, hostParam } = getProductDeepLink(productType);
-  // A notification's context defaults to its subject: a `contextId` equal to `subjectId` names no host.
-  const hostId = contextId && contextId !== subjectId ? contextId : undefined;
-  return { ...(param ? { [param]: subjectId } : {}), ...(hostParam && hostId ? { [hostParam]: hostId } : {}) };
+  // A notification's thread defaults to its subject: a `threadId` equal to `subjectId` names no host.
+  const threadToOpen = threadId && threadId !== subjectId ? threadId : undefined;
+  return { ...(param ? { [param]: subjectId } : {}), ...(hostParam && threadToOpen ? { [hostParam]: threadToOpen } : {}) };
 }
 
 /** Only a route from the product's own `pageRoute` has a `hash`. */

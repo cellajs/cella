@@ -1,11 +1,11 @@
 <!-- review:unreviewed -->
 # Sessions and cookies
 
-This document explains how sessions, devices and the auth cookies work.
+This page explains how sessions, devices and the auth cookies work.
 
 ### TL;DR
 
-A session is a random token in a cookie, and the database keeps only its hash. It expires after a week, an account
+A session is a random secret in a cookie, and the database keeps only its hash. It expires after a week, an account
 holds a capped number, and every early end records who ended it and why. Every auth cookie is signed, and only the
 ones a click from an email or a federation's callback must carry are Lax.
 
@@ -17,13 +17,13 @@ A revocation, membership or system role change reaches every process within seco
 
 Sign-ins in one browser do not stack up:
 
-- **One per account.** A browser holds one live session per account.
+- **One per account.** A browser holds one active session per account.
 - **Same-site sign-in.** It ends the session it replaces, even another account's.
 - **Cross-site sign-in.** Another account's session runs out alone, since the sign-in arrives without the old cookie.
 
 A sign-out ends the session and any sign-in in progress before it clears a cookie. A failed sign-out leaves the browser signed in, and the sign-out page offers to try again. A sign-out also clears an opened invitation: the next person at the browser cannot read it. Other accounts' offline work and the device cookie survive a sign-out: it sends no `Clear-Site-Data`.
 
-An ended session keeps its row for the sessions list, stamped with who ended it and why, such as a sign-out, an end from another session or the session cap. Its streams close within a minute. Its collaborative editor sockets and the editor tokens minted before the end lapse within 90 seconds.
+An ended session keeps its row for the sessions list, stamped with who ended it and why, such as a sign-out, an end from another session or the session cap. Its streams close within a minute. Its collaborative editor sockets and the Yjs tokens minted before the end lapse within 90 seconds.
 
 A copied cookie cannot end each new sign-in of the person it was copied from: ending another session asks this one for a [step-up](../AUTHENTICATION.md#step-up).
 
@@ -41,7 +41,7 @@ Auth cookies carry the session and the steps of a sign-in.
 
 | Cookie | What it holds | SameSite |
 | --- | --- | --- |
-| `session` | The session token | Strict |
+| `session` | The session secret | Strict |
 | `session-step-up` | The proof of the session's last step-up, which counts only with it | Strict |
 | `device-id` | The browser's device id | Lax |
 | `magic-requested` | The magic link this browser asked for | Lax |

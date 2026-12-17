@@ -88,9 +88,9 @@ export type ChannelRef = z.infer<typeof channelRefSchema>;
 const integerQuerySchema = (error?: ReturnType<typeof translatedError>) =>
   z.preprocess((value) => (typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value), z.int(error).min(0, error));
 
-const orderSchema = z.enum(['asc', 'desc']);
+const directionSchema = z.enum(['asc', 'desc']);
 
-export type OrderDirection = z.infer<typeof orderSchema>;
+export type OrderDirection = z.infer<typeof directionSchema>;
 
 /** The most results one page holds (AEP-158): absent or 0 means the default, above `max` means `max`. */
 export const maxPageSizeSchema = (max: number) => {
@@ -126,31 +126,31 @@ export const listQuerySchema = pageQuerySchema.extend({
 });
 
 /**
- * A list's `orderBy` (AEP-132), parsed to the `sort` and `order` that `getOrderColumns` takes.
- * @param fallback the order when the param is absent
+ * A list's `orderBy` (AEP-132), parsed to the `field` and `direction` that `getOrderColumns` takes.
+ * @param fallback the `orderBy` when the param is absent
  */
 export const orderByQuerySchema = <const F extends readonly string[]>(fields: F, fallback: `${F[number]} ${OrderDirection}`) => {
-  const sortSchema = z.enum(fields);
+  const fieldSchema = z.enum(fields);
   const values = fields.flatMap((field) => [field, `${field} asc`, `${field} desc`]);
   return z
     .enum(values, translatedError('error:invalid_order_by', { fields: fields.join(', ') }))
     .default(fallback)
     .transform((value) => {
-      const [sort, order = 'asc'] = value.split(' ');
-      return { sort: sortSchema.parse(sort), order: orderSchema.parse(order) };
+      const [field, direction = 'asc'] = value.split(' ');
+      return { field: fieldSchema.parse(field), direction: directionSchema.parse(direction) };
     })
     .openapi({ description: 'A field to order by, then `asc` or `desc`; ascending when left out.', example: fallback });
 };
 
-/** The `sort` and `order` a list query schema's `orderBy` parses to. */
-export type OrderBy<S extends z.ZodType<{ orderBy: { sort: string; order: OrderDirection } }>> = z.infer<S>['orderBy'];
+/** The `field` and `direction` a list query schema's `orderBy` parses to. */
+export type OrderBy<S extends z.ZodType<{ orderBy: { field: string; direction: OrderDirection } }>> = z.infer<S>['orderBy'];
 
 const seqRangeShape = {
   afterSeq: z
     .preprocess((value) => (typeof value === 'string' && /^-?\d+$/.test(value) ? Number(value) : value), z.int())
     .optional()
     .describe(
-      'Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.',
+      'Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not sequenced yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.',
     ),
   untilSeq: integerQuerySchema().optional().describe('Range fetch: the last sequence value to return. Requires afterSeq.'),
 };

@@ -2,7 +2,7 @@
 
 import { hierarchy } from 'shared';
 import { describe, expect, it } from 'vitest';
-import { liveRowColumns } from '../testing/unbound-columns.ts';
+import { existingRowColumns } from '../testing/unbound-columns.ts';
 import type { AccessScope } from './access-scopes.ts';
 import { type Access, checkAccess, checkAccessPerActor, checkAccessPerRow } from './check-access.ts';
 import type { Binding, RowToCheck } from './engine/types.ts';
@@ -20,12 +20,13 @@ const binding: Binding = {
   userId: 'u1',
 } as Binding;
 
+// The fields hold only what the checks read: a full row of the entity type is not needed.
 const row = (id = 'a1'): RowToCheck =>
-  ({ entityType: 'attachment', id, channelIds, fields: { createdBy: 'u1', ...liveRowColumns('attachment') } }) as never;
+  ({ entityType: 'attachment', id, channelIds, fields: { createdBy: 'u1', ...existingRowColumns('attachment') } }) as never;
 
 const admin = (scopes: readonly AccessScope[] | null): Access => ({ actorId: 'u1', bindings: [binding], scopes });
 
-describe('checkAccess with a scoped key or token', () => {
+describe('checkAccess with a scoped API key or access token', () => {
   it('an unscoped access (scopes null, what a session sets) keeps the grants', () => {
     expect(checkAccess(admin(null), 'update', row()).allowed).toBe(true);
     expect(checkAccess({ actorId: 'u1', bindings: [binding], scopes: null }, 'delete', row()).allowed).toBe(true);

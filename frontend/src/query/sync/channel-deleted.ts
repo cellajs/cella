@@ -14,7 +14,7 @@ import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import { invalidateUndelivered } from '~/query/sync/fetch-prioritizer';
 import { isRefetchDue } from '~/query/sync/sync-cursor';
-import { publishRowsMissed, publishRowsRemoved } from '~/query/sync/sync-events';
+import { emitRowsMissed, emitRowsRemoved } from '~/query/sync/sync-events';
 
 const productTypesBelowChannels = () =>
   getRegisteredProductEntityTypes().filter((type) => hierarchy.getOrderedAncestors(type).some((ancestor) => ancestor !== 'organization'));
@@ -41,7 +41,7 @@ function dropChannel(organizationId: string, channelId: string): Set<string> {
   for (const productType of productTypesBelowChannels()) {
     for (const row of removeAtOrInside(productType, channelId)) {
       const homeChannelId = hierarchy.resolveHomeId(productType, row);
-      publishRowsRemoved({ productType, organizationId, channelId: homeChannelId, ids: [row.id], softDeleted: false });
+      emitRowsRemoved({ productType, organizationId, channelId: homeChannelId, ids: [row.id], softDeleted: false });
     }
   }
 
@@ -75,7 +75,7 @@ export function handleChannelDeleted({ organizationId, subjectId }: StreamSignal
 
   // A delete missed while away leaves the unseen recount and the memberships to the catchup that reported it.
   if (droppedIds.size === 0) return;
-  publishRowsMissed({ productTypes });
+  emitRowsMissed({ productTypes });
   const memberships = queryClient.getQueryData(myMembershipsQueryOptions().queryKey)?.results ?? [];
   if (memberships.some(({ channelId }) => droppedIds.has(channelId))) invalidateMemberships();
 }

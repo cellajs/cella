@@ -3,9 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import { createStxForCreate, createStxForDelete, createStxForUpdate, sourceId } from '~/query/writes/stx';
 
-// The stamp shape the backend's stx schema validates (backend/src/schemas/sync-transaction-schemas.ts).
-describe('stx stamps', () => {
-  it("stamps each write with a fresh mutation id and this tab's source, and an update with a valid HLC per changed field", () => {
+// The stx shape the backend's stx schema validates (backend/src/schemas/sync-transaction-schemas.ts).
+describe('stx', () => {
+  it("gives each write a new mutation id and this tab's source, and an update a valid HLC timestamp per changed field", () => {
     const create = createStxForCreate();
     const update = createStxForUpdate(['name', 'status']);
     const remove = createStxForDelete();

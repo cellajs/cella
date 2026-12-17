@@ -12,7 +12,7 @@ const settleDelays = { pauseMs: 400, maxWaitMs: 3000 };
 
 interface DocumentCommitOptions {
   editor: CustomBlockNoteEditor;
-  /** The stored document, as the host holds it. */
+  /** The stored description the editor opens with. */
   defaultValue: string;
   onCommit: (strBlocks: string) => void;
   editable: boolean;
@@ -54,7 +54,7 @@ export function useDocumentCommit({
   // Yjs stores a collaborative document with its uploading blocks; a standalone editor stores what `onCommit` gets.
   const write = () => {
     discardPendingWrite();
-    // Before the skip: a failed paste puts in what a form's stored draft already held
+    // Before the skip: a failed paste puts in what a form's stored unsaved values already held
     checkUntrustedMedia(editor.document);
     const strBlocks = JSON.stringify(collaborative ? editor.document : settledDocument(editor));
     if (strBlocks === defaultValue || strBlocks === lastCommittedRef.current) return;

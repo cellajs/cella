@@ -42,8 +42,8 @@ describe('Accept an invitation token as the signed-in user', async () => {
   const setup = async (opts: { userId?: string | null } = {}) => {
     const organization = await createTestOrganization();
     const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole, organization.tenantId);
-    const invitation = await createInvitation({ token: 'invoked', email: invitedEmail, organization, createdBy: inviter.id, ...opts });
-    return { organization, inviter, ...invitation };
+    const created = await createInvitation({ token: 'invoked', email: invitedEmail, organization, createdBy: inviter.id, ...opts });
+    return { organization, inviter, ...created };
   };
 
   const accept = (cookies: string[]) => call(acceptInvitationToken, { headers: { ...defaultHeaders, Cookie: cookies.join('; ') } });
@@ -51,7 +51,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
   const membershipsOf = (userId: string) => db.select().from(membershipsTable).where(eq(membershipsTable.userId, userId));
 
   it('activates the membership for the account holding the invited address and spends the invitation', async () => {
-    const { organization, token, inactiveMembership, invitationCookie } = await setup();
+    const { organization, token, invitation, invitationCookie } = await setup();
     const me = await createTestUser(invitedEmail);
     const sessionCookie = await createTestSession(me);
 
@@ -65,7 +65,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
     expect(memberships[0].organizationId).toBe(organization.id);
     expect(memberships[0].role).toBe(memberRole);
 
-    expect(await db.select().from(invitationsTable).where(eq(invitationsTable.id, inactiveMembership.id))).toHaveLength(0);
+    expect(await db.select().from(invitationsTable).where(eq(invitationsTable.id, invitation.id))).toHaveLength(0);
     expect(await db.select().from(tokensTable).where(eq(tokensTable.id, token.id))).toHaveLength(0);
   });
 
@@ -132,13 +132,13 @@ describe('Accept an invitation token as the signed-in user', async () => {
     const owner = await createTestUser('owner@example.com');
     const organization = await createTestOrganization();
     // The row is bound to its owner while the token was never linked: possession of the link must not be enough.
-    const { inactiveMembership, invitationCookie } = await createInvitation({
+    const { invitation, invitationCookie } = await createInvitation({
       token: 'invoked',
       email: invitedEmail,
       organization,
       createdBy: owner.id,
     });
-    await db.update(invitationsTable).set({ userId: owner.id }).where(eq(invitationsTable.id, inactiveMembership.id));
+    await db.update(invitationsTable).set({ userId: owner.id }).where(eq(invitationsTable.id, invitation.id));
 
     // Holding the invited address gets the attacker past the address check, to the row's own binding.
     const attacker = await createTestUser(invitedEmail);
@@ -146,7 +146,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
 
     expect(response.status).toBe(404);
     expect(await membershipsOf(attacker.id)).toHaveLength(0);
-    const [still] = await db.select().from(invitationsTable).where(eq(invitationsTable.id, inactiveMembership.id));
+    const [still] = await db.select().from(invitationsTable).where(eq(invitationsTable.id, invitation.id));
     expect(still.userId).toBe(owner.id);
   });
 
@@ -210,7 +210,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
   it('spends the invitation without a duplicate membership when the user is already a member', async () => {
     const organization = await createTestOrganization();
     const me = await createOrganizationAdminUser('my-account@example.com', organization.id, adminRole, organization.tenantId);
-    const { inactiveMembership, invitationCookie } = await createInvitation({ token: 'invoked', email: me.email, organization, createdBy: me.id });
+    const { invitation, invitationCookie } = await createInvitation({ token: 'invoked', email: me.email, organization, createdBy: me.id });
 
     const { response } = await accept([await createTestSession(me), invitationCookie]);
 
@@ -218,7 +218,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
     const memberships = await membershipsOf(me.id);
     expect(memberships).toHaveLength(1);
     expect(memberships[0].role).toBe(adminRole);
-    expect(await db.select().from(invitationsTable).where(eq(invitationsTable.id, inactiveMembership.id))).toHaveLength(0);
+    expect(await db.select().from(invitationsTable).where(eq(invitationsTable.id, invitation.id))).toHaveLength(0);
   });
 });
 

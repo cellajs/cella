@@ -9,8 +9,8 @@ export const resourceLimits = {
   session: {
     /** Grace period after the last client leaves before the relay compacts the session's log and forgets the session. */
     finishDelayMs,
-    /** Live-stamp interval, well inside the sweep's cutoff `finishDelayMs`: no sweep finds a live session orphaned. */
-    liveStampMs: finishDelayMs / 5,
+    /** Active-stamp interval, well inside the sweep's cutoff `finishDelayMs`: no sweep finds an open session orphaned. */
+    activeStampMs: finishDelayMs / 5,
   },
 
   compaction: {
@@ -18,9 +18,9 @@ export const resourceLimits = {
     debounceMs: 3000,
     /** Longest wait for compaction from the first update after the last compaction started: bounds how far viewers lag. */
     maxWaitMs: 10_000,
-    /** First delay before a live session reposts a window the backend could not take; doubles per retry. */
+    /** First delay before an open session reposts a window the backend could not take; doubles per retry. */
     retryMs: 30_000,
-    /** Longest wait between two retries: during a backend outage, one post per live session every 5 minutes. */
+    /** Longest wait between two retries: during a backend outage, one post per open session every 5 minutes. */
     retryMaxMs: 5 * 60e3,
   },
 

@@ -1,7 +1,7 @@
 <!-- review:reviewed by:flipvanhaaren (2026-12-17, 1f43c6db) -->
 # Sync engine
 
-This document explains which data syncs across clients and how it syncs.
+This page explains which data syncs across clients and how it syncs.
 
 ### TL;DR
 
@@ -9,23 +9,23 @@ The server announces changes on a live stream: product rows as **changes**, a fe
 
 ## Selective sync
 
-Only `product` rows sync. A `channel` is a containers for products, the synced content. The template ships organizations (a channel) and attachments (a product).
+Only `product` rows sync. A `channel` is a container for products, the synced content. The template ships organizations (a channel) and attachments (a product).
 
 | Concept | Meaning |
 | --- | --- |
 | **Sequence** | One monotonic counter per organization, shared by all product entity types |
-| **Summary** | Counts and timestamps per channel. Its counts also cover everything below it. The organization's row also holds the frontiers. |
+| **Counter row** | Counts and timestamps per channel. Its counts also cover everything below it. The organization's row also holds the frontiers. |
 | **Frontier** | Newest sequence value of a product type in an organization. It only moves forward. |
 | **Books** | The sequences, counts and frontiers CDC keeps. A rebuild recounts them from the tables. |
 | **Cursor** | Sequence value up to which the client's copy is complete, per product type and organization |
-| **View** | An organization and a product type a client syncs. Catchup authorizes and answers per view. |
-| **Range fetch** | Ordinary list request for the rows stamped between `afterSeq` and `untilSeq`, deleted rows included |
+| **Lane** | An organization and a product type a client syncs. Catchup authorizes and answers per lane. |
+| **Range fetch** | Ordinary list request for the rows sequenced between `afterSeq` and `untilSeq`, deleted rows included |
 | **Tombstone** | Soft-deleted row as a range fetch returns it for the deleted-items period: its id, sequence value and channels, never its content. Absent clients learn the deletion from it |
 | **`stx`** | Envelope on every product write: mutation ID, source ID and per-field HLC timestamps |
 
 ## An example mutation
 
-Renaming attachment `a42` in organization `org1`, with two tabs open:
+Renaming attachment `a42` in organization `org1`, with two browser tabs open:
 
 ```text
 tab A ──PATCH──▶ API ──UPDATE──▶ Postgres
@@ -45,8 +45,8 @@ tab B ◀────── SSE ─────────── change frame .
 
 1. Tab A patches its cached `a42` and sends the edit with its `stx`.
 2. The API stores the edit and answers with the stored row.
-3. CDC reads the commit from the WAL, records an activity and stamps a sequence value.
-4. CDC hands the API one message per type, action and channel.
+3. CDC reads the commit from the WAL, records an activity and sequences the row.
+4. CDC hands the API one message per type, change kind and channel.
 5. The API asks the permission engine which subscribers of `org1` may read the rows, as for a REST request.
 6. Each allowed subscriber gets a change frame of its readable rows, without row data.
 7. Tab A recognizes its own write and fetches nothing.
@@ -70,13 +70,13 @@ Two kinds of frame announce data: `change` and `signal`.
 | About | A `product` row | A fact of a registered type, such as `membership.changed` or `channel.deleted` |
 | Made by | CDC, from a committed row | API code after its commit, or CDC from a captured table |
 | Sent to | Subscribers who may read the row | One user, or the readers of a row |
-| Missed while away | Catchup fetches the sequence gap | Catchup compares a **versioned** signal's version and runs its handler once. An **ephemeral** one is gone |
+| Missed while away | Catchup fetches the sequence gap | Catchup compares a **counted** signal's counter and runs its handler once. An **ephemeral** one is gone |
 
-A signal is versioned when a client that was away must still hear it. A committed row then makes it. A module declares the signals it sends and the handlers that answer them. A signal may name the request whose write it is about. The tab that made that request and holds its answer skips the signal.
+A signal is counted when a client that was away must still hear it. A committed row then makes it. A module declares the signals it sends and the handlers that answer them. A signal may name the request whose write it is about. The browser tab that made that request and holds its answer skips the signal.
 
 The rows below a deleted channel leave by cascade and get no change of their own. In their place, the delete sends one `channel.deleted` to the readers of the deleted channel. It covers the channels inside it too.
 
-An update of a channel row sends the versioned `channel.updated` to that channel's readers. An archive is such an update. When it takes the channels inside along, each of them sends its own. An organization's own update reaches all its readers at once. Its signal carries a spread window, and each client refreshes at its own moment in it.
+An update of a channel row sends the counted `channel.updated` to that channel's readers. An archive is such an update. When it takes the channels inside along, each of them sends its own. An organization's own update reaches all its readers at once. Its signal carries a spread window, and each client refreshes at its own moment in it.
 
 ## Server
 
@@ -84,7 +84,7 @@ An update of a channel row sends the versioned `channel.updated` to that channel
 
 Changes of all product types share one sequence, numbered in commit order. A change delivered twice moves nothing.
 
-Changes go out per product type and channel. After a moment without changes there, the next few go out at once: a person's quick edits reach the other readers without a wait. When changes keep coming, the API bundles the rest into one frame per action and interval, each row once with its latest change.
+Changes go out per product type and channel. After a moment without changes there, the next few go out at once: a person's quick edits reach the other readers without a wait. When changes keep coming, the API holds the rest and sends it as one frame per change kind and interval, each row once with its latest change.
 
 ### Drafts
 
@@ -98,21 +98,21 @@ When an update moves rows where a subscriber can no longer read them, that subsc
 
 **Row access** decides whether a user may read a row. The API checks it for every fetch and before every change frame, against the permission engine's grants. No grant reaches up. An elevated role may read the rows in and below its channel, any other role only those directly in it.
 
-**View access** decides whether a user may see a view's frontier. A frontier needs stronger proof, since it reveals that activity exists. Catchup gives each view one status:
+**Lane status** decides whether a user may see a lane's frontier. A frontier needs stronger proof, since it reveals that activity exists. Catchup gives each lane one status:
 
 | Status | Meaning | Client behavior |
 | --- | --- | --- |
 | `ok` | The user may read every row of the type in the organization | Use the frontier and range fetches |
 | `opaque` | The user may read some of them: their grants reach part of the organization or carry a row condition | Refetch the cached lists on screen and invalidate the others, which refetch when opened. |
-| `forbidden` | The user may read none of them | Skip the view |
+| `forbidden` | The user may read none of them | Skip the lane |
 
-### Shared answers
+### Kept answers
 
-Shared answers keep a `change` from costing one database query per reader. Say 50 members have an organization's attachments open when a colleague renames one. All 50 receive the change frame and fetch the same range at once. Without shared answers, the API runs the same database query 50 times.
+Kept answers stop a `change` from costing one database query per reader. Say 50 members have an organization's attachments open when a colleague renames one. All 50 receive the change frame and fetch the same range at once. Without kept answers, the API runs the same database query 50 times.
 
-With shared answers, every fetch passes the guards as any request does. The first fetch of a **reader class** queries the database. The others of that class take its answer, without a database query and without counting toward the read rate limit. Three rules keep that safe:
+With kept answers, every fetch passes the guards as any request does. The first fetch of a **reader class** queries the database. The others of that class take its answer, without a database query and without counting toward the read rate limit. Three rules keep that safe:
 
-- A reader class holds the reader's read grants, its roles in the organization and the access scopes of its API key or token. Readers who differ in any of them never share an answer.
+- A reader class holds the reader's read grants, its roles in the organization and the access scopes of its API key or access token. Readers who differ in any of them never take one kept answer.
 - A kept answer serves only the URL it was made for, lasts seconds and never outlives a tenant write of its API process: the writer's next fetch queries the database.
 - A product list route opts in with `xCache` only when its answer to a range fetch depends on the reader class and the URL alone: no row carries a field that differs per user.
 
@@ -120,7 +120,7 @@ With shared answers, every fetch passes the guards as any request does. The firs
 
 ### Changes
 
-A change frame names each changed row with its sequence value and the write that changed it. The client answers by the row's action:
+A change frame names each changed row with its sequence value and the write that changed it. The client answers by the change kind:
 
 - **Create or update:** fetch the row and patch it into the caches.
 - **Delete:** fetch its tombstone, or invalidate its lists when no row is left.
@@ -131,13 +131,13 @@ A frame for a write of many rows names them by id alone. For a very large write,
 
 ### Catchup
 
-Catchup fetches what the cached lists missed. It runs on every connection before the stream goes live, once the persisted cache is restored. A tab killed meanwhile fetches the gap again at its next catchup. The client posts a view per product type of each of the user's organizations. The answer holds:
+Catchup fetches what the cached lists missed. It runs each time the stream opens, before it goes live, once the persisted cache is restored. A browser tab killed meanwhile fetches the gap again at its next catchup. The client posts a lane per product type of each of the user's organizations. The answer holds:
 
-- each view's status
-- an `ok` view's frontier
-- each organization's signal versions
+- each lane's status
+- an `ok` lane's frontier
+- each organization's signal counters
 
-A view behind its frontier hands the gap to the fetch prioritizer. A view without a cursor or a cached list takes the frontier as its cursor and [invalidates](#freshness) what it has cached. The views of a newly joined organization have no cursor.
+A lane behind its frontier hands the gap to the fetch prioritizer. A lane without a cursor or a cached list takes the frontier as its cursor and [invalidates](#freshness) what it has cached. The lanes of a newly joined organization have no cursor.
 
 ### SSE wire
 
@@ -152,16 +152,16 @@ The client queues each range fetch. Whether its rows are on screen decides when 
 - **On screen:** at once.
 - **Any other:** in the background.
 
-Changes announced while a range fetch of their view runs join the next one. After a [rebuild of the books](#what-happens-when), the client refetches through the same tiers.
+Changes announced while a range fetch of their lane runs join the next one. After a [rebuild of the books](#what-happens-when), the client refetches through the same tiers.
 
 ### Freshness
 
-**A cached product query holds every change up to its view's cursor, or it is invalidated.** The cursor moves in the step that patches the queries or invalidates them, and the persister stores both together.
+**A cached product query holds every change up to its lane's cursor, or it is invalidated.** The cursor moves in the step that patches the queries or invalidates them, and the persister stores both together.
 
-An invalidated query refetches when it is opened, and a list of an `ok` view also when the [background fill](./CLIENT.md#cold-start-to-live) fetches it. Only that refetch makes it fresh. Offline, an invalidated list shows as it is and refetches on reconnect. Sync invalidates:
+An invalidated query refetches when it is opened, and a list of an `ok` lane also when the [background fill](./CLIENT.md#cold-start-to-live) fetches it. Only that refetch makes it fresh. Offline, an invalidated list shows as it is and refetches on reconnect. Sync invalidates:
 
 - a list it cannot patch whole, such as a filtered one
-- every query of a view when a range came back short or too long
+- every query of a lane when a range came back short or too long
 - every query of an organization where the user's roles changed
 - every synced query after a [rebuild of the books](#what-happens-when)
 
@@ -169,18 +169,18 @@ Synced product queries never go stale on their own while the stream is healthy. 
 
 ### Unseen tracking
 
-Unseen tracks counts of rows that are recent, published and not yet seen. An exact server recount replaces them after catchup and when they go stale. A tab sends the rows it saw at intervals and when it hides. A tab killed while in view loses the marks since its last send, and the next recount counts those rows as unseen again.
+Unseen tracks counts of rows that are recent, published and not yet seen. An exact server recount replaces them after catchup and when they go stale. A browser tab sends the rows it saw at intervals and when it hides. A tab killed while in view loses the marks since its last send, and the next recount counts those rows as unseen again.
 
 ## Embeddings
 
 A product can reference other products through an id array column. The **host** row holds the ids and each referenced row is **embedded**. Declare the relationship in `appConfig.productEmbeddings` and the sync engine handles the rest.
 
-Host and embedded rows sync independently. An embedded row's change patches its copies inside cached host rows. A host write adds only ids of live rows in its organization that its writer may read, and keeps the ids the host already holds.
+Host and embedded rows sync independently. An embedded row's change patches its copies inside cached host rows. A host write adds only ids of existing rows in its organization that its writer may read, and keeps the ids the host already holds.
 
 CDC strips a deleted row's id from its hosts. The embedding's `lifecycle` decides the rest:
 
 - `shared`: embedded rows live on their own.
-- `owned`: an embedded row lives while a host references it. The nightly retention run soft-deletes one that no live host references.
+- `owned`: an embedded row lives while a host references it. The nightly retention run soft-deletes one that no existing host references.
 
 The sync engine keeps no usage counts. Derive one on the client from the synced host rows, such as the tasks with a label. When a list holds only some of the hosts, such as a board that leaves out tasks accepted long ago, a route of your app counts the rest.
 
@@ -190,18 +190,18 @@ A side effect an embedding cannot express, such as seeding rows when a project i
 
 A product binding makes a row part of one host row, which decides who may read it ([Bound rows](./PERMISSIONS.md#bound-rows)). A bound row has no sync path of its own:
 
-- CDC gives it no sequence value and no place in the summary. Range fetches and other lists leave it out.
+- CDC gives it no sequence value and no place in the counter rows. Range fetches and other lists leave it out.
 - The stream carries no frame for it, a delete included.
-- The product binding's trigger moves the host's `boundVersion` with a server `stx` at every write of a published bound row. CDC records that as a change of the host, which reaches the host's readers. Notifications skip it: the bound row's own type tells its readers.
-- The trigger touches live hosts alone, and the purge of a tombstone touches none.
+- The product binding's trigger moves the host's `boundCounter` with a server `stx` at every write of a published bound row. CDC records that as a change of the host, which reaches the host's readers. Notifications skip it: the bound row's own type tells its readers.
+- The trigger touches existing hosts alone, and the purge of a tombstone touches none.
 - A bound row keeps its host. The trigger refuses an update that changes the column, except on a draft without a host, which may take one before its publish, once. A draft is no row of the change feed: its publish arrives as the create of a bound row, and no reader holds a copy to drop.
 - A write locks a bound row's host before the row, as the template does when it loads a product for an update and when it deletes one. An app write that locks bound rows itself takes their hosts first, or it deadlocks with a write of the host that reaches its bound rows.
 
 The template has no route or hook for bound rows. An app lists them by host, from a route of its own that loads the host first and checks the bound type's access scope.
 
-The client keys the list by the host's id and `boundVersion`: a new version on the cached host refetches it. The new key starts from the rows of the one before, or a row a mutation still holds drops from the list until it settles. The host's `seq` would miss a change: a tab's own write of the host can replace the frame of a touch, and its response carries the `seq` from before that touch.
+The client caches the list under the host's id and `boundCounter`: a new counter on the cached host refetches it. The new query key starts from the rows of the one before, or a row a mutation still holds drops from the list until it settles. The host's `seq` would miss a change: a browser tab's own write of the host can replace the frame of a touch, and its response carries the `seq` from before that touch.
 
-A host table holds `boundVersion: integer().notNull().default(0)`, and no foreign key sets the host column to null: the API checks both at load. `pnpm generate` writes the triggers and the release verify checks them. To remove a product binding, drop its triggers and their function in a migration of your own before you drop either column: a trigger left behind fails every write of its table once a column it uses is gone.
+A host table holds `boundCounter: integer().notNull().default(0)`, and no foreign key sets the bound host column to null: the API checks both at boot. `pnpm generate` writes the triggers and the release verify checks them. To remove a product binding, drop its triggers and their function in a migration of your own before you drop either column: a trigger left behind fails every write of its table once a column it uses is gone.
 
 A product binding declared over a table that holds rows changes which of them the books count. Run `pnpm sync rebuild` once CDC runs the release that declares it. Every client then fetches its synced lists again.
 
@@ -211,22 +211,22 @@ A row that already names a host in that column is readable only when the host is
 
 A product mutation patches the cache optimistically and reconciles with the stored row. Offline, an edit pauses in the persisted replay queue.
 
-A write is sent again until the server decides it: a lost connection, a gateway error or a rate limit decides nothing, and later writes of its type wait behind it. Any other answer settles it at once. A queue restored after a reload or a sign-in replays once the cache is restored.
+A write is sent again until the server decides it: a network failure, a gateway error or a rate limit decides nothing, and later writes of its type wait behind it. Any other answer settles it at once. A queue restored after a reload or a sign-in replays once the cache is restored.
 
-The attachment module sends a tab's writes in order. Updates queued one behind another go as one batch, and an online write waits behind a queued one. A row edited more than once offline goes as one update. A row the server refuses fails its own update alone.
+The attachment module sends a browser tab's writes in order. Updates queued one behind another go as one batch, and an online write waits behind a queued one. A row edited more than once offline goes as one update. A row the server refuses fails its own update alone.
 
 ### Merge metadata
 
 Synced tables store the latest `stx` and a hybrid logical clock (HLC) timestamp per scalar field. The merge is deterministic last-writer-wins. Array fields merge `{ add, remove }` deltas.
 
-- **Online write:** a device clock that runs behind cannot lose an edit, since the server stamps a fresh HLC.
-- **Replayed write:** keeps its intent time by its device's clock, and loses to an edit stamped later.
+- **Online write:** a device clock that runs behind cannot lose an edit, since the server gives it a fresh HLC timestamp.
+- **Replayed write:** keeps its intent time by its device's clock, and loses to an edit with a later HLC timestamp.
 - **No conflict response:** losing fields are skipped. A write that loses every field writes nothing.
-- **Future stamp:** one too far ahead of the server's clock loses to the next write of its field.
+- **Future timestamp:** one too far ahead of the server's clock loses to the next write of its field.
 
 ### Paused writes
 
-Paused mutations persist to IndexedDB as they queue and survive a reload or a crash. Their variables carry everything a replay needs, including the `stx` minted at intent time. Each tab keeps its own queue. A tab that starts takes over the queue of a closed one. The attachment module is the reference.
+Paused mutations persist to IndexedDB as they queue and survive a reload or a crash. Their variables carry everything a replay needs, including the `stx` minted at intent time. Each browser tab keeps its own queue. A tab that starts takes over the queue of a closed one. The attachment module is the reference.
 
 The queue can reason about pending work, since a product's create, update and delete each carry one fixed shape:
 
@@ -234,12 +234,12 @@ The queue can reason about pending work, since a product's create, update and de
 - **Cancel:** an offline delete of every row of a create never sent cancels that create.
 - **Hold:** while a row has a pending mutation, remote edits and list fetches leave it alone.
 - **Settle:** when a row's last pending mutation settles, the stored row replaces the cached one.
-- **Restore:** a refused delete puts its rows back.
+- **Put back:** a refused delete puts its rows back.
 - **Order:** edits and deletes of a row wait for its attempted create, which may have committed.
 
 A paused mutation can outlive the release that queued it. A release that changes a mutation's own shape declares a version and an upgrade. A mutation no upgrade can handle is dropped.
 
-A replay the server refuses with a 4xx rolls back and toasts, as a live edit does. A replay that meets a lost session stays queued for the same user's next sign-in. A write refused with `update_required`, the answer to a page on another release, is held and sent again until the releases match ([A new release](./CLIENT.md#a-new-release)).
+A replay the server refuses with a 4xx rolls back and toasts, as an online write does. A replay that meets a lost session stays queued for the same user's next sign-in. A write refused with `update_required`, the answer to a page on another release, is held and sent again until the releases match ([A new release](./CLIENT.md#a-new-release)).
 
 A create sent again is idempotent by its row ids, and a delete by its mutation id. Rows an earlier attempt deleted count as deleted, not refused. An update has no such check.
 
@@ -249,7 +249,7 @@ Fetches and writes never wait for CDC. When CDC is down or behind, the API still
 
 ### REST fallback
 
-Losing the stream costs live updates and nothing else. Lists refetch when opened, since synced queries go stale with time. The client reconnects with backoff. The next catchup fetches what its cursors miss.
+Losing the stream costs live changes and nothing else. Lists refetch when opened, since synced queries go stale with time. The client reconnects with backoff. The next catchup fetches what its cursors miss.
 
 ### What happens when
 
@@ -259,17 +259,17 @@ The client's own catchup repairs missed frames ([Failure modes](./sync-engine/FA
 | --- | --- | --- | --- |
 | A client's stream is down | The app works as a REST app. Lists refetch when opened | Catchup | Ephemeral signals |
 | CDC is down or behind | Other users' changes arrive late and in order. In a longer outage lists refetch when opened | CDC continues from the slot | Nothing |
-| The API restarts or closes a stream whose client no longer takes frames | Streams reconnect | Catchup fetches the gap and compares signal versions | Ephemeral signals, and mentions and push notifications of that moment |
+| The API restarts or closes a stream whose client no longer takes frames | Streams reconnect | Catchup fetches the gap and compares signal counters | Ephemeral signals, and mentions and push notifications of that moment |
 | The books are wrong or emptied | Every client refetches once | A rebuild from the tables | Nothing |
-| The slot is lost, or the database restored from a backup | Live updates stop until CDC has a new slot. Then every client refetches once | A new slot and a rebuild | Activities and notifications of rows changed meanwhile. With a restore, everything after the backup |
-| One change can never be processed | Live updates pause until a fix ships or the slot is dropped. After a drop every client refetches once | A fix lets CDC continue. A dropped slot is made anew and the books rebuilt | Nothing after a fix. After a drop, activities and notifications of the backlog |
+| The slot is lost, or the database restored from a backup | Live changes stop until CDC has a new slot. Then every client refetches once | A new slot and a rebuild | Activities and notifications of rows changed meanwhile. With a restore, everything after the backup |
+| One change can never be processed | Live changes pause until a fix ships or the slot is dropped. After a drop every client refetches once | A fix lets CDC continue. A dropped slot is made anew and the books rebuilt | Nothing after a fix. After a drop, activities and notifications of the backlog |
 | A discarded transaction: a migration's writes, or one past CDC's size limit | Every client refetches once, the lists on screen first | CDC discards it and rebuilds the books at its commit | Its activities and notifications |
 | A device was away longer than tombstones live | It refetches what it holds of each organization once | Catchup starts over | Nothing |
-| A user's read rate limit is spent: a busy board, a large import or replay, several tabs | Fetches wait and live updates pause until the limit allows them again. A warning names the wait, and a page the user opens meanwhile shows what is cached | The waiting fetches run once the wait ends, queued range fetches included | Nothing |
+| A user's read rate limit is spent: a busy board, a large import or replay, several browser tabs | Fetches wait and live changes pause until the limit allows them again. A warning names the wait, and a page the user opens meanwhile shows what is cached | The waiting fetches run once the wait ends, queued range fetches included | Nothing |
 
 After a rebuild, the API ends every open stream. Each client refetches its synced cache once, at its own moment within half a minute. What is on screen refetches then. The rest is [invalidated](#freshness).
 
-### Multiple tabs
+### Multiple browser tabs
 
 One leader tab holds the stream, runs catchup and forwards what it receives to the other tabs. Each tab applies it against its own cursors and cache. A tab that joins as a follower runs one catchup of its own. Another tab takes over when the leader closes.
 

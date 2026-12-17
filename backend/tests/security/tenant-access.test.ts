@@ -5,7 +5,7 @@ import { batchCreateOrganizations } from 'sdk';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoidTenant } from 'shared/utils/nanoid';
 import { afterAll, describe, expect, it } from 'vitest';
-import { baseDb as db, getAdminDb } from '#/db/db';
+import { baseDb as db, getMaintenanceDb } from '#/db/db';
 import { clearTenantCache } from '#/middlewares/guard/tenant-cache';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
@@ -131,8 +131,8 @@ describe('Tenant access', async () => {
       });
 
     // The trigger fails the creator's membership insert after the organization insert, like a lost connection.
-    const adminDb = getAdminDb('test trigger');
-    await adminDb.execute(
+    const maintenanceDb = getMaintenanceDb('test trigger');
+    await maintenanceDb.execute(
       sql.raw(`
         CREATE OR REPLACE FUNCTION test_fail_membership_insert() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN RAISE EXCEPTION 'membership insert refused by a test trigger'; END $$;
@@ -143,7 +143,7 @@ describe('Tenant access', async () => {
     try {
       expect((await create()).response.status).toBe(500);
     } finally {
-      await adminDb.execute(
+      await maintenanceDb.execute(
         sql.raw('DROP TRIGGER IF EXISTS test_fail_membership_insert ON memberships; DROP FUNCTION IF EXISTS test_fail_membership_insert();'),
       );
     }

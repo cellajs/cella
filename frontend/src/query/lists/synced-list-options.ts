@@ -46,7 +46,7 @@ type AnyListOptions = ListOptions<{ queryKey: QueryKey }> | PagedListOptions<{ q
 /** Query-core cancels a read that took the query's own signal once its last observer leaves, discarding the read. */
 const neverAborted = new AbortController().signal;
 
-/** The rows of the entity type's mutations that a list read must not undo. */
+/** The rows of the entity type's mutations that a list fetch must not undo. */
 interface PendingRows {
   ids: Set<string>;
   deleted: Set<string>;

@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
 import { MailIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { type GetAuthHealthResponse, sendMagicLink } from 'sdk';
+import { type GetSignInOfferResponse, sendMagicLink } from 'sdk';
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import { ApiError } from '~/lib/api';
 import { type AuthAlternative, AuthAlternatives } from '~/modules/auth/auth-alternatives';
@@ -20,7 +20,7 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import { Button } from '~/modules/ui/button';
 
 /** Landing step for a signed-out visitor holding an invitation. */
-export function InvitationStep({ tokenData, federations }: { tokenData: RedeemedLink; federations?: GetAuthHealthResponse['federations'] }) {
+export function InvitationStep({ tokenData, federations }: { tokenData: RedeemedLink; federations?: GetSignInOfferResponse['federations'] }) {
   const { t } = useTranslation();
   const { redirect } = useSearch({ from: '/_public/auth/authenticate' });
 

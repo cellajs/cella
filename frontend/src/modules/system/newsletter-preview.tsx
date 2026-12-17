@@ -4,15 +4,15 @@ import { Suspense } from 'react';
 import { appConfig } from 'shared';
 import { systemUploadPrefix } from 'shared/upload-visibility';
 import { BlockNoteFullHtml } from '~/modules/common/blocknote/lazy-full-html';
-import { useDraftStore } from '~/modules/common/form/draft-store';
+import { useUnsavedStore } from '~/modules/common/form/unsaved-store';
 import { Spinner } from '~/modules/common/spinner';
 import { newsletterFormId } from '~/modules/system/create-newsletter-form';
 
 export function NewsletterPreview() {
-  // The write tab saves its draft when it unmounts, so the store holds what it last showed.
-  const draft = useDraftStore((state) => state.getForm(newsletterFormId));
-  const subject = typeof draft?.subject === 'string' ? draft.subject : '';
-  const content = typeof draft?.content === 'string' ? draft.content : '';
+  // The write tab stores its unsaved values when it unmounts: the store holds what it last showed.
+  const unsaved = useUnsavedStore((state) => state.getForm(newsletterFormId));
+  const subject = typeof unsaved?.subject === 'string' ? unsaved.subject : '';
+  const content = typeof unsaved?.content === 'string' ? unsaved.content : '';
 
   return (
     <section className="mt-5 rounded-lg border p-6 leading-normal">

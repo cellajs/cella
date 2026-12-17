@@ -14,7 +14,7 @@ export const defaultHook: Hook<unknown, Env, '', unknown> = (result, ctx) => {
     const issue = result.error.issues[0];
     const { message, code } = issue;
 
-    // A page on another release may send a body this release cannot read: it holds the write and looks for its update.
+    // A page on another release may send a body this release cannot read: it holds the write and looks for the new release.
     if (isFromAnotherRelease(ctx)) throw new AppError(400, 'update_required', 'warn', { message, meta: { field: issue.path.join('.') } });
 
     // A custom type from `refineWithType` has its own texts; any other issue takes `form.{code}` and Zod's message.

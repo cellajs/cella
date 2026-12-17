@@ -28,7 +28,7 @@ export const closeSessions = (userId: string, sessionIds: string[] | 'all', reas
 };
 
 /**
- * Ends the user's selected live sessions; a revoked session is never stamped again.
+ * Ends the user's selected active sessions; a revoked session is never stamped again.
  * In a surrounding transaction, call it last: the sessions close at once, before the stamps commit.
  * @returns The stamped sessions, secret stripped; empty for sessions that had already ended.
  */
@@ -55,7 +55,7 @@ export const revokeSessions = async (ctx: DbContext, opts: RevokeSessionsOpts): 
 };
 
 /**
- * Ends all live sessions that came through the connection; the users' other sessions and OAuth sessions stay.
+ * Ends all active sessions that came through the connection; the users' other sessions and OAuth sessions stay.
  * Call it last in the surrounding transaction, like `revokeSessions`.
  */
 export const revokeConnectionSessions = async (ctx: DbContext, { connectionId, by }: { connectionId: string; by: ActorId }) => {

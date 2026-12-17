@@ -5,10 +5,10 @@ import { testYjsDatabaseUrl } from 'shared/testing/test-db';
 import { testYjsTokenPublicKey } from 'shared/testing/yjs-token-keys';
 import { defineProject } from 'vitest/config';
 
-const testMode = process.env.TEST_MODE || 'core';
+const testSuite = process.env.TEST_SUITE || 'core';
 
 const excludePatterns = ['**/node_modules/**'];
-if (testMode === 'core') excludePatterns.push('src/tests/integration/**');
+if (testSuite === 'core') excludePatterns.push('src/tests/integration/**');
 
 export default defineProject({
   resolve: {
@@ -20,7 +20,7 @@ export default defineProject({
     name: 'yjs',
     testTimeout: 15000,
     hookTimeout: 15000,
-    globalSetup: testMode === 'full' ? './src/tests/integration/global-setup.ts' : undefined,
+    globalSetup: testSuite === 'full' ? './src/tests/integration/global-setup.ts' : undefined,
     setupFiles: ['./src/tests/setup.ts'],
     include: ['src/**/*.test.ts'],
     exclude: excludePatterns,

@@ -35,12 +35,12 @@ export function htmlToExcerpt(html: string, maxLength: number): string {
 
 /**
  * One digest line as HTML from `c:email.digest_line.<kind>`.
- * @param contextTitle - Title of the row the notification is about; empty renders as `-`.
+ * @param threadTitle - Title of the notification's thread; empty renders as `-`.
  * @returns The line, safe to place in the digest's HTML list.
  */
-export function describeDigestRow(kind: string, contextTitle: string, lng: string): string {
+export function describeDigestRow(kind: string, threadTitle: string, lng: string): string {
   // `defaultValue` opens the types to a key built from the kind; the generic line always resolves before it.
-  return i18n.t([`c:email.digest_line.${kind}`, 'c:email.digest_line.default'], { lng, title: contextTitle || '-', defaultValue: '' });
+  return i18n.t([`c:email.digest_line.${kind}`, 'c:email.digest_line.default'], { lng, title: threadTitle || '-', defaultValue: '' });
 }
 
 /**

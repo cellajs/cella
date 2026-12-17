@@ -6,7 +6,7 @@ import type { XMiddlewareHandler } from '#/core/openapi-extensions';
 import { xMiddleware } from '#/core/x-middleware';
 
 /**
- * `createXRoute` runs it after the first guard of every route a key or token reaches; a session is never narrowed.
+ * `createXRoute` runs it after the first guard of every route an API key or access token reaches; a session is never narrowed.
  * The engine still checks each entity type a handler touches.
  * @throws AppError 403 `forbidden` with `reason: 'insufficient_scope'` and the route's `scope`, before any row is read.
  */

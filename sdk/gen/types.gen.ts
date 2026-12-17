@@ -59,7 +59,7 @@ export type ApiError = {
 };
 
 /**
- * The request carries no valid session, API key or access token, or it expired. Sign in again, or send a valid key or token.
+ * The request carries no valid session, API key or access token, or it expired. Sign in again, or send a valid API key or access token.
  */
 export type UnauthorizedError = ApiError & {
   status?: 401;
@@ -173,7 +173,7 @@ export type Attachment = {
   convertedContentType: string | null;
   size: number;
   /**
-   * Storage object keys per variant, keyed by variant name; only generated variants are present.
+   * Storage keys by variant name; only generated variants are present.
    */
   keys: {
     original: string;
@@ -182,7 +182,7 @@ export type Attachment = {
     converted?: string;
   };
   /**
-   * When the file became readable beyond its uploader; null while only an unpublished document holds it.
+   * When the file became readable beyond its uploader; null while only a draft row holds it.
    */
   publishedAt: string | null;
   organizationId: string;
@@ -244,7 +244,7 @@ export type ChannelBase = {
 };
 
 /**
- * How the signed-in user signs in: the institutions of their organizations (connected or not), proven addresses besides the primary, passkeys, TOTP, and their live sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
+ * How the signed-in user signs in: the institutions of their organizations (with an identity added or not), proven addresses besides the primary, passkeys, TOTP, and their active sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
  */
 export type MeAuth = {
   institutions: Array<{
@@ -258,7 +258,7 @@ export type MeAuth = {
       name: string;
     };
     /**
-     * Every identity the account holds through this connection; empty when not connected
+     * Every identity the account holds through this connection; empty when none was added
      */
     identities: Array<{
       id: string;
@@ -508,15 +508,15 @@ export type StreamSignal = {
    */
   subjectId: string | null;
   /**
-   * A versioned signal's version on its organization after the change it is about, as catchup returns it; absent on any other signal, from CDC of an earlier release and on a change delivered again
+   * A counted signal's counter on its organization after the change it is about, as catchup returns it; absent on any other signal, from CDC of an earlier release and on a change delivered again
    */
-  version?: number;
+  counter?: number;
   /**
    * The request whose write the signal is about, as its `X-Request-Id` response header named it; absent on a signal no request wrote
    */
   requestId?: string;
   /**
-   * Server-suggested spread window (ms) of a signal sent to every reader of an organization: each client acts on it at its own slot in the window. Absent on a signal to a narrower audience
+   * Server-suggested spread window (ms) of a signal sent to every reader of an organization: each client acts on it at its own moment in the window. Absent on a signal to a narrower audience
    */
   spreadWindow?: number;
 };
@@ -563,11 +563,11 @@ export type LtiInstallation = {
   name: string;
   logoUri: string | null;
   /**
-   * The domain the LTI tool names itself by: a label it picks, which its addresses need not lie on
+   * The domain the LTI tool names itself by: a label it picks, which its URLs need not lie on
    */
   domain: string;
   /**
-   * The distinct origins the LTI tool's launches go to: its login initiation, redirect and target addresses. What an approval trusts
+   * The distinct origins the LTI tool's launches go to: its login initiation, redirect and target URLs. What an approval trusts
    */
   launchOrigins: Array<string>;
   /**
@@ -576,15 +576,15 @@ export type LtiInstallation = {
   keySetOrigin: string;
   description: string | null;
   /**
-   * The LTI tool's home page, an HTTPS address it named; null when it named none
+   * The LTI tool's home page, an HTTPS URL it named; null when it named none
    */
   clientUri: string | null;
   /**
-   * Its terms of service, an HTTPS address it named; null when it named none
+   * Its terms of service, an HTTPS URL it named; null when it named none
    */
   tosUri: string | null;
   /**
-   * Its privacy policy, an HTTPS address it named; null when it named none
+   * Its privacy policy, an HTTPS URL it named; null when it named none
    */
   policyUri: string | null;
   /**
@@ -708,7 +708,7 @@ export type UploadToken = {
 };
 
 /**
- * A user's membership in a channel without its audit fields: the role it grants, plus the member's own hide, mute and menu order. Returned for the signed-in user's own memberships, and as `included.membership` on a channel they belong to.
+ * A user's membership in a channel without its writer fields: the role it grants, plus the member's own hide, mute and menu order. Returned for the signed-in user's own memberships, and as `included.membership` on a channel they belong to.
  */
 export type MembershipBase = {
   id: string;
@@ -878,18 +878,6 @@ export type Organization = {
 };
 
 /**
- * A message from the public site: a contact message, a waitlist sign-up or an info request. Anyone can send one, signed in or not; system admins list them.
- */
-export type Request = {
-  createdAt: string;
-  id: string;
-  message: string | null;
-  email: string;
-  kind: 'waitlist' | 'info' | 'contact';
-  invited: boolean;
-};
-
-/**
  * An actor that is not a person, in one tenant: API keys run as it, and it holds role bindings like a member holds memberships. An organization admin creates one, for example with Create API key in organization settings.
  */
 export type ServiceAccount = {
@@ -928,6 +916,18 @@ export type ApiKey = {
   revokedAt: string | null;
   createdBy: ActorRef | null;
   createdAt: string;
+};
+
+/**
+ * A message from the public site: a contact message, a waitlist sign-up or an info request. Anyone can send one, signed in or not; system admins list them.
+ */
+export type Submission = {
+  createdAt: string;
+  id: string;
+  message: string | null;
+  email: string;
+  kind: 'waitlist' | 'info' | 'contact';
+  invited: boolean;
 };
 
 /**
@@ -1070,7 +1070,7 @@ export type ListAttachmentsData = {
      */
     q?: string;
     /**
-     * Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.
+     * Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not sequenced yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.
      */
     afterSeq?: number;
     /**
@@ -1139,7 +1139,7 @@ export type ListAttachmentsResponses = {
           createdAt: string;
           seq: number;
           /**
-           * When the file became readable beyond its uploader; null while only an unpublished document holds it.
+           * When the file became readable beyond its uploader; null while only a draft row holds it.
            */
           publishedAt: string | null;
           organizationId: string;
@@ -1155,7 +1155,7 @@ export type ListAttachmentsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -1375,7 +1375,7 @@ export type BatchCreateAttachmentsData = {
     contentType: string;
     size: number;
     /**
-     * Storage object keys per variant, keyed by variant name; only generated variants are present.
+     * Storage keys by variant name; only generated variants are present.
      */
     keys: {
       original: string;
@@ -1864,7 +1864,7 @@ export type OpenAttachmentShareData = {
     tenantId: string;
   };
   query?: never;
-  url: '/public/tenants/{tenantId}/attachments:open-share';
+  url: '/share/tenants/{tenantId}/attachments:open-share';
 };
 
 export type OpenAttachmentShareErrors = {
@@ -1927,7 +1927,7 @@ export type PresignAttachmentShareUrlsData = {
     tenantId: string;
   };
   query?: never;
-  url: '/public/tenants/{tenantId}/attachments:presign-share-urls';
+  url: '/share/tenants/{tenantId}/attachments:presign-share-urls';
 };
 
 export type PresignAttachmentShareUrlsErrors = {
@@ -1980,14 +1980,14 @@ export type PresignAttachmentShareUrlsResponses = {
 
 export type PresignAttachmentShareUrlsResponse = PresignAttachmentShareUrlsResponses[keyof PresignAttachmentShareUrlsResponses];
 
-export type GetAuthHealthData = {
+export type GetSignInOfferData = {
   body?: never;
   path?: never;
   query?: never;
-  url: '/auth/health';
+  url: '/auth/sign-in-offer';
 };
 
-export type GetAuthHealthErrors = {
+export type GetSignInOfferErrors = {
   /**
    * Bad request
    */
@@ -1998,11 +1998,11 @@ export type GetAuthHealthErrors = {
   429: TooManyRequestsError;
 };
 
-export type GetAuthHealthError = GetAuthHealthErrors[keyof GetAuthHealthErrors];
+export type GetSignInOfferError = GetSignInOfferErrors[keyof GetSignInOfferErrors];
 
-export type GetAuthHealthResponses = {
+export type GetSignInOfferResponses = {
   /**
-   * Auth health status
+   * Sign-in offer
    */
   200: {
     restrictedMode: boolean;
@@ -2024,7 +2024,7 @@ export type GetAuthHealthResponses = {
   };
 };
 
-export type GetAuthHealthResponse = GetAuthHealthResponses[keyof GetAuthHealthResponses];
+export type GetSignInOfferResponse = GetSignInOfferResponses[keyof GetSignInOfferResponses];
 
 export type CheckEmailData = {
   body: {
@@ -2097,7 +2097,7 @@ export type GetMfaChallengeResponses = {
   /**
    * Pending sign-in address
    *
-   * The address of the account the held MFA challenge signs in to.
+   * The address of the account the pending MFA challenge signs in to.
    */
   200: {
     email: string;
@@ -2179,7 +2179,7 @@ export type RedeemLinkTokenResponses = {
   /**
    * Link redeemed
    *
-   * Where the browser goes next: the app with the token session.
+   * Where the browser goes next: the app with the single-use cookie.
    */
   200: {
     redirectUrl: string;
@@ -2697,7 +2697,7 @@ export type RemoveMyIdentityError = RemoveMyIdentityErrors[keyof RemoveMyIdentit
 
 export type RemoveMyIdentityResponses = {
   /**
-   * Account disconnected
+   * Identity removed
    */
   204: void;
 };
@@ -2779,11 +2779,11 @@ export type RemoveUserIdentitiesError = RemoveUserIdentitiesErrors[keyof RemoveU
 
 export type RemoveUserIdentitiesResponses = {
   /**
-   * Connected accounts removed
+   * Identities removed
    */
   200: {
     /**
-     * Institution accounts disconnected
+     * Institution identities removed
      */
     identities: number;
     /**
@@ -2841,14 +2841,14 @@ export type SendMagicLinkResponses = {
 
 export type SendMagicLinkResponse = SendMagicLinkResponses[keyof SendMagicLinkResponses];
 
-export type GetHeldMagicLinkData = {
+export type GetPendingMagicLinkData = {
   body?: never;
   path?: never;
   query?: never;
-  url: '/auth/held-magic-link';
+  url: '/auth/pending-magic-link';
 };
 
-export type GetHeldMagicLinkErrors = {
+export type GetPendingMagicLinkErrors = {
   /**
    * Bad request
    */
@@ -2863,20 +2863,20 @@ export type GetHeldMagicLinkErrors = {
   429: TooManyRequestsError;
 };
 
-export type GetHeldMagicLinkError = GetHeldMagicLinkErrors[keyof GetHeldMagicLinkErrors];
+export type GetPendingMagicLinkError = GetPendingMagicLinkErrors[keyof GetPendingMagicLinkErrors];
 
-export type GetHeldMagicLinkResponses = {
+export type GetPendingMagicLinkResponses = {
   /**
    * Pending sign-in address
    *
-   * The full address the held link signs in to, as the confirm page shows it.
+   * The full address the pending link signs in to, as the confirm page shows it.
    */
   200: {
     email: string;
   };
 };
 
-export type GetHeldMagicLinkResponse = GetHeldMagicLinkResponses[keyof GetHeldMagicLinkResponses];
+export type GetPendingMagicLinkResponse = GetPendingMagicLinkResponses[keyof GetPendingMagicLinkResponses];
 
 export type ConfirmMagicLinkData = {
   body?: never;
@@ -3415,7 +3415,7 @@ export type StartSsoConnectError = StartSsoConnectErrors[keyof StartSsoConnectEr
 
 export type StartSsoConnectResponses = {
   /**
-   * Connect started
+   * Identity add started
    */
   204: void;
 };
@@ -3585,7 +3585,7 @@ export type RegisterLtiPlatformData = {
      */
     link: string;
     /**
-     * The address of the platform's OpenID configuration
+     * The URL of the platform's OpenID configuration
      */
     openid_configuration: string;
     /**
@@ -3600,7 +3600,7 @@ export type RegisterLtiPlatformErrors = {
   /**
    * Registration refused
    *
-   * A page naming why the configuration address, the platform or its answer was refused, with a button that sends the close message. A refused address leaves the link usable.
+   * A page naming why the configuration URL, the platform or its answer was refused, with a button that sends the close message. A refused URL leaves the link usable.
    */
   400: unknown;
   /**
@@ -4007,7 +4007,7 @@ export type GetStepUpData = {
   path?: never;
   query?: {
     /**
-     * The kind of action asked about: `system` reads system routes, `factor` hands out lasting access, `code` connects an institution account or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor.
+     * The step-up kind asked about: `system` reads system routes, `factor` hands out lasting access, `code` adds an institution identity or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor.
      */
     tier?: 'system' | 'factor' | 'code' | 'account' | 'enroll';
   };
@@ -4037,11 +4037,11 @@ export type GetStepUpResponses = {
    */
   200: {
     /**
-     * The session proved its user present recently enough for the tier.
+     * The session proved its user present recently enough for the step-up kind.
      */
     steppedUp: boolean;
     /**
-     * What the user can offer to step up for the tier.
+     * What the user can offer to step up for the step-up kind.
      */
     methods: Array<'passkey' | 'totp' | 'email' | 'enroll'>;
   };
@@ -4284,11 +4284,11 @@ export type ListLtiContextsResponses = {
        */
       importRanAt: string | null;
       /**
-       * How many people the last member import read from the platform
+       * How many people the last member import found on the platform
        */
-      importReadCount: number | null;
+      importFoundCount: number | null;
       /**
-       * Why the last member import stopped short: the connection must be registered again, the app refused an address the platform names, the platform refused the scope, the token or the member list, the import failed and is tried again or was tried for the last time, the platform listed more people than one import reads, the member limit left people out, or the connection, the organization or the context's channel is not active. Null when it read and wrote everyone.
+       * Why the last member import stopped short: the connection must be registered again, the app refused a URL the platform names, the platform refused the scope, the access token or the member list, the import failed and is tried again or was tried for the last time, the platform listed more people than one import reads, the member limit left people out, or the connection, the organization or the context's channel is not active. Null when it read and wrote everyone.
        */
       importIssue:
         | 'register_again'
@@ -4318,7 +4318,7 @@ export type ListLtiContextsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -4350,7 +4350,7 @@ export type ListBundlesData = {
      */
     q?: string;
     /**
-     * Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.
+     * Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not sequenced yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.
      */
     afterSeq?: number;
     /**
@@ -4417,7 +4417,7 @@ export type ListBundlesResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -5140,13 +5140,13 @@ export type GetMyStreamResponse = GetMyStreamResponses[keyof GetMyStreamResponse
 export type CatchUpMyStreamData = {
   body: {
     /**
-     * Client-declared views: an organization, a product type and its cursor per view
+     * Client-declared lanes: an organization, a product type and its cursor per lane
      */
-    views?: Array<{
+    lanes?: Array<{
       organizationId: string;
       productType: 'attachment' | 'bundle';
       /**
-       * Sequence value this view has fully ingested (0 = baseline not yet established)
+       * Sequence value this lane has fully ingested (0 = baseline not yet established)
        */
       cursor: number;
     }>;
@@ -5183,16 +5183,16 @@ export type CatchUpMyStreamError = CatchUpMyStreamErrors[keyof CatchUpMyStreamEr
 
 export type CatchUpMyStreamResponses = {
   /**
-   * Catchup summary
+   * Catchup answer
    */
   200: {
     /**
-     * Per organization: signal versions, propagation hints and the spread window, { [organizationId]: { signals, propagation?, spreadWindow? } }
+     * Per organization: signal counters, propagation hints and the spread window, { [organizationId]: { signals, propagation?, spreadWindow? } }
      */
     organizations: {
       [key: string]: {
         /**
-         * Versions by signal type: bump-only counters a client compares with the ones it stored
+         * Counters by signal type: bump-only numbers a client compares with the ones it stored
          */
         signals: {
           [key: string]: number;
@@ -5215,7 +5215,7 @@ export type CatchUpMyStreamResponses = {
            */
           overflow?: boolean;
           /**
-           * Highest sequence value among the rows the hint covers, all of which the caller may read: a client whose view of the embedded product is opaque takes it as that view's cursor
+           * Highest sequence value among the rows the hint covers, all of which the caller may read: a client whose lane of the embedded product is opaque takes it as that lane's cursor
            */
           untilSeq: number;
         }>;
@@ -5226,9 +5226,9 @@ export type CatchUpMyStreamResponses = {
       };
     };
     /**
-     * Per-view answers for client-declared views (same order as the request)
+     * Per-lane answers for client-declared lanes (same order as the request)
      */
-    views: Array<{
+    lanes: Array<{
       organizationId: string;
       productType: 'attachment' | 'bundle';
       status: 'ok' | 'opaque' | 'forbidden';
@@ -5471,7 +5471,7 @@ export type OpenLabeledShareLinkResponses = {
 export type StartLtiToolRegistrationData = {
   body: {
     /**
-     * The LTI tool's registration address, which its Dynamic Registration instructions give
+     * The LTI tool's registration URL, which its Dynamic Registration instructions give
      */
     registrationUrl: string;
   };
@@ -5518,11 +5518,11 @@ export type StartLtiToolRegistrationError = StartLtiToolRegistrationErrors[keyof
 
 export type StartLtiToolRegistrationResponses = {
   /**
-   * Registration address
+   * Registration URL
    */
   200: {
     /**
-     * The address to open: the LTI tool's registration address with the platform's configuration and a one-use token
+     * The URL to open: the LTI tool's registration URL with the platform's configuration and a one-use token
      */
     url: string;
     /**
@@ -5601,7 +5601,7 @@ export type ListLtiInstallationsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -5715,7 +5715,7 @@ export type ListLtiInstallationTabsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -6005,7 +6005,7 @@ export type ListLtiTabsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -6082,7 +6082,7 @@ export type ListLtiResourceLinksResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -6340,7 +6340,7 @@ export type ListLtiMembersData = {
      */
     role?: string;
     /**
-     * Most members one page holds: a hint. Absent or 0 means 40; below 25 means 25, above 1000 means 1000. A page may hold fewer.
+     * Most members one list page holds: a hint. Absent or 0 means 40; below 25 means 25, above 1000 means 1000. A list page may hold fewer.
      */
     limit?: number;
     /**
@@ -6386,7 +6386,7 @@ export type ListLtiMembersResponses = {
    */
   200: {
     /**
-     * The address this page was read at
+     * The URL this page was read at
      */
     id: string;
     /**
@@ -6427,7 +6427,7 @@ export type ListLtiMembersResponses = {
        */
       email?: string;
       /**
-       * The address of their picture, when released and they have one
+       * The URL of their picture, when released and they have one
        */
       picture?: string;
     }>;
@@ -6773,7 +6773,7 @@ export type ListMyInvitationsResponses = {
         email: string;
         userId: string | null;
         role: 'admin' | 'member';
-        status: 'held' | 'pending' | 'declined';
+        status: 'draft' | 'pending' | 'declined';
         statusChangedAt: string;
         declinedAt: string | null;
         emailedAt: string | null;
@@ -6793,7 +6793,7 @@ export type ListMyInvitationsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -7049,7 +7049,7 @@ export type ListMyMembershipsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -7096,7 +7096,7 @@ export type ListConnectedAppsError = ListConnectedAppsErrors[keyof ListConnected
 
 export type ListConnectedAppsResponses = {
   /**
-   * Connected apps
+   * Authorized apps
    */
   200: {
     results: Array<{
@@ -7117,7 +7117,7 @@ export type ListConnectedAppsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -7276,7 +7276,7 @@ export type InviteMembersResponses = {
     }>;
     outcomes: Array<InviteOutcome>;
     refusedEmails: Array<string>;
-    held: boolean;
+    draft: boolean;
   };
 };
 
@@ -7613,7 +7613,7 @@ export type ListMembersResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -7684,7 +7684,7 @@ export type ListInvitationsResponses = {
       id: string;
       email: string;
       role: 'admin' | 'member';
-      status: 'held' | 'pending' | 'declined';
+      status: 'draft' | 'pending' | 'declined';
       createdAt: string;
       emailedAt: string | null;
       linkExpiresAt: string | null;
@@ -7699,7 +7699,7 @@ export type ListInvitationsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -7917,7 +7917,7 @@ export type ListNotificationsResponses = {
       kind: 'mention' | 'comment' | 'reply' | 'bundle.ready' | 'bundle.failed';
       productType: 'attachment' | 'bundle';
       subjectId: string;
-      contextId: string;
+      threadId: string;
       channelId: string;
       channelType: 'organization';
       organizationId: string;
@@ -7953,7 +7953,7 @@ export type ListNotificationsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
     unreadCount: number;
@@ -7966,9 +7966,9 @@ export type MarkNotificationsReadData = {
   body: {
     ids?: Array<string>;
     /**
-     * Mark everything sharing one context read
+     * Mark everything in one thread read
      */
-    contextId?: string;
+    threadId?: string;
   };
   path?: never;
   query?: never;
@@ -8283,7 +8283,7 @@ export type ListOrganizationsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -8627,7 +8627,7 @@ export type PublishOrganizationResponses = {
   200: {
     organization: Organization;
     /**
-     * Invitations held while it was a draft and sent now.
+     * Invitations saved while it was a draft and sent now.
      */
     invitationCount: number;
   };
@@ -8832,194 +8832,6 @@ export type RemovePushSubscriptionResponses = {
 
 export type RemovePushSubscriptionResponse = RemovePushSubscriptionResponses[keyof RemovePushSubscriptionResponses];
 
-export type ListRequestsData = {
-  body?: never;
-  path?: never;
-  query?: {
-    /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
-     */
-    pageToken?: string;
-    /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
-     */
-    maxPageSize?: number;
-    /**
-     * Results to pass over after the page token's position, or from the start without a token.
-     */
-    skip?: number;
-    /**
-     * Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word.
-     */
-    q?: string;
-    /**
-     * A field to order by, then `asc` or `desc`; ascending when left out.
-     */
-    orderBy?:
-      | 'id'
-      | 'id asc'
-      | 'id desc'
-      | 'email'
-      | 'email asc'
-      | 'email desc'
-      | 'kind'
-      | 'kind asc'
-      | 'kind desc'
-      | 'createdAt'
-      | 'createdAt asc'
-      | 'createdAt desc';
-  };
-  url: '/requests';
-};
-
-export type ListRequestsErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type ListRequestsError = ListRequestsErrors[keyof ListRequestsErrors];
-
-export type ListRequestsResponses = {
-  /**
-   * Requests
-   */
-  200: {
-    results: Array<Request>;
-    /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
-     */
-    nextPageToken?: string;
-    /**
-     * Results across all pages, after filters: an exact count.
-     */
-    totalSize: number;
-    /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
-     */
-    positionLost?: true;
-  };
-};
-
-export type ListRequestsResponse = ListRequestsResponses[keyof ListRequestsResponses];
-
-export type CreateRequestData = {
-  body: {
-    email: string;
-    kind: 'waitlist' | 'info' | 'contact';
-    message: string | null;
-  };
-  path?: never;
-  query?: never;
-  url: '/requests';
-};
-
-export type CreateRequestErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type CreateRequestError = CreateRequestErrors[keyof CreateRequestErrors];
-
-export type CreateRequestResponses = {
-  /**
-   * Request received
-   */
-  204: void;
-};
-
-export type CreateRequestResponse = CreateRequestResponses[keyof CreateRequestResponses];
-
-export type BatchDeleteRequestsData = {
-  body: {
-    ids: Array<string>;
-  };
-  path?: never;
-  query?: never;
-  url: '/requests:batch-delete';
-};
-
-export type BatchDeleteRequestsErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type BatchDeleteRequestsError = BatchDeleteRequestsErrors[keyof BatchDeleteRequestsErrors];
-
-export type BatchDeleteRequestsResponses = {
-  /**
-   * Success
-   */
-  200: {
-    results: Array<unknown>;
-    /**
-     * Ids the batch refused
-     */
-    refusedIds: Array<string>;
-    /**
-     * Map of reason code to refused ids
-     */
-    refusalReasons?: {
-      [key: string]: Array<string>;
-    };
-  };
-};
-
-export type BatchDeleteRequestsResponse = BatchDeleteRequestsResponses[keyof BatchDeleteRequestsResponses];
-
 export type GetUnseenCountsData = {
   body?: never;
   path?: never;
@@ -9192,7 +9004,7 @@ export type ListServiceAccountsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -9395,7 +9207,7 @@ export type ListApiKeysResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -9520,6 +9332,194 @@ export type RevokeApiKeyResponses = {
 };
 
 export type RevokeApiKeyResponse = RevokeApiKeyResponses[keyof RevokeApiKeyResponses];
+
+export type ListSubmissionsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     */
+    pageToken?: string;
+    /**
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     */
+    maxPageSize?: number;
+    /**
+     * Results to pass over after the page token's position, or from the start without a token.
+     */
+    skip?: number;
+    /**
+     * Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word.
+     */
+    q?: string;
+    /**
+     * A field to order by, then `asc` or `desc`; ascending when left out.
+     */
+    orderBy?:
+      | 'id'
+      | 'id asc'
+      | 'id desc'
+      | 'email'
+      | 'email asc'
+      | 'email desc'
+      | 'kind'
+      | 'kind asc'
+      | 'kind desc'
+      | 'createdAt'
+      | 'createdAt asc'
+      | 'createdAt desc';
+  };
+  url: '/submissions';
+};
+
+export type ListSubmissionsErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type ListSubmissionsError = ListSubmissionsErrors[keyof ListSubmissionsErrors];
+
+export type ListSubmissionsResponses = {
+  /**
+   * Submissions
+   */
+  200: {
+    results: Array<Submission>;
+    /**
+     * Pass as `pageToken` to read the next page. Absent on the last page.
+     */
+    nextPageToken?: string;
+    /**
+     * Results across all pages, after filters: an exact count.
+     */
+    totalSize: number;
+    /**
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     */
+    positionLost?: true;
+  };
+};
+
+export type ListSubmissionsResponse = ListSubmissionsResponses[keyof ListSubmissionsResponses];
+
+export type CreateSubmissionData = {
+  body: {
+    email: string;
+    kind: 'waitlist' | 'info' | 'contact';
+    message: string | null;
+  };
+  path?: never;
+  query?: never;
+  url: '/submissions';
+};
+
+export type CreateSubmissionErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type CreateSubmissionError = CreateSubmissionErrors[keyof CreateSubmissionErrors];
+
+export type CreateSubmissionResponses = {
+  /**
+   * Submission received
+   */
+  204: void;
+};
+
+export type CreateSubmissionResponse = CreateSubmissionResponses[keyof CreateSubmissionResponses];
+
+export type BatchDeleteSubmissionsData = {
+  body: {
+    ids: Array<string>;
+  };
+  path?: never;
+  query?: never;
+  url: '/submissions:batch-delete';
+};
+
+export type BatchDeleteSubmissionsErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type BatchDeleteSubmissionsError = BatchDeleteSubmissionsErrors[keyof BatchDeleteSubmissionsErrors];
+
+export type BatchDeleteSubmissionsResponses = {
+  /**
+   * Success
+   */
+  200: {
+    results: Array<unknown>;
+    /**
+     * Ids the batch refused
+     */
+    refusedIds: Array<string>;
+    /**
+     * Map of reason code to refused ids
+     */
+    refusalReasons?: {
+      [key: string]: Array<string>;
+    };
+  };
+};
+
+export type BatchDeleteSubmissionsResponse = BatchDeleteSubmissionsResponses[keyof BatchDeleteSubmissionsResponses];
 
 export type InviteUsersData = {
   body: {
@@ -9972,7 +9972,7 @@ export type ListTenantsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -10208,7 +10208,7 @@ export type ListConnectionsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -10474,7 +10474,7 @@ export type ListLtiConnectionsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -10675,7 +10675,7 @@ export type ListUsersResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -10788,9 +10788,9 @@ export type PullYjsDocumentResponses = {
    */
   200: {
     /**
-     * The document's generation: another one than the caller holds means the server reseeded it
+     * The document's seed id: another one than the caller holds means the server reseeded it
      */
-    generation: string;
+    seedId: string;
     /**
      * What the caller's state vector lacks, as one Yjs update
      */
@@ -10809,9 +10809,9 @@ export type PushYjsUpdateData = {
     entityType: 'attachment' | 'bundle';
     entityId: string;
     /**
-     * The generation the update was made in
+     * The seed id the update was made under
      */
-    generation: string;
+    seedId: string;
     /**
      * One Yjs update of at most 512 KB
      */

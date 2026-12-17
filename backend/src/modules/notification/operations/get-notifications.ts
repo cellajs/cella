@@ -11,7 +11,7 @@ import {
   type InboxReader,
 } from '#/modules/notification/notification-queries';
 import type { notificationSchema } from '#/modules/notification/notification-schema';
-import { findContextNames } from '#/modules/notification/notification-sources';
+import { findThreadNames } from '#/modules/notification/notification-sources';
 import { findReadableSubjectIds } from '#/modules/notification/operations/readable-subjects';
 import { accessFrom } from '#/permissions/access';
 import { toMinimalBase } from '#/schemas/minimal-base';
@@ -38,10 +38,10 @@ export async function getNotificationsOp(ctx: UserContext, input: GetNotificatio
   const readable = await findReadableSubjectIds(accessFrom(ctx), rows);
   const readableRows = rows.filter((row) => readable.has(row.subjectId));
 
-  const [actors, channels, contextNames] = await Promise.all([
+  const [actors, channels, threadNames] = await Promise.all([
     findUsersMinimal(ctx, { userIds: rows.map((row) => row.actorId).filter((id) => id !== null) }),
     findChannelsMinimal(ctx, { channelIds: [...readableRows.map((row) => row.channelId), ...rows.map((row) => row.organizationId)] }),
-    findContextNames(readableRows.map((row) => ({ ...row, id: row.contextId }))),
+    findThreadNames(readableRows.map((row) => ({ ...row, id: row.threadId }))),
   ]);
 
   const items: NotificationResponse[] = rows.map((row) => {
@@ -51,7 +51,7 @@ export async function getNotificationsOp(ctx: UserContext, input: GetNotificatio
       actor: (readable.has(row.subjectId) && row.actorId && actors.get(row.actorId)) || null,
       channel: (readable.has(row.subjectId) && channels.get(row.channelId)) || null,
       organization: organization ? toMinimalBase('organization', organization) : null,
-      subjectName: contextNames.get(row.contextId) ?? '',
+      subjectName: threadNames.get(row.threadId) ?? '',
     };
   });
 

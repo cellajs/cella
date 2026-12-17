@@ -105,7 +105,7 @@ export const mockLtiContextResponse = (key = 'ltiContext:default') =>
       channel: mockChannelBase(`${key}:channel`),
       membershipsUrl: 'https://lms.example.com/api/lti/courses/biology-101/memberships',
       importRanAt: updatedAt,
-      importReadCount: 42,
+      importFoundCount: 42,
       importIssue: null,
       createdAt,
     };

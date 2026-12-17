@@ -10,7 +10,7 @@ import type { DbOrTx } from '#/db/create-connection';
 import { mergeState } from '#/modules/yjs/helpers/yjs-state';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { db, withRlsTx } from '../../data/db';
-import { appendUpdate, discardLogRows, findDocument, findLog, foldLog, retireDocument, seedDocument, stampDocumentLive } from '../../data/storage';
+import { appendUpdate, discardLogRows, findDocument, findLog, foldLog, retireDocument, seedDocument, stampDocumentActive } from '../../data/storage';
 import { mapUpdate, readMap, undecodableUpdate } from '../helpers';
 import { cleanupSeed, insertDocument, seedOrg } from './seed';
 
@@ -41,8 +41,8 @@ const ids = {
   consistent: '10000000-0000-4000-a000-000000000009',
 };
 
-async function appended(doc: YjsDocRef, userId: string | null, payload: Uint8Array, generation: string): Promise<number> {
-  const result = await appendUpdate(doc, userId, payload, generation, 0);
+async function appended(doc: YjsDocRef, userId: string | null, payload: Uint8Array, seedId: string): Promise<number> {
+  const result = await appendUpdate(doc, userId, payload, seedId, 0);
   if (result.status !== 'appended') throw new Error(`append ${result.status}`);
   return result.id;
 }
@@ -54,7 +54,7 @@ describe('6.1 Storage: session row, update log, compaction', () => {
     adminClient = new pg.Client({ connectionString: testDatabaseUrl });
     await adminClient.connect();
     await cleanupSeed(adminClient, { tenantIds: [testTenantId] });
-    // The rows the RLS context's foreign keys need.
+    // The rows the tenant rows' foreign keys need.
     await seedOrg(adminClient, testTenantId, testOrgId, 'yjs-integ-org');
   });
 
@@ -67,13 +67,13 @@ describe('6.1 Storage: session row, update log, compaction', () => {
     const c = ctx(ids.lifecycle);
     const seed = mapUpdate('seed', true);
     expect(await findDocument(c)).toBeNull();
-    const generation = await insertDocument(adminClient, c, seed);
+    const seedId = await insertDocument(adminClient, c, seed);
 
-    const first = await appended(c, testUserId, mapUpdate('a', 1), generation);
-    const second = await appended(c, null, mapUpdate('b', 2), generation);
+    const first = await appended(c, testUserId, mapUpdate('a', 1), seedId);
+    const second = await appended(c, null, mapUpdate('b', 2), seedId);
     expect(first).toBeLessThan(second);
     const document = (await findDocument(c))!;
-    expect(document.generation).toBe(generation);
+    expect(document.seedId).toBe(seedId);
     expect(document.base).toEqual(seed);
     expect(document.rows.map((row) => [row.id, row.userId])).toEqual([
       [first, testUserId],
@@ -84,7 +84,7 @@ describe('6.1 Storage: session row, update log, compaction', () => {
       document.base,
       document.rows.map((row) => row.payload),
     )!;
-    expect(await foldLog(c, merged, [first, second], generation)).toBe('ok');
+    expect(await foldLog(c, merged, [first, second], seedId)).toBe('ok');
     const folded = (await findDocument(c))!;
     expect(readMap(folded.base)).toEqual({ seed: true, a: 1, b: 2 });
     expect(folded.rows).toEqual([]);
@@ -93,22 +93,22 @@ describe('6.1 Storage: session row, update log, compaction', () => {
     expect(await findDocument(c)).toBeNull();
   });
 
-  it('seeds nothing for an entity with no live row: a deleted entity gets no document back', async () => {
+  it('seeds nothing for an entity with no existing row: a deleted entity gets no document back', async () => {
     const c = ctx(ids.noEntity);
-    expect(await seedDocument(c, () => ({ state: mapUpdate('seed', true), generation: crypto.randomUUID() }))).toBeNull();
+    expect(await seedDocument(c, () => ({ state: mapUpdate('seed', true), seedId: crypto.randomUUID() }))).toBeNull();
     expect(await findDocument(c)).toBeNull();
   });
 
-  it('a retired document takes no write of its generation, and a reseed none of the old one', async () => {
+  it('a retired document takes no write of its seed id, and a reseed none of the old one', async () => {
     const c = ctx(ids.retire);
     const first = await insertDocument(adminClient, c, mapUpdate('first', true));
-    expect(await stampDocumentLive(c)).toEqual({ exists: true, lastLogId: null });
+    expect(await stampDocumentActive(c)).toEqual({ exists: true, lastLogId: null });
     await retireDocument(c);
-    expect(await stampDocumentLive(c)).toEqual({ exists: false, lastLogId: null });
+    expect(await stampDocumentActive(c)).toEqual({ exists: false, lastLogId: null });
     expect(await appendUpdate(c, testUserId, mapUpdate('late', true), first, 0)).toEqual({ status: 'no-document' });
     const second = await insertDocument(adminClient, c, mapUpdate('second', true));
     expect(second).not.toBe(first);
-    expect(await appendUpdate(c, testUserId, mapUpdate('late', true), first, 0)).toEqual({ status: 'reseeded', generation: second });
+    expect(await appendUpdate(c, testUserId, mapUpdate('late', true), first, 0)).toEqual({ status: 'reseeded', seedId: second });
     expect(await foldLog(c, mapUpdate('old history', true), [], first)).toBe('reseeded');
     expect(await findLog(c, first)).toBeNull();
     const document = (await findDocument(c))!;
@@ -118,16 +118,16 @@ describe('6.1 Storage: session row, update log, compaction', () => {
     await retireDocument(c);
   });
 
-  it('twenty concurrent appends all land, the live stamp reads the newest, and compaction deletes only the rows it was given', async () => {
+  it('twenty concurrent appends all land, the active stamp reads the newest, and compaction deletes only the rows it was given', async () => {
     const c = ctx(ids.compaction);
-    const generation = await insertDocument(adminClient, c, new Uint8Array());
-    await Promise.all(Array.from({ length: 20 }, (_, i) => appended(c, testUserId, mapUpdate(`k${i}`, i), generation)));
+    const seedId = await insertDocument(adminClient, c, new Uint8Array());
+    await Promise.all(Array.from({ length: 20 }, (_, i) => appended(c, testUserId, mapUpdate(`k${i}`, i), seedId)));
     const read = (await findDocument(c))!;
     expect(read.rows).toHaveLength(20);
 
     // An append that lands after the read and before the compaction write survives.
-    const late = await appended(c, testUserId, mapUpdate('late', true), generation);
-    expect(await stampDocumentLive(c)).toEqual({ exists: true, lastLogId: late });
+    const late = await appended(c, testUserId, mapUpdate('late', true), seedId);
+    expect(await stampDocumentActive(c)).toEqual({ exists: true, lastLogId: late });
     const merged = mergeState(
       read.base,
       read.rows.map((row) => row.payload),
@@ -137,11 +137,11 @@ describe('6.1 Storage: session row, update log, compaction', () => {
         c,
         merged,
         read.rows.map((row) => row.id),
-        generation,
+        seedId,
       ),
     ).toBe('ok');
 
-    const remaining = (await findLog(c, generation))!;
+    const remaining = (await findLog(c, seedId))!;
     expect(remaining.map((row) => row.id)).toEqual([late]);
     expect(Object.keys(readMap((await findDocument(c))!.base))).toHaveLength(20);
     await retireDocument(c);
@@ -149,10 +149,10 @@ describe('6.1 Storage: session row, update log, compaction', () => {
 
   it('must not let two compactions both fold one row: the later is rolled back, and the earlier base stays', async () => {
     const c = ctx(ids.overlap);
-    const generation = await insertDocument(adminClient, c, mapUpdate('seed', true));
+    const seedId = await insertDocument(adminClient, c, mapUpdate('seed', true));
     const early = (await findDocument(c))!;
-    await appended(c, testUserId, mapUpdate('a', 1), generation);
-    await appended(c, testUserId, mapUpdate('b', 2), generation);
+    await appended(c, testUserId, mapUpdate('a', 1), seedId);
+    await appended(c, testUserId, mapUpdate('b', 2), seedId);
     const later = (await findDocument(c))!;
     const laterIds = later.rows.map((row) => row.id);
     const mergeOf = (read: typeof later) =>
@@ -162,19 +162,19 @@ describe('6.1 Storage: session row, update log, compaction', () => {
       )!;
 
     // A rollout's other relay read only the first row and would replace the folded base with one lacking `b`.
-    expect(await foldLog(c, mergeOf(later), laterIds, generation)).toBe('ok');
+    expect(await foldLog(c, mergeOf(later), laterIds, seedId)).toBe('ok');
     const stale = mergeState(early.base, [later.rows[0].payload])!;
-    expect(await foldLog(c, stale, [laterIds[0]], generation)).toBe('overlap');
+    expect(await foldLog(c, stale, [laterIds[0]], seedId)).toBe('overlap');
     expect(readMap((await findDocument(c))!.base)).toEqual({ seed: true, a: 1, b: 2 });
 
     // Run at once, on overlapping windows: one wins, the other is rolled back with nothing changed.
-    await appended(c, testUserId, mapUpdate('c', 3), generation);
-    await appended(c, testUserId, mapUpdate('d', 4), generation);
+    await appended(c, testUserId, mapUpdate('c', 3), seedId);
+    await appended(c, testUserId, mapUpdate('d', 4), seedId);
     const both = (await findDocument(c))!;
     const bothIds = both.rows.map((row) => row.id);
     const results = await Promise.all([
-      foldLog(c, mergeOf(both), bothIds, generation),
-      foldLog(c, mergeState(both.base, [both.rows[0].payload])!, [bothIds[0]], generation),
+      foldLog(c, mergeOf(both), bothIds, seedId),
+      foldLog(c, mergeState(both.base, [both.rows[0].payload])!, [bothIds[0]], seedId),
     ]);
     expect([...results].sort()).toEqual(['ok', 'overlap']);
     // Either winner leaves every row in base and log together.
@@ -184,9 +184,9 @@ describe('6.1 Storage: session row, update log, compaction', () => {
 
   it('must not read an old base with a new log: a load waits for a fold in flight, and sees it whole', async () => {
     const c = ctx(ids.consistent);
-    const generation = await insertDocument(adminClient, c, mapUpdate('seed', true));
-    const folded = await appended(c, testUserId, mapUpdate('a', 1), generation);
-    const kept = await appended(c, testUserId, mapUpdate('b', 2), generation);
+    const seedId = await insertDocument(adminClient, c, mapUpdate('seed', true));
+    const folded = await appended(c, testUserId, mapUpdate('a', 1), seedId);
+    const kept = await appended(c, testUserId, mapUpdate('b', 2), seedId);
 
     // Another relay's compaction, between its base write and its commit.
     await adminClient.query('BEGIN');
@@ -214,21 +214,21 @@ describe('6.1 Storage: session row, update log, compaction', () => {
   it('discardLogRows deletes exactly the rows it was given, in the document it names', async () => {
     const c = ctx(ids.discard);
     const other = ctx(ids.compaction);
-    const generation = await insertDocument(adminClient, c, new Uint8Array());
-    const otherGeneration = await insertDocument(adminClient, other, new Uint8Array());
-    const kept = await appended(c, testUserId, mapUpdate('a', 1), generation);
+    const seedId = await insertDocument(adminClient, c, new Uint8Array());
+    const otherSeedId = await insertDocument(adminClient, other, new Uint8Array());
+    const kept = await appended(c, testUserId, mapUpdate('a', 1), seedId);
     // Inserted directly because the append refuses an update Yjs cannot decode; older relays logged such rows.
     const { rows } = await adminClient.query<{ id: string }>(
       'INSERT INTO yjs_updates (entity_type, entity_id, tenant_id, organization_id, user_id, payload) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
       [c.entityType, c.entityId, c.tenantId, c.organizationId, testUserId, Buffer.from(undecodableUpdate)],
     );
     const bad = Number(rows[0].id);
-    const elsewhere = await appended(other, testUserId, mapUpdate('elsewhere', true), otherGeneration);
+    const elsewhere = await appended(other, testUserId, mapUpdate('elsewhere', true), otherSeedId);
 
     // An id of another document's row is ignored: the delete is scoped to the document.
     await discardLogRows(c, [bad, elsewhere]);
-    expect((await findLog(c, generation))!.map((row) => row.id)).toEqual([kept]);
-    expect((await findLog(other, otherGeneration))!.map((row) => row.id)).toEqual([elsewhere]);
+    expect((await findLog(c, seedId))!.map((row) => row.id)).toEqual([kept]);
+    expect((await findLog(other, otherSeedId))!.map((row) => row.id)).toEqual([elsewhere]);
     await retireDocument(c);
     await retireDocument(other);
   });
@@ -236,14 +236,14 @@ describe('6.1 Storage: session row, update log, compaction', () => {
   it('findDocument is null for a non-existent doc, and retireDocument is safe on it', async () => {
     const c = ctx(ids.nonexistent);
     expect(await findDocument(c)).toBeNull();
-    expect(await stampDocumentLive(c)).toEqual({ exists: false, lastLogId: null });
+    expect(await stampDocumentActive(c)).toEqual({ exists: false, lastLogId: null });
     await expect(retireDocument(c)).resolves.toBeUndefined();
   });
 
-  it('rows are invisible to yjs_role without tenant context and from another tenant', async () => {
+  it('rows are invisible to yjs_role in a transaction without a tenant and from another tenant', async () => {
     const c = ctx(ids.rls);
-    const generation = await insertDocument(adminClient, c, mapUpdate('seed', true));
-    await appended(c, testUserId, mapUpdate('a', 1), generation);
+    const seedId = await insertDocument(adminClient, c, mapUpdate('seed', true));
+    await appended(c, testUserId, mapUpdate('a', 1), seedId);
 
     // Selected by entity id alone on the relay's own (yjs_role) pool: the RLS policies alone decide what comes back.
     const rowsVisible = async (tenantId: string | null): Promise<[number, number]> => {

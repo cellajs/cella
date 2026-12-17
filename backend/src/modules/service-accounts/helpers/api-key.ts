@@ -99,27 +99,27 @@ export const hasApiKeyHeader = (ctx: RequestContext): boolean => apiKeyFrom(ctx)
 /** Why a key does not authenticate its service account. */
 export type ApiKeyRefusal = 'invalid_api_key' | 'service_account_disabled';
 
-/** A key, its service account, the organizations the account is bound in and the issuer's memberships there. */
-export interface KeyWithIssuer {
+/** A key, its service account, the organizations the account is bound in and the creator's memberships there. */
+export interface KeyWithCreator {
   apiKey: Pick<ApiKeyModel, 'revokedAt' | 'expiresAt' | 'createdBy'>;
   account: Pick<ServiceAccountModel, 'status' | 'bindings'>;
   organizations: OrganizationModel[];
-  issuerMemberships: MembershipBase[];
+  creatorMemberships: MembershipBase[];
 }
 
 /**
  * Decides at each use whether a secret key, and every access token minted with it, still authenticates.
- * A key whose issuer lost standing is refused as a revoked one: the holder learns nothing of the issuer.
+ * A key whose creator lost standing is refused as a revoked one: the holder learns nothing of the creator.
  * @returns Why the key does not authenticate, or null while it does.
  */
-export function apiKeyRefusal({ apiKey, account, organizations, issuerMemberships }: KeyWithIssuer): ApiKeyRefusal | null {
+export function apiKeyRefusal({ apiKey, account, organizations, creatorMemberships }: KeyWithCreator): ApiKeyRefusal | null {
   if (apiKey.revokedAt || (apiKey.expiresAt && isExpiredDate(apiKey.expiresAt))) return 'invalid_api_key';
   if (account.status !== 'active') return 'service_account_disabled';
   if (!apiKey.createdBy) return 'invalid_api_key';
-  const issuer = accessFrom({ var: membershipActorVars(apiKey.createdBy, issuerMemberships) });
+  const creator = accessFrom({ var: membershipActorVars(apiKey.createdBy, creatorMemberships) });
   const issuable = account.bindings.every(({ organizationId, role }) => {
     const organization = organizations.find(({ id }) => id === organizationId);
-    return organization !== undefined && mayManageServiceAccount(issuer, organization, role);
+    return organization !== undefined && mayManageServiceAccount(creator, organization, role);
   });
   return issuable ? null : 'invalid_api_key';
 }

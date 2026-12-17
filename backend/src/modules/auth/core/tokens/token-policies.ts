@@ -27,7 +27,7 @@ export type TokenPolicy =
 
 /**
  * A new token kind also needs a `replacedTokensWhere` entry, and a link kind a handler in `open-link-token.ts`.
- * - `invitation`: its single-use window outlasts a magic-link sign-in plus a second-factor challenge.
+ * - `invitation`: its single-use window outlasts a magic-link sign-in plus an MFA challenge.
  * - Lax: `invitation`, which the click on a magic link in a mail client reads, and `sso-connect`, which a federation's callback reads.
  */
 export const tokenPolicies = {

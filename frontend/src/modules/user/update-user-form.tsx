@@ -7,7 +7,7 @@ import type { User } from 'sdk';
 import { zUpdateMeBody } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import type { z } from 'zod';
-import { useFormWithDraft } from '~/modules/common/form/use-form-with-draft';
+import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
 import { AvatarFormField } from '~/modules/common/form-fields/avatar-form-field';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
@@ -47,7 +47,7 @@ export function UpdateUserForm({ user }: UpdateUserFormProps) {
 
   const formOptions = { resolver: formResolver(formSchema), defaultValues: formValuesOf(formSchema, user) };
 
-  const form = useFormWithDraft<FormValues>(updateUserFormId(user.id), { formOptions });
+  const form = useFormWithUnsaved<FormValues>(updateUserFormId(user.id), { formOptions });
 
   const onSubmit = (changes: Partial<FormValues>) => {
     const toastMessage = isSelf ? t('c:success.profile_updated') : t('c:success.update_resource', { resource: t('c:user') });

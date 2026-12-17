@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Infra CLI
 
-This document describes the Infra CLI, which runs an app on [Scaleway](https://www.scaleway.com/) with [Pulumi](https://www.pulumi.com/docs/): its commands, status checks, description, files and vocabulary.
+This page describes the Infra CLI, which runs an app on [Scaleway](https://www.scaleway.com/) with [Pulumi](https://www.pulumi.com/docs/): its commands, status checks, description, files and vocabulary.
 
 ### TL;DR
 
@@ -37,21 +37,21 @@ It builds a release not built yet, switches every role to a machine of the relea
 - the security findings, by what they found
 - any other check that found something
 
-The step the checks recommend leads the menu below, followed by the daily rows, most used first: `status`, `apply`, `env`, `releases`, `logs`, and `db-open` or `db-close`, whichever applies. Each row is the command of its action.
+The step the checks recommend leads the menu below, followed by the daily rows, most used first: `status`, `apply`, `env`, `releases`, `logs`, and `db-open` or `db-close`, whichever applies. Each row runs one command.
 
-**more** lists the rare actions, each with the key it needs:
+**more** lists the rare commands, each with the key it needs:
 
-| Group | Actions |
+| Group | Commands |
 | --- | --- |
 | Deploy | `deploy-now`, `preview` |
-| Keys and identities | `rotate-keys`, `rotate-secrets`, `operators`, `identities`, `repository-key` |
+| Keys and IAM applications | `rotate-keys`, `rotate-secrets`, `operators`, `identities`, `repository-key` |
 | Repairs | `unlock`, `resume`, `state-remove` |
 | Database | `db-seed`, `db-reset` |
 | Environment | `env-import`, `teardown` |
 
 `db-reset` and `teardown` open on what they delete and what they keep, before any key or typed confirmation.
 
-Every action also runs alone as `pnpm cella infra <action> [--mode <production|staging>]`. `pnpm cella infra help` lists them. An action that changes something asks a person at the prompt. There is no unattended mode. Only the actions that run Pulumi need its CLI installed. The others, `status` and `logs` among them, work without it.
+Every command also runs alone as `pnpm cella infra <command> [--mode <production|staging>]`. `pnpm cella infra help` lists them. A command that changes something asks a person at the prompt. There is no unattended mode. Only the commands that run Pulumi need its CLI installed. The others, `status` and `logs` among them, work without it.
 
 `pnpm cella infra compose` prints the Compose file a deploy renders from the description. `pnpm cella infra description --mode <production|staging>` prints what the engine of that environment reads of the app.
 
@@ -75,7 +75,7 @@ The **inventory** checks compare what exists with what the environment declares,
 - a volume no machine holds
 - a main job whose image, command, schedule or env differs from the last apply
 
-They find only what an intruder did not disguise: they read the live machines from the live record, which the deploy key writes. `inventory.machines` needs the operator key and is `unknown` without it.
+They find only what an intruder did not disguise: they read the deployed machines from the live record, which the deploy key writes. `inventory.machines` needs the operator key and is `unknown` without it.
 
 To clear what they flag:
 
@@ -97,7 +97,7 @@ Stable check `id`s:
 The CLI takes its keys and settings from these files:
 
 - `~/.config/<app>/observer.env`: this machine's observer key, which every checkout and worktree of the app reads and no repository holds.
-- `cella/infra/.env.<mode>`: values of one environment on this machine, which override the ambient environment: a staging run never inherits production values. The CLI writes no key there, and skips an `SCW_ACCESS_KEY` or `SCW_SECRET_KEY` it finds, with a warning.
+- `cella/infra/.env.<mode>`: values of one environment on this machine, which override the shell's env vars: a staging run never inherits production values. The CLI writes no key there, and skips an `SCW_ACCESS_KEY` or `SCW_SECRET_KEY` it finds, with a warning.
 - `cella/infra/Pulumi.<mode>.yaml`: the environment's Scaleway project, committed as `infra:projectId`.
 - A bare `cella/infra/.env`: never read.
 
@@ -147,9 +147,9 @@ To add a service:
 
 1. Add an entry under `services` in `description.app.yml`, with its port and, behind a path route, `lbRoute: path`. A service that opens a database pool sets its size in `env`, by the rule [description.yml](description.yml) states.
 2. Set its `enabled` flag and the same ports under `services` in [shared/config/config.default.ts](../../shared/config/config.default.ts).
-3. Behind a path route, give that entry the `path` the service answers under, and list the service-bound secrets it reads as `reads`. A worker of the backend's bundle runs under its entry's name as `SERVICE`, and the backend module that runs it gets a `service`.
+3. Behind a path route, give that entry the `path` the service answers under, and list the service-bound secrets it reads as `reads`. A worker of the backend's build runs under its entry's name as `SERVICE`, and the backend module that runs it gets a `service`.
 4. Add it to the `services` of each runtime secret it reads. For a secret of the template, `description.app.yml` states that list with the new service alone.
-5. Ship a Docker image that answers the health path of the engine's [health contract](https://github.com/cellajs/cella-cli/blob/main/src/infra/lib/health-contract.ts) with its release. A worker of the backend's bundle reuses the backend's image: `reusesImageOf: backend`, with its `SERVICE` in `env`. A service with an image of its own states `placement: vm`: under `singleVM` it cannot run inside the API.
+5. Ship a Docker image that answers the health path of the engine's [health contract](https://github.com/cellajs/cella-cli/blob/main/src/infra/lib/health-contract.ts) with its release. A worker of the backend's build reuses the backend's image: `reusesImageOf: backend`, with its `SERVICE` in `env`. A service with an image of its own states `placement: vm`: under `singleVM` it cannot run inside the API.
 6. Run its migrations, if any, in a one-shot `release` step at its machine's boot.
 
 To add a database login:
@@ -162,7 +162,7 @@ To add a bucket:
 
 1. Add an entry under `buckets` in `description.app.yml`. Its id names the bucket `<slug>-<id>`. Code that names the bucket itself uses that name.
 2. Give it an `access` per key: the `rights` (`read`, `write`, `delete`), the `services` that read the key and the two `variables` its halves fill. A `path` names a variable that holds the bucket's `s3://` address.
-3. Run **identities** with an Owner API key. It makes each access's application and key ([Identities](../docs/deployment/CHANGING_INFRASTRUCTURE.md#identities)).
+3. Run **identities** with an Owner API key. It makes each access's application and key ([IAM applications](../docs/deployment/CHANGING_INFRASTRUCTURE.md#iam-applications)).
 4. Apply. The apply makes the bucket and its policy, which limits each key to the bucket.
 
 Each change deploys after you apply: both files are part of the applied description.
@@ -203,15 +203,15 @@ One name per concept across code and docs:
 | **release archive** | An image of a release as `docker load` reads it, in the boot-diag bucket and named with its digest in the release's manifest. |
 | **env file** | One machine's `.env.runtime`, composed by the deploy from the runtime folder, fetched once through a link and kept on the machine. |
 | **link** | A presigned Object Storage URL the deploy key signs: one call on one object, until it ends within the hour. |
-| **role** | A kind of machine: a service with a machine of its own, or under `singleVM` the host, which carries every service. |
+| **role** | A kind of machine: a service with a machine of its own, or under `singleVM` the single machine, which carries every service. |
 | **machine** | One server a deploy made for one release and one role, named `<slug>-<role>-<slot>`. Deleted with the release it runs. |
 | **slot** | `a` or `b`: one of a routed role's two reserved addresses. A deploy boots on the slot that does not serve. |
 | **switch** | Moving a role to its new machine: boot on the idle slot, wait until its pools serve it, record it, drain the old one, delete it. |
 | **drain** | The order in a machine's manifest that makes its agent fail the load balancer's check, keeps its connections for the role's drain seconds, and stops its containers. |
-| **agent** | `infra-agent`, the Compose service every machine runs ([agent/](https://github.com/cellajs/cella-cli/tree/main/src/infra/agent)): boots the release, answers the load balancer's check per service, drains. It replaces every secret value it handled, and any URL userinfo, in its output and its boot account. |
+| **agent** | `infra-agent`, the Compose service every machine runs ([agent/](https://github.com/cellajs/cella-cli/tree/main/src/infra/agent)): boots the release, answers the load balancer's check per service, drains. It replaces every secret value it handled, and any URL userinfo, in its output and its boot diagnostics. |
 | **live record** | `control/<mode>/live.json` in the boot-diag bucket: per role the slot that serves, its machine, its commit, and the retry counter and rotation it was booted under. |
-| **lease** | `control/<mode>/lock.json` beside it: one deploy or operator action at a time. |
-| **install** | The first-ever `pnpm cella infra` run for a stack: state storage, identities, base infrastructure. Not a machine's boot. |
+| **lease** | `control/<mode>/lock.json` beside it: one deploy or operator command at a time. |
+| **install** | The first-ever `pnpm cella infra` run for a stack: state storage, IAM applications, base infrastructure. Not a machine's boot. |
 | **launch checklist** | The steps of an install: Tools, Repository, Domain, Sign in, Create, Connect, First release, First admin. Each is ticked from what exists and the first open one is marked. A stack not installed yet opens on it. |
 | **Owner moment** | A run that writes IAM, with your own Owner API key made for the occasion. |
 | **operator key** | A one-day key of the `<app>-operator` application, or of a member of the `<app>-operators` group, for privileged work: no IAM write. An install's Owner moment makes the first. Later ones are made in the console at each sitting. |
@@ -221,10 +221,10 @@ One name per concept across code and docs:
 | **Transloadit key** | The app's `<app>-transloadit` key, which only writes objects of the upload buckets. Kept in Transloadit's Template Credentials. |
 | **app bucket** | A private bucket the app declares under `buckets`, named `<slug>-<id>`. Each of its accesses has a key of its own. |
 | **bucket key** | The `<slug>-<mode>-bucket-<id>-<access>` key of one access to an app bucket, kept in the runtime folder. Its bucket's policy limits it to that bucket. |
-| **login** | A database user the engine makes: the template's three roles, and each one the app declares under `database.logins`. |
+| **login** | A database user the engine makes: the template's three logins, and each one the app declares under `database.logins`. |
 | **privileged** | A resource only an apply on the operator key changes. |
 | **boot plan** | JSON cloud-init writes for the agent: role, services, links, agent ports. No key and no secret value. |
 | **manifest** | The `manifest` key of a machine's user data: its role, its release and the drain order. |
-| **boot account** | The boot log a machine uploads to the boot-diag bucket through its link at the end of its first boot. |
+| **boot diagnostics** | The boot log a machine uploads to the boot-diag bucket through its link at the end of its first boot. |
 | **internal route** | A private, ACL-guarded LB frontend to a service's `internalPort` listener: an address that survives switches and no public pool reaches. |
 | **engine config** | The engine's part of the mode's shared `appConfig`, which it reads from `shared`: the slugs, domain, origins, buckets, services, `singleVM` and backup retention. |

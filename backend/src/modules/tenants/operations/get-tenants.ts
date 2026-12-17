@@ -6,10 +6,10 @@ import { withActorRefs } from '#/modules/actors/actor-refs';
 import { listedTenantKinds } from '#/modules/tenants/tenant-restrictions';
 import { findTenantsPage } from '#/modules/tenants/tenants-queries';
 import type { tenantListQuerySchema } from '#/modules/tenants/tenants-schema';
-import type { PageWindow } from '#/utils/list-page';
+import type { PageSlice } from '#/utils/list-page';
 
 /** A page of tenants and the total; without a `kind` filter, only the listed kinds. */
-export async function getTenantsOp(ctx: UserContext, input: z.infer<typeof tenantListQuerySchema>, { offset, limit }: PageWindow) {
+export async function getTenantsOp(ctx: UserContext, input: z.infer<typeof tenantListQuerySchema>, { offset, limit }: PageSlice) {
   const { q, status, kind, orderBy } = input;
   const kinds = kind.length ? kind : listedTenantKinds();
   const { items, total } = await findTenantsPage(ctx, { q, status, kinds, ...orderBy, limit, offset });

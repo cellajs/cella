@@ -6,13 +6,13 @@ import { getYjsOwnedFields, guardYjsOwnedFields } from '~/modules/common/descrip
 import { queryClient } from '~/query/query-client';
 import { hasMutationOfRow, isQueued } from '~/query/writes/mutation-queue';
 
-/** What a settled mutation's answer brings over the cached row besides the stamps. */
+/** What a settled mutation's answer brings over the cached row besides the HLC timestamps. */
 export interface AnswerFields {
   mutatedKeys: string[];
-  /** Per mutated key, the columns the server stamps with that key, taken from the response along with it. */
+  /** Per mutated key, the columns the server derives from that key, taken from the response along with it. */
   // A description entry is never read: the registered description columns decide what a description write derives.
   derivedKeys?: Record<string, readonly string[]> & { description?: never };
-  /** Fields the response lacks, left as cached: a remote change to them arrives with the next list read. */
+  /** Fields the response lacks, left as cached: a remote change to them arrives with the next list fetch. */
   skipKeys?: string[];
 }
 

@@ -37,8 +37,8 @@ const attachmentFieldDescriptions = {
   contentType: 'MIME type of the uploaded file (e.g. image/png).',
   convertedContentType: 'MIME type of the server-converted variant; null when none.',
   publicBucket: 'When true, the file is stored in the public bucket and served from the CDN without a presigned URL.',
-  keys: 'Storage object keys per variant, keyed by variant name; only generated variants are present.',
-  publishedAt: 'When the file became readable beyond its uploader; null while only an unpublished document holds it.',
+  keys: 'Storage keys by variant name; only generated variants are present.',
+  publishedAt: 'When the file became readable beyond its uploader; null while only a draft row holds it.',
   shared: 'Whether a share link opens the file to whoever holds the link, which no read of the file carries.',
   shareEndsAt: 'When the share link stops opening the file; null for a share without an end.',
 } as const;
@@ -90,7 +90,7 @@ const attachmentCreateBodySchema = attachmentInsertSchema
 
 export const attachmentContract = evolutionContract.product('attachment', {
   createItem: attachmentCreateBodySchema,
-  updateOps: {
+  fieldOps: {
     name: z.string().max(maxLength.field),
     /** BlockNote blocks JSON; the collaborative editor persists it through the Yjs materializer. */
     description: z.string().max(maxLength.html),

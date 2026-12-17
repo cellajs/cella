@@ -29,13 +29,13 @@ import { guardedFetch } from '#/lib/guarded-fetch';
 import { deleteStoredObjects } from '#/lib/object-storage';
 import { buildInsertableProduct } from '#/mocks';
 import { bundlesTable } from '#/modules/bundle/bundle-db';
-import { liveBundlesPerCreator } from '#/modules/bundle/operations/create-bundle';
+import { activeBundlesPerCreator } from '#/modules/bundle/operations/create-bundle';
 import { deletedStorageTable } from '#/modules/entities/deleted-storage-db';
 import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
 import { notificationsTable } from '#/modules/notification/notification-db';
 import { fanOutNotifications } from '#/modules/notification/operations/fan-out';
 import { adminRole, assemblyCreatedAnswer, defaultHeaders, memberRole, overrideConfig, transloaditTestKeys } from '../fixtures';
-import { adminDb, createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal } from '../helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal, maintenanceDb } from '../helpers';
 import { insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { clearSecurityTestData, createOrgUser } from './helpers';
@@ -87,7 +87,7 @@ describe('Bundles', async () => {
 
   const path = () => ({ tenantId: organization.tenantId, organizationId: organization.id });
   const as = (user: { sessionCookie: string }) => ({ ...defaultHeaders, Cookie: user.sessionCookie });
-  const rowOf = async (id: string) => (await adminDb.select().from(bundlesTable).where(eq(bundlesTable.id, id)))[0];
+  const rowOf = async (id: string) => (await maintenanceDb.select().from(bundlesTable).where(eq(bundlesTable.id, id)))[0];
   const keyOf = (id: string, volume = 1) => `${organization.id}/${creator.id}/bundles/${id}/volume-${volume}.zip`;
 
   const create = async (user = creator, volumeCount = 1, channel?: CreateBundleData['body']['channel']) => {
@@ -217,9 +217,9 @@ describe('Bundles', async () => {
     );
   });
 
-  // The creator's cap counts live bundles: each test starts with none.
+  // The creator's cap counts active bundles: each test starts with none.
   afterEach(async () => {
-    await adminDb
+    await maintenanceDb
       .update(bundlesTable)
       .set({ deletedAt: new Date().toISOString(), deletedBy: creator.id })
       .where(and(eq(bundlesTable.createdBy, creator.id), isNull(bundlesTable.deletedAt)));
@@ -366,7 +366,7 @@ describe('Bundles', async () => {
     const { id } = await create();
     const row = await rowOf(id);
     const volumes = (row?.volumes ?? []).map((volume) => ({ ...volume, status: 'starting' as const, startedAt: new Date().toISOString() }));
-    await adminDb.update(bundlesTable).set({ status: 'building', volumes }).where(eq(bundlesTable.id, id));
+    await maintenanceDb.update(bundlesTable).set({ status: 'building', volumes }).where(eq(bundlesTable.id, id));
 
     await expectRefusal(await start(id, { volume: 1, files: [fileOf(readableId)], textCount: 0, textBytes: 0 }), 409, 'bundle_status');
     expect(sentAssemblies()).toEqual([]);
@@ -375,7 +375,7 @@ describe('Bundles', async () => {
   it('cancels an Assembly it cannot record, and keeps the key its zip lands under for the deletion', async () => {
     const { id } = await create();
     const assemblyId = answerCreate();
-    await adminDb.execute(
+    await maintenanceDb.execute(
       sql.raw(`CREATE OR REPLACE FUNCTION bundle_test_refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$;
         CREATE TRIGGER bundle_test_refuse BEFORE UPDATE ON bundles FOR EACH ROW
         WHEN (NEW.id = '${id}' AND NEW.volumes->0->>'status' = 'uploading') EXECUTE FUNCTION bundle_test_refuse();`),
@@ -384,7 +384,7 @@ describe('Bundles', async () => {
       const answer = await start(id, { volume: 1, files: [fileOf(readableId)], textCount: 0, textBytes: 0 });
       expect(answer.response.status).toBeGreaterThanOrEqual(500);
     } finally {
-      await adminDb.execute(sql.raw('DROP TRIGGER IF EXISTS bundle_test_refuse ON bundles; DROP FUNCTION IF EXISTS bundle_test_refuse();'));
+      await maintenanceDb.execute(sql.raw('DROP TRIGGER IF EXISTS bundle_test_refuse ON bundles; DROP FUNCTION IF EXISTS bundle_test_refuse();'));
     }
     expect(cancelled()).toEqual([`https://api2.transloadit.com/assemblies/${assemblyId}`]);
     expect((await rowOf(id))?.keys).toEqual({ '1': keyOf(id) });
@@ -457,7 +457,7 @@ describe('Bundles', async () => {
     });
     await fanOutNotifications(event);
 
-    const told = await adminDb
+    const told = await maintenanceDb
       .select({ userId: notificationsTable.userId, kind: notificationsTable.kind })
       .from(notificationsTable)
       .where(eq(notificationsTable.subjectId, id));
@@ -477,7 +477,7 @@ describe('Bundles', async () => {
     expect(url.searchParams.get('response-content-disposition')).toContain('attachment');
 
     // Past its end, before the nightly expiry tombstones it.
-    await adminDb
+    await maintenanceDb
       .update(bundlesTable)
       .set({ expiresAt: new Date(Date.now() - hour).toISOString() })
       .where(eq(bundlesTable.id, id));
@@ -487,7 +487,7 @@ describe('Bundles', async () => {
   it('fails a volume still packing an hour after it started, and cancels its Assembly', async () => {
     const { id, volume } = await started();
     const volumes = (await rowOf(id))?.volumes.map((entry) => ({ ...entry, startedAt: new Date(Date.now() - 2 * hour).toISOString() }));
-    await adminDb.update(bundlesTable).set({ volumes }).where(eq(bundlesTable.id, id));
+    await maintenanceDb.update(bundlesTable).set({ volumes }).where(eq(bundlesTable.id, id));
 
     const { data } = await call(refreshBundle, { path: { ...path(), bundleId: id }, headers: as(creator) });
     expect(data).toMatchObject({ status: 'failed', volumes: [{ status: 'failed', failure: 'timeout' }] });
@@ -498,7 +498,7 @@ describe('Bundles', async () => {
     const { id } = await create(creator, 2);
     answerCreate();
     expect((await start(id, { volume: 1, files: [fileOf(readableId)], textCount: 1, textBytes: 1 })).response.status).toBe(200);
-    await adminDb
+    await maintenanceDb
       .update(bundlesTable)
       .set({ updatedAt: new Date(Date.now() - 2 * hour).toISOString() })
       .where(eq(bundlesTable.id, id));
@@ -548,7 +548,7 @@ describe('Bundles', async () => {
     expect((await call(downloadBundle, { path: bundlePath, body: { volume: 1 }, headers: as(creator) })).response.status).toBe(200);
   });
 
-  it("must not give a member or another admin the organization's bundle totals and newest stamps", async () => {
+  it("must not give a member or another admin the organization's bundle totals and newest activity times", async () => {
     await create();
     const counts = async (user: { sessionCookie: string }) => {
       const query = { include: 'counts' };
@@ -583,9 +583,9 @@ describe('Bundles', async () => {
     }
   });
 
-  it('must not let one person hold more live bundles than their cap', async () => {
+  it('must not let one person hold more active bundles than their cap', async () => {
     const capped = await createOrgUser(call, organization.tenantId, organization.id, 'bundle-capped', adminRole);
-    for (let index = 0; index < liveBundlesPerCreator; index++) expect((await create(capped)).response.status).toBe(201);
+    for (let index = 0; index < activeBundlesPerCreator; index++) expect((await create(capped)).response.status).toBe(201);
     await expectRefusal(await create(capped), 403, 'bundle_limit_reached');
     // Another person of the tenant still creates one.
     expect((await create(otherAdmin)).response.status).toBe(201);
@@ -621,12 +621,12 @@ describe('Bundles', async () => {
     };
     const ids = Object.fromEntries(Object.entries(rows).map(([name, row]) => [name, String(row.id)]));
     // buildInsertableProduct returns a config-derived Record, so the insert type needs a cast.
-    await adminDb.insert(bundlesTable).values(Object.values(rows) as (typeof bundlesTable.$inferInsert)[]);
+    await maintenanceDb.insert(bundlesTable).values(Object.values(rows) as (typeof bundlesTable.$inferInsert)[]);
 
     // Runs one expiry batch per rule: a whole `runRetention()` would age out this suite's files too.
-    for (const rule of expiryRules) await adminDb.execute(sql.raw(expiryBatchSql(rule)));
+    for (const rule of expiryRules) await maintenanceDb.execute(sql.raw(expiryBatchSql(rule)));
 
-    const stored = await adminDb
+    const stored = await maintenanceDb
       .select()
       .from(bundlesTable)
       .where(inArray(bundlesTable.id, Object.values(ids)));
@@ -638,7 +638,7 @@ describe('Bundles', async () => {
     expect(deletedAtOf('busyBuilding')).toBeNull();
     expect(stored.find((row) => row.id === ids.readyLongAgo)?.stx).toMatchObject({ sourceId: 'retention' });
 
-    const queued = await adminDb
+    const queued = await maintenanceDb
       .select({ entityId: deletedStorageTable.entityId, storage: deletedStorageTable.storage })
       .from(deletedStorageTable)
       .where(inArray(deletedStorageTable.entityId, Object.values(ids)));

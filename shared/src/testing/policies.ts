@@ -9,10 +9,10 @@ export { channelReadGrantsOf, getDecision, readGrantsOf } from '../permissions/e
 export { configurePolicyMatrix } from '../permissions/policy-matrix.ts';
 
 /**
- * Brings one action's cells, in the channel's declared role order, into the order `configurePermissions` loads.
+ * Brings one action's cells, in the channel's role rank, into the order `configurePermissions` loads.
  * @param ordered - True on a channel or `user` type: each role then reaches at least as far as every role after it.
  */
-export const inRoleOrder = (cells: readonly PolicyCellInput[], ordered: boolean): PolicyCellInput[] => {
+export const inRoleRank = (cells: readonly PolicyCellInput[], ordered: boolean): PolicyCellInput[] => {
   const widest = (high: PolicyCellInput, next: PolicyCellInput) => (cellReach(next) > cellReach(high) ? next : high);
   const narrowest = (low: PolicyCellInput, next: PolicyCellInput) => (cellReach(next) < cellReach(low) ? next : low);
   if (ordered) return cells.map((_, i) => cells.slice(i).reduce(widest));

@@ -3,7 +3,7 @@
 import type { InfiniteQueryExecuteOptions, QueryExecuteOptions, QueryKey } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { type EntityType, isSwitchOn } from 'shared';
-import { userReadShare } from 'shared/sync/sync-pace';
+import { userReadFraction } from 'shared/sync/sync-pace';
 import { sleep } from 'shared/utils/sleep';
 import { useStore } from 'zustand';
 import { backgroundFillQueries } from '~/background-fill.app';
@@ -16,7 +16,7 @@ import { productTypeOf } from '~/query/lists/create-query-keys';
 import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
 import { queryClient } from '~/query/query-client';
 import { streamManager } from '~/query/sync/stream-manager';
-import { isOpaqueView, msUntilRefetch } from '~/query/sync/sync-cursor';
+import { isOpaqueLane, msUntilRefetch } from '~/query/sync/sync-cursor';
 import { whenVisible } from '~/utils/waits';
 
 /** Options of a standard or an infinite query. */
@@ -38,9 +38,9 @@ type SyncSingleCall = QueryExecuteOptions<unknown, ApiError, unknown, unknown, Q
 
 const isInfiniteCall = (options: SyncInfiniteCall | SyncSingleCall): options is SyncInfiniteCall => 'getNextPageParam' in options;
 
-/** Seeds offline caches once the stream is live, the current organization first. */
+/** Primes offline caches once the stream is live, the current organization first. */
 async function runBackgroundFill(signal: AbortSignal): Promise<void> {
-  // The fill waits a second for the page's own requests, and after a start over for this client's refetch slot.
+  // The fill waits a second for the page's own requests, and after a start over for this client's refetch moment.
   await sleep(Math.max(1000, msUntilRefetch()));
   await whenVisible();
   if (signal.aborted) return;
@@ -65,7 +65,7 @@ async function runBackgroundFill(signal: AbortSignal): Promise<void> {
 
   for (const item of otherItems) {
     if (signal.aborted) return;
-    // Staggered, so the background seeding does not burst the server.
+    // Staggered, so the background priming does not burst the server.
     await sleep(500);
     await fillWithinRateLimit(item, signal);
   }
@@ -75,7 +75,7 @@ async function runBackgroundFill(signal: AbortSignal): Promise<void> {
 
 /** Fills one item while the read rate limit leaves the user their share, else once its window ends. */
 async function fillWithinRateLimit(item: UserMenuItem, signal: AbortSignal): Promise<void> {
-  const wait = rateLimitWaitMs(userReadShare);
+  const wait = rateLimitWaitMs(userReadFraction);
   if (wait) console.debug(`[BackgroundFill] Waiting ${Math.ceil(wait / 1000)}s for the read rate limit`);
   await sleep(wait);
   if (!signal.aborted) await fillMenuItem(item);
@@ -107,7 +107,7 @@ async function fillMenuItem(item: UserMenuItem): Promise<void> {
   await Promise.allSettled(
     queries.map(async (source) => {
       const productType = productTypeOf(source.queryKey);
-      const keepsStaleTime = productType && !isOpaqueView({ organizationId, productType });
+      const keepsStaleTime = productType && !isOpaqueLane({ organizationId, productType });
       const options: SyncInfiniteCall | SyncSingleCall = keepsStaleTime ? source : { ...source, staleTime: 'static' };
       return isInfiniteCall(options) ? await queryClient.infiniteQuery(options) : await queryClient.query(options);
     }),
@@ -130,7 +130,7 @@ function flattenMenuItems(menu: Record<string, UserMenuItem[]>): UserMenuItem[] 
   return items;
 }
 
-/** Seeds offline caches once the stream is live; the stream connects in the app route's `beforeLoad`. */
+/** Primes offline caches once the stream is live; the stream connects in the app route's `beforeLoad`. */
 export function BackgroundFill() {
   const streamStatus = useStore(streamManager.store, (state) => state.status);
 

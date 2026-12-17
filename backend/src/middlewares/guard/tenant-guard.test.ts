@@ -75,7 +75,7 @@ describe('tenantGuard', () => {
     vi.mocked(holdsMembershipInTenant).mockReset().mockResolvedValue(true);
   });
 
-  describe('sign-in policy (tenants.authMethods)', () => {
+  describe('sign-in methods (tenants.authMethods)', () => {
     const bound = { id: 'conn-1' };
     const member = (authMethod: string | null, connectionId?: string): Actor => ({
       ...user([membership(testTenantId)]),
@@ -100,7 +100,7 @@ describe('tenantGuard', () => {
         'sso_required',
       );
 
-      // An identity without a membership learns nothing of the tenant's policy.
+      // An identity without a membership learns nothing of the tenant's sign-in methods.
       vi.mocked(holdsMembershipInTenant).mockResolvedValue(false);
       const former = await runExpectingError(await mockCtx({ actor: { ...user([]), authMethod: 'magic' }, tenantId: testTenantId }));
       expect(former.type).toBe('forbidden');
@@ -153,7 +153,7 @@ describe('tenantGuard', () => {
     expect(error.meta).toEqual({ resource: 'tenant' });
   });
 
-  it('refuses a service account whose key belongs to another tenant, before any lookup', async () => {
+  it('refuses a service account whose API key belongs to another tenant, before any lookup', async () => {
     // No cache entry for the URL tenant: a lookup would have to hit the database.
     const error = await runExpectingError(await mockCtx({ actor: service(testTenantId), tenantId: otherTenantId }));
     expect(error.status).toBe(403);

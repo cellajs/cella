@@ -23,7 +23,7 @@ export const replaysAfterReload: NonNullable<MutationFilters['predicate']> = ({ 
   !!options.mutationKey &&
   !!queryClient.getMutationDefaults(options.mutationKey).mutationFn;
 
-/** A list read that began at `since` (epoch ms) may predate the row such a write stored. */
+/** A list fetch that began at `since` (epoch ms) may predate the row such a write stored. */
 export const succeededSince = (mutation: MutationLike, since: number): boolean =>
   mutation.state.status === 'success' && mutation.state.submittedAt >= since;
 
@@ -68,7 +68,7 @@ export function invalidateIfLastMutation(mutationKey: QueryKey, queryKey: QueryK
     return;
   }
 
-  // A list read started while the settling mutation counts as pending keeps the cached rows (`keepPendingRows`).
+  // A list fetch started while the settling mutation counts as pending keeps the cached rows (`keepPendingRows`).
   const unsubscribe = mutationCache.subscribe(({ type, mutation }) => {
     if (mutation !== settling || (type !== 'removed' && settling.state.status === 'pending')) return;
     unsubscribe();

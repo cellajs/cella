@@ -11,7 +11,7 @@ import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { resourceUri } from '#/modules/oauth-server/resources';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders } from '../fixtures';
-import { adminDb, createTestOrganization, expectRefusal } from '../helpers';
+import { createTestOrganization, expectRefusal, maintenanceDb } from '../helpers';
 import { attachmentBody, cleanupEntityHierarchy, seedAttachmentHome } from '../hierarchy-helpers';
 import {
   bearerHeaders,
@@ -25,8 +25,8 @@ import {
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
-/** A megabyte HLC stamp that `BigInt` parses: a server clock that took it would print stamps as long. */
-const megabyteStamp = `${'9'.repeat(999_980)}:0000:abcde`;
+/** A megabyte HLC timestamp that `BigInt` parses: a server clock that took it would print timestamps as long. */
+const megabyteTimestamp = `${'9'.repeat(999_980)}:0000:abcde`;
 
 const MiB = 1024 * 1024;
 
@@ -65,28 +65,28 @@ describe('Input exhaustion', async () => {
 
   afterAll(async () => {
     await oauth.close();
-    if (created.length) await adminDb.delete(attachmentsTable).where(inArray(attachmentsTable.id, created));
-    await cleanupEntityHierarchy(adminDb, plan);
+    if (created.length) await maintenanceDb.delete(attachmentsTable).where(inArray(attachmentsTable.id, created));
+    await cleanupEntityHierarchy(maintenanceDb, plan);
     await clearSecurityTestData();
   });
 
-  it('must not let a megabyte HLC stamp into the server clock via a create', async () => {
-    const stx = (stamp: string) => ({ stx: { mutationId: generateId(), sourceId: 'exhaustion', fieldTimestamps: { name: stamp } } });
+  it('must not let a megabyte HLC timestamp into the server clock via a create', async () => {
+    const stx = (timestamp: string) => ({ stx: { mutationId: generateId(), sourceId: 'exhaustion', fieldTimestamps: { name: timestamp } } });
 
-    await expectRefusal(await createAttachment(stx(megabyteStamp)), 400, 'form.too_big');
+    await expectRefusal(await createAttachment(stx(megabyteTimestamp)), 400, 'form.too_big');
     expect(generateServerHLC().length).toBeLessThanOrEqual(hlcMaxLength);
 
     const rightful = await createAttachment(stx(generateServerHLC('client')));
     expect(rightful.response.status).toBe(201);
   });
 
-  it('must not take the server clock from a megabyte stamp a row already holds', async () => {
+  it('must not take the server clock from a megabyte HLC timestamp a row already holds', async () => {
     const { id, response } = await createAttachment({});
     expect(response.status).toBe(201);
-    const [row] = await adminDb.select({ stx: attachmentsTable.stx }).from(attachmentsTable).where(eq(attachmentsTable.id, id));
-    await adminDb
+    const [row] = await maintenanceDb.select({ stx: attachmentsTable.stx }).from(attachmentsTable).where(eq(attachmentsTable.id, id));
+    await maintenanceDb
       .update(attachmentsTable)
-      .set({ stx: { ...row.stx, fieldTimestamps: { name: megabyteStamp } } })
+      .set({ stx: { ...row.stx, fieldTimestamps: { name: megabyteTimestamp } } })
       .where(eq(attachmentsTable.id, id));
 
     const renamed = await call(updateAttachment, {
@@ -96,7 +96,7 @@ describe('Input exhaustion', async () => {
     });
     expect(renamed.response.status).toBe(200);
     expect(generateServerHLC().length).toBeLessThanOrEqual(hlcMaxLength);
-    const [after] = await adminDb.select({ stx: attachmentsTable.stx }).from(attachmentsTable).where(eq(attachmentsTable.id, id));
+    const [after] = await maintenanceDb.select({ stx: attachmentsTable.stx }).from(attachmentsTable).where(eq(attachmentsTable.id, id));
     expect(after.stx.fieldTimestamps.name.length).toBeLessThanOrEqual(hlcMaxLength);
   });
 

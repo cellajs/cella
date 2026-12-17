@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import { and, eq } from 'drizzle-orm';
-import { activityContextPrefix, securityEventPrefix } from 'shared/sync/replication';
+import { provenancePrefix, securityEventPrefix } from 'shared/sync/replication';
 import { parseJson } from 'shared/utils/parse-json';
 import { z } from 'zod';
-import { securityEventMessageSchema, type WriteContext, writeContextSchema } from '#/modules/activities/activity-messages';
+import { securityEventMessageSchema, type WriteProvenance, writeProvenanceSchema } from '#/modules/activities/activity-messages';
 import { entityTables } from '#/tables';
 import { metrics } from '../lib/cdc-metrics';
 import { nullChannelIdColumns } from '../lib/create-activity';
@@ -36,8 +36,8 @@ const securityEventBodySchema = z.preprocess(
   securityEventMessageSchema,
 );
 
-/** The context of a write from its `activityContextPrefix` message; null for a body that does not parse. */
-export const parseWriteContext = (content: Uint8Array): WriteContext | null => parseBody(activityContextPrefix, content, writeContextSchema);
+/** The provenance of a write from its `provenancePrefix` message; null for a body that does not parse. */
+export const parseWriteProvenance = (content: Uint8Array): WriteProvenance | null => parseBody(provenancePrefix, content, writeProvenanceSchema);
 
 /** One tenant's history never holds another tenant's organization. */
 async function isOrganizationOfTenant(organizationId: string, tenantId: string): Promise<boolean> {

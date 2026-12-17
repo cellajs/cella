@@ -12,7 +12,7 @@ import type { BenchProduct } from './product';
 /** The frontend's fallback spread window (`fetch-prioritizer.ts`) and its background ceiling (`on-screen.ts`). */
 const defaultSpreadWindowMs = 15_000;
 const spreadCeilingMs = 30_000;
-/** Rows per range read: the frontend's `rangeChunkSize`, also the list's page cap. */
+/** Rows per range fetch: the frontend's `rangeChunkSize`, also the list's page cap. */
 const chunkSize = 1000;
 /** A failed connect must not hang a scenario: a stream that sends no `offset` frame within this time counts as open. */
 const openTimeoutMs = 10_000;
@@ -22,7 +22,7 @@ export const syncCounters = ['sse.changes', 'sync.range_fetches', 'sync.kept_ans
 export const syncHistograms = ['sync.fetch_ms', 'sync.reaction_delay_ms'] as const;
 type SyncMetrics = Pick<Vu<(typeof syncCounters)[number], (typeof syncHistograms)[number]>, 'counter' | 'histogram'>;
 
-/** When an announced range is read: at once, in the frontend's spread slot (without its 2 s minimum), or never. */
+/** When an announced range is read: at once, at the frontend's spread moment (without its 2 s minimum), or never. */
 type FetchMode = 'immediate' | 'spread' | 'off';
 
 type Row = Record<string, unknown> & { id: string; seq?: number | null; deletedAt?: string | null };
@@ -43,7 +43,7 @@ export interface SyncClientOptions {
   onSignal?: (signal: StreamSignal, at: number) => void;
 }
 
-/** One catchup's answer for the client's view. */
+/** One catchup's answer for the client's lane. */
 export interface CatchupResult {
   status: 'ok' | 'opaque' | 'forbidden' | 'failed';
   frontier: number | null;
@@ -69,7 +69,7 @@ export function createSyncClient(options: SyncClientOptions) {
   const organizationId = options.organizationId ?? benchOrgId;
   const listPath = product.listPath(options.organizationPath ?? benchOrgPath);
   const listName = `GET ${product.listPath('')}`;
-  // Stamps the client's own edits: a frame whose rows are all its own leads to no read.
+  // The source of the client's own edits: a frame whose rows are all its own leads to no read.
   const sourceId = uuidv7();
   const headers = { cookie };
 
@@ -91,7 +91,7 @@ export function createSyncClient(options: SyncClientOptions) {
   };
 
   /**
-   * Reads the rows stamped in `(afterSeq, untilSeq]`, a chunk at a time.
+   * Reads the rows sequenced in `(afterSeq, untilSeq]`, a chunk at a time.
    * @returns true when read, false on a failure, or the milliseconds the server's read rate limit asks to wait.
    */
   async function readRange(afterSeq: number, untilSeq: number): Promise<boolean | number> {
@@ -185,27 +185,27 @@ export function createSyncClient(options: SyncClientOptions) {
     }
   }
 
-  /** Asks where the view stands: the first answer sets the cursor to the frontier, a later answer queues the gap. */
+  /** Asks where the lane stands: the first answer sets the cursor to the frontier, a later answer queues the gap. */
   async function catchup(): Promise<CatchupResult> {
     const started = performance.now();
     try {
       const res = await client.http.post('/me/stream:catch-up', {
-        json: { views: [{ organizationId, productType: product.type, cursor: cursor ?? 0 }] },
+        json: { lanes: [{ organizationId, productType: product.type, cursor: cursor ?? 0 }] },
         headers,
         name: 'POST /me/stream:catch-up',
       });
       const ms = performance.now() - started;
       if (!res.ok) return { status: 'failed', frontier: null, ms };
       const answer = res.json() as StreamCatchupResponse;
-      const view = answer.views[0];
-      if (view?.status !== 'ok' || view.frontier === undefined) return { status: view?.status ?? 'failed', frontier: null, ms };
+      const lane = answer.lanes[0];
+      if (lane?.status !== 'ok' || lane.frontier === undefined) return { status: lane?.status ?? 'failed', frontier: null, ms };
       spreadWindow = answer.organizations[organizationId]?.spreadWindow ?? null;
       const changedGeneration = generation !== null && answer.generation !== generation;
       generation = answer.generation;
       if (changedGeneration) await readAll();
-      if (cursor === null || changedGeneration) cursor = view.frontier;
-      announce(view.frontier, spreadWindow);
-      return { status: 'ok', frontier: view.frontier, ms };
+      if (cursor === null || changedGeneration) cursor = lane.frontier;
+      announce(lane.frontier, spreadWindow);
+      return { status: 'ok', frontier: lane.frontier, ms };
     } catch {
       metrics.counter('sse.errors');
       return { status: 'failed', frontier: null, ms: performance.now() - started };
@@ -283,7 +283,7 @@ export function createSyncClient(options: SyncClientOptions) {
     get busy() {
       return reading || timer !== null;
     },
-    /** The URL of the last range read that succeeded. */
+    /** The URL of the last range fetch that succeeded. */
     get lastRangeUrl() {
       return lastRangeUrl;
     },

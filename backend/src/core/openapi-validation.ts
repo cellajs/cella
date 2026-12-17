@@ -15,7 +15,7 @@ import { errorResponseComponents, problemJsonType } from '#/schemas/error-respon
 export const checksAuthoringRules = appConfig.mode === 'test' || (appConfig.mode === 'development' && !env.SKIP_AUTHORING_CHECKS);
 
 /**
- * Refuses at load a body that names the id column of a channel above its type: only a `~move` custom method writes
+ * Refuses at boot a body that names the id column of a channel above its type: only a `~move` custom method writes
  * it, after the create check in the destination.
  */
 export const requireNoAncestorColumns = (entityType: string, body: string, fields: string[]) => {

@@ -20,7 +20,7 @@ interface RlsOptions {
 }
 
 /**
- * Runs `fn` in a transaction with the tenant RLS context, which is transaction-local and never leaks to the pool.
+ * Runs `fn` in a transaction with its tenant set, a setting local to the transaction that never leaks to the pool.
  * @throws A tenant id outside the id alphabet, before a connection is taken.
  */
 export async function withRlsTx<T>(tenantId: string, fn: (tx: Tx) => Promise<T>, { includeDeleted = false }: RlsOptions = {}): Promise<T> {

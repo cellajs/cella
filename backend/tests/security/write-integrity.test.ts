@@ -9,7 +9,7 @@ import { maxClockSkewMs, parseHLC } from '#/core/stx/hlc';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders } from '../fixtures';
-import { adminDb } from '../helpers';
+import { maintenanceDb } from '../helpers';
 import { attachmentBody, cleanupEntityHierarchy, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -17,16 +17,16 @@ import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-/** Within the 16 millis digits the stamp shape takes, and far past any wall clock. */
-const farFutureStamp = '9999999999999999:0000:abcde';
+/** Within the 16 millis digits an HLC timestamp takes, and far past any wall clock. */
+const farFutureTimestamp = '9999999999999999:0000:abcde';
 
 interface RenameStx extends ReturnType<typeof mockStxFor> {
   replayed?: boolean;
 }
 
 /**
- * Field edits merge by HLC stamps from one clock per process: all tenants share it, and client stamps advance it.
- * A stamp from any tenant must not order every later write, and a delete must not pass as the previous writer's edit.
+ * Field edits merge by HLC timestamps from one clock per process: all tenants share it, and client timestamps advance it.
+ * An HLC timestamp from any tenant must not order every later write, and a delete must not pass as the previous writer's edit.
  */
 describe('Write integrity', async () => {
   const call = await createAppClient();
@@ -68,12 +68,12 @@ describe('Write integrity', async () => {
     return response.status;
   };
 
-  /** A paused offline rename replayed now: its stamp is the device's wall clock, its intent time. */
+  /** A paused offline rename replayed now: its HLC timestamp is the device's wall clock, its intent time. */
   const replayedStx = () => ({ ...mockStxFor(), fieldTimestamps: { name: `${Date.now() + 1}:0000:zzzzz` }, replayed: true });
 
-  const storedRow = async (id: string) => (await adminDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0];
+  const storedRow = async (id: string) => (await maintenanceDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0];
 
-  const nameStampMillis = async (id: string) => parseHLC((await storedRow(id)).stx.fieldTimestamps.name)?.timestamp;
+  const nameTimestampMillis = async (id: string) => parseHLC((await storedRow(id)).stx.fieldTimestamps.name)?.timestamp;
 
   beforeAll(async () => {
     victim = await createTestTenant(call, 'write-integrity-victim');
@@ -83,38 +83,38 @@ describe('Write integrity', async () => {
   });
 
   afterAll(async () => {
-    await adminDb.delete(attachmentsTable).where(inArray(attachmentsTable.id, created));
-    await cleanupEntityHierarchy(adminDb, ...plans);
+    await maintenanceDb.delete(attachmentsTable).where(inArray(attachmentsTable.id, created));
+    await cleanupEntityHierarchy(maintenanceDb, ...plans);
     await clearSecurityTestData();
   });
 
-  it("must not let one request's stamp move the server clock past the skew bound", async () => {
+  it("must not let one request's HLC timestamp move the server clock past the skew bound", async () => {
     const [victimPlan, attackerPlan] = plans;
     const { id } = await createIn(victim, victimPlan);
 
-    // Accepted, not refused: a device whose clock runs fast still creates, and its stamp moves nothing.
+    // Accepted, not refused: a device whose clock runs fast still creates, and its HLC timestamp moves nothing.
     const poison = await createIn(attacker, attackerPlan, {
-      stx: { mutationId: generateId(), sourceId: 'attacker', fieldTimestamps: { name: farFutureStamp } },
+      stx: { mutationId: generateId(), sourceId: 'attacker', fieldTimestamps: { name: farFutureTimestamp } },
     });
     expect(poison.status).toBe(201);
 
     expect(await rename(id, 'Online', mockStxFor('name'))).toBe(200);
-    expect(await nameStampMillis(id)).toBeLessThanOrEqual(BigInt(Date.now() + maxClockSkewMs));
+    expect(await nameTimestampMillis(id)).toBeLessThanOrEqual(BigInt(Date.now() + maxClockSkewMs));
 
     // The victim's offline edit, made after the online one, wins.
     expect(await rename(id, 'Replayed', replayedStx())).toBe(200);
     expect((await storedRow(id)).name).toBe('Replayed');
   });
 
-  it('must not let a far-future stamp a row holds keep its field or move the server clock', async () => {
+  it('must not let a far-future HLC timestamp a row holds keep its field or move the server clock', async () => {
     const [victimPlan] = plans;
     const replayedOver = await createIn(victim, victimPlan);
     const renamedOver = await createIn(victim, victimPlan);
     for (const { id } of [replayedOver, renamedOver]) {
       const { stx } = await storedRow(id);
-      await adminDb
+      await maintenanceDb
         .update(attachmentsTable)
-        .set({ stx: { ...stx, fieldTimestamps: { name: farFutureStamp } } })
+        .set({ stx: { ...stx, fieldTimestamps: { name: farFutureTimestamp } } })
         .where(eq(attachmentsTable.id, id));
     }
 
@@ -122,7 +122,7 @@ describe('Write integrity', async () => {
     expect((await storedRow(replayedOver.id)).name).toBe('Replayed');
 
     expect(await rename(renamedOver.id, 'Online', mockStxFor('name'))).toBe(200);
-    expect(await nameStampMillis(renamedOver.id)).toBeLessThanOrEqual(BigInt(Date.now() + maxClockSkewMs));
+    expect(await nameTimestampMillis(renamedOver.id)).toBeLessThanOrEqual(BigInt(Date.now() + maxClockSkewMs));
   });
 
   it('must not let a replay that loses every field rewrite the row', async () => {

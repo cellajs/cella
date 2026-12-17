@@ -38,7 +38,7 @@ const counts = (limiter: RateLimiterHandler, key: string) =>
   Promise.all(limiter.buckets.map(async ({ store }) => (await store.get(key))?.consumedPoints ?? 0));
 
 describe('the buckets a failure budget counts in', () => {
-  it('counts a failure once in the hourly bucket and once in the 24-hour bucket, under the normalized key', async () => {
+  it('counts a failure once in the hourly bucket and once in the 24-hour bucket, under the normalized limiter key', async () => {
     for (const mode of ['fail', 'failseries'] as const) {
       const route = guardedRoute(mode, json(401));
 

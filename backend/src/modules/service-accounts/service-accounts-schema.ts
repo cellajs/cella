@@ -11,7 +11,7 @@ import { listQuerySchema, tenantOrgParamSchema, validIdSchema, validNameSchema }
 import { nullableActorRefSchema } from '#/schemas/actor-ref';
 import { auditShape } from '#/schemas/entity-base';
 
-/** The only scopes a key may be narrowed to, from the policy matrix. */
+/** The only scopes an API key may be narrowed to, from the policy matrix. */
 const offeredAccessScopeSchema = z.enum(accessScopes.offered);
 
 const roleBindingSchema = z.object({
@@ -59,23 +59,23 @@ export const apiKeySchema = createSelectSchema(apiKeysTable)
     'x-tags': schemaTags('data', 'service-accounts', 'cella'),
   });
 
-/** Returned once, at creation or roll: the only time the plaintext key exists outside the caller. */
+/** Returned once, at creation or roll: the only time the plaintext API key exists outside the caller. */
 export const createdApiKeySchema = apiKeySchema
   .extend({ secret: z.string().describe('The plaintext API key; store it now, it is not shown again.') })
   .openapi({ description: 'A newly created API key with its full secret, returned this once only.', example: mockCreatedApiKeyResponse() });
 
 const apiKeyInputSchema = z.object({
   name: validNameSchema,
-  /** Mask over the account's bindings; `all` means every scope that exists when the key is issued, people included. */
+  /** Mask over the account's bindings; `all` means every scope that exists when the API key is issued, people included. */
   scopes: z.union([z.literal('all'), z.array(offeredAccessScopeSchema).min(1).max(accessScopes.all.length)]),
   expiresAt: z.string().max(64).pipe(z.iso.datetime()).openapi({ format: 'date-time' }).optional(),
 });
 
-/** Roll: a successor key that takes the existing key's scopes and expiry. */
+/** Roll: a successor API key that takes the existing API key's scopes and expiry. */
 const rollApiKeyBodySchema = z.object({
   name: validNameSchema,
   rollFrom: validIdSchema,
-  /** Days the rolled key stays valid, long enough to deploy the successor. */
+  /** Days the rolled API key stays valid, long enough to deploy the successor. */
   rollOverlapDays: z.number().int().min(0).max(30).default(7),
 });
 
@@ -86,7 +86,7 @@ export const createServiceAccountBodySchema = z.object({
   name: validNameSchema,
   /** Organization role of the account; capped at the creator's own role. */
   role: z.enum(hierarchy.getRoles('organization')),
-  /** One-step "create API key": the first key is issued together with the account. */
+  /** One-step "create API key": the first API key is issued together with the account. */
   apiKey: apiKeyInputSchema.optional(),
 });
 

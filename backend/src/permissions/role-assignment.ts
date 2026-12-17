@@ -9,7 +9,7 @@ import { lockMembershipsOfUsers } from '#/modules/memberships/memberships-querie
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import type { ArchiveContext } from '#/permissions/archive';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { readsPeople, requirePeopleRead } from '#/permissions/visible-people';
+import { readsPeople, requirePeopleRead } from '#/permissions/readable-people';
 
 /**
  * Refuses assigning a role that outranks the actor's own, or removing its holder; `mayAssignRole` holds the exemptions.

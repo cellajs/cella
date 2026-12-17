@@ -13,8 +13,8 @@ const resourceTypeSchema = z.enum(appConfig.resourceTypes);
 
 const activityEventTypeSchema = z.enum(changeEventTypes);
 
-/** Columns CDC never sends the API: one activity it sends can cover transactions with different contexts. */
-export const auditOnlyColumns = {
+/** Columns CDC never sends the API: one activity it sends can cover transactions with different provenance. */
+export const unsentActivityColumns = {
   kind: true,
   outcome: true,
   source: true,
@@ -29,7 +29,7 @@ export const auditOnlyColumns = {
 
 /** An activity row as CDC sends it to the API: a row change, never a security event. */
 export const activitySchema = z.object({
-  ...createSelectSchema(activitiesTable).omit(auditOnlyColumns).shape,
+  ...createSelectSchema(activitiesTable).omit(unsentActivityColumns).shape,
   // Explicit enum and jsonb schemas type the parse of messages from CDC.
   entityType: entityTypeSchema.nullable(),
   resourceType: resourceTypeSchema.nullable(),

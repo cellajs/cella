@@ -27,7 +27,7 @@ export const readOpenableMagicLink = async (rawToken: string) => {
  * The raw value of the magic link this browser holds for confirmation.
  * @throws AppError 401 `magic_expired` when it holds none.
  */
-export const readHeldMagicLink = (ctx: RequestContext) => {
+export const readPendingMagicLink = (ctx: RequestContext) => {
   const rawToken = getAuthCookie(ctx, 'magic-held');
   if (!rawToken) throw new AppError(401, 'magic_expired', 'warn');
   return rawToken;

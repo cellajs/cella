@@ -11,7 +11,7 @@ interface DocsSearchStoreState {
   removeRecentSearch: (value: string) => void;
 }
 
-/** In localStorage: the per-user idb store no-ops while signed out and would drop an anonymous visitor's history. */
+/** In localStorage: the per-user idb store no-ops while signed out and would drop a visitor's history. */
 export const useDocsSearchStore = create<DocsSearchStoreState>()(
   persist(
     (set, get) => ({

@@ -61,7 +61,7 @@ export async function findGrantByUser(ctx: DbContext, { grantId, userId }: { gra
 }
 
 /** The user's bindings version while the grant exists, read at each use of a person's token; undefined otherwise. */
-export async function findLiveGrantBindings(ctx: DbContext, { grantId, userId }: { grantId: string; userId: string }) {
+export async function findActiveGrantBindings(ctx: DbContext, { grantId, userId }: { grantId: string; userId: string }) {
   // The `accountId` text column holds a user id, which makes the `::uuid` cast in the join safe.
   const rows = await ctx.var.db
     .select({ bindingsVersion: actorsTable.bindingsVersion })

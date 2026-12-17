@@ -131,23 +131,23 @@ export async function countActiveServiceAccounts(ctx: DbContext, { tenantId }: I
   return ctx.var.db.$count(serviceAccountsTable, and(managedInTenant(tenantId), eq(serviceAccountsTable.status, 'active')));
 }
 
-/** Revoked and expired keys do not count against the quota; they stay only as the audit trail. */
-export async function countLiveApiKeys(ctx: DbContext, { tenantId }: InTenantOpts): Promise<number> {
+/** Revoked and expired API keys do not count against the quota; they stay only as the audit trail. */
+export async function countActiveApiKeys(ctx: DbContext, { tenantId }: InTenantOpts): Promise<number> {
   const unexpired = or(isNull(apiKeysTable.expiresAt), gt(apiKeysTable.expiresAt, getIsoDate()));
   return ctx.var.db.$count(apiKeysTable, and(eq(apiKeysTable.tenantId, tenantId), isNull(apiKeysTable.revokedAt), unexpired));
 }
 
 interface FindApiKeyWithAccountOpts {
-  /** A presented key by its hash, or the key an access token names by its id. */
+  /** A presented API key by its hash, or the API key an access token names by its id. */
   key: { hash: string } | { id: string };
-  /** The account the key must belong to; any account when omitted. */
+  /** The account the API key must belong to; any account when omitted. */
   actorId?: string;
 }
 
 /**
- * A key with its service account, the account's organizations and the issuer's memberships in them.
+ * An API key with its service account, the account's organizations and the creator's memberships in them.
  * The row includes the hash: for `machineGuard` and the token endpoint only.
- * @returns Undefined when no such key exists; no memberships once the issuer is gone.
+ * @returns Undefined when no such API key exists; no memberships once the creator is gone.
  */
 export async function findApiKeyWithAccount(ctx: DbContext, { key, actorId }: FindApiKeyWithAccountOpts) {
   const [row] = await ctx.var.db
@@ -164,22 +164,22 @@ export async function findApiKeyWithAccount(ctx: DbContext, { key, actorId }: Fi
   if (!row) return undefined;
 
   // Only a person's session issues a key: its writer is a user, matched as a plain id.
-  const issuerId: string | null = row.apiKey.createdBy;
+  const creatorId: string | null = row.apiKey.createdBy;
   const organizationIds = row.account.bindings.map(({ organizationId }) => organizationId);
   const standing =
-    issuerId && organizationIds.length > 0
+    creatorId && organizationIds.length > 0
       ? await ctx.var.db
           .select({ organization: organizationsTable, membership: membershipBaseSelect })
           .from(organizationsTable)
-          .leftJoin(membershipsTable, and(eq(membershipsTable.organizationId, organizationsTable.id), eq(membershipsTable.userId, issuerId)))
+          .leftJoin(membershipsTable, and(eq(membershipsTable.organizationId, organizationsTable.id), eq(membershipsTable.userId, creatorId)))
           .where(and(inArray(organizationsTable.id, organizationIds), eq(organizationsTable.tenantId, row.account.tenantId)))
       : [];
   const organizations = [...new Map(standing.map(({ organization }) => [organization.id, organization])).values()];
-  const issuerMemberships = standing.flatMap(({ membership }) => (membership ? [membership] : []));
-  return { ...row, organizations, issuerMemberships };
+  const creatorMemberships = standing.flatMap(({ membership }) => (membership ? [membership] : []));
+  return { ...row, organizations, creatorMemberships };
 }
 
-/** The actor's keys without the hash, revoked and expired ones included. */
+/** The actor's API keys without the hash, revoked and expired ones included. */
 export async function findApiKeysByActor(ctx: DbContext, { actorId }: { actorId: string }) {
   return ctx.var.db.select(servedApiKeyColumns).from(apiKeysTable).where(eq(apiKeysTable.actorId, actorId)).orderBy(desc(apiKeysTable.createdAt));
 }
@@ -189,7 +189,7 @@ interface InsertApiKeyOpts {
   values: InsertApiKeyModel;
 }
 
-/** Stores a generated key; returns its row without the hash. */
+/** Stores a generated API key; returns its row without the hash. */
 export async function insertApiKey(ctx: DbContext, { values }: InsertApiKeyOpts): Promise<ApiKeyModel> {
   const [apiKey] = await writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(apiKeysTable).values(values).returning(servedApiKeyColumns));
   return apiKey;
@@ -202,8 +202,8 @@ interface ScheduleApiKeyExpiryOpts {
 }
 
 /**
- * Sets `expiresAt` on a live key of the actor for the roll overlap, never later than an expiry it already has.
- * @returns The key's scopes and expiry from before the change, for its successor; null when no such key exists.
+ * Sets `expiresAt` on an active API key of the actor for the roll overlap, never later than an expiry it already has.
+ * @returns The API key's scopes and expiry from before the change, for its successor; null when no such API key exists.
  */
 export async function scheduleApiKeyExpiry(ctx: DbContext, { actorId, id, expiresAt }: ScheduleApiKeyExpiryOpts) {
   return writeTransaction(ctx, async ({ var: { db } }) => {
@@ -227,7 +227,7 @@ interface RevokeApiKeyOpts {
   revokedBy: ActorId;
 }
 
-/** Revokes a live key now; a second call finds nothing, so the first `revokedAt` stays as the audit timestamp. */
+/** Revokes an active API key now; a second call finds nothing, so the first `revokedAt` stays as the audit timestamp. */
 export async function revokeApiKey(ctx: DbContext, { actorId, id, revokedBy }: RevokeApiKeyOpts) {
   const rows = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db

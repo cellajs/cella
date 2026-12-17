@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { defaultHeaders } from './fixtures';
-import { adminDb } from './helpers';
+import { maintenanceDb } from './helpers';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
 import { holdAttachmentRow, lockWaiters, seedAttachment } from './security/yjs-helpers';
 import { createAppClient, dataOf } from './test-client';
@@ -56,7 +56,7 @@ describe('Overlapping edits of one attachment', async () => {
     expect(renamed.response.status).toBe(200);
     expect(described.response.status).toBe(200);
 
-    const [stored] = await adminDb
+    const [stored] = await maintenanceDb
       .select({ name: attachmentsTable.name, stx: attachmentsTable.stx })
       .from(attachmentsTable)
       .where(eq(attachmentsTable.id, attachment.id));

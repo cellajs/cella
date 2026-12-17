@@ -15,16 +15,16 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 assumeMembersReadPeople();
 
-// Member previews list the organization's top role: the viewer holds that role to appear in a preview.
+// Member previews list the organization's top role: the reader holds that role to appear in a preview.
 const [previewedRole] = hierarchy.getRoles('organization');
 
-/** Another user's profile lists only the organizations where the viewer sees that user. */
+/** Another user's profile lists only the organizations where the reader sees that user. */
 describe("Another user's organizations, where the caller sees them (memberUserId)", async () => {
   const call = await createAppClient();
   let shared: { id: string; tenantId: string };
   let foreign: { id: string; tenantId: string };
   let target: { id: string; sessionCookie: string };
-  let viewer: { id: string; email: string; sessionCookie: string };
+  let reader: { id: string; email: string; sessionCookie: string };
 
   const listAs = (as: { sessionCookie: string }, memberUserId: string) =>
     call(listOrganizations, { query: { memberUserId, include: 'members,counts' }, headers: { ...defaultHeaders, Cookie: as.sessionCookie } });
@@ -33,8 +33,8 @@ describe("Another user's organizations, where the caller sees them (memberUserId
     shared = await createTestOrganization();
     foreign = await createTestOrganization();
     target = await createOrgUser(call, shared.tenantId, shared.id, 'relatable-target', memberRole);
-    viewer = await createOrgUser(call, shared.tenantId, shared.id, 'relatable-viewer', previewedRole);
-    // The target is also a member of an organization in another tenant, which the viewer has no part in.
+    reader = await createOrgUser(call, shared.tenantId, shared.id, 'relatable-reader', previewedRole);
+    // The target is also a member of an organization in another tenant, which the reader has no part in.
     await insertOrgMembership(target.id, foreign, { role: memberRole, displayOrder: 2 });
   });
 
@@ -49,7 +49,7 @@ describe("Another user's organizations, where the caller sees them (memberUserId
   ) => insertOrgMembership(userId, org, { role, displayOrder, hidden });
 
   it("must not list another tenant's organization via memberUserId", async () => {
-    const listed = await listAs(viewer, target.id);
+    const listed = await listAs(reader, target.id);
     expect(listed.response.status).toBe(200);
     const { results: items, totalSize: total } = dataOf(listed);
     expect(items.map((org) => org.id)).toEqual([shared.id]);
@@ -57,8 +57,8 @@ describe("Another user's organizations, where the caller sees them (memberUserId
   });
 
   it('lists the shared organization with its members and counts, every one to the user, and to a system admin those it shares', async () => {
-    const org = dataOf(await listAs(viewer, target.id)).results.find((item) => item.id === shared.id);
-    expect(org?.included.members?.map((member) => member.id)).toContain(viewer.id);
+    const org = dataOf(await listAs(reader, target.id)).results.find((item) => item.id === shared.id);
+    expect(org?.included.members?.map((member) => member.id)).toContain(reader.id);
     expect(org?.included.counts).toBeDefined();
 
     const own = await listAs(target, target.id);
@@ -86,9 +86,9 @@ describe("Another user's organizations, where the caller sees them (memberUserId
       });
 
     // Before any query, the schema refuses all but a user id, the caller's own slug included, for a system admin too.
-    const junk = await listRaw(viewer, 'not-a-user-id');
-    const [viewerRow] = await getUserByEmail(viewer.email);
-    const ownSlug = await listRaw(viewer, viewerRow.slug);
+    const junk = await listRaw(reader, 'not-a-user-id');
+    const [readerRow] = await getUserByEmail(reader.email);
+    const ownSlug = await listRaw(reader, readerRow.slug);
     const sysAdmin = await createSystemAdminUser('relatable-malformed-sysadmin@security-test.com');
     const asAdmin = await listRaw({ sessionCookie: await createTestSession(sysAdmin) }, 'not-a-user-id');
     for (const answer of [junk, ownSlug, asAdmin]) await expectRefusal(answer, 400, 'form.invalid_format');
@@ -99,23 +99,23 @@ describe("Another user's organizations, where the caller sees them (memberUserId
     const alpha = await createTestOrganization({ name: 'Alpha shared' });
     const bravo = await createTestOrganization({ name: 'Bravo shared' });
     for (const org of [alpha, bravo]) {
-      await createOrgMembership(viewer.id, org, memberRole, 1);
+      await createOrgMembership(reader.id, org, memberRole, 1);
     }
     // The target hid Alpha, holds another role there, and put Bravo first in their menu.
     await createOrgMembership(target.id, alpha, previewedRole, 2, true);
     await createOrgMembership(target.id, bravo, memberRole, 1);
     // Rows written directly: drop the cached sessions the way a membership operation does.
-    for (const user of [viewer, target]) invalidateCache.user(user.id);
+    for (const user of [reader, target]) invalidateCache.user(user.id);
     const pair = [alpha.id, bravo.id];
 
-    const listFor = (query: Record<string, string>, as: { sessionCookie: string } = viewer) =>
+    const listFor = (query: Record<string, string>, as: { sessionCookie: string } = reader) =>
       call(listOrganizations, { query: { memberUserId: target.id, ...query }, headers: { ...defaultHeaders, Cookie: as.sessionCookie } });
     const idsOf = (listed: Awaited<ReturnType<typeof listFor>>) =>
       dataOf(listed)
         .results.map((org) => org.id)
         .filter((id) => pair.includes(id));
 
-    // The listed user's hidden rows and role are not the viewer's to filter on: refused, never dropped.
+    // The listed user's hidden rows and role are not the reader's to filter on: refused, never dropped.
     const refused: Record<string, string>[] = [{ excludeHidden: 'true' }, { role: memberRole }];
     for (const query of refused) {
       const { data, error, response } = await listFor(query);
@@ -123,20 +123,20 @@ describe("Another user's organizations, where the caller sees them (memberUserId
       expect(data).toBeUndefined();
     }
 
-    // The menu-order default names the viewer's own menu; another user's list comes in name order.
-    const byMenu = await listFor({ sort: 'displayOrder', order: 'asc' });
+    // The menu-order default names the reader's own menu; another user's list comes in name order.
+    const byMenu = await listFor({ orderBy: 'displayOrder asc' });
     expect(byMenu.response.status).toBe(200);
     expect(idsOf(byMenu)).toEqual(pair);
 
     // The user's own list does follow their hidden rows, role and menu order (positive control).
     expect(idsOf(await listFor({ excludeHidden: 'true' }, target))).toEqual([bravo.id]);
     expect(idsOf(await listFor({ role: memberRole }, target))).toEqual([bravo.id]);
-    expect(idsOf(await listFor({ sort: 'displayOrder', order: 'asc' }, target))).toEqual([bravo.id, alpha.id]);
+    expect(idsOf(await listFor({ orderBy: 'displayOrder asc' }, target))).toEqual([bravo.id, alpha.id]);
   });
 
   it('must not list anything for a user who shares no organization', async () => {
     const stranger = await createOrgUser(call, foreign.tenantId, foreign.id, 'relatable-stranger', memberRole);
-    const { error, response } = await listAs(stranger, viewer.id);
+    const { error, response } = await listAs(stranger, reader.id);
     await expectRefusal({ response, error }, 403, 'forbidden');
   });
 });

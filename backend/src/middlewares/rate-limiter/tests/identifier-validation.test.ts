@@ -86,7 +86,7 @@ describe('rate limiter identifier validation', () => {
       expect(route.keys()).toEqual(['actorId:actor-1']);
     });
 
-    it('falls back to the IP for anonymous requests', async () => {
+    it('falls back to the IP for a request with no actor', async () => {
       const route = keyedRoute([['actorId', 'ip']]);
       expect((await route.app.request(fromIp.clone())).status).toBe(200);
       expect(route.keys()).toEqual([keyPartOf('ip', '1.2.3.4')]);
@@ -119,7 +119,7 @@ describe('rate limiter identifier validation', () => {
   });
 
   describe('empty key guard', () => {
-    it('rejects when the key resolves empty (actorId limiter on an anonymous request)', async () => {
+    it('rejects when the key resolves empty (actorId limiter on a request with no actor)', async () => {
       const route = keyedRoute(['actorId']);
       expect((await route.app.request(bare())).status).toBe(400);
     });

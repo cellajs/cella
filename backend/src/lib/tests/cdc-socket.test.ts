@@ -113,7 +113,7 @@ describe('CDC socket: a connection that was replaced', () => {
     expect(cdcSocket.getHealthReport()).toBeNull();
   });
 
-  it('disconnects when the live connection closes (positive control)', () => {
+  it('disconnects when the active connection closes (positive control)', () => {
     const cdc = connect();
     cdc.send(healthReport());
 
@@ -162,13 +162,13 @@ describe('CDC socket: a message as the bus receives it', () => {
     });
 
     const [event] = onBus('membership.created', () => cdc.send({ activity, rowData: membership }));
-    const [versioned] = onBus('membership.created', () => cdc.send({ activity, rowData: membership, signalVersions: { 'membership.changed': 4 } }));
+    const [counted] = onBus('membership.created', () => cdc.send({ activity, rowData: membership, signalCounters: { 'membership.changed': 4 } }));
 
     expect(event.rowData).toEqual(membership);
     expect(event.rows).toBeNull();
-    // A CDC process of an earlier release sends no versions, and its message still reaches the bus.
-    expect(event).toMatchObject({ signalVersions: undefined });
-    expect(versioned).toMatchObject({ rowData: membership, signalVersions: { 'membership.changed': 4 } });
+    // A CDC process of an earlier release sends no counters, and its message still reaches the bus.
+    expect(event).toMatchObject({ signalCounters: undefined });
+    expect(counted).toMatchObject({ rowData: membership, signalCounters: { 'membership.changed': 4 } });
   });
 
   it('must not hand a product message without a row to the bus', () => {

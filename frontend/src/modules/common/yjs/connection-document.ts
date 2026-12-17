@@ -5,7 +5,7 @@ import { buildYjsSeed, descriptionOf, rebaseSeedEdits, type YjsSeed } from 'shar
 import * as Y from 'yjs';
 import { patchCollaborativeDescription } from '~/modules/common/description/description-updater';
 import {
-  adoptGeneration,
+  adoptSeedId,
   applyRemoteUpdate,
   createPending,
   findConnection,
@@ -49,7 +49,7 @@ export function loadConnection(conn: YjsConnection) {
       const late = stateOf(conn).phase !== 'loading';
       if (stored) applyStored(conn, stored);
       if (!late) startConnection(conn);
-      // Only after the load answered: an earlier seed would park a slow stored copy's edits as another generation.
+      // Only after the load answered: an earlier seed would park a slow stored copy's edits as another seed id.
       if (!stored) seedOffline(conn);
     });
 }
@@ -57,7 +57,7 @@ export function loadConnection(conn: YjsConnection) {
 /** The server builds the same seed from the same description: the next handshake merges both as one history. */
 export function seedOffline(conn: YjsConnection) {
   const { offlineSeed, docRef } = conn;
-  if (!offlineSeed || stateOf(conn).phase !== 'syncing' || conn.generation !== null) return;
+  if (!offlineSeed || stateOf(conn).phase !== 'syncing' || conn.seedId !== null) return;
   if ((onlineManager.isOnline() && !offlineSeed.online) || createPending(docRef.entityId)) return;
   let seed: YjsSeed;
   try {
@@ -67,18 +67,18 @@ export function seedOffline(conn: YjsConnection) {
     return console.warn(`[yjs] No offline seed for ${docRef.entityId}: the description does not convert`, error);
   }
   Y.applyUpdate(conn.parts.yDoc, seed.state, seedOrigin);
-  adoptGeneration(conn, seed.generation);
+  adoptSeedId(conn, seed.seedId);
   conn.seedBase = { description: offlineSeed.description };
   setReady(conn, 'none');
   startStoring(conn, stateOf(conn).unsaved);
-  postTabMessage({ type: 'hello', key: yDocKeyString(docRef), generation: seed.generation, vector: Y.encodeStateVector(conn.parts.yDoc) });
+  postTabMessage({ type: 'hello', key: yDocKeyString(docRef), seedId: seed.seedId, vector: Y.encodeStateVector(conn.parts.yDoc) });
 }
 
-/** A load after the relay announced another generation holds another history: its unsaved edits are parked. */
+/** A load after the relay announced another seed id holds another history: its unsaved edits are parked. */
 function applyStored(conn: YjsConnection, stored: LoadedYDoc) {
-  const { record } = stored;
+  const { entry } = stored;
   const { parts } = conn;
-  if (!adoptGeneration(conn, record.generation)) return parkStoredEdits(record, 'replaced');
+  if (!adoptSeedId(conn, entry.seedId)) return parkStoredEdits(entry, 'replaced');
   Y.transact(
     parts.yDoc,
     () => {
@@ -86,17 +86,17 @@ function applyStored(conn: YjsConnection, stored: LoadedYDoc) {
     },
     storageOrigin,
   );
-  if (record.seed) conn.seedBase = record.seed;
+  if (entry.seed) conn.seedBase = entry.seed;
   parts.applied.upTo = Math.max(parts.applied.upTo, stored.appliedUpTo);
   conn.stored = true;
   // Before the phase: `resumeConnection` takes ready without unsaved edits as done.
-  if (record.unsynced) setUnsaved(conn, true);
+  if (entry.unsynced) setUnsaved(conn, true);
   setReady(conn, 'none');
   // The stored rows exist already: the writer needs no local row of the whole document.
   startStoring(conn, false);
   // The HTTP link's handshake posted the document without the stored edits: they go as an edit.
-  if (record.unsynced && transportOf(conn) === 'http') parts.link.queue(Y.mergeUpdates(stored.updates));
-  postTabMessage({ type: 'hello', key: yDocKeyString(conn.docRef), generation: record.generation, vector: Y.encodeStateVector(parts.yDoc) });
+  if (entry.unsynced && transportOf(conn) === 'http') parts.link.queue(Y.mergeUpdates(stored.updates));
+  postTabMessage({ type: 'hello', key: yDocKeyString(conn.docRef), seedId: entry.seedId, vector: Y.encodeStateVector(parts.yDoc) });
 }
 
 export function setStored(conn: YjsConnection) {
@@ -110,12 +110,12 @@ export function setStored(conn: YjsConnection) {
  * `unsaved` adds a local row of the whole document, for edits made before.
  */
 export function startStoring(conn: YjsConnection, unsaved: boolean) {
-  const { parts, generation } = conn;
+  const { parts, seedId } = conn;
   const { phase } = stateOf(conn);
-  if (!conn.stored || parts.writer || generation === null || phase === 'ended') return;
+  if (!conn.stored || parts.writer || seedId === null || phase === 'ended') return;
   if (phase !== 'ready' && !parts.provider.synced) return;
   const onChange = () => handleWriterChange(conn, writer);
-  const writer = createYDocWriter(conn.docRef, parts.yDoc, generation, { applied: parts.applied, onChange, seed: conn.seedBase, unsaved });
+  const writer = createYDocWriter(conn.docRef, parts.yDoc, seedId, { applied: parts.applied, onChange, seed: conn.seedBase, unsaved });
   parts.writer = writer;
 }
 
@@ -123,15 +123,15 @@ export function startStoring(conn: YjsConnection, unsaved: boolean) {
 const holdsChanges = (update: Uint8Array) => update.byteLength > 2;
 
 /**
- * Applies only on the same generation: a tab that rebuilt and a tab that did not hold two histories.
+ * Applies only on the same seed id: a tab that rebuilt and a tab that did not hold two histories.
  * An update from another tab is never sent on, nor stored again when its tab stored it.
  */
 function receiveTabMessage(message: TabMessage) {
   const conn = findConnection(message.key);
-  if (!conn || stateOf(conn).phase === 'ended' || conn.generation !== message.generation) return;
+  if (!conn || stateOf(conn).phase === 'ended' || conn.seedId !== message.seedId) return;
   if (message.type === 'hello') {
     const missing = Y.encodeStateAsUpdate(conn.parts.yDoc, message.vector);
-    if (holdsChanges(missing)) postTabMessage({ type: 'update', key: message.key, generation: message.generation, update: missing, rowId: null });
+    if (holdsChanges(missing)) postTabMessage({ type: 'update', key: message.key, seedId: message.seedId, update: missing, rowId: null });
     return;
   }
   if (message.rowId !== null) conn.parts.applied.ids.add(message.rowId);
@@ -154,7 +154,7 @@ export function rebase(conn: YjsConnection, { base, state, parked }: PendingReba
     local.destroy();
   }
   void parked
-    .then((record) => (merged ? forgetParked(record) : record && showParkedNotice(record)))
+    .then((entry) => (merged ? forgetParked(entry) : entry && showParkedNotice(entry)))
     .catch((error) => console.error('[yjs] Settling parked offline edits failed:', error));
 }
 

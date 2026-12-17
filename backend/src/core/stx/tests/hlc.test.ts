@@ -30,7 +30,7 @@ describe('HLC wire format', () => {
     expect(compareHLC(generateServerHLC(), observed)).toBe(1);
   });
 
-  it("must not let one request's stamp move the server clock past the skew bound", () => {
+  it("must not let one request's HLC timestamp move the server clock past the skew bound", () => {
     const bound = BigInt(Date.now() + maxClockSkewMs);
     for (const observed of ['9999999999999999:0000:abcde', `${Date.now() + maxClockSkewMs + 1000}:0000:abcde`]) {
       advanceClock(observed);
@@ -38,7 +38,7 @@ describe('HLC wire format', () => {
     }
   });
 
-  it('must keep server stamps inside the pattern when the counter is at its maximum', () => {
+  it('must keep server HLC timestamps inside the pattern when the counter is at its maximum', () => {
     const observed = `${Date.now() + maxClockSkewMs / 2}:9999999999:abcde`;
     advanceClock(observed);
 
