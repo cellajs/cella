@@ -24,7 +24,7 @@
   "features.activity_bus": "Event (Activity) bus",
   "features.activity_bus.text": "Changes from CDC become events you can listen to anywhere in the API. They drive the SSE notifications, and you can also use them for logging or webhooks.",
   "features.api_never_waits": "The API never waits",
-  "features.api_never_waits.text": "The REST API and the database work whatever CDC does. While it is down, writes commit and reads stay fresh; live updates arrive once it reads on.",
+  "features.api_never_waits.text": "The REST API and the database work whatever CDC does. While it is down, writes commit and reads stay fresh; live updates arrive once it catches up.",
   "features.at_least_once": "Crash-safe change tracking",
   "features.at_least_once.text": "CDC tracks its exact position in the database log and confirms it only after a batch of changes is handled. After a crash or restart it resumes from the last confirmed point.",
   "features.attachment": "Attachment model",

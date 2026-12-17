@@ -103,7 +103,7 @@ export const inviteOutcomeSchema = z
   })
   .openapi('InviteOutcome', {
     description:
-      "What an invite does, or would do, with one address, told only from what the inviter already sees: the channel's invitations by address and its members by their listed address. An address an account holds reads as one no account holds.",
+      "What an invite does, or would do, with one address, told only from what the inviter already sees: the channel's invitations by address and its members by their listed address. An address an account holds looks the same as one no account holds.",
     example: mockInviteOutcome(),
     'x-tags': schemaTags('data', 'memberships', 'cella'),
   });

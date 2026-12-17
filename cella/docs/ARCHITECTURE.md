@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed by:flipvanhaaren (2026-12-17, 28b49c50) -->
 # Architecture
 
 This document explains how a Cella app fits together on [PostgreSQL](https://www.postgresql.org/docs/), [Hono](https://hono.dev/) and [TanStack Query](https://tanstack.com/query/latest).
@@ -112,7 +112,7 @@ Your app sets every period in `appConfig.retention`. The nightly `retention` job
 
 ## Scaling
 
-Cella is built and tested to handle small and medium-sized projects. It scales up and apart, not out: one API process per deployment keeps the design simple, which leaves room for the complexity of the sync engine.
+Cella is built and tested to handle small and medium-sized projects. It scales up and apart, not out: one API process per deployment keeps the architecture reasonably simple.
 - **Up**: a bigger machine for the API and a bigger managed database.
 - **Apart**: each service moves to a machine of its own when the API machine gets busy.
 
@@ -126,11 +126,11 @@ A flat-root monorepo. Frontend and backend features live in matching modules.
 
 ```text
 .
-├── backend       Hono API and the jobs, MCP and OAuth services, Drizzle schema, migrations, emails, seeds, and load tests
+├── backend       Hono API, jobs, MCP & OAuth services, Drizzle schema, migrations & more
 ├── frontend      React SPA/PWA with TanStack Query client
-├── shared        Hierarchy and entity config, permissions, types, translations, data files, and cross-tier utils
+├── shared        Hierarchy & entity config, permissions, types, translations, utils
 ├── sdk           Generated OpenAPI client, types, and Zod schemas
 ├── cdc           PostgreSQL change data capture
 ├── yjs           Yjs relay for collaborative editing (optional)
-└── cella         Docs, agent skills, changelog, upgrade alignments, and the app's side of the CLI tools, infra included
+└── cella         Docs, agent skills, changelog, CLI configs with infra included
 ```

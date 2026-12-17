@@ -346,7 +346,7 @@ Rows that already exist need a data migration that gives them the new id column.
   and dispatch `<name>.updated`.
 - **Shared range answers** ([Sync engine](../../docs/SYNC_ENGINE.md#shared-answers)): on the list route
   `xCache: [sharedRangeAnswers('<name>')]`, as attachment does. Only for a list whose range answer
-  depends on the reader's read class and the URL alone: a field that differs per user rules it out.
+  depends on the reader class and the URL alone: a field that differs per user rules it out.
 - **Share links**: `visitorView()` in the policy case, `...shareColumns()` and
   `...shareConstraints('<table>', table)` in the table, `...mockShareColumns()` in the insert mock and
   `{ path: <the list's mount path>, app: shareHandlers('<name>', <name>Schema, <name>Tags) }` in the module's routes,

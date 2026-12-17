@@ -54,7 +54,7 @@ You register an entity's query keys and range fetch once, in its module's `query
 
 Canonical lists stay fresh while the stream is healthy. What the sync engine delivers is a plain cache write: an upsert. A list it cannot patch it [invalidates](./SYNC_ENGINE.md#freshness).
 
-A synced list read belongs to the cache, not to the screen that started it. A screen that leaves never aborts it.
+A fetch of a synced list belongs to the cache, not to the screen that started it. A screen that leaves never aborts it.
 
 ### Imperative reads
 
@@ -95,7 +95,7 @@ The persister lets every user work offline. It snapshots the query cache into th
 
 A refetch that gets no response or a server error keeps the last data on disk, and the restore invalidates it.
 
-The sync cursors are stored with the queries they speak for. When two tabs hold different rows of one product query, the disk has one tab's rows and the cursors may be the other's. The restore then [invalidates](./SYNC_ENGINE.md#freshness) that query: it shows at once and is read again.
+The sync cursors are stored with the queries they speak for. When two tabs hold different rows of one product query, the disk has one tab's rows and the cursors may be the other's. The restore then [invalidates](./SYNC_ENGINE.md#freshness) that query: it shows at once and refetches.
 
 One version number guards every restore, `appConfig.clientCacheVersion`. A PR that changes the shape of a cached answer raises it by one, and the breaking-change gate in CI fails a breaking OpenAPI diff without a higher number.
 
@@ -179,6 +179,6 @@ Tabs that are not in use reload onto the release. A tab in use keeps its prompt,
 
 Unsaved changes count once a form passes them to `useBeforeUnload`. That hook also asks before the page closes. Unsaved work your app keeps anywhere else needs the same call.
 
-The API names its release in `X-App-Version` on every answer, and a page that a service worker controls names its own on every request. A page that hears another release looks for its update. A request from such a page that the API cannot read answers `update_required`. A sync write refused that way stays stored and is sent again until the releases match.
+The API names its release in `X-App-Version` on every answer, and a page that a service worker controls names its own on every request. A page that hears another release looks for its update. A request from such a page that the API cannot accept is answered `update_required`. A sync write refused that way stays stored and is sent again until the releases match.
 
 While a write waits this way the prompt says a reload sends it, and the write does not keep its tab in use.

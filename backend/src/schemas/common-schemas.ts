@@ -92,13 +92,13 @@ const orderSchema = z.enum(['asc', 'desc']);
 
 export type OrderDirection = z.infer<typeof orderSchema>;
 
-/** The most results one page holds (AEP-158): absent or 0 reads the default, above `max` reads `max`. */
+/** The most results one page holds (AEP-158): absent or 0 means the default, above `max` means `max`. */
 export const maxPageSizeSchema = (max: number) => {
   const fallback = Math.min(appConfig.pageSizes.default, max);
   return integerQuerySchema(translatedError('error:invalid_page_size'))
     .optional()
     .transform((size) => Math.min(size || fallback, max))
-    .describe(`Most results one page holds. Absent or 0 reads ${fallback}; above ${max} reads ${max}. A page may hold fewer.`);
+    .describe(`Most results one page holds. Absent or 0 means ${fallback}; above ${max} means ${max}. A page may hold fewer.`);
 };
 
 /** The paging params of a list (AEP-158). */
@@ -150,9 +150,9 @@ const seqRangeShape = {
     .preprocess((value) => (typeof value === 'string' && /^-?\d+$/.test(value) ? Number(value) : value), z.int())
     .optional()
     .describe(
-      'Range read: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a read from the lowest safe integer returns too.',
+      'Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.',
     ),
-  untilSeq: integerQuerySchema().optional().describe('Range read: the last sequence value to return. Requires afterSeq.'),
+  untilSeq: integerQuerySchema().optional().describe('Range fetch: the last sequence value to return. Requires afterSeq.'),
 };
 
 interface SeqRangeQuery {
@@ -163,24 +163,24 @@ interface SeqRangeQuery {
   skip: number;
 }
 
-/** A range read pairs both bounds and takes no search, no page token and no skip. */
+/** A range fetch pairs both bounds and takes no search, no page token and no skip. */
 const refineSeqRange = ({ afterSeq, untilSeq, q, pageToken, skip }: SeqRangeQuery, ctx: z.RefinementCtx) => {
   if (afterSeq === undefined && untilSeq === undefined) return;
   if (afterSeq === undefined || untilSeq === undefined) {
-    ctx.addIssue({ code: 'custom', path: [afterSeq === undefined ? 'afterSeq' : 'untilSeq'], message: 'A range read needs afterSeq and untilSeq' });
+    ctx.addIssue({ code: 'custom', path: [afterSeq === undefined ? 'afterSeq' : 'untilSeq'], message: 'A range fetch needs afterSeq and untilSeq' });
   } else if (afterSeq >= untilSeq) {
     ctx.addIssue({ code: 'custom', path: ['untilSeq'], message: 'untilSeq must be higher than afterSeq' });
   }
-  if (q?.trim()) ctx.addIssue({ code: 'custom', path: ['q'], message: 'A range read takes no search' });
+  if (q?.trim()) ctx.addIssue({ code: 'custom', path: ['q'], message: 'A range fetch takes no search' });
   if (pageToken || skip > 0)
     ctx.addIssue({
       code: 'custom',
       path: [pageToken ? 'pageToken' : 'skip'],
-      message: 'A range read takes no page token and no skip: the next chunk starts after the last position received',
+      message: 'A range fetch takes no page token and no skip: the next chunk starts after the last position received',
     });
 };
 
-/** A product list query, or with both bounds a range read: rows in (afterSeq, untilSeq], deleted rows included. */
+/** A product list query, or with both bounds a range fetch: rows in (afterSeq, untilSeq], deleted rows included. */
 export const productListQuerySchema = <T extends z.ZodRawShape>(shape: T) =>
   listQuerySchema
     .extend({ ...seqRangeShape, ...shape })

@@ -13,7 +13,7 @@ ones a click from an email or a federation's callback must carry are Lax.
 
 A session signs one browser in to one account. The stored hash of a session, an API key or a link is an HMAC under `DATA_HASH_SECRET`. A row written straight into the database with a hash of a chosen value matches nothing. If you change the secret, every session, API key and link ends at once.
 
-A revocation, membership or system role change reaches every process within seconds. A failed session read fails the request and never reads as signed out.
+A revocation, membership or system role change reaches every process within seconds. A failed session lookup fails the request and never counts as signed out.
 
 Sign-ins in one browser do not stack up:
 
@@ -55,7 +55,7 @@ Auth cookies carry the session and the steps of a sign-in.
 Lax cookies are the ones a navigation from another site must carry: the click from an email, the federation's callback.
 
 - **Signed.** Every auth cookie is signed in every mode, over its name, expiry and content.
-- **Tied to its name.** A value moved to another cookie, or kept past its max age, reads as nothing.
+- **Tied to its name.** A value moved to another cookie, or kept past its max age, counts as nothing.
 - **Rotatable secret.** You roll out a new cookie secret before retiring the old one.
 - **Versioned names.** When you bump `cookieVersion`, every cookie is renamed and everyone is signed out.
 - **Host-only.** Outside development the cookies carry the `__Host-` prefix. All are `HttpOnly`.

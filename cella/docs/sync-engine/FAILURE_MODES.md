@@ -18,7 +18,7 @@ Each failure has one answer per level:
 What is no longer certain decides a client's answer, and unsent work survives each one:
 
 - **Whether the server took a write:** it is sent again until the server decides. A refusal is final.
-- **Whether a row or list is complete:** it is read again.
+- **Whether a row or list is complete:** it is fetched again.
 - **Whether anything cached holds:** an access change starts one organization over, rebuilt books everything.
 - **Whether page and server understand each other:** the page reloads. It never reloads for data.
 
@@ -26,16 +26,16 @@ A second answer at one level, or a gap to close, is an open finding. A failure n
 
 ## What fails
 
-### Changes and reads
+### Changes and fetches
 
 | What fails | Core | Mid | Lost case |
 | --- | --- | --- | --- |
 | A readable row changes | A `change` frame names it and a range fetch patches the caches (`fetchRange`, `applyRange`). The writing tab fetches nothing for its own write (`isOwnEcho`) | | |
-| A change commits while catchup reads | The stream opens before catchup and buffers its changes until catchup ends. A full buffer runs catchup once more (`runCatchupCycle`) | | |
+| A change commits while catchup runs | The stream opens before catchup and buffers its changes until catchup ends. A full buffer runs catchup once more (`runCatchupCycle`) | | |
 | Frames are missed: the stream was down, or the API restarted or closed a client that stopped reading | | Catchup fetches each view's sequence gap (`handleStreamCatchup`) | |
-| A change frame cannot be sent, or a tab cannot handle it | | The API ends the organization's streams, and each client catches up (`sendFrames`). The tab reads the view again (`handleStreamChange`) | None when the access check itself fails: nobody gets the frame, and a view reads the gap at its next frame or catchup (`decide`) |
+| A change frame cannot be sent, or a tab cannot handle it | | The API ends the organization's streams, and each client catches up (`sendFrames`). The tab fetches the view again (`handleStreamChange`) | None when the access check itself fails: nobody gets the frame, and a view fetches the gap at its next frame or catchup (`decide`) |
 | The API stops or dies while it holds bundled changes for an interval | A stop sends them before the process exits (`closeChangeBundles`) | A process that dies loses them with its streams, and catchup fetches each view's gap (`handleStreamCatchup`) | |
-| The read rate limit is spent | Every read waits in the API client until the limit has reads left, and one of them asks again meanwhile (`waitForReadRateLimit`). A range keeps its place and its cursor, and changes announced meanwhile join it (`flushGroup`) | | |
+| The read rate limit is spent | Every fetch waits in the API client until the limit allows it, and one of them asks again meanwhile (`waitForReadRateLimit`). A range keeps its place and its cursor, and changes announced meanwhile join it (`flushGroup`) | | |
 | A range fetch fails for another reason | Retried with a growing delay, except a refusal (`flushGroup`) | The cursor moves past the range and the view's cached queries are invalidated (`applyRange`) | |
 | A range lacks its last announced row: it changed again, became unreadable or left with its channel | | The view's cached queries are invalidated (`applyRange`) | |
 | Unseen counts miss rows: a range that may hold creates was not delivered whole, or the stream reconnected | | An exact recount, asked for by the undelivered range (`flushGroup`) and at the end of a catchup (`handleStreamCatchup`) | |
@@ -46,14 +46,14 @@ A second answer at one level, or a gap to close, is an open finding. A failure n
 | A channel is updated or archived | One `channel.updated` for each channel the write changed, to its readers. A burst of them refreshes the channel lists and the details at and inside the named channels once. An organization's own update also refreshes the organization lists, at each client's moment in the spread window it carries (`handleChannelUpdated`) | Missed while away: catchup finds a new signal version and refreshes the organization's lists and channels (`handleChannelUpdated`) | |
 | A versioned signal is heard live | The frame carries its version. The client records it once its handlers ran, and the next catchup does not run it again (`noteHeardSignal`) | Missed across a stream break, moved by a cascade, sent by a process of an earlier release, or its handler threw: the catchup runs it once | |
 | An embedded row changes while hosts hold copies | The frame's `propagation` hint patches the copies (`patchEmbeddingHosts`) | Missed while away: the catchup's hints (`buildPropagationHints`). Past a hint's or a frame's cap the host lists refetch (`invalidateEmbeddingHosts`) | |
-| A list or detail read overlaps live patches | The rows sync wrote meanwhile are written again into the answer before anything reads it (`repeatOnceRead`) | An invalidation meanwhile, or a read that is cancelled, invalidates the query again | |
+| A list or detail fetch overlaps live patches | The rows sync wrote meanwhile are written again into the answer before anything uses it (`repeatOnceRead`) | An invalidation meanwhile, or a fetch that is cancelled, invalidates the query again | |
 
 ### Access
 
 | What fails | Core | Mid | Lost case |
 | --- | --- | --- | --- |
 | A membership changes while the stream connects | The memberships are read again once the stream registers, and a change closes it with `access_changed` (`membershipsChangedSince`) | | |
-| A membership changes while the stream is live | The subscriber's memberships update and `membership.changed` tells the user. The client reads them again and invalidates the product queries of each organization where its roles changed (`noteRoles`) | Missed while away, or by a tab that closed: the end of a catchup does the same | |
+| A membership changes while the stream is live | The subscriber's memberships update and `membership.changed` tells the user. The client fetches them again and invalidates the product queries of each organization where its roles changed (`noteRoles`) | Missed while away, or by a tab that closed: the end of a catchup does the same | |
 | A membership is added in an organization the stream never registered on | The user's `membership.changed` reconnects the stream when the sync store lacks the organization, and the new stream registers there (`streamManager.reconnect`) | | |
 | A session is revoked | `session.revoked` closes its streams | | |
 | A session expires or a tenant stops or starts admitting the session | A recheck each minute closes the stream (`startStreamSessionRecheck`) | | |
@@ -70,7 +70,7 @@ A second answer at one level, or a gap to close, is an open finding. A failure n
 | Rows are readable but the frontier is unproven (`opaque`) | | Each catchup invalidates the view's cached queries and refetches those on screen (`handleStreamCatchup`). Its hint names the embedded rows changed since the last one, whose hosts refetch (`invalidateEmbeddingHosts`) | |
 | The leader tab closes | Web Locks hand the stream to another tab, which reconnects (`initTabCoordinator`) | | |
 | Web Locks are missing or the election throws | The tab takes the leader role (`initTabCoordinator`) | | |
-| A tab comes back from a public page while another tab leads | | It runs one catchup of its own when it connects (`connect`). Frames the leader forwards meanwhile are dropped, and earlier ranges are read when due (`flushGroup`) | |
+| A tab comes back from a public page while another tab leads | | It runs one catchup of its own when it connects (`connect`). Frames the leader forwards meanwhile are dropped, and earlier ranges are fetched when due (`flushGroup`) | |
 | Two tabs of one user write the stored cache | The cursors are stored with a hash of the rows of each query they speak for (`flush` in the persister) | A product query stored with other rows comes back from the restore invalidated (`restorePersistedCache`) | |
 | A tab is killed after a range fetch, before its cache write | The cursors and signal versions are stored in the transaction that holds their rows (`flush` in the persister) | Catchup fetches the range again from the stored cursor (`handleStreamCatchup`) | |
 | A tab is killed during a catchup, after a cursor moved and before its propagation hints ran | | | None, an open finding: cached hosts keep the older copy of an embedded row until that row changes again (`handleStreamCatchup`) |
@@ -88,7 +88,7 @@ A second answer at one level, or a gap to close, is an open finding. A failure n
 
 | What fails | Core | Mid | Lost case |
 | --- | --- | --- | --- |
-| A kept range answer predates a write | A write that commits moves its tenant's count, and an answer read under an earlier count is served to no one, a request that waited for that read included (`tenantWriteCount`, `sharedRangeAnswers`) | | |
-| A reader loses access or changes role while an answer is kept | Its range fetch passes the guards first and takes only an answer kept for its own read class, which holds its roles (`readClassOf`) | | |
+| A kept range answer predates a write | A write that commits moves its tenant's count, and an answer made under an earlier count is served to no one, a request that waited for it included (`tenantWriteCount`, `sharedRangeAnswers`) | | |
+| A reader loses access or changes role while an answer is kept | Its range fetch passes the guards first and takes only an answer kept for its own reader class, which holds its roles (`readerClassOf`) | | |
 | One client replays a range fetch | A kept answer serves a bounded number of requests, and the next one runs the route and its limiter (`maxServesPerAnswer`) | | |
 | A row is written outside the API process's tenant transactions: by another process, such as CDC or the jobs service | | A kept answer holds the older row until it ends (`rangeAnswerLifetimeMs`) | None, an open finding: a tab that takes it keeps the older row until the row changes again. An app runs one API process |

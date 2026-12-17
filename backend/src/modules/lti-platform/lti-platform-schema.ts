@@ -307,7 +307,7 @@ export const listLtiMembersQuerySchema = z.object({
   limit: maxPageSizeSchema(pageSizeCap)
     .transform((size) => Math.max(size, minLtiMembersPage))
     .describe(
-      `Most members one page holds: a hint. Absent or 0 reads ${appConfig.pageSizes.default}; below ${minLtiMembersPage} reads ${minLtiMembersPage}, above ${pageSizeCap} reads ${pageSizeCap}. A page may hold fewer.`,
+      `Most members one page holds: a hint. Absent or 0 means ${appConfig.pageSizes.default}; below ${minLtiMembersPage} means ${minLtiMembersPage}, above ${pageSizeCap} means ${pageSizeCap}. A page may hold fewer.`,
     ),
   after: validUuidSchema.optional().describe('Lists the members whose id sorts after this one: the next link carries it'),
   rlid: z.string().max(maxLength.field).optional().describe('Refused: reading the members of one resource link, a tab, is not supported'),

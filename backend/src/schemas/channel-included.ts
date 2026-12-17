@@ -39,7 +39,7 @@ const includedSchema = (entityType: ChannelEntityType) => {
 const withInheritedLayer = (included: ReturnType<typeof includedSchema>, entityType: ChannelEntityType) =>
   included.extend({
     inheritedToolsConfig: channelToolsConfigSchema(entityType).describe(
-      "What the channels above it store for its slots, stacked organization first: their hidden ids add up and the narrowest order leads. The row's own `toolsConfig` applies on top. Sent whether or not the reader reads those channels, and not part of the `ETag`.",
+      "What the channels above it store for its slots, stacked organization first: their hidden ids add up and the narrowest order leads. The row's own `toolsConfig` applies on top. Sent whether or not the caller may read those channels, and not part of the `ETag`.",
     ),
   });
 

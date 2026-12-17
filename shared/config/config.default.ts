@@ -74,7 +74,7 @@ export const config = {
   productEmbeddings: [] as readonly ProductEmbedding<(typeof hierarchy.productTypes)[number]>[],
 
   /**
-   * Product bindings: a bound row names one host row in `column` and is part of it. It reads where its host row reads
+   * Product bindings: a bound row names one host row in `column` and is part of it. It is readable where its host row is
    * and is on none of its own type's lists, such as the comments under a submission only its author and staff read.
    */
   productBindings: [] as readonly ProductBinding<(typeof hierarchy.productTypes)[number]>[],

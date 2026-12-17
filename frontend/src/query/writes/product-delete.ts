@@ -64,7 +64,7 @@ export function removeDeletedRows(entityType: ProductEntityType, organizationId:
 }
 
 /**
- * Propagation cannot put an embedded copy back: the hosts read again.
+ * Propagation cannot put an embedded copy back: the hosts refetch.
  * @public
  */
 export function restoreDeletedRows(entityType: ProductEntityType, organizationId: string, rows: ProductRow[], spanningList?: QueryKey): void {

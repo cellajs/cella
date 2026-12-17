@@ -129,7 +129,7 @@ A crash loses nothing a client had sent: every update is logged before it is pas
 | Entity deleted | Its document is retired: collab sessions end at once and each client stops, offering its unconfirmed edits to copy. |
 | Description written outside the relay | It overrides earlier edits where it differs. Concurrent edits in blocks it keeps survive, and text typed into a block it removes is lost with the block. |
 | The log listener drops | It reconnects with backoff, every collab session catches up, and health reports `degraded` meanwhile. |
-| A live update arrives during editing | A read that lags the relay cannot undo what the editor shows. |
+| A live update arrives during editing | A fetch that lags the relay cannot undo what the editor shows. |
 
 ## Operational constraints
 

@@ -68,7 +68,7 @@ export const readableChannelsWhere = (ctx: ReadContext, table: ChannelEntityTabl
 };
 
 /**
- * The published rows of `boundType` bound to one host row: a bound row reads where its host reads.
+ * The published rows of `boundType` bound to one host row: a bound row is readable where its host is.
  * No row for an API key or access token whose access scopes leave out the read of `boundType`.
  * @throws Error when no product binding names `boundType`.
  * @throws AppError 404 when the caller may not read the host (`getValidProduct`).

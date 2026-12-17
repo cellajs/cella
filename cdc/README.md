@@ -136,8 +136,8 @@ Each row names its answers per level.
 | A column a migration just added reaches a CDC process of the previous release | Its key is converted without the schema (`convertRowKeys`) | | |
 | The WAL moves on while CDC has nothing to record | CDC acknowledges the keepalive position (`acknowledgeIdlePosition`) | | |
 | A flush outlasts the server's `wal_sender_timeout` | The status timer repeats the last acknowledgement (`createReplicationClient`) | | |
-| The API cannot read a CDC message, as during a deploy | | | The API drops and counts it (`cdcMessageSchema`): clients read it at their view's next frame or catchup |
-| The sync state cannot be read when CDC starts | | Read again before the lost cases, and health names no generation until then (`readSyncStateIfMissing`) | |
+| The API cannot parse a CDC message, as during a deploy | | | The API drops and counts it (`cdcMessageSchema`): clients fetch its rows at their view's next frame or catchup |
+| The sync state cannot be loaded when CDC starts | | Loaded again before the lost cases, and health names no generation until then (`readSyncStateIfMissing`) | |
 | CDC stops reading for a minute | | The API's pings tell clients `cdc_away` (`isCdcAway`) | |
 
 ## Verify and rebuild

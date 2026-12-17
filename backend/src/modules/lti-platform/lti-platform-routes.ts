@@ -123,7 +123,7 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Update LTI installation',
     description:
-      "Replaces the personal fields an approved LTI tool's launches and member rows may carry, or the access scopes its own tokens may carry, each one the LTI tool asked for, or the channel types it may get a tab in. A field taken away here leaves its next launch and member read. A token that carries a scope taken away here is refused at its next request, and its tabs in a channel type taken away stop opening, and stop letting it read members, until the type is allowed again. Requires permission to update the organization.",
+      "Replaces the personal fields an approved LTI tool's launches and member rows may carry, or the access scopes its own tokens may carry, each one the LTI tool asked for, or the channel types it may get a tab in. A field taken away here is gone from its next launch and its next read of members. A token that carries a scope taken away here is refused at its next request, and its tabs in a channel type taken away stop opening, and stop letting it read members, until the type is allowed again. Requires permission to update the organization.",
     request: { params: ltiInstallationParamSchema, body: jsonBody(updateLtiInstallationBodySchema) },
     responses: { 200: json('Updated installation', ltiInstallationSchema), ...errors(409) },
   }),

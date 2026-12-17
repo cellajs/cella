@@ -83,7 +83,7 @@ const errorResponseOptions = [
     name: 'PreconditionFailedError',
     description: 'Precondition failed',
     schemaDescription:
-      'The resource changed since the caller read it: its entity tag is not one `If-Match` lists, or is one `If-None-Match` lists. Read it again for its current `ETag`, apply the change to what it now holds, and retry.',
+      'The resource changed since the caller fetched it: its entity tag is not one `If-Match` lists, or is one `If-None-Match` lists. Fetch it again for its current `ETag`, apply the change to what it now holds, and retry.',
   },
   {
     code: 413,

@@ -136,7 +136,7 @@ const decideFanout = (
 };
 
 /**
- * A bound row reads where `host` reads, and takes another action only where the bound type's cell allows it too.
+ * A bound row is readable where `host` is, and takes another action only where the bound type's cell allows it too.
  * A `host` that is missing, not the named row or homed elsewhere denies; drafts follow the draft rule.
  * @see cella/docs/PERMISSIONS.md
  */

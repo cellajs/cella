@@ -166,7 +166,7 @@ export const findInvitationById = async (ctx: DbContext, { id }: { id: string })
   return rows.at(0);
 };
 
-/** An invitation of the request's organization by id, in any status; one of another organization reads as missing. */
+/** An invitation of the request's organization by id, in any status; one of another organization counts as missing. */
 export const findInvitationInOrg = async (ctx: OrgContext, { id }: { id: string }) => {
   const { db, organizationId } = ctx.var;
   const rows = await db

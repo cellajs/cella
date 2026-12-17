@@ -251,7 +251,7 @@ It keeps these, with their contents:
 - the state bucket
 - the `data-encryption-key` and `pii-hash-secret` (`DATA_HASH_SECRET`) containers in `/runtime/`
 
-Each kept bucket keeps its policy. Without the two kept keys, the dump's encrypted and hashed fields no longer read. The live record goes with the machines it named. A new install asks for third-party keys, since they go with the other secrets.
+Each kept bucket keeps its policy. Without the two kept keys, the dump's encrypted and hashed fields are unreadable. The live record goes with the machines it named. A new install asks for third-party keys, since they go with the other secrets.
 
 The project id stays in `cella/infra/.env.<mode>`. Commit the deletion of `cella/infra/Pulumi.<mode>.yaml`. A new install (`pnpm cella infra --mode <mode>`) runs in the same project. Its first apply changes nothing about what the teardown kept: the install adopts them before that apply.
 

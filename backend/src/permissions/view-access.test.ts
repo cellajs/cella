@@ -13,10 +13,11 @@ import { readGrantsOf } from 'shared/testing/policies';
 import { describe, expect, it } from 'vitest';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { actorMembership } from './tests/actor-membership';
-import { viewReadStatus } from './view-read-status';
+import { viewAccess } from './view-access';
 
 const rootId = 'org-1';
 
+// Cast: the fixture hierarchy declares this product type, the app's config does not.
 const item = 'item' as unknown as ProductEntityType;
 
 const membership = (channelType: DeepChannelType, channelId: string, role: string) => actorMembership(channelType, channelId, role, rootId);
@@ -31,7 +32,7 @@ interface StatusOpts {
 const statusFor = (opts: StatusOpts) => {
   const hierarchy = opts.hierarchy ?? deepSubtreeHierarchy;
   const actor = { bindings: opts.memberships ?? [] };
-  return viewReadStatus(readGrantsOf(policies(opts.read ?? (() => 0), { hierarchy }), actor, item, rootId, { hierarchy }), rootId);
+  return viewAccess(readGrantsOf(policies(opts.read ?? (() => 0), { hierarchy }), actor, item, rootId, { hierarchy }), rootId);
 };
 
 /** A read policy with one granting cell. */
@@ -46,7 +47,7 @@ const everyRoleOf =
   (ct: DeepChannelType): PolicyCellInput =>
     ct === channelType ? cell : 0;
 
-describe('viewReadStatus', () => {
+describe('viewAccess', () => {
   it.each<[string, string, StatusOpts]>([
     ['an org-wide unconditional read', 'ok', { read: only('organization', 'admin'), memberships: [membership('organization', rootId, 'admin')] }],
     [

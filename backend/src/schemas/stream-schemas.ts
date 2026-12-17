@@ -26,7 +26,7 @@ const catchupPropagationHintSchema = propagationHintSchema.extend({
     .number()
     .int()
     .describe(
-      "Highest sequence value among the rows the hint read, which the caller may all read: a client whose view of the embedded product is opaque takes it as that view's cursor",
+      "Highest sequence value among the rows the hint covers, all of which the caller may read: a client whose view of the embedded product is opaque takes it as that view's cursor",
     ),
 });
 
@@ -52,7 +52,7 @@ export const streamChangeSchema = z
   .object({
     action: z
       .enum([...activityActions, 'moveOut'] as const)
-      .describe('Change kind; moveOut = the row left the channel the receiver read it under (reparent) and is no longer readable there'),
+      .describe('Change kind; moveOut = the row left the channel the receiver could read it in (reparent) and is no longer readable there'),
     productType: z.enum(appConfig.productEntityTypes),
     organizationId: z.string(),
     tenantId: z.string(),
@@ -60,7 +60,7 @@ export const streamChangeSchema = z
     path: z
       .string()
       .describe(
-        "The rows' product path: the IDs of their channels, organization first, joined by `/`. A client reads a range at once when a list on screen shows rows of the path",
+        "The rows' product path: the IDs of their channels, organization first, joined by `/`. A client fetches a range at once when a list on screen shows rows of the path",
       ),
     rows: z
       .array(streamChangeRowSchema)
@@ -174,7 +174,7 @@ const catchupOrganizationSummarySchema = z.object({
   propagation: z.array(catchupPropagationHintSchema).optional(),
   spreadWindow: z.number().int().optional().openapi({
     description:
-      "The window, in ms, over which this organization's online audience spreads the reads a catchup gap or a new generation owes; the same a change frame carries. Absent or 0: read at once",
+      "The window, in ms, over which this organization's online audience spreads the fetches a catchup gap or a new generation owes; the same a change frame carries. Absent or 0: fetch at once",
   }),
 });
 

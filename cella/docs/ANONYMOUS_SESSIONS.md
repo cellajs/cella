@@ -32,7 +32,7 @@ An LTI launch's first arrival is made with `insertAnonymousUser` too, beside an 
 
 ## What the API serves
 
-The API never serves the placeholder address. `User.email` and `UserBase.email` are the proven address or `null`, and `User.isAnonymous` says why. A handler you add that returns a `User` reads `findServedUserById`, and a member list `memberSelect`.
+The API never serves the placeholder address. `User.email` and `UserBase.email` are the proven address or `null`, and `User.isAnonymous` says why. A handler you add that returns a `User` loads it with `findServedUserById`, and a member list with `memberSelect`.
 
 The client keys on `isAnonymous`, never on the address, and treats a `null` address as absent: no `mailto:`, no prefilled form, no account to invite by.
 

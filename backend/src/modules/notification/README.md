@@ -17,7 +17,7 @@ The inbox and the digest ask again. They list only rows of organizations the rec
 
 ## Failure modes
 
-Each row names its answers per level ([Sync engine](../../../../cella/docs/sync-engine/FAILURE_MODES.md)): here the mid level is the inbox's next read or the digest's next run, the lost case the digest emailing what the instant path lost, which a recipient with the digest off goes without. A mark read holds a second answer at the core, an open finding: the tab that marked refetches the inbox when the mutation settles and again on its own signal.
+Each row names its answers per level ([Sync engine](../../../../cella/docs/sync-engine/FAILURE_MODES.md)): here the mid level is the inbox's next fetch or the digest's next run, the lost case the digest emailing what the instant path lost, which a recipient with the digest off goes without. Marking read holds a second answer at the core, an open finding: the tab that marked refetches the inbox when the mutation settles and again on its own signal.
 
 | What fails | Core | Mid | Lost case |
 | --- | --- | --- | --- |
@@ -40,7 +40,7 @@ Each row names its answers per level ([Sync engine](../../../../cella/docs/sync-
 | A digest run outlives its job's expiry while a second jobs process runs, as during a deploy | The run takes no recipient past its time budget (`runDigest`) | | |
 | A user has no preferences row | The defaults answer (`defaultPreferences`) | | |
 | A CDC message names an unknown event type | The API's message schema drops it (`cdcMessageSchema`) | | |
-| A mark read fails or diverges from the server | The mutation refetches the inbox when it settles (`useMarkNotificationsReadMutation`), and `notification.read` refetches it in every other tab. Open finding, a second answer in the tab that marked: its own `notification.read` refetches it again | | |
+| Marking read fails or diverges from the server | The mutation refetches the inbox when it settles (`useMarkNotificationsReadMutation`), and `notification.read` refetches it in every other tab. Open finding, a second answer in the tab that marked: its own `notification.read` refetches it again | | |
 | A push endpoint is gone, refused or rate-limited | Gone ones are deleted; a push service that rate-limits gets no more of that notification's pushes, and none until its `Retry-After` ends, while the others go on (`sendNotificationPush`) | | |
 | A stored push endpoint names a host off the allowlist | Refused at registration and at send (`isPushServiceEndpoint`) | | |
 | Another user registers a push endpoint they learned | Refused unless the post carries the subscription's auth secret, which only the browser holding it has (`upsertPushSubscription`) | | |

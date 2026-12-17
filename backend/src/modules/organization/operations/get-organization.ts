@@ -6,7 +6,7 @@ import { getValidChannel } from '#/permissions/get-valid-channel';
 
 /**
  * An organization by id, or by slug with `bySlug`, with the counts and the caller's membership `include` asks for.
- * @throws The refusals of `getValidChannel` for `read`: an organization of another tenant reads as missing.
+ * @throws The refusals of `getValidChannel` for `read`: an organization of another tenant counts as missing.
  */
 export async function getOrganizationOp(
   ctx: ActorContext,

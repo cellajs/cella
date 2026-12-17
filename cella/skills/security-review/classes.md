@@ -159,7 +159,7 @@ One class is one review iteration. The scout verifies every path below at the re
 - **Sheets:** Authorization, Authorization_Patterns, Authorization_Decisions_And_Output_Handling, Authorization_Policy_And_Data_Distribution, Insecure_Direct_Object_Reference_Prevention, Multi_Tenant_Security.
 - **Files:**
   - The engine: `shared/src/permissions/` (`check-access.ts`, `engine/check.ts`, `policy-matrix.ts`, `row-conditions.ts`, `access-scopes.ts`).
-  - `backend/src/permissions/`: `get-valid-product.ts`, `get-valid-channel.ts` (re-exported by `index.ts`), `readable-rows.ts` (`listedProductsWhere`, `ownDraftsWhere`, `readableChannelsWhere`, `boundRowsWhere`), `read-grants.ts` (the grants as SQL), `split-by-permission.ts`, `view-read-status.ts` (`viewReadStatus`); the grants themselves are the engine's (`readGrants`, `channelReadGrants` in `shared/src/permissions/check-access.ts`); `backend/src/core/list-read-check.ts`.
+  - `backend/src/permissions/`: `get-valid-product.ts`, `get-valid-channel.ts` (re-exported by `index.ts`), `readable-rows.ts` (`listedProductsWhere`, `ownDraftsWhere`, `readableChannelsWhere`, `boundRowsWhere`), `read-grants.ts` (the grants as SQL), `split-by-permission.ts`, `view-access.ts` (`viewAccess`); the grants themselves are the engine's (`readGrants`, `channelReadGrants` in `shared/src/permissions/check-access.ts`); `backend/src/core/list-read-check.ts`.
   - `backend/src/db/tenant-transaction.ts` (`tenantRead`, `tenantWrite`).
   - `backend/src/modules/entities/entities-queries.ts`; `backend/src/modules/memberships/helpers/member-counts.ts`.
   - `backend/src/modules/entities/helpers/send-to-stream.ts` (dispatch and read decisions) and `entities/stream/` (`send-signal.ts`, `audiences.ts`, `build-change.ts`, `subscriber-manager.ts`).
@@ -173,7 +173,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `cross-tenant`: a user of tenant A reading or writing on tenant B's path, or signing tenant A's attachment from B's session.
   - `cross-org`: org B ids in a body, a query or a membership or invitation path on tenant A's path (404), a batch delete naming a foreign id, `getUser`/`listUsers` outside a shared org, a cache warmed on org A's path served on org B's.
   - `defense-in-depth`: `listOrganizations` leaking another tenant's organization. `product-existence`: 403 only for a readable row.
-  - `backend/src/permissions/{get-valid-product,get-valid-channel,split-by-permission,read-scope,view-read-status}.test.ts`: foreign-tenant and foreign-organization rows read 404; a draft channel for a non-member; a bulk call acting on another author's draft; engine, SQL and dispatch agreeing on every row across random policies; a grant below the organization or a row condition proving no catchup frontier.
+  - `backend/src/permissions/{get-valid-product,get-valid-channel,split-by-permission,read-scope,view-access}.test.ts`: foreign-tenant and foreign-organization rows answer 404; a draft channel for a non-member; a bulk call acting on another author's draft; engine, SQL and dispatch agreeing on every row across random policies; a grant below the organization or a row condition proving no catchup frontier.
   - `entities/stream/send-mirror.test.ts`, `entities/helpers/send-eligibility.test.ts`: a stale topic registration after membership removal, a reader of only a non-first row, a malformed membership poisoning a batch, batch against single decisions.
   - `tests/catchup-baseline`, `tests/catchup-propagation`: a view outside memberships leaking numbers, a hint naming an unreadable row.
   - `notification-access`: inbox, instant email and digest naming a left organization's items. `mark-seen`: confirming a deleted or hidden attachment.
@@ -254,7 +254,7 @@ One class is one review iteration. The scout verifies every path below at the re
   - `backend/src/modules/entities/helpers/session-streams.ts` (`closeStreams`, `closeStreamsWhere`, `closeOrganizationStreams`, `resyncStreams`); `backend/src/modules/entities/operations/stream-session-recheck.ts` (60 s recheck).
   - `backend/src/modules/tenants/operations/apply-tenant-status-change.ts` (archive and restore close the streams); `backend/src/modules/auth/core/sessions/operations/revoke-sessions.ts` (emits `session.revoked`).
   - `sendSignal` callers: `entities-listeners.ts`, `modules/notification/operations/{fan-out,mark-read}.ts`; declarations in `modules/memberships/memberships-module.ts` and `modules/notification/notification-module.ts`.
-  - Catchup: `modules/entities/operations/{stream-catchup,propagation-hints}.ts`, `backend/src/permissions/view-read-status.ts`.
+  - Catchup: `modules/entities/operations/{stream-catchup,propagation-hints}.ts`, `backend/src/permissions/view-access.ts`.
 - **Holds:**
   - `session-endings`: a signed-out, revoked, evicted, replaced, MFA-superseded or deleted-account session keeps streaming.
   - `session-recheck`: a session revoked on another instance, expired, deleted outside the API; a changed system role or factor leaves the stream open; a stalled reader stalls the recheck.

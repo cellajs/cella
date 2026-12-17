@@ -91,7 +91,7 @@ export type ConflictError = ApiError & {
 };
 
 /**
- * The resource changed since the caller read it: its entity tag is not one `If-Match` lists, or is one `If-None-Match` lists. Read it again for its current `ETag`, apply the change to what it now holds, and retry.
+ * The resource changed since the caller fetched it: its entity tag is not one `If-Match` lists, or is one `If-None-Match` lists. Fetch it again for its current `ETag`, apply the change to what it now holds, and retry.
  */
 export type PreconditionFailedError = ApiError & {
   status?: 412;
@@ -238,7 +238,7 @@ export type ChannelBase = {
   thumbnailUrl: string | null;
   bannerUrl: string | null;
   /**
-   * Closed to writes: it reads and streams, and only an unarchive or a delete changes it.
+   * Closed to writes: it stays readable and keeps streaming, and only an unarchive or a delete changes it.
    */
   archived: boolean;
 };
@@ -375,7 +375,7 @@ export type Bundle = {
    */
   status: 'building' | 'ready' | 'failed';
   /**
-   * What was exported: the organization or one of its channels, which its creator read when the bundle was made.
+   * What was exported: the organization or one of its channels, which its creator could read when the bundle was made.
    */
   channel: {
     entityType: 'organization';
@@ -422,7 +422,7 @@ export type Bundle = {
  */
 export type StreamChange = {
   /**
-   * Change kind; moveOut = the row left the channel the receiver read it under (reparent) and is no longer readable there
+   * Change kind; moveOut = the row left the channel the receiver could read it in (reparent) and is no longer readable there
    */
   action: 'create' | 'update' | 'delete' | 'moveOut';
   productType: 'attachment' | 'bundle';
@@ -433,7 +433,7 @@ export type StreamChange = {
    */
   channelId: string | null;
   /**
-   * The rows' product path: the IDs of their channels, organization first, joined by `/`. A client reads a range at once when a list on screen shows rows of the path
+   * The rows' product path: the IDs of their channels, organization first, joined by `/`. A client fetches a range at once when a list on screen shows rows of the path
    */
   path: string;
   /**
@@ -725,7 +725,7 @@ export type MembershipBase = {
 };
 
 /**
- * What an invite does, or would do, with one address, told only from what the inviter already sees: the channel's invitations by address and its members by their listed address. An address an account holds reads as one no account holds.
+ * What an invite does, or would do, with one address, told only from what the inviter already sees: the channel's invitations by address and its members by their listed address. An address an account holds looks the same as one no account holds.
  */
 export type InviteOutcome = {
   email: string;
@@ -1058,7 +1058,7 @@ export type ListAttachmentsData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -1070,11 +1070,11 @@ export type ListAttachmentsData = {
      */
     q?: string;
     /**
-     * Range read: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a read from the lowest safe integer returns too.
+     * Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.
      */
     afterSeq?: number;
     /**
-     * Range read: the last sequence value to return. Requires afterSeq.
+     * Range fetch: the last sequence value to return. Requires afterSeq.
      */
     untilSeq?: number;
     /**
@@ -1130,7 +1130,7 @@ export type ListAttachmentsResponses = {
    */
   200: {
     /**
-     * The rows of the page. A range read also returns soft-deleted rows, in the second shape.
+     * The rows of the page. A range fetch also returns soft-deleted rows, in the second shape.
      */
     results: Array<
       | Attachment
@@ -1151,11 +1151,11 @@ export type ListAttachmentsResponses = {
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters. Exact, except an organization-wide read without a search on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range read counts its own results.
+     * Results across all pages, after filters. Exact, except an organization-wide read without a search on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range fetch counts its own results.
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -4210,7 +4210,7 @@ export type ListLtiContextsData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -4318,7 +4318,7 @@ export type ListLtiContextsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -4338,7 +4338,7 @@ export type ListBundlesData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -4350,11 +4350,11 @@ export type ListBundlesData = {
      */
     q?: string;
     /**
-     * Range read: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a read from the lowest safe integer returns too.
+     * Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.
      */
     afterSeq?: number;
     /**
-     * Range read: the last sequence value to return. Requires afterSeq.
+     * Range fetch: the last sequence value to return. Requires afterSeq.
      */
     untilSeq?: number;
     /**
@@ -4396,7 +4396,7 @@ export type ListBundlesResponses = {
    */
   200: {
     /**
-     * The rows of the page. A range read also returns soft-deleted rows, in the second shape.
+     * The rows of the page. A range fetch also returns soft-deleted rows, in the second shape.
      */
     results: Array<
       | Bundle
@@ -4413,11 +4413,11 @@ export type ListBundlesResponses = {
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters. Exact, except an organization-wide read without a search on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range read counts its own results.
+     * Results across all pages, after filters. Exact, except an organization-wide read without a search on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range fetch counts its own results.
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -4961,7 +4961,7 @@ export type ArchiveChannelData = {
     channelType: never;
     channelId: string;
     /**
-     * Also sets the flag of the channels inside it that the caller may update, which lists read. Off by default.
+     * Also sets the flag of the channels inside it that the caller may update, which lists go by. Off by default.
      */
     includeDescendants?: boolean;
   };
@@ -5034,7 +5034,7 @@ export type UnarchiveChannelData = {
     channelType: never;
     channelId: string;
     /**
-     * Also sets the flag of the channels inside it that the caller may update, which lists read. Off by default.
+     * Also sets the flag of the channels inside it that the caller may update, which lists go by. Off by default.
      */
     includeDescendants?: boolean;
   };
@@ -5215,12 +5215,12 @@ export type CatchUpMyStreamResponses = {
            */
           overflow?: boolean;
           /**
-           * Highest sequence value among the rows the hint read, which the caller may all read: a client whose view of the embedded product is opaque takes it as that view's cursor
+           * Highest sequence value among the rows the hint covers, all of which the caller may read: a client whose view of the embedded product is opaque takes it as that view's cursor
            */
           untilSeq: number;
         }>;
         /**
-         * The window, in ms, over which this organization's online audience spreads the reads a catchup gap or a new generation owes; the same a change frame carries. Absent or 0: read at once
+         * The window, in ms, over which this organization's online audience spreads the fetches a catchup gap or a new generation owes; the same a change frame carries. Absent or 0: fetch at once
          */
         spreadWindow?: number;
       };
@@ -5546,7 +5546,7 @@ export type ListLtiInstallationsData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -5601,7 +5601,7 @@ export type ListLtiInstallationsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -5622,7 +5622,7 @@ export type ListLtiInstallationTabsData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -5715,7 +5715,7 @@ export type ListLtiInstallationTabsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -5901,7 +5901,7 @@ export type ListLtiTabsData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -6005,7 +6005,7 @@ export type ListLtiTabsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -6025,7 +6025,7 @@ export type ListLtiResourceLinksData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -6082,7 +6082,7 @@ export type ListLtiResourceLinksResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -6340,7 +6340,7 @@ export type ListLtiMembersData = {
      */
     role?: string;
     /**
-     * Most members one page holds: a hint. Absent or 0 reads 40; below 25 reads 25, above 1000 reads 1000. A page may hold fewer.
+     * Most members one page holds: a hint. Absent or 0 means 40; below 25 means 25, above 1000 means 1000. A page may hold fewer.
      */
     limit?: number;
     /**
@@ -6723,7 +6723,7 @@ export type ListMyInvitationsData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -6793,7 +6793,7 @@ export type ListMyInvitationsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -7006,7 +7006,7 @@ export type ListMyMembershipsData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -7049,7 +7049,7 @@ export type ListMyMembershipsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -7066,7 +7066,7 @@ export type ListConnectedAppsData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -7117,7 +7117,7 @@ export type ListConnectedAppsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -7490,7 +7490,7 @@ export type ListMembersData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -7613,7 +7613,7 @@ export type ListMembersResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -7633,7 +7633,7 @@ export type ListInvitationsData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -7699,7 +7699,7 @@ export type ListInvitationsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -7873,7 +7873,7 @@ export type ListNotificationsData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 100 reads 100. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 100 means 100. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -7953,7 +7953,7 @@ export type ListNotificationsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
     unreadCount: number;
@@ -8206,7 +8206,7 @@ export type ListOrganizationsData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -8283,7 +8283,7 @@ export type ListOrganizationsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -8841,7 +8841,7 @@ export type ListRequestsData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -8908,7 +8908,7 @@ export type ListRequestsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -9137,7 +9137,7 @@ export type ListServiceAccountsData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -9192,7 +9192,7 @@ export type ListServiceAccountsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -9344,7 +9344,7 @@ export type ListApiKeysData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -9395,7 +9395,7 @@ export type ListApiKeysResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -9909,7 +9909,7 @@ export type ListTenantsData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -9972,7 +9972,7 @@ export type ListTenantsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -10157,7 +10157,7 @@ export type ListConnectionsData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -10208,7 +10208,7 @@ export type ListConnectionsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -10423,7 +10423,7 @@ export type ListLtiConnectionsData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -10474,7 +10474,7 @@ export type ListLtiConnectionsResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };
@@ -10589,7 +10589,7 @@ export type ListUsersData = {
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.
+     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
      */
     maxPageSize?: number;
     /**
@@ -10675,7 +10675,7 @@ export type ListUsersResponses = {
      */
     totalSize: number;
     /**
-     * Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page.
+     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
      */
     positionLost?: true;
   };

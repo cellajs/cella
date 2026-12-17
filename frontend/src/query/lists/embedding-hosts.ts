@@ -58,7 +58,7 @@ export function patchEmbeddingHostsOf(embeddedProductType: ProductEntityType, id
 }
 
 /**
- * The hosts of an embedded product read again: propagation cannot put back a stripped copy or apply an older row.
+ * The hosts of an embedded product refetch: propagation cannot put back a stripped copy or apply an older row.
  * @public
  */
 export function invalidateEmbeddingHosts(embeddedProductType: ProductEntityType, organizationId: string): void {

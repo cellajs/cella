@@ -9,8 +9,8 @@ const errorTexts = {
   409: { type: 'user_mismatch', title: 'Signed in as someone else', detail: 'This link is for another account. Sign out, then open it again.' },
   412: {
     type: 'precondition_failed',
-    title: 'Changed since it was read',
-    detail: 'Someone saved a change since this was read. Read it again, then retry.',
+    title: 'Changed since it was loaded',
+    detail: 'Someone saved a change since this was loaded. Load it again, then retry.',
   },
   413: { type: 'body_too_large', title: 'Too large to save', detail: 'Shorten it or split it up.' },
   415: { type: 'invalid_request', title: "Something's missing or wrong", detail: 'Unsupported Media Type' },

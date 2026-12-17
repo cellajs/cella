@@ -162,7 +162,7 @@ const decide = <T extends Binding>(
   const primaryChannelId = channelIdAt(row, primaryChannel);
   const binding = (primaryChannelId && index.byChannel.get(`${primaryChannel}:${primaryChannelId}`)?.[0]) || null;
 
-  // A bound row reads where its host row reads, which this row cannot tell: refused here.
+  // A bound row is readable where its host row is, which this row cannot tell: refused here.
   if (boundHostIdOf(row, productBindings) !== null) return { can: { ...allActionsDenied }, membership: binding };
   if (hidesProductDraft(row, actorId, hierarchy)) return { can: { ...allActionsDenied }, membership: binding };
 

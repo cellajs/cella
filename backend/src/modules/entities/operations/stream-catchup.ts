@@ -8,7 +8,7 @@ import { parseCounterCounts } from '#/modules/entities/helpers/parse-counter-cou
 import { buildPropagationHints } from '#/modules/entities/operations/propagation-hints';
 import { computeSpreadWindow } from '#/modules/entities/stream/subscriber-manager';
 import { accessFrom } from '#/permissions/access';
-import { viewReadStatus } from '#/permissions/view-read-status';
+import { viewAccess } from '#/permissions/view-access';
 import type { StreamCatchupResponse, streamCatchupBodySchema } from '#/schemas';
 
 /** Answers each declared view from its organization's counter row; only an `ok` view carries the frontier. */
@@ -23,7 +23,7 @@ export async function streamCatchupOp(ctx: UserContext, { views = [] }: z.infer<
   const counters = new Map(counterRows.map((row) => [row.channelKey, parseCounterCounts(row.counts)]));
 
   const viewAnswers = views.map(({ organizationId, productType }) => {
-    const status = viewReadStatus(readGrants(access, productType, organizationId), organizationId);
+    const status = viewAccess(readGrants(access, productType, organizationId), organizationId);
     if (status !== 'ok') return { organizationId, productType, status };
     return { organizationId, productType, status, frontier: counters.get(organizationId)?.frontiers[productType] };
   });

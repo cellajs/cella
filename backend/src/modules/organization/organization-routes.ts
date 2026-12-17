@@ -49,7 +49,7 @@ export const organizationRoutes = createXRoutes(['organizations', 'cella', 'chan
     xAnonymous: true,
     summary: 'Get list of organizations',
     description:
-      "Returns a list of organizations across tenants: the `-` tenant reads every tenant. With `memberUserId` it lists that user's organizations where the caller sees them.",
+      "Returns a list of organizations across tenants: the `-` tenant covers every tenant. With `memberUserId` it lists that user's organizations where the caller sees them.",
     request: { query: organizationListQuerySchema },
     responses: { 200: json('Organizations', listPageSchema(organizationSchema), mockOrganizationsPageResponse()), ...errors(403) },
   }),

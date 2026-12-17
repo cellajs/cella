@@ -60,7 +60,7 @@ The suite proves these attacks fail:
 - **Orphaning uploads:** files that no row can ever name.
 - **Exhausting the server with shape:** a body, field, batch or document past its cap.
 - **Exhausting a parser:** input that makes a parser or a regex work out of proportion.
-- **Holding the stream open:** a stream that never reads, keeping the server's memory.
+- **Holding the stream open:** a client that never reads its stream, keeping the server's memory.
 - **Outlasting a removal:** a stream that still gets frames of an organization its user left.
 - **Emailing from the app's sender:** invitations, reminders, confirmations or alerts past their caps.
 - **Waiting out a failure:** a database blip that ends a process.

@@ -28,7 +28,7 @@ export const shareLinkRoutes = createXRoutes(['share-links', 'cella'], {
     xRateLimiter: [shareLinkLimiter],
     summary: 'Open share link',
     description:
-      'Serves the unfurl of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share. Capitals in the code and the label read as lowercase.',
+      'Serves the unfurl of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share. Capitals in the code and the label count as lowercase.',
     request: { params: z.object({ code: codeSchema }) },
     responses: { 200: { description: 'Success' }, 404: notFoundResponse },
   }),

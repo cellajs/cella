@@ -41,7 +41,7 @@ export type BundleVolumeState = z.infer<typeof bundleVolumeSchema>;
 
 const bundleFieldDescriptions = {
   status: '`building` until its volumes settle, `ready` once every volume is stored, `failed` once one is not.',
-  channel: 'What was exported: the organization or one of its channels, which its creator read when the bundle was made.',
+  channel: 'What was exported: the organization or one of its channels, which its creator could read when the bundle was made.',
   volumes:
     'One zip each, in order: volume `n` is index `n - 1`. `bytes` is the planned size until the zip is stored, then its stored size; `failure` names why that volume failed, and `startedAt` when its start began.',
   keys: 'Object key of each started volume, by volume number.',

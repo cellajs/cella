@@ -155,7 +155,7 @@ Each member is the person's id, the same a launch sends, their context roles the
 
 A page holds about what `limit` asks, never fewer than 25, a `Link` header leads to the next, and `role` keeps one LTI role. A request for one tab's members (`rlid`) is refused.
 
-The installation's reach follows its tabs that open, read at every request for the channel the address names. A tab gives it the least privileged role of its own channel, when that channel is an LTI context, and nothing in a channel above or below it. Nothing about a tab is stored on the installation. Whatever keeps the tab from opening takes that role away:
+The installation's reach follows its tabs that open, looked up at every request for the channel the address names. A tab gives it the least privileged role of its own channel, when that channel is an LTI context, and nothing in a channel above or below it. Nothing about a tab is stored on the installation. Whatever keeps the tab from opening takes that role away:
 
 - switching the tab off or removing it
 - a disabled LTI tool
@@ -218,7 +218,7 @@ The institution role tells an LTI tool who is an organization admin, as Canvas d
 
 LTI comes from education: its places are courses and groups, and its roles Instructor and Learner. Two kinds of pair work outside a school: an app on the template inside another, in any domain, and an app on the template inside a learning platform of any sector, such as corporate training. Outside a school, an Instructor is whoever runs a place, a Learner whoever takes part in it, and a Group any place with members.
 
-The template's answers send LIS roles only. You pick your own from the whole LIS vocabulary, which holds Manager, Member and Officer beside the teaching roles. An LTI tool not on the template may read the teaching roles alone, as Moodle's takes a Manager as a learner: send your own choice beside Instructor or Learner.
+The template's answers send LIS roles only. You pick your own from the whole LIS vocabulary, which holds Manager, Member and Officer beside the teaching roles. An LTI tool not on the template may understand the teaching roles alone, as Moodle's takes a Manager as a learner: send your own choice beside Instructor or Learner.
 
 The template's texts call the place a page, and keep the word LTI for admins. In an education app, you put your own words, such as course and teacher, back through `common.app.json`.
 
@@ -234,7 +234,7 @@ Each read stops at a limit of pages and of people. What an import adds is bounde
 
 It reads each member's id, their LTI roles in the context, their name where the platform's admin released it, and their email address where the app asks for one too. A member the platform lists as Inactive is not added.
 
-Of their roles, a context role the platform names by its short name, as Sakai does, reads as its full URI, and any other short name is no LIS role. Institution and system roles reach the app's role mapping as they come, as at a launch.
+Of their roles, a context role the platform names by its short name, as Sakai does, counts as its full URI, and any other short name is no LIS role. Institution and system roles reach the app's role mapping as they come, as at a launch.
 
 Five rules bound what the app signs and fetches:
 
@@ -262,7 +262,7 @@ A person who keeps such a membership in the organization keeps their seat too. W
 An import removes nobody after:
 
 - a read cut short, failed or refused
-- a read with a row the app cannot read
+- a read with a row the app cannot parse
 - a list asked for by role or by resource link
 - a list without an active member
 
@@ -272,7 +272,7 @@ An account an import made for someone who never launched is deleted after a rete
 
 The import writes as a service account of the connection, which no admin manages. Deleting the connection disables it, and it stays out of the admins' reach: no admin turns it on again or gives it an API key.
 
-Under Opened in other platforms, each connection lists its LTI contexts whose channel you can read, as places on the platform, the channel each maps to and how its last import went: how many people it read and when, or why it stopped short:
+Under Opened in other platforms, each connection lists its LTI contexts whose channel you can read, as places on the platform, the channel each maps to and how its last import went: how many people it found and when, or why it stopped short:
 
 - A connection whose key does not decrypt, such as after the app's encryption key changed, which registers again.
 - An address the platform names that the app refuses.

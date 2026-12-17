@@ -36,7 +36,7 @@ export const entityTables = {
   ...resolveTables(productTables),
 } as const satisfies Record<string, ResolvableTable>;
 
-// Drafts on a type that declares none read as published: the engine reads `publishedAt` only where drafts are declared.
+// Drafts on a type that declares none count as published: the engine reads `publishedAt` only where drafts are declared.
 for (const productType of hierarchy.productTypes) {
   const hasColumn = 'publishedAt' in entityTables[productType];
   if (hasColumn !== hierarchy.canDraft(productType)) {

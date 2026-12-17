@@ -200,7 +200,7 @@ The laptop holds the observer key in `~/.config/<app>/observer.env` and nothing 
 
 ## Someone leaves
 
-A person who only read holds the observer key of their own machine. Delete that key in the console at IAM → Applications → `<app>-observer` → API keys. Each key's description names the day it was made. The other machines keep theirs.
+A person who only observed holds the observer key of their own machine. Delete that key in the console at IAM → Applications → `<app>-observer` → API keys. Each key's description names the day it was made. The other machines keep theirs.
 
 A person who ran privileged actions did so on one-day keys, each gone within its day. Meanwhile they could read every secret of the app's projects. When they leave:
 

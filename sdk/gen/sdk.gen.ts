@@ -2317,7 +2317,7 @@ export const checkSlug = <ThrowOnError extends boolean = true>(
 /**
  * Archive channel
  *
- * Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists read, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.
+ * Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, until it is unarchived. It stays readable and keeps streaming, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists go by, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/channels:archive** ·· [archiveChannel](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/tenants/{tenantId}/organizations/{organizationId}/channels:archive) ·· _entities · cella_
  *
@@ -2475,7 +2475,7 @@ export const importLinkImage = <ThrowOnError extends boolean = true>(
 /**
  * Open share link
  *
- * Serves the unfurl of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share. Capitals in the code and the label read as lowercase.
+ * Serves the unfurl of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share. Capitals in the code and the label count as lowercase.
  *
  * **GET /links/{code}** ·· [openShareLink](https://www.cellajs.com/docs/operations?operationTag=share-links#tag/share-links/GET/links/{code}) ·· _share-links · cella_
  *
@@ -2642,7 +2642,7 @@ export const deleteLtiInstallation = <ThrowOnError extends boolean = true>(
 /**
  * Update LTI installation
  *
- * Replaces the personal fields an approved LTI tool's launches and member rows may carry, or the access scopes its own tokens may carry, each one the LTI tool asked for, or the channel types it may get a tab in. A field taken away here leaves its next launch and member read. A token that carries a scope taken away here is refused at its next request, and its tabs in a channel type taken away stop opening, and stop letting it read members, until the type is allowed again. Requires permission to update the organization.
+ * Replaces the personal fields an approved LTI tool's launches and member rows may carry, or the access scopes its own tokens may carry, each one the LTI tool asked for, or the channel types it may get a tab in. A field taken away here is gone from its next launch and its next read of members. A token that carries a scope taken away here is refused at its next request, and its tabs in a channel type taken away stop opening, and stop letting it read members, until the type is allowed again. Requires permission to update the organization.
  *
  * **PATCH /tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}** ·· [updateLtiInstallation](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/PATCH/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}) ·· _lti-platform · cella_
  *
@@ -3632,7 +3632,7 @@ export const resubscribeNotifications = <ThrowOnError extends boolean = true>(
 /**
  * Get list of organizations
  *
- * Returns a list of organizations across tenants: the `-` tenant reads every tenant. With `memberUserId` it lists that user's organizations where the caller sees them.
+ * Returns a list of organizations across tenants: the `-` tenant covers every tenant. With `memberUserId` it lists that user's organizations where the caller sees them.
  *
  * **GET /tenants/-/organizations** ·· [listOrganizations](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/GET/tenants/-/organizations) ·· _organizations · cella · channel_
  *

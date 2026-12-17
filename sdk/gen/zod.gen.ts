@@ -65,7 +65,7 @@ export const zConflictError = zApiError.and(
 );
 
 /**
- * The resource changed since the caller read it: its entity tag is not one `If-Match` lists, or is one `If-None-Match` lists. Read it again for its current `ETag`, apply the change to what it now holds, and retry.
+ * The resource changed since the caller fetched it: its entity tag is not one `If-Match` lists, or is one `If-None-Match` lists. Fetch it again for its current `ETag`, apply the change to what it now holds, and retry.
  */
 export const zPreconditionFailedError = zApiError.and(
   z.object({
@@ -511,7 +511,7 @@ export const zMembershipBase = z.object({
 });
 
 /**
- * What an invite does, or would do, with one address, told only from what the inviter already sees: the channel's invitations by address and its members by their listed address. An address an account holds reads as one no account holds.
+ * What an invite does, or would do, with one address, told only from what the inviter already sees: the channel's invitations by address and its members by their listed address. An address an account holds looks the same as one no account holds.
  */
 export const zInviteOutcome = z.object({
   email: z.email().min(4).max(255),

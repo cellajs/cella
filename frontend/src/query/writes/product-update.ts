@@ -64,7 +64,7 @@ export function patchRow(entityType: ProductEntityType, id: string, ops: object)
 export function restoreRow(previous: ProductRow): boolean {
   if (!findInCache(previous.entityType, previous.id)) return false;
   overwriteRows([previous]);
-  // Embedded copies hold the edit under a newer stamp than the restored row: the hosts read again.
+  // Embedded copies hold the edit under a newer stamp than the restored row: the hosts refetch.
   invalidateEmbeddingHosts(previous.entityType, previous.organizationId);
   return true;
 }

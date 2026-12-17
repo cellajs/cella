@@ -81,7 +81,7 @@ Every check takes an `Access`: the actor with its bindings and scopes, or anonym
 - **API key or access token:** every decision narrows to its scopes.
 - **People:** a key or token reads them only with `user:read`, which a key issued with `all` holds.
 
-A revocation reaches each holder of access within a known bound. The process that writes it drops what it changed from its caches at the commit; another process keeps an entry until it expires. Managing members counts a change at once: an invite, a role change, a removal and withdrawing or resending an invitation read the actor's roles as stored when they write, and an accept reads its sender's.
+A revocation reaches each holder of access within a known bound. The process that writes it drops what it changed from its caches at the commit; another process keeps an entry until it expires. Managing members counts a change at once: an invite, a role change, a removal and withdrawing or resending an invitation take the actor's roles as stored when they write, and an accept takes its sender's.
 
 | What a removed or revoked holder keeps | At most | Ended by |
 | --- | --- | --- |
@@ -198,7 +198,7 @@ Each ancestor channel id of a row to check is **tri-state**:
 - `null`: explicitly not under that ancestor
 - `undefined`: a required id left out, which throws
 
-## The grants a list reads
+## Read grants for a list
 
 A list cannot load every row to ask the engine about each one. It asks a second question, **what does this access read?**, and the engine answers with read grants, as data. The backend writes them as SQL, which admits the rows the single-row check admits and decides nothing of its own.
 
@@ -214,26 +214,26 @@ A grant carries everything a list needs, and the single-row check reads the same
 - **Row condition:** optional, such as `own`, matched against the row's columns.
 - **`notIn`:** the channel types below the grant's channel that the row must lie in none of, which keeps the grant to the rows homed at its channel. A role the hierarchy elevates leaves it empty.
 
-Two plain questions read the grants. An empty list reads no row, and `readsWholeChannel(grants, idAt)` asks whether they read every row at or below a channel, as a total or a newest stamp of the type needs.
+The backend asks the grants two plain questions. Without a grant the access reads no row, and `readsWholeChannel(grants, idAt)` asks whether it reads every row at or below a channel, as a total or a newest stamp of the type needs.
 
 For a channel list, `channelReadGrants(access, type)` answers the read grants across organizations. For a type with drafts it also answers the grants that show a draft channel: a role held on it, and whoever may update it.
 
-Rows are read through one named function per view. Each product view holds the request's tenant and organization and the caller's grants:
+Rows are loaded through one named function per view. Each product view holds the request's tenant and organization and the caller's grants:
 
-| Function | Table | What it holds | Who reads it |
+| Function | Table | What it holds | Used by |
 | --- | --- | --- | --- |
-| `listedProductsWhere(ctx, table)` | Product | The published rows bound to no host | A list, a count, a search and a sync read |
+| `listedProductsWhere(ctx, table)` | Product | The published rows bound to no host | A list, a count, a search and a range fetch |
 | `ownDraftsWhere(ctx, table)` | Product | The caller's own drafts among the same rows, which no list holds | A drafts tab |
-| `boundRowsWhere(ctx, type, hostId)` | Product | The published rows bound to one host, after the host's own read | A host's bound rows |
+| `boundRowsWhere(ctx, type, hostId)` | Product | The published rows bound to one host, after the host's single-row check | A host's bound rows |
 | `readableChannelsWhere(ctx, table)` | Channel | The request's tenant where it has one, the grants, and published channels or the drafts the caller reads: what `getValidChannel` admits | A channel list |
 
-Your app narrows a view with conditions of its own, joined with `and`: a search, a channel filter, an author. Two views joined with `or` read what both hold, as marking rows seen joins the listed rows and the caller's drafts. A condition of your own joined with `or` reads past the grants. Your app never writes grants as SQL: that translation (`grantsWhere`) stays inside `permissions/`, and a lint rule refuses it elsewhere.
+Your app narrows a view with conditions of its own, joined with `and`: a search, a channel filter, an author. Two views joined with `or` return what both hold, as marking rows seen joins the listed rows and the caller's drafts. A condition of your own joined with `or` lets rows past the grants. Your app never writes grants as SQL: that translation (`grantsWhere`) stays inside `permissions/`, and a lint rule refuses it elsewhere.
 
-In development and tests, a list page of entity rows answers 500 when its request read them through none of these functions.
+In development and tests, a list page of entity rows answers 500 when its request loaded them through none of these functions.
 
 ## Row conditions
 
-Two mechanisms read the row's columns:
+Two mechanisms decide by the row's columns:
 
 - **Row condition:** a name such as `'own'` in a policy cell grants only on matching rows, where a `1` grants on every row the role reaches.
 - **Share:** widens only a visitor's `read`, to the one row whose share code the visitor presents.
@@ -246,15 +246,15 @@ A member who may update the row shares it with `~share`, in a tenant whose kind 
 
 The link unfurls in a chat with the title, description and image of the row's visitor view, the shape its module mounts with `visitorHandlers`, and sends a browser on to the share's page in the app. A label after the code, such as `/a7`, must name the row and opens nothing. Every link that opens nothing answers the same page, whatever the reason.
 
-That page takes the code from its address's fragment, which no server receives, and shows the view the type's frontend module registers. It reads the row's visitor view with the code, and signs the row's own files: the row itself when it is an attachment, and the attachments that are part of it. A row id without its code opens nothing, and a session adds nothing to what a visitor reads.
+That page takes the code from its address's fragment, which no server receives, and shows the view the type's frontend module registers. It fetches the row's visitor view with the code, and signs the row's own files: the row itself when it is an attachment, and the attachments that are part of it. A row id without its code opens nothing, and a session adds nothing to what a visitor reads.
 
 A file URL signed under a share lives 15 minutes at most, and never past the share's end date. One signed just before `~unshare` or a delete opens its file until it expires.
 
 ### Drafts
 
-A row whose `publishedAt` is null is a draft, and the permission engine's draft rule holds for every check, list and stream alike. A product draft shows to its author alone, and no list holds one: a list reads the published rows (`listedProductsWhere`), and a drafts tab the caller's own (`ownDraftsWhere`).
+A row whose `publishedAt` is null is a draft, and the permission engine's draft rule holds for every check, list and stream alike. A product draft shows to its author alone, and no list holds one: a list holds the published rows (`listedProductsWhere`), and a drafts tab the caller's own (`ownDraftsWhere`).
 
-Declare `drafts: true` on a product whose table spreads `publishedColumn`: the backend refuses to start when the two disagree, and the engine refuses a row of such a type read without `publishedAt`.
+Declare `drafts: true` on a product whose table spreads `publishedColumn`: the backend refuses to start when the two disagree, and the engine refuses a row of such a type passed without `publishedAt`.
 
 A file uploaded into a document that is not published yet is a draft too, when its create says `draft`. It signs for its uploader alone and becomes readable when a write puts it in a published document: the document's publish, or a later edit of its description. Without that, a reader of the channel can open the files of a document they cannot see.
 
@@ -266,7 +266,7 @@ A draft channel's invitations wait for the publish. Those for its `prepareRoles`
 
 A product binding in `appConfig.productBindings` makes one product type part of another, such as the comments under a hand-in that only its author and staff read. A bound row names its host row in the binding's `column`, and a row with that column null is no bound row.
 
-A bound row reads where its host row reads, whatever the read cell of its type grants. Any other action needs that read and the bound type's cell.
+Whoever may read a host row may read its bound rows, whatever the read cell of their type grants. Any other action needs that read and the bound type's cell.
 
 The engine refuses a bound row asked about directly, and a row of a bound type whose data leaves the column out. `checkAccess`, `checkAccessPerRow` and `checkAccessPerActor` decide it, given the host row the caller loaded. A path that does not load the host refuses the row. A row to check without fields describes the rows of its type that are not bound, as a create button asks.
 
@@ -274,7 +274,7 @@ The engine refuses a bound row asked about directly, and a row of a bound type w
 | --- | --- |
 | Single row, bulk | `getValidProduct` and `splitByPermission` load the hosts (`findBoundHosts`) |
 | Create | `requireCanCreate` takes the host the caller loaded. Without it the create is refused |
-| List | Every product view leaves bound rows out. `boundRowsWhere` lists the rows bound to one host, after the host's own read |
+| List | Every product view leaves bound rows out. `boundRowsWhere` lists the rows bound to one host, after the host's single-row check |
 | Files | The presign route signs a bound file for a reader of its host. Bundle exports refuse it, and so does a share link |
 | Notifications | Each recipient is checked against the host. The host's touch notifies no one |
 | Stream | No frame. The host's change tells its readers ([Bound rows](./SYNC_ENGINE.md#bound-rows)) |
@@ -295,11 +295,11 @@ The app keeps four rules. `checkAccess` refuses a row that breaks one of the fir
 Archiving closes a channel below the organization to writes and keeps it readable. The organization itself is never archived, only its tenant.
 
 - **No writes.** It refuses every write to itself and to the channels inside it, every create inside it and every change to a product homed in it or below.
-- **Still readable.** It reads and streams as before. A list shows it when asked.
+- **Still readable.** Fetches and the stream work as before. A list shows it when asked.
 - **Nobody stuck.** A member can still be removed or leave, in it and in the channels inside it, and a share of a row in it can still end.
 - **LTI tabs closed.** Its tabs of LTI tools do not open, and their LTI tools read no members there, until it is unarchived.
 - **Delete or unarchive.** Both stay possible with the matching grant, `delete` or `update`.
-- **Nested channels close with it.** Each keeps its own flag, which lists read and an unarchive of the parent leaves as it is. The archive action offers to set theirs too, with a default each app sets.
+- **Nested channels close with it.** Each keeps its own flag: lists go by it, and an unarchive of the parent leaves it as it is. The archive action offers to set theirs too, with a default each app sets.
 
 ## In the interface
 
@@ -307,7 +307,7 @@ The frontend asks the permission engine only to shape the interface. The backend
 
 `useCan` also applies the archive rule from the cached channel rows. `useCan({ ignoreArchive: true })` leaves it out, for the Settings tab, the unarchive control and the removal of members, which must stay reachable on an archived channel.
 
-A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends the user from a tab whose `requires` their grants lack to the first tab they allow, or to the channel's default path. When the memberships cannot be read, it lets the user through and the server decides.
+A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends the user from a tab whose `requires` their grants lack to the first tab they allow, or to the channel's default path. When the memberships cannot be loaded, it lets the user through and the server decides.
 
 ## Enforcement paths
 
@@ -315,13 +315,13 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 | --- | --- | --- | --- |
 | Guard chain | [Guards](#guards) | Who acts, and whether they are in the tenant and the organization. Never consults the policy matrix. | 4xx before the handler ([Refusals](#refusals)) |
 | Single row | `getValidProduct`, `getValidChannel` | Loads the row, checks it is in the request's tenant and organization, runs the permission engine | 404 for a row the caller may not read, 403 for a denied action on one it reads |
-| Create and move | `resolveRowHome` | No row exists in the home yet. The home channel is read as the caller's actor, past a key's access scopes, and the create check runs on the row as placed there | 404 for a home the caller may not read, 403 for a denied create in one it reads |
+| Create and move | `resolveRowHome` | No row exists in the home yet. The read of the home channel is checked for the caller's actor, without a key's access scopes, and the create check runs on the row as placed there | 404 for a home the caller may not read, 403 for a denied create in one it reads |
 | Bulk | `splitByPermission` | The single-row checks for every id | Refused ids listed, a row a batch update's write refuses with 403 among them. 403 only when nothing is allowed |
-| Product list | `listedProductsWhere`, `ownDraftsWhere` | The engine's read grants as SQL, inside the request's tenant and organization and bound to no host ([The grants a list reads](#the-grants-a-list-reads)). Never loads rows to filter them | An empty list |
+| Product list | `listedProductsWhere`, `ownDraftsWhere` | The engine's read grants as SQL, inside the request's tenant and organization and bound to no host ([Read grants for a list](#read-grants-for-a-list)). Never loads rows to filter them | An empty list |
 | Channel list | `readableChannelsWhere` | The engine's read grants as SQL, inside the request's tenant where it has one, published or a draft the caller reads | An empty list |
-| Rows of one host | `boundRowsWhere` | The host's single-row read, then the published rows bound to it | 404 for a host the caller may not read |
+| Rows of one host | `boundRowsWhere` | The host's single-row check, then the published rows bound to it | 404 for a host the caller may not read |
 | SSE dispatch | `accessDecisions` | One `checkAccessPerActor` per change or signal over the organization's subscribers | No frame. A change sent too wide leaks data because announced rows are fetchable |
-| Catchup views | `viewReadStatus` | May the caller see an organization's frontier of a type | `opaque` or `forbidden` |
+| Catchup views | `viewAccess` | May the caller see an organization's frontier of a type | `opaque` or `forbidden` |
 
 **Any grant the single-row path honours must appear in lists and over SSE**.
 
@@ -363,9 +363,9 @@ The members an answer names beside its type, such as `resource`, are top-level m
 | Situation | Answer | Why |
 | --- | --- | --- |
 | The tenant: missing, inactive, none of the actor's, or not an API key's tenant | 403 `forbidden`, `resource: 'tenant'` | A tenant id is no secret: every member knows it, and the one answer only says "not yours" |
-| Anything under a tenant the caller may not read, missing and unreadable alike: an organization the tenant does not hold, a channel or product, a home channel named in a list query or a create, an invitation | 404 `not_found` with `entityType` | A 403 would confirm the id. A key or token without the scope of a type the route reaches beyond its own reads it as missing too, except the home a create names |
+| Anything under a tenant the caller may not read, missing and unreadable alike: an organization the tenant does not hold, a channel or product, a home channel named in a list query or a create, an invitation | 404 `not_found` with `entityType` | A 403 would confirm the id. A key or token without the scope of a type the route reaches beyond its own gets the same 404, except the home a create names |
 | An action denied on a row the caller reads, a create its home denies, or a bulk call where nothing is allowed | 403 `forbidden`, `entityType` | The caller already knows the row |
-| A key or token whose scopes cover none of those the route declares | 403 `forbidden`, `reason: 'insufficient_scope'`, `scope` | The answer confirms no id: the refusal comes before any row is read |
+| A key or token whose scopes cover none of those the route declares | 403 `forbidden`, `reason: 'insufficient_scope'`, `scope` | The answer confirms no id: the refusal comes before any row is loaded |
 | A channel's members or invitations, or an invite, for a caller whose roles do not read that channel's people | 403 `forbidden`, `entityType: 'user'` | The caller reads the channel: the answer names what it may not read |
 | A write in an archived channel, or into one | 403 `channel_archived` with `entityType` | The caller reads the channel, so the answer names the state that refuses, not the id |
 | A role above the caller's on the channel: granted, or held by the member or service account acted on | 403 `forbidden`, `reason: 'role_exceeds_actor'`, `role` | The caller may act on the channel: the answer names the role it may not hand out |

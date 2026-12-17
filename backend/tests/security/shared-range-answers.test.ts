@@ -26,7 +26,7 @@ interface SchemaNode {
   enum?: unknown[];
 }
 
-/** Two readers of one read class get byte-equal answers to a range read from each `sharedRangeAnswers` route. */
+/** Two readers of one reader class get byte-equal answers to a range read from each `sharedRangeAnswers` route. */
 describe('Shared range answers', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
@@ -51,10 +51,10 @@ describe('Shared range answers', async () => {
 
   afterAll(async () => await clearSecurityTestData());
 
-  it.each(sharedRoutes)('$operationId answers two readers of one read class alike', async (route) => {
+  it.each(sharedRoutes)('$operationId answers two readers of one reader class alike', async (route) => {
     const { entityType } = route;
     if (!entityType) throw new Error(`${route.operationId}: its items name no product entity type`);
-    // A product whose organization admin reads only own rows has no read class to share.
+    // A product whose organization admin reads only own rows has no reader class to share.
     if (buildPolicyIndex(policyMatrix, entityType).get(`organization:${adminRole}`)?.read === 'own') return;
     const adminDb = getAdminDb('test setup');
     const label = `shared-${entityType}-range`;

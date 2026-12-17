@@ -1514,12 +1514,12 @@
             }
           }
         ],
-        "description": "The resource changed since the caller read it: its entity tag is not one `If-Match` lists, or is one `If-None-Match` lists. Read it again for its current `ETag`, apply the change to what it now holds, and retry.",
+        "description": "The resource changed since the caller fetched it: its entity tag is not one `If-Match` lists, or is one `If-None-Match` lists. Fetch it again for its current `ETag`, apply the change to what it now holds, and retry.",
         "example": {
           "type": "precondition_failed",
-          "title": "Changed since it was read",
+          "title": "Changed since it was loaded",
           "status": 412,
-          "detail": "Someone saved a change since this was read. Read it again, then retry.",
+          "detail": "Someone saved a change since this was loaded. Load it again, then retry.",
           "instance": "f3a1c2d4-5b6e-4f70-8a9b-0c1d2e3f4a5b",
           "severity": "warn",
           "timestamp": "2025-01-01T12:00:00.000Z"
@@ -2051,7 +2051,7 @@
           },
           "archived": {
             "type": "boolean",
-            "description": "Closed to writes: it reads and streams, and only an unarchive or a delete changes it."
+            "description": "Closed to writes: it stays readable and keeps streaming, and only an unarchive or a delete changes it."
           }
         },
         "required": ["id", "name", "createdAt", "updatedAt", "tenantId", "entityType", "slug", "thumbnailUrl", "bannerUrl", "archived"],
@@ -2596,7 +2596,7 @@
               }
             },
             "required": ["entityType", "id", "name"],
-            "description": "What was exported: the organization or one of its channels, which its creator read when the bundle was made."
+            "description": "What was exported: the organization or one of its channels, which its creator could read when the bundle was made."
           },
           "volumes": {
             "type": "array",
@@ -2759,7 +2759,7 @@
           "action": {
             "type": "string",
             "enum": ["create", "update", "delete", "moveOut"],
-            "description": "Change kind; moveOut = the row left the channel the receiver read it under (reparent) and is no longer readable there"
+            "description": "Change kind; moveOut = the row left the channel the receiver could read it in (reparent) and is no longer readable there"
           },
           "productType": {
             "type": "string",
@@ -2777,7 +2777,7 @@
           },
           "path": {
             "type": "string",
-            "description": "The rows' product path: the IDs of their channels, organization first, joined by `/`. A client reads a range at once when a list on screen shows rows of the path"
+            "description": "The rows' product path: the IDs of their channels, organization first, joined by `/`. A client fetches a range at once when a list on screen shows rows of the path"
           },
           "rows": {
             "type": "array",
@@ -3542,7 +3542,7 @@
           }
         },
         "required": ["email", "outcome"],
-        "description": "What an invite does, or would do, with one address, told only from what the inviter already sees: the channel's invitations by address and its members by their listed address. An address an account holds reads as one no account holds.",
+        "description": "What an invite does, or would do, with one address, told only from what the inviter already sees: the channel's invitations by address and its members by their listed address. An address an account holds looks the same as one no account holds.",
         "example": {
           "email": "p.okafor@example.net",
           "outcome": "resend",
@@ -4859,10 +4859,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -4892,10 +4892,10 @@
           {
             "schema": {
               "type": "integer",
-              "description": "Range read: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a read from the lowest safe integer returns too."
+              "description": "Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too."
             },
             "required": false,
-            "description": "Range read: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a read from the lowest safe integer returns too.",
+            "description": "Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.",
             "name": "afterSeq",
             "in": "query"
           },
@@ -4903,10 +4903,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Range read: the last sequence value to return. Requires afterSeq."
+              "description": "Range fetch: the last sequence value to return. Requires afterSeq."
             },
             "required": false,
-            "description": "Range read: the last sequence value to return. Requires afterSeq.",
+            "description": "Range fetch: the last sequence value to return. Requires afterSeq.",
             "name": "untilSeq",
             "in": "query"
           },
@@ -5098,7 +5098,7 @@
                           }
                         ]
                       },
-                      "description": "The rows of the page. A range read also returns soft-deleted rows, in the second shape."
+                      "description": "The rows of the page. A range fetch also returns soft-deleted rows, in the second shape."
                     },
                     "nextPageToken": {
                       "type": "string",
@@ -5107,12 +5107,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Results across all pages, after filters. Exact, except an organization-wide read without a search on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range read counts its own results."
+                      "description": "Results across all pages, after filters. Exact, except an organization-wide read without a search on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range fetch counts its own results."
                     },
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -10331,10 +10331,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -10501,7 +10501,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -10583,10 +10583,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -10616,10 +10616,10 @@
           {
             "schema": {
               "type": "integer",
-              "description": "Range read: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a read from the lowest safe integer returns too."
+              "description": "Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too."
             },
             "required": false,
-            "description": "Range read: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a read from the lowest safe integer returns too.",
+            "description": "Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not stamped yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.",
             "name": "afterSeq",
             "in": "query"
           },
@@ -10627,10 +10627,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Range read: the last sequence value to return. Requires afterSeq."
+              "description": "Range fetch: the last sequence value to return. Requires afterSeq."
             },
             "required": false,
-            "description": "Range read: the last sequence value to return. Requires afterSeq.",
+            "description": "Range fetch: the last sequence value to return. Requires afterSeq.",
             "name": "untilSeq",
             "in": "query"
           },
@@ -10810,7 +10810,7 @@
                           }
                         ]
                       },
-                      "description": "The rows of the page. A range read also returns soft-deleted rows, in the second shape."
+                      "description": "The rows of the page. A range fetch also returns soft-deleted rows, in the second shape."
                     },
                     "nextPageToken": {
                       "type": "string",
@@ -10819,12 +10819,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Results across all pages, after filters. Exact, except an organization-wide read without a search on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range read counts its own results."
+                      "description": "Results across all pages, after filters. Exact, except an organization-wide read without a search on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range fetch counts its own results."
                     },
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -11873,7 +11873,7 @@
         "operationId": "archiveChannel",
         "tags": ["entities", "cella"],
         "summary": "Archive channel",
-        "description": "Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, until it is unarchived. It still reads and streams, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists read, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.",
+        "description": "Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, until it is unarchived. It stays readable and keeps streaming, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists go by, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.",
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "parameters": [
@@ -11913,7 +11913,7 @@
                   },
                   "includeDescendants": {
                     "type": "boolean",
-                    "description": "Also sets the flag of the channels inside it that the caller may update, which lists read. Off by default."
+                    "description": "Also sets the flag of the channels inside it that the caller may update, which lists go by. Off by default."
                   }
                 },
                 "required": ["channelType", "channelId"]
@@ -12037,7 +12037,7 @@
                   },
                   "includeDescendants": {
                     "type": "boolean",
-                    "description": "Also sets the flag of the channels inside it that the caller may update, which lists read. Off by default."
+                    "description": "Also sets the flag of the channels inside it that the caller may update, which lists go by. Off by default."
                   }
                 },
                 "required": ["channelType", "channelId"]
@@ -12263,7 +12263,7 @@
                                 },
                                 "untilSeq": {
                                   "type": "integer",
-                                  "description": "Highest sequence value among the rows the hint read, which the caller may all read: a client whose view of the embedded product is opaque takes it as that view's cursor"
+                                  "description": "Highest sequence value among the rows the hint covers, all of which the caller may read: a client whose view of the embedded product is opaque takes it as that view's cursor"
                                 }
                               },
                               "required": ["embeddedProductType", "update", "remove", "untilSeq"]
@@ -12271,7 +12271,7 @@
                           },
                           "spreadWindow": {
                             "type": "integer",
-                            "description": "The window, in ms, over which this organization's online audience spreads the reads a catchup gap or a new generation owes; the same a change frame carries. Absent or 0: read at once"
+                            "description": "The window, in ms, over which this organization's online audience spreads the fetches a catchup gap or a new generation owes; the same a change frame carries. Absent or 0: fetch at once"
                           }
                         },
                         "required": ["signals"]
@@ -12601,7 +12601,7 @@
         "operationId": "openShareLink",
         "tags": ["share-links", "cella"],
         "summary": "Open share link",
-        "description": "Serves the unfurl of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share. Capitals in the code and the label read as lowercase.",
+        "description": "Serves the unfurl of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share. Capitals in the code and the label count as lowercase.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["shareLinkLimiter"],
         "parameters": [
@@ -12833,10 +12833,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -12934,7 +12934,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -13019,10 +13019,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -13156,7 +13156,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -13306,7 +13306,7 @@
         "operationId": "updateLtiInstallation",
         "tags": ["lti-platform", "cella"],
         "summary": "Update LTI installation",
-        "description": "Replaces the personal fields an approved LTI tool's launches and member rows may carry, or the access scopes its own tokens may carry, each one the LTI tool asked for, or the channel types it may get a tab in. A field taken away here leaves its next launch and member read. A token that carries a scope taken away here is refused at its next request, and its tabs in a channel type taken away stop opening, and stop letting it read members, until the type is allowed again. Requires permission to update the organization.",
+        "description": "Replaces the personal fields an approved LTI tool's launches and member rows may carry, or the access scopes its own tokens may carry, each one the LTI tool asked for, or the channel types it may get a tab in. A field taken away here is gone from its next launch and its next read of members. A token that carries a scope taken away here is refused at its next request, and its tabs in a channel type taken away stop opening, and stop letting it read members, until the type is allowed again. Requires permission to update the organization.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -13583,10 +13583,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -13744,7 +13744,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -13820,10 +13820,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -13927,7 +13927,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -14401,10 +14401,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most members one page holds: a hint. Absent or 0 reads 40; below 25 reads 25, above 1000 reads 1000. A page may hold fewer."
+              "description": "Most members one page holds: a hint. Absent or 0 means 40; below 25 means 25, above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most members one page holds: a hint. Absent or 0 reads 40; below 25 reads 25, above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most members one page holds: a hint. Absent or 0 means 40; below 25 means 25, above 1000 means 1000. A page may hold fewer.",
             "name": "limit",
             "in": "query"
           },
@@ -15077,10 +15077,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -15328,7 +15328,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -15621,10 +15621,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -15667,7 +15667,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -15717,10 +15717,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -15817,7 +15817,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -16611,10 +16611,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -16915,7 +16915,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -16988,10 +16988,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -17134,7 +17134,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -17391,10 +17391,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 100 reads 100. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 100 means 100. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 100 reads 100. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 100 means 100. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -17602,7 +17602,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     },
                     "unreadCount": {
                       "type": "integer",
@@ -18017,7 +18017,7 @@
         "operationId": "listOrganizations",
         "tags": ["organizations", "cella", "channel"],
         "summary": "Get list of organizations",
-        "description": "Returns a list of organizations across tenants: the `-` tenant reads every tenant. With `memberUserId` it lists that user's organizations where the caller sees them.",
+        "description": "Returns a list of organizations across tenants: the `-` tenant covers every tenant. With `memberUserId` it lists that user's organizations where the caller sees them.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -18037,10 +18037,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -18313,7 +18313,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -19768,10 +19768,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -19872,7 +19872,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -20407,10 +20407,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -20525,7 +20525,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -20726,10 +20726,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -20796,7 +20796,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -21811,10 +21811,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -21988,7 +21988,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -22617,10 +22617,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -22693,7 +22693,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -23116,10 +23116,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -23197,7 +23197,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]
@@ -23400,10 +23400,10 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer."
+              "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer."
             },
             "required": false,
-            "description": "Most results one page holds. Absent or 0 reads 40; above 1000 reads 1000. A page may hold fewer.",
+            "description": "Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.",
             "name": "maxPageSize",
             "in": "query"
           },
@@ -23579,7 +23579,7 @@
                     "positionLost": {
                       "type": "boolean",
                       "enum": [true],
-                      "description": "Present on a page read by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A read that must hold every row reads the list again. Absent on every other page."
+                      "description": "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and live rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page."
                     }
                   },
                   "required": ["results", "totalSize"]

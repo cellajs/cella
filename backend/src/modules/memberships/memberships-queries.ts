@@ -100,7 +100,7 @@ export const findAccountNamesAndLanguages = async (ctx: DbContext, { userIds }: 
   return new Map(rows.map(({ id, name, languageCode }) => [id, { name, languageCode }]));
 };
 
-/** A membership of the request's organization by id; one of another organization reads as missing. */
+/** A membership of the request's organization by id; one of another organization counts as missing. */
 export const findMembershipByIdInOrg = async (ctx: OrgContext, { membershipId }: { membershipId: string }) => {
   const { db, organizationId } = ctx.var;
   const rows = await db
