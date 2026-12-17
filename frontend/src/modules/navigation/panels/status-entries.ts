@@ -26,7 +26,7 @@ const statusEntries: readonly StatusEntry[] = [
   { id: 'live_changes', label: 'c:live_changes', description: 'c:live_changes_status.text', components: ['cdc'] },
   { id: 'collaboration', label: 'c:collaboration', description: 'c:collaboration_status.text', components: ['yjs'] },
   { id: 'ai_assistants', label: 'c:ai_assistants', description: 'c:ai_assistants_status.text', components: ['mcp'] },
-  { id: 'connected_apps', label: 'c:authorized_apps', description: 'c:authorized_apps_status.text', components: ['oauth'] },
+  { id: 'authorized_apps', label: 'c:authorized_apps', description: 'c:authorized_apps_status.text', components: ['oauth'] },
 ];
 
 /** Healthy when `graded` is empty. */

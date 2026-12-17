@@ -67,7 +67,7 @@ export const currentWriteProvenance = async (actorOverride?: string): Promise<Wr
       proofId: proof?.id ?? null,
       requestId: requestId ?? null,
       traceId: activeTraceId(),
-      context: await requestSourceDetails(ctx, actorId),
+      sourceDetails: await requestSourceDetails(ctx, actorId),
     };
   }
   const job = jobStorage.getStore();
@@ -79,7 +79,7 @@ export const currentWriteProvenance = async (actorOverride?: string): Promise<Wr
     proofId: null,
     requestId: null,
     traceId: activeTraceId(),
-    context: { job },
+    sourceDetails: { job },
   };
 };
 

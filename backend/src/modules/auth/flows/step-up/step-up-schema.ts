@@ -6,7 +6,7 @@ import { webAuthnAssertionSchema } from '#/modules/auth/flows/passkeys/passkeys-
 import { totpCodeBodySchema } from '#/modules/auth/flows/totps/totps-schema';
 
 export const stepUpQuerySchema = z.object({
-  tier: z
+  kind: z
     .enum(stepUpKinds)
     .default('account')
     .describe(

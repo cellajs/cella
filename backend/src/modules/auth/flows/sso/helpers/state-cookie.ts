@@ -19,6 +19,6 @@ export const readStateCookie = (ctx: Context<Env>, state: string): RoundTrip | n
   if (!roundTrip || !safeEqual(roundTrip.state, state)) return null;
 
   deleteAuthCookie(ctx, 'sso-state');
-  if (roundTrip.kind === 'connect') ctx.set('errorPagePath', '/account');
+  if (roundTrip.kind === 'add-identity') ctx.set('errorPagePath', '/account');
   return roundTrip;
 };

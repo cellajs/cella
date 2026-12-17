@@ -55,6 +55,20 @@
   },
   {
     "type": "rename",
+    "kind": "column",
+    "from": [
+      "public",
+      "activities",
+      "context"
+    ],
+    "to": [
+      "public",
+      "activities",
+      "source_details"
+    ]
+  },
+  {
+    "type": "rename",
     "kind": "index",
     "from": [
       "public",

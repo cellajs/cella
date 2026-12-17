@@ -3,10 +3,10 @@
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { stepUpGuard, userGuard } from '#/middlewares/guard';
 import { singlePointsLimiter, uploadTokenLimiter } from '#/middlewares/rate-limiter/limiters';
-import { mockConnectedApp, mockInvitationsPageResponse } from '#/modules/me/me-mocks';
+import { mockAuthorizedApp, mockInvitationsPageResponse } from '#/modules/me/me-mocks';
 import {
-  connectedAppParamSchema,
-  connectedAppSchema,
+  authorizedAppParamSchema,
+  authorizedAppSchema,
   mePendingInvitationSchema,
   meSchema,
   myInvitationParamSchema,
@@ -121,24 +121,24 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     request: { query: pageQuerySchema },
     responses: { 200: json('User memberships', listPageSchema(membershipBaseSchema)) },
   }),
-  listConnectedApps: xRoute({
+  listAuthorizedApps: xRoute({
     method: 'get',
-    path: '/connected-apps',
+    path: '/authorized-apps',
     xGuard: [userGuard],
     xAnonymous: true,
     summary: 'Get authorized apps',
     description: 'Lists the OAuth clients the user consented to (MCP clients, registered apps) with their scopes.',
     request: { query: pageQuerySchema },
-    responses: { 200: json('Authorized apps', listPageSchema(connectedAppSchema), { results: [mockConnectedApp()], totalSize: 1 }) },
+    responses: { 200: json('Authorized apps', listPageSchema(authorizedAppSchema), { results: [mockAuthorizedApp()], totalSize: 1 }) },
   }),
-  deleteConnectedApp: xRoute({
+  deleteAuthorizedApp: xRoute({
     method: 'delete',
-    path: '/connected-apps/{connectedAppId}',
+    path: '/authorized-apps/{authorizedAppId}',
     xGuard: [userGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Revoke authorized app',
     description: 'Revokes a consent and deletes every token issued under it.',
-    request: { params: connectedAppParamSchema },
+    request: { params: authorizedAppParamSchema },
     responses: { 204: { description: 'Consent revoked' }, ...errors(404) },
   }),
 });

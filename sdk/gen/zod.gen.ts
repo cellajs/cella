@@ -1507,14 +1507,14 @@ export const zGetSsoEntryResponse = z.object({
 /**
  * Identity add started
  */
-export const zStartSsoConnectResponse = z.void();
+export const zStartSsoAddIdentityResponse = z.void();
 
 export const zStartSsoPath = z.object({
   connectionId: z.string().max(50),
 });
 
 export const zStartSsoQuery = z.object({
-  kind: z.enum(['auth', 'connect']).optional().default('auth'),
+  kind: z.enum(['auth', 'add-identity']).optional().default('auth'),
   redirectPath: z.string().max(2048).optional(),
 });
 
@@ -1523,7 +1523,7 @@ export const zStartSsoFederationPath = z.object({
 });
 
 export const zStartSsoFederationQuery = z.object({
-  kind: z.enum(['auth', 'connect']).optional().default('auth'),
+  kind: z.enum(['auth', 'add-identity']).optional().default('auth'),
   redirectPath: z.string().max(2048).optional(),
 });
 
@@ -1620,7 +1620,7 @@ export const zRedeemLtiHandoffResponse = z.object({
 });
 
 export const zGetStepUpQuery = z.object({
-  tier: z.enum(['system', 'factor', 'code', 'account', 'enroll']).optional().default('account'),
+  kind: z.enum(['system', 'factor', 'code', 'account', 'enroll']).optional().default('account'),
 });
 
 /**
@@ -2564,7 +2564,7 @@ export const zListMyMembershipsResponse = z.object({
   positionLost: z.literal(true).optional(),
 });
 
-export const zListConnectedAppsQuery = z.object({
+export const zListAuthorizedAppsQuery = z.object({
   pageToken: z.string().max(2048).optional(),
   maxPageSize: z.int().gte(0).optional(),
   skip: z.int().gte(0).optional().default(0),
@@ -2573,7 +2573,7 @@ export const zListConnectedAppsQuery = z.object({
 /**
  * Authorized apps
  */
-export const zListConnectedAppsResponse = z.object({
+export const zListAuthorizedAppsResponse = z.object({
   results: z.array(
     z.object({
       id: z.string(),
@@ -2590,14 +2590,14 @@ export const zListConnectedAppsResponse = z.object({
   positionLost: z.literal(true).optional(),
 });
 
-export const zDeleteConnectedAppPath = z.object({
-  connectedAppId: z.string().max(50),
+export const zDeleteAuthorizedAppPath = z.object({
+  authorizedAppId: z.string().max(50),
 });
 
 /**
  * Consent revoked
  */
-export const zDeleteConnectedAppResponse = z.void();
+export const zDeleteAuthorizedAppResponse = z.void();
 
 export const zGetApiProtectedResourceMetadataPath = z.object({
   tenantId: z.string().max(50),

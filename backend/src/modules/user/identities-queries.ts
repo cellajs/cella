@@ -39,8 +39,8 @@ export const findSsoIdentities = async (ctx: DbContext, { userId }: { userId: st
     .from(identitiesTable)
     .where(and(eq(identitiesTable.userId, userId), eq(identitiesTable.kind, 'sso'), isNotNull(identitiesTable.connectionId)));
 
-/** Disconnects institution accounts from the user: the one with `id`, or every one. An `lti` identity stays: it belongs to its platform's launches. */
-export const deleteConnectedIdentities = async (ctx: DbContext, { userId, id }: { userId: string; id?: string }) =>
+/** Removes institution identities from the user: the one with `id`, or every one. An `lti` identity stays: it belongs to its platform's launches. */
+export const deleteSsoIdentities = async (ctx: DbContext, { userId, id }: { userId: string; id?: string }) =>
   ctx.var.db
     .delete(identitiesTable)
     .where(and(eq(identitiesTable.userId, userId), eq(identitiesTable.kind, 'sso'), id ? eq(identitiesTable.id, id) : undefined))

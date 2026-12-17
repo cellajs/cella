@@ -302,7 +302,7 @@ export const config = {
     'invitation',
     'mfa-challenge',
     'magic',
-    'sso-connect',
+    'sso-add-identity',
     'step-up',
     'lti-registration',
     'lti-tool-registration',

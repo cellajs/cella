@@ -7,10 +7,10 @@ import {
   batchDeleteUsers,
   createApiKey,
   createServiceAccount,
-  deleteConnectedApp,
+  deleteAuthorizedApp,
   deleteMe,
   listAttachments,
-  listConnectedApps,
+  listAuthorizedApps,
   revokeApiKey,
   signOut,
   updateOrganization,
@@ -329,13 +329,13 @@ describe('OAuth grants', async () => {
       const memberHeaders = { ...defaultHeaders, Cookie: ctx.member.sessionCookie };
       expect((await readAttachments(ctx, grant.access)).response.status).toBe(200);
 
-      const [app] = dataOf(await call(listConnectedApps, { headers: memberHeaders })).results;
+      const [app] = dataOf(await call(listAuthorizedApps, { headers: memberHeaders })).results;
       // Someone else who knows the grant's id, here the organization's admin, finds no authorized app of their own.
-      const notTheirs = await call(deleteConnectedApp, { path: { connectedAppId: app.id }, headers: ctx.adminHeaders });
+      const notTheirs = await call(deleteAuthorizedApp, { path: { authorizedAppId: app.id }, headers: ctx.adminHeaders });
       expect(notTheirs.response.status).toBe(404);
       expect((await readAttachments(ctx, grant.access)).response.status).toBe(200);
 
-      const revoked = await call(deleteConnectedApp, { path: { connectedAppId: app.id }, headers: memberHeaders });
+      const revoked = await call(deleteAuthorizedApp, { path: { authorizedAppId: app.id }, headers: memberHeaders });
       expect(revoked.response.status).toBe(204);
 
       const read = await readAttachments(ctx, grant.access);

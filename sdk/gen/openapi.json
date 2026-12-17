@@ -9092,17 +9092,17 @@
         }
       }
     },
-    "/auth/sso/connect": {
+    "/auth/sso/add-identity": {
       "post": {
         "security": [
           {
             "cookieAuth": []
           }
         ],
-        "operationId": "startSsoConnect",
+        "operationId": "startSsoAddIdentity",
         "tags": ["auth", "cella"],
         "summary": "Start adding an institution identity",
-        "description": "Ties this browser's next institution sign-in with `kind=connect` to the current user, for ten minutes and once: the callback adds that identity to the user that started it. Call it right before sending the browser there.",
+        "description": "Ties this browser's next institution sign-in with `kind=add-identity` to the current user, for ten minutes and once: the callback adds that identity to the user that started it. Call it right before sending the browser there.",
         "x-enabled-by": {
           "authMethod": "sso"
         },
@@ -9142,7 +9142,7 @@
         "operationId": "startSso",
         "tags": ["auth", "cella"],
         "summary": "Sign in through an institution",
-        "description": "Sends the browser to the connection's federation, straight to the institution's identity providers, so its own picker is skipped. `kind=connect` adds the institution identity to the signed-in user instead; other types are refused.",
+        "description": "Sends the browser to the connection's federation, straight to the institution's identity providers, so its own picker is skipped. `kind=add-identity` adds the institution identity to the signed-in user instead; other types are refused.",
         "x-enabled-by": {
           "authMethod": "sso"
         },
@@ -9161,7 +9161,7 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["auth", "connect"],
+              "enum": ["auth", "add-identity"],
               "default": "auth"
             },
             "required": false,
@@ -9234,7 +9234,7 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["auth", "connect"],
+              "enum": ["auth", "add-identity"],
               "default": "auth"
             },
             "required": false,
@@ -10030,7 +10030,7 @@
             },
             "required": false,
             "description": "The step-up kind asked about: `system` reads system routes, `factor` hands out lasting access, `code` adds an institution identity or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor.",
-            "name": "tier",
+            "name": "kind",
             "in": "query"
           }
         ],
@@ -15687,14 +15687,14 @@
         }
       }
     },
-    "/me/connected-apps": {
+    "/me/authorized-apps": {
       "get": {
         "security": [
           {
             "cookieAuth": []
           }
         ],
-        "operationId": "listConnectedApps",
+        "operationId": "listAuthorizedApps",
         "tags": ["me", "cella"],
         "summary": "Get authorized apps",
         "description": "Lists the OAuth clients the user consented to (MCP clients, registered apps) with their scopes.",
@@ -15837,14 +15837,14 @@
         }
       }
     },
-    "/me/connected-apps/{connectedAppId}": {
+    "/me/authorized-apps/{authorizedAppId}": {
       "delete": {
         "security": [
           {
             "cookieAuth": []
           }
         ],
-        "operationId": "deleteConnectedApp",
+        "operationId": "deleteAuthorizedApp",
         "tags": ["me", "cella"],
         "summary": "Revoke authorized app",
         "description": "Revokes a consent and deletes every token issued under it.",
@@ -15857,7 +15857,7 @@
               "maxLength": 50
             },
             "required": true,
-            "name": "connectedAppId",
+            "name": "authorizedAppId",
             "in": "path"
           }
         ],

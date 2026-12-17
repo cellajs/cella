@@ -23,8 +23,8 @@ import { isSystemAdminAddress } from '#/utils/system-admin-address';
  * @returns What the user can offer to step up (`enroll` alone without a factor), or null when the role counts.
  */
 const systemRoleStepUpMethods = async (ctx: RequestContext, session: SessionFacts): Promise<StepUpMethod[] | null> => {
-  const tier = ctx.req.method === 'GET' ? 'system' : 'factor';
-  const { steppedUp, methods } = await readStepUp({ var: { session, stepUpCookie: ctx.var.stepUpCookie } }, tier);
+  const kind = ctx.req.method === 'GET' ? 'system' : 'factor';
+  const { steppedUp, methods } = await readStepUp({ var: { session, stepUpCookie: ctx.var.stepUpCookie } }, kind);
   return steppedUp ? null : methods;
 };
 

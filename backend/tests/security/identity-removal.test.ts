@@ -32,7 +32,7 @@ describe('removing an institution identity and its address', async () => {
   const call = await createAppClient();
   const intruderEmail = 'intruder@elsewhere.example';
 
-  /** The account after the intruder's connect: a second institution identity, its proven address, a session and an unopened sign-in link. */
+  /** The account after the intruder's identity add: a second institution identity, its proven address, a session and an unopened sign-in link. */
   const takenOver = async (email: string) => {
     const user = await createTestUser(email);
     await linkIdentity(user);
@@ -66,7 +66,7 @@ describe('removing an institution identity and its address', async () => {
     expect(await addressesOf(user.id)).toEqual([user.email]);
     // A sign-in link already emailed to the address goes with it.
     expect(await db.select().from(tokensTable).where(eq(tokensTable.email, intruderEmail))).toHaveLength(0);
-    await waitForEmail(() => expect(emailTypesTo(user.email)).toEqual(expect.arrayContaining(['provider-disconnected', 'email-removed'])));
+    await waitForEmail(() => expect(emailTypesTo(user.email)).toEqual(expect.arrayContaining(['identity-removed', 'email-removed'])));
   });
 
   it('must not remove the primary address, what another account holds, or anything without a recent proof', async () => {

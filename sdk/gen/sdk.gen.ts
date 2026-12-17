@@ -109,9 +109,9 @@ import type {
   DeclineInvitationData,
   DeclineInvitationErrors,
   DeclineInvitationResponses,
-  DeleteConnectedAppData,
-  DeleteConnectedAppErrors,
-  DeleteConnectedAppResponses,
+  DeleteAuthorizedAppData,
+  DeleteAuthorizedAppErrors,
+  DeleteAuthorizedAppResponses,
   DeleteConnectionData,
   DeleteConnectionErrors,
   DeleteConnectionResponses,
@@ -250,12 +250,12 @@ import type {
   ListAttachmentsData,
   ListAttachmentsErrors,
   ListAttachmentsResponses,
+  ListAuthorizedAppsData,
+  ListAuthorizedAppsErrors,
+  ListAuthorizedAppsResponses,
   ListBundlesData,
   ListBundlesErrors,
   ListBundlesResponses,
-  ListConnectedAppsData,
-  ListConnectedAppsErrors,
-  ListConnectedAppsResponses,
   ListConnectionsData,
   ListConnectionsErrors,
   ListConnectionsResponses,
@@ -439,9 +439,9 @@ import type {
   StartLtiToolRegistrationData,
   StartLtiToolRegistrationErrors,
   StartLtiToolRegistrationResponses,
-  StartSsoConnectData,
-  StartSsoConnectErrors,
-  StartSsoConnectResponses,
+  StartSsoAddIdentityData,
+  StartSsoAddIdentityErrors,
+  StartSsoAddIdentityResponses,
   StartSsoData,
   StartSsoErrors,
   StartSsoFederationData,
@@ -527,7 +527,7 @@ import {
   zCreateSubmissionResponse,
   zCreateTenantResponse,
   zDeclineInvitationResponse,
-  zDeleteConnectedAppResponse,
+  zDeleteAuthorizedAppResponse,
   zDeleteConnectionResponse,
   zDeleteInvitationResponse,
   zDeleteLtiConnectionResponse,
@@ -570,8 +570,8 @@ import {
   zLinkAttachmentKeysResponse,
   zListApiKeysResponse,
   zListAttachmentsResponse,
+  zListAuthorizedAppsResponse,
   zListBundlesResponse,
-  zListConnectedAppsResponse,
   zListConnectionsResponse,
   zListInvitationsResponse,
   zListLtiConnectionsResponse,
@@ -625,7 +625,7 @@ import {
   zStartBundleVolumeResponse,
   zStartLtiLaunchResponse,
   zStartLtiToolRegistrationResponse,
-  zStartSsoConnectResponse,
+  zStartSsoAddIdentityResponse,
   zStepUpResponse,
   zToggleMfaResponse,
   zUnarchiveChannelResponse,
@@ -1658,27 +1658,27 @@ export const getSsoEntry = <ThrowOnError extends boolean = true>(
 /**
  * Start adding an institution identity
  *
- * Ties this browser's next institution sign-in with `kind=connect` to the current user, for ten minutes and once: the callback adds that identity to the user that started it. Call it right before sending the browser there.
+ * Ties this browser's next institution sign-in with `kind=add-identity` to the current user, for ten minutes and once: the callback adds that identity to the user that started it. Call it right before sending the browser there.
  *
- * **POST /auth/sso/connect** ·· [startSsoConnect](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/sso/connect) ·· _auth · cella_
+ * **POST /auth/sso/add-identity** ·· [startSsoAddIdentity](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/sso/add-identity) ·· _auth · cella_
  *
- * @param {startSsoConnectData} options
+ * @param {startSsoAddIdentityData} options
  * @returns Possible status codes: 204, 400, 401, 403, 429
  */
-export const startSsoConnect = <ThrowOnError extends boolean = true>(
-  options?: Options<StartSsoConnectData, ThrowOnError>,
-): RequestResult<StartSsoConnectResponses, StartSsoConnectErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).post<StartSsoConnectResponses, StartSsoConnectErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zStartSsoConnectResponse.parseAsync(data),
+export const startSsoAddIdentity = <ThrowOnError extends boolean = true>(
+  options?: Options<StartSsoAddIdentityData, ThrowOnError>,
+): RequestResult<StartSsoAddIdentityResponses, StartSsoAddIdentityErrors, ThrowOnError, 'data'> =>
+  (options?.client ?? client).post<StartSsoAddIdentityResponses, StartSsoAddIdentityErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zStartSsoAddIdentityResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/auth/sso/connect',
+    url: '/auth/sso/add-identity',
     ...options,
   });
 
 /**
  * Sign in through an institution
  *
- * Sends the browser to the connection's federation, straight to the institution's identity providers, so its own picker is skipped. `kind=connect` adds the institution identity to the signed-in user instead; other types are refused.
+ * Sends the browser to the connection's federation, straight to the institution's identity providers, so its own picker is skipped. `kind=add-identity` adds the institution identity to the signed-in user instead; other types are refused.
  *
  * **GET /auth/sso/connections/{connectionId}/start** ·· [startSso](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/sso/connections/{connectionId}/start) ·· _auth · cella_
  *
@@ -1953,7 +1953,7 @@ export const redeemLtiHandoff = <ThrowOnError extends boolean = true>(
  * **GET /auth/step-up** ·· [getStepUp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/step-up) ·· _auth · cella_
  *
  * @param {getStepUpData} options
- * @param {enum=} options.query.tier - `enum` (optional)
+ * @param {enum=} options.query.kind - `enum` (optional)
  * @returns Possible status codes: 200, 400, 401, 429
  */
 export const getStepUp = <ThrowOnError extends boolean = true>(
@@ -3140,21 +3140,21 @@ export const listMyMemberships = <ThrowOnError extends boolean = true>(
  *
  * Lists the OAuth clients the user consented to (MCP clients, registered apps) with their scopes.
  *
- * **GET /me/connected-apps** ·· [listConnectedApps](https://www.cellajs.com/docs/operations?operationTag=me#tag/me/GET/me/connected-apps) ·· _me · cella_
+ * **GET /me/authorized-apps** ·· [listAuthorizedApps](https://www.cellajs.com/docs/operations?operationTag=me#tag/me/GET/me/authorized-apps) ·· _me · cella_
  *
- * @param {listConnectedAppsData} options
+ * @param {listAuthorizedAppsData} options
  * @param {string=} options.query.pageToken - `string` (optional)
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
  * @param {integer=} options.query.skip - `integer` (optional)
  * @returns Possible status codes: 200, 400, 401, 429
  */
-export const listConnectedApps = <ThrowOnError extends boolean = true>(
-  options?: Options<ListConnectedAppsData, ThrowOnError>,
-): RequestResult<ListConnectedAppsResponses, ListConnectedAppsErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).get<ListConnectedAppsResponses, ListConnectedAppsErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zListConnectedAppsResponse.parseAsync(data),
+export const listAuthorizedApps = <ThrowOnError extends boolean = true>(
+  options?: Options<ListAuthorizedAppsData, ThrowOnError>,
+): RequestResult<ListAuthorizedAppsResponses, ListAuthorizedAppsErrors, ThrowOnError, 'data'> =>
+  (options?.client ?? client).get<ListAuthorizedAppsResponses, ListAuthorizedAppsErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zListAuthorizedAppsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/me/connected-apps',
+    url: '/me/authorized-apps',
     ...options,
   });
 
@@ -3163,19 +3163,19 @@ export const listConnectedApps = <ThrowOnError extends boolean = true>(
  *
  * Revokes a consent and deletes every token issued under it.
  *
- * **DELETE /me/connected-apps/{connectedAppId}** ·· [deleteConnectedApp](https://www.cellajs.com/docs/operations?operationTag=me#tag/me/DELETE/me/connected-apps/{connectedAppId}) ·· _me · cella_
+ * **DELETE /me/authorized-apps/{authorizedAppId}** ·· [deleteAuthorizedApp](https://www.cellajs.com/docs/operations?operationTag=me#tag/me/DELETE/me/authorized-apps/{authorizedAppId}) ·· _me · cella_
  *
- * @param {deleteConnectedAppData} options
- * @param {string} options.path.connectedAppId - `string`
+ * @param {deleteAuthorizedAppData} options
+ * @param {string} options.path.authorizedAppId - `string`
  * @returns Possible status codes: 204, 400, 401, 403, 404, 429
  */
-export const deleteConnectedApp = <ThrowOnError extends boolean = true>(
-  options: Options<DeleteConnectedAppData, ThrowOnError>,
-): RequestResult<DeleteConnectedAppResponses, DeleteConnectedAppErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).delete<DeleteConnectedAppResponses, DeleteConnectedAppErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zDeleteConnectedAppResponse.parseAsync(data),
+export const deleteAuthorizedApp = <ThrowOnError extends boolean = true>(
+  options: Options<DeleteAuthorizedAppData, ThrowOnError>,
+): RequestResult<DeleteAuthorizedAppResponses, DeleteAuthorizedAppErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).delete<DeleteAuthorizedAppResponses, DeleteAuthorizedAppErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zDeleteAuthorizedAppResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/me/connected-apps/{connectedAppId}',
+    url: '/me/authorized-apps/{authorizedAppId}',
     ...options,
   });
 

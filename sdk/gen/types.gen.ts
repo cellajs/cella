@@ -3385,14 +3385,14 @@ export type GetSsoEntryResponses = {
 
 export type GetSsoEntryResponse = GetSsoEntryResponses[keyof GetSsoEntryResponses];
 
-export type StartSsoConnectData = {
+export type StartSsoAddIdentityData = {
   body?: never;
   path?: never;
   query?: never;
-  url: '/auth/sso/connect';
+  url: '/auth/sso/add-identity';
 };
 
-export type StartSsoConnectErrors = {
+export type StartSsoAddIdentityErrors = {
   /**
    * Bad request
    */
@@ -3411,16 +3411,16 @@ export type StartSsoConnectErrors = {
   429: TooManyRequestsError;
 };
 
-export type StartSsoConnectError = StartSsoConnectErrors[keyof StartSsoConnectErrors];
+export type StartSsoAddIdentityError = StartSsoAddIdentityErrors[keyof StartSsoAddIdentityErrors];
 
-export type StartSsoConnectResponses = {
+export type StartSsoAddIdentityResponses = {
   /**
    * Identity add started
    */
   204: void;
 };
 
-export type StartSsoConnectResponse = StartSsoConnectResponses[keyof StartSsoConnectResponses];
+export type StartSsoAddIdentityResponse = StartSsoAddIdentityResponses[keyof StartSsoAddIdentityResponses];
 
 export type StartSsoData = {
   body?: never;
@@ -3428,7 +3428,7 @@ export type StartSsoData = {
     connectionId: string;
   };
   query?: {
-    kind?: 'auth' | 'connect';
+    kind?: 'auth' | 'add-identity';
     redirectPath?: string;
   };
   url: '/auth/sso/connections/{connectionId}/start';
@@ -3465,7 +3465,7 @@ export type StartSsoFederationData = {
     federation: string;
   };
   query?: {
-    kind?: 'auth' | 'connect';
+    kind?: 'auth' | 'add-identity';
     redirectPath?: string;
   };
   url: '/auth/sso/federations/{federation}/start';
@@ -4009,7 +4009,7 @@ export type GetStepUpData = {
     /**
      * The step-up kind asked about: `system` reads system routes, `factor` hands out lasting access, `code` adds an institution identity or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor.
      */
-    tier?: 'system' | 'factor' | 'code' | 'account' | 'enroll';
+    kind?: 'system' | 'factor' | 'code' | 'account' | 'enroll';
   };
   url: '/auth/step-up';
 };
@@ -7057,7 +7057,7 @@ export type ListMyMembershipsResponses = {
 
 export type ListMyMembershipsResponse = ListMyMembershipsResponses[keyof ListMyMembershipsResponses];
 
-export type ListConnectedAppsData = {
+export type ListAuthorizedAppsData = {
   body?: never;
   path?: never;
   query?: {
@@ -7074,10 +7074,10 @@ export type ListConnectedAppsData = {
      */
     skip?: number;
   };
-  url: '/me/connected-apps';
+  url: '/me/authorized-apps';
 };
 
-export type ListConnectedAppsErrors = {
+export type ListAuthorizedAppsErrors = {
   /**
    * Bad request
    */
@@ -7092,9 +7092,9 @@ export type ListConnectedAppsErrors = {
   429: TooManyRequestsError;
 };
 
-export type ListConnectedAppsError = ListConnectedAppsErrors[keyof ListConnectedAppsErrors];
+export type ListAuthorizedAppsError = ListAuthorizedAppsErrors[keyof ListAuthorizedAppsErrors];
 
-export type ListConnectedAppsResponses = {
+export type ListAuthorizedAppsResponses = {
   /**
    * Authorized apps
    */
@@ -7123,18 +7123,18 @@ export type ListConnectedAppsResponses = {
   };
 };
 
-export type ListConnectedAppsResponse = ListConnectedAppsResponses[keyof ListConnectedAppsResponses];
+export type ListAuthorizedAppsResponse = ListAuthorizedAppsResponses[keyof ListAuthorizedAppsResponses];
 
-export type DeleteConnectedAppData = {
+export type DeleteAuthorizedAppData = {
   body?: never;
   path: {
-    connectedAppId: string;
+    authorizedAppId: string;
   };
   query?: never;
-  url: '/me/connected-apps/{connectedAppId}';
+  url: '/me/authorized-apps/{authorizedAppId}';
 };
 
-export type DeleteConnectedAppErrors = {
+export type DeleteAuthorizedAppErrors = {
   /**
    * Bad request
    */
@@ -7157,16 +7157,16 @@ export type DeleteConnectedAppErrors = {
   429: TooManyRequestsError;
 };
 
-export type DeleteConnectedAppError = DeleteConnectedAppErrors[keyof DeleteConnectedAppErrors];
+export type DeleteAuthorizedAppError = DeleteAuthorizedAppErrors[keyof DeleteAuthorizedAppErrors];
 
-export type DeleteConnectedAppResponses = {
+export type DeleteAuthorizedAppResponses = {
   /**
    * Consent revoked
    */
   204: void;
 };
 
-export type DeleteConnectedAppResponse = DeleteConnectedAppResponses[keyof DeleteConnectedAppResponses];
+export type DeleteAuthorizedAppResponse = DeleteAuthorizedAppResponses[keyof DeleteAuthorizedAppResponses];
 
 export type GetApiProtectedResourceMetadataData = {
   body?: never;

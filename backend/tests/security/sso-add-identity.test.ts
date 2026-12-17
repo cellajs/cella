@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { ssoCallback, startSsoConnect, startSsoFederation } from 'sdk';
+import { ssoCallback, startSsoAddIdentity, startSsoFederation } from 'sdk';
 import { appConfig } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -57,27 +57,27 @@ afterEach(async () => {
   vi.mocked(exchangeFederationCode).mockReset();
 });
 
-const pins = () => db.select().from(tokensTable).where(eq(tokensTable.kind, 'sso-connect'));
+const pins = () => db.select().from(tokensTable).where(eq(tokensTable.kind, 'sso-add-identity'));
 
 /** An identity add is pinned to the account that starts it, by a token only this browser's Lax cookie carries. */
 describe('starting an identity add', async () => {
   const call = await createAppClient();
 
   it('must not pin an identity add via a request without a session', async () => {
-    const { response } = await call(startSsoConnect, { headers: defaultHeaders });
+    const { response } = await call(startSsoAddIdentity, { headers: defaultHeaders });
 
     expect(response.status).toBe(401);
     expect(await pins()).toHaveLength(0);
   });
 
   it('pins an identity add to the signed-in account, in a Lax cookie (positive control)', async () => {
-    const user = await createTestUser('connecting@security-test.com');
+    const user = await createTestUser('adding-identity@security-test.com');
     const session = await insertTestSession(user, { steppedUpVia: 'email' });
 
-    const { response } = await call(startSsoConnect, { headers: { ...defaultHeaders, Cookie: session.cookie } });
+    const { response } = await call(startSsoAddIdentity, { headers: { ...defaultHeaders, Cookie: session.cookie } });
 
     expect(response.status).toBe(204);
-    expect(setCookieOf(response, 'sso-connect').line).toContain('SameSite=Lax');
+    expect(setCookieOf(response, 'sso-add-identity').line).toContain('SameSite=Lax');
     expect(await pins()).toEqual([expect.objectContaining({ userId: user.id, createdBy: user.id })]);
   });
 });

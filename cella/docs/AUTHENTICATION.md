@@ -56,7 +56,7 @@ A token is anything that must work once. The `auth/core/tokens/` module issues, 
 | `magic` | link | Signing in or up through the inbox | minutes |
 | `invitation` | link | Joining the channel it invites to | a week |
 | `mfa-challenge` | cookie | The MFA challenge between the first proof and the session | minutes |
-| `sso-connect` | cookie | Adding an institution identity to the signed-in account | minutes |
+| `sso-add-identity` | cookie | Adding an institution identity to the signed-in account | minutes |
 | `step-up` | code | Proving presence again with an emailed code | minutes |
 
 Seven rules decide what opening a link does:

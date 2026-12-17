@@ -40,8 +40,8 @@ type StepUpKind = 'factor' | 'account' | 'enroll';
 describe('step-up', async () => {
   const call = await createAppClient();
 
-  const stateOf = async (session: TestSession, tier: StepUpKind = 'account') =>
-    dataOf(await call(getStepUp, { query: { tier }, headers: session.headers }));
+  const stateOf = async (session: TestSession, kind: StepUpKind = 'account') =>
+    dataOf(await call(getStepUp, { query: { kind }, headers: session.headers }));
 
   const passkeyHolder = async (label: string) => {
     const user = await createTestUser(`${label}@security-test.com`);
@@ -52,7 +52,7 @@ describe('step-up', async () => {
     const [user] = await insertUsers({ var: { db } }, { users: [mockUser({ email: `unproven-${nanoid(6)}@security-test.com` })] });
     const session = await insertStaleSession(user);
 
-    for (const tier of ['account', 'enroll', 'factor'] as const) expect((await stateOf(session, tier)).methods).toEqual([]);
+    for (const kind of ['account', 'enroll', 'factor'] as const) expect((await stateOf(session, kind)).methods).toEqual([]);
     await expectRefusal(await call(sendStepUpCode, { headers: session.headers }), 400, 'invalid_request');
     expect(sentEmails()).toHaveLength(0);
   });

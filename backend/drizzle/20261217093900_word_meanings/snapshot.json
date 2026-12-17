@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "1ff1e502-e1e0-438e-8fed-1e364e7c138c",
+  "id": "22e0edb5-bcdd-4c54-bf60-24a5ff23ca33",
   "prevIds": [
     "1c798572-fa1f-4b53-be39-cfcec24b4773"
   ],
@@ -25,6 +25,25 @@
         "n|type|public.submissions"
       ],
       "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activities",
+        "context"
+      ],
+      "writes": [
+        "s|col|public.activities.context",
+        "n|col|public.activities.context",
+        "s|col|public.activities.source_details",
+        "n|col|public.activities.source_details"
+      ],
+      "reads": [
+        "n|tbl|public.activities",
         "n|sch|public"
       ]
     },
@@ -158,6 +177,13 @@
       "key": "tables\u0000[\"public\",\"requests\"]",
       "set": {
         "name": "submissions"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"activities\",\"context\"]",
+      "set": {
+        "name": "source_details"
       }
     },
     {

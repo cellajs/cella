@@ -7,14 +7,14 @@ One class is one review iteration. The scout verifies every path below at the co
 
 ### A1 Token and link lifecycle
 - **Gain:** account takeover.
-- **Merges:** replay, a link opened in another browser, expiry, single-use races, hash-only storage, randomness and length, every carrier (magic, invitation, mfa-challenge, sso-connect, step-up code, unsubscribe).
+- **Merges:** replay, a link opened in another browser, expiry, single-use races, hash-only storage, randomness and length, every carrier (magic, invitation, mfa-challenge, sso-add-identity, step-up code, unsubscribe).
 - **Advisories:** 9 (nanoid predictability and looping on bad sizes).
 - **Files:**
   - `backend/src/modules/auth/core/tokens/`: `token-lifecycle.ts`, `token-policies.ts`, `tokens-queries.ts` (the compare-and-set), `tokens-db.ts`, `operations/open-link-token.ts`, tests `token-lifecycle.test.ts`, `token-policies.test.ts`.
-  - Token kinds in `shared/config/config.default.ts` (and `config.template.ts`): `invitation, mfa-challenge, magic, sso-connect, step-up` and the five LTI kinds; policies are exhaustive through `satisfies Record<TokenType, TokenPolicy>`.
-  - Issuers: `auth/magic/operations/send-magic-link.ts`, `auth/flows/sso/sso-handlers.ts` (connect token), `auth/mfa/operations/mfa-challenge.ts`, `auth/step-up/operations/send-step-up-code.ts`.
+  - Token kinds in `shared/config/config.default.ts` (and `config.template.ts`): `invitation, mfa-challenge, magic, sso-add-identity, step-up` and the five LTI kinds; policies are exhaustive through `satisfies Record<TokenType, TokenPolicy>`.
+  - Issuers: `auth/magic/operations/send-magic-link.ts`, `auth/flows/sso/sso-handlers.ts` (add-identity token), `auth/mfa/operations/mfa-challenge.ts`, `auth/step-up/operations/send-step-up-code.ts`.
   - Invitation issuers: `modules/memberships/operations/email-invitations.ts` (every membership invitation link), `auth/invitations/operations/{resend-invitation,confirm-invitation-address}.ts`, `modules/system/operations/invite-users.ts`.
-  - Spenders: `auth/sessions/operations/sign-out.ts`, `auth/mfa/operations/mfa-challenge.ts`, `auth/passkeys/passkeys-handlers.ts`, `auth/oauth/operations/{spend-connect-token,run-oauth-callback}.ts`, `auth/general/general-handlers.ts` (invitation), `auth/step-up/step-up-handlers.ts`.
+  - Spenders: `auth/sessions/operations/sign-out.ts`, `auth/mfa/operations/mfa-challenge.ts`, `auth/passkeys/passkeys-handlers.ts`, `auth/oauth/operations/{spend-add-identity-token,run-oauth-callback}.ts`, `auth/general/general-handlers.ts` (invitation), `auth/step-up/step-up-handlers.ts`.
   - Unsubscribe: `modules/notification/helpers/category-token.ts`, `operations/unsubscribe.ts`, routes in `notification-routes.ts`.
   - Other random sources: `auth/passkeys/operations/passkey-challenges.ts` and `auth/totps/totps-handlers.ts` (A3), `modules/service-accounts/helpers/api-key.ts` (A5), `lib/mailer.ts` (CSP nonce).
 - **Holds:**
@@ -82,19 +82,19 @@ One class is one review iteration. The scout verifies every path below at the co
 - **Merges:** state, nonce, PKCE, id_token verification, which federation claims are trusted, account linking and its 409 family, every `ctx.redirect` target, SAML and OIDC federation (assertion signature, audience, replay, metadata trust), the tenant's sign-in methods.
 - **Advisories:** none.
 - **Files:**
-  - `backend/src/modules/auth/flows/sso/`: `sso-routes.ts`, `role-from-claims.app.ts`, `helpers/{federation-client,federations,federation-keys,transform-sso-claims,code-flow,state-cookie}.ts`, `operations/{start-sso,sso-callback,spend-connect-token,complete-sso-sign-in,connect-sso-identity,create-sso-account,sso-recovery,insert-sso-membership,get-sso-entry,list-sign-in-federations}.ts`.
+  - `backend/src/modules/auth/flows/sso/`: `sso-routes.ts`, `role-from-claims.app.ts`, `helpers/{federation-client,federations,federation-keys,transform-sso-claims,code-flow,state-cookie}.ts`, `operations/{start-sso,sso-callback,spend-add-identity-token,complete-sso-sign-in,add-sso-identity,create-sso-account,sso-recovery,insert-sso-membership,get-sso-entry,list-sign-in-federations}.ts`.
   - `backend/src/modules/connections/`: routes, queries, `operations/{create,update,delete,get,assert-claim-values-free}`.
   - Tenant sign-in methods: no tenants method module; the field is `tenants.authMethods` in `modules/tenants/tenants-db.ts`, enforced in `backend/src/middlewares/guard/tenant-guard.ts`.
   - Redirect: `backend/src/lib/error.ts` (redirect handling).
   - Docs: `cella/docs/AUTHENTICATION.md`, `cella/docs/authentication/SSO.md`.
-  - Routes: SSO routes are `publicGuard`, with `tokenLimiter` on the callback, except the connect pin (`userGuard, stepUpCodeGuard`); connections CRUD uses `userGuard, sysAdminGuard` and takes the tenant from the path.
-  - Tests live at: `backend/tests/sign-in/{sso,sso-policy}.test.ts`, `backend/tests/sso-federation-client.test.ts`, `backend/tests/connections.test.ts`, `backend/tests/invitations/collect-on-signup.test.ts`, `backend/tests/security/sso-connect.test.ts`.
+  - Routes: SSO routes are `publicGuard`, with `tokenLimiter` on the callback, except the identity-add pin (`userGuard, stepUpCodeGuard`); connections CRUD uses `userGuard, sysAdminGuard` and takes the tenant from the path.
+  - Tests live at: `backend/tests/sign-in/{sso,sso-policy}.test.ts`, `backend/tests/sso-federation-client.test.ts`, `backend/tests/connections.test.ts`, `backend/tests/invitations/collect-on-signup.test.ts`, `backend/tests/security/sso-add-identity.test.ts`.
 - **Holds:**
-  - Login CSRF and injected callback: `sso-connect` (a callback with the state of a replaced start answers `invalid_state`).
+  - Login CSRF and injected callback: `sso-add-identity` (a callback with the state of a replaced start answers `invalid_state`).
   - Authorization code swap: `sso-federation-client` (S256 and nonce in the URL).
   - Forged or replayed id_token: `sso-federation-client` (other nonce, other client, userinfo of another subject; a rejected code forgets discovery).
   - Implicit linking by address: `sso` (a first sign-in refuses an address another account holds, adding an identity refuses an institution account of another user).
-  - An identity added to a victim account via forged state or stale pin: `sso-connect` (no pin without a session), `sso` (an identity add without a pin, with a pin whose session ended, with the pin of another user or of another session).
+  - An identity added to a victim account via forged state or stale pin: `sso-add-identity` (no pin without a session), `sso` (an identity add without a pin, with a pin whose session ended, with the pin of another user or of another session).
   - An account from an unproven address: `sso` (an address outside the connection's domains, or on a subdomain of them).
   - Wrong institution or domain: `sso` (institution not accepted, no address, provisioning off, another user's identity without pin). Recovery abuse: `sso`.
   - Tenant sign-in methods: `sso-policy` (a member's identity bound however they signed in, no magic link to an institution-proven address).
@@ -555,7 +555,7 @@ One class is one review iteration. The scout verifies every path below at the co
   - Notification emails: `backend/src/modules/notification/emails/{mention,comment,digest}-email.tsx`, `operations/{run-digest,build-digest,send-instant-emails,fan-out,unsubscribe}.ts`, `helpers/{category-token,render-digest-html}.ts`.
   - `backend/src/modules/push/{push-sender,push-queries,push-schema,push-routes,push-handlers}.ts`, `helpers/push-service-endpoint.ts`.
   - `mailer.sendEmails` callers: `send-invitation-emails.ts`, `send-magic-link.ts`, `send-step-up-code.ts`, `send-account-security-email.ts`, `confirm-invitation-address.ts`, `create-submission.ts`, `remove-due-tenants.ts`, `send-newsletter.ts`, `run-digest.ts`, `send-instant-emails.ts`.
-  - Invitation email senders (`send-invitation-emails.ts`): `sendChannelInviteEmails` from `email-invitations.ts`, `sendMemberAddedEmails` from `create-memberships.ts`, `sendSystemInviteEmails` from `resend-invitation.ts` and `invite-users.ts`. `sendAccountSecurityEmail` callers: `totp-budget.ts`, `totps-handlers.ts`, `passkeys-handlers.ts`, `connect-sso-identity.ts`, `send-sign-in-emails.ts`, `toggle-mfa.ts`. `sendSecurityInboxEmail` callers: `sys-admin-guard.ts`, `send-sign-in-emails.ts`, `create-tenant.ts`, `system-listeners.ts`.
+  - Invitation email senders (`send-invitation-emails.ts`): `sendChannelInviteEmails` from `email-invitations.ts`, `sendMemberAddedEmails` from `create-memberships.ts`, `sendSystemInviteEmails` from `resend-invitation.ts` and `invite-users.ts`. `sendAccountSecurityEmail` callers: `totp-budget.ts`, `totps-handlers.ts`, `passkeys-handlers.ts`, `add-sso-identity.ts`, `send-sign-in-emails.ts`, `toggle-mfa.ts`. `sendSecurityInboxEmail` callers: `sys-admin-guard.ts`, `send-sign-in-emails.ts`, `create-tenant.ts`, `system-listeners.ts`.
   - CSRF skip: `crossSiteRequests` in `notification-module.ts`, read by `backend/src/middlewares/app.ts` and pinned in `backend/tests/security/csrf.test.ts`. Limiters: `backend/src/middlewares/rate-limiter/limiters.ts` (`spamLimiter`), `core.ts`.
 - **Holds:**
   - Brevo tag injection: `neutralizeBrevoTags` breaks every opener except the mailer's nonce placeholders (`tests/emails/brevo-send`).

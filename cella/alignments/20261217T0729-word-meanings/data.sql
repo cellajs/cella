@@ -7,4 +7,7 @@ UPDATE "invitations" SET "status" = 'draft' WHERE "status" = 'held';--> statemen
 ALTER TABLE "activities" DISABLE TRIGGER "activities_immutable_keys_trigger";--> statement-breakpoint
 UPDATE "activities" SET "resource_type" = 'submission' WHERE "resource_type" = 'request';--> statement-breakpoint
 UPDATE "activities" SET "type" = 'submission.' || split_part("type", '.', 2) WHERE "type" LIKE 'request.%';--> statement-breakpoint
-ALTER TABLE "activities" ENABLE TRIGGER "activities_immutable_keys_trigger";
+ALTER TABLE "activities" ENABLE TRIGGER "activities_immutable_keys_trigger";--> statement-breakpoint
+-- Anywhere. A pending add-identity token cannot finish under its old kind: its cookie took the new name too.
+DELETE FROM "tokens" WHERE "kind" = 'sso-connect';--> statement-breakpoint
+UPDATE "tokens" SET "redirect_path" = replace("redirect_path", '?connect=', '?addIdentity=') WHERE "kind" = 'magic' AND "redirect_path" LIKE '%?connect=%';

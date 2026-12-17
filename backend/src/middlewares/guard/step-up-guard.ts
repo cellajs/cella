@@ -20,7 +20,7 @@ export const stepUpGuard = stepUpKindGuard(
   `The user confirms it's them on this session in the last ${stepUpMinutes} minutes: with a passkey or TOTP code if they have one, otherwise a fresh sign-in or an emailed code.`,
 );
 
-/** For connecting an institution account, a new way to sign in. */
+/** For adding an institution identity, a new way to sign in. */
 export const stepUpCodeGuard = stepUpKindGuard(
   'code',
   'stepUpCodeGuard',

@@ -9,7 +9,7 @@ import { finishSignIn } from '#/modules/auth/flows/finish-sign-in';
 import { provesAddress } from '#/modules/auth/flows/sso/helpers/address-authority';
 import type { SsoClaims } from '#/modules/auth/flows/sso/helpers/federation-client';
 import { assertedInstitution, type SsoProfile, snapshotOf, transformSsoClaims } from '#/modules/auth/flows/sso/helpers/transform-sso-claims';
-import { connectSsoIdentity, touchSsoIdentity } from '#/modules/auth/flows/sso/operations/connect-sso-identity';
+import { addSsoIdentity, touchSsoIdentity } from '#/modules/auth/flows/sso/operations/add-sso-identity';
 import { createSsoAccount } from '#/modules/auth/flows/sso/operations/create-sso-account';
 import type { RoundTrip } from '#/modules/auth/flows/sso/sso-schema';
 import type { ConnectionModel } from '#/modules/connections/connections-db';
@@ -79,8 +79,8 @@ export const completeSsoSignIn = async (ctx: RequestContext, { federation, claim
   const mfaAt = assertedMfaAt(federation, claims);
 
   const user =
-    kind === 'connect'
-      ? await connectSsoIdentity(ctx, facts)
+    kind === 'add-identity'
+      ? await addSsoIdentity(ctx, facts)
       : identity
         ? await signInSsoIdentity(identity, facts)
         : await createSsoAccount(ctx, facts);

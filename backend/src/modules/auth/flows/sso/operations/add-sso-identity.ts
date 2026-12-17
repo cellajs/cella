@@ -7,7 +7,7 @@ import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
 import type { SsoSignInFacts } from '#/modules/auth/flows/sso/operations/complete-sso-sign-in';
 import { insertSsoMembership } from '#/modules/auth/flows/sso/operations/insert-sso-membership';
-import { spendConnectToken } from '#/modules/auth/flows/sso/operations/spend-connect-token';
+import { spendAddIdentityToken } from '#/modules/auth/flows/sso/operations/spend-add-identity-token';
 import { findMembershipsByUserIdsAndChannel } from '#/modules/memberships/memberships-queries';
 import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
 import type { UserWithActorTimes } from '#/modules/user/helpers/select';
@@ -31,15 +31,15 @@ export const touchSsoIdentity = async (
 };
 
 /**
- * Adds an institution identity to the user the `sso-connect` token names; the new identity is verified at once.
- * @throws AppError 401 `sso-connect_not_found` without an active connect token, 409 `sso_conflict` when the institution account
+ * Adds an institution identity to the user the `sso-add-identity` token names; the new identity is verified at once.
+ * @throws AppError 401 `sso-add-identity_not_found` without an active add-identity token, 409 `sso_conflict` when the institution account
  *   belongs to another user, and `addProvenEmail`'s 409 when another account holds the asserted address.
  */
-export const connectSsoIdentity = async (
+export const addSsoIdentity = async (
   ctx: RequestContext,
   { federation, connection, claims, profile, provenEmail, snapshot, identity }: SsoSignInFacts,
 ): Promise<UserWithActorTimes> => {
-  const user = await spendConnectToken(ctx);
+  const user = await spendAddIdentityToken(ctx);
 
   if (identity) {
     if (identity.userId !== user.id) throw new AppError(409, 'sso_conflict', 'warn');
@@ -75,8 +75,8 @@ export const connectSsoIdentity = async (
   });
 
   invalidateCache.user(user.id);
-  sendAccountSecurityEmail(user, 'provider-connected', { provider: connection.name });
-  log.info('SSO identity connected', { userId: user.id, authMethod: federation.key, connectionId: connection.id });
+  sendAccountSecurityEmail(user, 'identity-added', { provider: connection.name });
+  log.info('SSO identity added', { userId: user.id, authMethod: federation.key, connectionId: connection.id });
 
   return user;
 };

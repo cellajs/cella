@@ -225,7 +225,6 @@
   "disable_resource": "Disable {{resource, lowercase}}",
   "disabled": "Disabled",
   "discard": "Discard",
-  "disconnect": "Disconnect",
   "docs": "Docs",
   "docs.accepts": "Accepts",
   "docs.api_reference": "API reference",

@@ -14,7 +14,7 @@ import type { IconComponent } from '~/modules/common/icons/types';
 
 export const ssoStartUrl = (
   target: { connectionId: string } | { federation: string },
-  { kind = 'auth', redirectPath }: { kind?: 'auth' | 'connect'; redirectPath?: string | null } = {},
+  { kind = 'auth', redirectPath }: { kind?: 'auth' | 'add-identity'; redirectPath?: string | null } = {},
 ) => {
   const base =
     'connectionId' in target

@@ -102,7 +102,7 @@ export function createActivity(
     proofId: null,
     requestId: null,
     traceId: null,
-    context: null,
+    sourceDetails: null,
     changes: null,
     details: null,
   };

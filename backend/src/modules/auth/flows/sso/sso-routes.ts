@@ -26,15 +26,15 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
     request: { params: ssoConnectionParamSchema },
     responses: { 200: json('SSO entry', ssoEntrySchema), ...errors(404) },
   }),
-  startSsoConnect: xRoute({
+  startSsoAddIdentity: xRoute({
     method: 'post',
-    path: '/sso/connect',
+    path: '/sso/add-identity',
     xEnabledBy: { authMethod: 'sso' },
     xGuard: [userGuard, stepUpCodeGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Start adding an institution identity',
     description:
-      "Ties this browser's next institution sign-in with `kind=connect` to the current user, for ten minutes and once: the callback adds that identity to the user that started it. Call it right before sending the browser there.",
+      "Ties this browser's next institution sign-in with `kind=add-identity` to the current user, for ten minutes and once: the callback adds that identity to the user that started it. Call it right before sending the browser there.",
     responses: { 204: { description: 'Identity add started', headers: z.object({ 'Set-Cookie': cookieSchema }) } },
   }),
   startSso: xRoute({
@@ -44,7 +44,7 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
     xGuard: [publicGuard],
     summary: 'Sign in through an institution',
     description:
-      "Sends the browser to the connection's federation, straight to the institution's identity providers, so its own picker is skipped. `kind=connect` adds the institution identity to the signed-in user instead; other types are refused.",
+      "Sends the browser to the connection's federation, straight to the institution's identity providers, so its own picker is skipped. `kind=add-identity` adds the institution identity to the signed-in user instead; other types are refused.",
     request: { params: ssoConnectionParamSchema, query: ssoStartQuerySchema },
     responses: { 302: { description: 'Redirect to the federation', headers: locationSchema }, ...errors(401, 403, 404) },
   }),

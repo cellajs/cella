@@ -22,7 +22,7 @@ interface RecordedActivity extends CdcActivity {
 type SentActivity = Omit<RecordedActivity, keyof typeof unsentActivityColumns>;
 
 function toSentActivity(activity: RecordedActivity): SentActivity {
-  const { kind, outcome, source, proofType, proofId, requestId, traceId, context, changes, details, ...wire } = activity;
+  const { kind, outcome, source, proofType, proofId, requestId, traceId, sourceDetails, changes, details, ...wire } = activity;
   return wire;
 }
 

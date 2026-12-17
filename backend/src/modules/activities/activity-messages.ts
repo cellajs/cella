@@ -40,7 +40,7 @@ export const writeProvenanceSchema = z.object({
     .string()
     .regex(/^[0-9a-f]{32}$/)
     .nullable(),
-  context: sourceDetailsSchema.nullable(),
+  sourceDetails: sourceDetailsSchema.nullable(),
 });
 
 export type WriteProvenance = z.infer<typeof writeProvenanceSchema>;

@@ -55,7 +55,7 @@ export const activitiesTable = snakeCase.table(
     requestId: uuid(),
     /** W3C trace id; null without telemetry. */
     traceId: varchar({ length: 32 }),
-    context: jsonb().$type<SourceDetails>(),
+    sourceDetails: jsonb().$type<SourceDetails>(),
     /** The old and the new value of each recorded column a change moved; never product content. */
     changes: jsonb().$type<Record<string, [unknown, unknown]>>(),
     /** The declared detail keys of a security event. */

@@ -150,18 +150,18 @@ describe('SSO sign-in through an institution', async () => {
   const signInThrough = async (connectionId: string, claims: Record<string, unknown> = claimsOf()) =>
     finish(stateOf((await start(connectionId)).response), claims);
   const lastSessionCall = () => vi.mocked(setUserSession).mock.calls.at(-1)?.slice(2);
-  /** Recreates the connect token that `startSsoConnect` leaves in this browser for the user, and returns the session that asked. */
-  const insertConnectToken = async (user: { id: string; email: string }) => {
+  /** Recreates the add-identity token that `startSsoAddIdentity` leaves in this browser for the user, and returns the session that asked. */
+  const insertAddIdentityToken = async (user: { id: string; email: string }) => {
     const { id: sessionId } = await insertTestSession(user, { expiresInMs: 60 * 60 * 1000 });
-    const connectToken = await insertTestToken('sso-connect', user, { sessionId, expiresInMs: 10 * 60 * 1000 });
-    mockCookieStore.set('sso-connect', connectToken.raw);
+    const addIdentityToken = await insertTestToken('sso-add-identity', user, { sessionId, expiresInMs: 10 * 60 * 1000 });
+    mockCookieStore.set('sso-add-identity', addIdentityToken.raw);
     return sessionId;
   };
   /** The session the start of the next identity add resolves. */
   const signedInAs = (userId: string, sessionId: string) =>
     vi.mocked(resolveSession, { partial: true, deep: true }).mockResolvedValueOnce({ user: { id: userId }, session: { id: sessionId } });
-  const signInWithConnectToken = async (user: { id: string; email: string }) => {
-    const sessionId = await insertConnectToken(user);
+  const signInWithAddIdentityToken = async (user: { id: string; email: string }) => {
+    const sessionId = await insertAddIdentityToken(user);
     signedInAs(user.id, sessionId);
     return sessionId;
   };
@@ -172,8 +172,8 @@ describe('SSO sign-in through an institution', async () => {
     mockCookieStore.set('sso-state', JSON.stringify(stored));
     return state;
   };
-  const connectThrough = async (connectionId: string, claims: Record<string, unknown>) =>
-    finish(stateOf((await start(connectionId, { kind: 'connect' })).response), claims);
+  const addIdentityThrough = async (connectionId: string, claims: Record<string, unknown>) =>
+    finish(stateOf((await start(connectionId, { kind: 'add-identity' })).response), claims);
 
   it('tells the entry page what to show, by the connection id alone', async () => {
     const { organization, connection } = await seedConnection();
@@ -390,8 +390,8 @@ describe('SSO sign-in through an institution', async () => {
     const [student] = await getUserByEmail(studentEmail);
     expect((await signInThrough(connection.id, claimsOf({ email: foreign }))).response.status).toBe(302);
     const member = await createTestUser('l.jansen@hu.nl');
-    await signInWithConnectToken(member);
-    expect((await connectThrough(connection.id, claimsOf({ email: foreign, sub: 'lars-subject' }))).response.status).toBe(302);
+    await signInWithAddIdentityToken(member);
+    expect((await addIdentityThrough(connection.id, claimsOf({ email: foreign, sub: 'lars-subject' }))).response.status).toBe(302);
 
     expect(await ledgerOf(foreign)).toHaveLength(0);
     expect(await invitee(invitation.id)).toBeNull();
@@ -461,8 +461,8 @@ describe('SSO sign-in through an institution', async () => {
     expect(await membershipsOf(secondUser.id)).toHaveLength(0);
 
     const user = await createTestUser('l.jansen@hu.nl');
-    await signInWithConnectToken(user);
-    expect((await connectThrough(connection.id, claimsOf({ email: user.email, sub: 'lars-subject' }))).response.status).toBe(302);
+    await signInWithAddIdentityToken(user);
+    expect((await addIdentityThrough(connection.id, claimsOf({ email: user.email, sub: 'lars-subject' }))).response.status).toBe(302);
     expect(await identitiesOf(user.id)).toHaveLength(1);
     expect(await membershipsOf(user.id)).toHaveLength(0);
   });
@@ -536,9 +536,9 @@ describe('SSO sign-in through an institution', async () => {
     it('links the identity, proves the asserted address and grants membership in the institution’s organization', async () => {
       const { organization, connection } = await seedConnection();
       const user = await createTestUser('l.jansen@hu.nl');
-      await signInWithConnectToken(user);
+      await signInWithAddIdentityToken(user);
 
-      const started = (await start(connection.id, { kind: 'connect' })).response;
+      const started = (await start(connection.id, { kind: 'add-identity' })).response;
       expect(started.status).toBe(302);
       const { response } = await finish(stateOf(started), claimsOf({ email: 'lars@student.hu.nl', sub: 'lars-subject' }));
 
@@ -559,9 +559,9 @@ describe('SSO sign-in through an institution', async () => {
     it('must not provision a membership through an identity add when the connection does not provision just in time', async () => {
       const { connection } = await seedConnection({ jitProvisioning: false });
       const user = await createTestUser('l.jansen@hu.nl');
-      await signInWithConnectToken(user);
+      await signInWithAddIdentityToken(user);
 
-      expect((await connectThrough(connection.id, claimsOf({ email: 'l.jansen@hu.nl', sub: 'lars-subject' }))).response.status).toBe(302);
+      expect((await addIdentityThrough(connection.id, claimsOf({ email: 'l.jansen@hu.nl', sub: 'lars-subject' }))).response.status).toBe(302);
       expect(await identitiesOf(user.id)).toMatchObject([{ kind: 'sso', subject: 'lars-subject', connectionId: connection.id }]);
       expect(await membershipsOf(user.id)).toHaveLength(0);
     });
@@ -569,70 +569,70 @@ describe('SSO sign-in through an institution', async () => {
     it('grants the membership of an identity add with the role the seam gives, at most one that administers nothing', async () => {
       const { organization, connection } = await seedConnection();
       const user = await createTestUser('l.jansen@hu.nl');
-      await signInWithConnectToken(user);
+      await signInWithAddIdentityToken(user);
       vi.mocked(roleFromClaims).mockReturnValueOnce(adminRole);
 
-      const started = (await start(connection.id, { kind: 'connect' })).response;
+      const started = (await start(connection.id, { kind: 'add-identity' })).response;
       expect((await finish(stateOf(started), claimsOf({ email: 'l.jansen@hu.nl' }))).response.status).toBe(302);
 
       expect(await membershipsOf(user.id)).toMatchObject([{ channelId: organization.id, role: cappedRole }]);
     });
 
-    it('refuses an institution account that belongs to another user, and an identity add without a connect token', async () => {
+    it('refuses an institution account that belongs to another user, and an identity add without an add-identity token', async () => {
       const { connection } = await seedConnection();
       const holder = await createTestUser('holder@hu.nl');
       await linkIdentity(holder, { kind: 'sso', provider: 'surfconext', subject, connectionId: connection.id });
 
       const user = await createTestUser('l.jansen@hu.nl');
-      await signInWithConnectToken(user);
-      const started = (await start(connection.id, { kind: 'connect' })).response;
+      await signInWithAddIdentityToken(user);
+      const started = (await start(connection.id, { kind: 'add-identity' })).response;
       await expectRefusal(await finish(stateOf(started), claimsOf()), 409, 'sso_conflict');
       expect(await identitiesOf(user.id)).toHaveLength(0);
 
-      expect((await start(connection.id, { kind: 'connect' })).response.status).toBe(401);
+      expect((await start(connection.id, { kind: 'add-identity' })).response.status).toBe(401);
     });
 
-    it('must not add an institution identity via a connect token whose session has ended', async () => {
+    it('must not add an institution identity via an add-identity token whose session has ended', async () => {
       const { connection } = await seedConnection();
       const user = await createTestUser('l.jansen@hu.nl');
-      const sessionId = await signInWithConnectToken(user);
-      const started = (await start(connection.id, { kind: 'connect' })).response;
+      const sessionId = await signInWithAddIdentityToken(user);
+      const started = (await start(connection.id, { kind: 'add-identity' })).response;
 
       // Signed out, or revoked from another device, while the federation's page stayed open in this browser.
       await db
         .update(sessionsTable)
         .set({ revokedAt: new Date().toISOString(), revocationReason: 'other_session' })
         .where(eq(sessionsTable.id, sessionId));
-      await expectRefusal(await finish(stateOf(started), claimsOf()), 401, 'sso-connect_not_found');
+      await expectRefusal(await finish(stateOf(started), claimsOf()), 401, 'sso-add-identity_not_found');
       expect(await identitiesOf(user.id)).toHaveLength(0);
-      expect(await db.select().from(tokensTable).where(eq(tokensTable.kind, 'sso-connect'))).toHaveLength(0);
+      expect(await db.select().from(tokensTable).where(eq(tokensTable.kind, 'sso-add-identity'))).toHaveLength(0);
 
-      // A new connect token of an active session adds the identity (positive control).
-      await signInWithConnectToken(user);
-      expect((await connectThrough(connection.id, claimsOf())).response.status).toBe(302);
+      // A new add-identity token of an active session adds the identity (positive control).
+      await signInWithAddIdentityToken(user);
+      expect((await addIdentityThrough(connection.id, claimsOf())).response.status).toBe(302);
       expect(await identitiesOf(user.id)).toHaveLength(1);
     });
 
-    it('starts an identity add only with the connect token of the signed-in session, and keeps the user out of the state cookie', async () => {
+    it('starts an identity add only with the add-identity token of the signed-in session, and keeps the user out of the state cookie', async () => {
       const { connection } = await seedConnection();
       const user = await createTestUser('l.jansen@hu.nl');
       const other = await createTestUser('other-account@hu.nl');
-      const startConnect = async () => (await start(connection.id, { kind: 'connect' })).response;
+      const startAddIdentity = async () => (await start(connection.id, { kind: 'add-identity' })).response;
 
-      signedInAs(user.id, await insertConnectToken(other));
-      expect((await startConnect()).status, "another user's connect token").toBe(401);
+      signedInAs(user.id, await insertAddIdentityToken(other));
+      expect((await startAddIdentity()).status, "another user's add-identity token").toBe(401);
 
-      const ownSession = await insertConnectToken(user);
+      const ownSession = await insertAddIdentityToken(user);
       signedInAs(user.id, 'another-of-their-sessions');
-      expect((await startConnect()).status, 'own connect token, asked by another session').toBe(401);
+      expect((await startAddIdentity()).status, 'own add-identity token, asked by another session').toBe(401);
 
       signedInAs(user.id, ownSession);
-      const started = await startConnect();
+      const started = await startAddIdentity();
       expect(started.status).toBe(302);
       expect(statePayload(stateOf(started))).toEqual({
         state: expect.any(String),
         federation: 'surfconext',
-        kind: 'connect',
+        kind: 'add-identity',
         codeVerifier: expect.any(String),
         nonce: expect.any(String),
         connectionId: connection.id,
@@ -642,7 +642,7 @@ describe('SSO sign-in through an institution', async () => {
     it("sends a federation's refusal of an identity add back to the account page, with the error to show", async () => {
       const denied = () =>
         call(ssoCallback, {
-          query: { state: storeRoundTrip({ kind: 'connect' }), error: 'access_denied', error_description: 'User denied access' },
+          query: { state: storeRoundTrip({ kind: 'add-identity' }), error: 'access_denied', error_description: 'User denied access' },
           headers: defaultHeaders,
         });
 
@@ -685,7 +685,7 @@ describe('SSO sign-in through an institution', async () => {
       expect(sent.response.status).toBe(200);
       expect(sent.data).toEqual({ email: studentEmail });
       expect(await magicTokensOf(user.id)).toMatchObject([
-        { kind: 'magic', email: studentEmail, redirectPath: `/account?connect=${connection.id}#authentication` },
+        { kind: 'magic', email: studentEmail, redirectPath: `/account?addIdentity=${connection.id}#authentication` },
       ]);
 
       // Spent by asking: another link takes another sign-in at the institution.
@@ -711,7 +711,7 @@ describe('SSO sign-in through an institution', async () => {
       const { response } = await call(openLinkToken, { path: { kind: 'magic', token }, headers: defaultHeaders });
 
       // The click proves the inbox and creates the account, which returns to add the institution identity.
-      expect(response.headers.get('location')).toBe(`${appConfig.frontendUrl}/account?connect=${connection.id}#authentication`);
+      expect(response.headers.get('location')).toBe(`${appConfig.frontendUrl}/account?addIdentity=${connection.id}#authentication`);
       expect(await getUserByEmail(personal)).toHaveLength(1);
     });
 
@@ -756,7 +756,7 @@ describe('SSO sign-in through an institution', async () => {
       await recover();
       const { token } = emailedLink('magicLinkUrl', studentEmail);
       const opened = await call(openLinkToken, { path: { kind: 'magic', token }, headers: defaultHeaders });
-      expect(opened.response.headers.get('location')).toBe(`${appConfig.frontendUrl}/account?connect=${connection.id}#authentication`);
+      expect(opened.response.headers.get('location')).toBe(`${appConfig.frontendUrl}/account?addIdentity=${connection.id}#authentication`);
 
       const pointersSent = () => emailsTo(studentEmail).filter(({ template }) => template === ssoRequiredEmail).length;
       const expectRefused = async (times: number) => {
@@ -764,8 +764,8 @@ describe('SSO sign-in through an institution', async () => {
         await waitForEmail(() => expect(pointersSent()).toBe(times));
       };
 
-      await signInWithConnectToken(user);
-      expect((await connectThrough(connection.id, claimsOf())).response.status).toBe(302);
+      await signInWithAddIdentityToken(user);
+      expect((await addIdentityThrough(connection.id, claimsOf())).response.status).toBe(302);
       await expectRefused(1);
 
       await db.update(emailsTable).set({ lastProvenVia: 'magic' }).where(eq(emailsTable.email, studentEmail));

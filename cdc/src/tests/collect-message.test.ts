@@ -432,7 +432,7 @@ describe('collectMessage: a message of the API that does not hold', () => {
     proofId: 'session-1',
     requestId: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c',
     traceId: null,
-    context: null,
+    sourceDetails: null,
   };
 
   beforeEach(() => {

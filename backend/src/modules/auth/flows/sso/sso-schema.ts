@@ -28,7 +28,7 @@ export const ssoEntrySchema = z
   });
 
 /** A round trip signs in, or adds the institution identity to the signed-in user. */
-const ssoFlowKinds = ['auth', 'connect'] as const;
+const ssoFlowKinds = ['auth', 'add-identity'] as const;
 
 export const ssoStartQuerySchema = z.object({ kind: z.enum(ssoFlowKinds).default('auth'), redirectPath: z.string().max(maxLength.url).optional() });
 

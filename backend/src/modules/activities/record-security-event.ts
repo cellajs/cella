@@ -62,7 +62,7 @@ export async function recordSecurityEvent(type: SecurityEventType, facts: Securi
       proofId: null,
       requestId: null,
       traceId: null,
-      context: null,
+      sourceDetails: null,
     };
     const message: SecurityEventMessage = {
       ...provenance,

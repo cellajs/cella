@@ -2,7 +2,7 @@
 breaking: true
 clientCacheBump: true
 caughtBy: compiler
-grep: TEST_MODE, /public/tenants, publicSharing, requestDays, updateOps, resolveUpdateOps, loadContextNames, resolveContextId, contextId, boundVersion, bound_version, appRuntimeGrants, generation, signalVersions
+grep: TEST_MODE, sso-connect, connected-apps, /public/tenants, publicSharing, requestDays, updateOps, resolveUpdateOps, loadContextNames, resolveContextId, contextId, boundVersion, bound_version, appRuntimeGrants, generation, signalVersions
 generate: true
 roots: frontend/src, backend, cdc, yjs, shared
 ---
@@ -10,7 +10,7 @@ roots: frontend/src, backend, cdc, yjs, shared
 
 # Words with one meaning each: lane, counter, draft, provenance, thread, submission
 
-About 160 exports took a name with one meaning, and the codemod renames them where an app imports them. The stored names follow with a migration: the table `requests` is `submissions`, `notifications.context_id` is `thread_id`, `yjs_documents.generation` is `seed_id` and `lti_contexts.import_read_count` is `import_found_count`. Options, config keys, paths and module methods are manual steps: `updateOps` is `fieldOps`, `publicSharing` is `shareLinks`, `/public/tenants/` is `/share/tenants/`, `loadContextNames` is `loadThreadNames`.
+About 180 exports took a name with one meaning, and the codemod renames them where an app imports them. The stored names follow with a migration: the table `requests` is `submissions`, `notifications.context_id` is `thread_id`, `yjs_documents.generation` is `seed_id`, `activities.context` is `source_details` and `lti_contexts.import_read_count` is `import_found_count`. `/connected-apps` is `/authorized-apps`, `/sso/connect` is `/sso/add-identity`, and the token kind `sso-connect` is `sso-add-identity`. Options, config keys, paths and module methods are manual steps: `updateOps` is `fieldOps`, `publicSharing` is `shareLinks`, `/public/tenants/` is `/share/tenants/`, `loadContextNames` is `loadThreadNames`.
 
 ## What & why
 
@@ -31,7 +31,7 @@ pnpm cella align run 20261217T0729-word-meanings -- rewrite frontend/src backend
 
 1. A product schema passes `fieldOps` to `evolutionContract.product()`, and an operation calls the contract's `resolveFieldOps` and `resolveServerFieldOps`.
 2. A notification source declares `resolveThreadId` and `loadThreadNames`; an inbox row, the mark-read body and a notification link carry `threadId`.
-3. In the app's config, `tenantKinds.<kind>.publicSharing` is `shareLinks`, `retention.requestDays` is `submissionDays` and `pageSizes.requests` is `pageSizes.submissions`.
+3. In the app's config, `tenantKinds.<kind>.publicSharing` is `shareLinks`, `retention.requestDays` is `submissionDays`, `pageSizes.requests` is `pageSizes.submissions`, and `tokenKinds` lists `sso-add-identity` for `sso-connect`.
 4. A module that serves rows behind a share link mounts them at `/share/tenants/:tenantId/<plural>`, not `/public/tenants/`.
 5. `product-tables.app.ts` exports `appRuntimePrivileges`, and `attachment-seed-homes.app.ts` returns `home` where it returned `placement`.
 6. A list query's options and `getOrderColumns` take `{ field, direction }` for `{ sort, order }`, and a parsed `orderBy` holds `field` and `direction`.
@@ -40,7 +40,7 @@ pnpm cella align run 20261217T0729-word-meanings -- rewrite frontend/src backend
 9. Test helpers: a session's `sessionToken` is `sessionSecret`, `createInvitation(...).inactiveMembership` is `.invitation`, and `textDocument` is `textDescription`.
 10. Where the codemod reports `by hand`, the file names the module without importing the name: a `vi.mock` factory, or a local of the same name to leave alone.
 11. Not caught by the compiler: `TEST_MODE` in the app's package scripts, CI workflows and Vitest configs is `TEST_SUITE`.
-12. Not caught by the compiler: an app's own SQL, scripts or runbooks that name `requests`, `context_id`, `generation` or `bound_version`.
+12. Not caught by the compiler: an app's own SQL, scripts or runbooks that name `requests`, `context_id`, `generation`, `bound_version`, the activities column `context` or the token kind `sso-connect`.
 
 ## Verify
 

@@ -7,19 +7,19 @@ import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { ExpandableTile, ExpandableTileDetail } from '~/modules/common/expandable-tile';
 import { ScopeBadges } from '~/modules/common/scope-badges';
 import { toastOffline } from '~/modules/common/toaster/toaster';
-import { meConnectedAppsQueryOptions, useRevokeConnectedAppMutation } from '~/modules/me/query';
+import { meAuthorizedAppsQueryOptions, useRevokeAuthorizedAppMutation } from '~/modules/me/query';
 import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
 import { dateShort } from '~/utils/format-date';
 
-export function ConnectedAppsList() {
+export function AuthorizedAppsList() {
   const { t } = useTranslation();
-  const items = useSuspenseQuery(meConnectedAppsQueryOptions()).data.results;
-  const { mutate: revoke, isPending, variables } = useRevokeConnectedAppMutation();
+  const items = useSuspenseQuery(meAuthorizedAppsQueryOptions()).data.results;
+  const { mutate: revoke, isPending, variables } = useRevokeAuthorizedAppMutation();
 
   const handleRevoke = (id: string) => {
     if (!onlineManager.isOnline()) return toastOffline();
-    revoke({ path: { connectedAppId: id } });
+    revoke({ path: { authorizedAppId: id } });
   };
 
   if (!items.length)
@@ -47,7 +47,7 @@ export function ConnectedAppsList() {
               variant="secondary"
               size="sm"
               className="max-sm:w-full"
-              loading={isPending && variables?.path.connectedAppId === app.id}
+              loading={isPending && variables?.path.authorizedAppId === app.id}
               onClick={() => handleRevoke(app.id)}
             >
               <UnplugIcon />

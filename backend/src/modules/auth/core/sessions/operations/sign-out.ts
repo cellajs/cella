@@ -38,7 +38,7 @@ const deleteSignedOutCookies = (ctx: RequestContext, embedded: boolean) => {
 export const signOutOp = async (ctx: RequestContext) => {
   const embedded = asksForEmbeddedSession(ctx);
   if (!embedded) {
-    // A pending magic link goes here; an identity add dies with the session below: its connect token serves only that session.
+    // A pending magic link goes here; an identity add dies with the session below: its add-identity token serves only that session.
     await dropHeldLink(ctx, 'magic');
 
     if (getAuthCookie(ctx, 'mfa-challenge')) {

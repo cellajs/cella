@@ -12,7 +12,7 @@ export type QueryMeta = {
   /** Version of a persisted mutation's variables shape; set by the persister. */
   variablesVersion?: number;
   /** The form a create was sent from, which takes the values back on a refusal (`refused-values.ts`). */
-  draftFormId?: string;
+  unsavedFormId?: string;
 };
 
 declare module '@tanstack/react-query' {

@@ -10,7 +10,7 @@ vi.mock('~/query/idb-kv-storage', () => ({
 }));
 
 const { unsavedStore } = await import('~/modules/common/form/unsaved-store');
-const { draftFormIdOf, draftFormMeta, restoreRefusedValues } = await import('~/modules/common/form/refused-values');
+const { unsavedFormIdOf, unsavedFormMeta, restoreRefusedValues } = await import('~/modules/common/form/refused-values');
 
 // biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which restoreRefusedValues's Record<string, unknown> values ask for
 type Values = { id: string; name: string };
@@ -23,7 +23,7 @@ const createDefaults = (client: QueryClient, mutationFn: MutationFunction<unknow
   client.setMutationDefaults(mutationKey, {
     mutationFn,
     onError: (_error, variables: Values, _result, { meta }) => {
-      const sentFrom = draftFormIdOf(meta);
+      const sentFrom = unsavedFormIdOf(meta);
       if (sentFrom) restoreRefusedValues(sentFrom, variables, () => {});
     },
   });
@@ -41,7 +41,7 @@ describe('a create refused after a reload', () => {
     const typed = { id: 'r1', name: 'Typed offline' };
     void sent
       .getMutationCache()
-      .build(sent, { mutationKey, meta: draftFormMeta(formId) })
+      .build(sent, { mutationKey, meta: unsavedFormMeta(formId) })
       .execute(typed)
       .catch(() => {});
     // What the persister stores of the paused create, through JSON as on disk

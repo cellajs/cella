@@ -13,12 +13,12 @@ const app = new OpenAPIHono<Env>();
 
 app.openapi(authSsoRoutes.getSsoEntry, async (ctx) => ctx.json(await getSsoEntryOp(ctx.req.valid('param').connectionId), 200));
 
-app.openapi(authSsoRoutes.startSsoConnect, async (ctx) => {
+app.openapi(authSsoRoutes.startSsoAddIdentity, async (ctx) => {
   const { user, session } = ctx.var;
 
   // The federation's callback is a cross-site navigation: this Lax cookie's token names the account.
   // The token serves only while the asking session lives: a sign-out ends an identity add left half-way.
-  await issueCookieToken(ctx, { kind: 'sso-connect', userId: user.id, email: user.email, createdBy: user.id, sessionId: session.id });
+  await issueCookieToken(ctx, { kind: 'sso-add-identity', userId: user.id, email: user.email, createdBy: user.id, sessionId: session.id });
 
   return ctx.body(null, 204);
 });

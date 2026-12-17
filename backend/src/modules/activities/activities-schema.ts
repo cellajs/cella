@@ -22,7 +22,7 @@ export const unsentActivityColumns = {
   proofId: true,
   requestId: true,
   traceId: true,
-  context: true,
+  sourceDetails: true,
   changes: true,
   details: true,
 } as const;

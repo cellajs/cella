@@ -122,7 +122,7 @@ const replacedTokensWhere = {
     token.userId ? or(eq(tokensTable.email, token.email), eq(tokensTable.userId, token.userId)) : eq(tokensTable.email, token.email),
   invitation: (token) =>
     token.invitationId ? eq(tokensTable.invitationId, token.invitationId) : and(eq(tokensTable.email, token.email), isNull(tokensTable.invitationId)),
-  'sso-connect': (token) => (token.userId ? eq(tokensTable.userId, token.userId) : undefined),
+  'sso-add-identity': (token) => (token.userId ? eq(tokensTable.userId, token.userId) : undefined),
   'step-up': (token) => (token.sessionId ? eq(tokensTable.sessionId, token.sessionId) : undefined),
   // Every sign-in holds its own MFA challenge.
   'mfa-challenge': () => undefined,

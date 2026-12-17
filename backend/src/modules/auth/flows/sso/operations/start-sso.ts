@@ -29,7 +29,7 @@ export type SsoTarget = { connectionId: string } | { federation: string };
  * Starts an SSO round trip: stores its state, verifier, nonce and connection in the state cookie and redirects to the
  * federation. The cookie never names a user, and each start replaces it: repeated starts cannot grow the request headers.
  * @throws AppError 404 `not_found` for an unknown connection or federation, 403 `sso_not_active` for a connection
- *   that does not serve (`connectionServes`), 401 `sso-connect_not_found` for an identity add whose token this browser's
+ *   that does not serve (`connectionServes`), 401 `sso-add-identity_not_found` for an identity add whose token this browser's
  *   session does not hold, and `getFederation`'s refusal.
  */
 export const startSso = async (ctx: SsoStartContext, target: SsoTarget) => {
@@ -60,12 +60,12 @@ export const startSso = async (ctx: SsoStartContext, target: SsoTarget) => {
   const nonce = generateRandomNonce();
   const url = await createFederationAuthorizationUrl(federation, { state, codeVerifier, nonce, loginHint });
 
-  if (kind === 'connect') {
+  if (kind === 'add-identity') {
     // An identity add starts from the account page, which explains its refusals.
     ctx.set('errorPagePath', '/account');
-    const [connectToken, { user, session }] = await Promise.all([readCookieToken(ctx, 'sso-connect'), resolveSession(ctx)]);
-    const ofOtherSession = connectToken.userId !== user.id || connectToken.sessionId !== session.id;
-    if (ofOtherSession) throw new AppError(401, 'sso-connect_not_found', 'warn');
+    const [addIdentityToken, { user, session }] = await Promise.all([readCookieToken(ctx, 'sso-add-identity'), resolveSession(ctx)]);
+    const ofOtherSession = addIdentityToken.userId !== user.id || addIdentityToken.sessionId !== session.id;
+    if (ofOtherSession) throw new AppError(401, 'sso-add-identity_not_found', 'warn');
   }
 
   // Normalized now: a raw path can percent-encode past the 4096 octets a browser keeps of a cookie.

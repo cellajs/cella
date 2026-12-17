@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import type { MutationMeta } from '@tanstack/react-query';
+import { asRecord } from 'shared/utils/as-record';
 import { unsavedStore } from '~/modules/common/form/unsaved-store';
 import { longWaitMs } from '~/utils/waits';
 
@@ -23,9 +24,14 @@ unsavedStore.persist.onFinishHydration(() => {
 });
 
 /** The mutation meta of a create a form sends: persisted with a paused create, so a replay after a reload finds the form. */
-export const draftFormMeta = (formId: string): MutationMeta => ({ draftFormId: formId });
+export const unsavedFormMeta = (formId: string): MutationMeta => ({ unsavedFormId: formId });
 
-export const draftFormIdOf = (meta: MutationMeta | undefined) => meta?.draftFormId ?? null;
+/** The stored meta of a create an older client paused names its form `draftFormId`. */
+export const unsavedFormIdOf = (meta: MutationMeta | undefined) => {
+  if (!meta) return null;
+  const { draftFormId } = asRecord(meta);
+  return meta.unsavedFormId ?? (typeof draftFormId === 'string' ? draftFormId : null);
+};
 
 /** Moves a form's oldest waiting create into its unsaved values, once they are empty and no submitted copy is closing. */
 export const landRefusedValues = (formId: string) => {
