@@ -316,8 +316,8 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
       let index = JSON.stringify(initial.index);
       let sizes = JSON.stringify(initial.sizes);
       let config = initial.config;
-      // Imported repo docs live outside the frontend root and need an explicit watch.
-      for (const target of initial.targets) server.watcher.add(target);
+      // Imported repo docs live outside the frontend root, and bundled dev watches no file of the root: both need an explicit watch.
+      server.watcher.add([contentDir, ...initial.targets]);
 
       // Debounce multi-file reparent bursts so the index never exposes a half-moved tree or sends duplicate updates.
       let rebuildTimer: ReturnType<typeof setTimeout> | null = null;
@@ -333,28 +333,29 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
           }
         }
         // Invalidate without a reload: a body edit must not hard-refresh dev.
-        const sectionsMod = server.moduleGraph.getModuleById(sectionsResolvedId);
-        if (sectionsMod) server.moduleGraph.invalidateModule(sectionsMod);
+        const { moduleGraph, hot } = server.environments.client;
+        const sectionsMod = moduleGraph.getModuleById(sectionsResolvedId);
+        if (sectionsMod) moduleGraph.invalidateModule(sectionsMod);
 
         const nextSizes = JSON.stringify(next.sizes);
         if (nextSizes !== sizes) {
           sizes = nextSizes;
-          const sizesMod = server.moduleGraph.getModuleById(sizesResolvedId);
-          if (sizesMod) server.moduleGraph.invalidateModule(sizesMod);
-          server.ws.send({ type: 'custom', event: 'docs:sizes', data: next.sizes });
+          const sizesMod = moduleGraph.getModuleById(sizesResolvedId);
+          if (sizesMod) moduleGraph.invalidateModule(sizesMod);
+          hot.send({ type: 'custom', event: 'docs:sizes', data: next.sizes });
         }
 
         const serialized = JSON.stringify(next.index);
         if (serialized === index) return;
         index = serialized;
-        const mod = server.moduleGraph.getModuleById(frontmatterResolvedId);
-        if (mod) server.moduleGraph.invalidateModule(mod);
+        const mod = moduleGraph.getModuleById(frontmatterResolvedId);
+        if (mod) moduleGraph.invalidateModule(mod);
         if (next.config === config) {
-          server.ws.send({ type: 'custom', event: 'docs:index', data: next.index });
+          hot.send({ type: 'custom', event: 'docs:index', data: next.index });
           return;
         }
         config = next.config;
-        server.ws.send({ type: 'full-reload' });
+        hot.send({ type: 'full-reload' });
       };
 
       const maybeInvalidate = (file: string) => {

@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { sql } from 'drizzle-orm';
 import type { PoolClient } from 'pg';
 import { appConfig } from 'shared';
 import { resolvePostgresSslCa } from 'shared/service/postgres-tls';
@@ -37,6 +38,16 @@ const createNoDbStub = (): DB =>
 /** The runtime pool (RLS-subject `runtime_role`): every request handler and service query goes through this. */
 export const baseDb: DB = env.NODB ? createNoDbStub() : connect(env.DATABASE_URL, env.DATABASE_POOL_MAX, { clientDeadlineMs });
 
+/** @throws When the database answers no query, naming the usual cause on a developer's machine. */
+export const pingDatabase = async (db: DB): Promise<void> => {
+  try {
+    await db.execute(sql`SELECT 1`);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    throw new Error(`Could not connect to PostgreSQL. Is Docker running? Try: pnpm docker\n  Original error: ${msg}`);
+  }
+};
+
 /** Waiting clients relative to pool size (0 = idle, 1 or more = queueing). */
 export const dbPoolPressure = (): number => {
   const client: unknown = baseDb.$client;
@@ -64,15 +75,16 @@ let maintenanceConnection: DB | undefined;
  * Call it at the point of use, never at module scope: an API without in-process jobs may lack `DATABASE_ADMIN_URL`.
  * Biome refuses its import in `backend/src` outside the files of the owner override in `biome.jsonc`.
  * @param purpose - Names the calling code in the error thrown.
+ * @param sessionTimeouts - Those of the first call hold for the process. The migrate companion bounds every statement:
+ * a blocked lock fails the release with a named error.
  * @throws Inside a request (`ambientRequest`), with NODB set, or without `DATABASE_ADMIN_URL`.
  */
-export const getMaintenanceDb = (purpose: string): DB => {
+export const getMaintenanceDb = (purpose: string, sessionTimeouts = env.SERVICE === 'migrate' ? migrateSessionTimeouts : undefined): DB => {
   if (ambientRequest())
     throw new Error(`Maintenance database access (${purpose}) refused: a request reads through the runtime pool, never the table owner.`);
   if (env.NODB) throw new Error(`Maintenance database access (${purpose}) attempted while NODB is set.`);
   if (!env.DATABASE_ADMIN_URL) throw new Error(`DATABASE_ADMIN_URL is required for ${purpose}`);
-  // The migrate companion bounds every maintenance statement: a blocked lock fails the release with a named error.
-  maintenanceConnection ??= connect(env.DATABASE_ADMIN_URL, 5, { sessionTimeouts: env.SERVICE === 'migrate' ? migrateSessionTimeouts : undefined });
+  maintenanceConnection ??= connect(env.DATABASE_ADMIN_URL, 5, { sessionTimeouts });
   return maintenanceConnection;
 };
 

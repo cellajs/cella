@@ -664,10 +664,10 @@ One class is one review iteration. The scout verifies every path below at the co
 
 ### F2 Dev-time exposure
 - **Gain:** a developer laptop, which the infra review rates as the observer and operator keys (F6, F7).
-- **Merges:** the dev server's file access rules, the HMR socket's origin, Storybook code injection from the local network and from a website, `@vitejs/plugin-basic-ssl`, `helpers.fake`, drizzle studio, `.env` on disk, seeded accounts, `--network host`, DNS rebinding against localhost.
+- **Merges:** the dev server's file access rules, the HMR socket's origin, Storybook code injection from the local network and from a website, `helpers.fake`, drizzle studio, `.env` on disk, seeded accounts, `--network host`, DNS rebinding against localhost.
 - **Advisories:** 149 (vite 118, storybook 21, vitest 8, faker 1, openapi-ts 1).
 - **Files:**
-  - `frontend/vite.config.ts`: `server.host`, `strictPort`, proxy to `localhost` ports, tunnel-only `allowedHosts` and `hmr`, `basicSsl()` when `frontendUrl` is https and not tunneled; no `server.fs`, no `server.cors`.
+  - `frontend/vite.config.ts`: `server.host`, `strictPort`, proxy to `localhost` ports, tunnel-only `allowedHosts` and `ws`, `server.fs` with `strict: 'extended'` and an empty `allow` (only the files the app imports); no `server.cors`.
   - `frontend/.storybook/main.ts` (`viteFinal` adds a proxy `/api/dev/emails` to the API), `frontend/.storybook/start-storybook.ts` (`storybook dev -p <frontend port + 3006> --quiet --no-open`, no `--host`).
   - `frontend/vitest.config.ts` (storybook project in headless Chromium via the playwright provider).
   - `backend/scripts/drizzle-studio/start.ts` (`pnpm dev` and `pnpm studio`; port is the frontend port + 4006; runs `drizzle-kit studio --port` with no `--host`; the studio page is a website talking to the local port). Studio answers every origin with `DATABASE_ADMIN_URL`: an accepted exposure, kept in `pnpm dev` by the developer's choice.

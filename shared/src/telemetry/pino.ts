@@ -108,6 +108,8 @@ export const createLogger = ({
               'deployment.environment.name': appConfig.mode,
             },
             exporterOptions: service.sink('logs'),
+            // A development restart skips the flush, as ./otel.ts does for the other signals.
+            flushOnClose: appConfig.mode !== 'development',
           } satisfies OtelLogTransportOptions,
         }
       : undefined;

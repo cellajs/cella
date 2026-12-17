@@ -539,7 +539,6 @@
     {
       // The owner override: files that reach the table owner outside any request; token module tests keep their own.
       "includes": [
-        "backend/src/main.migrate.ts",
         "backend/src/modules/entities/operations/run-retention.ts",
         "backend/src/**/*.test.ts",
         "!backend/src/modules/auth/core/tokens/**"

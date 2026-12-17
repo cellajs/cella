@@ -15,10 +15,7 @@ import { Button } from '~/modules/ui/button';
 import { lazyNamed } from '~/utils/lazy-named';
 import { longWaitMs, shortWaitMs } from '~/utils/waits';
 
-const loadUnsavedEdits = () => import('~/modules/auth/unsaved-edits-dialog');
-const UnsavedEditsGate = lazyNamed(loadUnsavedEdits, 'UnsavedEditsGate');
-// Loads with this page: a slow connection still leaves the unsaved-edits list time to answer.
-void loadUnsavedEdits().catch(() => {});
+const UnsavedEditsGate = lazyNamed(() => import('~/modules/auth/unsaved-edits-dialog'), 'UnsavedEditsGate');
 
 /**
  * Signs out after asking while edits no server holds would go with the session; `force` skips the question.
@@ -35,7 +32,10 @@ export function SignOutPage() {
   // Edits still queued for the store are written first, so the list holds them.
   const [flushed, setFlushed] = useState(!!force);
   useEffect(() => {
-    if (!force) void settleOrReport('sign_out.yjs_flush', shortWaitMs, flushYjsStore()).then(() => setFlushed(true));
+    if (force) return;
+    // Loads beside the flush: a slow connection still leaves the unsaved-edits list time to answer.
+    void UnsavedEditsGate.preload();
+    void settleOrReport('sign_out.yjs_flush', shortWaitMs, flushYjsStore()).then(() => setFlushed(true));
   }, [force]);
 
   const [unsaved, setUnsaved] = useState<UnsavedEdit[]>();

@@ -14,6 +14,8 @@ export interface OtelLogTransportOptions {
   resourceAttributes: Attributes;
   /** The sink's options for the logs signal (`OtlpSink`); empty when the exporter reads the standard OTLP variables. */
   exporterOptions: { url?: string; headers?: Record<string, string> };
+  /** False drops the last batch, and the process ends without waiting for its export. */
+  flushOnClose: boolean;
 }
 
 /** The config pino sends a transport before the first line. */
@@ -81,7 +83,7 @@ export function toLogRecord(line: Record<string, unknown>, { messageKey, levels 
 }
 
 /** The pino transport that ships log lines to the OTLP sink; each service build emits it as its own bundle entry. */
-export default async function otelLogTransport({ resourceAttributes, exporterOptions }: OtelLogTransportOptions) {
+export default async function otelLogTransport({ resourceAttributes, exporterOptions, flushOnClose }: OtelLogTransportOptions) {
   // Gzip, the compression ./otel.ts sets for traces and metrics.
   // biome-ignore lint/style/noProcessEnv: the OTel exporter reads this env var itself; writing it is the only way to pass the setting through
   process.env.OTEL_EXPORTER_OTLP_COMPRESSION ??= 'gzip';
@@ -97,6 +99,11 @@ export default async function otelLogTransport({ resourceAttributes, exporterOpt
       const config = source as Transform & PinoConfig;
       for await (const line of source) logger.emit(toLogRecord(line, config));
     },
-    { close: () => provider.shutdown(), expectPinoConfig: true },
+    {
+      close: async () => {
+        if (flushOnClose) await provider.shutdown();
+      },
+      expectPinoConfig: true,
+    },
   );
 }
