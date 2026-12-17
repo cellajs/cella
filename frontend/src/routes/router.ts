@@ -13,7 +13,7 @@ import type { NavItemId } from '~/modules/navigation/types';
 import { queryClient } from '~/query/query-client';
 import { streamManager } from '~/query/sync/stream-manager';
 import { releaseTabLeadership } from '~/query/sync/tab-coordinator';
-import { setHasNavigated } from '~/routes/-nav-transition';
+import { getIsForward, setHasNavigated, setIsForward } from '~/routes/-nav-transition';
 import { RouteErrorComponent, RouteNotFoundComponent } from '~/routes/-route-utils';
 import { setRouter } from '~/routes/-router-instance';
 import { parseSearch, stringifySearch } from '~/routes/-search-serializer';
@@ -51,9 +51,8 @@ const cleanupOnBoundaryChange = (current?: BoundaryType, pending?: BoundaryType)
   }
 };
 
-let isForward = true;
 router.history.subscribe(({ action }) => {
-  isForward = action.type === 'PUSH' || action.type === 'REPLACE';
+  setIsForward(action.type === 'PUSH' || action.type === 'REPLACE');
   // Skips REPLACE, which a page load's redirects and slug rewrites use
   if (action.type !== 'REPLACE') setHasNavigated();
 });
@@ -82,7 +81,7 @@ router.subscribe('onBeforeRouteMount', ({ fromLocation }) => {
 
 // The router skips its scroll to top when a hash is set, also when the page has no element for that hash.
 router.subscribe('onRendered', ({ pathChanged, toLocation }) => {
-  if (!pathChanged || !isForward || !toLocation.hash || document.getElementById(toLocation.hash)) return;
+  if (!pathChanged || !getIsForward() || !toLocation.hash || document.getElementById(toLocation.hash)) return;
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 });
 
