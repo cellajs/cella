@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -12,6 +12,7 @@ import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { deleteProductsOp, tombstoneProducts } from '#/modules/entities/operations/delete-products';
 import { type RowWriter, updateProductsOp } from '#/modules/entities/operations/update-products';
 import { splitDeleteByPermission } from '#/utils/idempotency';
+import { getIsoDate } from '#/utils/iso-date';
 import { maintenanceDb } from './helpers';
 import { cleanupEntityHierarchy, insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from './hierarchy-helpers';
 import { clearSecurityTestData, createTestTenant, orgContextOf, type TestTenant } from './security/helpers';
@@ -134,6 +135,31 @@ describe('Product batch parts', async () => {
     });
 
     expect(answer).toMatchObject({ results: [], refusedIds: [], onDeleteResult: [...ids].sort() });
+  });
+
+  it('answers a delete as one sent again when another delete of its row commits while it waits for the row lock', async () => {
+    const [id] = await insert(1);
+    const holderPid = Promise.withResolvers<number>();
+    const secondWaits = Promise.withResolvers<void>();
+    const first = maintenanceDb.transaction(async (tx) => {
+      await tx.update(attachmentsTable).set({ deletedAt: getIsoDate(), deletedBy: tenant.user.id }).where(eq(attachmentsTable.id, id));
+      const { rows } = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
+      holderPid.resolve(rows[0].pid);
+      await secondWaits.promise;
+    });
+    const pid = await holderPid.promise;
+    const second = Promise.allSettled([deleteProductsOp(await actorContext(), { entityType: 'attachment', table: attachmentsTable, ids: [id] })]);
+    for (;;) {
+      const { rows } = await maintenanceDb.execute<{ waiting: number }>(
+        sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE ${pid} = ANY(pg_blocking_pids(pid))`,
+      );
+      if (rows[0].waiting > 0) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    secondWaits.resolve();
+    await first;
+
+    expect(await second).toMatchObject([{ status: 'fulfilled', value: { refusedIds: [] } }]);
   });
 
   it('tombstones and dispatches the ids an app narrows to inside its own transaction', async () => {

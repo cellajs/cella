@@ -83,7 +83,7 @@ export async function answerCreate<T extends ReplayTable>(
  * A row that is already deleted is in neither list, whoever deleted it.
  * Only rows the caller deleted or can read count, and any other deleted row is refused like one that does not exist.
  * That includes a row bound to a host that someone else deleted: a filter of readable rows holds no bound row.
- * It locks the rows it decides on until the delete's transaction ends.
+ * It locks the rows it decides on until the delete's transaction ends, and reads the deleted ones after those locks.
  * Both reads run with `includeDeleted`, the setting of that transaction.
  * @throws AppError 403 when the caller may delete none of the ids and none is already deleted.
  * @throws outside a transaction: its locks would end before the tombstone.
@@ -96,28 +96,28 @@ export async function splitDeleteByPermission(
 ): Promise<{ allowedIds: string[]; refusedIds: string[] }> {
   if ('$client' in ctx.var.db) throw new Error('splitDeleteByPermission: the row locks need the transaction of the delete');
   const productTable = getEntityTable(entityType);
-  const alreadyDeleted = await tenantRead(
-    ctx,
-    (readCtx) =>
-      readCtx.var.db
-        .select({ id: table.id })
-        .from(table)
-        .where(
-          and(
-            inArray(table.id, ids),
-            isNotNull(table.deletedAt),
-            requestOrganizationWhere(ctx, table),
-            or(eq(table.deletedBy, ctx.var.actor.id), listedProductsWhere(ctx, productTable), ownDraftsWhere(ctx, productTable)),
-          ),
-        ),
-    { includeDeleted: true },
-  );
-  const deleted = new Set(alreadyDeleted.map(({ id }) => String(id)));
-  const remaining = ids.filter((id) => !deleted.has(id.toLowerCase()));
+  const split = await partitionByPermission(ctx, 'delete', entityType, ids, { forUpdate: true, includeDeleted: true });
 
-  const split = remaining.length
-    ? await partitionByPermission(ctx, 'delete', entityType, remaining, { forUpdate: true, includeDeleted: true })
-    : { allowedIds: [], refusedIds: [] };
+  // Read after the locks: a delete that committed while this one waited leaves its row deleted, as a delete sent again finds it.
+  const alreadyDeleted = split.refusedIds.length
+    ? await tenantRead(
+        ctx,
+        (readCtx) =>
+          readCtx.var.db
+            .select({ id: table.id })
+            .from(table)
+            .where(
+              and(
+                inArray(table.id, split.refusedIds),
+                isNotNull(table.deletedAt),
+                requestOrganizationWhere(ctx, table),
+                or(eq(table.deletedBy, ctx.var.actor.id), listedProductsWhere(ctx, productTable), ownDraftsWhere(ctx, productTable)),
+              ),
+            ),
+        { includeDeleted: true },
+      )
+    : [];
+  const deleted = new Set(alreadyDeleted.map(({ id }) => String(id)));
   if (!split.allowedIds.length && !deleted.size) throw new AppError(403, 'forbidden', 'warn', { entityType });
-  return split;
+  return { allowedIds: split.allowedIds, refusedIds: split.refusedIds.filter((id) => !deleted.has(id.toLowerCase())) };
 }
