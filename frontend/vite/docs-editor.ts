@@ -5,22 +5,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import { isRecord } from 'shared/utils/as-record';
 import { parseJson } from 'shared/utils/parse-json';
-import type { Plugin } from 'vite';
+import type { Connect, Plugin } from 'vite';
 import { parse, stringify } from 'yaml';
 import { z } from 'zod';
-import {
-  type OpenedBlock,
-  openRequestSchema,
-  type SaveResponse,
-  saveRequestSchema,
-  type UndoResponse,
-  undoRequestSchema,
-} from '../src/modules/page/inline-editor/doc-blocks.ts';
 import type { DocEditOps } from '../src/modules/page/utils/edit-doc-page.ts';
-import { docPageRoute, repoDocRouteMap } from './docs-frontmatter.ts';
-import { linksToAnchor } from './docs-links.ts';
-import { fileOfRef, findBlock } from './docs-markdown.ts';
-import { saveEdit, undoEdit } from './docs-save.ts';
 
 /** Same delimiter as the read-side index in `docs-frontmatter.ts`. */
 const frontmatterPattern = /^---\r?\n([\s\S]*?)\r?\n---/;
@@ -140,24 +128,14 @@ export function editDocPage(contentDir: string, slug: string, ops: DocEditOps, n
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
     let body = '';
+    // A character can span two chunks
+    req.setEncoding('utf8');
     req.on('data', (chunk) => {
       body += chunk;
     });
     req.on('end', () => resolve(body));
     req.on('error', reject);
   });
-}
-
-const loopbackAddresses = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
-
-/**
- * Another site can post a plain body to a local server: only the app's own page sends JSON from the same origin. With
- * `DEV_HOST` set the network reaches the server too, and a script there can send any header.
- */
-export function requireOwnPage({ headers, socket }: Pick<IncomingMessage, 'headers'> & { socket: { remoteAddress?: string } }) {
-  const isOwnPage = headers['sec-fetch-site'] === 'same-origin' && !!headers['content-type']?.startsWith('application/json');
-  if (!isOwnPage) throw new Error('Docs are edited from the app itself');
-  if (!loopbackAddresses.includes(socket.remoteAddress ?? '')) throw new Error('Docs are edited on the machine that runs the dev server');
 }
 
 const pageEditSchema = z.object({
@@ -171,64 +149,9 @@ const pageEditSchema = z.object({
   }) satisfies z.ZodType<DocEditOps>,
 });
 
-/** Saves of which the replaced text is kept: each holds two copies of a file. */
-const maxUndos = 20;
-
-/** Adds the dev-only endpoints behind the pages table (`/__docs-edit`) and, with `pageEditor`, the in-page editor (`open`, `save` and `undo` below it). */
-export function docsEditor({ repoRoot, pageEditor }: { repoRoot: string; pageEditor: boolean }): Plugin {
+/** Adds the dev-only `/__docs-edit` endpoint for frontmatter updates and page moves. */
+export function docsEditor(): Plugin {
   let contentDir: string;
-  /** The text before and after each save, by its version. */
-  const undos = new Map<string, { file: string; previous: string; next: string }>();
-
-  /** The absolute path and the docs route of a page or a document a page imports. */
-  const sourceOf = (file: string): { filePath: string; route: string } => {
-    const filePath = path.resolve(repoRoot, file);
-    const isPage = filePath.startsWith(contentDir + path.sep) && markdownExtensions.some((extension) => filePath.endsWith(extension));
-    const route = isPage ? docPageRoute(contentDir, filePath) : repoDocRouteMap(contentDir, repoRoot)[file];
-    if (!route) throw new Error(`Not a docs file: ${file}`);
-    return { filePath, route };
-  };
-
-  const openBlock = (body: unknown): OpenedBlock => {
-    const { ref } = openRequestSchema.parse(body);
-    const file = fileOfRef(ref);
-    if (!file) throw new Error('Not a docs block');
-    const base = readFileSync(sourceOf(file).filePath, 'utf8');
-    const found = findBlock(ref, base);
-    if (!found) throw new Error(`This text just changed in ${file}. Try again once the page shows it.`);
-    return { target: { file, base, start: found.start, end: found.end }, block: found.block };
-  };
-
-  const saveBlocks = (body: unknown): SaveResponse => {
-    const request = saveRequestSchema.parse(body);
-    const { file } = request.target;
-    const { filePath, route } = sourceOf(file);
-    const previous = readFileSync(filePath, 'utf8');
-    const { response, next } = saveEdit(previous, request, (anchor) => linksToAnchor(repoRoot, file, anchor, route));
-    if (response.status === 'saved' && next !== undefined) {
-      writeFileSync(filePath, next, 'utf8');
-      undos.set(response.version, { file, previous, next });
-      const [oldest] = undos.keys();
-      if (undos.size > maxUndos && oldest) undos.delete(oldest);
-    }
-    return response;
-  };
-
-  const undoSave = (body: unknown): UndoResponse => {
-    const undo = undos.get(undoRequestSchema.parse(body).version);
-    if (!undo) throw new Error('The dev server no longer holds the text from before this save');
-    const { filePath } = sourceOf(undo.file);
-    writeFileSync(filePath, undoEdit(readFileSync(filePath, 'utf8'), undo.previous, undo.next), 'utf8');
-    return { file: undo.file };
-  };
-
-  const editPage = (body: unknown) => {
-    const { slug, ops } = pageEditSchema.parse(body);
-    // Guard against path escapes: slugs are content-root relative.
-    if (slug.includes('..') || (typeof ops.parentId === 'string' && ops.parentId.includes('..'))) throw new Error('Invalid slug');
-    editDocPage(contentDir, slug, ops, new Date().toISOString());
-    return { ok: true };
-  };
 
   return {
     name: 'docs-editor',
@@ -237,32 +160,30 @@ export function docsEditor({ repoRoot, pageEditor }: { repoRoot: string; pageEdi
       contentDir = path.resolve(config.root, 'src/content/docs');
     },
     configureServer(server) {
-      const answer = (route: string, handle: (body: unknown) => object) => {
-        server.middlewares.use(route, async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
-          if (req.method !== 'POST') return next();
-          let status = 200;
-          let result: object;
-          try {
-            requireOwnPage(req);
-            result = handle(parseJson(await readBody(req)));
-          } catch (err) {
-            const message = err instanceof Error ? err.message : String(err);
-            server.config.logger.error(`[docs-editor] ${message}`);
-            status = 400;
-            result = { error: message };
+      server.middlewares.use('/__docs-edit', async (req: Connect.IncomingMessage, res: ServerResponse, next) => {
+        if (req.method !== 'POST') return next();
+        try {
+          // The check of every dev endpoint that writes source files, loaded with the first edit
+          const { requireOwnPage } = await import('@cellajs/cli/page-editor');
+          requireOwnPage(req);
+          const { slug, ops } = pageEditSchema.parse(parseJson(await readBody(req)));
+          // Guard against path escapes: slugs are content-root relative.
+          if (slug.includes('..') || (typeof ops.parentId === 'string' && ops.parentId.includes('..'))) {
+            throw new Error('Invalid slug');
           }
-          res.statusCode = status;
+          const file = editDocPage(contentDir, slug, ops, new Date().toISOString());
+          server.config.logger.info(`[docs-editor] edited ${path.relative(contentDir, file)}`);
+          res.statusCode = 200;
           res.setHeader('content-type', 'application/json');
-          res.end(JSON.stringify(result));
-        });
-      };
-      // Connect matches by prefix: the longer routes come first.
-      if (pageEditor) {
-        answer('/__docs-edit/open', openBlock);
-        answer('/__docs-edit/save', saveBlocks);
-        answer('/__docs-edit/undo', undoSave);
-      }
-      answer('/__docs-edit', editPage);
+          res.end(JSON.stringify({ ok: true }));
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          server.config.logger.error(`[docs-editor] ${message}`);
+          res.statusCode = 400;
+          res.setHeader('content-type', 'application/json');
+          res.end(JSON.stringify({ ok: false, error: message }));
+        }
+      });
     },
   };
 }

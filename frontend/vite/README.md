@@ -16,11 +16,7 @@ The route map for imported repository pages derives from the wrapper pages' own 
 
 Development builds add `docs-editor.ts`, which lets the pages table rewrite frontmatter and move files under `src/content/docs`. Moving a page changes its parent because the content directory is the hierarchy. Production builds have no editing endpoint, and neither has a dev server behind a tunnel, which serves any visitor. With `DEV_HOST` set, other machines see the docs but cannot edit them.
 
-With `VITE_PAGE_EDITOR=true` in `frontend/.env`, the same plugin serves the in-page editor (`src/modules/page/inline-editor/`): hold ⌥ (Alt) and click a paragraph, heading, list or table cell of a docs page to open it in place. Leaving it writes that block to the file it came from, a page or an imported repository document.
-
-The file is the only stored copy. A save compares the block as it was opened, as it was left and as it is on disk now. Changes to different lines both stay. When both changed the same text, nothing is written and the page shows the two versions to pick from. Every save is read back first and refused when Markdown would not hold the text as typed or when anything else in the file would change.
-
-While a block holds a change, the page holds back Vite's updates and reloads, and they run once it is left. A block without a change closes for them. The editor does not open code blocks, text with images or JSX in it, and the generated changelog.
+With `VITE_PAGE_EDITOR=true` in `frontend/.env`, the dev server also adds the in-page editor of `@cellajs/cli`: hold ⌥ (Alt) and click a paragraph, heading, list or table cell of a docs page to edit it in place. Leaving it writes that block to the file it came from, a page or an imported repository document. The editor leaves the generated changelog alone.
 
 The frontmatter watcher rebuilds the virtual indexes after each write and sends the new page index and sizes to the open app, which updates the table, the sidebar and the page in place. Only an edit to the root `index.mdx` reloads the app, as the docs config it holds is read once.
 

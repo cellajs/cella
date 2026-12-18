@@ -53,7 +53,7 @@ export interface DocSize {
 }
 
 /** The `/docs/page` route of a page file; a section's index page routes at the section path. */
-export function docPageRoute(contentDir: string, file: string): string {
+function docPageRoute(contentDir: string, file: string): string {
   const page = path.relative(contentDir, file).replaceAll(path.sep, '/');
   return `/docs/page/${page.replace(/\.mdx?$/, '').replace(/\/index$/, '')}`;
 }
@@ -68,6 +68,13 @@ export function repoDocRouteMap(contentDir: string, repoRoot: string): Record<st
     }
   }
   return routes;
+}
+
+/** The docs route that shows a file, named by its path from the repository: a page's own, or that of the page that imports it. */
+export function docRouteOf(contentDir: string, repoRoot: string, file: string): string | undefined {
+  const filePath = path.resolve(repoRoot, file);
+  const isPage = filePath.startsWith(contentDir + path.sep) && /\.mdx?$/.test(filePath);
+  return isPage ? docPageRoute(contentDir, filePath) : repoDocRouteMap(contentDir, repoRoot)[file];
 }
 
 function collectPages(dir: string): string[] {
