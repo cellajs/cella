@@ -26,6 +26,10 @@ export const channelBaseSchema = z
     archived: z
       .boolean()
       .openapi({ description: 'Closed to writes: it stays readable and keeps streaming, and only an unarchive or a delete changes it.' }),
+    expiresAt: z.string().nullable().openapi({
+      description:
+        'When an archived channel below the organization is removed with all it holds; null while it is open. An unarchive before then keeps it.',
+    }),
   })
   .openapi('ChannelBase', {
     description:

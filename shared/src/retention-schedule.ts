@@ -7,6 +7,7 @@ export type RetentionKey = keyof RetentionConfig;
 
 /**
  * `end` counts from a revocation, else the expiry; `lastChange` from the last write, else the creation.
+ * `lastActivity` counts from the last day a person was active or a row changed, `archive` from a channel's archive.
  * `removal` is the removal of the row the aged rows belong to, `cap` a per-user cap past which the least recent rows go,
  * `replacement` a newer version or a delete replacing a stored copy, `completion` the end of the work the row tracks.
  */
@@ -24,7 +25,9 @@ export type RetentionAnchor =
   | 'cap'
   | 'replacement'
   | 'completion'
-  | 'lastChange';
+  | 'lastChange'
+  | 'lastActivity'
+  | 'archive';
 
 export interface RetentionPeriod {
   /** Null for a rule bound to its anchor alone: a row's own expiry, a cap, the removal of what it belongs to. */
@@ -57,6 +60,10 @@ export interface RetentionEntity {
   kind: 'account' | 'tenant' | 'channel' | 'product';
   /** From the delete to the removal of the row. */
   hold?: RetentionRule;
+  /** Quiet this long, a channel below the organization is archived and a tenant deleted; `archived` or `hold` follows. */
+  quiet?: RetentionRule;
+  /** From a channel's archive to its removal with all it holds. */
+  archived?: RetentionRule;
   /** An owned embedding: a row no existing host names becomes a tombstone this long after its creation. */
   unreferenced?: RetentionRule;
   /** Its stored files and collaborative document go after the row, at the next run of `job`. */

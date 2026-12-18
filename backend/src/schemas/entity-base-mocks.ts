@@ -18,6 +18,7 @@ export const mockChannelBase = (key = 'context-entity:default') =>
       thumbnailUrl: null,
       bannerUrl: null,
       archived: false,
+      expiresAt: null,
     };
   });
 

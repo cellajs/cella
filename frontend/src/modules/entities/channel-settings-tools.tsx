@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArchiveIcon, ArchiveRestoreIcon, EyeIcon, EyeOffIcon, TrashIcon } from 'lucide-react';
 import { type ReactNode, Suspense, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type ChannelEntityType, hierarchy, type ProductEntityType } from 'shared';
+import { appConfig, type ChannelEntityType, hierarchy, type ProductEntityType } from 'shared';
 import type { TKey } from '~/lib/i18n-locales';
 import type { PlacementDescriptor } from '~/lib/placements';
 import { ConfirmForm } from '~/modules/common/confirm/confirm-form';
@@ -112,7 +112,13 @@ export function ArchiveToolCard({ channel }: { channel: ArchiveCardChannel }) {
     <ToolCard
       title={archived ? 'c:unarchive_resource' : 'c:archive_resource'}
       resource={resource}
-      description={<NamedText i18nKey={archived ? 'c:archived_notice.text' : 'c:archive_notice.text'} name={name} />}
+      description={
+        <NamedText
+          i18nKey={archived ? 'c:archived_notice.text' : 'c:archive_notice.text'}
+          name={name}
+          values={{ days: appConfig.retention.archivedChannelDays }}
+        />
+      }
     >
       <Button ref={buttonRef} variant="outline" className="w-full sm:w-auto" onClick={openDialog}>
         {archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}

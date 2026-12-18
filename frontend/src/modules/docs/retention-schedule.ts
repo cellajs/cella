@@ -25,6 +25,8 @@ export const retentionAnchorLabels: Record<RetentionAnchor, TKey> = {
   replacement: 'c:retention_anchor.replacement',
   completion: 'c:retention_anchor.completion',
   lastChange: 'c:retention_anchor.last_change',
+  lastActivity: 'c:retention_anchor.last_activity',
+  archive: 'c:retention_anchor.archive',
 };
 
 /** Days the longest-kept copy outlives what it copies: database backups and earlier file versions alike. */

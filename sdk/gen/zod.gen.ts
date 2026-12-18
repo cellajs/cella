@@ -181,6 +181,7 @@ export const zChannelBase = z.object({
   thumbnailUrl: z.string().nullable(),
   bannerUrl: z.string().nullable(),
   archived: z.boolean(),
+  expiresAt: z.string().nullable(),
 });
 
 /**
@@ -587,6 +588,7 @@ export const zOrganization = z.object({
   bannerUrl: z.string().max(2048).nullable(),
   publishedAt: z.string().nullable(),
   archived: z.boolean(),
+  expiresAt: z.string().nullable(),
   toolsConfig: z.object({
     'organization.settings': z
       .object({

@@ -4,6 +4,7 @@ import { getColumns, getTableName } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import type { RetentionAnchor, RetentionKey } from 'shared/retention-schedule';
+import { objectEntries } from 'shared/utils/object-keys';
 import { channelTables } from '#/db/channel-tables.app';
 import { appSweepRules, productTables } from '#/db/product-tables.app';
 import type { ExpiryRule, SweepRule } from '#/tables';
@@ -20,17 +21,27 @@ export const intervalOf = (period: RetentionKey | null) => `interval '${period ?
 const namesNoRowOf = (tables: string[], column: string, cast = ''): string =>
   tables.map((table) => `NOT EXISTS (SELECT 1 FROM ${table} r WHERE r.id${cast} = ${column})`).join(' AND ') || 'true';
 
-const channelTableNames = Object.values(channelTables).map((table) => getTableName(table()));
+/** Each channel type's table name. */
+export const channelTableByType: Record<string, string> = Object.fromEntries(
+  objectEntries(channelTables).map(([channelType, table]) => [channelType, getTableName(table())]),
+);
 
-/** Product tables, whose tombstones go `tombstonePeriod` after the delete. */
+const channelTableNames = Object.values(channelTableByType);
+
+/** Product tables, whose tombstones go `lifecyclePeriods.tombstone` after the delete. */
 export const tombstoneTables = Object.values(productTables).map((table) => getTableName(table()));
 
-export const tombstonePeriod = { period: 'deletedDays', anchor: 'delete' } as const satisfies PeriodOf;
-
-/** Periods of the hourly `tenants-removal` job; the demo period sets `expiresAt` at a demo's creation. */
-export const tenantPeriods = {
-  deleted: { period: 'deletedDays', anchor: 'delete' },
-  demo: { period: 'demoTenantDays', anchor: 'creation' },
+/** The period and the anchor of each rule that is no entry of `sweepRules` or `expiryRules`; `RetentionConfig` says what each ends. */
+export const lifecyclePeriods = {
+  tombstone: { period: 'deletedDays', anchor: 'delete' },
+  unreferenced: { period: 'unusedDays', anchor: 'creation' },
+  /** The hourly `tenants-removal` job applies this one and `demoTenant`, which sets `expiresAt` at a demo's creation. */
+  deletedTenant: { period: 'deletedDays', anchor: 'delete' },
+  demoTenant: { period: 'demoTenantDays', anchor: 'creation' },
+  quietChannel: { period: 'quietChannelDays', anchor: 'lastChange' },
+  archivedChannel: { period: 'archivedChannelDays', anchor: 'archive' },
+  quietOrganization: { period: 'quietOrganizationDays', anchor: 'lastActivity' },
+  inactiveAccount: { period: 'inactiveAccountDays', anchor: 'lastSeen' },
 } as const satisfies Record<string, PeriodOf>;
 
 /** Copies outside the database, which the deploy engine expires after `appConfig.retention.backupDays`. */
@@ -235,6 +246,3 @@ function resolveUnreferencedRules(): UnreferencedRule[] {
 }
 
 export const unreferencedRules = resolveUnreferencedRules();
-
-/** A row of an owned embedding that no existing host names is soft-deleted this long after its creation. */
-export const unreferencedPeriod = { period: 'unusedDays', anchor: 'creation' } as const satisfies PeriodOf;

@@ -16,6 +16,7 @@ const row = (id: string, displayOrder: number, hidden: boolean, archived: boolea
   thumbnailUrl: null,
   bannerUrl: null,
   archived,
+  expiresAt: null,
   membership: {
     id: `membership-${id}`,
     tenantId: 'tenant-1',

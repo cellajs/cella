@@ -237,6 +237,10 @@ export type ChannelBase = {
    * Closed to writes: it stays readable and keeps streaming, and only an unarchive or a delete changes it.
    */
   archived: boolean;
+  /**
+   * When an archived channel below the organization is removed with all it holds; null while it is open. An unarchive before then keeps it.
+   */
+  expiresAt: string | null;
 };
 
 /**
@@ -804,6 +808,7 @@ export type Organization = {
   bannerUrl: string | null;
   publishedAt: string | null;
   archived: boolean;
+  expiresAt: string | null;
   toolsConfig: {
     'organization.settings'?: {
       /**

@@ -7,6 +7,7 @@ import type { EnrichedChannel } from '~/modules/entities/types';
 import { useCan } from '~/modules/entities/use-can';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
+import { dateShort } from '~/utils/format-date';
 
 /** Band under the page header of an archived channel. */
 export function ArchivedBanner({ channel }: { channel: EnrichedChannel }) {
@@ -31,6 +32,7 @@ export function ArchivedBanner({ channel }: { channel: EnrichedChannel }) {
               values={{ resource: t(`c:${channel.entityType}`) }}
               components={{ strong: <strong className="text-foreground font-semibold" /> }}
             />
+            {channel.expiresAt && ` ${t('c:archived_banner.expires', { date: dateShort(channel.expiresAt, 'day') })}`}
           </span>
         </span>
         {can('update', channel.entityType, channel) && (

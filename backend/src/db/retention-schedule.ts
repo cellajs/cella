@@ -3,20 +3,12 @@
 import { getTableName } from 'drizzle-orm';
 import { appConfig, hierarchy } from 'shared';
 import type { RetentionAnchor, RetentionDataKind, RetentionEntity, RetentionKey, RetentionRule, RetentionSchedule } from 'shared/retention-schedule';
-import {
-  copyRules,
-  expiryRules,
-  expiryTableOf,
-  sweepRules,
-  tenantPeriods,
-  tombstonePeriod,
-  unreferencedPeriod,
-  unreferencedRules,
-} from '#/db/retention-rules';
+import { copyRules, expiryRules, expiryTableOf, lifecyclePeriods, sweepRules, unreferencedRules } from '#/db/retention-rules';
 import { appRetentionSteps } from '#/db/retention-steps.app';
 import { storageColumnsOf } from '#/db/storage-columns';
 import { getBackendJobs } from '#/lib/module';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
+import { usersTable } from '#/modules/user/user-db';
 import { getYjsMaterializer } from '#/modules/yjs/yjs-materializers';
 import { entityTables } from '#/tables';
 
@@ -49,7 +41,7 @@ export function describeRetention(): RetentionSchedule {
     jobs[name] = { everyHours: everyHours(name, cron) };
     return name;
   };
-  const rule = (period: RetentionKey | null, anchor: RetentionAnchor, name: string): RetentionRule => ({
+  const rule = ({ period, anchor }: { period: RetentionKey | null; anchor: RetentionAnchor }, name: string): RetentionRule => ({
     period,
     days: period ? retention[period] : 0,
     anchor,
@@ -64,30 +56,45 @@ export function describeRetention(): RetentionSchedule {
     const storage = hasFiles || hasDocument ? { storage: { files: hasFiles, document: hasDocument, job: job('deleted-storage-cleanup') } } : {};
     if (hierarchy.getKind(entityType) === 'user') return { entityType, kind: 'account', ...storage };
     if (entityType === 'organization') {
-      return { entityType, kind: 'tenant', hold: rule(tenantPeriods.deleted.period, tenantPeriods.deleted.anchor, 'tenants-removal'), ...storage };
+      return {
+        entityType,
+        kind: 'tenant',
+        hold: rule(lifecyclePeriods.deletedTenant, 'tenants-removal'),
+        quiet: rule(lifecyclePeriods.quietOrganization, 'retention'),
+        ...storage,
+      };
     }
-    if (hierarchy.isChannel(entityType)) return { entityType, kind: 'channel', ...storage };
+    if (hierarchy.isChannel(entityType)) {
+      return {
+        entityType,
+        kind: 'channel',
+        quiet: rule(lifecyclePeriods.quietChannel, 'retention'),
+        archived: rule(lifecyclePeriods.archivedChannel, 'retention'),
+        ...storage,
+      };
+    }
     return {
       entityType,
       kind: 'product',
-      hold: rule(tombstonePeriod.period, tombstonePeriod.anchor, 'retention'),
-      ...(ownedTables.has(table) && { unreferenced: rule(unreferencedPeriod.period, unreferencedPeriod.anchor, 'retention') }),
+      hold: rule(lifecyclePeriods.tombstone, 'retention'),
+      ...(ownedTables.has(table) && { unreferenced: rule(lifecyclePeriods.unreferenced, 'retention') }),
       ...storage,
     };
   });
 
   const dataKinds: RetentionDataKind[] = [
-    ...expiryRules.map((expiry) => ({ table: expiryTableOf(expiry), what: expiry.what, ...rule(expiry.period, expiry.anchor, 'retention') })),
-    ...sweepRules.map(({ table, what, period, anchor, cap }) => ({
-      table,
-      what,
-      ...rule(period, anchor, 'retention'),
-      ...(cap && { cap: { key: cap, count: appConfig[cap] } }),
+    ...expiryRules.map((expiry) => ({ table: expiryTableOf(expiry), what: expiry.what, ...rule(expiry, 'retention') })),
+    ...sweepRules.map((sweep) => ({
+      table: sweep.table,
+      what: sweep.what,
+      ...rule(sweep, 'retention'),
+      ...(sweep.cap && { cap: { key: sweep.cap, count: appConfig[sweep.cap] } }),
     })),
+    { table: getTableName(tenantsTable), what: 'Demo tenants, with everything in them', ...rule(lifecyclePeriods.demoTenant, 'tenants-removal') },
     {
-      table: getTableName(tenantsTable),
-      what: 'Demo tenants, with everything in them',
-      ...rule(tenantPeriods.demo.period, tenantPeriods.demo.anchor, 'tenants-removal'),
+      table: getTableName(usersTable),
+      what: 'Accounts with no membership, no invitation and no system role',
+      ...rule(lifecyclePeriods.inactiveAccount, 'retention'),
     },
   ];
 
