@@ -17,6 +17,7 @@ import { servingTenantWhere, tenantServesWhere } from '#/modules/tenants/tenant-
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { identitiesTable } from '#/modules/user/identities-db';
+import { creationOrder } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
 
 /** Every column but the private key. */
@@ -40,7 +41,7 @@ export const findConnectionsByTenant = async (ctx: DbContext, { tenantId, kind }
         or(ne(connectionsTable.kind, 'lti'), ne(connectionsTable.status, 'pending')),
       ),
     )
-    .orderBy(connectionsTable.createdAt);
+    .orderBy(...creationOrder(connectionsTable, 'asc'));
 
 interface FindConnectionByIdOpts {
   id: string;

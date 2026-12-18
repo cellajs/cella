@@ -1,12 +1,13 @@
 // review:unreviewed
 
 import type { QueryKey } from '@tanstack/react-query';
-import { BirdIcon, SearchIcon } from 'lucide-react';
+import { BirdIcon } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { InfiniteLoader } from '~/modules/common/data-table/infinite-loader';
+import { NoRows } from '~/modules/common/data-table/no-rows';
 import { Button } from '~/modules/ui/button';
 import { Skeleton } from '~/modules/ui/skeleton';
 import type { InfiniteRows } from '~/query/lists/use-infinite-rows';
@@ -62,18 +63,10 @@ export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntity
   }
 
   if (!isFetching && !error && entities.length === 0) {
-    const resource = t(props.resource, { count: 0 });
-    return props.isFiltered ? (
-      <ContentPlaceholder icon={SearchIcon} title="c:no_resource_found" titleOptions={{ resource }}>
-        {onResetFilters && (
-          <Button variant="secondary" onClick={onResetFilters}>
-            {t('c:clear_all')}
-          </Button>
-        )}
-      </ContentPlaceholder>
-    ) : (
-      <ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource }} />
+    const emptyContent = (
+      <ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t(props.resource, { count: 0 }) }} />
     );
+    return <NoRows isFiltered={props.isFiltered} onResetFilters={onResetFilters} emptyContent={emptyContent} />;
   }
 
   const isLimited = !!preview && entities.length > gridPreviewLimit;

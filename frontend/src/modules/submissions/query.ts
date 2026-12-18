@@ -22,6 +22,7 @@ import { cacheRemove, cacheUpdate } from '~/query/lists/cache-mutations';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import { tokenPaging } from '~/query/lists/infinite-query-options';
 import type { ListFilters } from '~/query/types';
+import { deleteInBatches } from '~/query/writes/delete-in-batches';
 
 type SubmissionFilters = ListFilters<NonNullable<ListSubmissionsData['query']>>;
 interface SubmissionsListParams extends SubmissionFilters {
@@ -80,8 +81,7 @@ export const useDeleteSubmissionMutation = () =>
   useMutation<void, ApiError, Submission[]>({
     mutationKey: submissionsKeys.delete,
     mutationFn: async (submissions) => {
-      const ids = submissions.map(({ id }) => id);
-      await withStepUp(() => batchDeleteSubmissions({ body: { ids } }));
+      await withStepUp(() => deleteInBatches(submissions, (batch) => batchDeleteSubmissions({ body: { ids: batch.map(({ id }) => id) } })));
     },
     onSuccess: (_, submissions) => {
       cacheRemove(submissionsKeys.table.base, submissions);

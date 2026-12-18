@@ -7,9 +7,10 @@ import { chunks } from 'shared/utils/chunks';
 import { getVapidHeaders, type RequestOptions, sendNotification, WebPushError } from 'web-push';
 import { baseDb } from '#/db/db';
 import { env } from '#/env';
+import { clearGonePushSubscriptions, findPushSubscriptions } from '#/modules/auth/core';
 import { streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
 import { isPushServiceEndpoint } from '#/modules/push/helpers/push-service-endpoint';
-import { deleteSubscriptionsByEndpoints, findSubscriptionsByUserIds } from '#/modules/push/push-queries';
+import type { PushSubscription } from '#/modules/push/push-schema';
 import { log } from '#/utils/logger';
 
 export type { NotificationPushPayload };
@@ -76,17 +77,11 @@ export function getVapidPublicKey(): string | null {
   return getVapid()?.publicKey ?? null;
 }
 
-interface SendableSubscription {
-  endpoint: string;
-  p256dh: string;
-  auth: string;
-}
-
 /** Injected so the batch logic tests without a push service. */
 export interface PushSendDeps {
-  send: (subscription: SendableSubscription, payload: string, topic: string) => Promise<void>;
-  findSubscriptions: (userIds: string[]) => Promise<SendableSubscription[]>;
-  deleteGoneEndpoints: (endpoints: string[]) => Promise<void>;
+  send: (subscription: PushSubscription, payload: string, topic: string) => Promise<void>;
+  findSubscriptions: (userIds: string[]) => Promise<PushSubscription[]>;
+  clearGone: (userIds: string[], endpoints: string[]) => Promise<void>;
   hasOpenStream: (userId: string) => boolean;
   /** Throttled hosts, each with the epoch ms its `Retry-After` ends; send passes skip a host until that moment. */
   throttledServices: Map<string, number>;
@@ -96,13 +91,13 @@ export interface PushSendDeps {
 const dbCtx = { var: { db: baseDb } };
 
 const defaultDeps: PushSendDeps = {
-  send: async ({ endpoint, p256dh, auth }, payload, topic) => {
+  send: async (subscription, payload, topic) => {
     const vapidDetails = getVapid();
     if (!vapidDetails) throw new Error('Push sending is off');
-    await sendNotification({ endpoint, keys: { p256dh, auth } }, payload, { TTL: 60 * 60 * 24, timeout: sendTimeoutMs, topic, vapidDetails });
+    await sendNotification(subscription, payload, { TTL: 60 * 60 * 24, timeout: sendTimeoutMs, topic, vapidDetails });
   },
-  findSubscriptions: (userIds) => findSubscriptionsByUserIds(dbCtx, { userIds }),
-  deleteGoneEndpoints: (endpoints) => deleteSubscriptionsByEndpoints(dbCtx, { endpoints }),
+  findSubscriptions: (userIds) => findPushSubscriptions(dbCtx, { userIds }),
+  clearGone: (userIds, endpoints) => clearGonePushSubscriptions(dbCtx, { userIds, endpoints }),
   // An active SSE connection keeps the inbox current: a push would only spend the browser's silent-push budget.
   hasOpenStream: (userId) => streamSubscriberManager.getByTopic(userTopic(userId)).length > 0,
   throttledServices: new Map(),
@@ -117,9 +112,9 @@ export async function sendNotificationPush(userIds: string[], payload: Notificat
     const withoutStream = userIds.filter((userId) => !deps.hasOpenStream(userId));
     if (withoutStream.length === 0) return;
 
-    // Never sends to a host outside `pushServiceHosts`, also for rows stored under an earlier host list or check.
+    // Never sends to a host outside `pushServiceHosts`, also for one stored under an earlier host list or check.
     const stored = await deps.findSubscriptions(withoutStream);
-    const subscriptions = stored.filter((row) => isPushServiceEndpoint(row.endpoint));
+    const subscriptions = stored.filter(({ endpoint }) => isPushServiceEndpoint(endpoint));
     const skipped = stored.length - subscriptions.length;
     if (skipped > 0) {
       log.warn('Push subscriptions skipped: their host is not in pushServiceHosts', { count: skipped, activityId: payload.activityId });
@@ -172,7 +167,7 @@ export async function sendNotificationPush(userIds: string[], payload: Notificat
       );
     }
 
-    await deps.deleteGoneEndpoints(gone);
+    if (gone.length > 0) await deps.clearGone(withoutStream, gone);
     if (refused > 0) {
       log.warn('Push services refused the VAPID token (403): mismatched VAPID keys, or keys changed after these subscriptions', {
         count: refused,

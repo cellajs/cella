@@ -210,7 +210,7 @@ const api = (path, options = {}) =>
     headers: { origin: baseUrl },
   });
 const serverDescription = async (id) => String((await (await api(`/${id}`)).json()).description ?? '');
-const stx = (fields) => ({ mutationId: randomUUID(), sourceId: randomUUID(), ...(fields && { fieldTimestamps: fields }) });
+const stx = () => ({ mutationId: randomUUID(), sourceId: randomUUID(), fieldTimestamps: {} });
 
 /** One experiment: a failure is recorded and the next one still runs. */
 async function experiment(name, run) {
@@ -294,8 +294,7 @@ try {
     const kept = lastMarker;
     lastMarker = marker('outside');
     blocks.push({ id: randomUUID(), type: 'paragraph', props: {}, content: [{ type: 'text', text: lastMarker, styles: {} }], children: [] });
-    // A scalar op needs its field timestamp, an HLC: <ms>:<counter>:<5 chars of source>
-    const data = { ops: { description: JSON.stringify(blocks) }, stx: stx({ description: `${Date.now()}:0000:probe` }) };
+    const data = { ops: { description: JSON.stringify(blocks) }, stx: stx() };
     const res = await api(`/${rowId}`, { method: 'PATCH', data });
     const inA = await pollFor(async () => (await editorText(editor)).includes(lastMarker), 10_000, 100);
     const inB = await pollFor(async () => (await editorText(peer.editor)).includes(lastMarker), 10_000, 100);
@@ -400,8 +399,9 @@ try {
     await me.page.goto(`${baseUrl}/auth/sign-out`, { waitUntil: 'domcontentloaded' });
     const dialog = me.page.getByRole('dialog').filter({ hasText: strings['confirm.sign_out_unsaved'] });
     const asked = await pollFor(async () => (await dialog.count()) > 0, 15_000);
-    const listed = asked.ok ? ((await dialog.textContent()) ?? '') : '';
-    check('signout: the dialog asks and lists the document', asked.ok && listed.includes(rowName), { ...asked, listed: listed.slice(0, 200) });
+    const shown = asked.ok ? ((await dialog.textContent()) ?? '') : '';
+    const counted = strings['sign_out_unsaved.text_one'].replace('{{count, number}}', '1');
+    check('signout: the dialog asks and counts the document', asked.ok && shown.includes(counted), { ...asked, shown: shown.slice(0, 200) });
     await shot(me.page, '07-signout-dialog');
     if (asked.ok) {
       await dialog.getByRole('button', { name: exactText(strings.keep_editing) }).click();

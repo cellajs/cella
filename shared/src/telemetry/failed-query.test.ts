@@ -17,6 +17,11 @@ describe('withoutFailedQuery', () => {
     expect((safe as Error).stack).toMatch(new RegExp(`^DrizzleQueryError: ${reason}\n {4}at `));
   });
 
+  it('names the code of a refused connection, whose message is empty when the host has several addresses', () => {
+    const refused = Object.assign(new AggregateError([]), { code: 'ECONNREFUSED' });
+    expect(withoutFailedQuery(new Error('Failed query: select 1', { cause: refused }))).toMatchObject({ message: 'ECONNREFUSED' });
+  });
+
   it('returns any other thrown value as it is', () => {
     const error = new Error('Failed query without values');
     expect(withoutFailedQuery(error)).toBe(error);

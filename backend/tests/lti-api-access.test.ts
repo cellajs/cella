@@ -205,7 +205,7 @@ describe('LTI installation API access', async () => {
   const addLearners = async (org: LtiSide, count: number) => {
     const users = await insertUsers({ var: { db } }, { users: Array.from({ length: count }, () => mockUser()) });
     const items = users.map(({ id }) => ({ userId: id, role: memberRole, entity: org.org, createdBy: org.admin.id }));
-    await insertMemberships({ var: { db } }, { items });
+    await db.transaction((tx) => insertMemberships({ var: { db: tx } }, { items }));
     return users;
   };
 

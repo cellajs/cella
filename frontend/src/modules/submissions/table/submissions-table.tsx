@@ -7,6 +7,7 @@ import { useSearchParams } from '~/hooks/use-search-params';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
 import { orderBySort } from '~/modules/common/data-table/order-by-sort';
+import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { submissionsListQueryOptions } from '~/modules/submissions/query';
@@ -26,19 +27,20 @@ export function SubmissionsTable() {
 
   const queryOptions = submissionsListQueryOptions(search);
   const list = useInfiniteRows(queryOptions);
-  const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(list.rows);
+  const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '' } });
+  const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(list.rows, filters.filterKey);
 
   return (
     <>
-      <SubmissionsTableBar queryKey={queryOptions.queryKey} searchVars={search} {...{ selected, columnState, setSearch, clearSelection }} />
+      <SubmissionsTableBar queryKey={queryOptions.queryKey} searchVars={search} {...{ selected, columnState, filters, setSearch, clearSelection }} />
       <SearchScope q={q}>
         <DataTable<Submission>
           {...{
             ...list,
             rowKeyGetter: rowKeyById,
             columns: columnState.columns,
-            isFiltered: !!q,
-            onResetFilters: () => setSearch({ q: '' }),
+            isFiltered: filters.isFiltered,
+            onResetFilters: filters.onResetFilters,
             selectedRows: selectedRowIds,
             onSelectedRowsChange,
             sortColumns,

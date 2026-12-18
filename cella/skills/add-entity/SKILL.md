@@ -53,8 +53,8 @@ decides whether an upgrade touches it: a file with `.app.` in its name is the ap
    what, since nobody hands out a role above their own. The first channel below the organization also adds
    `broughtAlongRole` to `.organization()`: its last role, which a membership in such a channel brings along.
 2. `shared/config/permissions-config.ts`: a `case '<name>'` with one line per channel and role (`1`
-   allow, `0` deny, `'own'` creator only). A type without a case is denied to every role, and nothing
-   reports it. The model: [Permissions](../../docs/PERMISSIONS.md).
+   allow, `0` deny, `'own'` creator only). A type without a case fails the type check (`unhandled`).
+   The model: [Permissions](../../docs/PERMISSIONS.md).
 3. `shared/config/config.default.ts`: the opt-ins of step 6; a channel also goes in `menuStructure`.
    A channel nested under another there takes only members of that parent: settle with the user that
    people join the parent first.
@@ -79,7 +79,7 @@ and the renderers.
   ancestor column), adds an index for the list's default order, and ends with `organizationForeignKey(table)` and
   `tenantPolicy('<name>s', table)`. A secret column (a hash, a token) goes in
   `backend/src/db/secret-columns.app.ts` (pinned). Stored files take an attachment's `bucketName` and `keys`,
-  the one shape the delete trigger queues.
+  the one shape the delete trigger queues; a file named in any other column is deleted as an unused upload.
 - A lazy getter in `backend/src/db/product-tables.app.ts`, which feeds `entityTables`: RLS privileges, the
   CDC publication, triggers and activity tracking follow from it.
 - `<name>-schema.ts` from `attachment-schema.ts`: the response schema (the select schema with
@@ -88,17 +88,19 @@ and the renderers.
   `blockFields` names the BlockNote columns, empty when there are none. A request array takes a
   `.max()`. `pnpm test:registry` fails an entity type without its contract.
 - `operations/`, one file per operation:
-  - **Create** (`create-attachments.ts`): normalize the items with `await <name>Contract.normalizeCreateItems(ctx, items)`.
+  - **Create** (`create-attachments.ts`): normalize the items with `await <name>Contract.normalizeCreateItems(ctx, items)`,
+    which also refuses a block field with media of another organization.
     `splitReplayedItems(ctx, <name>sTable, items)` runs first, and only its `fresh` items go on:
     per item `resolveRowHome(txCtx, '<name>', item, values)`, which runs the create
     check on the row as placed (its `columns` join `values`), all inside the `tenantWrite` of
-    the insert; a create item that holds a block field calls `requireBlockFields` on it first. The insert runs
+    the insert. The insert runs
     through `insertWithinTenantQuota(txCtx, '<name>', insert)`, which checks
     the tenant quota under a lock, and shares that transaction with `dispatchMutation(txCtx, '<name>.created', { after })`.
     `answerCreate` gives the rows and `refusedIds` to answer with, and `created`: the answer is 201 only when this
     request inserted a row.
   - **Update**: `getValidProduct(txCtx, id, '<name>', 'update', { forUpdate: true })` inside the write
-    transaction, so the merge starts from a locked row; `requireBlockFields` on the ops. The `/{<name>Id}` routes
+    transaction: the merge starts from a locked row. `<name>Contract.resolveFieldOps` checks the block fields
+    of the ops and merges them. The `/{<name>Id}` routes
     take an `ETag` and `If-Match` from `createXRoute` and that read checks it: the lock holds the row until the
     write commits. The update query takes no version condition, and a read for a write action without the
     lock is refused once a request names an entity tag. When `resolveFieldOps` accepts no field, the operation calls
@@ -121,11 +123,14 @@ and the renderers.
     `channelId` param narrows it with `rowsBelowWhere`. The product's own filters stay out of
     a range fetch: a row that leaves the filter would never reach the caches. The rows go out through
     `projectTombstones('<name>', …)` after `withActorRefs`, so a deleted row carries no content, and
-    the route declares the list page with `productListResponseSchema('<name>', <name>Schema)`.
+    the route declares the list page with `productListResponseSchema('<name>', <name>Schema)`. The total
+    comes from `productListTotal(ctx, '<name>', { unfiltered, countQuery })`, which answers the organization's
+    counter for an unfiltered list: `unfiltered` is false under a search, a param or a condition the list
+    always adds. A list that always filters passes `exactTotal(countQuery)`.
   - **Delete** (`delete-attachments.ts`): one call of `deleteProductsOp` with the product's table
     and the body's `stx`; an `onDelete` callback holds the product's own logic in the transaction, and
     what it returns comes back as `onDeleteResult`. A delete that narrows the ids in the transaction
-    calls `splitDeleteByPermission` with `forUpdate` there, then `tombstoneProducts` with the ids it keeps.
+    calls `splitDeleteByPermission` there, then `tombstoneProducts` with the ids it keeps.
   - **Single read** (`get-attachment.ts`).
 - `<name>-queries.ts`, `<name>-handlers.ts`, and `<name>-mocks.ts`: an insert mock, a response mock
   under `withFakerSeed`, and the request-body mocks the route examples use. A select whose rows only
@@ -149,7 +154,7 @@ and the renderers.
 
 ### Migrations and seed
 
-- `pnpm generate`, read what it wrote under `backend/drizzle/` (the schema diff, then the folder with
+- `pnpm generate`, read what it wrote under `backend/drizzle/` (the schema diff, and `side-effects.sql` with the
   triggers and the publication), then `pnpm --filter backend migrate`. CDC reads
   nothing until the publication matches its registry, so migrate before starting it.
 - A type change of an array column with a default (`text[]` to `uuid[]`) needs a `DROP DEFAULT`
@@ -166,7 +171,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     `rangeFetch` spreads the whole `query` it receives (range and chunk limit) into the list
     request and passes the `channelId` it gets as the list's channel filter: a sync read names none and
     reads the organization, an export of one channel names it. Without the registration the first stream
-    event for the type throws; without `rangeFetch` an export leaves the type out as unreadable. A
+    event for the type throws, and product keys without `rangeFetch` fail the type check. A
     channel entity takes `createEntityKeys`.
   - The canonical options (one list per parent channel, which sync keeps fresh, read whole through
     `fetchAllPages((page) => …)`), the list options (`tokenPaging(limit, (page, signal) => …)`, whose
@@ -175,10 +180,11 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     query and ends in `.then(existingRows)`, which types its rows.
     Both list options are wrapped in `syncedListOptions` (`~/query/lists/synced-list-options`): a list
     read keeps rows with a pending mutation as cached and runs on when the screen that started it
-    leaves. The canonical one also passes its home, `organizationId` and `tenantId`: its read merges
-    the changes it overlapped, and it stays fresh for as long as sync does, with no `staleTime` of its
-    own. The other list names `staleTime: syncStaleTime`, or a time of its own where its rows bring no
-    change frame, as bound rows do.
+    leaves. Its second argument says how the list stays fresh, and the type check asks for it. The
+    canonical one passes its home, `organizationId` and `tenantId`: its read merges the changes it
+    overlapped, and it stays fresh for as long as sync does. The other list passes
+    `{ staleTime: syncStaleTime }`, or a time of its own where its rows bring no change frame, as
+    bound rows do. Neither sets `staleTime` inside its own options.
   - Create, update and delete options are constants, and a callback that needs the query client reads
     `context.client`. Variables are typed `CreateVariables`, `UpdateVariables` and `DeleteVariables`
     (`~/query/writes/mutation-variables`), with the stx built when the edit is made and passed in the
@@ -189,25 +195,30 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     the create builds with `createStxForCreate()`.
   - The create shows placeholders from `createOptimisticRow` through `writeRows`, settles with
     `writeCreatedRows` and rolls back with `removeCreatedRows` (`~/query/writes/product-create`). Its
-    options name `scope: { id: '<name>' }`, as the update's and the delete's do: an edit queued behind an
-    unsent create is then sent after it. They set `meta: { suppressGlobalErrorToast: true }` and toast
+    options name `scope: syncWriteScope` (`~/query/writes/mutation-queue`), as the update's and the
+    delete's do: every sync write of a browser tab goes in that one queue, and a `mutationFn` never
+    waits for another sync write. They set `meta: { suppressGlobalErrorToast: true }` and toast
     through `createEntityError('<name>')`.
+  - A create whose form can close before the answer, as an offline one, adds `unsavedFormMeta(formId)`
+    (`~/modules/common/form/refused-values`) to that `meta`, and its `onError` gives a refusal back to
+    the form `unsavedFormIdOf(meta)` names through `restoreRefusedValues`.
   - The update's options come from `productUpdateOptions` and its variables from `productUpdateVariables`
     (`~/query/writes/product-update`). The options take the single request and, where the product has a
-    batch route, the batch request: updates queued behind one go as one batch, a row's offline edits as
+    batch route, the batch request: updates queued behind one go as one batch, a row's queued edits as
     one update, and `batchable` sends ops with a block field alone. A column the server derives when
     another one is written goes in `derivedKeys` (a description's columns come from
-    `registerDescriptionColumns`). An update with needs of its own composes the same steps: `patchRow`,
-    `putBackRow` and `writeAnsweredRow`, and its `mutationFn` sends through `sendQueuedUpdates`
+    `registerDescriptionColumns`). An update with needs of its own composes the same steps: `patchRow`
+    and `writeAnsweredRow`, and its `mutationFn` sends through `sendQueuedUpdates`
     (`~/query/writes/batched-update`), which also tells the person when a newer edit replaced theirs.
   - The delete's options come from `productDeleteOptions` and its variables from `productDeleteVariables`
-    (`~/query/writes/product-delete`). A delete with needs of its own composes `removeDeletedRows` and
-    `putBackDeletedRows`.
+    (`~/query/writes/product-delete`). A delete with needs of its own composes `removeDeletedRows`.
+  - A refused update or delete keeps no copy to put back: its `onSettled` calls
+    `invalidateEmbeddingHosts` and `invalidateIfLastMutation`, which fetch the rows again.
   - These steps keep the copies in step that host rows embed (`appConfig.productEmbeddings`): a module
     calls no propagation of its own.
   - At the end of the file, `queryClient.setMutationDefaults(keys.create, …)` for all three and
-    `setQueryDefaults` for the detail ([Paused writes](../../docs/SYNC_ENGINE.md#paused-writes)), as
-    attachment's `query.ts` sets them.
+    `setDetailQueryDefaults('<name>', fetchRow)` for the detail
+    ([Paused writes](../../docs/SYNC_ENGINE.md#paused-writes)), as attachment's `query.ts` sets them.
   - Lists filtered on a row column: `registerEqualityFilterKeys('<name>', ['<column>'])`, so a new
     row refetches only the lists it can belong to.
 - `query-mutations.ts` from attachment's, for a product the client creates, updates and deletes: the variable types and
@@ -219,8 +230,8 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
   so the mutation defaults exist before the cache restore.
 - `types.ts`, `search-params-schemas.ts` and the UI. A reorderable list moves its rows through
   `ReorderHandle`.
-- `frontend/src/background-fill.app.ts`: import the canonical options and push them in the parent
-  channel's `case`.
+- `frontend/src/background-fill.app.ts`: import the canonical options and add them to the parent
+  channel's entry.
 - A route that shows it, usually a tab of the parent channel's page: a thin file in that channel's
   route folder, like `frontend/src/routes/_app/$tenantId.$organizationSlug/organization/attachments.tsx`,
   with its `staticData.navTab` and a `head` through `tabHead`, which reads the tab's label from it.
@@ -278,25 +289,34 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   counts the tenant quota under a lock, inserts the creator's membership with `insertMemberships`
   (role `hierarchy.getMostPrivilegedRole('<name>')`), and dispatches `<name>.created` after both: a handler that
   writes product rows needs the tenant transaction, whose tenant policy hides every row and refuses every
-  write outside one. Then `invalidateCache.user(user.id)`. A channel that
+  write outside one. Then `invalidateCache.user(user.id)`, and the answer comes from
+  `toCreatedChannelResponses(ctx, '<name>', rows, memberships)`: each row with its writer, the creator's
+  membership and the counts of a new channel. A channel that
   declares `drafts` accepts `draft` and creates with `publishedAt: null`, as the organization does
-  ([Drafts](../../docs/PERMISSIONS.md#drafts)); a channel created under a draft parent is a draft too, and the
-  parent's publish publishes it in the same transaction.
+  ([Drafts](../../docs/PERMISSIONS.md#drafts)).
 - **Update** (`update-organization.ts`): `getValidChannel(txCtx, id, '<name>', 'update', { forUpdate: true })`
-  inside the operation's `tenantWrite`. The `If-Match` check, `filterNoOpFields` and the `before` of
-  `<name>.updated` all read that row, and the lock holds it until the write commits: a read for a write action
-  without it is refused once a request names an entity tag. A new slug goes through
-  `requireSlugFree(txCtx, row, slug)`. When no sent value differs from the locked row, the operation calls
-  `requirePreconditionsChecked` and returns that row. A query of the module's own that writes or looks up by
-  id narrows to the request with `requestOrganizationWhere(ctx, <name>sTable)`.
+  inside the operation's `tenantWrite`. The `If-Match` check and the `before` of `<name>.updated` read that
+  row, and the lock holds it until the write commits: a read for a write action without it is refused once a
+  request names an entity tag. A new slug goes through `requireSlugFree(txCtx, row, slug)`. Then
+  `writeChannelUpdate(txCtx, '<name>', row, values)` writes the fields that differ and dispatches
+  `<name>.updated`; when none differs it answers the locked row with `written: false`. A publish
+  (`publish-organization.ts`) calls it with `{ publishedAt }` after its `publishedAt !== null` return. A query
+  of the module's own that looks up by id narrows to the request with
+  `requestOrganizationWhere(ctx, <name>sTable)`.
 - **Delete**: the handler calls `deleteChannelsOp(ctx, '<name>', ids)`, which splits the ids by permission
   and then, in one `tenantWrite`, deletes inside the request's organization and dispatches `<name>.deleted`. The
   organization's own delete marks its tenant and is no example.
-- Every write of a channel row dispatches in its transaction: `<name>.updated` for an update, a publish and an
-  archive (`archiveChannelOp`), `<name>.deleted` for a delete.
+- Every write of a channel row dispatches in its transaction: `writeChannelUpdate` sends `<name>.updated` for an
+  update and a publish, `archiveChannelOp` for an archive, and `deleteChannelsOp` sends `<name>.deleted`.
 - Mocks (`organization-mocks.ts`): the response mock takes its membership from `mockMembershipOf(key, row)`,
   which reads the channel type, tenant and ancestor ids off the mocked row.
 - The policy case needs elevation and self lines ([Permissions](../../docs/PERMISSIONS.md#the-policy-consulted)).
+- A channel an LTI context becomes ([LTI](../../docs/LTI.md)): `ltiContextChannelType` answers it and
+  `createLtiContextChannel` creates it, both in the pinned `auth/flows/lti/lti-context-channel.app.ts`. The
+  create inserts through `insertWithinTenantQuota` and dispatches `<name>.created` with the member context the
+  launch hands it. `ltiContextTypes` in `lti-platform/launch-context.app.ts` says which LIS context types it is.
+- A seed, if the user wants channels to look at: `backend/scripts/seeds/NN-<name>.seed.ts` from
+  `10-organization.seed.ts`, each channel with its creator's membership.
 
 ### Frontend
 
@@ -308,19 +328,23 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   slot context with
   `declare module '~/lib/placements' { interface ChannelEntityByType { <name>: Enriched<Name> } }`.
 - `frontend/src/routes-config.app.tsx`: `<name>: { path: '/$tenantId/$organizationSlug/<name>/$slug' }`.
-  The params keep these names: every link to the channel fills `organizationSlug` and `slug`.
+  The params keep these names: every link to the channel fills `organizationSlug` and `slug`. A channel an
+  LTI context becomes also takes an entry in `embeddedChannelRouteConfig` there, with its route under
+  `frontend/src/routes/embed/`, built like `organization.tsx` in that folder.
 - `shared/config/config.default.ts`: an entry in `menuStructure`, and `arrangements['<name>.tabs']` when
   its tabs need an `order` other than their declared one, or a template tab is `hidden`.
 - Routes under `frontend/src/routes/_app/$tenantId.$organizationSlug/<name>.$slug/`, built like the
   `organization/` folder: `route.tsx` with `tabsSlot: '<name>.tabs'` and a `beforeLoad` that resolves
   the channel from the slug (`resolveChannelBySlug`), puts only its id in the route context (a `head`
-  and a component read the row from the query cache) and calls `guardNavTabs`
-  with `slotConfig: channelSlotConfig(<name>, '<name>.tabs')`; `members.tsx`, `settings.tsx` (`<ChannelSettingsPage entity={…} />`, with a
-  `settings-tools.tsx` built from the `*ToolBase` helpers) and `$tool.tsx` for slot tabs. Logic goes
+  reads the name with `cachedChannelName('<name>', id)`, a component the row from the query cache) and calls
+  `guardChannelTabs(matches, '<layout route id>', <name>)`, which guards on the slot and the actions the
+  tab bar reads; `members.tsx`, `settings.tsx` (`<ChannelSettingsPage entity={…} />`, with a
+  `settings-tools.tsx` built from the `*ToolBase` helpers, whose forms take
+  `onSaved={useFollowSavedChannel(<name>)}`) and `$tool.tsx` for slot tabs. Logic goes
   in the module's `route-logic.ts`. A channel has several route components: each takes a file of its
   own under `route-components/`, which imports its page statically.
-- `frontend/src/background-fill.app.ts`: a `case '<name>'` that calls `addMembersQuery('<name>')`
-  and pushes the canonical options of the products below it.
+- `frontend/src/background-fill.app.ts`: an entry `<name>: (place) => [...]` with the canonical options
+  of the products below it, which the type check asks for. The fill adds the channel's members itself.
 - Locale keys in `shared/locales/en/common.app.json`: `<name>`, `<name>_other`, `tab_<name>s.text` when it is a
   tab of its parent, and the texts of its pages.
 
@@ -340,10 +364,14 @@ Rows that already exist need a data migration that gives them the new id column.
   column `keywords` reaches no client and registers nowhere. Model:
   [Sync engine](../../docs/SYNC_ENGINE.md#yjs).
 - **Drafts** ([Sync engine](../../docs/SYNC_ENGINE.md#drafts)): spread `...publishedColumn`
-  (`backend/src/db/utils/published-column.ts`) into the table and generate again. Publishing is a
-  route of its own: read the row with `getValidProduct(txCtx, id, '<name>', 'update', { forUpdate: true })`,
-  return a published row as it is, store `<name>Contract.resolveServerFieldOps(row, { publishedAt })`
-  and dispatch `<name>.updated`.
+  (`backend/src/db/utils/published-column.ts`) into the table and generate again. On a table that already
+  holds rows, add `UPDATE <table> SET published_at = created_at` to the migration: without it every stored
+  row becomes a draft. Publishing is a route of its own: read the row with
+  `getValidProduct(txCtx, id, '<name>', 'update', { forUpdate: true })`, return a published row as it is, and
+  write any other with
+  `writeServerUpdate(txCtx, { entityType: '<name>', table, entity: row }, { publishedAt: getIsoDate() }, undefined)`
+  (`entities/operations/update-products.ts`), which stores the server's `stx` and dispatches `<name>.updated`
+  with the fields it accepted.
 - **Kept range answers** ([Sync engine](../../docs/SYNC_ENGINE.md#kept-answers)): on the list route
   `xCache: [keptRangeAnswers('<name>')]`, as attachment does. Only for a list whose range answer
   depends on the reader class and the URL alone: a field that differs per user rules it out.
@@ -355,11 +383,13 @@ Rows that already exist need a data migration that gives them the new id column.
   Write `<name>VisitorView`, a `VisitorView` whose schema holds what a visitor reads and no id but the row's own
   and its files', copied from `attachment-visitor-view.ts`, and mount
   `{ path: '/share/tenants/:tenantId/<plural>', app: visitorHandlers('<name>', <name>VisitorView, <name>Tags) }`,
-  which adds the visitor's `~open-share` and `~presign-share-urls` and unfurls the type's share links. On the
-  frontend, copy the attachment's `useSharedAttachment` and `useSharedAttachmentUrls` into `query.ts` and its
-  `attachment-visitor-view.tsx` as the type's visitor view, which the module's `product` declares lazily as `visitorView`.
-  Offer the share in the row menu with `ShareLinkForm` over the type's `~share` and `~unshare` mutations
-  (`share-attachment.tsx`), and show `ShareStatusLabel` in a column.
+  which adds the visitor's `~open-share` and unfurls the type's share links. On the frontend, copy the attachment's
+  `useSharedAttachment` into `query.ts`, and render the type's visitor view, which the module's `product` declares
+  lazily as `visitorView`, inside `VisitorRead` (`attachment-visitor-view.tsx`). It signs the row's attachments with
+  the attachment module's `useSharedAttachmentUrls`, which sends the share's type to the one
+  `presignAttachmentShareUrls` of every type. The type's `~share` and `~unshare` mutations spread
+  `shareMutationOptions`. Offer the share in the row menu with `ShareLinkForm` over them (`share-attachment.tsx`), and
+  show `ShareStatusLabel` in a column.
 - **Notifications**: `notifications: {}` in the backend module's `product` (or the readers of
   `ModuleNotifications` in `notification-sources.ts`), and `deepLinkParam` in the frontend
   `product` declaration: the search param that opens one row on the page that lists it.

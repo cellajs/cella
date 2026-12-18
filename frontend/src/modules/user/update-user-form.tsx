@@ -13,7 +13,7 @@ import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { InputFormField } from '~/modules/common/form-fields/input-form-field';
 import { SelectLanguage } from '~/modules/common/form-fields/select-language';
-import { SlugFormField } from '~/modules/common/form-fields/slug-form-field';
+import { SlugFormField, showTakenSlug } from '~/modules/common/form-fields/slug-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { Checkbox } from '~/modules/ui/checkbox';
@@ -57,6 +57,7 @@ export function UpdateUserForm({ user }: UpdateUserFormProps) {
         form.reset(formValuesOf(formSchema, updatedUser));
         overlay?.close();
       },
+      onError: showTakenSlug(form),
     });
   };
 

@@ -5,12 +5,12 @@ import { type ReactNode, Suspense } from 'react';
 import { appConfig, type ChannelEntityType } from 'shared';
 import type { ToolsConfig } from 'shared/tools-config';
 import {
-  type ChannelEntityContext,
   channelSlotConfig,
   getTools,
   type PlacementAction,
   type PlacementDescriptor,
   resolvePlacementList,
+  type SlotContexts,
 } from '~/lib/placements';
 import { AsideAnchor } from '~/modules/common/aside-anchor';
 import { PageAside } from '~/modules/common/page/aside';
@@ -19,11 +19,12 @@ import { heldChannelRoles } from '~/modules/entities/channel-roles';
 import { useCan } from '~/modules/entities/use-can';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 
-type ChannelSettingsHost<C extends ChannelEntityType> = ChannelEntityContext<C> & { entityType: C; toolsConfig: ToolsConfig };
+/** Typed by the slot's own context, which stays one type per channel type in an app with several. */
+type ChannelSettingsHost<C extends ChannelEntityType> = SlotContexts[`${C}.settings`] & { entityType: C; toolsConfig: ToolsConfig };
 
 interface ChannelSettingsSection<C extends ChannelEntityType> extends PlacementDescriptor {
   order: number;
-  render: (entity: ChannelEntityContext<C>) => ReactNode;
+  render: (entity: SlotContexts[`${C}.settings`]) => ReactNode;
 }
 
 /** @public On an archived channel the tools needing `update` hide; those needing `archive` or `delete` stay. */

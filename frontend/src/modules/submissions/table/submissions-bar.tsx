@@ -7,7 +7,7 @@ import type { Submission } from 'sdk';
 import { appConfig } from 'shared';
 import { openDeleteDialog } from '~/modules/common/confirm/open-confirm';
 import { TableBarButton } from '~/modules/common/data-table/table-bar-button';
-import { TableBarShell, tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
+import { TableBarShell } from '~/modules/common/data-table/table-bar-shell';
 import type { BaseTableBarProps } from '~/modules/common/data-table/types';
 import { DeleteSubmissions } from '~/modules/submissions/delete-submissions';
 import { fetchSubmissionsForExport, useSendApprovalInviteMutation } from '~/modules/submissions/query';
@@ -16,15 +16,13 @@ import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type SubmissionsTableBarProps = BaseTableBarProps<Submission, SubmissionsRouteSearchParams>;
 
-export function SubmissionsTableBar({ selected, queryKey, searchVars, setSearch, columnState, clearSelection }: SubmissionsTableBarProps) {
+export function SubmissionsTableBar({ selected, queryKey, searchVars, filters, columnState, clearSelection }: SubmissionsTableBarProps) {
   const { t } = useTranslation();
   const total = useListQueryTotal(queryKey);
 
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
 
   const uninvited = selected.filter((submission) => submission.kind === 'waitlist' && !submission.invited);
-
-  const barFilters = tableBarFilters({ searchVars, setSearch, clearSelection, reset: { q: '' } });
 
   const { mutate: invite } = useSendApprovalInviteMutation();
 
@@ -41,8 +39,7 @@ export function SubmissionsTableBar({ selected, queryKey, searchVars, setSearch,
 
   return (
     <TableBarShell
-      {...barFilters}
-      {...{ searchVars, total }}
+      {...{ filters, searchVars, total }}
       resource="c:submission"
       searchName="submissionSearch"
       viewMenu={{

@@ -1,17 +1,7 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import {
-  batchDeleteMembers,
-  checkMemberInvite,
-  getUser,
-  inviteMembers,
-  listInvitations,
-  listMembers,
-  listOrganizations,
-  listUsers,
-  updateMembership,
-} from 'sdk';
+import { batchDeleteMembers, checkMemberInvite, getUser, inviteMembers, listInvitations, listMembers, listUsers, updateMembership } from 'sdk';
 import { appConfig, type ChannelEntityType, type EntityRole, policyMatrix } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -68,9 +58,24 @@ const operationsNamingAPerson = async () => {
   );
 };
 
+/** Each channel type's list that takes `memberUserId`: a get at the collection that the type's id follows in a path. */
+const channelListsNamingAPerson = async () => {
+  const { baseApp } = await import('#/routes');
+  const { paths = {} } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'people', version: '0' } });
+  return appConfig.channelEntityTypes.flatMap((channelType) =>
+    Object.entries(paths).flatMap(([path, { get }]) => {
+      const takesMember = get?.parameters?.some((parameter) => 'name' in parameter && parameter.name === 'memberUserId');
+      const byId = `${path.slice(path.lastIndexOf('/'))}/{${appConfig.entityIdColumnKeys[channelType]}}`;
+      return get && takesMember && Object.keys(paths).some((other) => other.endsWith(byId)) ? [{ operationId: String(get.operationId), path }] : [];
+    }),
+  );
+};
+
 /** A member whose role reads no one gets an outsider's answer on every route that names a person. */
 describe('who sees whom', async () => {
   const call = await createAppClient();
+  const { baseApp } = await import('#/routes');
+  const channelLists = await channelListsNamingAPerson();
   const db = getSeedDb();
   let org: { id: string; tenantId: string };
   let target: Session;
@@ -109,10 +114,16 @@ describe('who sees whom', async () => {
       const answer = await call(getUser, { path: { userId: target.id }, headers: headersOf(reader) });
       return answer.response.status === 200 || refused(answer, 'getUser');
     },
-    listOrganizations: async ({ reader }) => {
-      const answer = await call(listOrganizations, { query: { memberUserId: target.id }, headers: headersOf(reader) });
-      return answer.response.status === 200 || refused(answer, 'listOrganizations');
-    },
+    ...Object.fromEntries(
+      channelLists.map(({ operationId, path }) => [
+        operationId,
+        async ({ reader }: Askers) => {
+          const url = path.replace('{tenantId}', org.tenantId).replace('{organizationId}', org.id);
+          const answer = await baseApp.request(`${url}?${new URLSearchParams({ memberUserId: target.id })}`, { headers: headersOf(reader) });
+          return answer.status === 200 || refused(answer, operationId);
+        },
+      ]),
+    ),
     listMembers: async ({ reader }) => {
       const answer = await call(listMembers, { path: orgPath(), query: channel(), headers: headersOf(reader) });
       if (answer.response.status !== 200) return refused(answer, 'listMembers');
@@ -194,7 +205,7 @@ describe('who sees whom', async () => {
     });
 
     // The users table keeps the system role's reach; inside the organization the admin acts only as a member.
-    const systemSurfaces = ['listUsers', 'listUsers search', 'getUser', 'listOrganizations'];
+    const systemSurfaces = ['listUsers', 'listUsers search', 'getUser', ...channelLists.map(({ operationId }) => operationId)];
 
     it.each(Object.keys(surfaces))('%s: finds every member only through the users table', async (surface) => {
       expect(await surfaces[surface]?.(askers)).toBe(systemSurfaces.includes(surface));

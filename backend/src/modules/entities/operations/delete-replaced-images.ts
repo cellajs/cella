@@ -6,8 +6,7 @@ import { baseDb } from '#/db/db';
 import { imageFields } from '#/db/storage-columns';
 import { tenantReadById } from '#/db/tenant-transaction';
 import { deleteStoredObjects, isObjectStorageConfigured, publicKeyOf } from '#/lib/object-storage';
-import { findExistingAttachmentKeys } from '#/modules/attachment/attachment-queries';
-import { findNamedImageKeys } from '#/modules/entities/entities-queries';
+import { findNamedFileKeys, findNamedImageKeys } from '#/modules/entities/entities-queries';
 import { log } from '#/utils/logger';
 
 type ImageValues = Partial<Record<(typeof imageFields)[number], unknown>>;
@@ -41,7 +40,7 @@ export async function deleteReplacedImages({ holder, before, after }: DeleteRepl
     const [images, attachments] = await Promise.all([
       findNamedImageKeys({ var: { db: baseDb } }, { keys, holder }),
       'tenantId' in holder
-        ? tenantReadById(holder.tenantId, (db) => findExistingAttachmentKeys({ var: { db } }, { tenantId: holder.tenantId, keys }))
+        ? tenantReadById(holder.tenantId, (db) => findNamedFileKeys({ var: { db } }, { tenantId: holder.tenantId, keys }))
         : new Set<string>(),
     ]);
     const unnamed = keys.filter((key) => !images.has(key) && !attachments.has(key));

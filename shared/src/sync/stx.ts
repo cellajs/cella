@@ -8,5 +8,4 @@ export const stxSchema = z.object({
   sourceId: z.string().max(64).describe('Tab/instance identifier for echo prevention'),
   // A row whose stx holds no HLC timestamps reads as one with none.
   fieldTimestamps: z.record(z.string(), z.string()).default({}),
-  replayed: z.boolean().optional().describe('Set on a paused offline mutation being replayed: its field timestamps then arbitrate as intent time'),
 });

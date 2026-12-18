@@ -3,6 +3,7 @@
 import { useSearchParams } from '~/hooks/use-search-params';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
 import { orderBySort } from '~/modules/common/data-table/order-by-sort';
+import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { usersListQueryOptions } from '~/modules/user/query';
@@ -22,14 +23,15 @@ export function UsersTable() {
 
   const queryOptions = usersListQueryOptions(search);
   const list = useInfiniteRows(queryOptions);
-  const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(list.rows);
+  const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', role: undefined, accounts: [] } });
+  const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(list.rows, filters.filterKey);
 
   return (
     <>
       <UsersTableBar
         queryKey={queryOptions.queryKey}
         searchVars={{ q, role, accounts, orderBy }}
-        {...{ selected, columnState, setSearch, clearSelection }}
+        {...{ selected, columnState, filters, setSearch, clearSelection }}
       />
       <SearchScope q={q}>
         <DataTable<BaseUser>
@@ -37,8 +39,8 @@ export function UsersTable() {
             ...list,
             rowKeyGetter: rowKeyById,
             columns: columnState.columns,
-            isFiltered: role !== undefined || accounts.length > 0 || !!q,
-            onResetFilters: () => setSearch({ q: '', role: undefined, accounts: [] }),
+            isFiltered: filters.isFiltered,
+            onResetFilters: filters.onResetFilters,
             selectedRows: selectedRowIds,
             onSelectedRowsChange,
             sortColumns,

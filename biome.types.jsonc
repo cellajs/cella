@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-18, 6f3e22be)
 {
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   // Rules that read types make Biome scan the whole project, which an editor's Biome process keeps in memory.

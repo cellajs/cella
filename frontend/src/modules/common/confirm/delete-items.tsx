@@ -11,7 +11,7 @@ export interface DeleteItemsProps<TItem, TVariables> {
   toVariables: (items: TItem[]) => TVariables;
   /** After the delete succeeds while the confirm is still open, or right after `mutate` when `optimistic`. */
   onDeleted?: () => void;
-  resource?: TKey;
+  resource: TKey;
   /** Interpolated with `resource`, e.g. `c:remove_resource`. */
   label?: TKey;
   /** For a delete that queues offline: finishes right after `mutate` and allows the press offline. */

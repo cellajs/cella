@@ -43,11 +43,7 @@ A client follows the challenge to the OAuth service and retries with an access t
 You opt a route in with `xMcpTool` in its `xRoute` config:
 
 ```ts
-xMcpTool: {
-  description: 'Rename an attachment or replace its description.',
-  approvalRequired: true,
-  entity: 'attachment',
-},
+xMcpTool: { entity: 'attachment' },
 ```
 
 Its guards must accept an access token, since a tool call carries nothing else. A tool route behind a cookie-only guard is refused when its module loads.
@@ -57,14 +53,15 @@ The OpenAPI spec shows it under `x-mcp-tool`. The rest of a tool is derived from
 | Tool field | Source |
 | --- | --- |
 | `name` | The route's `operationId`: its key in `createXRoutes` unless set |
+| `title`, `description` | The route's `summary` and `description`: a model reads both |
 | `inputSchema` | The route's request: path params minus the tenant and organization the endpoint already resolved, the query, and the body |
 | Scope, also in `_meta.scope` | `entity` with the method: `GET` needs `<entity>:read`, anything else `<entity>:write` |
-| `annotations` | Read-only, destructive and idempotent hints from the method |
+| `annotations` | Hints from the method. A `GET` is read-only, any other is destructive: a client asks its user first |
 
 - **Every tool listed.** `tools/list` includes tools the access token may not call. A client sees what to step up to.
 - **JSON result.** The route's JSON answer is the tool result.
-- **Errors as results.** A permission or domain error from the route is a tool result a model can act on.
-- **Invalid params.** Refused arguments or an unknown MCP tool answer a JSON-RPC invalid-params error.
+- **Errors as results.** A refused argument, a permission error or a domain error from the route is a tool result a model can act on.
+- **Unknown tool.** A name no tool has answers a JSON-RPC invalid-params error.
 
 The template registers the attachment routes as MCP tools. Your app can add `xMcpTool` to any organization route that answers JSON. Not every operation is a tool, on purpose.
 

@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { LogOutIcon, ShieldCheckIcon } from 'lucide-react';
+import { LogOutIcon, ShieldCheckIcon, SparkleIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type FederationKey, isFederationKey } from 'shared';
 import { DeviceTile } from '~/modules/auth/account/device-tile';
@@ -33,6 +33,8 @@ const sessionStatus = (session: Session): keyof typeof statuses => {
 interface SessionTileProps {
   session: Session;
   isCurrentDevice?: boolean;
+  /** The list shows the badge on one session of a new browser, never the browser in use. */
+  showNewDevice: boolean;
   /** Absent in the history list: a revoked or expired session has nothing left to revoke. */
   onRevoke?: (sessionIds: string[]) => void;
   loading?: boolean;
@@ -42,7 +44,7 @@ interface SessionTileProps {
 type DeclaredFederation = string extends FederationKey ? never : FederationKey;
 const isDeclaredFederation = (method: string): method is DeclaredFederation => isFederationKey(method);
 
-export function SessionTile({ session, isCurrentDevice, onRevoke, loading }: SessionTileProps) {
+export function SessionTile({ session, isCurrentDevice, showNewDevice, onRevoke, loading }: SessionTileProps) {
   const { t, i18n } = useTranslation();
   const authMethodLabel = (method: Session['authMethod']) => (isDeclaredFederation(method) ? appConfig.federations[method].name : t(`c:${method}`));
 
@@ -65,7 +67,12 @@ export function SessionTile({ session, isCurrentDevice, onRevoke, loading }: Ses
             </span>
           )}
           {isCurrentDevice && <Badge variant="outline">{t('c:this_device')}</Badge>}
-          {session.newDevice && !session.current && !isCurrentDevice && <Badge variant="warning">{t('c:new_device')}</Badge>}
+          {showNewDevice && (
+            <span className="text-warning flex shrink-0 items-center gap-1">
+              <SparkleIcon className="size-3.5" />
+              <span className="text-xs font-medium max-sm:sr-only">{t('c:new_device')}</span>
+            </span>
+          )}
         </>
       }
       meta={
@@ -89,6 +96,10 @@ export function SessionTile({ session, isCurrentDevice, onRevoke, loading }: Ses
           )}
           <ExpandableTileDetail label={t('c:auth_method')}>{authMethodLabel(session.authMethod)}</ExpandableTileDetail>
           {countryName && <ExpandableTileDetail label={t('c:country')}>{countryName}</ExpandableTileDetail>}
+          {session.deviceOs && session.deviceOsVersion && (
+            <ExpandableTileDetail label={t('c:system')}>{`${session.deviceOs} ${session.deviceOsVersion}`}</ExpandableTileDetail>
+          )}
+          {session.ipAsnName && <ExpandableTileDetail label={t('c:network')}>{session.ipAsnName}</ExpandableTileDetail>}
         </>
       }
       actions={

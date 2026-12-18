@@ -7,6 +7,7 @@ import type { IconComponent } from '~/modules/common/icons/types';
 import { StatusDot, type StatusDotVariant } from '~/modules/common/status-dot';
 import { AccordionContent } from '~/modules/ui/accordion';
 import { Card } from '~/modules/ui/card';
+import { HelpText } from '~/modules/ui/help-toggle';
 import { cn } from '~/utils/cn';
 
 export const variantTextClasses: Record<StatusDotVariant, string> = {
@@ -127,18 +128,32 @@ export function ExpandableTileDetail({ label, wide, children }: ExpandableTileDe
 
 interface TileListHeadingProps {
   title: string;
+  /** Shown from one up. */
   count: number;
+  /** Opens from a help toggle beside the title. */
+  help?: ReactNode;
   className?: string;
   children?: ReactNode;
 }
 
-export function TileListHeading({ title, count, className, children }: TileListHeadingProps) {
+export function TileListHeading({ title, count, help, className, children }: TileListHeadingProps) {
+  const heading = (
+    <h3 className="group-label">
+      {title}
+      {count > 0 && <span className="text-muted-foreground ml-3 font-normal">{count}</span>}
+    </h3>
+  );
+
+  if (help)
+    return (
+      <HelpText content={help} action={children} className={className}>
+        {heading}
+      </HelpText>
+    );
+
   return (
     <div className={cn('flex items-center justify-between gap-2', children && 'min-h-9', className)}>
-      <h3 className="group-label">
-        {title}
-        <span className="text-muted-foreground ml-3 font-normal">{count}</span>
-      </h3>
+      {heading}
       {children}
     </div>
   );

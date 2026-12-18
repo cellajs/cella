@@ -142,11 +142,11 @@ describe('Product batch parts', async () => {
     const stx = createServerStx();
     dispatched.deleted.length = 0;
 
-    const { allowedIds } = await splitDeleteByPermission(ctx, attachmentsTable, 'attachment', [deleted, kept], stx);
     // Opened without `includeDeleted`: the tombstone must not depend on how its caller opened the transaction.
-    const tombstoned = await tenantWrite(ctx, (txCtx) =>
-      tombstoneProducts(txCtx, { entityType: 'attachment', table: attachmentsTable, ids: allowedIds.filter((id) => id !== kept), stx }),
-    );
+    const tombstoned = await tenantWrite(ctx, async (txCtx) => {
+      const { allowedIds } = await splitDeleteByPermission(txCtx, attachmentsTable, 'attachment', [deleted, kept]);
+      return tombstoneProducts(txCtx, { entityType: 'attachment', table: attachmentsTable, ids: allowedIds.filter((id) => id !== kept), stx });
+    });
 
     expect(tombstoned.map(({ id }) => id)).toEqual([deleted]);
     expect(await stored([deleted, kept])).toMatchObject({ [deleted]: { deleted: true }, [kept]: { deleted: false } });

@@ -27,6 +27,8 @@ const meta = {
     depth: 0,
     isLastChild: false,
     parentIsLastChild: false,
+    joinsToggleAbove: false,
+    joinsToggleBelow: false,
     maxDepth: 3,
     onToggle: () => {},
   },

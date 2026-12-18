@@ -27,8 +27,15 @@ const problemType = (res: Response): Promise<unknown> =>
  * Posts blocks JSON to the backend's materialize route; a 400 is `too-deep` only when its body names the depth.
  * @param editors The window's senders, newest first.
  * @param outsideWriteIds Outside writes the merge holds; a 409 (a retry) means an outside write committed during the POST.
+ * @param editedAt When the log took the newest update of the editors.
  */
-export async function postMaterialize(doc: YjsDocRef, editors: string[], description: string, outsideWriteIds: number[]): Promise<MaterializeResult> {
+export async function postMaterialize(
+  doc: YjsDocRef,
+  editors: string[],
+  description: string,
+  outsideWriteIds: number[],
+  editedAt: string,
+): Promise<MaterializeResult> {
   try {
     const res = await fetch(`${env.BACKEND_INTERNAL_URL}/internal/yjs/materialize`, {
       method: 'POST',
@@ -39,6 +46,7 @@ export async function postMaterialize(doc: YjsDocRef, editors: string[], descrip
         tenantId: doc.tenantId,
         organizationId: doc.organizationId,
         editors,
+        editedAt,
         outsideWriteIds,
         description,
       } satisfies YjsMaterializeRequest),

@@ -154,21 +154,20 @@ export function LtiToolsList({ organization }: { organization: EnrichedOrganizat
 
   return (
     <div className="flex flex-col gap-3">
-      <div>
-        <TileListHeading title={t('c:lti_tools')} count={installations.length}>
-          <Button ref={addButtonRef} className="-mr-2" variant="ghost" size="sm" onClick={openAddDialog}>
-            <PlusIcon />
-            {t('c:add_resource', { resource: t('c:lti_tool') })}
-          </Button>
-        </TileListHeading>
-        <p className="text-muted-foreground text-sm">{t('c:lti_tools.text')}</p>
-      </div>
-      {installations.length > 0 && (
+      <TileListHeading title={t('c:lti_tools')} count={installations.length} help={t('c:lti_tools.text')}>
+        <Button ref={addButtonRef} className="-mr-2" variant="ghost" size="sm" onClick={openAddDialog}>
+          <PlusIcon />
+          {t('c:add_resource', { resource: t('c:lti_tool') })}
+        </Button>
+      </TileListHeading>
+      {installations.length > 0 ? (
         <Accordion value={openTile} onValueChange={setOpenTile} className="flex flex-col gap-2">
           {installations.map((installation) => (
             <LtiInstallationTile key={installation.id} installation={installation} organization={organization} />
           ))}
         </Accordion>
+      ) : (
+        <p className="text-muted-foreground text-sm">{t('c:no_resource_yet', { resource: t('c:lti_tool_other') })}</p>
       )}
     </div>
   );

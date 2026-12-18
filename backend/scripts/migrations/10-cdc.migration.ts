@@ -38,7 +38,7 @@ async function run(): Promise<SideEffectBlock> {
     getTableName(syncBulkWritesTable),
   ].join(', ');
 
-  const migrationSql = `-- The publication CDC reads, and the full old row of every captured table.
+  const migrationSql = `-- The publication CDC reads; the migrate step gives each captured table its full replica identity.
 -- CDC reads it only on a server with wal_level=logical (see compose.yaml).
 DO $$
 BEGIN
@@ -48,12 +48,11 @@ BEGIN
     CREATE PUBLICATION ${cdcPublicationName} FOR TABLE ${tableList};
   END IF;
 END $$;
-${capturedTableNames.map((table) => `ALTER TABLE ${table} REPLICA IDENTITY FULL;`).join('\n')}
 `;
 
   return {
     tag: 'cdc_setup',
-    title: 'CDC publication and replica identity',
+    title: 'CDC publication',
     sql: migrationSql,
     notes: [
       `Captured tables (${capturedTableNames.length}): ${capturedTableNames.join(', ')}`,

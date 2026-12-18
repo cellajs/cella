@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { openDeleteDialog } from '~/modules/common/confirm/open-confirm';
 import { TableBarButton } from '~/modules/common/data-table/table-bar-button';
-import { TableBarShell, tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
+import { TableBarShell } from '~/modules/common/data-table/table-bar-shell';
 import type { BaseTableBarProps } from '~/modules/common/data-table/types';
 import { NamedText } from '~/modules/common/named-text';
 import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
@@ -20,7 +20,7 @@ import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type UsersTableBarProps = BaseTableBarProps<BaseUser, UsersSearch>;
 
-export function UsersTableBar({ selected, queryKey, searchVars, setSearch, columnState, clearSelection }: UsersTableBarProps) {
+export function UsersTableBar({ selected, queryKey, searchVars, filters, setSearch, columnState, clearSelection }: UsersTableBarProps) {
   const { t } = useTranslation();
 
   const total = useListQueryTotal(queryKey);
@@ -30,23 +30,16 @@ export function UsersTableBar({ selected, queryKey, searchVars, setSearch, colum
   const inviteContainerRef = useRef<HTMLDivElement>(null);
 
   const { role, accounts } = searchVars;
-  const barFilters = tableBarFilters({ searchVars, setSearch, clearSelection, reset: { q: '', role: undefined, accounts: [] } });
 
   const roleFilters = useRoleSearchFilter({
     roles: appConfig.systemRoles,
     value: role,
-    onChange: (role) => {
-      clearSelection();
-      setSearch({ role });
-    },
+    onChange: (role) => setSearch({ role }),
   });
 
   // Anonymous accounts stay out until asked for; one filter option toggles them.
   const includesAnonymous = accounts.includes('anonymous');
-  const toggleAnonymous = () => {
-    clearSelection();
-    setSearch({ accounts: includesAnonymous ? [] : ['anonymous'] });
-  };
+  const toggleAnonymous = () => setSearch({ accounts: includesAnonymous ? [] : ['anonymous'] });
   const anonymousOption = { value: 'anonymous', label: t('c:anonymous_accounts'), isSelected: includesAnonymous };
   const searchFilters = {
     groups: [...roleFilters.groups, { key: 'accounts', label: t('c:account'), options: [anonymousOption], onToggle: toggleAnonymous }],
@@ -75,14 +68,13 @@ export function UsersTableBar({ selected, queryKey, searchVars, setSearch, colum
 
   return (
     <TableBarShell
-      {...barFilters}
-      {...{ searchVars, total }}
+      {...{ filters, searchVars, total }}
       viewMenu={columnState}
       resource="c:user"
       searchName="userSearch"
       action={{ icon: UserRoundPlusIcon, label: t('c:invite'), onClick: openInvite }}
       countExtra={
-        !barFilters.isFiltered &&
+        !filters.isFiltered &&
         pending > 0 && (
           <>
             <span aria-hidden className="text-muted-foreground">

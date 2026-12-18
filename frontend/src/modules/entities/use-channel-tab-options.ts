@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ActorRef } from 'sdk';
 import type { EntityActionType, EntityType } from 'shared';
 import { type ArrangedChannel, channelSlotConfig, type PlacementAction } from '~/lib/placements';
-import type { NavTabOptions } from '~/modules/common/page/tab-routes';
+import { guardNavTabs, type NavTabOptions } from '~/modules/common/page/tab-routes';
 import { heldChannelRoles } from '~/modules/entities/channel-roles';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { type CanRow, canAccess, currentAccess, useCan } from '~/modules/entities/use-can';
@@ -21,7 +21,7 @@ export const channelTabActions = (
 ];
 
 /** `channelTabActions` before a route loads; undefined where the memberships cannot be read. */
-export async function loadChannelTabActions(channel: CanRow): Promise<PlacementAction[] | undefined> {
+async function loadChannelTabActions(channel: CanRow): Promise<PlacementAction[] | undefined> {
   const access = await currentAccess();
   return access ? channelTabActions((action, entityType, row) => canAccess(access, action, entityType, row), channel) : undefined;
 }
@@ -42,4 +42,16 @@ export function useChannelTabOptions(channel: TabsChannel): NavTabOptions {
     slotConfig: channelSlotConfig(channel, `${channel.entityType}.tabs`),
     dataTabs: tabs,
   };
+}
+
+/** `beforeLoad` guard of a channel's page tabs, on the slot and actions its tab bar reads. */
+export async function guardChannelTabs(
+  matches: readonly { routeId: string; fullPath: string; params: unknown }[],
+  parentRouteId: string,
+  channel: TabsChannel,
+): Promise<void> {
+  guardNavTabs(matches, parentRouteId, {
+    slotConfig: channelSlotConfig(channel, `${channel.entityType}.tabs`),
+    allowedActions: await loadChannelTabActions(channel),
+  });
 }

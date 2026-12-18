@@ -3,6 +3,7 @@
 import type { StxBase } from 'sdk';
 import { formatHlc } from 'shared/sync/hlc';
 import { uuidv7 } from 'uuidv7';
+import { serverNow } from '~/lib/server-clock';
 
 /** Unique per page load; carried as `stx.sourceId` to recognize this browser tab's echoes on the stream. */
 export const sourceId = uuidv7();
@@ -12,7 +13,7 @@ let lastCounter = 0;
 
 /** Format `millis:counter:source`; lexicographic comparison gives causal ordering. */
 function createHLC(): string {
-  const now = Date.now();
+  const now = serverNow();
   if (now > lastTimestamp) {
     lastTimestamp = now;
     lastCounter = 0;
@@ -32,10 +33,7 @@ function createFieldTimestamps(fieldNames: string[]): Record<string, string> {
 /** Creates carry no field timestamps: the server assigns the initial values. */
 export const createStxForCreate = (): StxBase => ({ mutationId: uuidv7(), sourceId, fieldTimestamps: {} });
 
-/**
- * Build it when the edit is made: an update that pauses offline is arbitrated by its per-field HLC timestamps.
- * An online write is ordered by server arrival: a skewed device clock cannot lose it.
- */
+/** Build it when the edit is made: the HLC timestamps tell the server when, however long the write waits or is sent again. */
 export function createStxForUpdate(scalarFieldNames: string[] = []): StxBase {
   return { mutationId: uuidv7(), sourceId, fieldTimestamps: createFieldTimestamps(scalarFieldNames) };
 }

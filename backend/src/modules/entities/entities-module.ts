@@ -3,6 +3,7 @@
 import { defineBackendModule } from '#/lib/module';
 import { entityHandlers } from '#/modules/entities/entities-handlers';
 import { clearDeletedStorage } from '#/modules/entities/operations/clear-deleted-storage';
+import { unusedUploadsQueue } from '#/modules/entities/operations/delete-unused-uploads';
 import { runRetention } from '#/modules/entities/operations/run-retention';
 
 defineBackendModule({
@@ -19,6 +20,7 @@ defineBackendModule({
     // A database's first retention run may remove a large backlog.
     { name: 'retention', cron: '15 3 * * *', run: () => runRetention(), expireInSeconds: 4 * 60 * 60 },
   ],
+  queues: [unusedUploadsQueue],
   routes: [{ path: '/', app: entityHandlers }],
   // Sent to a channel's readers when its row is updated (an archive too) or deleted, except an organization's delete.
   signals: [

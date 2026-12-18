@@ -719,7 +719,7 @@
       },
       {
         "table": "devices",
-        "what": "Known devices",
+        "what": "Known devices, with their push subscription",
         "period": "deviceDays",
         "days": 400,
         "anchor": "lastSignIn",
@@ -816,26 +816,6 @@
         "days": 30,
         "anchor": "creation",
         "job": "retention"
-      },
-      {
-        "table": "push_subscriptions",
-        "what": "Push subscriptions",
-        "period": "deviceDays",
-        "days": 400,
-        "anchor": "lastSeen",
-        "job": "retention"
-      },
-      {
-        "table": "push_subscriptions",
-        "what": "Push subscriptions beyond the cap per user",
-        "period": null,
-        "days": 0,
-        "anchor": "cap",
-        "job": "retention",
-        "cap": {
-          "key": "maxPushSubscriptionsPerUser",
-          "count": 20
-        }
       },
       {
         "table": "sync_bulk_writes",
@@ -2002,11 +1982,7 @@
               "maxLength": 33
             },
             "maxProperties": 100,
-            "description": "Per-field HLC timestamps for scalar fields being changed"
-          },
-          "replayed": {
-            "type": "boolean",
-            "description": "Set on a paused offline mutation being replayed: its field timestamps then arbitrate as intent time"
+            "description": "When each changed scalar field was edited, as an HLC timestamp: a later edit of the field wins. A field left out counts as edited on arrival."
           }
         },
         "required": ["mutationId", "sourceId", "fieldTimestamps"],
@@ -2213,6 +2189,10 @@
                   "type": ["string", "null"],
                   "maxLength": 255
                 },
+                "deviceOsVersion": {
+                  "type": ["string", "null"],
+                  "maxLength": 255
+                },
                 "browser": {
                   "type": ["string", "null"],
                   "maxLength": 255
@@ -2241,6 +2221,10 @@
                   "type": ["integer", "null"],
                   "minimum": -2147483648,
                   "maximum": 2147483647
+                },
+                "ipAsnName": {
+                  "type": ["string", "null"],
+                  "maxLength": 255
                 },
                 "deviceIdHash": {
                   "type": ["string", "null"],
@@ -2281,6 +2265,7 @@
                 "deviceName",
                 "deviceType",
                 "deviceOs",
+                "deviceOsVersion",
                 "browser",
                 "authMethod",
                 "connectionId",
@@ -2288,6 +2273,7 @@
                 "ipSubnetHash",
                 "ipRegionCode",
                 "ipAsn",
+                "ipAsnName",
                 "deviceIdHash",
                 "createdAt",
                 "expiresAt",
@@ -2360,6 +2346,7 @@
               "deviceName": "Firefox on Windows",
               "deviceType": "desktop",
               "deviceOs": "iOS",
+              "deviceOsVersion": null,
               "browser": "Edge",
               "authMethod": "passkey",
               "connectionId": null,
@@ -2367,6 +2354,7 @@
               "ipSubnetHash": null,
               "ipRegionCode": null,
               "ipAsn": null,
+              "ipAsnName": null,
               "deviceIdHash": "9ad4a3a84be73e1e9b96a7acab442bcb",
               "revokedAt": null,
               "revocationReason": null,
@@ -4813,13 +4801,11 @@
         "operationId": "listAttachments",
         "tags": ["attachments", "cella", "product"],
         "summary": "Get attachments",
-        "description": "Returns a paginated list of attachments for the organization.",
+        "description": "Lists the attachments of the organization, with optional search, sorting and paging. Returns metadata and the description as text.",
         "x-enabled-by": {
           "product": "attachment"
         },
         "x-mcp-tool": {
-          "description": "List attachments of the organization with optional search, sorting and paging. Returns metadata and the description as text.",
-          "approvalRequired": false,
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
@@ -5327,7 +5313,7 @@
         "operationId": "getAttachment",
         "tags": ["attachments", "cella", "product"],
         "summary": "Get attachment",
-        "description": "Returns a single attachment by ID.",
+        "description": "Returns one attachment: its metadata and the description as text.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -5379,8 +5365,6 @@
           "product": "attachment"
         },
         "x-mcp-tool": {
-          "description": "Read one attachment: its metadata and the description as text.",
-          "approvalRequired": false,
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
@@ -5493,8 +5477,6 @@
           "product": "attachment"
         },
         "x-mcp-tool": {
-          "description": "Rename an attachment or replace its description.",
-          "approvalRequired": true,
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
@@ -6030,13 +6012,11 @@
         "operationId": "batchUpdateAttachments",
         "tags": ["attachments", "cella", "product"],
         "summary": "Update attachments",
-        "description": "Updates up to 50 attachments in one transaction. A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.",
+        "description": "Renames up to 50 attachments or replaces their descriptions, each with its own ops, in one transaction. A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.",
         "x-enabled-by": {
           "product": "attachment"
         },
         "x-mcp-tool": {
-          "description": "Rename several attachments in one call, each with its own ops.",
-          "approvalRequired": true,
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
@@ -6436,8 +6416,6 @@
           "product": "attachment"
         },
         "x-mcp-tool": {
-          "description": "Delete attachments by id. Their stored files are kept for the deleted-items period, then deleted with the rows.",
-          "approvalRequired": true,
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
@@ -6466,13 +6444,6 @@
           "required": true,
           "content": {
             "application/json": {
-              "example": {
-                "ids": ["bad021eb-efc6-48ff-835e-959b96d6abdd"],
-                "stx": {
-                  "mutationId": "1e28e2e5-16f2-4797-bc41-af1ed28cb3e9",
-                  "sourceId": "da45143d-83be-4b7e-930a-8ada9fa25470"
-                }
-              },
               "schema": {
                 "type": "object",
                 "properties": {
@@ -6502,7 +6473,14 @@
                     "required": ["mutationId", "sourceId"]
                   }
                 },
-                "required": ["ids"]
+                "required": ["ids"],
+                "example": {
+                  "ids": ["0193f5a2-7c4e-7b1d-9a3f-5e8c2d1b4a60"],
+                  "stx": {
+                    "mutationId": "0193f5a2-7c4f-7e2a-8b5c-6f9d3e2c5b71",
+                    "sourceId": "0193f5a2-6d10-7f3b-a46d-7a0e4f3d6c82"
+                  }
+                }
               }
             }
           }
@@ -6954,8 +6932,8 @@
         "security": [],
         "operationId": "presignAttachmentShareUrls",
         "tags": ["attachments", "cella", "product"],
-        "summary": "Get presigned URLs of a shared attachment",
-        "description": "Signs download URLs for up to 50 files of the attachment a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte.",
+        "summary": "Get presigned URLs of a share",
+        "description": "Signs download URLs for up to 50 files of the row a share code opens, of every type with a visitor view: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte. So does a type other than the row's.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -6984,6 +6962,11 @@
                     "maxLength": 12,
                     "description": "The code of the share link, from the fragment of the page it opens."
                   },
+                  "entityType": {
+                    "type": "string",
+                    "enum": ["attachment", "bundle"],
+                    "description": "The type of the row the share code opens, from the path of the page it opens."
+                  },
                   "items": {
                     "type": "array",
                     "items": {
@@ -7005,7 +6988,7 @@
                     "maxItems": 50
                   }
                 },
-                "required": ["shareCode", "items"]
+                "required": ["shareCode", "entityType", "items"]
               }
             }
           }
@@ -7776,6 +7759,10 @@
                             "type": ["string", "null"],
                             "maxLength": 255
                           },
+                          "deviceOsVersion": {
+                            "type": ["string", "null"],
+                            "maxLength": 255
+                          },
                           "browser": {
                             "type": ["string", "null"],
                             "maxLength": 255
@@ -7804,6 +7791,10 @@
                             "type": ["integer", "null"],
                             "minimum": -2147483648,
                             "maximum": 2147483647
+                          },
+                          "ipAsnName": {
+                            "type": ["string", "null"],
+                            "maxLength": 255
                           },
                           "deviceIdHash": {
                             "type": ["string", "null"],
@@ -7837,6 +7828,7 @@
                           "deviceName",
                           "deviceType",
                           "deviceOs",
+                          "deviceOsVersion",
                           "browser",
                           "authMethod",
                           "connectionId",
@@ -7844,6 +7836,7 @@
                           "ipSubnetHash",
                           "ipRegionCode",
                           "ipAsn",
+                          "ipAsnName",
                           "deviceIdHash",
                           "createdAt",
                           "expiresAt",
@@ -9913,7 +9906,7 @@
             "description": "Launch not valid\n\nA page naming the check the launch failed, or the platform it names is not connected."
           },
           "403": {
-            "description": "Launch refused\n\nA page: not same-origin, a launch without a deployment or from one past what the connection takes, an anonymous launch, a launch without a role the app takes, a test user, a launch without a context by someone not known here yet, an archived channel, or a new member when the organization has no seat left."
+            "description": "Launch refused\n\nA page: not same-origin, a launch without a deployment or from one past what the connection takes, an anonymous launch, a launch without a role the app takes, a test user, a launch without a context by someone not known here yet, an archived channel, a new member when the organization has no seat left, or a context whose channel would pass a quota of the tenant."
           },
           "404": {
             "description": "Organization gone\n\nA page: the connection's tenant holds no organization."
@@ -11681,13 +11674,6 @@
           "required": true,
           "content": {
             "application/json": {
-              "example": {
-                "ids": ["00b65275-3a8e-4e7b-bd6e-3c642a83da58"],
-                "stx": {
-                  "mutationId": "1170a84b-365f-4dfd-9e2c-b6d916fee1ac",
-                  "sourceId": "3b57d1da-f455-447e-81b5-ff2f909fd3f5"
-                }
-              },
               "schema": {
                 "type": "object",
                 "properties": {
@@ -11717,7 +11703,14 @@
                     "required": ["mutationId", "sourceId"]
                   }
                 },
-                "required": ["ids"]
+                "required": ["ids"],
+                "example": {
+                  "ids": ["0193f5a2-7c4e-7b1d-9a3f-5e8c2d1b4a60"],
+                  "stx": {
+                    "mutationId": "0193f5a2-7c4f-7e2a-8b5c-6f9d3e2c5b71",
+                    "sourceId": "0193f5a2-6d10-7f3b-a46d-7a0e4f3d6c82"
+                  }
+                }
               }
             }
           }
@@ -19510,7 +19503,7 @@
         "operationId": "getPushVapid",
         "tags": ["push", "cella"],
         "summary": "Get the Web Push application server key",
-        "description": "Returns the VAPID public key `PushManager.subscribe()` needs, or null while push sending is off (push turned off, VAPID keys missing, or keys or subject refused); the client then offers no push toggle.",
+        "description": "Returns the VAPID public key `PushManager.subscribe()` needs, or null while push sending is off (push turned off, VAPID keys missing, or keys or subject refused); the client then offers no push toggle. `subscribed` tells whether the current user's notifications are pushed to this browser.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
         "responses": {
@@ -19523,9 +19516,12 @@
                   "properties": {
                     "publicKey": {
                       "type": ["string", "null"]
+                    },
+                    "subscribed": {
+                      "type": "boolean"
                     }
                   },
-                  "required": ["publicKey"]
+                  "required": ["publicKey", "subscribed"]
                 }
               }
             }
@@ -19555,7 +19551,7 @@
         "operationId": "createPushSubscription",
         "tags": ["push", "cella"],
         "summary": "Register a Web Push subscription",
-        "description": "Stores the browser push subscription for the current user. Upserts by endpoint, so re-subscribing after key rotation reclaims the row. An endpoint another user registered moves to the caller only with that subscription's auth secret, as the browser holding it sends. The endpoint must be an https URL of a known browser push service. Past the per-user cap, the least recently seen subscriptions are removed.",
+        "description": "Stores the push subscription of this browser for the current user, in place of the browser's earlier one. The endpoint must be an https URL of a known browser push service. An embedded session, which belongs to no known browser, is refused. The subscription goes when the user signs out of this browser, from here or from another one; it outlasts a session that expires.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["pushSubscriptionLimiter"],
         "requestBody": {
@@ -19591,24 +19587,8 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Stored subscription",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "endpoint": {
-                      "type": "string"
-                    }
-                  },
-                  "required": ["id", "endpoint"]
-                }
-              }
-            }
+          "204": {
+            "description": "Subscription stored"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -19640,45 +19620,18 @@
         ],
         "operationId": "removePushSubscription",
         "tags": ["push", "cella"],
-        "summary": "Remove a Web Push subscription",
-        "description": "Deletes the given endpoint for the current user; an unknown endpoint, or another user's, is a no-op.",
+        "summary": "Remove the Web Push subscription",
+        "description": "Stops pushing the current user's notifications to this browser; without a subscription it changes nothing.",
         "x-guard": ["userGuard"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "endpoint": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "format": "uri"
-                  }
-                },
-                "required": ["endpoint"]
-              }
-            }
-          }
-        },
         "responses": {
           "204": {
             "description": "Subscription removed"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
           },
           "403": {
             "$ref": "#/components/responses/ForbiddenError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
           }
         }
       }

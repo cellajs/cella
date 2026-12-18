@@ -3,6 +3,7 @@
 import { createRequire } from 'node:module';
 import { connect } from 'node:net';
 import path from 'node:path';
+import { createProcessor } from '@mdx-js/mdx';
 import mdx from '@mdx-js/rollup';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { serwist } from '@serwist/vite';
@@ -14,7 +15,7 @@ import rehypeSlug from 'rehype-slug';
 import remarkFrontmatter from 'remark-frontmatter';
 import remarkGfm from 'remark-gfm';
 import { visualizer } from 'rollup-plugin-visualizer';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import svgr from 'vite-plugin-svgr';
 import rootPkg from '../package.json' with { type: 'json' };
 import { type AppServiceConfig, appBackendServicePaths, appConfig, originEnvName, servicePaths } from '../shared/index.ts';
@@ -27,7 +28,7 @@ import { codeTheme } from './src/utils/code-theme.ts';
 import { changelogReleases } from './vite/changelog-releases.ts';
 import { codeSplitting } from './vite/code-splitting.ts';
 import { docsEditor } from './vite/docs-editor.ts';
-import { docsFrontmatter, repoDocRouteMap } from './vite/docs-frontmatter.ts';
+import { docRouteOf, docsFrontmatter, repoDocRouteMap } from './vite/docs-frontmatter.ts';
 import { indexHtml } from './vite/index-html.ts';
 import { localesPlugin } from './vite/locales-plugin.ts';
 import { precompress } from './vite/precompress.ts';
@@ -46,12 +47,30 @@ const frontendUrl = new URL(appConfig.frontendUrl);
 // Tunnel mode: frontendUrl is the public ngrok origin (no port); Vite still listens locally.
 const isTunneled = frontendUrl.hostname !== 'localhost';
 const devPort = frontendDevPort();
+// A tunnel serves any visitor, and an edit writes source files. `pnpm offline` builds production React in development mode.
+const canEditDocs = isDev && process.env.NODE_ENV !== 'production' && !isTunneled;
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
+const docsDir = path.resolve(import.meta.dirname, 'src/content/docs');
 
 // Relative links in repo docs open the target's docs wrapper page, or the file on GitHub when no wrapper imports it.
-const repoDocRoutes = repoDocRouteMap(path.resolve(import.meta.dirname, 'src/content/docs'), repoRoot);
+const repoDocRoutes = repoDocRouteMap(docsDir, repoRoot);
 const repoLinks = { repoRoot, repoUrl: appConfig.repositoryUrl ?? '', docRoutes: repoDocRoutes };
+
+// How a page parses: the in-page editor reads a file with the plugins that render it.
+const syntaxPlugins = [remarkFrontmatter, remarkGfm];
+
+// `VITE_PAGE_EDITOR=true` in `.env` turns the in-page editor on. Vite reads that file for the browser alone, and the config reads the flag from it.
+const hasPageEditor = canEditDocs && loadEnv('development', import.meta.dirname, 'VITE_').VITE_PAGE_EDITOR === 'true';
+const pageEditor = hasPageEditor
+  ? (await import('@cellajs/cli/page-editor')).pageEditor({
+      repoRoot,
+      // Release tooling writes the changelog: an edit would not last.
+      routeOf: (file) => (path.basename(file) === 'CHANGELOG.md' ? undefined : docRouteOf(docsDir, repoRoot, file)),
+      createProcessor,
+      syntaxPlugins,
+    })
+  : null;
 
 // Reports the same release as the images: the builder's `RELEASE_SHA`, else the checkout's commit, else 'unknown'.
 const releaseSha = process.env.RELEASE_SHA || checkoutRelease();
@@ -183,7 +202,13 @@ export default defineConfig({
         development: process.env.NODE_ENV !== 'production',
         // MDXProvider context reaches the repo docs a wrapper page imports; a `components` prop does not.
         providerImportSource: '@mdx-js/react',
-        remarkPlugins: [remarkFrontmatter, remarkGfm, remarkStripRepoDocH1, [remarkLinkRepoPaths, repoLinks]],
+        remarkPlugins: [
+          ...syntaxPlugins,
+          // Before the plugins that change the tree: a block's place and text are those of its source file.
+          ...(pageEditor ? [pageEditor.remarkPlugin] : []),
+          remarkStripRepoDocH1,
+          [remarkLinkRepoPaths, repoLinks],
+        ],
         // Heading extraction in `vite/docs-frontmatter.ts` must produce the same ids, scroll-spy prefix included.
         rehypePlugins: [
           [rehypeSlug, { prefix: 'spy-' }],
@@ -203,8 +228,9 @@ export default defineConfig({
     },
     // The docs sidebar and table read this index and import no page body; the plugin also serves and emits /llms.txt.
     docsFrontmatter({ ...repoLinks, name: appConfig.name, description: appConfig.description, siteUrl: appConfig.frontendUrl }),
-    // Dev only, and off behind a tunnel: the pages table edits frontmatter and reparents pages by rewriting and moving the md and mdx files.
-    ...(isTunneled ? [] : [docsEditor()]),
+    // Dev only: the pages table edits frontmatter and reparents pages by rewriting and moving the md and mdx files.
+    ...(canEditDocs ? [docsEditor()] : []),
+    ...(pageEditor ? [pageEditor.vitePlugin] : []),
     // Must run before `react()`; the template has no `*.svg?react` import, but apps do.
     svgr({ include: '**/*.svg?react' }),
     react({

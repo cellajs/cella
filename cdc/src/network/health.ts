@@ -1,11 +1,9 @@
 // review:unreviewed
 
-import process from 'node:process';
-import type { HealthStatus } from 'shared/health-status';
+import type { HealthComponent, HealthStatus } from 'shared/health-status';
 import { eventLoopDelayLimitsMs, getEventLoopDelayMs } from 'shared/service/event-loop-monitor';
-import type { FullHealth } from 'shared/service/health-app';
 import { resourceLimits } from '../constants';
-import { type MetricsSnapshot, metrics } from '../lib/cdc-metrics';
+import { metrics } from '../lib/cdc-metrics';
 import { type ReplicationFailure, replicationState } from '../lib/replication-state';
 import { type ReplicationStatus, replicationStatus } from '../lib/replication-status';
 import { wsClient } from './websocket-client';
@@ -37,16 +35,6 @@ export interface HealthGrade {
   /** Why the status is not healthy, one identifier per rule that holds; the rules that make it unhealthy come first. */
   reasons: string[];
   details: HealthDetails;
-}
-
-interface CdcHealthResponse {
-  status: HealthGrade['status'];
-  reasons: string[];
-  uptime: number;
-  eventLoopDelayMs: number;
-  replication: { status: ReplicationStatus } & Omit<HealthDetails, 'replication' | 'messagesSent' | 'eventLoopDelayMs'>;
-  websocket: { connected: boolean; state: string; messagesSent: number; lastMessageAt: string | null };
-  metrics: MetricsSnapshot;
 }
 
 function holding(rules: [holds: boolean, reason: string][]): string[] {
@@ -103,25 +91,8 @@ export function gradeHealth(): HealthGrade {
   };
 }
 
-/** Body of `GET /health?depth=full`; answers 503 when unhealthy. */
-export function getHealthResponse(): { response: CdcHealthResponse; httpStatus: FullHealth['httpStatus'] } {
-  const { status, reasons, details } = gradeHealth();
-  const { replication, messagesSent, eventLoopDelayMs, ...rest } = details;
-
-  const response: CdcHealthResponse = {
-    status,
-    reasons,
-    uptime: Math.floor(process.uptime()),
-    eventLoopDelayMs,
-    replication: { status: replication, ...rest },
-    websocket: {
-      connected: wsClient.isConnected(),
-      state: wsClient.state,
-      messagesSent,
-      lastMessageAt: wsClient.lastMessageAt?.toISOString() ?? null,
-    },
-    metrics: metrics.getSnapshot(),
-  };
-
-  return { response, httpStatus: status === 'unhealthy' ? 503 : 200 };
+/** CDC's one component of its `/health?depth=full`: the grade its health report carries to the API. */
+export function healthComponents(): Record<string, HealthComponent> {
+  const { status, reasons } = gradeHealth();
+  return { cdc: { status, reason: reasons.length ? reasons.join(',') : undefined } };
 }

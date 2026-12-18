@@ -197,6 +197,7 @@ describe('Attachment mentions (template notification source)', async () => {
       organizationId: tenant.organization.id,
       description: JSON.stringify([paragraphWithText('signed contract')]),
       editors: [tenant.user.id],
+      editedAt: new Date().toISOString(),
       outsideWriteIds: [],
     });
     const keywords = await storedKeywords();
@@ -216,6 +217,7 @@ describe('Attachment mentions (template notification source)', async () => {
       organizationId: tenant.organization.id,
       description: JSON.stringify([paragraphWithText('con\u0000tract')]),
       editors: [tenant.user.id],
+      editedAt: new Date().toISOString(),
       outsideWriteIds: [],
     });
     expect(await storedKeywords()).toBe('contract');
@@ -236,6 +238,7 @@ describe('Attachment mentions (template notification source)', async () => {
       organizationId: tenant.organization.id,
       description: JSON.stringify([paragraphWithText('please sign the contract'), paragraphWithMentions([member.id])]),
       editors: [tenant.user.id],
+      editedAt: new Date().toISOString(),
       outsideWriteIds: [],
     });
 

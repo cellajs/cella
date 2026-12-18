@@ -1,8 +1,11 @@
 // review:unreviewed
 
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, notInArray, type SQL, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
 import { devicesTable } from '#/modules/auth/core/devices/devices-db';
+import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
+import { activeSessionWhere } from '#/modules/auth/core/sessions/sessions-queries';
+import type { PushSubscription } from '#/modules/push/push-schema';
 import { emailsTable } from '#/modules/user/emails-db';
 import { getIsoDate } from '#/utils/iso-date';
 
@@ -61,4 +64,86 @@ export const stampDeviceEmailed = async (ctx: DbContext, { userId, deviceIdHash 
     .update(devicesTable)
     .set({ emailedAt: getIsoDate() })
     .where(and(eq(devicesTable.userId, userId), eq(devicesTable.deviceIdHash, deviceIdHash)));
+};
+
+/** The device ids of the user's sessions that meet the condition; an embedded session has none. */
+const deviceIdsOfSessions = (ctx: DbContext, userId: string, sessionWhere: SQL | undefined) =>
+  ctx.var.db
+    .select({ deviceIdHash: sessionsTable.deviceIdHash })
+    .from(sessionsTable)
+    .where(and(eq(sessionsTable.userId, userId), isNotNull(sessionsTable.deviceIdHash), sessionWhere));
+
+interface SessionOfUser {
+  userId: string;
+  sessionId: string;
+}
+
+/** Matches nothing once the session ended: the auth cache may still let its requests through. */
+const deviceOfSessionWhere = (ctx: DbContext, { userId, sessionId }: SessionOfUser) =>
+  and(
+    eq(devicesTable.userId, userId),
+    inArray(devicesTable.deviceIdHash, deviceIdsOfSessions(ctx, userId, and(eq(sessionsTable.id, sessionId), activeSessionWhere(getIsoDate())))),
+  );
+
+interface UpdatePushSubscriptionOpts extends SessionOfUser {
+  /** Null stops the pushes to the session's browser. */
+  subscription: PushSubscription | null;
+}
+
+/** Stores where pushes to the session's browser go; false when the session has no device to store it on. */
+export const updatePushSubscription = async (ctx: DbContext, { subscription, ...session }: UpdatePushSubscriptionOpts): Promise<boolean> => {
+  const rows = await ctx.var.db
+    .update(devicesTable)
+    .set({ pushSubscription: subscription })
+    .where(deviceOfSessionWhere(ctx, session))
+    .returning({ userId: devicesTable.userId });
+  return rows.length > 0;
+};
+
+/** Whether pushes go to the session's browser. */
+export const hasPushSubscription = async (ctx: DbContext, session: SessionOfUser): Promise<boolean> =>
+  (await ctx.var.db.$count(devicesTable, and(deviceOfSessionWhere(ctx, session), isNotNull(devicesTable.pushSubscription)))) > 0;
+
+/** Every push subscription of these users, one per browser. */
+export const findPushSubscriptions = async (ctx: DbContext, { userIds }: { userIds: string[] }): Promise<PushSubscription[]> => {
+  const rows = await ctx.var.db
+    .select({ subscription: devicesTable.pushSubscription })
+    .from(devicesTable)
+    .where(and(inArray(devicesTable.userId, userIds), isNotNull(devicesTable.pushSubscription)));
+  return rows.flatMap(({ subscription }) => subscription ?? []);
+};
+
+interface ClearGonePushSubscriptionsOpts {
+  userIds: string[];
+  /** Endpoints a push service reported gone (404/410). */
+  endpoints: string[];
+}
+
+/** Compares the endpoint: a browser may have registered a new one since the push went out. */
+export const clearGonePushSubscriptions = async (ctx: DbContext, { userIds, endpoints }: ClearGonePushSubscriptionsOpts): Promise<void> => {
+  await ctx.var.db
+    .update(devicesTable)
+    .set({ pushSubscription: null })
+    .where(and(inArray(devicesTable.userId, userIds), inArray(sql`${devicesTable.pushSubscription}->>'endpoint'`, endpoints)));
+};
+
+interface ClearSignedOutPushOpts {
+  userId: string;
+  /** Only the browsers of these sessions; undefined for every browser of the user. */
+  sessionIds: string[] | undefined;
+}
+
+/** Stops the pushes to the user's browsers without an active session, an expired one's too; call it once the sessions ended. */
+export const clearSignedOutPushSubscriptions = async (ctx: DbContext, { userId, sessionIds }: ClearSignedOutPushOpts): Promise<void> => {
+  await ctx.var.db
+    .update(devicesTable)
+    .set({ pushSubscription: null })
+    .where(
+      and(
+        eq(devicesTable.userId, userId),
+        isNotNull(devicesTable.pushSubscription),
+        notInArray(devicesTable.deviceIdHash, deviceIdsOfSessions(ctx, userId, activeSessionWhere(getIsoDate()))),
+        sessionIds && inArray(devicesTable.deviceIdHash, deviceIdsOfSessions(ctx, userId, inArray(sessionsTable.id, sessionIds))),
+      ),
+    );
 };

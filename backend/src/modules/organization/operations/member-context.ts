@@ -14,6 +14,9 @@ interface MemberContextOpts {
   organization: OrganizationModel;
 }
 
+/** A user inside an organization, for a write that runs without a request's guards. */
+export type OrganizationMemberContext = OrgContext & { var: Pick<UserContext['var'], 'user'> };
+
 /**
  * A user's context inside an organization as the guards build a request's, for a write that runs without one.
  * Reads the user's memberships through `ctx`, so the rows its transaction wrote count. No system-admin bypass, and no
@@ -22,7 +25,7 @@ interface MemberContextOpts {
 export const organizationMemberContext = async (
   ctx: DbContext,
   { user, tenant, organization }: MemberContextOpts,
-): Promise<OrgContext & { var: Pick<UserContext['var'], 'user'> }> => {
+): Promise<OrganizationMemberContext> => {
   const bindings = await findMembershipsByUserIds(ctx, { userIds: [user.id] });
   const membership = bindings.find((binding) => binding.organizationId === organization.id && binding.channelType === 'organization') ?? null;
   return {

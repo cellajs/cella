@@ -665,7 +665,7 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 /**
  * Get attachments
  *
- * Returns a paginated list of attachments for the organization.
+ * Lists the attachments of the organization, with optional search, sorting and paging. Returns metadata and the description as text.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/attachments** ·· [listAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/GET/tenants/{tenantId}/organizations/{organizationId}/attachments) ·· _attachments · cella · product_
  *
@@ -723,7 +723,7 @@ export const presignAttachmentUrls = <ThrowOnError extends boolean = true>(
 /**
  * Get attachment
  *
- * Returns a single attachment by ID.
+ * Returns one attachment: its metadata and the description as text.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}** ·· [getAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/GET/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}) ·· _attachments · cella · product_
  *
@@ -801,7 +801,7 @@ export const batchCreateAttachments = <ThrowOnError extends boolean = true>(
 /**
  * Update attachments
  *
- * Updates up to 50 attachments in one transaction. A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.
+ * Renames up to 50 attachments or replaces their descriptions, each with its own ops, in one transaction. A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments:batch-update** ·· [batchUpdateAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-update) ·· _attachments · cella · product_
  *
@@ -965,15 +965,16 @@ export const openAttachmentShare = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Get presigned URLs of a shared attachment
+ * Get presigned URLs of a share
  *
- * Signs download URLs for up to 50 files of the attachment a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte.
+ * Signs download URLs for up to 50 files of the row a share code opens, of every type with a visitor view: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte. So does a type other than the row's.
  *
  * **POST /share/tenants/{tenantId}/attachments:presign-share-urls** ·· [presignAttachmentShareUrls](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/share/tenants/{tenantId}/attachments:presign-share-urls) ·· _attachments · cella · product_
  *
  * @param {presignAttachmentShareUrlsData} options
  * @param {string} options.path.tenantId - `string`
  * @param {string} options.body.shareCode - `string`
+ * @param {enum} options.body.entityType - `enum`
  * @param {object[]} options.body.items - `object[]`
  * @returns Possible status codes: 200, 400, 404, 413, 415, 429
  */
@@ -3801,7 +3802,7 @@ export const batchDeleteOrganizations = <ThrowOnError extends boolean = true>(
 /**
  * Get the Web Push application server key
  *
- * Returns the VAPID public key `PushManager.subscribe()` needs, or null while push sending is off (push turned off, VAPID keys missing, or keys or subject refused); the client then offers no push toggle.
+ * Returns the VAPID public key `PushManager.subscribe()` needs, or null while push sending is off (push turned off, VAPID keys missing, or keys or subject refused); the client then offers no push toggle. `subscribed` tells whether the current user's notifications are pushed to this browser.
  *
  * **GET /push/vapid** ·· [getPushVapid](https://www.cellajs.com/docs/operations?operationTag=push#tag/push/GET/push/vapid) ·· _push · cella_
  *
@@ -3821,14 +3822,14 @@ export const getPushVapid = <ThrowOnError extends boolean = true>(
 /**
  * Register a Web Push subscription
  *
- * Stores the browser push subscription for the current user. Upserts by endpoint, so re-subscribing after key rotation reclaims the row. An endpoint another user registered moves to the caller only with that subscription's auth secret, as the browser holding it sends. The endpoint must be an https URL of a known browser push service. Past the per-user cap, the least recently seen subscriptions are removed.
+ * Stores the push subscription of this browser for the current user, in place of the browser's earlier one. The endpoint must be an https URL of a known browser push service. An embedded session, which belongs to no known browser, is refused. The subscription goes when the user signs out of this browser, from here or from another one; it outlasts a session that expires.
  *
  * **POST /push/subscriptions** ·· [createPushSubscription](https://www.cellajs.com/docs/operations?operationTag=push#tag/push/POST/push/subscriptions) ·· _push · cella_
  *
  * @param {createPushSubscriptionData} options
  * @param {string} options.body.endpoint - `string`
  * @param {object} options.body.keys - `object`
- * @returns Possible status codes: 201, 400, 401, 403, 413, 415, 429
+ * @returns Possible status codes: 204, 400, 401, 403, 413, 415, 429
  */
 export const createPushSubscription = <ThrowOnError extends boolean = true>(
   options: Options<CreatePushSubscriptionData, ThrowOnError>,
@@ -3845,28 +3846,23 @@ export const createPushSubscription = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Remove a Web Push subscription
+ * Remove the Web Push subscription
  *
- * Deletes the given endpoint for the current user; an unknown endpoint, or another user's, is a no-op.
+ * Stops pushing the current user's notifications to this browser; without a subscription it changes nothing.
  *
  * **POST /push/subscriptions:remove** ·· [removePushSubscription](https://www.cellajs.com/docs/operations?operationTag=push#tag/push/POST/push/subscriptions:remove) ·· _push · cella_
  *
  * @param {removePushSubscriptionData} options
- * @param {string} options.body.endpoint - `string`
- * @returns Possible status codes: 204, 400, 401, 403, 413, 415
+ * @returns Possible status codes: 204, 401, 403
  */
 export const removePushSubscription = <ThrowOnError extends boolean = true>(
-  options: Options<RemovePushSubscriptionData, ThrowOnError>,
+  options?: Options<RemovePushSubscriptionData, ThrowOnError>,
 ): RequestResult<RemovePushSubscriptionResponses, RemovePushSubscriptionErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<RemovePushSubscriptionResponses, RemovePushSubscriptionErrors, ThrowOnError, 'data'>({
+  (options?.client ?? client).post<RemovePushSubscriptionResponses, RemovePushSubscriptionErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zRemovePushSubscriptionResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/push/subscriptions:remove',
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
   });
 
 /**

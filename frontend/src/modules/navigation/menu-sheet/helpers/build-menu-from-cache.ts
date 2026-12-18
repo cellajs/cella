@@ -9,10 +9,14 @@ import { buildMenu } from '~/modules/navigation/menu-sheet/helpers/build-menu';
 import type { UserMenu, UserMenuItem } from '~/modules/navigation/types';
 import { listRows } from '~/query/lists/list-data';
 import { queryClient } from '~/query/query-client';
+import type { ChannelListParams } from '~/query/types';
 
 export const menuEntityTypes = Array.from(
   new Set(menuSections.flatMap(({ entityType, nestedType }) => (nestedType ? [entityType, nestedType] : [entityType]))),
 );
+
+/** The params of every menu list read: the fetch and the read from cache must use one key. */
+export const menuListParams = (userId: string): ChannelListParams => ({ memberUserId: userId, includeArchived: true });
 
 /** Joins one entity type's list query `data` with `memberships`, dropping entities the user is no member of. */
 export const menuItemsFromList = (data: unknown, memberships: MembershipBase[]): UserMenuItem[] =>
@@ -27,7 +31,7 @@ export function buildMenuFromCache(userId: string): UserMenu {
 
   for (const entityType of menuEntityTypes) {
     const listQuery = getChannelListQuery(entityType);
-    const data = listQuery ? queryClient.getQueryData(listQuery({ memberUserId: userId }).queryKey) : undefined;
+    const data = listQuery ? queryClient.getQueryData(listQuery(menuListParams(userId)).queryKey) : undefined;
     byType.set(entityType, menuItemsFromList(data, memberships));
   }
 

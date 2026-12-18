@@ -106,7 +106,7 @@ What a delete or an archive does depends on the entity:
 - **Nested channel, archived**: readable, listed on request and closed to writes until unarchived.
 - **Expiring rows**: Things like sessions, tokens, invitations are swept nightly.
 
-Whichever way a row leaves, the files and collaborative document it stored go after it.
+Whichever way a row leaves, the files and collaborative document it stored go after it. An uploaded file that no row ever names, such as a picture in a form nobody saved, goes after the period for unused rows.
 
 Your app sets every period in `appConfig.retention`. The nightly `retention` job removes rows past their period. The hourly `tenants-removal` job removes a deleted tenant past its period and a tenant past its expiry, such as a demo. [Data retention](./DATA_RETENTION.md) lists, per entity type and data kind, when the row and its last copy are gone.
 

@@ -13,6 +13,7 @@ import { mailer } from '#/lib/mailer';
 import { rateLimitsTable } from '#/middlewares/rate-limiter/rate-limits-db';
 import { mockPastIsoDate } from '#/mocks';
 import type { AuthMethod, StepUpProof } from '#/modules/auth/core/auth-methods';
+import { devicesTable } from '#/modules/auth/core/devices/devices-db';
 import { authCookieName, type CookieName, sealAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { type SessionKind, sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import type { HeldLinkKind } from '#/modules/auth/core/tokens/token-policies';
@@ -261,12 +262,22 @@ export interface TestSessionOpts {
   steppedUpVia?: StepUpProof;
   /** The SSO connection a federation sign-in came through. */
   connectionId?: string;
+  /** The browser signed in from, recorded as a device; left out, the session names none, as an embedded one. */
+  deviceIdHash?: string;
 }
 
 /** Inserts a session row like a sign-in does: the cookie carries the token, the row keeps its hash. */
 export async function insertTestSession(
   user: { id: string },
-  { kind = 'regular', authMethod = 'passkey', ageMs = 0, expiresInMs = 7 * 24 * 60 * 60 * 1000, steppedUpVia, connectionId }: TestSessionOpts = {},
+  {
+    kind = 'regular',
+    authMethod = 'passkey',
+    ageMs = 0,
+    expiresInMs = 7 * 24 * 60 * 60 * 1000,
+    steppedUpVia,
+    connectionId,
+    deviceIdHash,
+  }: TestSessionOpts = {},
 ) {
   const { raw: token, hash: secretHash } = newHashedToken();
   const stepUp = steppedUpVia ? newHashedToken() : null;
@@ -282,10 +293,13 @@ export async function insertTestSession(
     createdAt,
     expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
     connectionId,
+    deviceIdHash,
     steppedUpAt: steppedUpVia ? createdAt : null,
     steppedUpVia: steppedUpVia ?? null,
     steppedUpSecretHash: stepUp?.hash ?? null,
   });
+
+  if (deviceIdHash) await db.insert(devicesTable).values({ userId: user.id, deviceIdHash, createdAt, lastSignInAt: createdAt }).onConflictDoNothing();
 
   // A session stepped up at sign-in also gets the step-up cookie that its `steppedUpSecretHash` matches.
   const cookies = [authCookie('session', token, 7 * 24 * 60 * 60), ...(stepUp ? [authCookie('session-step-up', stepUp.raw)] : [])];

@@ -2,13 +2,14 @@
 
 import type { z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
-import { appConfig, type ChannelEntityType, checkAccess, hierarchy, type RestrictionCap, rowToCheckFrom } from 'shared';
+import { appConfig, type ChannelEntityType, checkAccess, hierarchy, rowToCheckFrom } from 'shared';
 import { embeddedHandoffKey } from 'shared/embedded-session';
 import { buildNotificationPath } from 'shared/notification-link';
 import { generateId } from 'shared/utils/entity-id';
 import type { DbContext, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
+import { tenantWriteById } from '#/db/tenant-transaction';
 import { ltiClaims } from '#/lib/lti-vocabulary';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
@@ -29,10 +30,11 @@ import { resolveEntity } from '#/modules/entities/entities-queries';
 import { channelIdColumnsOf, type MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipModel } from '#/modules/memberships/memberships-db';
 import { findMembershipsByUserIdsAndChannel } from '#/modules/memberships/memberships-queries';
+import { organizationMemberContext } from '#/modules/organization/operations/member-context';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
 import { connectionServes } from '#/modules/tenants/tenant-serving';
-import { tenantsTable } from '#/modules/tenants/tenants-db';
+import { type TenantModel, tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
 import { findUserById } from '#/modules/user/user-queries';
 import { accessFrom, membershipActorVars } from '#/permissions/access';
@@ -88,29 +90,49 @@ interface ContextEntry {
 }
 
 interface EnterLtiContextOpts extends LaunchFacts {
-  memberQuota: RestrictionCap;
+  /** The connection's tenant: its user quota bounds new members, and a created channel counts against its quotas. */
+  tenant: TenantModel;
   /** The membership address the launch names, when the app trusts it (`launchMembershipsUrl`). */
   membershipsUrl: string | undefined;
   entry: ContextEntry;
 }
 
+interface CreateContextChannelOpts extends Pick<EnterLtiContextOpts, 'organization' | 'tenant'> {
+  /** The launch's person, whose account this transaction may have created. */
+  userId: string;
+  context: LtiContext;
+  channelType: ChannelEntityType;
+}
+
+/**
+ * Creates a context's channel as the launch's person, inside their organization.
+ * @throws AppError 403 `restrict_by_app` when the tenant holds as many channels of the type as its quota allows.
+ */
+const createContextChannel = async (txCtx: DbContext, { organization, tenant, userId, context, channelType }: CreateContextChannelOpts) => {
+  const user = await findUserById(txCtx, { id: userId });
+  if (!user) throw new AppError(500, 'server_error', 'error', { meta: { reason: 'lti_person_not_found', userId } });
+  const memberCtx = await organizationMemberContext(txCtx, { user, tenant, organization });
+  return createLtiContextChannel(memberCtx, { organization, context, channelType, createdBy: userId });
+};
+
 /**
  * Provisions the launch's person into the context's channel, created now where the plan says so, and applies their role.
- * @throws AppError 403 `lti_member_limit`, 403 `channel_archived`, 409 `write_conflict`; see `finishLtiLaunchOp`.
+ * @throws AppError 403 `lti_member_limit`, 403 `restrict_by_app`, 403 `channel_archived`, 409 `write_conflict`; see `finishLtiLaunchOp`.
  */
 const enterLtiContext = async (
   txCtx: DbContext,
-  { connection, organization, memberQuota, person, signedInAt, membershipsUrl, entry }: EnterLtiContextOpts,
+  { connection, organization, tenant, person, signedInAt, membershipsUrl, entry }: EnterLtiContextOpts,
 ) => {
   const { context, plan, role } = entry;
   const provisioning = { via: 'launch', signedInAt } as const;
+  const memberQuota = tenant.restrictions.quotas.user;
   const provisioned = await provisionLtiPerson(txCtx, { connection, organization, memberQuota, person, provisioning });
   if (!provisioned) throw new AppError(403, 'lti_member_limit', 'warn', { meta: { connectionId: connection.id } });
   const { userId, seat } = provisioned;
   const channel =
     'channel' in plan
       ? plan.channel
-      : await createLtiContextChannel(txCtx, { organization, context: plan.create, channelType: plan.channelType, createdBy: userId });
+      : await createContextChannel(txCtx, { organization, tenant, userId, context: plan.create, channelType: plan.channelType });
 
   const { id: contextId, label, title } = context;
   const contextRow = await upsertLtiContext(txCtx, {
@@ -163,7 +185,8 @@ const enterWithoutContext = async (txCtx: DbContext, facts: LaunchFacts) => {
  *   connection's tenant or its organization is missing, 403 `lti_launch_no_context` for a launch without a context
  *   by a person the tenant does not know as a member, 403 `lti_launch_no_roles` for a person `ltiContextRole` maps to
  *   no role, 403 `channel_archived` for a person the launch would add to a channel archived or below an archived one,
- *   403 `lti_member_limit` for a person who needs a seat while none is left, 409 `lti_context_not_set_up` for a person
+ *   403 `lti_member_limit` for a person who needs a seat while none is left, 403 `restrict_by_app` for a context whose
+ *   channel would pass the tenant's quota of its type, 409 `lti_context_not_set_up` for a person
  *   whose role does not set up a context that has no channel yet, 409 `write_conflict` when another launch created
  *   the context's channel concurrently, and what `findLaunchConnection` and `validateLtiLaunch` throw.
  */
@@ -204,11 +227,11 @@ export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeo
   const { sub, name, given_name: givenName, family_name: familyName, email } = launch;
   const person = { sub, name, givenName, familyName, email };
 
-  const { userId, channel, contextRow } = await baseDb.transaction(async (tx) => {
+  const { userId, channel, contextRow } = await tenantWriteById(connection.tenantId, async (tx) => {
     const txCtx = { var: { db: tx } };
     const facts = { connection, organization, person, signedInAt: getIsoDate() };
     return entry
-      ? enterLtiContext(txCtx, { ...facts, memberQuota: tenant.restrictions.quotas.user, membershipsUrl: launchMembershipsUrl(claims), entry })
+      ? enterLtiContext(txCtx, { ...facts, tenant, membershipsUrl: launchMembershipsUrl(claims), entry })
       : enterWithoutContext(txCtx, facts);
   });
   invalidateCache.user(userId);

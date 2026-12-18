@@ -11,16 +11,15 @@ general:
   schedule: { everyMinutes: { production: 1, staging: 5 } }
 
 # The singleVM host takes on each folded service's env except these variables, which each process reads as its own.
-perProcessEnv: [SERVICE, DATABASE_POOL_MAX, DATABASE_CLIENT_DEADLINE_MS]
+perProcessEnv: [SERVICE, DATABASE_POOL_MAX, DATABASE_STATEMENT_TIMEOUT_MS]
 
 # A service's `env` sizes its database pool (`DATABASE_POOL_MAX`, `YJS_DATABASE_POOL_MAX`). With every service
 # enabled, split or under `singleVM`, the pools' ceilings at rest plus one deploy's largest overlap stay within 87
 # connections: Postgres's default `max_connections` of 100, less 3 reserved and 10 for operator sessions. An app's own
 # service takes a size by the same rule.
-# A service that serves requests also sets `DATABASE_CLIENT_DEADLINE_MS`: a statement unanswered for 30 s makes its
-# client ask the server about it, which ends a request on a frozen database. A working server's statement runs to its
-# end whatever the value, at one ask per deadline. The jobs service sets none; under `singleVM` its folded handlers
-# share the backend's pool and value.
+# The database ends a statement, a lock wait or an idle transaction of a service's pool after 30 s, and the client ends a
+# connection left unanswered 5 s longer. A service sets `DATABASE_STATEMENT_TIMEOUT_MS` only for another value: the jobs
+# service sets `0`, no limit. Under `singleVM` its folded handlers share the backend's pool and its 30 s.
 services:
   backend:
     dockerfile: Dockerfile
@@ -38,7 +37,7 @@ services:
     s3Access: true
     instanceType: { production: DEV1-S, staging: DEV1-S }
     # Under `singleVM` this pool also serves the folded jobs, mcp and oauth services.
-    env: { APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '12', DATABASE_CLIENT_DEADLINE_MS: '30000' }
+    env: { APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '12' }
   cdc:
     dockerfile: Dockerfile
     target: cdc
@@ -73,7 +72,7 @@ services:
     reusesImageOf: backend
     lbRoute: path
     instanceType: DEV1-S
-    env: { SERVICE: mcp, APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '5', DATABASE_CLIENT_DEADLINE_MS: '30000' }
+    env: { SERVICE: mcp, APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '5' }
   oauth:
     port: 4004
     startPeriod: 15s
@@ -83,7 +82,7 @@ services:
     reusesImageOf: backend
     lbRoute: path
     instanceType: DEV1-S
-    env: { SERVICE: oauth, APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '5', DATABASE_CLIENT_DEADLINE_MS: '30000' }
+    env: { SERVICE: oauth, APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '5' }
   jobs:
     port: 4006
     startPeriod: 15s
@@ -93,7 +92,7 @@ services:
     # The hourly cleanup deletes the stored files of deleted rows.
     s3Access: true
     instanceType: DEV1-S
-    env: { SERVICE: jobs, APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '8' }
+    env: { SERVICE: jobs, APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '8', DATABASE_STATEMENT_TIMEOUT_MS: '0' }
   frontend:
     dockerfile: engine:proxy
     headers: shared/src/frontend-csp.ts#frontendHeaders

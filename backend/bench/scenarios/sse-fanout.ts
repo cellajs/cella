@@ -6,6 +6,7 @@ import { attachmentEdit, attachmentProduct } from '../attachment-requests';
 import { benchUser } from '../bench-user';
 import { scenarioSettings } from '../constants';
 import { createSyncClient, syncCounters, syncHistograms } from '../sync/client';
+import { editStored } from '../sync/product';
 
 /** VU indexes of subscribers with an open stream; an edit waits only for those open when it is sent. */
 const listening = new Set<number>();
@@ -67,7 +68,7 @@ export default defineScenario({
           const edit = attachmentEdit(userIndex);
           if (listening.size > 0) edits.set(edit.mutationId, { sentAt: performance.now(), waiting: new Set(listening) });
           const res = await vu.http.patch(edit.path, { json: edit.json, headers: { cookie }, name: 'PATCH /attachments/:id' });
-          if (res.status === 200) vu.counter('bench.rows_written');
+          if (editStored(res, edit.mutationId)) vu.counter('bench.rows_written');
           else edits.delete(edit.mutationId);
           await vu.think(500);
         }

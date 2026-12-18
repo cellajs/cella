@@ -9,7 +9,7 @@ Bench load-tests your running development app with repeatable scenarios and reus
 
 ## Prerequisites
 
-A run measures the stack this checkout runs. Start Postgres with `pnpm docker`, seed it with `pnpm seed` and start the services with `pnpm dev`.
+A run measures the stack this checkout runs. Seed its database with `pnpm seed` and start the services with `pnpm dev`.
 
 With `--isolated` you need none of them. The run then starts a testbed and stops it after: a copy of the app on a database and ports of its own. Its API leaves out the checks development runs on every answer, which production never runs. To hold a testbed for several runs, start it with `SKIP_AUTHORING_CHECKS=true pnpm testbed`: a run refuses one that still checks.
 
@@ -24,7 +24,7 @@ With `--isolated` you need none of them. The run then starts a testbed and stops
 | `pnpm cella bench <name> --isolated` | Run on a testbed, beside `pnpm dev` |
 | `pnpm cella bench <name> --rtt 50` | Add a 50 ms network round trip to every request and stream |
 | `pnpm cella bench --help` | The other flags |
-| `pnpm --filter backend bench:seed` | Seed the bench data, cleaning first |
+| `pnpm --filter backend bench:seed` | Seed the bench data, cleaning first and vacuuming after |
 | `pnpm --filter backend bench:teardown` | Remove all bench data but the baselines |
 
 One run holds a stack at a time. A second run against the same stack stops and names the run that holds it.
@@ -92,3 +92,5 @@ Before you call a result a regression, weigh what else shapes it:
 - **Auth and tenant transactions.** Writes are bound by the database pool and round trips, not handler CPU.
 - **Development checks.** The dev stack checks every answer against its route's response schema, and a large answer pays most for it. A testbed does not.
 - **Saturation.** `attachment-edit` and `page-load` saturate a laptop that also runs the stack. Their latencies then show queueing, not the endpoint.
+- **Reader classes.** Part of the bench users hold a lesser organization role than the others ([bench users](./seeds/README.md#bench-users)). A range fetch is then answered once per class, not once for all.
+- **Cost per row.** A run that counts the rows it writes reports the transactions and the WAL the database spent per row. Both hold everything the server did meanwhile, every reader's fetch and CDC's writes among them: compare them between runs of one scenario.

@@ -105,6 +105,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
     tenantId: owner.tenantId,
     organizationId: owner.organization.id,
     editors: [owner.user.id],
+    editedAt: new Date().toISOString(),
     description: paragraph(text),
   });
 

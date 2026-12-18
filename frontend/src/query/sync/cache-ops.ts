@@ -23,11 +23,7 @@ import type { RowBase } from '~/query/lists/types';
 import { isTombstone, spliceRowsIntoLists } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { Lane } from '~/query/sync/sync-store';
-import { hasMutationOfRow } from '~/query/writes/mutation-queue';
-
-/** While true, a remote write skips the row: optimistic state survives until the mutation's answer replaces it. */
-const hasPendingMutationOfRow = (entityType: ProductEntityType, entityId: string): boolean =>
-  hasMutationOfRow(queryClient, entityType, entityId, { status: 'pending' });
+import { rowIdsOfMutations } from '~/query/writes/mutation-queue';
 
 /** Removes a row from detail and list caches without a refetch; `organizationId` narrows the list scan. */
 export function removeRow(entityType: ProductEntityType, entityId: string, organizationId?: string): void {
@@ -91,9 +87,11 @@ function lacksWrittenRow({ queryKey, state }: Query, entityType: ProductEntityTy
 export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], organizationId: string): void {
   const keys = getEntityQueryKeys(entityType);
   const tombstones = rows.filter(isTombstone);
+  // A row with a pending mutation is skipped: its optimistic state survives until the mutation's answer replaces it.
+  const pendingIds = rowIdsOfMutations(queryClient, entityType, { status: 'pending' });
   const toApply = rows.filter((row) => {
     if (isTombstone(row)) return false;
-    if (!hasPendingMutationOfRow(entityType, row.id)) return true;
+    if (!pendingIds.has(row.id)) return true;
     console.debug(`[CacheOps] Skipping remote apply for ${entityType}:${row.id}, has pending mutation`);
     return false;
   });

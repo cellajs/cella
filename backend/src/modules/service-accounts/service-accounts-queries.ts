@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { and, count, desc, eq, getColumns, gt, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, getColumns, gt, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
@@ -15,6 +15,7 @@ import { organizationsTable } from '#/modules/organization/organization-db';
 import { type ApiKeyModel, apiKeysTable, type InsertApiKeyModel, servedApiKeyColumns } from '#/modules/service-accounts/api-keys-db';
 import { type InsertServiceAccountModel, type ServiceAccountModel, serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { getIsoDate } from '#/utils/iso-date';
+import { creationOrder } from '#/utils/order-column';
 import { searchFilter } from '#/utils/sql';
 
 interface InTenantOpts {
@@ -63,7 +64,7 @@ export async function findServiceAccountsPage(ctx: DbContext, { tenantId, q, off
     .from(serviceAccountsTable)
     .innerJoin(actorsTable, serviceAccountActorJoin)
     .where(and(...where))
-    .orderBy(desc(serviceAccountsTable.createdAt))
+    .orderBy(...creationOrder(serviceAccountsTable, 'desc'))
     .limit(limit)
     .offset(offset);
   const totalQuery = ctx.var.db
@@ -181,7 +182,11 @@ export async function findApiKeyWithAccount(ctx: DbContext, { key, actorId }: Fi
 
 /** The actor's API keys without the hash, revoked and expired ones included. */
 export async function findApiKeysByActor(ctx: DbContext, { actorId }: { actorId: string }) {
-  return ctx.var.db.select(servedApiKeyColumns).from(apiKeysTable).where(eq(apiKeysTable.actorId, actorId)).orderBy(desc(apiKeysTable.createdAt));
+  return ctx.var.db
+    .select(servedApiKeyColumns)
+    .from(apiKeysTable)
+    .where(eq(apiKeysTable.actorId, actorId))
+    .orderBy(...creationOrder(apiKeysTable, 'desc'));
 }
 
 interface InsertApiKeyOpts {

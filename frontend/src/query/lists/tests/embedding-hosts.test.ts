@@ -35,7 +35,7 @@ const { createProductKeys } = await import('~/query/lists/create-query-keys');
 const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
 const { patchEmbeddingHostsOf } = await import('~/query/lists/embedding-hosts');
-const { patchRow, putBackRow, writeAnsweredRow } = await import('~/query/writes/product-update');
+const { patchRow, writeAnsweredRow } = await import('~/query/writes/product-update');
 const { productDeleteOptions } = await import('~/query/writes/product-delete');
 const { removeCreatedRows, writeCreatedRows } = await import('~/query/writes/product-create');
 const { createStxForDelete } = await import('~/query/writes/stx');
@@ -136,12 +136,9 @@ describe('the write steps of an embedded product', () => {
     queryClient.setQueryData(hostDetailKey, { id: 't1', organizationId: org, labels: [labelRow('old', '2026-01-01')] });
   });
 
-  it('writes an update and its answer into the host copies, and reads the hosts again after a rollback', () => {
-    const previous = patchRow(labelType, 'l1', { name: 'patched' });
+  it('writes an update and its answer into the host copies', () => {
+    patchRow(labelType, 'l1', { name: 'patched' });
     expect(hostCopies()).toMatchObject([{ name: 'patched' }]);
-
-    expect(previous && putBackRow(previous)).toBe(true);
-    expect(hostsInvalidated()).toBe(true);
 
     writeAnsweredRow(labelRow('stored', '2999-01-01'), { mutatedKeys: ['name'] });
     expect(hostCopies()).toMatchObject([{ name: 'stored' }]);

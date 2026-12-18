@@ -1,5 +1,7 @@
 // review:unreviewed
 
+import { isRecord } from '../utils/as-record.ts';
+
 const failedQueryPrefix = 'Failed query: ';
 
 /** Stands for a failed query's SQL and values when the database's own reason is missing. */
@@ -18,9 +20,15 @@ export const isFailedQueryMessage = (message: string): boolean => message.starts
 export const redactFailedQuery = (text: string): string =>
   text.includes(failedQueryPrefix) ? text.replace(failedQueryPattern, redactedFailedQuery) : text;
 
-/** The database's reason from the cause Drizzle wraps: a failed query's message without its SQL or values. */
-export const failedQueryReason = (cause: unknown): string =>
-  typeof cause === 'object' && cause !== null && 'message' in cause && typeof cause.message === 'string' ? cause.message : redactedFailedQuery;
+/**
+ * The database's reason from the cause Drizzle wraps: a failed query's message without its SQL or values.
+ * A connection refused at every address of a host name has an empty message, and its code tells the reason.
+ */
+export const failedQueryReason = (cause: unknown): string => {
+  if (!isRecord(cause)) return redactedFailedQuery;
+  if (typeof cause.message === 'string' && cause.message) return cause.message;
+  return typeof cause.code === 'string' ? cause.code : redactedFailedQuery;
+};
 
 /**
  * `stack` with `replacement` wherever it quotes `message`: a stack opens with its error's message.

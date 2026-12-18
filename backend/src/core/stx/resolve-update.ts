@@ -4,7 +4,7 @@ import { type ArrayDelta, applyArrayDelta, isArrayDelta } from '#/core/stx/array
 import { buildStx } from '#/core/stx/build-stx';
 import { createServerStx } from '#/core/stx/create-server-stx';
 import { filterNoOpFields, resolveFieldConflicts } from '#/core/stx/field-versions';
-import { advanceClock, generateServerHLC } from '#/core/stx/hlc';
+import { advanceClock, generateServerHLC, isAheadOfClock } from '#/core/stx/hlc';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 
 /** A stored row of any product table, with the stx its fields were last written under. */
@@ -60,39 +60,29 @@ function resolvePreparedOps<T extends Record<string, unknown>>(entity: StxRow, p
 }
 
 /**
- * Resolves field operations: an online write takes one server HLC, a replay (`stx.replayed`) keeps its client timestamps.
- * An online edit from a device whose clock runs behind is never discarded; a replay can lose to a later edit.
+ * Resolves field operations. The HLC timestamp a scalar field was edited at orders it: it loses to an edit made later, whenever it arrives.
+ * A field without one, or with one this server's clock has not reached, counts as edited now.
  */
 export function resolveFieldOps<T extends Record<string, unknown>>(entity: StxRow, ops: T, stx: StxBase): UpdateResult<T> {
-  return stx.replayed ? resolvePreparedOps<T>(entity, prepareOps(entity, ops), stx) : resolveWithServerClock<T>(entity, ops, stx);
+  const prepared = prepareOps(entity, ops);
+  const fieldTimestamps = { ...stx.fieldTimestamps };
+  const editedNow = Object.keys(prepared.scalarOps).filter((field) => !fieldTimestamps[field] || isAheadOfClock(fieldTimestamps[field], 0));
+
+  if (editedNow.length > 0) {
+    for (const field of editedNow) {
+      const storedHLC = entity.stx.fieldTimestamps[field];
+      if (storedHLC) advanceClock(storedHLC);
+    }
+    const timestamp = generateServerHLC(stx.sourceId);
+    for (const field of editedNow) fieldTimestamps[field] = timestamp;
+  }
+
+  return resolvePreparedOps<T>(entity, prepared, { ...stx, fieldTimestamps });
 }
 
 /**
- * Resolves an update with one server HLC, newer than the stored ones, on every changed scalar field.
- * @param baseStx Keeps a client's mutation and source ids for idempotency and echo recognition; server writes omit it.
+ * Resolves a write the server makes itself: every changed scalar field counts as edited now.
+ * @param baseStx Keeps a client's mutation and source ids for idempotency and echo recognition; a write no client asked for omits it.
  */
-export function resolveServerFieldOps<T extends Record<string, unknown>>(
-  entity: StxRow,
-  rawOps: T,
-  baseStx: StxBase = createServerStx(),
-): UpdateResult<T> {
-  return resolveWithServerClock<T>(entity, rawOps, baseStx);
-}
-
-function resolveWithServerClock<T extends Record<string, unknown>>(entity: StxRow, ops: Record<string, unknown>, stx: StxBase): UpdateResult<T> {
-  const prepared = prepareOps(entity, ops);
-  const scalarFieldNames = Object.keys(prepared.scalarOps);
-
-  for (const field of scalarFieldNames) {
-    const storedHLC = entity.stx.fieldTimestamps[field];
-    if (storedHLC) advanceClock(storedHLC);
-  }
-
-  const serverStx = { ...stx };
-  if (scalarFieldNames.length > 0) {
-    const timestamp = generateServerHLC(stx.sourceId);
-    serverStx.fieldTimestamps = Object.fromEntries(scalarFieldNames.map((field) => [field, timestamp]));
-  }
-
-  return resolvePreparedOps<T>(entity, prepared, serverStx);
-}
+export const resolveServerFieldOps = <T extends Record<string, unknown>>(entity: StxRow, ops: T, baseStx: StxBase = createServerStx()) =>
+  resolveFieldOps<T>(entity, ops, { ...baseStx, fieldTimestamps: {} });

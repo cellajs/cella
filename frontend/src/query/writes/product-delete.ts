@@ -1,20 +1,21 @@
 // review:unreviewed
 
-import { onlineManager, type QueryKey, type UseMutationOptions } from '@tanstack/react-query';
+import { onlineManager, type UseMutationOptions } from '@tanstack/react-query';
 import i18n from 'i18next';
 import type { ProductEntityType } from 'shared';
 import type { ApiError } from '~/lib/api';
+import { isTKey } from '~/lib/i18n-locales';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { cacheRemove, removeDetailQueriesById } from '~/query/lists/cache-mutations';
 import type { EntityKeys } from '~/query/lists/create-query-keys';
 import { invalidateEmbeddingHosts, patchEmbeddingHostsOf } from '~/query/lists/embedding-hosts';
 import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import type { RowBase } from '~/query/lists/types';
-import { writeRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
+import { type BatchRefusals, deleteInBatches } from '~/query/writes/delete-in-batches';
 import { createEntityError } from '~/query/writes/entity-error';
-import { invalidateIfLastMutation, isUnsent, removeQueuedUpdates } from '~/query/writes/mutation-queue';
+import { invalidateIfLastMutation, isUnsent, removeQueuedUpdates, syncWriteScope } from '~/query/writes/mutation-queue';
 import { createRowsOf, type DeleteVariables } from '~/query/writes/mutation-variables';
 import { createStxForDelete } from '~/query/writes/stx';
 
@@ -23,14 +24,10 @@ interface ProductRow extends RowBase {
   organizationId: string;
 }
 
-/** What a delete request answers: the ids of the rows the server refused, if any. */
-type DeleteAnswer = { refusedIds?: string[] } | undefined;
-
-interface ProductDeleteConfig<TVars, TAnswer> {
+interface ProductDeleteConfig<TVars> {
   keys: EntityKeys & { all: [ProductEntityType] };
-  send: (variables: TVars) => Promise<TAnswer>;
-  /** The organization's list across homes, which a row put back enters besides its home list (`writeRows`). */
-  spanningList?: (organizationId: string) => QueryKey;
+  /** One request of at most `batchDeleteMax` rows: a longer delete calls it once per batch, each with the delete's `stx`. */
+  send: (variables: TVars) => Promise<Pick<BatchRefusals, 'refusedIds'> & Partial<BatchRefusals>>;
 }
 
 /**
@@ -63,57 +60,46 @@ export function removeDeletedRows(entityType: ProductEntityType, organizationId:
   patchEmbeddingHostsOf(entityType, ids, 'remove');
 }
 
-/**
- * Propagation cannot put an embedded copy back: the hosts refetch.
- * @public
- */
-export function putBackDeletedRows(entityType: ProductEntityType, organizationId: string, rows: ProductRow[], spanningList?: QueryKey): void {
-  if (rows.length) writeRows(rows, spanningList);
-  invalidateEmbeddingHosts(entityType, organizationId);
-}
-
-/** A product's delete mutation for its hook and its offline-replay defaults, composed of the two steps above. */
-export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>, TAnswer extends DeleteAnswer>({
+/** A product's delete mutation for its hook and its offline-replay defaults. */
+export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>>({
   keys,
   send,
-  spanningList,
-}: ProductDeleteConfig<TVars, TAnswer>): UseMutationOptions<TAnswer, ApiError, TVars, { deleted: TVars['rows'] }> {
+}: ProductDeleteConfig<TVars>): UseMutationOptions<BatchRefusals, ApiError, TVars> {
   const [entityType] = keys.all;
   const handleError = createEntityError(entityType);
 
   return {
     mutationKey: keys.delete,
-    scope: { id: entityType },
-    mutationFn: send,
+    scope: syncWriteScope,
+    mutationFn: (variables) => deleteInBatches(variables.rows, (rows) => send({ ...variables, rows })),
     meta: { suppressGlobalErrorToast: true },
-    onMutate: ({ organizationId, rows }) => {
-      removeDeletedRows(entityType, organizationId, rows);
-      return { deleted: rows };
-    },
-    onError: (error, { organizationId }, context) => {
-      handleError('delete', error);
-      putBackDeletedRows(entityType, organizationId, context?.deleted ?? [], spanningList?.(organizationId));
-    },
+    onMutate: ({ organizationId, rows }) => removeDeletedRows(entityType, organizationId, rows),
+    onError: (error) => handleError('delete', error),
     onSuccess: (answer, { organizationId, rows }) => {
-      const rejected = new Set(answer?.refusedIds);
+      const rejected = new Set(answer.refusedIds);
       // A replayed create or a list fetch may put a row back while the delete waits; the delete's echo fetches nothing.
       removeDeletedRows(
         entityType,
         organizationId,
         rows.filter(({ id }) => !rejected.has(id)),
       );
-      if (rejected.size === 0) return;
-      putBackDeletedRows(
-        entityType,
-        organizationId,
-        rows.filter(({ id }) => rejected.has(id)),
-        spanningList?.(organizationId),
-      );
-      toaster.info(i18n.t('c:resources_delete_denied', { count: rejected.size, total: rows.length }));
+      if (!rejected.size) return;
+      // A reason with a text of its own is told; the other refused rows fall under the count.
+      const told = new Set<string>();
+      for (const [reason, ids] of Object.entries(answer.refusalReasons)) {
+        const key = `error:${reason}.text`;
+        if (!isTKey(key)) continue;
+        toaster.info(i18n.t(key, { resource: i18n.t(`c:${entityType}`) }));
+        for (const id of ids) told.add(id);
+      }
+      const untold = answer.refusedIds.filter((id) => !told.has(id)).length;
+      if (untold) toaster.info(i18n.t('c:resources_delete_denied', { count: untold, total: rows.length }));
     },
     onSettled: (answer, error, { organizationId }) => {
-      // A row put back is as the delete held it: remote changes did not reach the cache while the delete was pending.
-      if (error || answer?.refusedIds?.length) invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
+      if (!error && !answer?.refusedIds.length) return;
+      // A fetch brings the refused rows back, as the server holds them by now.
+      invalidateEmbeddingHosts(entityType, organizationId);
+      invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
     },
   };
 }
@@ -129,12 +115,15 @@ export function productDeleteVariables<TRow extends ProductRow>(
   const [first] = rows;
   if (!first) return null;
 
+  const keys = getEntityQueryKeys(first.entityType);
   const cancelled = new Set(
     cancelUnsentCreates(
-      getEntityQueryKeys(first.entityType).create,
+      keys.create,
       rows.map(({ id }) => id),
     ),
   );
+  // The server never got these rows: any queued write of one, a publish or a move too, could only fail.
+  removeQueuedUpdates(keys.all, [...cancelled]);
   removeDeletedRows(
     first.entityType,
     organizationId,

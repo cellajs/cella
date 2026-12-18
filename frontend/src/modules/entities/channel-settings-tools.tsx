@@ -40,15 +40,15 @@ export function dangerToolBase(channelType: ChannelEntityType, resource: TKey): 
 
 interface ArchiveChannelFormProps {
   channel: EnrichedChannel;
-  /** Switch to include the channels inside, with its starting state; absent, they keep their state. */
-  descendants?: { label: string; on: boolean };
+  /** Label of a switch, on at the start, to include the channels inside; absent, they keep their state. */
+  descendantsLabel?: string;
 }
 
-function ArchiveChannelForm({ channel, descendants }: ArchiveChannelFormProps) {
+function ArchiveChannelForm({ channel, descendantsLabel }: ArchiveChannelFormProps) {
   const { t } = useTranslation();
   const overlay = useOverlayClose();
   const switchId = useId();
-  const [includeDescendants, setIncludeDescendants] = useState(descendants?.on ?? false);
+  const [includeDescendants, setIncludeDescendants] = useState(descendantsLabel !== undefined);
   const { mutate, isPending } = useArchiveChannelMutation();
 
   const willArchive = !channel.archived;
@@ -56,10 +56,10 @@ function ArchiveChannelForm({ channel, descendants }: ArchiveChannelFormProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      {descendants && (
+      {descendantsLabel && (
         <div className="flex items-center gap-4">
           <Switch id={switchId} checked={includeDescendants} onCheckedChange={(checked) => setIncludeDescendants(checked)} />
-          <Label htmlFor={switchId}>{descendants.label}</Label>
+          <Label htmlFor={switchId}>{descendantsLabel}</Label>
         </div>
       )}
       <ConfirmForm
@@ -77,14 +77,8 @@ interface ArchiveCardChannel extends EnrichedChannel {
   included?: { counts?: { entities?: Partial<Record<ChannelEntityType | ProductEntityType, number>> } };
 }
 
-interface ArchiveToolCardProps {
-  channel: ArchiveCardChannel;
-  /** Starting state of the confirmation's switch for the channels inside; `hidden` leaves the switch out. */
-  descendantsDefault: 'on' | 'off' | 'hidden';
-}
-
 /** @public Archives or unarchives a channel below the organization; an archived channel takes no writes. */
-export function ArchiveToolCard({ channel, descendantsDefault }: ArchiveToolCardProps) {
+export function ArchiveToolCard({ channel }: { channel: ArchiveCardChannel }) {
   const { t } = useTranslation();
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -95,16 +89,11 @@ export function ArchiveToolCard({ channel, descendantsDefault }: ArchiveToolCard
   const descendantTypes = hierarchy.getOrderedDescendants(channel.entityType).filter(hierarchy.isChannel);
   const counts = descendantTypes.flatMap((type) => channel.included?.counts?.entities?.[type] ?? []);
   const descendantCount = counts.length ? counts.reduce((sum, count) => sum + count, 0) : undefined;
-  const descendants =
-    descendantsDefault === 'hidden' || !descendantTypes.length || descendantCount === 0
-      ? undefined
-      : {
-          label: t(archived ? 'c:unarchive_descendants.text' : 'c:archive_descendants.text'),
-          on: descendantsDefault === 'on',
-        };
+  const descendantsLabel =
+    descendantTypes.length > 0 && descendantCount !== 0 ? t(archived ? 'c:unarchive_descendants.text' : 'c:archive_descendants.text') : undefined;
 
   const openDialog = () => {
-    dialoger.getState().create(<ArchiveChannelForm channel={channel} descendants={descendants} />, {
+    dialoger.getState().create(<ArchiveChannelForm channel={channel} descendantsLabel={descendantsLabel} />, {
       id: `archive-${channel.entityType}`,
       triggerRef: buttonRef,
       className: 'sm:max-w-xl',

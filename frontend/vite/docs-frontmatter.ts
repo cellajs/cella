@@ -52,21 +52,29 @@ export interface DocSize {
   words: number;
 }
 
+/** The `/docs/page` route of a page file; a section's index page routes at the section path. */
+function docPageRoute(contentDir: string, file: string): string {
+  const page = path.relative(contentDir, file).replaceAll(path.sep, '/');
+  return `/docs/page/${page.replace(/\.mdx?$/, '').replace(/\/index$/, '')}`;
+}
+
 /** Maps each repo document a wrapper page imports, by repo-relative path, to that page's `/docs/page` route. */
 export function repoDocRouteMap(contentDir: string, repoRoot: string): Record<string, string> {
   const routes: Record<string, string> = {};
   for (const file of collectPages(contentDir)) {
-    // A section's index page routes at the section path.
-    const route = `/docs/page/${path
-      .relative(contentDir, file)
-      .replaceAll(path.sep, '/')
-      .replace(/\.mdx?$/, '')
-      .replace(/\/index$/, '')}`;
+    const route = docPageRoute(contentDir, file);
     for (const target of importTargets(file, readFileSync(file, 'utf8'))) {
       routes[path.relative(repoRoot, target).replaceAll(path.sep, '/')] = route;
     }
   }
   return routes;
+}
+
+/** The docs route that shows a file, named by its path from the repository: a page's own, or that of the page that imports it. */
+export function docRouteOf(contentDir: string, repoRoot: string, file: string): string | undefined {
+  const filePath = path.resolve(repoRoot, file);
+  const isPage = filePath.startsWith(contentDir + path.sep) && /\.mdx?$/.test(filePath);
+  return isPage ? docPageRoute(contentDir, filePath) : repoDocRouteMap(contentDir, repoRoot)[file];
 }
 
 function collectPages(dir: string): string[] {

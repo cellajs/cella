@@ -33,10 +33,8 @@ class WebSocketClient {
 
   private closedForGood = false;
 
-  /** Written by the client, like the three fields below. */
+  /** Written by the client, like the two fields below. */
   state: WebSocketState = 'closed';
-  /** When the last message went out; null before the first. */
-  lastMessageAt: Date | null = null;
   /** Messages sent since CDC started, health reports included. */
   messagesSent = 0;
   /** From the first close or failed attempt of an outage; null while a connection is open or no attempt ended yet. */
@@ -94,7 +92,6 @@ class WebSocketClient {
     if (!this.isConnected()) throw apiUnreachable();
     this.ws?.send(JSON.stringify(data));
     this.messagesSent++;
-    this.lastMessageAt = new Date();
   }
 
   isConnected(): boolean {

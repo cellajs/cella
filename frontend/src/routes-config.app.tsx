@@ -9,7 +9,6 @@ export const channelRouteConfig = {
 } as const satisfies Record<ChannelEntityType, ChannelRouteEntry>;
 
 /**
- * TODO: review
  * The embedded page per channel type, which an LTI platform shows in its frame once a launch finished
  * (`getEmbeddedChannelRoute`). The channel type an LTI context becomes needs one; any other type opens its
  * organization's page.

@@ -21,7 +21,7 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /**
  * Row and mutation ids travel in sync payloads, where another member can learn them.
- * A replay must never return someone else's rows, nor count someone else's delete as the caller's.
+ * A replay must never return someone else's rows, nor tell a caller that a row they cannot read was deleted.
  */
 describe('Idempotent attachment creates and deletes', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
@@ -248,26 +248,27 @@ describe('Idempotent attachment creates and deletes', async () => {
   });
 
   // A resent delete must not answer 403 for rows its first attempt deleted: the client would put them back.
-  it('answers a delete sent again as its first attempt, refusing a row another delete removed both times', async () => {
+  it('answers a delete sent again as its first attempt, and counts a row an earlier delete removed as deleted', async () => {
     const [removedBefore, removedNow] = [generateId(), generateId()];
     for (const id of [removedBefore, removedNow]) expect((await create(owner, bodyFor(id, generateId()))).status).toBe(201);
     expect((await remove(owner, [removedBefore], generateId())).status).toBe(200);
 
     const mutationId = generateId();
     const first = await remove(owner, [removedBefore, removedNow], mutationId);
-    expect(first).toEqual({ status: 200, refusedIds: [removedBefore] });
+    expect(first).toEqual({ status: 200, refusedIds: [] });
     expect(await remove(owner, [removedBefore, removedNow], mutationId)).toEqual(first);
     expect((await storedRow(removedNow))?.deletedAt).not.toBeNull();
   });
 
-  it("must not count another member's delete as the caller's via its mutation id", async () => {
-    const id = generateId();
-    expect((await create(owner, bodyFor(id, generateId()))).status).toBe(201);
-    const mutationId = generateId();
-    expect((await remove(owner, [id], mutationId)).status).toBe(200);
+  it('must not tell a member that a row they cannot read was deleted, via a delete of its id', async () => {
+    const [readable, draft] = [generateId(), generateId()];
+    expect((await create(owner, [bodyFor(readable, generateId()), { ...bodyFor(draft, generateId()), draft: true }])).status).toBe(201);
+    expect((await remove(owner, [readable, draft], generateId())).refusedIds).toEqual([]);
 
-    // The same delete from a member who learned its mutation id: the row is gone and was not theirs to delete.
-    const { status } = await remove(other, [id], mutationId);
-    expect(status).toBe(403);
+    // Refused like an id no row has.
+    for (const id of [draft, generateId()]) expect((await remove(other, [id], generateId())).status).toBe(403);
+    // Positive control: the deleted row the member could read counts as deleted, and stays the owner's delete.
+    expect(await remove(other, [readable], generateId())).toEqual({ status: 200, refusedIds: [] });
+    expect((await storedRow(readable))?.deletedBy).toBe(owner.id);
   });
 });

@@ -374,7 +374,7 @@ describe('route helpers', () => {
         method: 'get',
         path: '/things',
         xGuard: [guard],
-        xMcpTool: { description: 'Lists things', approvalRequired: false, entity: 'attachment' },
+        xMcpTool: { entity: 'attachment' },
         tags: ['things'],
         summary: 'Get things',
         responses: { 204: { description: 'Done' } },

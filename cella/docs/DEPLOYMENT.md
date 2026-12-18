@@ -216,9 +216,11 @@ You set each service's `replacementStrategy` in [description.yml](../infra/descr
 
 | Strategy | Services | Behavior | Downtime |
 | --- | --- | --- | --- |
-| **start-first** | backend, frontend, yjs, mcp, oauth (load balancer routes) | The new machine boots on the idle slot beside the old one. Once the pools see it healthy, the old one drains and goes. A new machine that never serves is deleted, and the old one keeps the traffic. | None: the pools hold both until the old one's check turns red. |
+| **start-first** | backend, frontend, yjs, mcp, oauth (load balancer routes) | The new machine boots on the idle slot beside the old one. Once the pools see it healthy, the old one drains and goes. A new machine that never serves is deleted, and the old one keeps the traffic. | None for a release that only adds to the database: the pools hold both until the old one's check turns red. |
 | **stop-first** | cdc (the one replication slot), jobs (the one cron scheduler) | The old machine drains and goes first, then the new one boots. The new CDC process resumes the slot where the old one stopped reading. No change is lost. | Service gap during replacement. |
 | **single machine** (`singleVM`) | the backend machine when it runs a stop-first service in-process | start-first. The new process's CDC waits until the old machine drained: one session holds the replication slot. Both processes run the jobs service until then, and one of them claims each cron period. | None for HTTP. Live changes pause from the switch until the slot moves, up to a minute past the drain. No activity is lost. |
+
+A release whose migration renames or drops a table or a column breaks the release that still serves, until the switch ends. An app with users deploys that one release as a planned stop: it sets the backend to `stop-first` in its `description.app.yml` and sets it back after. Such a release is easy to tell: its alignment ships a `hints.json` or a `data.sql`.
 
 ## Runtime secret delivery
 

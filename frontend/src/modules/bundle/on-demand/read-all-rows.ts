@@ -29,7 +29,7 @@ const endOfRange = Number.MAX_SAFE_INTEGER;
 const beforeEveryRow = Number.MIN_SAFE_INTEGER;
 
 /** True for a deleted row or a draft: an export holds only rows others read too. */
-export const isGone = (row: RowBase) => isTombstone(row) || isUnpublishedDraft(row);
+const isGone = (row: RowBase) => isTombstone(row) || isUnpublishedDraft(row);
 
 /** Reads every existing row of `entityType` the caller can read in `scope`, without touching the query cache. */
 export async function readAllRows(entityType: ProductEntityType, scope: RowScope, { signal, onProgress }: ReadAllRowsOptions): Promise<RowBase[]> {

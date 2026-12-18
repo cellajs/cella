@@ -41,9 +41,10 @@ Each row names its answers per level ([Sync engine](../../../../cella/docs/sync-
 | A user has no preferences row | The defaults answer (`defaultPreferences`) | | |
 | A CDC message names an unknown event type | The API's message schema drops it (`cdcMessageSchema`) | | |
 | Marking read fails or diverges from the server | The mutation refetches the inbox when it settles (`useMarkNotificationsReadMutation`), and `notification.read` refetches it in every other browser tab. Open finding, a second answer in the tab that marked: its own `notification.read` refetches it again | | |
-| A push endpoint is gone, refused or rate-limited | Gone ones are deleted; a push service that rate-limits gets no more of that notification's pushes, and none until its `Retry-After` ends, while the others go on (`sendNotificationPush`) | | |
+| A push endpoint is gone, refused or rate-limited | Gone ones are removed; a push service that rate-limits gets no more of that notification's pushes, and none until its `Retry-After` ends, while the others go on (`sendNotificationPush`) | | |
 | A stored push endpoint names a host off the allowlist | Refused at registration and at send (`isPushServiceEndpoint`) | | |
-| Another user registers a push endpoint they learned | Refused unless the post carries the subscription's auth secret, which only the browser holding it has (`upsertPushSubscription`) | | |
+| Another user registers a push endpoint they learned | It takes nothing over: a session writes only the subscription of its own browser (`updatePushSubscription`) | | |
+| A browser the user left, lost or shared, still holds their push subscription | A sign-out ends that browser's; ending sessions elsewhere, turning on MFA or a system admin's revocation ends it in every browser that is not signed in (`revokeSessions`). A session that merely expires keeps it | The next user who signs in there ends it in the browser (`getAndSetMe`) | |
 | An email scanner or link preview opens an unsubscribe link | The link opens a page that confirms with a POST, and the GET changes nothing (`UnsubscribePage`, `setEmailCategoryOp`) | | |
 
 ## Files

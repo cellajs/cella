@@ -68,7 +68,10 @@ function validateKeyContract(keys: EntityKeys): void {
 }
 
 /** Canonical list data must use home keys: live sync placement and channel observation derive from their shape. */
-export function registerEntityQueryKeys(keys: EntityKeys, rangeFetch?: RangeFetch): void {
+export function registerEntityQueryKeys<TKeys extends EntityKeys>(
+  keys: TKeys,
+  ...[rangeFetch]: TKeys['all'][0] extends ProductEntityType ? [RangeFetch] : [RangeFetch?]
+): void {
   validateKeyContract(keys);
   const [entityType] = keys.all;
   entityQueryKeysRegistry.set(entityType, keys);

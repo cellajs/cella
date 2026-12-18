@@ -50,7 +50,8 @@ function isExactHotkey(hotkey: Hotkey, event: KeyboardEvent): boolean {
   return !!lowerKey && (pressedKey.toLowerCase() === lowerKey || event.code.replace('Key', '').toLowerCase() === lowerKey);
 }
 
-type HotkeyItem = [string, (event: KeyboardEvent) => void, { preventDefault?: boolean }?];
+/** @public */
+export type HotkeyItem = [string, (event: KeyboardEvent) => void, { preventDefault?: boolean }?];
 
 export function shouldFireEvent(event: KeyboardEvent, tagsToIgnore: string[]) {
   if (!(event.target instanceof HTMLElement)) return true;

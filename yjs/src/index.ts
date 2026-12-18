@@ -2,8 +2,10 @@
 
 import './lib/tracing'; // the relay's gauges, also where the API process hosts the relay under `singleVM`
 import { waitForApi } from 'shared/service/wait-for-api';
+import { validateLogin } from '#/db/create-connection';
 import { catchUpEverySession, onLogNotice } from './collab/relay';
 import { materializeOrphanedLogs, startOrphanedLogsTimer } from './collab/sweep';
+import { db } from './data/db';
 import { startLogListener } from './data/listener';
 import { env } from './env';
 import { log } from './lib/pino';
@@ -12,7 +14,10 @@ import { closeWsServer, startWsServer } from './server/ws-server';
 let stopOrphanedLogsTimer: (() => void) | undefined;
 
 export async function startYjsRelay(): Promise<void> {
-  // Starts first so the container platform sees an open port before waitForApi runs.
+  // In development the API's migrations may still have to create the login.
+  if (env.NODE_ENV !== 'development') await validateLogin(db, 'yjs_role');
+
+  // Ahead of the rest: the container platform sees an open port before waitForApi runs.
   startWsServer();
 
   // Outside writes and other relays' appends reach open sessions through the log listener.

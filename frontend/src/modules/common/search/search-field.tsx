@@ -7,6 +7,7 @@ import { SearchSpinner } from '~/modules/common/search/search-spinner';
 import { skipPasswordManagers } from '~/modules/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '~/modules/ui/input-group';
 import { cn } from '~/utils/cn';
+import { isComposingKey } from '~/utils/is-composing-key';
 
 interface SearchFieldProps {
   /** The applied query; the field adopts it while the input has no focus. */
@@ -61,6 +62,7 @@ export function SearchField({ value, onSearch, label, name, id, disabled, isSear
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (isComposingKey(event.nativeEvent)) return;
     onKeyDown?.(event);
     if (event.defaultPrevented || event.key !== 'Escape') return;
     if (!inputValue) return event.currentTarget.blur();

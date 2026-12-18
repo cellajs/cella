@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { and, count, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull, type SQL } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { ActorContext, DbContext, OrgContext, TenantOrgIdsContext } from '#/core/context';
 import { type ListTotalSource, resolveListTotal } from '#/db/utils/list-total';
@@ -87,22 +87,6 @@ export const findAttachmentsPage = async (ctx: OrgContext, opts: FindAttachments
       });
 
   return resolveListTotal(itemsQuery, totalSource);
-};
-
-interface FindExistingAttachmentKeysOpts {
-  tenantId: string;
-  /** Storage keys to look for among the attachments' variants. */
-  keys: string[];
-}
-
-/** The keys among `keys` that an existing attachment of the tenant still names. */
-export const findExistingAttachmentKeys = async (ctx: DbContext, { tenantId, keys }: FindExistingAttachmentKeysOpts): Promise<Set<string>> => {
-  if (keys.length === 0) return new Set();
-  const { rows } = await ctx.var.db.execute<{ key: string }>(sql`
-    SELECT DISTINCT variant.value AS key
-    FROM ${attachmentsTable}, jsonb_each_text(${attachmentsTable.keys}) AS variant
-    WHERE ${attachmentsTable.tenantId} = ${tenantId} AND ${attachmentsTable.deletedAt} IS NULL AND variant.value IN ${keys}`);
-  return new Set(rows.map((row) => row.key));
 };
 
 /** Publishes the drafts among `ids` that the actor uploaded. The stored `stx` stays: this is a server-driven write. */

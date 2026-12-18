@@ -28,7 +28,6 @@ function replay(row: Row, { ops, fieldTimestamps }: FieldOps): Row {
     mutationId: 'replay',
     sourceId: 'offline-tab',
     fieldTimestamps,
-    replayed: true,
   });
   return resolved.changed ? { ...row, ...resolved.values, stx: resolved.stx } : row;
 }

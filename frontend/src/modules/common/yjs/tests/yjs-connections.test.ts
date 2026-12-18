@@ -687,7 +687,7 @@ describe('yjs connection: edits no database stores, for the sign-out confirm', (
     await handshake(provider);
     await relaySaved(provider);
     const seen: string[][] = [];
-    const stop = watchUnstoredYDocs((docs) => seen.push(docs.map((doc) => doc.entityId)));
+    const stop = watchUnstoredYDocs((entityIds) => seen.push(entityIds));
     try {
       await editLocally(provider);
       expect(seen.at(-1)).toEqual([entityId]);

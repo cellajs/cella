@@ -20,9 +20,7 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 /** Within the 16 millis digits an HLC timestamp takes, and far past any wall clock. */
 const farFutureTimestamp = '9999999999999999:0000:abcde';
 
-interface RenameStx extends ReturnType<typeof mockStxFor> {
-  replayed?: boolean;
-}
+type RenameStx = ReturnType<typeof mockStxFor>;
 
 /**
  * Field edits merge by HLC timestamps from one clock per process: all tenants share it, and client timestamps advance it.
@@ -68,9 +66,6 @@ describe('Write integrity', async () => {
     return response.status;
   };
 
-  /** A paused offline rename replayed now: its HLC timestamp is the device's wall clock, its intent time. */
-  const replayedStx = () => ({ ...mockStxFor(), fieldTimestamps: { name: `${Date.now() + 1}:0000:zzzzz` }, replayed: true });
-
   const storedRow = async (id: string) => (await maintenanceDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0];
 
   const nameTimestampMillis = async (id: string) => parseHLC((await storedRow(id)).stx.fieldTimestamps.name)?.timestamp;
@@ -98,19 +93,28 @@ describe('Write integrity', async () => {
     });
     expect(poison.status).toBe(201);
 
-    expect(await rename(id, 'Online', mockStxFor('name'))).toBe(200);
+    expect(await rename(id, 'On arrival', mockStxFor())).toBe(200);
     expect(await nameTimestampMillis(id)).toBeLessThanOrEqual(BigInt(Date.now() + maxClockSkewMs));
 
-    // The victim's offline edit, made after the online one, wins.
-    expect(await rename(id, 'Replayed', replayedStx())).toBe(200);
-    expect((await storedRow(id)).name).toBe('Replayed');
+    // The victim's next edit, made after that one, wins.
+    expect(await rename(id, 'Edited later', mockStxFor('name'))).toBe(200);
+    expect((await storedRow(id)).name).toBe('Edited later');
+  });
+
+  it('must not let an edit timestamped in the future hold its field against the next edit', async () => {
+    const { id } = await createIn(victim, plans[0]);
+    const inTheFuture = { ...mockStxFor(), fieldTimestamps: { name: `${Date.now() + maxClockSkewMs / 2}:0000:abcde` } };
+    expect((await renameAs(deleter.sessionCookie, id, 'Held', inTheFuture)).response.status).toBe(200);
+
+    expect(await rename(id, 'Next edit', mockStxFor('name'))).toBe(200);
+    expect((await storedRow(id)).name).toBe('Next edit');
   });
 
   it('must not let a far-future HLC timestamp a row holds keep its field or move the server clock', async () => {
     const [victimPlan] = plans;
-    const replayedOver = await createIn(victim, victimPlan);
-    const renamedOver = await createIn(victim, victimPlan);
-    for (const { id } of [replayedOver, renamedOver]) {
+    const timestampedOver = await createIn(victim, victimPlan);
+    const arrivedOver = await createIn(victim, victimPlan);
+    for (const { id } of [timestampedOver, arrivedOver]) {
       const { stx } = await storedRow(id);
       await maintenanceDb
         .update(attachmentsTable)
@@ -118,18 +122,18 @@ describe('Write integrity', async () => {
         .where(eq(attachmentsTable.id, id));
     }
 
-    expect(await rename(replayedOver.id, 'Replayed', replayedStx())).toBe(200);
-    expect((await storedRow(replayedOver.id)).name).toBe('Replayed');
+    expect(await rename(timestampedOver.id, 'Timestamped', mockStxFor('name'))).toBe(200);
+    expect((await storedRow(timestampedOver.id)).name).toBe('Timestamped');
 
-    expect(await rename(renamedOver.id, 'Online', mockStxFor('name'))).toBe(200);
-    expect(await nameTimestampMillis(renamedOver.id)).toBeLessThanOrEqual(BigInt(Date.now() + maxClockSkewMs));
+    expect(await rename(arrivedOver.id, 'On arrival', mockStxFor())).toBe(200);
+    expect(await nameTimestampMillis(arrivedOver.id)).toBeLessThanOrEqual(BigInt(Date.now() + maxClockSkewMs));
   });
 
-  it('must not let a replay that loses every field rewrite the row', async () => {
+  it('must not let an edit that loses every field rewrite the row', async () => {
     const [victimPlan] = plans;
     const { id } = await createIn(victim, victimPlan);
-    // The victim's offline rename, made a second before the rival's online one and replayed after it.
-    const lostStx = { ...mockStxFor(), fieldTimestamps: { name: `${Date.now() - 1000}:0000:aaaaa` }, replayed: true };
+    // The victim's rename, made a second before the rival's and sent after it.
+    const lostStx = { ...mockStxFor(), fieldTimestamps: { name: `${Date.now() - 1000}:0000:aaaaa` } };
     expect((await renameAs(deleter.sessionCookie, id, 'Rival', mockStxFor('name'))).response.status).toBe(200);
     const { updatedAt, updatedBy, stx } = await storedRow(id);
 
@@ -142,11 +146,11 @@ describe('Write integrity', async () => {
 
   it('must not let a batch sent again rewrite its rows', async () => {
     const [victimPlan] = plans;
-    const live = await createIn(victim, victimPlan);
-    const replayed = await createIn(victim, victimPlan);
+    const arrived = await createIn(victim, victimPlan);
+    const timestamped = await createIn(victim, victimPlan);
     const body = [
-      { id: live.id, ops: { name: 'Batched online' }, stx: mockStxFor('name') },
-      { id: replayed.id, ops: { name: 'Batched offline' }, stx: replayedStx() },
+      { id: arrived.id, ops: { name: 'Batched on arrival' }, stx: mockStxFor() },
+      { id: timestamped.id, ops: { name: 'Batched with a timestamp' }, stx: mockStxFor('name') },
     ];
     const send = () =>
       call(batchUpdateAttachments, {
@@ -154,7 +158,7 @@ describe('Write integrity', async () => {
         body,
         headers: headers(victim.sessionCookie),
       });
-    const storedRows = async () => [await storedRow(live.id), await storedRow(replayed.id)];
+    const storedRows = async () => [await storedRow(arrived.id), await storedRow(timestamped.id)];
 
     expect((await send()).response.status).toBe(200);
     const stored = await storedRows();
@@ -164,8 +168,8 @@ describe('Write integrity', async () => {
     expect(response.status).toBe(200);
     expect(data).toMatchObject({
       results: [
-        { id: live.id, name: 'Batched online' },
-        { id: replayed.id, name: 'Batched offline' },
+        { id: arrived.id, name: 'Batched on arrival' },
+        { id: timestamped.id, name: 'Batched with a timestamp' },
       ],
       refusedIds: [],
     });

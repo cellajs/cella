@@ -4,10 +4,9 @@ import { z } from '@hono/zod-openapi';
 import { accessScopes, appConfig, type ProductEntityType } from 'shared';
 import { createXRoutes, json, jsonBody, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, publicGuard, tenantGuard } from '#/middlewares/guard';
-import { presignedUrlLimiter, shareLinkLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
-import { attachmentPresignedUrlSchema, presignShareUrlsBodySchema } from '#/modules/attachment/attachment-schema';
+import { shareLinkLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import { shareAnswerSchema, shareBodySchema, shareCodeBodySchema, unshareBodySchema } from '#/modules/entities/share-schema';
-import { batchResponseSchema, tenantOrgParamSchema, validIdSchema } from '#/schemas';
+import { tenantOrgParamSchema, validIdSchema } from '#/schemas';
 
 const typeNameOf = (entityType: ProductEntityType) => `${entityType.charAt(0).toUpperCase()}${entityType.slice(1)}`;
 
@@ -50,39 +49,28 @@ export const shareRoutes = <S extends z.ZodType>(entityType: ProductEntityType, 
   return { share, unshare, idParam };
 };
 
-/** Visitor routes of a shared product; the share code goes in the body, out of every URL and log line. */
-export const visitorRoutes = <S extends z.ZodType>(entityType: ProductEntityType, tags: string[], viewSchema: S) => {
-  const typeName = typeNameOf(entityType);
-  const params = z.object({ tenantId: validIdSchema });
-  const refusals =
-    "A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte.";
-  const common = { xEnabledBy: { product: entityType }, xGuard: [publicGuard] };
+/** How every visitor route refuses, as its description states it. */
+export const visitorRefusals =
+  "A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte.";
 
+/** The tenant from the share page's path. */
+export const visitorParamSchema = z.object({ tenantId: validIdSchema });
+
+/** The visitor's `~open-share` of a shared product; a visitor route takes the share code in its body, out of every URL and log line. */
+export const openShareRoute = <S extends z.ZodType>(entityType: ProductEntityType, tags: string[], viewSchema: S) => {
+  const typeName = typeNameOf(entityType);
   const { [`open${typeName}Share`]: open } = createXRoutes(tags, {
     [`open${typeName}Share`]: xRoute({
-      ...common,
+      xEnabledBy: { product: entityType },
+      xGuard: [publicGuard],
       xRateLimiter: [shareLinkLimiter],
       method: 'post',
       path: '/~open-share',
       summary: `Open shared ${entityType}`,
-      description: `Answers the ${entityType} a share code opens as its visitor view: what a visitor of its share link reads, with no id but the row's own and its files'. ${refusals}`,
-      request: { params, body: jsonBody(shareCodeBodySchema) },
+      description: `Answers the ${entityType} a share code opens as its visitor view: what a visitor of its share link reads, with no id but the row's own and its files'. ${visitorRefusals}`,
+      request: { params: visitorParamSchema, body: jsonBody(shareCodeBodySchema) },
       responses: { 200: json(`Shared ${entityType}`, viewSchema) },
     }),
   });
-
-  const { [`presign${typeName}ShareUrls`]: presign } = createXRoutes(tags, {
-    [`presign${typeName}ShareUrls`]: xRoute({
-      ...common,
-      xRateLimiter: [shareLinkLimiter, presignedUrlLimiter],
-      method: 'post',
-      path: '/~presign-share-urls',
-      summary: `Get presigned URLs of a shared ${entityType}`,
-      description: `Signs download URLs for up to 50 files of the ${entityType} a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. ${refusals}`,
-      request: { params, body: jsonBody(presignShareUrlsBodySchema) },
-      responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema)) },
-    }),
-  });
-
-  return { open, presign };
+  return open;
 };

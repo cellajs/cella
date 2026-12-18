@@ -1,6 +1,5 @@
 // review:unreviewed
 
-import process from 'node:process';
 import { appConfig, recordFromKeys } from 'shared';
 import { listenHost } from 'shared/service/listen-host';
 import { runAsService } from 'shared/service/service-lifecycle';
@@ -21,12 +20,14 @@ async function runStandalone(name: StandaloneService, load: () => Promise<Pick<B
   const { otel } = await import('#/lib/tracing');
   const { baseLog } = await import('#/lib/pino');
   const { start, stop } = await load();
+  const { validateRuntimeLogin } = await import('#/db/db');
   await runAsService({
     name,
     otel,
     log: (msg) => baseLog.info(msg),
     start: async () => {
       if (env.NODE_ENV === 'development') await waitForApi();
+      await validateRuntimeLogin();
       await start();
     },
     stop,
@@ -86,8 +87,4 @@ const entries: Record<ProcessService, () => Promise<unknown>> = {
   jobs: () => runStandalone('jobs', jobsService),
 };
 
-await entries[env.SERVICE]().catch((error: unknown) => {
-  // Exit only once the line had time to flush.
-  process.stderr.write(`[${env.SERVICE}] Failed to start: ${error instanceof Error ? error.stack : error}\n`);
-  setTimeout(() => process.exit(1), 500);
-});
+await entries[env.SERVICE]();

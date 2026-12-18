@@ -89,12 +89,6 @@ export const mockUpdateAttachmentBody = () =>
 
 export const mockBatchUpdateAttachmentsBody = () => [{ id: mockAttachment().id, ...mockUpdateAttachmentBody() }];
 
-export const mockDeleteAttachmentsBody = () =>
-  withFakerSeed('attachment:delete-body', () => {
-    const { mutationId, sourceId } = mockStx();
-    return { ids: [mockAttachment().id], stx: { mutationId, sourceId } };
-  });
-
 export const mockPresignedUrlsBody = () => ({ items: [{ attachmentId: mockAttachment().id, variant: 'thumbnail' as const }] });
 
 export const mockLinkAttachmentKeysBody = () => {

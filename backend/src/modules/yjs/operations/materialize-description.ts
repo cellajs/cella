@@ -3,6 +3,7 @@
 import { nestsTooDeep } from 'shared/documents/document-limits';
 import { uuidv7 } from 'uuidv7';
 import { AppError } from '#/core/error';
+import { hlcAfter } from '#/core/stx/hlc';
 import { baseDb } from '#/db/db';
 import { tenantReadById } from '#/db/tenant-transaction';
 import { resolveEntity } from '#/modules/entities/entities-queries';
@@ -63,6 +64,9 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
   const tenantStatus = tenantRefusal(tenant);
   if (tenantStatus) throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { resource: 'tenant', tenantStatus } });
 
+  // The merge holds the stored value and never loses to it: an outside write it lacks gets 409.
+  const editedHLC = hlcAfter(row.stx.fieldTimestamps.description, Date.parse(input.editedAt), 'yjs-relay');
+
   for (const editorId of input.editors) {
     const user = users.find((candidate) => candidate.id === editorId);
     if (!user) continue;
@@ -70,10 +74,12 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
     const ctx = await organizationMemberContext(dbCtx, { user, tenant, organization });
 
     try {
-      // An stx without `replayed` takes a fresh server HLC.
       // The yjs module's `<type>.updated` handler checks this window under the entity row lock.
       await yjsMaterializeWindow.run({ entityId: input.entityId, outsideWriteIds: input.outsideWriteIds }, () =>
-        materializer(ctx, input.entityId, { ops: { description }, stx: { mutationId: uuidv7(), sourceId: 'yjs-relay', fieldTimestamps: {} } }),
+        materializer(ctx, input.entityId, {
+          ops: { description },
+          stx: { mutationId: uuidv7(), sourceId: 'yjs-relay', fieldTimestamps: { description: editedHLC } },
+        }),
       );
       return { sanitized };
     } catch (err) {

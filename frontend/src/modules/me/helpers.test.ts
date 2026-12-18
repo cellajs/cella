@@ -5,9 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 /** What `/me` answers: the user this browser's cookies name. */
 const server = vi.hoisted(() => ({ me: null as unknown }));
 const endSession = vi.hoisted(() => vi.fn(async () => {}));
+const dropPushSubscription = vi.hoisted(() => vi.fn(async () => {}));
 
 vi.mock('sdk', () => ({ getMe: vi.fn(async () => server.me) }));
 vi.mock('~/modules/auth/end-session', () => ({ endSession }));
+vi.mock('~/modules/notification/use-push-subscription', () => ({ dropPushSubscription }));
 // The store follows the user's language; no translations are loaded here.
 vi.mock('i18next', () => ({ default: { language: 'en', changeLanguage: vi.fn() } }));
 vi.mock('~/env', () => ({ isDebugMode: false }));
@@ -26,6 +28,7 @@ describe('who this browser is, as /me answers it', () => {
   beforeEach(() => {
     state().reset();
     endSession.mockClear();
+    dropPushSubscription.mockClear();
   });
 
   it("must not hand one account's caches to another: /me naming another user than the current one ends the session as replaced", async () => {
@@ -39,5 +42,21 @@ describe('who this browser is, as /me answers it', () => {
 
     expect(endSession).toHaveBeenCalledExactlyOnceWith('replaced');
     expect(state()).toMatchObject({ user: first, lastUser: lastUserOf(first) });
+  });
+
+  it("must not leave the last user's pushes to the next user of the browser, and keeps them for the same user", async () => {
+    server.me = { user: first, isSystemAdmin: false };
+    await getAndSetMe();
+    // The session expired: the user is gone from the store, who it was is kept.
+    userStore.setState({ user: null });
+    await getAndSetMe();
+    expect(dropPushSubscription).not.toHaveBeenCalled();
+
+    userStore.setState({ user: null });
+    server.me = { user: second, isSystemAdmin: false };
+    await getAndSetMe();
+
+    expect(dropPushSubscription).toHaveBeenCalledOnce();
+    expect(state()).toMatchObject({ user: second, lastUser: lastUserOf(second) });
   });
 });

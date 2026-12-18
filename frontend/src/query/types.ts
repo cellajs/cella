@@ -35,6 +35,8 @@ export interface ChannelListParams {
   memberUserId?: string;
   /** Channels below this organization. */
   organizationId?: string;
+  /** Archived channels too; a list leaves them out by default. */
+  includeArchived?: true;
 }
 
 export type ChannelListQueryOptions = UseInfiniteQueryOptions<ListPage<EnrichedChannel>, ApiError, PagedList<EnrichedChannel>, QueryKey, PageParam>;

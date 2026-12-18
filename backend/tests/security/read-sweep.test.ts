@@ -23,10 +23,11 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 interface Parameter {
   name: string;
   in: string;
+  required?: boolean;
   schema?: { enum?: unknown[] };
 }
 interface BodySchema {
-  properties?: { ops?: { properties?: Record<string, { type?: string }> } };
+  properties?: { ops?: { properties?: Record<string, { type?: string | string[] }> } };
 }
 
 interface Operation {
@@ -38,7 +39,9 @@ interface Operation {
   /** True for a route that names a channel in its query, on the caller's own tenant and organization path. */
   channelInQuery: boolean;
   /** A product update's ops: the probe writes one string field, which the last test expects unwritten. */
-  ops?: Record<string, { type?: string }>;
+  ops?: Record<string, { type?: string | string[] }>;
+  /** The required query parameters, each with its first enum value or empty; empty without any. */
+  query: string;
 }
 
 /** One of Acme's rows; `ids` holds its id and its ancestors' by id column, and `home` a product's channel type. */
@@ -108,6 +111,11 @@ describe('Read sweep of every route that names a row', async () => {
             queryNames.includes('channelId') &&
             pathParameters.every(({ name }) => name === 'tenantId' || name === 'organizationId'),
           ops: (body as BodySchema | undefined)?.properties?.ops?.properties,
+          query: new URLSearchParams(
+            parameters
+              .filter((parameter) => parameter.in === 'query' && parameter.required)
+              .map(({ name, schema }) => [name, String(schema?.enum?.[0] ?? '')]),
+          ).toString(),
         },
       ];
     }),
@@ -123,12 +131,14 @@ describe('Read sweep of every route that names a row', async () => {
     baseApp.request(url, { method: method.toUpperCase(), headers: caller.headers, body: body === undefined ? undefined : JSON.stringify(body) });
 
   /** Fills a path with the caller's tenant and organization, the target's ancestor ids and `id` for the target. */
-  const urlOf = ({ path, pathParameters }: Operation, caller: Omit<Caller, 'kind'>, target: Target, id: string) =>
-    pathParameters.reduce((url, { name, schema }) => {
+  const urlOf = ({ path, pathParameters, query }: Operation, caller: Omit<Caller, 'kind'>, target: Target, id: string) => {
+    const filled = pathParameters.reduce((url, { name, schema }) => {
       const own = name === 'tenantId' ? caller.tenantId : name === 'organizationId' ? caller.organizationId : undefined;
       const value = name === idKeys[target.entityType] ? id : (own ?? target.ids[name] ?? String(schema?.enum?.[0] ?? generateId()));
       return url.replace(`{${name}}`, value);
     }, path);
+    return query ? `${filled}?${query}` : filled;
+  };
 
   const ownUrlOf = ({ path }: Operation, caller: Omit<Caller, 'kind'>) =>
     path.replace('{tenantId}', caller.tenantId).replace('{organizationId}', caller.organizationId);
@@ -153,7 +163,7 @@ describe('Read sweep of every route that names a row', async () => {
   /** A channel update of no field answers the stored row: a read. A product update names one field. */
   const updateBody = ({ ops }: Operation) => {
     if (!ops) return {};
-    const field = Object.keys(ops).find((name) => ops[name]?.type === 'string');
+    const field = Object.keys(ops).find((name) => [ops[name]?.type].flat().includes('string'));
     return field ? { ops: { [field]: 'read sweep' }, stx: mockStxFor(field) } : { ops: {}, stx: mockStxFor() };
   };
 

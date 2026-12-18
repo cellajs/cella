@@ -30,7 +30,8 @@ const browser = (deviceId = nanoid(24)): SignInContext => ({
   rawIp: null,
   regionCode: 'NL',
   asn: null,
-  device: { name: null, type: 'desktop', os: 'macOS', browser: 'Firefox' },
+  asnName: null,
+  device: { name: null, type: 'desktop', os: 'macOS', osVersion: null, browser: 'Firefox' },
   deviceId,
 });
 

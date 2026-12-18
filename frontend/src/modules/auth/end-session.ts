@@ -9,7 +9,7 @@ import { isEmbedded } from '~/lib/embedded-context';
 import { settleOrReport } from '~/lib/monitoring';
 import { flushYjsStore } from '~/modules/common/yjs/stored-docs';
 import type { MeUser } from '~/modules/me/types';
-import { disablePushSubscription } from '~/modules/notification/use-push-subscription';
+import { dropPushSubscription } from '~/modules/notification/use-push-subscription';
 import { seenStore } from '~/modules/seen/seen-store';
 import { storedUserIds, userStore } from '~/modules/user/user-store';
 import { closeLocalUserDb, sweepLocalUserDbs } from '~/query/local-user-db';
@@ -57,11 +57,11 @@ export const sweepForgottenUserDbs = async (): Promise<void> => {
 };
 
 /**
- * Seen marks and the push unsubscribe go first: both need the session, and a kept subscription notifies the next user.
+ * Seen marks go first: they need the session. The browser drops its push subscription itself: the session may be gone already.
  * @throws when the request failed or went unanswered: the session may still work.
  */
 async function endOnServer(): Promise<void> {
-  await settleOrReport('sign_out.last_requests', shortWaitMs, Promise.allSettled([seenStore.getState().flush(), disablePushSubscription()]));
+  await settleOrReport('sign_out.last_requests', shortWaitMs, Promise.allSettled([seenStore.getState().flush(), dropPushSubscription()]));
   try {
     await signOut({ signal: AbortSignal.timeout(longWaitMs) });
   } catch (error) {

@@ -7,6 +7,7 @@ import { type DB, getMaintenanceDb, migrateConfig } from '#/db/db';
 import { serverVersionRefusal } from '#/db/server-version';
 import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
 import { squashedFolder } from '../migrations/baseline';
+import { readSideEffects, sideEffectsNamePrefix } from '../migrations/side-effects-file';
 import { createDbRoles } from './create-db-roles';
 
 type Migration = ReturnType<typeof readMigrationFiles>[number];
@@ -39,6 +40,19 @@ async function recordBaseline(db: DB, baseline: Migration | undefined): Promise<
 }
 
 /**
+ * The side effects as the last migration, in the transaction of the schema changes they follow.
+ * Its first statement drops the record of the side effects it replaces: the one record names the SQL the database holds,
+ * and SQL that returns to an earlier text runs again.
+ */
+function sideEffectsMigration(migrationsFolder: string): Migration[] {
+  const sideEffects = readSideEffects(migrationsFolder);
+  if (!sideEffects) return [];
+  const { name, hash } = sideEffects;
+  const forget = `DELETE FROM ${migrationsTableName} WHERE starts_with(name, '${sideEffectsNamePrefix}')`;
+  return [{ name, hash, bps: true, folderMillis: Date.now(), sql: [forget, ...sideEffects.sql] }];
+}
+
+/**
  * Applies the migrations, each opened with a bulk write row once that table exists: CDC skips the writes of a transaction that opens with one.
  * @param db - The maintenance connection: the migrations give privileges to the logins it owns.
  * @param migrationsFolder - Absolute, or relative to the working directory.
@@ -47,7 +61,7 @@ export async function runMigrations(db: DB, migrationsFolder = migrateConfig.mig
   const local = readMigrationFiles({ ...migrateConfig, migrationsFolder });
   await recordBaseline(db, local[0]);
   const bulkWrites = `public.${getTableName(syncBulkWritesTable)}`;
-  const migrations = local.map((migration) => ({
+  const migrations = [...local, ...sideEffectsMigration(migrationsFolder)].map((migration) => ({
     ...migration,
     sql: [
       `DO $$ BEGIN IF to_regclass('${bulkWrites}') IS NOT NULL THEN INSERT INTO ${bulkWrites} (label) VALUES ('migrate:${migration.name}'); END IF; END $$`,
@@ -58,14 +72,19 @@ export async function runMigrations(db: DB, migrationsFolder = migrateConfig.mig
 }
 
 /**
- * Gives the logins their privileges from none, then reads the catalog against this release's rules.
- * @throws Naming every finding of `verifyDatabase`.
+ * Gives the logins their privileges from none, then reads the catalog against this release's rules and sets a table's
+ * owner, persistence and replica identity where they differ.
+ * @throws Naming every finding of `verifyDatabase` that is left.
  */
 export async function grantAndVerify(db: DB): Promise<void> {
-  const { runtimePrivilegesSql } = await import('../migrations/10-rls.migration');
-  const { verifyDatabase } = await import('./verify-database');
+  const { runtimePrivilegesSql } = await import('./runtime-privileges');
+  const { relationFixSql, verifyDatabase } = await import('./verify-database');
   await db.execute(sql.raw(runtimePrivilegesSql()));
-  const findings = await verifyDatabase(db);
+  let findings = await verifyDatabase(db);
+  // Each locks its table whether or not it changes anything: it runs only on a table that differs, such as a new one.
+  const fixes = relationFixSql(findings);
+  for (const fix of fixes) await db.execute(sql.raw(fix));
+  if (fixes.length) findings = await verifyDatabase(db);
   if (findings.length) throw new Error(`Database verification failed: ${findings.join(', ')}`);
 }
 

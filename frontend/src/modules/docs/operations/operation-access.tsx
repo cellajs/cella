@@ -8,7 +8,6 @@ import type { TKey } from '~/lib/i18n-locales';
 import { extensionLabel, extensionValue } from '~/modules/docs/helpers/extension-value';
 import { type AccessValue, ExplainedValue, explainedUnderline } from '~/modules/docs/operations/access-explanation';
 import { infoQueryOptions } from '~/modules/docs/query';
-import { Badge } from '~/modules/ui/badge';
 import { Button } from '~/modules/ui/button';
 import { HelpCollapse, HelpToggleIcon } from '~/modules/ui/help-toggle';
 
@@ -57,9 +56,8 @@ export function OperationAccess({ operation }: { operation: GenOperationSummary 
   const toolValue: AccessValue | undefined = tool && {
     value: 'tool',
     name: t('c:docs.mcp_tool'),
-    description: t('c:docs.tool_description.text', { description: tool.description }),
+    description: t('c:docs.tool_description.text'),
   };
-  const approvalValue: AccessValue = { value: 'approval', name: t('c:docs.needs_approval'), description: t('c:docs.tool_approval.text') };
 
   return (
     <div className="mt-4">
@@ -105,21 +103,11 @@ export function OperationAccess({ operation }: { operation: GenOperationSummary 
         })}
         {toolValue && tool && (
           <AccessRow label={t('c:docs.mcp_tool')}>
-            <div className="flex flex-wrap items-center gap-2">
-              <ExplainedValue item={toolValue} enabled={!helpOpen}>
-                {codeChip(operation.id)}
-              </ExplainedValue>
-              {tool.approvalRequired && (
-                <ExplainedValue item={approvalValue} enabled={!helpOpen}>
-                  <Badge variant="outline" className="border-foreground">
-                    {approvalValue.name}
-                  </Badge>
-                </ExplainedValue>
-              )}
-            </div>
+            <ExplainedValue item={toolValue} enabled={!helpOpen}>
+              {codeChip(operation.id)}
+            </ExplainedValue>
             <HelpCollapse open={helpOpen}>
               <span className="block pt-1">{toolValue.description}</span>
-              {tool.approvalRequired && <span className="block pt-1">{approvalValue.description}</span>}
             </HelpCollapse>
           </AccessRow>
         )}

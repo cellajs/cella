@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Hono } from 'hono';
 import type { Job, Queue, WorkOptions } from 'pg-boss';
 import type { ProductEntityType } from 'shared';
@@ -125,8 +126,29 @@ const products = new Map<ProductEntityType, ProductModuleConfig>();
 const emailTemplates = new Map<string, AnyEmailTemplateDef>();
 
 /**
+ * Refuses at boot a route of a product module that declares no `xEnabledBy`, which would stay open while the product is switched off.
+ * A route that belongs to another switch passes: a route carries one switch.
+ */
+function validateProductSwitches(moduleName: string, entityType: ProductEntityType, routes: BackendRoute[]): void {
+  for (const mount of routes) {
+    if (!(mount.app instanceof OpenAPIHono)) {
+      throw new Error(
+        `Module '${moduleName}' declares product '${entityType}' and mounts at ${mount.path} an app without an OpenAPI registry. Build it with OpenAPIHono and createXRoute, which gives each route its xEnabledBy.`,
+      );
+    }
+    for (const definition of mount.app.openAPIRegistry.definitions) {
+      if (definition.type !== 'route' || 'x-enabled-by' in definition.route) continue;
+      const { method, path } = definition.route;
+      throw new Error(
+        `Module '${moduleName}' declares product '${entityType}', but its route ${method.toUpperCase()} ${path} at ${mount.path} has no xEnabledBy. It would stay open while the product is switched off: give the route xEnabledBy: { product: '${entityType}' }.`,
+      );
+    }
+  }
+}
+
+/**
  * Registers a module's metadata and backend capabilities; call it once, at module load.
- * @throws Error for a product or an email name another module already declares.
+ * @throws Error for a product or an email name another module already declares, or a product route without `xEnabledBy`.
  */
 export function defineBackendModule(module: BackendModule): void {
   const {
@@ -145,6 +167,7 @@ export function defineBackendModule(module: BackendModule): void {
   if (product) {
     const declaring = backendModules.find((other) => other.product?.entityType === product.entityType);
     if (declaring) throw new Error(`Module '${module.name}' declares product '${product.entityType}', which module '${declaring.name}' declares`);
+    validateProductSwitches(module.name, product.entityType, routes);
     products.set(product.entityType, product);
   }
   for (const email of emails) {

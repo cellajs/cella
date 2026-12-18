@@ -12,13 +12,13 @@ import { type LeaveChannelProps, useLeaveChannel } from '~/modules/memberships/u
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-function LeaveChannelForm({ channel, redirectPath, callback }: LeaveChannelProps) {
+function LeaveChannelForm({ channel, redirectPath, onLeft }: LeaveChannelProps) {
   const overlay = useOverlayClose();
   const { leave, isPending } = useLeaveChannel(channel, {
     redirectPath,
-    callback: (args) => {
+    onLeft: () => {
       overlay?.close();
-      callback?.(args);
+      onLeft?.();
     },
   });
 

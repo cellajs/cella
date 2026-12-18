@@ -4,6 +4,7 @@ import { type KeyboardEvent, useEffectEvent, useLayoutEffect, useRef } from 'rea
 import type { RenderEditCellProps } from '~/modules/common/data-grid/types';
 import { tabLeavesEditor } from '~/modules/common/data-grid/utils/keyboard-utils';
 import { bodyCellFocusRing, getCellClassname, getCellStyle } from '~/modules/common/data-grid/utils/style-utils';
+import { isComposingKey } from '~/utils/is-composing-key';
 
 const canUsePostTask = typeof scheduler !== 'undefined' && typeof scheduler.postTask === 'function';
 
@@ -73,6 +74,7 @@ export function EditCell<TRow>({ column, row, rowIdx, editRow, closeEditor, navi
   }, [commitOnOutsideClick, cancelTask]);
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (isComposingKey(event.nativeEvent)) return;
     if (event.key === 'Escape') onClose();
     else if (event.key === 'Enter') onClose(true);
     else if (tabLeavesEditor(event)) navigate(event);

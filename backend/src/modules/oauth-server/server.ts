@@ -1,19 +1,18 @@
 // review:unreviewed
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import process from 'node:process';
 import { getRequestListener } from '@hono/node-server';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type Provider from 'oidc-provider';
 import { servicePaths } from 'shared';
-import { createHealthApp, type FullHealth } from 'shared/service/health-app';
+import { createHealthApp } from 'shared/service/health-app';
 import type { Env } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { env } from '#/env';
 import { appErrorHandler } from '#/lib/error';
-import { gradeDatabase, type HealthComponent, rollupStatus } from '#/lib/health-grades';
+import { gradeDatabase, type HealthComponent } from '#/lib/health-grades';
 import { setRequestId } from '#/middlewares/request-id';
 import { createLtiIssuerApp } from '#/modules/lti-platform/issuer-routes';
 import { createInteractionsApp } from '#/modules/oauth-server/interactions';
@@ -22,24 +21,20 @@ import { runWithLogContext } from '#/utils/logger';
 
 const oauthMount = servicePaths.oauth;
 
-/** The `?depth=full` diagnostics: 503 unless the store answers and a signing key exists. */
-async function probeHealth(): Promise<FullHealth> {
+/** The `?depth=full` components: unhealthy unless the store answers and a signing key exists. */
+async function healthComponents(): Promise<Record<string, HealthComponent>> {
   const components: Record<string, HealthComponent> = {};
-  const startedAt = Date.now();
   let hasSigningKey = false;
   try {
     await baseDb.execute(sql`select 1`);
-    components.database = gradeDatabase(true, Date.now() - startedAt);
+    components.database = gradeDatabase(true);
     hasSigningKey = (await currentSigningKeyId()) !== undefined;
   } catch {
     // A failed store or key query shows as an unhealthy component below.
-    components.database ??= gradeDatabase(false, null);
+    components.database ??= gradeDatabase(false);
   }
-  components.signingKey = hasSigningKey
-    ? { status: 'healthy', checkedVia: 'local' }
-    : { status: 'unhealthy', checkedVia: 'local', reason: 'signing_key_missing' };
-  const status = rollupStatus(components);
-  return { httpStatus: status === 'unhealthy' ? 503 : 200, body: { status, uptime: Math.floor(process.uptime()), components } };
+  components.signingKey = hasSigningKey ? { status: 'healthy' } : { status: 'unhealthy', reason: 'signing_key_missing' };
+  return components;
 }
 
 type Listener = (req: IncomingMessage, res: ServerResponse) => void;
@@ -66,7 +61,7 @@ export function createOauthListener(provider: Provider): Listener {
   const oidc = withAmbientRequest(provider.callback());
   const interactions = getRequestListener(createInteractionsApp(provider).fetch);
   const lti = getRequestListener(createLtiIssuerApp(provider).fetch);
-  const health = getRequestListener(createHealthApp({ version: env.RELEASE_SHA, full: probeHealth }).fetch);
+  const health = getRequestListener(createHealthApp({ version: env.RELEASE_SHA, components: healthComponents }).fetch);
 
   return (req, res) => {
     const url = req.url ?? '/';

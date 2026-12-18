@@ -12,6 +12,18 @@ import { toastOffline } from '~/modules/common/toaster/toaster';
 import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
 
+/** The newest session of each new browser but the one in use: its older sessions would repeat the badge. */
+const newDeviceSessionIds = (sessions: Session[], currentDeviceHash: string | null) => {
+  const newestByDevice = new Map<string, Session>();
+  for (const session of sessions) {
+    const { deviceIdHash } = session;
+    if (!session.newDevice || deviceIdHash === null || deviceIdHash === currentDeviceHash) continue;
+    const newest = newestByDevice.get(deviceIdHash);
+    if (!newest || session.createdAt > newest.createdAt) newestByDevice.set(deviceIdHash, session);
+  }
+  return new Set([...newestByDevice.values()].map(({ id }) => id));
+};
+
 export function SessionsList() {
   const { t } = useTranslation();
 
@@ -24,6 +36,7 @@ export function SessionsList() {
   const isCurrentDevice = (session: Session) => !session.current && session.deviceIdHash !== null && session.deviceIdHash === currentDeviceHash;
   const rank = (session: Session) => (session.current ? 0 : isCurrentDevice(session) ? 1 : 2);
   const sessions = activeSessions.sort((a, b) => rank(a) - rank(b));
+  const newDeviceIds = newDeviceSessionIds(allSessions, currentDeviceHash);
 
   // Revoked and expired sessions of the last 30 days.
   const endedAt = (session: Session) => new Date(sessionEndedAt(session)).getTime();
@@ -59,6 +72,7 @@ export function SessionsList() {
             <SessionTile
               session={session}
               isCurrentDevice={isCurrentDevice(session)}
+              showNewDevice={newDeviceIds.has(session.id)}
               onRevoke={handleRevoke}
               loading={isPending && variables?.includes(session.id)}
             />
@@ -70,7 +84,11 @@ export function SessionsList() {
         <>
           <TileListHeading className="mt-6 mb-3" title={t('c:ended')} count={history.length} />
           <div className="flex flex-col gap-2">
-            <ExpandableList items={history} renderItem={(session) => <SessionTile session={session} />} initialDisplayCount={2} />
+            <ExpandableList
+              items={history}
+              renderItem={(session) => <SessionTile session={session} showNewDevice={newDeviceIds.has(session.id)} />}
+              initialDisplayCount={2}
+            />
           </div>
         </>
       )}

@@ -1,16 +1,16 @@
 // review:unreviewed
 
 import { batchUpdateMax } from 'shared/sync/sync-pace';
-import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
-import { actorGuard, orgGuard, tenantGuard } from '#/middlewares/guard';
+import { batchUpdateTerms } from '#/core/schema-evolution/update-schema';
+import { createXRoutes, errors, json, jsonBody, replayedCreateLabel, xRoute } from '#/core/x-routes';
+import { actorGuard, orgGuard, publicGuard, tenantGuard } from '#/middlewares/guard';
 import { keptRangeAnswers } from '#/middlewares/range-answers';
-import { bulkPointsLimiter, presignedUrlLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
+import { bulkPointsLimiter, presignedUrlLimiter, shareLinkLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
   mockAttachmentsPageResponse,
   mockBatchAttachmentsResponse,
   mockBatchUpdateAttachmentsBody,
   mockCreateAttachmentsBody,
-  mockDeleteAttachmentsBody,
   mockLinkAttachmentKeysBody,
   mockPresignedUrlsBody,
   mockPresignedUrlsResponse,
@@ -27,7 +27,9 @@ import {
   attachmentPresignedUrlsBodySchema,
   attachmentSchema,
   attachmentUpdateStxBodySchema,
+  presignShareUrlsBodySchema,
 } from '#/modules/attachment/attachment-schema';
+import { visitorParamSchema, visitorRefusals } from '#/modules/entities/share-routes';
 import { batchResponseSchema, idsWithStxBodySchema, productListResponseSchema, tenantOrgParamSchema } from '#/schemas';
 
 /** OpenAPI tags of the attachment operations. */
@@ -40,13 +42,9 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xEnabledBy: { product: 'attachment' },
     xCache: [keptRangeAnswers('attachment')],
     xGuard: [actorGuard, tenantGuard, orgGuard],
-    xMcpTool: {
-      description: 'List attachments of the organization with optional search, sorting and paging. Returns metadata and the description as text.',
-      approvalRequired: false,
-      entity: 'attachment',
-    },
+    xMcpTool: { entity: 'attachment' },
     summary: 'Get attachments',
-    description: 'Returns a paginated list of attachments for the organization.',
+    description: 'Lists the attachments of the organization, with optional search, sorting and paging. Returns metadata and the description as text.',
     request: { params: tenantOrgParamSchema, query: attachmentListQuerySchema },
     responses: { 200: json('Attachments', productListResponseSchema('attachment', attachmentSchema), mockAttachmentsPageResponse()) },
   }),
@@ -62,11 +60,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
       "Registers one or more new attachments after client side upload. Includes metadata like name, content type, size and storage keys. Every storage key must lie under the caller's own upload prefix and name a stored object; the size comes from storage.",
     request: { params: tenantOrgParamSchema, body: jsonBody(attachmentCreateManyStxBodySchema, mockCreateAttachmentsBody()) },
     responses: {
-      200: json(
-        'Nothing created\n\nThis request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it refused.',
-        attachmentBatchResponseSchema,
-        mockBatchAttachmentsResponse(),
-      ),
+      200: json(replayedCreateLabel, attachmentBatchResponseSchema, mockBatchAttachmentsResponse()),
       201: json('Attachments created', attachmentBatchResponseSchema, mockBatchAttachmentsResponse()),
     },
   }),
@@ -76,13 +70,9 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xRateLimiter: [bulkPointsLimiter],
-    xMcpTool: {
-      description: 'Rename several attachments in one call, each with its own ops.',
-      approvalRequired: true,
-      entity: 'attachment',
-    },
+    xMcpTool: { entity: 'attachment' },
     summary: 'Update attachments',
-    description: `Updates up to ${batchUpdateMax} attachments in one transaction. A row the caller may not update is listed in \`refusedIds\`, and a row whose ops change nothing is answered as stored. Takes no \`If-Match\`: send a conditional update to the single route.`,
+    description: `Renames up to ${batchUpdateMax} attachments or replaces their descriptions, each with its own ops, in one transaction. ${batchUpdateTerms}`,
     request: { params: tenantOrgParamSchema, body: jsonBody(attachmentBatchUpdateBodySchema, mockBatchUpdateAttachmentsBody()) },
     responses: { 200: json('Attachments', attachmentBatchResponseSchema, mockBatchAttachmentsResponse()) },
   }),
@@ -91,13 +81,9 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     path: '/{attachmentId}',
     xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
-    xMcpTool: {
-      description: 'Read one attachment: its metadata and the description as text.',
-      approvalRequired: false,
-      entity: 'attachment',
-    },
+    xMcpTool: { entity: 'attachment' },
     summary: 'Get attachment',
-    description: 'Returns a single attachment by ID.',
+    description: 'Returns one attachment: its metadata and the description as text.',
     request: { params: attachmentParamSchema },
     responses: { 200: json('Attachment', attachmentSchema) },
   }),
@@ -107,11 +93,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xRateLimiter: [singlePointsLimiter],
-    xMcpTool: {
-      description: 'Rename an attachment or replace its description.',
-      approvalRequired: true,
-      entity: 'attachment',
-    },
+    xMcpTool: { entity: 'attachment' },
     summary: 'Update attachment',
     description: 'Renames an attachment or replaces its description.',
     request: { params: attachmentParamSchema, body: jsonBody(attachmentUpdateStxBodySchema, mockUpdateAttachmentBody()) },
@@ -136,15 +118,11 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xRateLimiter: [bulkPointsLimiter],
-    xMcpTool: {
-      description: 'Delete attachments by id. Their stored files are kept for the deleted-items period, then deleted with the rows.',
-      approvalRequired: true,
-      entity: 'attachment',
-    },
+    xMcpTool: { entity: 'attachment' },
     summary: 'Delete attachments',
     description:
       'Deletes one or more attachments by ID. Their stored files are kept for the deleted-items period, then deleted when the nightly retention job removes the rows.',
-    request: { params: tenantOrgParamSchema, body: jsonBody(idsWithStxBodySchema(), mockDeleteAttachmentsBody()) },
+    request: { params: tenantOrgParamSchema, body: jsonBody(idsWithStxBodySchema()) },
     responses: { 200: json('Success', batchResponseSchema()) },
   }),
   presignAttachmentUrls: xRoute({
@@ -160,5 +138,20 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
       'Signs download URLs for up to 50 private attachment files in one call, referenced by id + variant. Missing and denied ids come back in a uniform refusedIds list (no 403/404 split), and the call succeeds even when every item is refused. Public files should use the public CDN URL directly. Requires organization context.',
     request: { params: tenantOrgParamSchema, body: jsonBody(attachmentPresignedUrlsBodySchema, mockPresignedUrlsBody()) },
     responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema), mockPresignedUrlsResponse()) },
+  }),
+});
+
+/** The visitor's routes, mounted under `/share`: the share code in the body is their proof. */
+export const attachmentShareRoutes = createXRoutes(attachmentTags, {
+  presignAttachmentShareUrls: xRoute({
+    method: 'post',
+    path: '/~presign-share-urls',
+    xEnabledBy: { product: 'attachment' },
+    xGuard: [publicGuard],
+    xRateLimiter: [shareLinkLimiter, presignedUrlLimiter],
+    summary: 'Get presigned URLs of a share',
+    description: `Signs download URLs for up to 50 files of the row a share code opens, of every type with a visitor view: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. ${visitorRefusals} So does a type other than the row's.`,
+    request: { params: visitorParamSchema, body: jsonBody(presignShareUrlsBodySchema) },
+    responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema)) },
   }),
 });

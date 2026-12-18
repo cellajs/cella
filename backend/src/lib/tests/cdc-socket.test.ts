@@ -84,7 +84,7 @@ describe('CDC socket: a connection that was replaced', () => {
 
     first.fireClose();
 
-    expect(cdcSocket.getSnapshot().cdcConnected).toBe(true);
+    expect(cdcSocket.isConnected()).toBe(true);
     expect(cdcSocket.getHealthReport()?.health).toMatchObject({ status: 'healthy' });
     expect(deletesOnBus(() => second.send(deleteMessage('att-live'))).flatMap((event) => event.rows?.map(({ rowData }) => rowData.id))).toEqual([
       'att-live',
@@ -100,7 +100,7 @@ describe('CDC socket: a connection that was replaced', () => {
     const fromReplaced = deletesOnBus(() => first.send(deleteMessage('att-late')));
 
     expect(fromReplaced).toEqual([]);
-    expect(cdcSocket.getSnapshot().cdcConnected).toBe(true);
+    expect(cdcSocket.isConnected()).toBe(true);
     expect(cdcSocket.getHealthReport()?.health).not.toBeNull();
   });
 
@@ -119,7 +119,7 @@ describe('CDC socket: a connection that was replaced', () => {
 
     cdc.fireClose();
 
-    expect(cdcSocket.getSnapshot().cdcConnected).toBe(false);
+    expect(cdcSocket.isConnected()).toBe(false);
     expect(cdcSocket.getHealthReport()).toBeNull();
   });
 });
@@ -173,12 +173,9 @@ describe('CDC socket: a message as the bus receives it', () => {
 
   it('must not hand a product message without a row to the bus', () => {
     const cdc = connect();
-    const before = cdcSocket.getSnapshot().parseErrors;
-
     const events = updatesOnBus(() => cdc.send({ activity: attachmentActivity('att-1', 'update'), rows: [] }));
 
     expect(events).toEqual([]);
-    expect(cdcSocket.getSnapshot().parseErrors).toBe(before + 1);
   });
 });
 
@@ -201,13 +198,11 @@ describe('CDC socket: control messages', () => {
   it('ignores a control message it does not know, without a warning or an error in the log', () => {
     const cdc = connect();
     cdc.send(healthReport({ status: 'degraded', reasons: ['wal_lag_high'] }));
-    const before = cdcSocket.getSnapshot();
     const warn = vi.spyOn(log, 'warn');
     const error = vi.spyOn(log, 'error');
 
     cdc.send({ _control: 'wal_lag_alert', severity: 'wal_lag_warn', lagBytes: 2 ** 30 });
 
-    expect(cdcSocket.getSnapshot()).toEqual(before);
     expect(cdcSocket.getHealthReport()?.health).toMatchObject({ status: 'degraded', reasons: ['wal_lag_high'] });
     expect(warn).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();

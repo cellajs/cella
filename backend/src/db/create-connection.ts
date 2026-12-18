@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { context, type Span, SpanKind, trace } from '@opentelemetry/api';
-import { DefaultLogger, type Logger } from 'drizzle-orm';
+import { DefaultLogger, type Logger, sql } from 'drizzle-orm';
 import {
   type NodePgClient,
   type NodePgDatabase,
@@ -13,6 +13,7 @@ import {
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { Pool } from 'pg';
 import { appConfig } from 'shared';
+import type { LocalDatabaseRole } from 'shared/local-database';
 import { verifiedPostgresConnection } from 'shared/service/postgres-tls';
 import { isPool } from 'shared/telemetry/pool-metrics';
 import { dbSpanNames, transactionAttributes } from 'shared/telemetry/tracing';
@@ -32,7 +33,10 @@ export type Tx = TxOf<DB>;
 /** What a query runs on: a client or a transaction. */
 export type DbOrTx = DB | Tx;
 
-/** Server-side `lock_timeout` and `statement_timeout` for every session of a pool, in milliseconds. */
+/**
+ * Server-side `lock_timeout` and `statement_timeout` for every session of a pool, in milliseconds.
+ * The client ends a connection whose statement is unanswered `clientDeadlineMarginMs` past `statementMs`.
+ */
 export interface SessionTimeouts {
   lockMs: number;
   statementMs: number;
@@ -46,16 +50,17 @@ interface CreatePgConnectionOpts {
   sslCa?: string;
   /** The process's parsed `DEBUG` flag. */
   debug?: boolean;
-  /** Absent = the server defaults (no limit). */
+  /** Absent = the server defaults (no limit), and no deadline in the client. */
   sessionTimeouts?: SessionTimeouts;
-  /** Set for a pool that serves requests: a frozen server never sends its `statement_timeout` error. */
-  clientDeadlineMs?: DriverClientConfig['clientDeadlineMs'];
   /** Names the pool in the warning logged when an idle connection fails. */
   name?: string;
 }
 
 /** A connection quiet this long gets TCP keepalive probes, so a dead peer or a middlebox idle timeout ends it. */
 const keepAliveIdleMs = 30_000;
+
+/** How long past the server's statement timeout the client waits for its error: a frozen server never sends one. */
+const clientDeadlineMarginMs = 5_000;
 
 /** A connection attempt that takes longer fails the query waiting on it. */
 const connectTimeoutMs = 10_000;
@@ -71,17 +76,14 @@ const queryLoggers = new WeakMap<DB, Logger>();
  * @param url - Its libpq TLS parameters are dropped: `sslCa` alone decides TLS.
  * @returns The client; its pool opens a connection on the first query.
  */
-export const createPgConnection = (
-  url: string,
-  { max, sslCa, debug = false, sessionTimeouts, clientDeadlineMs, name = 'database' }: CreatePgConnectionOpts,
-): DB => {
+export const createPgConnection = (url: string, { max, sslCa, debug = false, sessionTimeouts, name = 'database' }: CreatePgConnectionOpts): DB => {
   const logger = debug && appConfig.mode === 'development' ? new DefaultLogger() : undefined;
   const db = pgDrizzle({
     connection: {
       ...verifiedPostgresConnection(url, sslCa),
       Client: DriverClient,
       // Spread: drizzle's option type names no key of `DriverClient`'s own.
-      ...({ clientDeadlineMs } satisfies DriverClientConfig),
+      ...({ clientDeadlineMs: sessionTimeouts && sessionTimeouts.statementMs + clientDeadlineMarginMs } satisfies DriverClientConfig),
       connectionTimeoutMillis: connectTimeoutMs,
       max,
       // Long-lived pooled connections (the job lock) sit idle for minutes.
@@ -171,4 +173,14 @@ async function runTransaction<T>(db: DB, pool: Pool, span: Span | undefined, ope
     if (!broken) client.off('error', onError);
     client.release(broken);
   }
+}
+
+/**
+ * Checks which login a pool signs in as: the release verified what that login may do, and RLS binds no other.
+ * @throws When the database does not answer, or the pool signs in as another login than `login`.
+ */
+export async function validateLogin(db: DB, login: LocalDatabaseRole): Promise<void> {
+  const { rows } = await db.execute<{ login: string }>(sql`SELECT current_user AS login`);
+  const signedInAs = rows.at(0)?.login;
+  if (signedInAs !== login) throw new Error(`The database URL signs in as "${signedInAs}", and this process may run only as "${login}".`);
 }

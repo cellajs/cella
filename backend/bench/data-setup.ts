@@ -16,7 +16,11 @@ const pool = new pg.Pool({ connectionString: dbUrl, statement_timeout: 60_000 })
 try {
   // A seed run cleans first: seeding twice leaves the same rows.
   await clearBenchSeeds(pool, seeds, benchUuidPrefix);
-  if (!process.argv.includes('--teardown')) await writeBenchSeeds(pool, seeds);
+  if (!process.argv.includes('--teardown')) {
+    await writeBenchSeeds(pool, seeds);
+    // Autovacuum of the tables a seed rewrote would run inside the next scenario and count in its figures.
+    await pool.query('VACUUM (ANALYZE)');
+  }
 } finally {
   await pool.end();
 }

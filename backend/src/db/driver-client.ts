@@ -1,34 +1,28 @@
 // review:unreviewed
 
 import { DrizzleQueryError } from 'drizzle-orm';
-import { Client, type ClientConfig, DatabaseError, type QueryResultRow } from 'pg';
+import { Client, type ClientConfig, DatabaseError } from 'pg';
 
 // No `#/env` import: CDC and the Yjs relay open their pools with this client too.
 
 /** Errors a pool's client gave from a connect or a statement: the driver's or the server's, never a caller's own. */
 const driverErrors = new WeakSet<Error>();
 
-/** One ask's deadline (connect included), the wait before a second ask, and the grace for an answer in flight. */
-const askRules = { answerMs: 2_000, againMs: 3_000, lateAnswerMs: 1_000 } as const;
+/** How long `databaseAnswers` waits for the server, connect included. */
+const answerMs = 2_000;
 
-/** Backend states of a statement that has ended: an answer still missing is late or lost. */
-const endedStates = new Set(['idle', 'idle in transaction', 'idle in transaction (aborted)']);
-
-/** Runs one statement on a fresh connection: rows, `refused` on a server error, or undefined with no answer in time. */
-async function askOwnConnection<R extends QueryResultRow>(
-  config: ClientConfig,
-  text: string,
-  values: unknown[] = [],
-): Promise<R[] | 'refused' | undefined> {
-  const ask = new Client({ ...config, connectionTimeoutMillis: askRules.answerMs, query_timeout: askRules.answerMs });
+/** Whether the server answers within `answerMs` on a fresh connection, outside the pool and its frozen connections. */
+export async function databaseAnswers(config: ClientConfig): Promise<boolean> {
+  const ask = new Client({ ...config, connectionTimeoutMillis: answerMs, query_timeout: answerMs });
   ask.on('error', () => undefined);
   const asking = (async () => {
     await ask.connect();
-    return (await ask.query<R>(text, values)).rows;
-  })().catch((error: unknown) => (error instanceof DatabaseError ? ('refused' as const) : undefined));
+    await ask.query('select 1');
+    return true;
+  })().catch(() => false);
   let timer: NodeJS.Timeout | undefined;
-  const silence = new Promise<undefined>((resolve) => {
-    timer = setTimeout(() => resolve(undefined), askRules.answerMs);
+  const silence = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), answerMs);
   });
   try {
     return await Promise.race([asking, silence]);
@@ -39,33 +33,18 @@ async function askOwnConnection<R extends QueryResultRow>(
   }
 }
 
-/**
- * The state of backend `pid` in `pg_stat_activity`, read as the same role, which sees its own sessions' state.
- * @returns `gone` for no such backend, `unknown` when refused or hidden, undefined without an answer in time.
- */
-async function backendState(config: ClientConfig, pid: number): Promise<string | undefined> {
-  const answer = await askOwnConnection<{ state: string | null }>(config, 'select state from pg_stat_activity where pid = $1', [pid]);
-  if (answer === undefined) return undefined;
-  if (answer === 'refused') return 'unknown';
-  return answer[0] ? (answer[0].state ?? 'unknown') : 'gone';
-}
-
-/** Whether the server answers within `answerMs` on a fresh connection, outside the pool and its frozen connections. */
-export const databaseAnswers = async (config: ClientConfig): Promise<boolean> => Array.isArray(await askOwnConnection(config, 'select 1'));
-
 /** A pool client's options: node-postgres's, and the deadline `DriverClient` keeps. */
 export interface DriverClientConfig extends ClientConfig {
-  /** Milliseconds a statement may go unanswered before the client asks after its backend; absent = no limit. */
+  /** Milliseconds a statement may go unanswered before the client ends the connection; absent = no limit. */
   clientDeadlineMs?: number;
 }
 
 /**
  * The client of every pool `createPgConnection` opens; it marks its errors for `isDatabaseUnavailable`.
- * Past `clientDeadlineMs` it ends the connection only when the backend is gone or idle, or two asks get no answer.
+ * Past `clientDeadlineMs` without an answer it ends the connection. The server ends a statement at its own timeout
+ * before that: only a frozen server or a dead network leaves one unanswered so long.
  */
 export class DriverClient extends Client {
-  /** The backend's process id, from the server's key data: set on connect, null before. */
-  declare readonly processID: number | null;
   readonly #config: DriverClientConfig;
 
   constructor(config: DriverClientConfig = {}) {
@@ -113,24 +92,10 @@ export class DriverClient extends Client {
     // Armed once the driver holds the statement, unref'd: it never outlives the statement or holds the process.
     const deadlineMs = this.#config.clientDeadlineMs;
     if (deadlineMs && !answered) {
-      const arm = (ms: number, next: () => void) => {
-        timer = setTimeout(next, ms);
-        timer.unref();
-      };
-      const end = () => {
+      timer = setTimeout(() => {
         if (!answered) this.end().catch(() => undefined);
-      };
-      const check = async (silentAsks: number) => {
-        if (answered || this.processID === null) return;
-        const state = await backendState(this.#config, this.processID);
-        if (answered) return;
-        if (state === undefined) {
-          if (silentAsks) end();
-          else arm(askRules.againMs, () => void check(1));
-        } else if (state === 'gone' || endedStates.has(state)) arm(askRules.lateAnswerMs, end);
-        else arm(deadlineMs, () => void check(0));
-      };
-      arm(deadlineMs, () => void check(0));
+      }, deadlineMs);
+      timer.unref();
     }
     return answer;
   }

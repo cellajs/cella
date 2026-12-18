@@ -21,7 +21,7 @@ export function mergeArrayDeltas(older: ArrayDelta, newer: ArrayDelta): ArrayDel
 }
 
 /**
- * Two replayed updates of one row as one request: a scalar takes the newer value with its HLC timestamp, a field only the older
+ * Two queued updates of one row as one request: a scalar takes the newer value with its HLC timestamp, a field only the older
  * one names keeps its own HLC timestamp, and a set delta both carry merges. The server then decides each field as it would for
  * the update that wrote it last: the stored values match those of the two sent in turn.
  */

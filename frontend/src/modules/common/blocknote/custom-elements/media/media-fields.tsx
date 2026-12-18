@@ -9,6 +9,7 @@ import { findAttachmentInCache, useAttachmentUpdateMutation } from '~/modules/at
 import { type MediaRenderProps, updateProps } from '~/modules/common/blocknote/custom-elements/media/media-props';
 import { titleMaxLength } from '~/modules/common/blocknote/helpers/title-document';
 import { useCan } from '~/modules/entities/use-can';
+import { isComposingKey } from '~/utils/is-composing-key';
 
 interface InlineFieldProps {
   label: string;
@@ -32,6 +33,7 @@ function InlineField({ label, value, onSave, onCancel }: InlineFieldProps) {
       onKeyDown={(event) => {
         // The editor around it commits and closes on these keys.
         event.stopPropagation();
+        if (isComposingKey(event.nativeEvent)) return;
         if (event.key === 'Enter') onSave(draft.trim());
         if (event.key === 'Escape') onCancel();
       }}

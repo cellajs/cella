@@ -24,6 +24,7 @@ export interface SignInContext {
   rawIp: string | null;
   regionCode: string | null;
   asn: number | null;
+  asnName: string | null;
   device: RequestDevice;
   /** Null for an embedded session, which records no device. */
   deviceId: string | null;
@@ -32,7 +33,7 @@ export interface SignInContext {
 /** Reads the sign-in request and sets the device id cookie; an embedded session's frame keeps no device cookie. */
 export const collectSignInContext = async (ctx: RequestContext, { embedded = false } = {}): Promise<SignInContext> => {
   const rawIp = getIp(ctx);
-  const { regionCode, asn } = await lookupIp(rawIp);
+  const { regionCode, asn, asnName } = await lookupIp(rawIp);
 
-  return { rawIp, regionCode, asn, device: requestDevice(ctx), deviceId: embedded ? null : readOrMintDeviceId(ctx) };
+  return { rawIp, regionCode, asn, asnName, device: requestDevice(ctx), deviceId: embedded ? null : readOrMintDeviceId(ctx) };
 };

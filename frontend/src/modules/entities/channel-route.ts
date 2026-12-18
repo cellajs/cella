@@ -35,6 +35,10 @@ export const getChannelRoute = (item: EnrichedChannel): EntityRoute => resolveCh
 /** The params of the entity's page, typed for links to its tabs; `EntityRoute` widens them. */
 export const getChannelRouteParams = (item: EnrichedChannel): Record<string, string> => resolveChannelRoute(item).params;
 
+/** A route `head` reads the name from the query cache, which a rename updates. */
+export const cachedChannelName = (entityType: ChannelEntityType, id: string): string | undefined =>
+  findInCache<EnrichedChannel>(entityType, id)?.name;
+
 /** A slug param takes a slug, or an id that the route's `beforeLoad` rewrites to the slug. */
 function buildChannelRoute(entityType: ChannelEntityType, tenantId: string, organizationSlug: string, slug: string): ChannelRoute {
   return {

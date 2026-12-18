@@ -4,7 +4,7 @@ import { z } from '@hono/zod-openapi';
 import { type TOptions, t } from 'i18next';
 import { appConfig, roles } from 'shared';
 import { isCDNUrl } from 'shared/is-cdn-url';
-import { pageSizeCap } from 'shared/sync/sync-pace';
+import { batchDeleteMax, pageSizeCap } from 'shared/sync/sync-pace';
 import type { TemplateErrorKey } from '#/core/error';
 import { maxLength } from '#/db/utils/constraints';
 import countries from '#json/countries.json';
@@ -245,7 +245,7 @@ export const nestedChannelListShape = {
 };
 
 /** A body naming one to `maxItems` rows by id. */
-export const idsBodySchema = (maxItems = 50) =>
+export const idsBodySchema = (maxItems = batchDeleteMax) =>
   z.object({
     ids: z
       .array(validIdSchema)

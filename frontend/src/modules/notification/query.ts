@@ -82,4 +82,4 @@ export const useEmailCategoryMutation = () =>
 
 export const fetchPushVapid = () => getPushVapid();
 export const registerPushSubscription = (body: CreatePushSubscriptionData['body']) => createPushSubscription({ body });
-export const unregisterPushSubscription = (endpoint: string) => removePushSubscription({ body: { endpoint } });
+export const unregisterPushSubscription = () => removePushSubscription();

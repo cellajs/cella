@@ -16,6 +16,7 @@ import { Input, skipPasswordManagers } from '~/modules/ui/input';
 import type { InviteRole } from '~/modules/user/invite/invite-submit';
 import type { InviteCheck, InviteGroupKey } from '~/modules/user/invite/use-invite-check';
 import type { InviteList, InvitePerson } from '~/modules/user/invite/use-invite-list';
+import { isComposingKey } from '~/utils/is-composing-key';
 
 /** Biggest problem first. */
 const inviteTiles: { key: InviteGroupKey; summary: TKey; word: TKey; note: TKey; icon: IconComponent }[] = [
@@ -55,7 +56,7 @@ function EditableAddress({ value, onFix }: { value: string; onFix: (text: string
       onChange={({ target }) => setText(target.value)}
       onBlur={() => onFix(text)}
       onKeyDown={(event) => {
-        if (event.key !== 'Enter') return;
+        if (event.key !== 'Enter' || isComposingKey(event.nativeEvent)) return;
         event.preventDefault();
         onFix(text);
       }}

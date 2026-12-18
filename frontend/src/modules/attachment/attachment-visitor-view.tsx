@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { DownloadIcon, FileClockIcon, FlameKindlingIcon } from 'lucide-react';
+import { DownloadIcon, FileClockIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OpenAttachmentShareResponse, PresignAttachmentShareUrlsResponse } from 'sdk';
@@ -10,9 +10,11 @@ import type { VisitorViewProps } from '~/lib/entity-modules';
 import { useSharedAttachment, useSharedAttachmentUrls } from '~/modules/attachment/query';
 import { AttachmentRender } from '~/modules/attachment/render/attachment-render';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
-import { PageSpinner, Spinner } from '~/modules/common/spinner';
+import { Spinner } from '~/modules/common/spinner';
 import { useDownloader } from '~/modules/common/use-downloader';
+import { ReadFailed } from '~/modules/share/read-failed';
 import { ShareOpensNothing } from '~/modules/share/share-opens-nothing';
+import { VisitorRead } from '~/modules/share/visitor-read';
 import { Button } from '~/modules/ui/button';
 
 type Variant = OpenAttachmentShareResponse['variants'][number];
@@ -20,24 +22,9 @@ type Signed = PresignAttachmentShareUrlsResponse | undefined;
 
 const urlOf = (signed: Signed, variant: Variant) => signed?.results.find((result) => result.variant === variant)?.url;
 
-function ReadFailed({ onRetry }: { onRetry: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <ContentPlaceholder icon={FlameKindlingIcon} title="c:error">
-      <Button variant="secondary" onClick={onRetry}>
-        {t('c:try_again')}
-      </Button>
-    </ContentPlaceholder>
-  );
-}
-
 export function AttachmentVisitorView(share: VisitorViewProps) {
   const opened = useSharedAttachment(share);
-
-  if (opened.isPending) return <PageSpinner />;
-  if (opened.error instanceof ApiError && opened.error.status === 404) return <ShareOpensNothing />;
-  if (opened.isError) return <ReadFailed onRetry={() => opened.refetch()} />;
-  return <SharedFile file={opened.data} share={share} />;
+  return <VisitorRead query={opened}>{(file) => <SharedFile file={file} share={share} />}</VisitorRead>;
 }
 
 function SharedFile({ file, share }: { file: OpenAttachmentShareResponse; share: VisitorViewProps }) {

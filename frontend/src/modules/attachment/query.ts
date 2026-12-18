@@ -14,7 +14,7 @@ import {
 } from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
 import { appConfig, hierarchy } from 'shared';
-import type { ApiError } from '~/lib/api';
+import { ApiError } from '~/lib/api';
 import type { VisitorViewProps } from '~/lib/entity-modules';
 import { clearStoredUploads, hasPendingUploads, isPendingUpload } from '~/modules/attachment/helpers/pending-uploads';
 import { removeStoredFiles } from '~/modules/attachment/offline/storage-service';
@@ -34,14 +34,14 @@ import {
   updateAttachmentMutationFn,
 } from '~/modules/attachment/query-mutations';
 import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
-import { isPassedEndRefusal, shareFieldKeys } from '~/modules/share/share-status';
+import { shareFieldKeys, shareMutationOptions } from '~/modules/share/share-status';
 import { useVisitorQueryOptions } from '~/modules/share/visitor-reads';
 import { createProductKeys } from '~/query/lists/create-query-keys';
+import { setDetailQueryDefaults } from '~/query/lists/detail-query-defaults';
 import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { findInCache, primedDetail } from '~/query/lists/find-in-list-cache';
 import { existingRows, tokenPaging } from '~/query/lists/infinite-query-options';
-import { resolveQueryOrgTenantIds } from '~/query/lists/org-tenant-ids';
 import { syncStaleTime } from '~/query/lists/sync-stale-state';
 import { syncedListOptions } from '~/query/lists/synced-list-options';
 import type { OrgRow } from '~/query/lists/types';
@@ -50,7 +50,7 @@ import { queryClient } from '~/query/query-client';
 import type { ListFilters, QueryOrgContext } from '~/query/types';
 import { createOptimisticRow } from '~/query/writes/create-optimistic';
 import { createEntityError } from '~/query/writes/entity-error';
-import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
+import { invalidateIfLastMutation, syncWriteScope } from '~/query/writes/mutation-queue';
 import { registerVariablesVersion } from '~/query/writes/mutation-variables';
 import { withVariablesFrom } from '~/query/writes/prepared-mutation';
 import { removeCreatedRows, writeCreatedRows } from '~/query/writes/product-create';
@@ -95,9 +95,9 @@ export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
     infiniteQueryOptions({
       queryKey: keys.list.filtered(organizationId, filters),
       ...paging,
-      staleTime: syncStaleTime,
       meta: { ...paging.meta, persist: false },
     }),
+    { staleTime: syncStaleTime },
   );
 };
 
@@ -148,7 +148,10 @@ export const fetchAttachment = (tenantId: string, organizationId: string, id: st
       staleTime: 'static',
       meta: { suppressGlobalErrorToast: ({ status }) => status === 403 || status === 404 },
     })
-    .catch(() => null);
+    .catch((error) => {
+      if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return null;
+      throw error;
+    });
 
 export const useGroupAttachments = (tenantId: string | undefined, organizationId: string | undefined, groupId: string | undefined) => {
   const canonical = attachmentsCanonicalOptions({ organizationId: organizationId ?? '', tenantId: tenantId ?? '' });
@@ -171,7 +174,7 @@ type ShareData = Awaited<ReturnType<typeof shareAttachmentMutationFn>>;
 /** Callbacks read the organization from the variables: `onMutate` does not run again on an offline replay. */
 export const attachmentCreateOptions: UseMutationOptions<CreateData, ApiError, CreateAttachmentVars, { optimisticAttachments: OrgRow[] }> = {
   mutationKey: keys.create,
-  scope: { id: 'attachment' },
+  scope: syncWriteScope,
   mutationFn: createAttachmentsMutationFn,
   meta: { suppressGlobalErrorToast: true },
   onMutate: ({ tenantId, organizationId, data }) => {
@@ -201,7 +204,7 @@ const attachmentUpdateOptions = productUpdateOptions({
   batchable: (ops) => !('description' in ops),
 });
 
-export const attachmentDeleteOptions = productDeleteOptions({ keys, send: deleteAttachmentsMutationFn, spanningList: canonicalListKey });
+export const attachmentDeleteOptions = productDeleteOptions({ keys, send: deleteAttachmentsMutationFn });
 
 export const useAttachmentCreateMutation = (tenantId: string, organizationId: string) => {
   const mutation = useMutation(attachmentCreateOptions);
@@ -215,14 +218,6 @@ export const useAttachmentUpdateMutation = (tenantId: string, organizationId: st
 
   return withVariablesFrom(mutation, ({ id, ops }: UpdateAttachmentVars) => productUpdateVariables({ tenantId, organizationId }, id, ops));
 };
-
-/** Shares need the server and never queue; `gcTime: 0` drops a share's link once its control unmounts. */
-const shareMutationOptions = {
-  networkMode: 'always',
-  retry: false,
-  gcTime: 0,
-  meta: { suppressGlobalErrorToast: isPassedEndRefusal },
-} as const;
 
 /** The answer's link is the caller's to keep. */
 export const useAttachmentShareMutation = () =>
@@ -249,8 +244,9 @@ export const useSharedAttachment = ({ tenantId, shareCode }: VisitorViewProps) =
 /** A URL signed under a share expires after 15 minutes at most. */
 const shareResignMs = 10 * 60 * 1000;
 
+/** Signs attachments of a shared row of any type: the share's own file, or the files that are part of it. */
 export const useSharedAttachmentUrls = (
-  { tenantId, shareCode }: VisitorViewProps,
+  { tenantId, entityType, shareCode }: VisitorViewProps,
   attachmentId: string,
   variants: OpenAttachmentShareResponse['variants'],
 ) =>
@@ -259,7 +255,7 @@ export const useSharedAttachmentUrls = (
     queryFn: ({ signal }) =>
       presignAttachmentShareUrls({
         path: { tenantId },
-        body: { shareCode, items: variants.map((variant) => ({ attachmentId, variant })) },
+        body: { shareCode, entityType, items: variants.map((variant) => ({ attachmentId, variant })) },
         signal,
       }),
     staleTime: shareResignMs,
@@ -281,14 +277,7 @@ export const useAttachmentDeleteMutation = (tenantId: string, organizationId: st
 };
 
 // Set when the module loads, before the cache restore hydrates a queued mutation.
-queryClient.setQueryDefaults(keys.detail.base, {
-  queryFn: ({ queryKey }) => {
-    const id = queryKey[2] as string;
-    const cached = findAttachmentInCache(id);
-    const { organizationId, tenantId } = resolveQueryOrgTenantIds(cached, 'attachment');
-    return getAttachment({ path: { attachmentId: id, organizationId, tenantId } });
-  },
-});
+setDetailQueryDefaults('attachment', ({ id, ...path }) => getAttachment({ path: { ...path, attachmentId: id } }));
 
 queryClient.setMutationDefaults(keys.create, attachmentCreateOptions);
 queryClient.setMutationDefaults(keys.update, attachmentUpdateOptions);

@@ -17,7 +17,7 @@ import { servedUserSelect } from '#/modules/user/helpers/select';
 import { usersTable } from '#/modules/user/user-db';
 import { readableMembershipsWhere } from '#/permissions/readable-people';
 import type { ChannelRef, OrderDirection } from '#/schemas/common-schemas';
-import { getOrderColumns } from '#/utils/order-column';
+import { creationOrder } from '#/utils/order-column';
 
 const { secretHash: _secretHash, ltiToolConfig, initiateLoginUri, jwksUri, ...clientColumns } = getColumns(oauthClientsTable);
 
@@ -48,15 +48,9 @@ export async function findLtiInstallations(
   ctx: DbContext,
   { tenantId, direction }: { tenantId: string; direction: OrderDirection },
 ): Promise<LtiInstallationRecord[]> {
-  const orderBy = getOrderColumns({
-    field: 'createdAt',
-    direction,
-    columns: { createdAt: ltiInstallationsTable.createdAt },
-    tieBreaker: ltiInstallationsTable.serviceAccountId,
-  });
   return installationJoin(ctx)
     .where(and(eq(serviceAccountsTable.tenantId, tenantId), isNotNull(ltiToolConfig)))
-    .orderBy(...orderBy);
+    .orderBy(...creationOrder({ createdAt: ltiInstallationsTable.createdAt, id: ltiInstallationsTable.serviceAccountId }, direction));
 }
 
 /**
@@ -165,12 +159,6 @@ type FindLtiResourceLinksOpts = { tenantId: string; direction: OrderDirection } 
 
 /** The resource links in one channel, or those of one installation in an organization, by creation in `direction`. */
 export async function findLtiResourceLinks(ctx: DbContext, { tenantId, direction, ...where }: FindLtiResourceLinksOpts) {
-  const orderBy = getOrderColumns({
-    field: 'createdAt',
-    direction,
-    columns: { createdAt: ltiResourceLinksTable.createdAt },
-    tieBreaker: ltiResourceLinksTable.id,
-  });
   const placedBy =
     'channelId' in where
       ? eq(ltiResourceLinksTable.channelId, where.channelId)
@@ -179,7 +167,7 @@ export async function findLtiResourceLinks(ctx: DbContext, { tenantId, direction
     .select()
     .from(ltiResourceLinksTable)
     .where(and(eq(ltiResourceLinksTable.tenantId, tenantId), placedBy))
-    .orderBy(...orderBy);
+    .orderBy(...creationOrder(ltiResourceLinksTable, direction));
 }
 
 /** A channel's resource links, each with the facts `ltiTabRefusal` reads and its LTI tool's name. */
@@ -187,12 +175,6 @@ export async function findLtiChannelTabs(
   ctx: DbContext,
   { tenantId, channelId, direction }: { tenantId: string; channelId: string; direction: OrderDirection },
 ) {
-  const orderBy = getOrderColumns({
-    field: 'createdAt',
-    direction,
-    columns: { createdAt: ltiResourceLinksTable.createdAt },
-    tieBreaker: ltiResourceLinksTable.id,
-  });
   return ctx.var.db
     .select({
       resourceLink: ltiResourceLinksTable,
@@ -205,7 +187,7 @@ export async function findLtiChannelTabs(
     .innerJoin(ltiInstallationsTable, eq(ltiInstallationsTable.serviceAccountId, ltiResourceLinksTable.installationId))
     .innerJoin(oauthClientsTable, eq(oauthClientsTable.id, serviceAccountsTable.oauthClientId))
     .where(and(eq(ltiResourceLinksTable.tenantId, tenantId), eq(ltiResourceLinksTable.channelId, channelId)))
-    .orderBy(...orderBy);
+    .orderBy(...creationOrder(ltiResourceLinksTable, direction));
 }
 
 /** One resource link of the organization; undefined when it has none of that id. */

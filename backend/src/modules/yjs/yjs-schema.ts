@@ -47,6 +47,8 @@ export const yjsMaterializeBodySchema = z.object({
   description: z.string().max(maxLength.html),
   /** The log's senders, newest first; the first who may still update the entity is credited with the write. */
   editors: z.array(validUuidSchema).min(1).max(50),
+  /** When the log took the newest of the editors' updates: `description` counts as edited then. */
+  editedAt: z.iso.datetime(),
   /**
    * Outside writes merged into `description`, by id; another outside write of the document refuses the write (409).
    * Absent means none: a window that holds an outside write then gets 409.

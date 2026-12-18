@@ -4,10 +4,9 @@ import { OpenAPIHono, type z } from '@hono/zod-openapi';
 import type { ProductEntityType } from 'shared';
 import type { Env } from '#/core/context';
 import { visitorTenantRead } from '#/db/tenant-transaction';
-import { presignSharedFilesOp } from '#/modules/attachment/operations/get-presigned-urls';
 import { readSharedRow } from '#/modules/entities/operations/read-shared-product';
 import { shareProductOp, shareTableOf, unshareProductOp } from '#/modules/entities/operations/share-product';
-import { shareRoutes, visitorRoutes } from '#/modules/entities/share-routes';
+import { openShareRoute, shareRoutes } from '#/modules/entities/share-routes';
 import { mountedVisitorViews, presentShareCode, shareNotFound, type VisitorView } from '#/modules/entities/visitor-view';
 
 /**
@@ -32,7 +31,7 @@ export const shareHandlers = <S extends z.ZodType>(entityType: ProductEntityType
 };
 
 /**
- * The handler app of `~open-share` and `~presign-share-urls`; each answers `shareNotFound` for every refusal.
+ * The handler app of `~open-share`, which answers `shareNotFound` for every refusal; `presignAttachmentShareUrls` signs the row's files.
  * @throws At boot when the type declares no visitor view or its table lacks the share columns.
  */
 export const visitorHandlers = <S extends z.ZodType>(
@@ -42,7 +41,7 @@ export const visitorHandlers = <S extends z.ZodType>(
 ) => {
   shareTableOf(entityType);
   mountedVisitorViews.set(entityType, view);
-  const { open, presign } = visitorRoutes(entityType, tags, view.schema);
+  const open = openShareRoute(entityType, tags, view.schema);
   const app = new OpenAPIHono<Env>();
 
   app.openapi(open, async (ctx) => {
@@ -52,15 +51,6 @@ export const visitorHandlers = <S extends z.ZodType>(
       return row && view.schema.parse(await view.view(readCtx, row));
     });
     return answer ? ctx.json(answer, 200) : shareNotFound(ctx);
-  });
-
-  app.openapi(presign, async (ctx) => {
-    const { shareCode, items } = ctx.req.valid('json');
-    const access = presentShareCode(ctx, shareCode);
-    const signed = await visitorTenantRead(ctx.req.valid('param').tenantId, (readCtx) =>
-      presignSharedFilesOp(readCtx, entityType, access, { items }),
-    );
-    return signed ? ctx.json(signed, 200) : shareNotFound(ctx);
   });
 
   return app;

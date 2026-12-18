@@ -54,7 +54,7 @@ export const useColumns = (extensions: GenExtensionDefinition[] = [], tagKinds: 
     },
   }));
 
-  // The tool's name is the operation id: the cell shows only whether the operation is a tool and needs approval
+  // The tool's name is the operation id: the cell shows only whether the operation is a tool
   const mcpColumn: TableColumn<GenOperationSummary> = {
     key: 'mcp',
     name: 'MCP',
@@ -65,13 +65,8 @@ export const useColumns = (extensions: GenExtensionDefinition[] = [], tagKinds: 
     placeholderValue: '-',
     renderCell: ({ row, tabIndex }) => {
       if (!row.tool) return null;
-      const items: AccessValue[] = [
-        { value: 'tool', name: t('c:docs.tool'), description: t('c:docs.tool_description.text', { description: row.tool.description }) },
-      ];
-      if (row.tool.approvalRequired) {
-        items.push({ value: 'approval', name: t('c:docs.needs_approval'), description: t('c:docs.tool_approval.text') });
-      }
-      return <AccessCell label="MCP" items={items} tabIndex={tabIndex} />;
+      const item: AccessValue = { value: 'tool', name: t('c:docs.tool'), description: t('c:docs.tool_description.text') };
+      return <AccessCell label="MCP" items={[item]} tabIndex={tabIndex} />;
     },
   };
 

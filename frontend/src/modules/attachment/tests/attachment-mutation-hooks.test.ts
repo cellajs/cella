@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { QueryObserver } from '@tanstack/react-query';
 import type { Attachment } from 'sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '~/lib/api';
@@ -39,6 +40,7 @@ const attachment = (id: string, overrides: Partial<Attachment> = {}) =>
     ...overrides,
   }) as Attachment;
 const att1 = '01970000-0000-7000-8000-000000000001';
+const att2 = '01970000-0000-7000-8000-000000000002';
 
 const homeList = () => queryClient.getQueryData<{ results: Attachment[] }>(homeKey)?.results ?? [];
 const detail = (id: string) => queryClient.getQueryData<Attachment>(attachmentQueryKeys.detail.byId(id));
@@ -77,16 +79,31 @@ describe('attachment mutation hooks', () => {
     expect(detail(att1)).toEqual(attachment(att1, { name: 'Renamed', bucketName: 'stored' }));
   });
 
-  it('marks the row of a refused edit for a new read in its detail and its lists, which held remote changes back', async () => {
-    const queries = [homeKey, attachmentQueryKeys.detail.byId(att1)];
-    queryClient.setQueryData(homeKey, { results: [attachment(att1)], totalSize: 1 });
-    queryClient.setQueryData(attachmentQueryKeys.detail.byId(att1), attachment(att1));
+  it('fetches the row of a refused edit again in its detail and its lists, once the write queued behind it has settled', async () => {
+    const fetched = attachment(att1, { name: 'Remote' });
+    const fetches = vi.fn();
+    const observe = <T>(queryKey: readonly unknown[], data: T, answer: T) => {
+      queryClient.setQueryData(queryKey, data);
+      const queryFn = async () => {
+        fetches(mutationsOf('attachment', 'update').map(({ state }) => state.status));
+        return answer;
+      };
+      return new QueryObserver(queryClient, { queryKey, queryFn, staleTime: Number.POSITIVE_INFINITY }).subscribe(() => {});
+    };
+    const rows = (row: Attachment) => ({ results: [row, attachment(att2)], totalSize: 2 });
+    const stops = [
+      observe(homeKey, rows(attachment(att1)), rows(fetched)),
+      observe(attachmentQueryKeys.detail.byId(att1), attachment(att1), fetched),
+    ];
     updateAttachment.mockRejectedValueOnce(new ApiError({ status: 403, type: 'forbidden' }));
+    updateAttachment.mockImplementation(async () => attachment(att2, { name: 'Renamed too' }));
 
-    callHook(() => useAttachmentUpdateMutation(ctx.tenantId, ctx.organizationId)).mutate({ id: att1, ops: { name: 'Renamed' } });
+    const { mutate } = callHook(() => useAttachmentUpdateMutation(ctx.tenantId, ctx.organizationId));
+    mutate({ id: att1, ops: { name: 'Renamed' } });
+    mutate({ id: att2, ops: { name: 'Renamed too' } });
 
-    await vi.waitFor(() => expect(mutationsOf('attachment', 'update').at(0)?.state.status).toBe('error'));
-    expect(detail(att1)?.name).toBe(att1);
-    expect(queries.map((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated)).toEqual([true, true]);
+    await vi.waitFor(() => expect([detail(att1)?.name, homeList()[0].name]).toEqual(['Remote', 'Remote']));
+    expect(fetches.mock.calls).toEqual([[['error', 'success']], [['error', 'success']]]);
+    for (const stop of stops) stop();
   });
 });

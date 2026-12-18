@@ -162,15 +162,15 @@ export function ApiKeysList({ organization }: { organization: EnrichedOrganizati
 
   return (
     <Accordion value={openTile} onValueChange={setOpenTile} className="flex flex-col gap-3">
-      <div>
-        <TileListHeading title={t('c:api_keys')} count={active.length}>
-          <Button ref={addButtonRef} className="-mr-2" variant="ghost" size="sm" onClick={openCreateDialog}>
-            <PlusIcon />
-            {t('c:add_resource', { resource: t('c:api_key') })}
-          </Button>
-        </TileListHeading>
-        <p className="text-muted-foreground text-sm">{t('c:api_keys.text')}</p>
-      </div>
+      <TileListHeading title={t('c:api_keys')} count={active.length} help={t('c:api_keys.text')}>
+        <Button ref={addButtonRef} className="-mr-2" variant="ghost" size="sm" onClick={openCreateDialog}>
+          <PlusIcon />
+          {t('c:add_resource', { resource: t('c:api_key') })}
+        </Button>
+      </TileListHeading>
+      {active.length === 0 && ended.length === 0 && (
+        <p className="text-muted-foreground text-sm">{t('c:no_resource_yet', { resource: t('c:api_key_other') })}</p>
+      )}
       {active.length > 0 && (
         <div className="flex flex-col gap-2">
           <ExpandableList

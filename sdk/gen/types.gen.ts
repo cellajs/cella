@@ -213,15 +213,11 @@ export type StxBase = {
    */
   sourceId: string;
   /**
-   * Per-field HLC timestamps for scalar fields being changed
+   * When each changed scalar field was edited, as an HLC timestamp: a later edit of the field wins. A field left out counts as edited on arrival.
    */
   fieldTimestamps: {
     [key: string]: string;
   };
-  /**
-   * Set on a paused offline mutation being replayed: its field timestamps then arbitrate as intent time
-   */
-  replayed?: boolean;
 };
 
 /**
@@ -289,6 +285,7 @@ export type MeAuth = {
     deviceName: string | null;
     deviceType: 'desktop' | 'mobile';
     deviceOs: string | null;
+    deviceOsVersion: string | null;
     browser: string | null;
     authMethod: 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
     connectionId: string | null;
@@ -296,6 +293,7 @@ export type MeAuth = {
     ipSubnetHash: string | null;
     ipRegionCode: string | null;
     ipAsn: number | null;
+    ipAsnName: string | null;
     deviceIdHash: string | null;
     createdAt: string;
     expiresAt: string;
@@ -1918,6 +1916,10 @@ export type PresignAttachmentShareUrlsData = {
      * The code of the share link, from the fragment of the page it opens.
      */
     shareCode: string;
+    /**
+     * The type of the row the share code opens, from the path of the page it opens.
+     */
+    entityType: 'attachment' | 'bundle';
     items: Array<{
       attachmentId: string;
       variant?: 'original' | 'preview' | 'thumbnail' | 'converted';
@@ -2534,6 +2536,7 @@ export type RevokeMySessionsResponses = {
       deviceName: string | null;
       deviceType: 'desktop' | 'mobile';
       deviceOs: string | null;
+      deviceOsVersion: string | null;
       browser: string | null;
       authMethod: 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
       connectionId: string | null;
@@ -2541,6 +2544,7 @@ export type RevokeMySessionsResponses = {
       ipSubnetHash: string | null;
       ipRegionCode: string | null;
       ipAsn: number | null;
+      ipAsnName: string | null;
       deviceIdHash: string | null;
       createdAt: string;
       expiresAt: string;
@@ -3922,7 +3926,7 @@ export type FinishLtiLaunchErrors = {
   /**
    * Launch refused
    *
-   * A page: not same-origin, a launch without a deployment or from one past what the connection takes, an anonymous launch, a launch without a role the app takes, a test user, a launch without a context by someone not known here yet, an archived channel, or a new member when the organization has no seat left.
+   * A page: not same-origin, a launch without a deployment or from one past what the connection takes, an anonymous launch, a launch without a role the app takes, a test user, a launch without a context by someone not known here yet, an archived channel, a new member when the organization has no seat left, or a context whose channel would pass a quota of the tenant.
    */
   403: unknown;
   /**
@@ -8730,6 +8734,7 @@ export type GetPushVapidResponses = {
    */
   200: {
     publicKey: string | null;
+    subscribed: boolean;
   };
 };
 
@@ -8779,30 +8784,21 @@ export type CreatePushSubscriptionError = CreatePushSubscriptionErrors[keyof Cre
 
 export type CreatePushSubscriptionResponses = {
   /**
-   * Stored subscription
+   * Subscription stored
    */
-  201: {
-    id: string;
-    endpoint: string;
-  };
+  204: void;
 };
 
 export type CreatePushSubscriptionResponse = CreatePushSubscriptionResponses[keyof CreatePushSubscriptionResponses];
 
 export type RemovePushSubscriptionData = {
-  body: {
-    endpoint: string;
-  };
+  body?: never;
   path?: never;
   query?: never;
   url: '/push/subscriptions:remove';
 };
 
 export type RemovePushSubscriptionErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
   /**
    * Unauthorized
    */
@@ -8811,14 +8807,6 @@ export type RemovePushSubscriptionErrors = {
    * Forbidden
    */
   403: ForbiddenError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
 };
 
 export type RemovePushSubscriptionError = RemovePushSubscriptionErrors[keyof RemovePushSubscriptionErrors];

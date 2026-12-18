@@ -77,7 +77,7 @@ Signal handlers work the other way: they invalidate the queries a signal names, 
 
 ## Mutations
 
-A mutation shows an edit before the server answers. You define it in its entity module's `query.ts`. It patches every cached query that holds the row, then sends the request. It takes the row the server stored, or rolls back on error.
+A mutation shows an edit before the server answers. You define it in its entity module's `query.ts`. It patches every cached query that holds the row, then sends the request. It takes the row the server stored, or fetches it again after a refusal.
 
 A write with an `stx` ([Sync engine](./SYNC_ENGINE.md#selective-sync)) retries a network failure until the server answers. Say a new attachment's create reaches the server and the network drops before the answer returns. Giving up would roll back a row the server stored. The server finds that row by its id and answers the retry with it. Other writes retry a network failure three times.
 
@@ -121,8 +121,9 @@ One Dexie database per signed-in user, `${appConfig.slug}:${userId}`, holds ever
 The database follows authentication, not routes:
 
 - **Sign-in** binds it.
-- **Sign-out** ends the session on the server, then deletes it, after asking when it holds edits no server has.
+- **Sign-out** gives queued writes and uploads a moment to finish, and asks when edits or files are still unsaved. It then ends the session on the server and deletes the database.
 - **A lost session** only closes it, so offline work survives signing back in.
+- **Going offline** asks the browser to spare it when it clears space: it may hold the only copy of an edit.
 - **A load** deletes the database of every user but the signed-in one and the last one.
 - **A platform's iframe** ([LTI](./LTI.md)) binds none. Its drafts and queued writes live in the browser tab's session storage.
 

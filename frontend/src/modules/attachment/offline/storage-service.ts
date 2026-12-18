@@ -15,11 +15,17 @@ import { groupBy } from '~/modules/attachment/offline/group-by';
 import { isUploadCandidate } from '~/modules/attachment/offline/is-upload-candidate';
 import type { OfflineFilesRules } from '~/modules/attachment/offline/offline-files-store';
 import type { CustomUppyFile } from '~/modules/common/uploader/types';
-import { getLocalUserDb } from '~/query/local-user-db';
+import { getLocalUserDb, type LocalUserDatabase } from '~/query/local-user-db';
 
 /** A download, or an upload whose file and keys already reached the cloud. */
 const isEvictable = (blob: AttachmentBlob) =>
   blob.source === 'download' || (blob.uploadStatus === 'uploaded' && (!blob.cloudKeys || !!blob.keysLinkedAt));
+
+/** The attachments whose file no server holds, or whose row does not name it yet. */
+export async function countUnsentFiles(db: LocalUserDatabase): Promise<number> {
+  const unsent = await db.blobs.filter((blob) => !isEvictable(blob)).toArray();
+  return new Set(unsent.map(({ attachmentId }) => attachmentId)).size;
+}
 
 const fileVariants = new Set<BlobVariant>(['raw', 'original', 'converted']);
 

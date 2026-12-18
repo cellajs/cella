@@ -23,9 +23,10 @@ export function DeviceTile({ device, iconBadge, details, ...props }: DeviceTileP
   const { t } = useTranslation();
 
   const isDesktop = device.deviceType === 'desktop';
-  // A browser on its OS tells two browsers on one machine apart. Only Apple and Android user agents name a model.
-  const browserOnOs = device.browser && device.deviceOs ? t('c:browser_on', { browser: device.browser, os: device.deviceOs }) : null;
-  const name = browserOnOs || device.deviceName || device.browser || device.deviceOs || t('c:unknown_device');
+  // A browser on its OS tells two browsers on one machine apart. An Android browser's model takes the OS's place; an Apple name only repeats it.
+  const place = (device.deviceOs === 'Android' && device.deviceName) || device.deviceOs;
+  const browserOn = device.browser && place ? t('c:browser_on', { browser: device.browser, device: place }) : null;
+  const name = browserOn || device.deviceName || device.browser || device.deviceOs || t('c:unknown_device');
 
   return (
     <ExpandableTile
@@ -45,7 +46,9 @@ export function DeviceTile({ device, iconBadge, details, ...props }: DeviceTileP
       details={
         <>
           {details}
-          {device.deviceName && device.deviceName !== name && <ExpandableTileDetail label={t('c:device')}>{device.deviceName}</ExpandableTileDetail>}
+          {device.deviceName && !name.includes(device.deviceName) && (
+            <ExpandableTileDetail label={t('c:device')}>{device.deviceName}</ExpandableTileDetail>
+          )}
         </>
       }
       {...props}

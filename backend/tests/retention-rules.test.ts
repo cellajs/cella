@@ -18,7 +18,6 @@ import { runRetention } from '#/modules/entities/operations/run-retention';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { oidcPayloadsTable } from '#/modules/oauth-server/oidc-payloads-db';
-import { pushSubscriptionsTable } from '#/modules/push/push-subscription-db';
 import { submissionsTable } from '#/modules/submissions/submissions-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import { hashDeviceIdForUser } from '#/utils/hash-pii';
@@ -238,48 +237,6 @@ describe('runRetention() row rules', () => {
         ),
       kept: [limits.kept],
       removed: [limits.gone],
-    });
-
-    const subscription = async (lastSeenAt: Date, createdAt: Date, userId = user.id) => {
-      const id = generateId();
-      await db.insert(pushSubscriptionsTable).values({
-        id,
-        userId,
-        endpoint: `https://push.retention.test/${id}`,
-        p256dh: 'key',
-        auth: 'secret',
-        lastSeenAt: lastSeenAt.toISOString(),
-        createdAt: createdAt.toISOString(),
-      });
-      return id;
-    };
-    const period = retention.deviceDays;
-    const subscriptions = {
-      unseen: await subscription(outside(period), ago(period * 2)),
-      seen: await subscription(inside(period), ago(period * 2)),
-    };
-    cases.push({
-      rule: 'push subscriptions',
-      remaining: async () =>
-        (await db.select({ id: pushSubscriptionsTable.id }).from(pushSubscriptionsTable).where(eq(pushSubscriptionsTable.userId, user.id))).map(
-          (row) => row.id,
-        ),
-      kept: [subscriptions.seen],
-      removed: [subscriptions.unseen],
-    });
-    // Minutes apart and recent: only the cap decides, and the two least recently seen go.
-    const crowdedSubscriptions: string[] = [];
-    for (let i = 0; i < appConfig.maxPushSubscriptionsPerUser + 2; i++) {
-      crowdedSubscriptions.push(await subscription(new Date(Date.now() - i * 60_000), ago(1), crowded.id));
-    }
-    cases.push({
-      rule: 'push subscriptions per user',
-      remaining: async () =>
-        (await db.select({ id: pushSubscriptionsTable.id }).from(pushSubscriptionsTable).where(eq(pushSubscriptionsTable.userId, crowded.id))).map(
-          (row) => row.id,
-        ),
-      kept: crowdedSubscriptions.slice(0, appConfig.maxPushSubscriptionsPerUser),
-      removed: crowdedSubscriptions.slice(appConfig.maxPushSubscriptionsPerUser),
     });
 
     // An LTI-imported account goes unless it signed in, is a member, is inside the period or has an active connection.

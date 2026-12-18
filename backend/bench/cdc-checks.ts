@@ -8,10 +8,13 @@ import { awaitBooksAnswer, requestBooks } from '#/modules/entities/sync-requests
 import { dbUrl } from './config';
 import { benchOrgId } from './seeds/ids';
 
-/** CDC's record of the bench organization's writes: its product activities and its counters. */
+/** CDC's record of the bench organization's writes, its product activities and its counters, beside the server's running totals. */
 export interface PipelineSnapshot {
   activities: number;
   counts: Record<string, number>;
+  /** Transactions this database committed, reads among them, whoever ran them. */
+  transactions: number;
+  walBytes: number;
 }
 
 const cdcEnabled = appConfig.services.cdc.enabled !== false;
@@ -25,7 +28,11 @@ async function readSnapshot(pool: pg.Pool): Promise<PipelineSnapshot> {
     [benchOrgId, appConfig.productEntityTypes],
   );
   const counters = await pool.query<{ counts: Record<string, number> }>('SELECT counts FROM channel_counters WHERE channel_key = $1', [benchOrgId]);
-  return { activities: activities.rows[0].total, counts: counters.rows.at(0)?.counts ?? {} };
+  const totals = await pool.query<{ transactions: number; walBytes: number }>(
+    `SELECT xact_commit::float8 AS transactions, pg_wal_lsn_diff(pg_current_wal_lsn(), '0/0')::float8 AS "walBytes"
+     FROM pg_stat_database WHERE datname = current_database()`,
+  );
+  return { activities: activities.rows[0].total, counts: counters.rows.at(0)?.counts ?? {}, ...totals.rows[0] };
 }
 
 /** WAL bytes CDC has not confirmed; a confirmed position means CDC processed everything up to it. */
@@ -84,6 +91,12 @@ export function pipelineFindings(before: PipelineSnapshot, after: PipelineSnapsh
   }
   return findings;
 }
+
+/** What each written row cost the database between two snapshots; the settle's own queries count among the transactions. */
+export const costPerRow = (before: PipelineSnapshot, after: PipelineSnapshot, written: number) => ({
+  transactions: ((after.transactions - before.transactions) / written).toFixed(1),
+  walKb: ((after.walBytes - before.walBytes) / written / 1024).toFixed(1),
+});
 
 /**
  * Asks CDC to verify its books against the tables, like `pnpm sync verify` does, and waits for the answer.

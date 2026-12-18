@@ -18,6 +18,10 @@ export type TreeRow<T> = T & {
   _parentIsLastChild: boolean;
   /** Levels below this row (leaf = 0), collapsed descendants included. */
   _subtreeHeight: number;
+  /** This row and the row above both have children, joined by one line: a parent and its first child, or two siblings. */
+  _joinsToggleAbove: boolean;
+  /** Mirror of `_joinsToggleAbove` for the row below. */
+  _joinsToggleBelow: boolean;
 };
 
 /** Builds the visible depth-first rows; a parent is expanded unless `collapsedIds` holds it. */
@@ -62,6 +66,10 @@ export function buildTree<T extends TreeItem>(items: T[], collapsedIds: Readonly
       const hasChildren = directChildren !== undefined;
       const isExpanded = hasChildren && !collapsedIds.has(id);
       const isLastChild = i === children.length - 1;
+      // A row with children above is this row's parent or collapsed previous sibling, unless it sits deeper.
+      const above = result.at(-1);
+      const joinsToggleAbove = hasChildren && depth > 0 && above?._hasChildren === true && depth >= above._depth;
+      if (joinsToggleAbove) above._joinsToggleBelow = true;
       result.push({
         ...item,
         _depth: depth,
@@ -71,6 +79,8 @@ export function buildTree<T extends TreeItem>(items: T[], collapsedIds: Readonly
         _isLastChild: isLastChild,
         _parentIsLastChild: parentIsLastChild,
         _subtreeHeight: computeSubtreeHeight(id),
+        _joinsToggleAbove: joinsToggleAbove,
+        _joinsToggleBelow: false,
       });
       if (isExpanded) walk(id, depth + 1, isLastChild);
     }

@@ -30,7 +30,6 @@ vi.mock('../pipeline/parse-message', () => ({
 
 import { provenancePrefix, securityEventPrefix } from 'shared/sync/replication';
 import { resourceLimits } from '../constants';
-import { metrics } from '../lib/cdc-metrics';
 import { fence } from '../lib/fence';
 import { log } from '../lib/pino';
 import { replicationState } from '../lib/replication-state';
@@ -446,7 +445,6 @@ describe('collectMessage: a message of the API that does not hold', () => {
   it('drops a forged or malformed one with a warning, and records the change that follows', async () => {
     serviceWith();
     const warn = vi.spyOn(log, 'warn');
-    const refusedBefore = metrics.droppedMessages;
 
     // Anyone with the API's SQL role can emit these: a provenance message outside a transaction, one that is no JSON,
     // and a security event without its moment.
@@ -458,7 +456,6 @@ describe('collectMessage: a message of the API that does not hold', () => {
     await apiMessage(securityEventPrefix, JSON.stringify({ ...provenance, type: 'auth.sign_in', kind: 'auth', outcome: 'failed' }), false);
     await vi.runAllTimersAsync();
 
-    expect(metrics.droppedMessages - refusedBefore).toBe(3);
     expect(warn.mock.calls.map(([, details]) => (details as { prefix: string }).prefix)).toEqual([
       provenancePrefix,
       provenancePrefix,

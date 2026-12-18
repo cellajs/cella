@@ -61,7 +61,7 @@ export const sweepRules: SweepRule[] = [
   },
   {
     table: 'devices',
-    what: 'Known devices',
+    what: 'Known devices, with their push subscription',
     period: 'deviceDays',
     anchor: 'lastSignIn',
     aged: ({ after }) => `last_sign_in_at < now() - ${after}`,
@@ -147,23 +147,6 @@ export const sweepRules: SweepRule[] = [
       AND id IN (SELECT user_id FROM identities WHERE kind = 'lti' AND last_sign_in_at IS NULL AND connection_id IS NULL
         AND created_at < now() - ${after})
       AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = actors.id)`,
-  },
-  {
-    table: 'push_subscriptions',
-    what: 'Push subscriptions',
-    period: 'deviceDays',
-    anchor: 'lastSeen',
-    aged: ({ after }) => `last_seen_at < now() - ${after}`,
-  },
-  {
-    table: 'push_subscriptions',
-    what: 'Push subscriptions beyond the cap per user',
-    period: null,
-    anchor: 'cap',
-    cap: 'maxPushSubscriptionsPerUser',
-    aged: ({ cap }) => `id IN (SELECT id FROM (SELECT id,
-      row_number() OVER (PARTITION BY user_id ORDER BY last_seen_at DESC, id DESC) AS position FROM push_subscriptions) ranked
-      WHERE position > ${cap})`,
   },
   // A row stays as long as the activities of the writes it declares would stay.
   {

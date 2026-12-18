@@ -12,6 +12,7 @@ import { embeddedSessionSecret, isEmbedded } from '~/lib/embedded-context';
 import { setPageSessionBaggage } from '~/lib/monitoring';
 import { noteOwnWrite } from '~/lib/own-writes';
 import { isReadRefusal, recordRateLimit, waitForReadRateLimit } from '~/lib/rate-limits';
+import { noteServerDate } from '~/lib/server-clock';
 import { serverDownStore } from '~/lib/server-down-store';
 import { noteApiRelease, takesUpdates } from '~/service-worker/app-update';
 
@@ -62,10 +63,12 @@ const send = async (request: Request): Promise<Response> => {
     ? setTimeout(() => void reportNetworkFailure(), responseWaitMs)
     : setTimeout(giveUp, offlineResponseWaitMs);
   let limit = setTimeout(giveUp, isRead(request) ? readLimitMs : writeLimitMs);
+  const sentAt = Date.now();
   let response: Response;
 
   try {
     response = await fetch(new Request(request, { signal: AbortSignal.any([request.signal, unreachable.signal]) }));
+    noteServerDate(response.headers.get('date'), sentAt);
     if (!isRead(request)) noteOwnWrite(response.headers.get('x-request-id'));
     clearTimeout(slowResponse);
     clearTimeout(limit);

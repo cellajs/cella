@@ -3,11 +3,9 @@
 import { and, eq, inArray, ne, notExists, notInArray } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { hierarchy } from 'shared';
-import type { DbContext, TenantDbContext, UserContext } from '#/core/context';
-import type { ActorId } from '#/db/utils/ids';
+import type { DbContext, UserContext } from '#/core/context';
 import { resolveListTotal } from '#/db/utils/list-total';
 import { servedColumns } from '#/db/utils/served-columns';
-import { updateStamps } from '#/db/utils/stamps';
 import { loadCachedOrganization } from '#/middlewares/guard/org-cache';
 import { type ChannelListFilters, channelListQuery } from '#/modules/entities/channel-list-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -15,7 +13,6 @@ import { type InsertOrganizationModel, organizationsTable } from '#/modules/orga
 import type { organizationListQuerySchema } from '#/modules/organization/organization-schema';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import type { OrderBy } from '#/schemas/common-schemas';
-import { getIsoDate } from '#/utils/iso-date';
 import type { PageSlice } from '#/utils/list-page';
 import { getOrderColumns } from '#/utils/order-column';
 
@@ -91,23 +88,6 @@ export const findOrganizationsLeftWithoutAdmin = async (ctx: DbContext, { userId
 export const insertOrganization = async (ctx: DbContext, organization: InsertOrganizationModel) => {
   const [inserted] = await ctx.var.db.insert(organizationsTable).values(organization).returning();
   return inserted;
-};
-
-/** Writes `values` on the tenant's organization, which the write holds locked; undefined when the id names no row. */
-export const updateOrganization = async (ctx: TenantDbContext, { id, values }: { id: string; values: Partial<InsertOrganizationModel> }) => {
-  const { db, tenantId } = ctx.var;
-  const rows = await db
-    .update(organizationsTable)
-    .set(values)
-    .where(and(eq(organizationsTable.id, id), eq(organizationsTable.tenantId, tenantId)))
-    .returning();
-  return rows.at(0);
-};
-
-/** Stamps a draft organization published as `actorId`; undefined when the id names no row. */
-export const publishOrganization = (ctx: TenantDbContext, { id, actorId }: { id: string; actorId: ActorId }) => {
-  const at = getIsoDate();
-  return updateOrganization(ctx, { id, values: { publishedAt: at, ...updateStamps(actorId, at) } });
 };
 
 type ListedOrganizationsOpts = ChannelListFilters & OrderBy<typeof organizationListQuerySchema>;

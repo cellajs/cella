@@ -8,3 +8,12 @@ export const setHasNavigated = () => {
 
 /** False until a navigation in this document: a page load leaves focus where Tab reaches the skip link first. */
 export const getHasNavigated = () => hasNavigated;
+
+let isForward = true;
+
+export const setIsForward = (forward: boolean) => {
+  isForward = forward;
+};
+
+/** False after a step through the browser's history: the router then restores the scroll as soon as the page rendered. */
+export const getIsForward = () => isForward;

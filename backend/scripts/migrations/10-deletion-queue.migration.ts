@@ -33,8 +33,7 @@ BEGIN
   RETURN NULL;
 END $fn$;
 ALTER FUNCTION public.${functionName}() OWNER TO admin_role;
-DROP TRIGGER IF EXISTS ${triggerName} ON public.${tableName};
-CREATE TRIGGER ${triggerName} AFTER DELETE ON public.${tableName}
+CREATE OR REPLACE TRIGGER ${triggerName} AFTER DELETE ON public.${tableName}
   REFERENCING OLD TABLE AS gone FOR EACH STATEMENT EXECUTE FUNCTION public.${functionName}();`;
 }
 

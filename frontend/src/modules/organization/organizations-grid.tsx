@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { useSearchParams } from '~/hooks/use-search-params';
+import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { BaseEntityGrid, ChannelTile, ChannelTileMembership, EntityGridBar, gridSortDefaults, gridSortOptions } from '~/modules/entities/entity-grid';
 import { type OrganizationsListParams, organizationsListQueryOptions } from '~/modules/organization/query';
@@ -24,7 +25,7 @@ export function OrganizationsGrid({ memberUserId }: { memberUserId: string }) {
 
   const queryOptions = organizationsListQueryOptions({ ...search, include: 'counts,members' });
 
-  const isFiltered = !!search.q;
+  const filters = tableBarFilters({ searchVars: baseSearch, setSearch, reset: { q: '' } });
 
   const list = useInfiniteRows(queryOptions);
 
@@ -33,6 +34,7 @@ export function OrganizationsGrid({ memberUserId }: { memberUserId: string }) {
       <EntityGridBar
         queryKey={queryOptions.queryKey}
         searchVars={baseSearch}
+        filters={filters}
         resource="c:organization"
         setSearch={setSearch}
         sortOptions={sortOptions}
@@ -40,10 +42,11 @@ export function OrganizationsGrid({ memberUserId }: { memberUserId: string }) {
 
       <SearchScope q={search.q}>
         <BaseEntityGrid
-          {...{ list, isFiltered }}
+          list={list}
+          isFiltered={filters.isFiltered}
+          onResetFilters={filters.onResetFilters}
           resource="c:organization"
           renderTile={(entity) => <ChannelTile entity={entity} membership={ofAnotherUser ? null : <ChannelTileMembership />} />}
-          onResetFilters={() => setSearch({ q: '' })}
           queryKey={queryOptions.queryKey}
         />
       </SearchScope>

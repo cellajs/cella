@@ -79,6 +79,22 @@ describe('job store as runtime_role', () => {
     await owner.deleteQueue(testQueue);
   });
 
+  it('degrades health while the last run of a cron job failed, and no longer once a run completes', async () => {
+    await owner.createQueue(testQueue, { retryLimit: 0 });
+    const reasonAfter = async (run: () => Promise<void>, state: string) => {
+      const id = await boss.send(testQueue, {});
+      const workerId = await boss.work(testQueue, { pollingIntervalSeconds: 0.5 }, run);
+      await expect.poll(async () => (await boss.findJobs(testQueue, { id: id as string }))[0]?.state, { timeout: 10_000 }).toBe(state);
+      await boss.offWork(testQueue, { id: workerId, wait: true });
+      const snapshot = await readJobsHealth();
+      return gradeJobs({ ...snapshot, queues: snapshot.queues.filter((queue) => queue.name === testQueue) }, [testQueue]).reason ?? '';
+    };
+
+    expect(await reasonAfter(() => Promise.reject(new Error('a nightly run that fails')), 'failed')).toContain('cron_job_failed');
+    expect(await reasonAfter(() => Promise.resolve(), 'completed')).not.toContain('cron_job_failed');
+    await owner.deleteQueue(testQueue);
+  });
+
   it('supervises the store as `runtime_role`', async () => {
     await expect(boss.supervise()).resolves.toBeUndefined();
   });
@@ -86,10 +102,11 @@ describe('job store as runtime_role', () => {
   it('reports the store in health', async () => {
     const snapshot = await readJobsHealth();
     expect(snapshot.installed).toBe(true);
-    expect(snapshot.schema).toBe(jobsSchema);
     expect(snapshot.queues.map((queue) => queue.name)).toEqual(expect.arrayContaining(getBackendJobs().map((job) => job.name)));
-    const component = gradeJobs(snapshot, true);
+    const component = gradeJobs(
+      snapshot,
+      getBackendJobs().map((job) => job.name),
+    );
     expect(['healthy', 'degraded']).toContain(component.status);
-    expect(component.details).toHaveProperty('queues');
   });
 });

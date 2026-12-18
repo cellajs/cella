@@ -4,14 +4,16 @@ import type { DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
 import { dropCachedSessions } from '#/middlewares/guard/session-cache';
 import { authEvents } from '#/modules/auth/core/auth-events';
+import { clearSignedOutPushSubscriptions } from '#/modules/auth/core/devices/devices-queries';
 import type { SessionKind, SessionModel, SessionRevocationReason } from '#/modules/auth/core/sessions/sessions-db';
 import { updateSessionsRevoked } from '#/modules/auth/core/sessions/sessions-queries';
 import { deleteProviderSessionsByUser } from '#/modules/oauth-server/oauth-server-queries';
 import { log } from '#/utils/logger';
 
-type SessionSelection = { sessionIds: string[] } | { all: true; kind?: SessionKind };
+/** `except` names a session that stays. */
+type SessionSelection = { sessionIds: string[] } | { all: true; kind?: SessionKind; except?: string };
 
-/** These reasons also end the user's OAuth server sessions: no browser keeps answering OAuth clients for the user. */
+/** These reasons also end the user's OAuth server sessions and the pushes: a browser the user left answers no OAuth client and shows no notification. */
 const leavingReasons = new Set<SessionRevocationReason>(['sign_out', 'other_session', 'mfa_enabled', 'admin_revoke']);
 
 type RevokeSessionsOpts = SessionSelection & {
@@ -37,13 +39,17 @@ export const revokeSessions = async (ctx: DbContext, opts: RevokeSessionsOpts): 
   if ('sessionIds' in opts && opts.sessionIds.length === 0) return [];
 
   const ids = 'sessionIds' in opts ? opts.sessionIds : undefined;
-  const kind = 'all' in opts ? opts.kind : undefined;
+  const { kind, except } = 'all' in opts ? opts : {};
 
   const ended = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
-    const stamped = await updateSessionsRevoked(txCtx, { match: { userId, ids, kind }, revokedBy: by, revocationReason: reason });
+    const stamped = await updateSessionsRevoked(txCtx, { match: { userId, ids, kind, except }, revokedBy: by, revocationReason: reason });
 
-    if (leavingReasons.has(reason)) await deleteProviderSessionsByUser(txCtx, { userId });
+    if (leavingReasons.has(reason)) {
+      await deleteProviderSessionsByUser(txCtx, { userId });
+      // A sign-out says nothing about the user's other browsers; every other reason also counts those whose session expired.
+      await clearSignedOutPushSubscriptions(txCtx, { userId, sessionIds: reason === 'sign_out' ? ids : undefined });
+    }
     return stamped;
   });
 

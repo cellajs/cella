@@ -23,6 +23,7 @@ import { outcomeView } from '~/modules/user/invite/use-invite-check';
 import type { InvitePerson } from '~/modules/user/invite/use-invite-list';
 import { usersListQueryOptions } from '~/modules/user/query';
 import { cn } from '~/utils/cn';
+import { isComposingKey } from '~/utils/is-composing-key';
 
 // How long the badge for the last add or remove stays in the field
 const noticeShownMs = 5000;
@@ -144,7 +145,7 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
         {...skipPasswordManagers}
         onBlur={() => setNotice(null)}
         onKeyDown={(event) => {
-          if (event.key !== 'Enter') return;
+          if (event.key !== 'Enter' || isComposingKey(event.nativeEvent)) return;
           // Enter without a highlighted result would submit the surrounding form
           event.preventDefault();
           // Results arrive after the typing stops, too late for the combobox to highlight the first result

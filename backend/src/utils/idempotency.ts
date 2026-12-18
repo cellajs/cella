@@ -1,14 +1,15 @@
 // review:unreviewed
 
-import { and, eq, type InferSelectModel, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, type InferSelectModel, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantRead } from '#/db/tenant-transaction';
 import { requestOrganizationWhere } from '#/db/utils/request-organization';
+import { listedProductsWhere, ownDraftsWhere } from '#/permissions/readable-rows';
 import { partitionByPermission } from '#/permissions/split-by-permission';
-import type { StxBase } from '#/schemas/sync-transaction-schemas';
+import { getEntityTable } from '#/tables';
 
 interface ReplayTable extends PgTable {
   id: PgColumn;
@@ -79,22 +80,23 @@ export async function answerCreate<T extends ReplayTable>(
 
 /**
  * Splits a product delete's ids by permission: a delete sent twice answers the same both times.
- * A row an earlier attempt of this delete removed is in neither list.
- * Only the caller's deletes whose `stx` holds this `mutationId` count: a row another mutation deleted stays refused.
- * @param stx - The delete's `stx`, whose `mutationId` the soft delete stores on each row it removes.
- * @param options.forUpdate - Inside the delete's transaction, locks the rows it decides on until that transaction ends.
+ * A row that is already deleted is in neither list, whoever deleted it.
+ * Only rows the caller deleted or can read count, and any other deleted row is refused like one that does not exist.
+ * That includes a row bound to a host that someone else deleted: a filter of readable rows holds no bound row.
+ * It locks the rows it decides on until the delete's transaction ends.
  * Both reads run with `includeDeleted`, the setting of that transaction.
- * @throws AppError 403 when the caller may delete none of the ids and no earlier attempt deleted any.
+ * @throws AppError 403 when the caller may delete none of the ids and none is already deleted.
+ * @throws outside a transaction: its locks would end before the tombstone.
  */
 export async function splitDeleteByPermission(
   ctx: ActorContext,
-  table: ReplayTable & { deletedBy: PgColumn; stx: PgColumn },
+  table: ReplayTable & { deletedBy: PgColumn },
   entityType: ProductEntityType,
   ids: string[],
-  stx: Pick<StxBase, 'mutationId'>,
-  { forUpdate = false }: { forUpdate?: boolean } = {},
 ): Promise<{ allowedIds: string[]; refusedIds: string[] }> {
-  const deletedByAttempt = await tenantRead(
+  if ('$client' in ctx.var.db) throw new Error('splitDeleteByPermission: the row locks need the transaction of the delete');
+  const productTable = getEntityTable(entityType);
+  const alreadyDeleted = await tenantRead(
     ctx,
     (readCtx) =>
       readCtx.var.db
@@ -104,18 +106,17 @@ export async function splitDeleteByPermission(
           and(
             inArray(table.id, ids),
             isNotNull(table.deletedAt),
-            eq(table.deletedBy, ctx.var.actor.id),
-            sql`${table.stx}->>'mutationId' = ${stx.mutationId}`,
             requestOrganizationWhere(ctx, table),
+            or(eq(table.deletedBy, ctx.var.actor.id), listedProductsWhere(ctx, productTable), ownDraftsWhere(ctx, productTable)),
           ),
         ),
     { includeDeleted: true },
   );
-  const deleted = new Set(deletedByAttempt.map(({ id }) => String(id)));
+  const deleted = new Set(alreadyDeleted.map(({ id }) => String(id)));
   const remaining = ids.filter((id) => !deleted.has(id.toLowerCase()));
 
   const split = remaining.length
-    ? await partitionByPermission(ctx, 'delete', entityType, remaining, { forUpdate, includeDeleted: true })
+    ? await partitionByPermission(ctx, 'delete', entityType, remaining, { forUpdate: true, includeDeleted: true })
     : { allowedIds: [], refusedIds: [] };
   if (!split.allowedIds.length && !deleted.size) throw new AppError(403, 'forbidden', 'warn', { entityType });
   return split;

@@ -10,24 +10,24 @@ const payload: NotificationPushPayload = { t: 'notif', activityId: 'act-1', chan
 const endpointOf = (userId: string) => `https://fcm.googleapis.com/fcm/send/${userId}`;
 const mozillaEndpointOf = (userId: string) => `https://updates.push.services.mozilla.com/wpush/v2/${userId}`;
 
-const subscription = (endpoint: string) => ({ endpoint, p256dh: 'p', auth: 'a' });
+const subscription = (endpoint: string) => ({ endpoint, keys: { p256dh: 'p', auth: 'a' } });
 
 function makeDeps(overrides: Partial<PushSendDeps> = {}) {
   const sent: string[] = [];
-  const deleted: string[] = [];
+  const cleared: { userIds: string[]; endpoints: string[] }[] = [];
   const deps: PushSendDeps = {
     send: async (sub) => {
       sent.push(sub.endpoint);
     },
     findSubscriptions: async (userIds) => userIds.map((id) => subscription(endpointOf(id))),
-    deleteGoneEndpoints: async (endpoints) => {
-      deleted.push(...endpoints);
+    clearGone: async (userIds, endpoints) => {
+      cleared.push({ userIds, endpoints });
     },
     hasOpenStream: () => false,
     throttledServices: new Map(),
     ...overrides,
   };
-  return { deps, sent, deleted };
+  return { deps, sent, cleared };
 }
 
 const statusError = (statusCode: number, headers = {}) =>
@@ -48,15 +48,15 @@ describe('sendNotificationPush', () => {
     expect(sent).toEqual([endpointOf('u2')]);
   });
 
-  it('deletes subscriptions the push service reports gone (404/410) and keeps sending the rest', async () => {
-    const { deps, sent, deleted } = makeDeps({
+  it('clears subscriptions the push service reports gone (404/410) and keeps sending the rest', async () => {
+    const { deps, sent, cleared } = makeDeps({
       send: async (sub) => {
         if (sub.endpoint.endsWith('u1')) throw statusError(410);
         sent.push(sub.endpoint);
       },
     });
     await sendNotificationPush(['u1', 'u2'], payload, deps);
-    expect(deleted).toEqual([endpointOf('u1')]);
+    expect(cleared).toEqual([{ userIds: ['u1', 'u2'], endpoints: [endpointOf('u1')] }]);
     expect(sent).toEqual([endpointOf('u2')]);
   });
 

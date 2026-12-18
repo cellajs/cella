@@ -6,15 +6,13 @@ import { parseJson } from 'shared/utils/parse-json';
 import { z } from 'zod';
 import { securityEventMessageSchema, type WriteProvenance, writeProvenanceSchema } from '#/modules/activities/activity-messages';
 import { entityTables } from '#/tables';
-import { metrics } from '../lib/cdc-metrics';
 import { nullChannelIdColumns } from '../lib/create-activity';
 import { cdcDb } from '../lib/db';
 import { log } from '../lib/pino';
 import type { SecurityActivity } from '../types';
 
-/** Drops, counts and logs a message CDC cannot record: a throw would end the subscription and read the message again. */
+/** Drops and logs a message CDC cannot record: a throw would end the subscription and read the message again. */
 export function dropMessage(prefix: string, reason: string): void {
-  metrics.droppedMessages += 1;
   log.warn('A logical message was dropped', { prefix, reason });
 }
 

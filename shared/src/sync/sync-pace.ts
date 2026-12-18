@@ -17,3 +17,6 @@ export const pageSizeCap = 1000;
 
 /** The most updates one batch update carries: the route refuses more, and the client splits a longer queue. */
 export const batchUpdateMax = 50;
+
+/** The most ids one batch delete carries unless its route sets another maximum: the client splits a longer delete. */
+export const batchDeleteMax = 50;

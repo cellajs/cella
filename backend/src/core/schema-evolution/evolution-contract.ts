@@ -4,9 +4,10 @@ import type { z } from '@hono/zod-openapi';
 import { appConfig, type ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { requireNoAncestorColumns } from '#/core/openapi-validation';
-import { createUpdateItemSchema, createUpdateSchema } from '#/core/schema-evolution/update-schema';
+import { batchUpdateBodySchema, createUpdateItemSchema, createUpdateSchema } from '#/core/schema-evolution/update-schema';
 import { isArrayDelta } from '#/core/stx/array-delta';
 import { resolveFieldOps, resolveServerFieldOps, type StxRow } from '#/core/stx/resolve-update';
+import { requestOrganization } from '#/db/utils/request-organization';
 import { shareColumns } from '#/db/utils/share-columns';
 import { filterExistingProductIds } from '#/modules/entities/embedding-queries';
 import { type StxBase, stxBaseSchema } from '#/schemas/sync-transaction-schemas';
@@ -105,29 +106,45 @@ export const evolutionContract = {
     requireNoAncestorColumns(entityType, 'field ops', Object.keys(options.fieldOps));
     const blockFields = options.blockFields ?? [];
     const embeddedKeys = embeddedIdKeys(entityType);
+    const requireBlockFields = (input: Record<string, unknown>, organizationId: string): void => {
+      for (const field of blockFields) {
+        const value = input[field];
+        if (typeof value === 'string' && value) requireBlockMediaUrls(value, organizationId, entityType, field);
+      }
+    };
+    /** Reads the request's organization only for a product with block fields: a product without any is written outside the guards too. */
+    const requireRequestBlockFields = (ctx: ActorContext, inputs: Record<string, unknown>[]): void => {
+      if (!blockFields.length) return;
+      const { organizationId } = requestOrganization(ctx, entityType);
+      for (const input of inputs) requireBlockFields(input, organizationId);
+    };
     return {
       entityType,
       /** One create item with its `stx`; the module bounds the request array with `.array().min().max()`. */
       createItemSchema: options.createItem.extend({ stx: stxBaseSchema }),
       updateBodySchema: createUpdateSchema(options.fieldOps),
-      /** One row of a batch update, which takes no block field: one description may fill a whole request body. */
-      updateItemSchema: createUpdateItemSchema(omitKeys(options.fieldOps, blockFields)),
-      /** The create items without the embedded ids the writer does not read. */
-      normalizeCreateItems: <T extends { stx: StxBase }>(ctx: ActorContext, items: T[]): Promise<T[]> =>
-        keepReadableEmbeddedIds(ctx, embeddedKeys, items),
-      /** Resolves the ops without the embedded ids the writer does not read. */
+      /** A batch update's rows take no block field: one description may fill a whole request body. */
+      batchUpdateBodySchema: batchUpdateBodySchema(createUpdateItemSchema(omitKeys(options.fieldOps, blockFields))),
+      /**
+       * The create items without the embedded ids the writer does not read.
+       * @throws AppError 400 for a block field that references media outside the request's organization.
+       */
+      normalizeCreateItems: <T extends { stx: StxBase }>(ctx: ActorContext, items: T[]): Promise<T[]> => {
+        requireRequestBlockFields(ctx, items);
+        return keepReadableEmbeddedIds(ctx, embeddedKeys, items);
+      },
+      /**
+       * Resolves the ops without the embedded ids the writer does not read.
+       * @throws AppError 400 for a block field that references media outside the request's organization.
+       */
       resolveFieldOps: async <T extends Record<string, unknown>>(ctx: ActorContext, entity: StxRow, rawOps: T, rawStx: StxBase) => {
+        requireRequestBlockFields(ctx, [rawOps]);
         const [ops] = await keepReadableEmbeddedIds(ctx, embeddedKeys, [rawOps], entity);
         return resolveFieldOps<T>(entity, ops, rawStx);
       },
       resolveServerFieldOps: <T extends Record<string, unknown>>(entity: StxRow, rawOps: T) => resolveServerFieldOps(entity, rawOps),
-      /** Refuses (400) a create item or field operations whose `blockFields` reference media outside `organizationId`. */
-      requireBlockFields: (input: Record<string, unknown>, organizationId: string): void => {
-        for (const field of blockFields) {
-          const value = input[field];
-          if (typeof value === 'string' && value) requireBlockMediaUrls(value, organizationId, entityType, field);
-        }
-      },
+      /** For a block document the server builds itself: refuses (400) `blockFields` of `input` that reference media outside `organizationId`. */
+      requireBlockFields,
     };
   },
 };

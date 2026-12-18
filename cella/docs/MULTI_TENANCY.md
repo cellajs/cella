@@ -111,8 +111,8 @@ A system admin restores a tenant by setting it active again, and gives it an end
 
 The migrations set the boundary up and assert it, and the tests inspect and attack it:
 
-- Migration `10-rls`: sets the boundary up, and every release gives `runtime_role` and `yjs_role` again, per table, only the privileges their code uses.
-- The release verify (`verify-database.ts`): checks the state `10-rls` leaves and that neither `runtime_role` nor `yjs_role` holds an attribute, membership, object or privilege beyond what the release gives it. Every release runs it after the migrations, and a finding fails the release.
+- Every release gives `runtime_role` and `yjs_role` again, per table, only the privileges their code uses (`runtime-privileges.ts`).
+- The release verify (`verify-database.ts`): checks that state and that neither `runtime_role` nor `yjs_role` holds an attribute, membership, object or privilege beyond what the release gives it. Every release runs it after the migrations. It makes `admin_role` the owner of a table that has another, and any other finding fails the release.
 - `rls-security.test.ts` and `schema-verification.test.ts`: inspect the migrated catalog, never repair it.
 - The read-sweep test (`backend/tests/security/read-sweep.test.ts`), `cross-tenant.test.ts` and `cross-org.test.ts`: attack the boundary.
 - `pnpm test:core:runtime`: the `runtime_role` run.

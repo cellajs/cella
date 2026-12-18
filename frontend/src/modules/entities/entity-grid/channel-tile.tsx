@@ -125,6 +125,7 @@ export function ChannelTileHeading({ leading, meta }: { leading?: ReactNode; met
             <HighlightText text={entity.name} />
           </span>
           {isUnpublishedDraft(entity) && <Badge variant="secondary">{t('c:draft')}</Badge>}
+          {entity.archived && <Badge variant="secondary">{t('c:archived')}</Badge>}
         </div>
         {meta ?? <ChannelTileStats />}
       </div>

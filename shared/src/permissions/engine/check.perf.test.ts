@@ -8,6 +8,8 @@ import type { RowToCheck } from './types.ts';
 
 /** The default organization role: apps with other role names run this file unchanged. */
 const memberRole = hierarchy.getDefaultRole('organization');
+const adminRole = hierarchy.getMostPrivilegedRole('organization');
+const plainRoles = hierarchy.getRoles('organization').slice(1);
 
 interface TestMembership {
   id: string;
@@ -27,12 +29,12 @@ interface TestMembership {
 const policies = configurePolicyMatrix(appConfig.entityTypes, ({ entityType, channels }) => {
   switch (entityType) {
     case 'organization':
-      channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });
-      channels.organization[memberRole]({ create: 0, read: 1, update: 0, delete: 0 });
+      channels.organization[adminRole]({ create: 1, read: 1, update: 1, delete: 1 });
+      for (const role of plainRoles) channels.organization[role]({ create: 0, read: 1, update: 0, delete: 0 });
       break;
     case 'attachment':
-      channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });
-      channels.organization[memberRole]({ create: 1, read: 1, update: 0, delete: 0 });
+      channels.organization[adminRole]({ create: 1, read: 1, update: 1, delete: 1 });
+      for (const role of plainRoles) channels.organization[role]({ create: 1, read: 1, update: 0, delete: 0 });
       break;
   }
 });
@@ -45,7 +47,7 @@ const createMemberships = (count: number): TestMembership[] =>
     channelId: `org${i}`,
     userId: `user${i}`,
     organizationId: `org${i}`,
-    role: i % 3 === 0 ? ('admin' as const) : memberRole,
+    role: i % 3 === 0 ? adminRole : memberRole,
     displayOrder: 0,
     muted: false,
     hidden: false,

@@ -4,8 +4,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFile
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import { isRecord } from 'shared/utils/as-record';
+import { parseJson } from 'shared/utils/parse-json';
 import type { Connect, Plugin } from 'vite';
 import { parse, stringify } from 'yaml';
+import { z } from 'zod';
 import type { DocEditOps } from '../src/modules/page/utils/edit-doc-page.ts';
 
 /** Same delimiter as the read-side index in `docs-frontmatter.ts`. */
@@ -126,6 +128,8 @@ export function editDocPage(contentDir: string, slug: string, ops: DocEditOps, n
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
     let body = '';
+    // A character can span two chunks
+    req.setEncoding('utf8');
     req.on('data', (chunk) => {
       body += chunk;
     });
@@ -134,10 +138,16 @@ function readBody(req: IncomingMessage): Promise<string> {
   });
 }
 
-/** Another site can post a plain body to a local server: only the app's own page sends JSON from the same origin. */
-function isFromApp(req: IncomingMessage): boolean {
-  return req.headers['sec-fetch-site'] === 'same-origin' && !!req.headers['content-type']?.startsWith('application/json');
-}
+const pageEditSchema = z.object({
+  slug: z.string().min(1),
+  ops: z.object({
+    title: z.string().optional(),
+    renderMode: z.enum(['default', 'overview', 'nodeOnly']).optional(),
+    draft: z.boolean().optional(),
+    displayOrder: z.number().optional(),
+    parentId: z.string().nullable().optional(),
+  }) satisfies z.ZodType<DocEditOps>,
+});
 
 /** Adds the dev-only `/__docs-edit` endpoint for frontmatter updates and page moves. */
 export function docsEditor(): Plugin {
@@ -153,9 +163,10 @@ export function docsEditor(): Plugin {
       server.middlewares.use('/__docs-edit', async (req: Connect.IncomingMessage, res: ServerResponse, next) => {
         if (req.method !== 'POST') return next();
         try {
-          if (!isFromApp(req)) throw new Error('Docs are edited from the app itself');
-          const { slug, ops } = JSON.parse(await readBody(req)) as { slug?: string; ops?: DocEditOps };
-          if (!slug || !ops) throw new Error('Missing slug or ops');
+          // The check of every dev endpoint that writes source files, loaded with the first edit
+          const { requireOwnPage } = await import('@cellajs/cli/page-editor');
+          requireOwnPage(req);
+          const { slug, ops } = pageEditSchema.parse(parseJson(await readBody(req)));
           // Guard against path escapes: slugs are content-root relative.
           if (slug.includes('..') || (typeof ops.parentId === 'string' && ops.parentId.includes('..'))) {
             throw new Error('Invalid slug');

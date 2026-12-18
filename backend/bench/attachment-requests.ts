@@ -20,11 +20,11 @@ export const attachmentProduct: BenchProduct = {
   total: totalAttachments,
   rowId: attachmentId,
   listPath: (orgPath) => `${orgPath}/attachments`,
-  edit(index, value, { sourceId, intentMs, counter = 0, replayed }) {
+  edit(index, value, { sourceId, intentMs, counter = 0 }) {
     const mutationId = uuidv7();
     const json: z.input<typeof attachmentUpdateStxBodySchema> = {
       ops: { name: value },
-      stx: { mutationId, sourceId, fieldTimestamps: { name: formatHlc(intentMs, counter, sourceId) }, ...(replayed && { replayed }) },
+      stx: { mutationId, sourceId, fieldTimestamps: { name: formatHlc(intentMs, counter, sourceId) } },
     };
     return { path: `${benchOrgPath}/attachments/${attachmentId(index)}`, json, mutationId };
   },

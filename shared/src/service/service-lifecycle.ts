@@ -2,6 +2,7 @@
 
 import process from 'node:process';
 import { logs } from '@opentelemetry/api';
+import { withoutFailedQuery } from '../telemetry/failed-query.ts';
 import type { OtelSDK } from '../telemetry/otel.ts';
 import { exceptionAttributes } from '../telemetry/otel-log-transport.ts';
 
@@ -25,7 +26,8 @@ const fatalSeverity = 21;
 
 type CrashEvent = 'uncaughtException' | 'unhandledRejection';
 
-async function reportCrash(name: string, event: CrashEvent, error: unknown, flush: () => Promise<void>) {
+async function reportCrash(name: string, event: CrashEvent, thrown: unknown, flush: () => Promise<void>) {
+  const error = withoutFailedQuery(thrown);
   const label = event === 'uncaughtException' ? 'Uncaught exception' : 'Unhandled rejection';
   process.stderr.write(`[${name}] ${label}: ${error instanceof Error ? error.stack : error}\n`);
   try {

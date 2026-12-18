@@ -3,10 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHealthApp } from './health-app.ts';
 
-const app = createHealthApp({
-  version: 'sha-123',
-  full: () => ({ httpStatus: 200, body: { status: 'healthy', version: 'sha-123' } }),
-});
+const app = createHealthApp({ version: 'sha-123', components: () => ({ api: { status: 'healthy' } }) });
 
 describe('createHealthApp', () => {
   it('shallow GET /health returns 204 with version and caching headers', async () => {
@@ -16,22 +13,34 @@ describe('createHealthApp', () => {
     expect(res.headers.get('Cache-Control')).toBe('public, max-age=5');
   });
 
-  it('depth=full returns the callback JSON with the same headers', async () => {
+  it('depth=full answers the components, their worst status and the release, with the same headers', async () => {
     const res = await app.request('/health?depth=full');
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: 'healthy', version: 'sha-123' });
+    expect(await res.json()).toEqual({
+      status: 'healthy',
+      uptime: expect.any(Number),
+      version: 'sha-123',
+      components: { api: { status: 'healthy' } },
+    });
     expect(res.headers.get('X-App-Version')).toBe('sha-123');
     expect(res.headers.get('Cache-Control')).toBe('public, max-age=5');
   });
 
-  it('propagates a 503 status from the full callback', async () => {
+  it('answers 503 with every component while one is unhealthy, as the smoke step grades it', async () => {
     const sick = createHealthApp({
       version: 'sha-503',
-      full: async () => ({ httpStatus: 503, body: { status: 'unhealthy' } }),
+      components: async () => ({
+        api: { status: 'healthy' },
+        cdc: { status: 'unhealthy', reason: 'cdc_disconnected' },
+        jobs: { status: 'degraded' },
+      }),
     });
     const res = await sick.request('/health?depth=full');
     expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ status: 'unhealthy' });
+    expect(await res.json()).toMatchObject({
+      status: 'unhealthy',
+      components: { cdc: { status: 'unhealthy', reason: 'cdc_disconnected' }, jobs: { status: 'degraded' } },
+    });
   });
 
   it('applies security headers on health responses', async () => {

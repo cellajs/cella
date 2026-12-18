@@ -38,6 +38,8 @@ export const expandToggleColumn = <TRow extends TreeRow<{ id: string }>>({
       depth={row._depth}
       isLastChild={row._isLastChild}
       parentIsLastChild={row._parentIsLastChild}
+      joinsToggleAbove={row._joinsToggleAbove}
+      joinsToggleBelow={row._joinsToggleBelow}
       maxDepth={maxDepth}
       tabIndex={tabIndex}
       onToggle={() => onToggle(row.id)}

@@ -34,6 +34,8 @@ export interface LogRow {
   id: number;
   payload: Uint8Array;
   userId: string | null;
+  /** When the log took it, as an ISO string. */
+  createdAt: string;
 }
 
 /** A document in one consistent read: the base state under its seed id, and every log row not folded into it. */

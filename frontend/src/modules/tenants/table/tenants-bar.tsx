@@ -5,7 +5,7 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Tenant } from 'sdk';
 import { TableBarButton } from '~/modules/common/data-table/table-bar-button';
-import { TableBarShell, tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
+import { TableBarShell } from '~/modules/common/data-table/table-bar-shell';
 import type { BaseTableBarProps } from '~/modules/common/data-table/types';
 import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { UnsavedBadge } from '~/modules/common/unsaved-badge';
@@ -18,18 +18,14 @@ import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type TenantsTableBarProps = BaseTableBarProps<Tenant, TenantsRouteSearchParams>;
 
-export function TenantsTableBar({ selected, queryKey, searchVars, setSearch, columnState, clearSelection }: TenantsTableBarProps) {
+export function TenantsTableBar({ selected, queryKey, searchVars, filters, setSearch, columnState, clearSelection }: TenantsTableBarProps) {
   const { t } = useTranslation();
   const total = useListQueryTotal(queryKey);
   const newsletterButtonRef = useRef<HTMLButtonElement>(null);
 
-  const barFilters = tableBarFilters({ searchVars, setSearch, clearSelection, reset: { q: '', kind: [] } });
   const searchFilters = useTenantKindFilter({
     value: searchVars.kind,
-    onChange: (kind) => {
-      clearSelection();
-      setSearch({ kind });
-    },
+    onChange: (kind) => setSearch({ kind }),
   });
 
   const organizationIds = selected.flatMap(({ organization }) => (organization ? [organization.id] : []));
@@ -52,8 +48,7 @@ export function TenantsTableBar({ selected, queryKey, searchVars, setSearch, col
 
   return (
     <TableBarShell
-      {...barFilters}
-      {...{ searchVars, total }}
+      {...{ filters, searchVars, total }}
       viewMenu={columnState}
       resource="c:tenant"
       searchName="tenantSearch"

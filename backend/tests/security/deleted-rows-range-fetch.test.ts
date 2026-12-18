@@ -10,19 +10,13 @@ import { buildInsertableProduct } from '#/mocks';
 import { getEntityTable } from '#/tables';
 import { adminRole, defaultHeaders } from '../fixtures';
 import { joinAttachmentHome, seedEntityHierarchy } from '../hierarchy-helpers';
+import { readProductRangeFetches } from '../product-range-fetches';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-interface SchemaNode {
-  $ref?: string;
-  anyOf?: SchemaNode[];
-  items?: SchemaNode;
-  properties?: Record<string, SchemaNode>;
-  enum?: unknown[];
-}
 type Row = Record<string, unknown>;
 
 /** Keys a tombstone may carry: the fields that place a deleted row, never its content. */
@@ -40,39 +34,12 @@ const placingKeys = (entityType: string) =>
 describe('Deleted rows in range fetches', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
-  const { paths = {}, components } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'range fetches', version: '0' } });
-  const schemas: Record<string, SchemaNode> = components?.schemas ?? {};
-
-  const rangeFetches = Object.entries(paths).flatMap(([path, item]) => {
-    const operation = item.get;
-    if (!operation?.parameters?.some((parameter) => 'name' in parameter && parameter.name === 'afterSeq')) return [];
-    const response = operation.responses?.['200'];
-    const page: SchemaNode | undefined = response && 'content' in response ? response.content?.['application/json']?.schema : undefined;
-    const itemSchema = page?.properties?.results?.items;
-    const variants = itemSchema?.anyOf ?? (itemSchema ? [itemSchema] : []);
-    const fullName =
-      variants
-        .find((variant) => variant.$ref)
-        ?.$ref?.split('/')
-        .pop() ?? '';
-    const tombstone = variants.find((variant) => !variant.$ref);
-    const entityType = appConfig.productEntityTypes.find((type) => type === schemas[fullName]?.properties?.entityType?.enum?.[0]);
-    return [
-      {
-        operationId: String(operation.operationId),
-        entityType,
-        path,
-        hasDetail: !!entityType && !!paths[`${path}/{${appConfig.entityIdColumnKeys[entityType]}}`]?.get,
-        declaredKeys: Object.keys(tombstone?.properties ?? {}),
-      },
-    ];
-  });
+  const rangeFetches = await readProductRangeFetches();
 
   afterAll(async () => await clearSecurityTestData());
 
   it.each(rangeFetches)("must not return a deleted $entityType's content to a reader who joined after the delete", async (read) => {
     const { entityType } = read;
-    if (!entityType) throw new Error(`${read.operationId}: its items name no product entity type`);
     const maintenanceDb = getMaintenanceDb('test setup');
     const label = `deleted-${entityType}-range`;
 

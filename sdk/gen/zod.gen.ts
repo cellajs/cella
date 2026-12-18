@@ -127,7 +127,6 @@ export const zStxBase = z.object({
   mutationId: z.string().max(36),
   sourceId: z.string().max(64),
   fieldTimestamps: z.record(z.string(), z.string().max(33)),
-  replayed: z.boolean().optional(),
 });
 
 /**
@@ -227,6 +226,7 @@ export const zMeAuth = z.object({
       deviceName: z.string().max(255).nullable(),
       deviceType: z.enum(['desktop', 'mobile']),
       deviceOs: z.string().max(255).nullable(),
+      deviceOsVersion: z.string().max(255).nullable(),
       browser: z.string().max(255).nullable(),
       authMethod: z.enum(['passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']),
       connectionId: z.uuid().nullable(),
@@ -234,6 +234,7 @@ export const zMeAuth = z.object({
       ipSubnetHash: z.string().max(64).nullable(),
       ipRegionCode: z.string().max(2).nullable(),
       ipAsn: z.int().gte(-2147483648).lte(2147483647).nullable(),
+      ipAsnName: z.string().max(255).nullable(),
       deviceIdHash: z.string().max(64).nullable(),
       createdAt: z.string(),
       expiresAt: z.string(),
@@ -1089,6 +1090,7 @@ export const zOpenAttachmentShareResponse = z.object({
 
 export const zPresignAttachmentShareUrlsBody = z.object({
   shareCode: z.string().max(12),
+  entityType: z.enum(['attachment', 'bundle']),
   items: z
     .array(
       z.object({
@@ -1259,6 +1261,7 @@ export const zRevokeMySessionsResponse = z.object({
       deviceName: z.string().max(255).nullable(),
       deviceType: z.enum(['desktop', 'mobile']),
       deviceOs: z.string().max(255).nullable(),
+      deviceOsVersion: z.string().max(255).nullable(),
       browser: z.string().max(255).nullable(),
       authMethod: z.enum(['passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']),
       connectionId: z.uuid().nullable(),
@@ -1266,6 +1269,7 @@ export const zRevokeMySessionsResponse = z.object({
       ipSubnetHash: z.string().max(64).nullable(),
       ipRegionCode: z.string().max(2).nullable(),
       ipAsn: z.int().gte(-2147483648).lte(2147483647).nullable(),
+      ipAsnName: z.string().max(255).nullable(),
       deviceIdHash: z.string().max(64).nullable(),
       createdAt: z.string(),
       expiresAt: z.string(),
@@ -3241,6 +3245,7 @@ export const zBatchDeleteOrganizationsResponse = z.object({
  */
 export const zGetPushVapidResponse = z.object({
   publicKey: z.string().nullable(),
+  subscribed: z.boolean(),
 });
 
 export const zCreatePushSubscriptionBody = z.object({
@@ -3252,16 +3257,9 @@ export const zCreatePushSubscriptionBody = z.object({
 });
 
 /**
- * Stored subscription
+ * Subscription stored
  */
-export const zCreatePushSubscriptionResponse = z.object({
-  id: z.string(),
-  endpoint: z.string(),
-});
-
-export const zRemovePushSubscriptionBody = z.object({
-  endpoint: z.url().max(2048),
-});
+export const zCreatePushSubscriptionResponse = z.void();
 
 /**
  * Subscription removed

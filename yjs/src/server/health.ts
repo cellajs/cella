@@ -1,29 +1,21 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, 148fd210)
 
-import process from 'node:process';
 import { Hono } from 'hono';
 import { servicePaths } from 'shared';
 import { getEventLoopDelayMs } from 'shared/service/event-loop-monitor';
 import { createHealthApp } from 'shared/service/health-app';
-import { gradeEventLoop, worstStatus } from '#/lib/health-grades';
+import { gradeEventLoop } from '#/lib/health-grades';
 import { logListenerStatus } from '../data/listener';
 import { env } from '../env';
 
-const version = env.RELEASE_SHA;
-
-/** Returns health of relay. */
+/** The relay's process and its log listener. */
 const healthRoutes = createHealthApp({
-  version,
-  full: () => {
-    const listener = logListenerStatus();
+  version: env.RELEASE_SHA,
+  components: () => ({
+    yjs: { status: gradeEventLoop(getEventLoopDelayMs()) },
     // A listener that is down leaves outside writes to the active stamp, up to a minute late: degraded, not down.
-    const listenerGrade = listener === 'connecting' ? 'degraded' : 'healthy';
-    const status = worstStatus(gradeEventLoop(getEventLoopDelayMs()), listenerGrade);
-    return {
-      httpStatus: 200,
-      body: { status, version, uptime: Math.floor(process.uptime()), listener },
-    };
-  },
+    listener: logListenerStatus() === 'connecting' ? { status: 'degraded', reason: 'listener_connecting' } : { status: 'healthy' },
+  }),
 });
 
 /** The relay's health endpoint, on the bare path and under `/yjs`. */

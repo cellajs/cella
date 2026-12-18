@@ -149,7 +149,12 @@ export const deriveDescription = (description: string | null | undefined): Deriv
     () => '',
   );
   const keywords = attempt(
-    () => withoutNul(searchableTextFromBlocks(blocks)).replace(/\s+/g, ' ').trim().slice(0, keywordsMaxLength),
+    () =>
+      withoutNul(searchableTextFromBlocks(blocks))
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, keywordsMaxLength)
+        .replace(/[\ud800-\udbff]$/, ''),
     () => '',
   );
   const { summary, summaryLength } = attempt(() => {

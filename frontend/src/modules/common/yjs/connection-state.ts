@@ -318,20 +318,14 @@ export function releaseConnection(entityId: string) {
   startGrace(conn);
 }
 
-/** Unsaved edits a connection holds in memory only: no database stores them, or storing them failed. */
-export interface UnstoredYDoc extends YjsDocRef {
-  yDoc: Y.Doc;
-}
-
-/** Reports connections whose edits no database stores. */
-export function watchUnstoredYDocs(onChange: (docs: UnstoredYDoc[]) => void): () => void {
+/** Reports the entity ids of connections whose edits are in memory only: no database stores them, or storing them failed. */
+export function watchUnstoredYDocs(onChange: (entityIds: string[]) => void): () => void {
   let emitted: string | undefined;
   const emit = () => {
-    const docs = [...connections.values()].filter(holdsUnstoredEdits).map((conn) => ({ ...conn.docRef, yDoc: conn.parts.yDoc }));
-    const ids = docs.map((doc) => doc.entityId).join();
-    if (ids === emitted) return;
-    emitted = ids;
-    onChange(docs);
+    const ids = [...connections.values()].filter(holdsUnstoredEdits).map((conn) => conn.docRef.entityId);
+    if (ids.join() === emitted) return;
+    emitted = ids.join();
+    onChange(ids);
   };
   emit();
   return useConnectionStore.subscribe(emit);

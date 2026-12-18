@@ -3,22 +3,10 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import pg, { type Pool } from 'pg';
+import { failedQueryReason } from 'shared/telemetry/failed-query';
 import { describe, expect, it } from 'vitest';
 import { createPgConnection } from '#/db/create-connection';
-import { describeMigrateTimeout, describeOpenTransactions } from '#/db/migrate-timeouts';
-
-describe('describeMigrateTimeout', () => {
-  it('names a lock wait and a statement timeout through the drizzle cause chain', () => {
-    const wrapped = (code: string) => new Error('Failed query', { cause: Object.assign(new Error('canceling statement'), { code }) });
-    expect(describeMigrateTimeout(wrapped('55P03'))).toMatch(/waited over 30s \(lock_timeout\)/);
-    expect(describeMigrateTimeout(wrapped('57014'))).toMatch(/over 120s \(statement_timeout\)/);
-  });
-
-  it('stays silent on any other failure', () => {
-    expect(describeMigrateTimeout(new Error('Failed query', { cause: Object.assign(new Error('dup'), { code: '23505' }) }))).toBeUndefined();
-    expect(describeMigrateTimeout('boom')).toBeUndefined();
-  });
-});
+import { describeOpenTransactions } from '#/db/migrate-timeouts';
 
 describe('migrate session timeouts', () => {
   it('fails a DDL statement blocked by an open transaction once lock_timeout runs out, and lists that transaction', async () => {
@@ -38,7 +26,7 @@ describe('migrate session timeouts', () => {
       const startedAt = Date.now();
       const error = await migrator.execute(sql.raw(`ALTER TABLE ${table} ADD COLUMN extra int`)).catch((err: unknown) => err);
       expect(Date.now() - startedAt).toBeLessThan(4_000);
-      expect(describeMigrateTimeout(error, timeouts)).toMatch(/lock_timeout/);
+      expect(error instanceof Error && failedQueryReason(error.cause)).toMatch(/lock timeout/);
 
       const sessions = await describeOpenTransactions(migrator);
       expect(sessions.some((line) => line.includes('app=lock-holder') && line.includes('state=idle in transaction'))).toBe(true);

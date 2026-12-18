@@ -7,7 +7,7 @@ import { type ChannelEntityType, type EntityRole, hierarchy } from 'shared';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import type { TKey } from '~/lib/i18n-locales';
 import { type TableBarAction, TableBarActionButton } from '~/modules/common/data-table/table-bar-action-button';
-import { TableBarShell, tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
+import { type TableBarFilters, TableBarShell } from '~/modules/common/data-table/table-bar-shell';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { useRoleSearchFilter } from '~/modules/common/search/use-role-search-filter';
 import { gridPreviewLimit } from '~/modules/entities/entity-grid/base-entity-grid';
@@ -43,6 +43,8 @@ interface EntityGridBarProps<TOrderBy extends string> {
   queryKey: QueryKey;
   resource: TKey;
   searchVars: EntityGridBarSearch<TOrderBy>;
+  /** The grid's one filters result; a grid with a `roleFilter` resets `role` too. */
+  filters: TableBarFilters;
   setSearch: (search: Partial<EntityGridBarSearch<TOrderBy>>) => void;
   /** The first is the default (`gridSortDefaults`). */
   sortOptions: readonly GridSortOption<TOrderBy>[];
@@ -57,16 +59,15 @@ interface EntityGridBarProps<TOrderBy extends string> {
 }
 
 export function EntityGridBar<TOrderBy extends string>(props: EntityGridBarProps<TOrderBy>) {
-  const { searchVars, setSearch, sortOptions, focusView = false, action, roleFilter, hideWhenFew = false } = props;
+  const { searchVars, filters, setSearch, sortOptions, focusView = false, action, roleFilter, hideWhenFew = false } = props;
   const { orderBy, role } = searchVars;
   const isMobile = useBreakpointBelow('sm');
 
   const total = useListQueryTotal(props.queryKey);
-  const barFilters = tableBarFilters({ searchVars, setSearch, reset: { q: '', role: undefined } });
   const roles = roleFilter ? hierarchy.getRoles(roleFilter) : [];
   const searchFilters = useRoleSearchFilter({ roles, value: role, onChange: (role) => setSearch({ role }) });
 
-  if (hideWhenFew && !barFilters.isFiltered && (total ?? 0) <= gridPreviewLimit) {
+  if (hideWhenFew && !filters.isFiltered && (total ?? 0) <= gridPreviewLimit) {
     if (!action) return null;
     if (isMobile) return <FloatingAction {...action} />;
     return (
@@ -78,8 +79,7 @@ export function EntityGridBar<TOrderBy extends string>(props: EntityGridBarProps
 
   return (
     <TableBarShell
-      {...barFilters}
-      {...{ searchVars, total, action, focusView }}
+      {...{ filters, searchVars, total, action, focusView }}
       resource={props.resource}
       searchName="entitySearch"
       searchFilters={roleFilter ? searchFilters : undefined}

@@ -36,10 +36,7 @@ export function ErrorNoticePageComponent() {
   return <ErrorNotice boundary="public" />;
 }
 
-/**
- * A page that suspends shows its fallback at once: the router's boundary passes from one sibling page to the next,
- * and in a navigation's transition it keeps the old page up until the new page's query resolves.
- */
+/** Picks what a page shows while it suspends, nothing by default. Without it the router's own boundary shows the default spinner. */
 export const withSuspense = (Component: ComponentType, fallback?: ReactNode) => {
   const Wrapped = () => (
     <Suspense fallback={fallback}>

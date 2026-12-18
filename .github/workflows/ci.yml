@@ -57,6 +57,11 @@ jobs:
       - name: Check the committed SDK matches the routes
         run: pnpm sdk && git diff --exit-code -- sdk/gen
 
+      # A table changed without `pnpm generate` deploys code ahead of its database. A new folder is untracked, which
+      # `git diff` passes over. A rename nobody answered fails the step by name.
+      - name: Check the committed migrations match the tables
+        run: pnpm generate && test -z "$(git status --porcelain -- backend/drizzle)"
+
       # A new app starts from config.template.ts; in an app the template write does nothing.
       - name: Check the config template and the policy table match the config
         run: pnpm config:write && git diff --exit-code -- shared/config

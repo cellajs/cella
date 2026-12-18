@@ -2,13 +2,15 @@
 
 import type { UseMutationOptions } from '@tanstack/react-query';
 import type { MembershipBase } from 'sdk';
-import { type ChannelEntityType, hierarchy } from 'shared';
+import { appConfig, type ChannelEntityType, hierarchy } from 'shared';
+import { asRecord } from 'shared/utils/as-record';
 import { ApiError } from '~/lib/api';
 import { invalidateOnMembershipChange } from '~/modules/entities/channel-caches';
 import { addMyMembershipCache, getApiIncludedMembership, upsertMyMembershipCache } from '~/modules/memberships/query-mutations';
-import { cacheCreate, cacheUpdate } from '~/query/lists/cache-mutations';
-import { createEntityKeys } from '~/query/lists/create-query-keys';
+import { cacheUpdate, writeListChanges } from '~/query/lists/cache-mutations';
+import { createEntityKeys, isFilterSegment } from '~/query/lists/create-query-keys';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
+import { forEachListQuery } from '~/query/lists/list-data';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 /** `refusalReasons` maps a reason to the ids of the rows the batch create rejected. */
@@ -30,6 +32,21 @@ export function createdChannelOrThrow<TRow>({ results, refusalReasons }: CreateA
   throw new ApiError({ status: 422, type: 'create_resource', entityType, severity: 'error' });
 }
 
+const channelIdColumns = hierarchy.channelTypes.map((type) => appConfig.entityIdColumnKeys[type]);
+
+const isSet = (value: unknown) => value !== undefined && value !== null && value !== '';
+
+/**
+ * Whether a cached channel list with these filters shows a channel its user just created.
+ * A list of another channel, another member or another role does not, and a list that searches waits for its refetch.
+ */
+function listTakesCreatedChannel(filters: Record<string, unknown>, row: Record<string, unknown>, membership: MembershipBase | undefined): boolean {
+  if (isSet(filters.q)) return false;
+  if (isSet(filters.memberUserId) && filters.memberUserId !== membership?.userId) return false;
+  if (isSet(filters.role) && filters.role !== membership?.role) return false;
+  return channelIdColumns.every((column) => !isSet(filters[column]) || filters[column] === row[column]);
+}
+
 export function channelCreateOptions<TRow extends CreatedChannel, TVariables>(
   entityType: ChannelEntityType,
   send: (variables: TVariables) => Promise<CreateAnswer<TRow>>,
@@ -44,7 +61,11 @@ export function channelCreateOptions<TRow extends CreatedChannel, TVariables>(
     onSuccess: (created) => {
       const membership = getApiIncludedMembership(created);
       if (membership) addMyMembershipCache(membership);
-      cacheCreate(keys.list.base, [created]);
+      forEachListQuery(keys.list.base, (queryKey) => {
+        const filters = queryKey.find(isFilterSegment) ?? {};
+        if (listTakesCreatedChannel(filters, asRecord(created), membership))
+          writeListChanges(queryKey, { remove: [], update: [], create: [created] });
+      });
     },
     onSettled: () => invalidateIfLastMutation(keys.all, keys.list.base),
   };

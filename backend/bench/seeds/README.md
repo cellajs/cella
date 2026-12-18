@@ -11,6 +11,10 @@ Every seeded row takes a deterministic id from two things: a name, such as its e
 
 All bench ids share one range of UUIDs that no other row uses, and a seed's cleanup deletes its table's rows in that range. Every seed run starts with that cleanup, which also removes what an earlier seed or a scenario left behind.
 
+## Bench users
+
+Every bench user is a member of the first bench organization, in one of two roles. The users who edit the attachment they created hold the least privileged organization role that reads another user's attachment and writes its own. The others hold the organization's first role and edit any row. In an app where only the first role does both, every bench user holds it.
+
 ## Adding an app seed
 
 Copy [attachment.bench.ts](./attachment.bench.ts) to `seeds/<name>.bench.ts` and point it at your table and mock, then:

@@ -1,7 +1,6 @@
 // review:unreviewed
 
-import { liveQuery } from 'dexie';
-import type { ProductEntityType, YjsDocRef } from 'shared';
+import type { ProductEntityType } from 'shared';
 import type * as Y from 'yjs';
 import { warnOnStoragePressure } from '~/modules/common/yjs/storage-warning';
 import { yDocKeyString } from '~/modules/common/yjs/tab-channel';
@@ -10,7 +9,6 @@ import {
   type LocalUserDatabase,
   type ParkedYDocEntry,
   type ParkReason,
-  subscribeLocalUserChange,
   type YDocEntry,
   type YDocKey,
   type YDocUpdateEntry,
@@ -33,12 +31,6 @@ export interface LoadedYDoc {
   entry: YDocEntry;
   updates: Uint8Array[];
   appliedUpTo: number;
-}
-
-/** A document whose edits no server holds: stored unsaved, or parked. */
-export interface UnsavedYDoc extends YjsDocRef {
-  /** Why the edits can never be saved, once parked; null while they are stored and wait for a server. */
-  parkReason: ParkReason | null;
 }
 
 type DocKeyPath = [ProductEntityType, string];
@@ -241,44 +233,3 @@ export async function evictYDocs(): Promise<void> {
 }
 
 export const listUnsavedYDocs = (db: LocalUserDatabase) => db.yDocs.filter((entry) => entry.unsynced === 1).toArray();
-
-async function readUnsaved(db: LocalUserDatabase): Promise<UnsavedYDoc[]> {
-  return db.transaction('r', db.yDocs, db.unsaveableYDocs, async () => {
-    const stored = await listUnsavedYDocs(db);
-    const parked = await db.unsaveableYDocs.toArray();
-    return [
-      ...stored.map(({ entityType, entityId, tenantId, organizationId }) => ({ entityType, entityId, tenantId, organizationId, parkReason: null })),
-      ...parked.map(({ entityType, entityId, tenantId, organizationId, reason }) => ({
-        entityType,
-        entityId,
-        tenantId,
-        organizationId,
-        parkReason: reason,
-      })),
-    ];
-  });
-}
-
-/** A live query on the bound user's database, resubscribed when another user binds; `empty` while no user is bound. */
-export function watchLocalUserDb<T>(query: (db: LocalUserDatabase) => Promise<T>, empty: T, onChange: (value: T) => void): () => void {
-  let subscription: { unsubscribe: () => void } | null = null;
-  const subscribe = () => {
-    subscription?.unsubscribe();
-    subscription = null;
-    const db = getLocalUserDb();
-    if (!db) return onChange(empty);
-    subscription = liveQuery(() => query(db)).subscribe({
-      next: onChange,
-      error: (error) => console.error('[yjs-store] Live query failed', error),
-    });
-  };
-  subscribe();
-  // liveQuery tracks only the database it first resolved.
-  const stopLocalUserChange = subscribeLocalUserChange(subscribe);
-  return () => {
-    subscription?.unsubscribe();
-    stopLocalUserChange();
-  };
-}
-
-export const watchUnsavedYDocs = (onChange: (docs: UnsavedYDoc[]) => void) => watchLocalUserDb(readUnsaved, [], onChange);

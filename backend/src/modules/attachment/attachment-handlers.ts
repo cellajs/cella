@@ -2,14 +2,16 @@
 
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
-import { attachmentRoutes } from '#/modules/attachment/attachment-routes';
+import { visitorTenantRead } from '#/db/tenant-transaction';
+import { attachmentRoutes, attachmentShareRoutes } from '#/modules/attachment/attachment-routes';
 import { createAttachmentsOp } from '#/modules/attachment/operations/create-attachments';
 import { deleteAttachmentsOp } from '#/modules/attachment/operations/delete-attachments';
 import { getAttachmentOp } from '#/modules/attachment/operations/get-attachment';
 import { getAttachmentsOp } from '#/modules/attachment/operations/get-attachments';
-import { getPresignedUrlsOp } from '#/modules/attachment/operations/get-presigned-urls';
+import { getPresignedUrlsOp, presignSharedFilesOp } from '#/modules/attachment/operations/get-presigned-urls';
 import { linkAttachmentKeysOp } from '#/modules/attachment/operations/link-attachment-keys';
 import { batchUpdateAttachmentsOp, updateAttachmentOp } from '#/modules/attachment/operations/update-attachment';
+import { mountedVisitorViews, presentShareCode, shareNotFound } from '#/modules/entities/visitor-view';
 import { readListPage } from '#/utils/list-page';
 
 const app = new OpenAPIHono<Env>();
@@ -44,3 +46,17 @@ app.openapi(attachmentRoutes.batchDeleteAttachments, async (ctx) => {
 });
 
 export const attachmentHandlers = app;
+
+const shareApp = new OpenAPIHono<Env>();
+
+shareApp.openapi(attachmentShareRoutes.presignAttachmentShareUrls, async (ctx) => {
+  const { shareCode, entityType, items } = ctx.req.valid('json');
+  const access = presentShareCode(ctx, shareCode);
+  // A type whose module mounts no visitor view opens nothing, as on the share link's page.
+  if (!mountedVisitorViews.has(entityType)) return shareNotFound(ctx);
+  const signed = await visitorTenantRead(ctx.req.valid('param').tenantId, (readCtx) => presignSharedFilesOp(readCtx, entityType, access, { items }));
+  return signed ? ctx.json(signed, 200) : shareNotFound(ctx);
+});
+
+/** The visitor's handler app, mounted under `/share`; every refusal answers `shareNotFound`. */
+export const attachmentShareHandlers = shareApp;

@@ -7,6 +7,7 @@ import { hierarchy } from 'shared';
 import { unboundColumns } from 'shared/testing/unbound-columns';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { AttachmentsTableBar } from '~/modules/attachment/table/attachments-bar';
+import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { Dropdowner } from '~/modules/common/dropdowner/dropdowner';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { meKeys } from '~/modules/me/query';
@@ -54,6 +55,16 @@ interface BarArgs {
   bar: 'users' | 'tenants' | 'submissions' | 'members' | 'attachments' | 'pages';
 }
 
+/** The search values each bar's table resets, as the table builds its filters. */
+const resets = {
+  users: { q: '', role: undefined, accounts: [] },
+  tenants: { q: '', kind: [] },
+  members: { q: '', role: undefined },
+  submissions: { q: '' },
+  attachments: { q: '' },
+  pages: { q: '' },
+} satisfies Record<BarArgs['bar'], Record<string, unknown>>;
+
 // The view menu opens through the dropdowner, which the story mounts beside the bar
 function Bar(args: BarArgs) {
   return (
@@ -65,10 +76,12 @@ function Bar(args: BarArgs) {
 }
 
 function BarFor({ bar, q, role, selected = [], ownsPage = true, canUpdate = true, setSearch, clearSelection }: BarArgs): ReactNode {
+  const filters = tableBarFilters({ searchVars: { q, role }, setSearch, reset: resets[bar] });
   // The bars take generated row types; the stand-in rows carry only what the bars read.
   const common = {
     queryKey: listKey,
     columnState: { columns: [], setColumns: () => {}, hidesDefaultColumn: false },
+    filters,
     setSearch,
     clearSelection,
     selected: selected as never[],
@@ -82,12 +95,7 @@ function BarFor({ bar, q, role, selected = [], ownsPage = true, canUpdate = true
   if (bar === 'members') return <MembersTableBar {...common} searchVars={searchVars} channel={channel} ownsPage={ownsPage} canUpdate={canUpdate} />;
   if (bar === 'attachments') return <AttachmentsTableBar {...common} searchVars={searchVars} channel={channel} />;
   return (
-    <PagesTableBar
-      total={2}
-      searchVars={{ q }}
-      setSearch={setSearch}
-      columnState={{ columns: [], setColumns: () => {}, hidesDefaultColumn: false }}
-    />
+    <PagesTableBar total={2} searchVars={{ q }} filters={filters} columnState={{ columns: [], setColumns: () => {}, hidesDefaultColumn: false }} />
   );
 }
 
@@ -148,8 +156,7 @@ export const UsersFiltered: Story = {
     // The embedded invite dialog mounts into an empty container right after the bar.
     await expect(canvasElement.querySelector('div.empty\\:hidden')).not.toBeNull();
 
-    await expectReset(canvasElement, args, { q: '', role: undefined, accounts: [] });
-    await expect(args.clearSelection).toHaveBeenCalled();
+    await expectReset(canvasElement, args, resets.users);
   },
 };
 
@@ -162,9 +169,6 @@ export const UsersSearch: Story = {
     if (!input) throw new Error('no search input');
     await userEvent.type(input, 'ada');
     await waitFor(() => expect(args.setSearch).toHaveBeenCalledWith({ q: 'ada' }));
-    const clear = args.clearSelection as ReturnType<typeof fn>;
-    const search = args.setSearch as ReturnType<typeof fn>;
-    await expect(clear.mock.invocationCallOrder[0]).toBeLessThan(search.mock.invocationCallOrder[0]);
   },
 };
 
@@ -240,8 +244,7 @@ export const Tenants: Story = {
   args: { bar: 'tenants', q: 'x' },
   play: async ({ canvasElement, args }) => {
     await expect(searchInput(canvasElement, 'tenantSearch')).not.toBeNull();
-    await expectReset(canvasElement, args, { q: '', kind: [] });
-    await expect(args.clearSelection).toHaveBeenCalled();
+    await expectReset(canvasElement, args, resets.tenants);
   },
 };
 

@@ -32,7 +32,7 @@ const orgId = 'org-1';
 
 const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-registry');
 const keys = createProductKeys('attachment');
-registerEntityQueryKeys(keys);
+registerEntityQueryKeys(keys, async () => ({ results: [], totalSize: 0 }));
 
 const homeKey = ['attachment', 'list', orgId, orgId];
 const filteredKey = ['attachment', 'list', orgId, { q: 'foo' }];

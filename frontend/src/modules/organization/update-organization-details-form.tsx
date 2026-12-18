@@ -12,7 +12,6 @@ import { persistAttachments } from '~/modules/attachment/helpers/persist-attachm
 import { useCanUploadAttachments } from '~/modules/attachment/helpers/use-can-upload-attachments';
 import type { BlockNoteContentApi } from '~/modules/common/blocknote/blocknote-editor';
 import { openConfirm } from '~/modules/common/confirm/open-confirm';
-import type { CallbackArgs } from '~/modules/common/form/types';
 import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
@@ -34,12 +33,12 @@ const toFormValues = (organization: Organization): FormValues => ({ welcomeText:
 
 interface UpdateOrganizationDetailsFormProps {
   organization: EnrichedOrganization;
-  callback?: (args: CallbackArgs<Organization>) => void;
+  onSaved: (organization: Organization) => void;
 }
 
 export const updateOrganizationDetailsFormId = (organizationId: string) => `update-organization-details-${organizationId}`;
 
-export function UpdateOrganizationDetailsForm({ organization, callback }: UpdateOrganizationDetailsFormProps) {
+export function UpdateOrganizationDetailsForm({ organization, onSaved }: UpdateOrganizationDetailsFormProps) {
   const { t } = useTranslation();
   const { mutate, isPending } = useOrganizationUpdateMutation();
   const canUpload = useCanUploadAttachments(organization);
@@ -59,7 +58,7 @@ export function UpdateOrganizationDetailsForm({ organization, callback }: Update
         onSuccess: (updatedOrganization) => {
           form.reset(toFormValues(updatedOrganization));
           toaster.success(t('c:success.update_resource', { resource: t('c:organization') }));
-          callback?.({ data: updatedOrganization, status: 'success' });
+          onSaved(updatedOrganization);
         },
       },
     );

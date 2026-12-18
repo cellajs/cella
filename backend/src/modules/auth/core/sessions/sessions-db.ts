@@ -39,6 +39,7 @@ export const sessionsTable = snakeCase.table(
       .notNull()
       .default('desktop'),
     deviceOs: varchar({ length: maxLength.field }),
+    deviceOsVersion: varchar({ length: maxLength.field }),
     browser: varchar({ length: maxLength.field }),
     /** The method that started the sign-in; an MFA completion keeps it and stamps `steppedUpVia`. */
     authMethod: varchar({ enum: knownAuthMethods }).notNull(),
@@ -48,6 +49,8 @@ export const sessionsTable = snakeCase.table(
     ipSubnetHash: varchar({ length: 64 }),
     ipRegionCode: varchar({ length: 2 }),
     ipAsn: integer(),
+    /** The network the sign-in came from, such as a mobile carrier: the name of its ASN. */
+    ipAsnName: varchar({ length: maxLength.field }),
     deviceIdHash: varchar({ length: 64 }),
     /** Hash of the LTI launch's browser key cookie, which the session's token needs; null for an ordinary session. */
     browserKeyHash: varchar({ length: 64 }),

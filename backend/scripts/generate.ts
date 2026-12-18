@@ -53,5 +53,5 @@ for (const file of migrationFiles) {
   producers.push(sideEffect);
 }
 
-// The side-effects folder comes second: it must apply after the schema diff.
+// The side effects come second: their producers read the tables the schema diff was made from.
 await generateSideEffects(producers);

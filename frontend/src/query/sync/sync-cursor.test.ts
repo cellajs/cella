@@ -31,11 +31,10 @@ const rangeTo = (untilSeq: number, afterSeq = 1) => rangeOf('org-1', 'attachment
 
 /** Reads the home list, which answers `answer` after `meanwhile` ran. */
 async function readDuring(meanwhile: () => void, answer = list(row('a', 'old', 1), row('b', 'b', 1))) {
-  await queryClient.query(
-    syncedListOptions(
+  await queryClient.query({
+    ...syncedListOptions(
       {
         queryKey: homeKey,
-        staleTime: 0,
         queryFn: async () => {
           meanwhile();
           return answer;
@@ -43,7 +42,8 @@ async function readDuring(meanwhile: () => void, answer = list(row('a', 'old', 1
       },
       home,
     ),
-  );
+    staleTime: 0,
+  });
 }
 
 beforeEach(() => {

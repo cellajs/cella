@@ -3,7 +3,7 @@
 import { faker } from '@faker-js/faker';
 import { and, desc, eq, inArray, isNull, like, ne } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
-import { hierarchy } from 'shared';
+import { hierarchy, isSwitchOn } from 'shared';
 import { getSeedDb } from '#/db/db';
 import { publishedWhere } from '#/db/utils/draft-rows';
 import { homeChannelIdSql } from '#/db/utils/home-channel';
@@ -93,7 +93,7 @@ export const notificationsSeed = async () => {
   const rows: InsertNotificationModel[] = [];
   const edits: { table: SubjectTable; id: string; description: string; updatedBy: string; updatedAt: InsertNotificationModel['createdAt'] }[] = [];
 
-  for (const entityType of seedMentionEntityTypes) {
+  for (const entityType of seedMentionEntityTypes.filter((type) => isSwitchOn({ product: type }))) {
     const source = getNotificationSource(entityType);
     if (!source) {
       noteSpinnerWarning(`The ${entityType} module declares no notification source → no ${entityType} mentions seeded`);

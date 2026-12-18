@@ -8,6 +8,7 @@ import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import type { CellEdit } from '~/modules/common/data-grid/types';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
 import { orderBySort } from '~/modules/common/data-table/order-by-sort';
+import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { tenantsListQueryOptions, useTenantUpdateMutation } from '~/modules/tenants/query';
@@ -20,7 +21,7 @@ export function TenantsTable() {
   const { t } = useTranslation();
   const { search, setSearch } = useSearchParams({ schema: tenantsRouteSearchParamsSchema, from: '/_app/system/tenants' });
 
-  const { q, kind, orderBy } = search;
+  const { q, orderBy } = search;
 
   const columnState = useColumns();
   const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
@@ -28,7 +29,8 @@ export function TenantsTable() {
 
   const queryOptions = tenantsListQueryOptions(search);
   const list = useInfiniteRows(queryOptions);
-  const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(list.rows);
+  const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', kind: [] } });
+  const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(list.rows, filters.filterKey);
 
   const onCellEdit = (tenant: Tenant, { columnKey }: CellEdit) => {
     if (columnKey === 'status') updateTenant.mutate({ path: { tenantId: tenant.id }, body: { status: tenant.status } });
@@ -36,7 +38,7 @@ export function TenantsTable() {
 
   return (
     <>
-      <TenantsTableBar queryKey={queryOptions.queryKey} searchVars={search} {...{ selected, columnState, setSearch, clearSelection }} />
+      <TenantsTableBar queryKey={queryOptions.queryKey} searchVars={search} {...{ selected, columnState, filters, setSearch, clearSelection }} />
       <SearchScope q={q}>
         <DataTable<Tenant>
           {...{
@@ -44,8 +46,8 @@ export function TenantsTable() {
             rowKeyGetter: rowKeyById,
             onCellEdit,
             columns: columnState.columns,
-            isFiltered: !!q || kind.length > 0,
-            onResetFilters: () => setSearch({ q: '', kind: [] }),
+            isFiltered: filters.isFiltered,
+            onResetFilters: filters.onResetFilters,
             selectedRows: selectedRowIds,
             onSelectedRowsChange,
             sortColumns,

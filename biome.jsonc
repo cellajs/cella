@@ -380,10 +380,12 @@
       "includes": [
         "backend/src/modules/**",
         "!**/*.test.ts",
+        "!backend/src/modules/auth/flows/lti/operations/finish-lti-launch.ts",
         "!backend/src/modules/entities/operations/delete-replaced-images.ts",
         "!backend/src/modules/bundle/operations/notify-bundle.ts",
         "!backend/src/modules/bundle/operations/settle-bundle-volume.ts",
         "!backend/src/modules/entities/operations/clear-deleted-storage.ts",
+        "!backend/src/modules/entities/operations/delete-unused-uploads.ts",
         "!backend/src/modules/notification/notification-sources.ts",
         "!backend/src/modules/notification/operations/fan-out.ts",
         "!backend/src/modules/notification/operations/readable-subjects.ts",
@@ -540,6 +542,7 @@
       // The owner override: files that reach the table owner outside any request; token module tests keep their own.
       "includes": [
         "backend/src/modules/entities/operations/run-retention.ts",
+        "backend/src/modules/tenants/operations/remove-due-tenants.ts",
         "backend/src/**/*.test.ts",
         "!backend/src/modules/auth/core/tokens/**"
       ],

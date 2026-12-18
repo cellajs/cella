@@ -9,10 +9,17 @@ const ua = {
   chromeAndroid: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36',
 };
 
-const device = (name: string | null, type: RequestDevice['type'], os: string | null, browser: string | null): RequestDevice => ({
+const device = (
+  name: string | null,
+  type: RequestDevice['type'],
+  os: string | null,
+  browser: string | null,
+  osVersion: string | null = null,
+): RequestDevice => ({
   name,
   type,
   os,
+  osVersion,
   browser,
 });
 
@@ -147,6 +154,21 @@ describe('parseDevice', () => {
     ],
     ['the Chrome OS platform name', ua.chromeLinux, { platform: '"Chrome OS"' }, device(null, 'desktop', 'ChromeOS', 'Chrome')],
     ['an Unknown platform', ua.chromeAndroid, { platform: '"Unknown"', mobile: '?1' }, device(null, 'mobile', 'Android', 'Chrome')],
+    [
+      'the model and version Chrome on Android sends once asked',
+      ua.chromeAndroid,
+      { platform: '"Android"', mobile: '?1', model: '"Pixel 8"', platformVersion: '"16.0.0"' },
+      device('Pixel 8', 'mobile', 'Android', 'Chrome', '16'),
+    ],
+    [
+      'Windows 11, which reports platform version 13 and up',
+      ua.chromeWindows,
+      { platform: '"Windows"', model: '""', platformVersion: '"19.0.0"' },
+      device(null, 'desktop', 'Windows', 'Chrome', '11'),
+    ],
+    ['Windows 10', ua.chromeWindows, { platform: '"Windows"', platformVersion: '"10.0.0"' }, device(null, 'desktop', 'Windows', 'Chrome', '10')],
+    ['Windows before 10', ua.chromeWindows, { platform: '"Windows"', platformVersion: '"0.3.0"' }, device(null, 'desktop', 'Windows', 'Chrome')],
+    ['a Linux kernel version', ua.chromeLinux, { platform: '"Linux"', platformVersion: '"6.8.0"' }, device(null, 'desktop', 'Linux', 'Chrome')],
   ];
 
   it.each(hinted)('prefers client hints: %s', (_label, userAgent, hints, expected) => {
@@ -154,7 +176,13 @@ describe('parseDevice', () => {
   });
 
   it('stores only fixed labels for crafted hints', () => {
-    const hints = { brands: 'x'.repeat(100_000), mobile: 'yes', platform: '"constructor"' };
+    const hints = {
+      brands: 'x'.repeat(100_000),
+      mobile: 'yes',
+      platform: '"constructor"',
+      model: `"${'x'.repeat(100)}"`,
+      platformVersion: '"constructor"',
+    };
     expect(parseDevice(ua.chromeAndroid, hints)).toEqual(device(null, 'mobile', 'Android', 'Chrome'));
   });
 

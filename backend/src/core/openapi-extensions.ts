@@ -86,7 +86,7 @@ interface ExtensionEntry {
   values?: Record<string, ExtensionValueMetadata>;
 }
 
-/** A route opts in as an MCP tool by carrying this; the input schema derives from the route's `request`. */
+/** A route opts in as an MCP tool by carrying this; the rest of the tool derives from the route. */
 export type XMcpTool = GenOperationTool;
 
 /** The action of an MCP tool, which with the tool's entity names the scope a token needs. */
