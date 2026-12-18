@@ -7,7 +7,7 @@ import { productLinkLetter } from './numbered-products.ts';
 const frontendOrigin = new URL(appConfig.frontendUrl).origin;
 
 /**
- * A row's share link: the code alone opens the row, and the `/{letter}{number}` tail only names it for a reader.
+ * A row's link under its share code or its link code: the code alone finds the row, and the `/{letter}{number}` tail only names it for a reader.
  * @param number - The row's number in its home channel; 0 or absent where it has none.
  */
 export const productShareLink = (code: string, entityType: ProductEntityType, number = 0): string => {

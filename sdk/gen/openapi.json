@@ -485,7 +485,7 @@
     },
     {
       "name": "share-links",
-      "description": "Share links: a 12-character `/{code}` opens the one product row shared under it, and `/{code}/a7` adds a label that names the row. The routes serve the unfurl of the row's visitor view, which sends a browser on to the share's page in the app.",
+      "description": "Links by code: a 12-character share code at `/{code}` opens the one product row shared under it to a visitor, through the unfurl of its visitor view. A 10-character link code is the short address of any product row: its page sends a browser on to the app, which asks `/{code}:locate` where the row sits for a signed-in reader of it. A label such as `/{code}/a7` names the row for a person and decides nothing.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -1788,6 +1788,10 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "linkCode": {
+            "type": "string",
+            "maxLength": 10
+          },
           "number": {
             "type": "integer",
             "minimum": -2147483648,
@@ -1882,6 +1886,7 @@
           "deletedAt",
           "deletedBy",
           "seq",
+          "linkCode",
           "number",
           "shared",
           "shareEndsAt",
@@ -1927,16 +1932,17 @@
           "deletedAt": null,
           "deletedBy": null,
           "seq": 447,
+          "linkCode": "0pq6i415c5",
           "publishedAt": "2024-05-01T22:40:37.374Z",
           "publicBucket": false,
           "bucketName": "attachments",
           "groupId": null,
           "filename": "ick_thoroughly_coincide.text",
-          "contentType": "application/epub+zip",
+          "contentType": "audio/aac",
           "convertedContentType": null,
-          "size": 7202058,
+          "size": 4762291,
           "keys": {
-            "original": "uploads/q6i415c5jhblgimw4vp8xlg4/ick_thoroughly_coincide.text"
+            "original": "uploads/blgimw4vp8xlg4xl34pfj472/ick_thoroughly_coincide.text"
           },
           "number": 258,
           "shared": false,
@@ -2581,6 +2587,10 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "linkCode": {
+            "type": "string",
+            "maxLength": 10
+          },
           "status": {
             "type": "string",
             "enum": ["building", "ready", "failed"],
@@ -2689,6 +2699,7 @@
           "deletedAt",
           "deletedBy",
           "seq",
+          "linkCode",
           "status",
           "channel",
           "volumes",
@@ -2731,31 +2742,32 @@
           "deletedAt": null,
           "deletedBy": null,
           "seq": 206,
-          "organizationId": "14f5eee7-9e4b-49d6-89cc-ed86f7025285",
+          "linkCode": "1azcvwvglw",
+          "organizationId": "4b9d69cc-ed86-4f70-a252-852bb05120c6",
           "status": "ready",
           "channel": {
             "entityType": "organization",
-            "id": "14f5eee7-9e4b-49d6-89cc-ed86f7025285",
-            "name": "Corwin - Huels"
+            "id": "4b9d69cc-ed86-4f70-a252-852bb05120c6",
+            "name": "Pagac - Gleichner"
           },
           "volumes": [
             {
               "status": "stored",
-              "fileCount": 29,
-              "textCount": 12,
+              "fileCount": 39,
+              "textCount": 10,
               "filesMissing": 0,
-              "bytes": 36503099,
+              "bytes": 36845122,
               "failure": null,
               "startedAt": "2024-03-14T17:27:20.475Z"
             }
           ],
           "bucketName": "cella-shared-private",
           "keys": {
-            "1": "14f5eee7-9e4b-49d6-89cc-ed86f7025285/7155aa98-4a97-4ca4-a648-87955c5841c7/bundles/00b65275-3a8e-4e7b-bd6e-3c642a83da58/volume-1.zip"
+            "1": "4b9d69cc-ed86-4f70-a252-852bb05120c6/7155aa98-4a97-4ca4-a648-87955c5841c7/bundles/00b65275-3a8e-4e7b-bd6e-3c642a83da58/volume-1.zip"
           },
-          "fileCount": 29,
+          "fileCount": 39,
           "filesMissing": 0,
-          "totalBytes": 36503099,
+          "totalBytes": 36845122,
           "expiresAt": "2024-03-21T17:29:20.475Z"
         },
         "x-tags": ["data", "bundles", "cella"]
@@ -5001,16 +5013,17 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 108,
+                      "linkCode": "7dsllfn51v",
                       "publishedAt": "2024-06-13T07:35:15.527Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "finally_wherever_nasalise.php",
-                      "contentType": "image/gif",
+                      "contentType": "image/bmp",
                       "convertedContentType": null,
-                      "size": 3838237,
+                      "size": 7449707,
                       "keys": {
-                        "original": "uploads/sllfn51vpq8cnfsar9hbjwto/finally_wherever_nasalise.php"
+                        "original": "uploads/8cnfsar9hbjwtoksrox8rpub/finally_wherever_nasalise.php"
                       },
                       "number": 748,
                       "shared": false,
@@ -5047,16 +5060,17 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 306,
+                      "linkCode": "54rvg8ngqz",
                       "publishedAt": "2024-03-16T09:09:58.231Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "buzzing_brr_hm.rmi",
-                      "contentType": "audio/3gpp2",
+                      "contentType": "video/mp4",
                       "convertedContentType": null,
-                      "size": 1155007,
+                      "size": 6116475,
                       "keys": {
-                        "original": "uploads/rvg8ngqzxmk35ee92ta8rpig/buzzing_brr_hm.rmi"
+                        "original": "uploads/k35ee92ta8rpig1rxpmc6pv1/buzzing_brr_hm.rmi"
                       },
                       "number": 3,
                       "shared": false,
@@ -5241,12 +5255,12 @@
                     {
                       "attachmentId": "4380b296-f3c4-4dff-b2fe-77a8fb8a8a44",
                       "variant": "thumbnail",
-                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/dl2xm36um7v2n0dmwpblyotm/inasmuch.xhtml?X-Amz-Signature=…"
+                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/v2n0dmwpblyotm2bb6438g9c/inasmuch.xhtml?X-Amz-Signature=…"
                     },
                     {
                       "attachmentId": "e5ea44c3-c32a-4472-930f-592f25efbf32",
                       "variant": "thumbnail",
-                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/3rrfeu660ozr0yjbednvd5gs/victoriously.mp4?X-Amz-Signature=…"
+                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/zr0yjbednvd5gs836nelud6h/victoriously.mp4?X-Amz-Signature=…"
                     }
                   ],
                   "refusedIds": []
@@ -5643,10 +5657,10 @@
                   "id": "bad021eb-efc6-48ff-835e-959b96d6abdd",
                   "name": "ick_thoroughly_coincide.text",
                   "filename": "ick_thoroughly_coincide.text",
-                  "contentType": "application/epub+zip",
-                  "size": 7202058,
+                  "contentType": "audio/aac",
+                  "size": 4762291,
                   "keys": {
-                    "original": "uploads/q6i415c5jhblgimw4vp8xlg4/ick_thoroughly_coincide.text"
+                    "original": "uploads/blgimw4vp8xlg4xl34pfj472/ick_thoroughly_coincide.text"
                   },
                   "stx": {
                     "mutationId": "40639480-2005-4112-8487-03deda0af54e",
@@ -5766,16 +5780,17 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 482,
+                      "linkCode": "2wdl2xm36u",
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "inasmuch.xhtml",
-                      "contentType": "application/vnd.oasis.opendocument.spreadsheet",
+                      "contentType": "audio/webm",
                       "convertedContentType": null,
-                      "size": 9057832,
+                      "size": 2210853,
                       "keys": {
-                        "original": "uploads/dl2xm36um7v2n0dmwpblyotm/inasmuch.xhtml"
+                        "original": "uploads/v2n0dmwpblyotm2bb6438g9c/inasmuch.xhtml"
                       },
                       "number": 754,
                       "shared": false,
@@ -5812,16 +5827,17 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 39,
+                      "linkCode": "7h3rrfeu66",
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "victoriously.mp4",
-                      "contentType": "image/jpeg",
+                      "contentType": "application/epub+zip",
                       "convertedContentType": null,
-                      "size": 4961674,
+                      "size": 6679662,
                       "keys": {
-                        "original": "uploads/3rrfeu660ozr0yjbednvd5gs/victoriously.mp4"
+                        "original": "uploads/zr0yjbednvd5gs836nelud6h/victoriously.mp4"
                       },
                       "number": 820,
                       "shared": false,
@@ -5899,16 +5915,17 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 482,
+                      "linkCode": "2wdl2xm36u",
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "inasmuch.xhtml",
-                      "contentType": "application/vnd.oasis.opendocument.spreadsheet",
+                      "contentType": "audio/webm",
                       "convertedContentType": null,
-                      "size": 9057832,
+                      "size": 2210853,
                       "keys": {
-                        "original": "uploads/dl2xm36um7v2n0dmwpblyotm/inasmuch.xhtml"
+                        "original": "uploads/v2n0dmwpblyotm2bb6438g9c/inasmuch.xhtml"
                       },
                       "number": 754,
                       "shared": false,
@@ -5945,16 +5962,17 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 39,
+                      "linkCode": "7h3rrfeu66",
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "victoriously.mp4",
-                      "contentType": "image/jpeg",
+                      "contentType": "application/epub+zip",
                       "convertedContentType": null,
-                      "size": 4961674,
+                      "size": 6679662,
                       "keys": {
-                        "original": "uploads/3rrfeu660ozr0yjbednvd5gs/victoriously.mp4"
+                        "original": "uploads/zr0yjbednvd5gs836nelud6h/victoriously.mp4"
                       },
                       "number": 820,
                       "shared": false,
@@ -6151,16 +6169,17 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 482,
+                      "linkCode": "2wdl2xm36u",
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "inasmuch.xhtml",
-                      "contentType": "application/vnd.oasis.opendocument.spreadsheet",
+                      "contentType": "audio/webm",
                       "convertedContentType": null,
-                      "size": 9057832,
+                      "size": 2210853,
                       "keys": {
-                        "original": "uploads/dl2xm36um7v2n0dmwpblyotm/inasmuch.xhtml"
+                        "original": "uploads/v2n0dmwpblyotm2bb6438g9c/inasmuch.xhtml"
                       },
                       "number": 754,
                       "shared": false,
@@ -6197,16 +6216,17 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 39,
+                      "linkCode": "7h3rrfeu66",
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "victoriously.mp4",
-                      "contentType": "image/jpeg",
+                      "contentType": "application/epub+zip",
                       "convertedContentType": null,
-                      "size": 4961674,
+                      "size": 6679662,
                       "keys": {
-                        "original": "uploads/3rrfeu660ozr0yjbednvd5gs/victoriously.mp4"
+                        "original": "uploads/zr0yjbednvd5gs836nelud6h/victoriously.mp4"
                       },
                       "number": 820,
                       "shared": false,
@@ -6338,8 +6358,8 @@
             "application/json": {
               "example": {
                 "keys": {
-                  "original": "uploads/q6i415c5jhblgimw4vp8xlg4/ick_thoroughly_coincide.text",
-                  "thumbnail": "uploads/q6i415c5jhblgimw4vp8xlg4/ick_thoroughly_coincide.text.thumbnail.webp"
+                  "original": "uploads/blgimw4vp8xlg4xl34pfj472/ick_thoroughly_coincide.text",
+                  "thumbnail": "uploads/blgimw4vp8xlg4xl34pfj472/ick_thoroughly_coincide.text.thumbnail.webp"
                 },
                 "convertedContentType": null
               },
@@ -10703,31 +10723,32 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 425,
-                      "organizationId": "10af2a4b-700b-463f-920b-c295d29966a0",
+                      "linkCode": "11mz5oaqf1",
+                      "organizationId": "0b63f20b-c295-4d29-b966-a04b550926e5",
                       "status": "ready",
                       "channel": {
                         "entityType": "organization",
-                        "id": "10af2a4b-700b-463f-920b-c295d29966a0",
-                        "name": "Daugherty Inc"
+                        "id": "0b63f20b-c295-4d29-b966-a04b550926e5",
+                        "name": "Schneider - Keebler"
                       },
                       "volumes": [
                         {
                           "status": "stored",
-                          "fileCount": 28,
-                          "textCount": 19,
+                          "fileCount": 40,
+                          "textCount": 14,
                           "filesMissing": 0,
-                          "bytes": 17609718,
+                          "bytes": 23266558,
                           "failure": null,
                           "startedAt": "2024-01-05T11:18:13.816Z"
                         }
                       ],
                       "bucketName": "cella-shared-private",
                       "keys": {
-                        "1": "10af2a4b-700b-463f-920b-c295d29966a0/ce85dbd9-1cd8-47f5-84ea-01d336a3f30f/bundles/43315ebe-d4a4-4eac-ab4a-6c0fe212f507/volume-1.zip"
+                        "1": "0b63f20b-c295-4d29-b966-a04b550926e5/ce85dbd9-1cd8-47f5-84ea-01d336a3f30f/bundles/43315ebe-d4a4-4eac-ab4a-6c0fe212f507/volume-1.zip"
                       },
-                      "fileCount": 28,
+                      "fileCount": 40,
                       "filesMissing": 0,
-                      "totalBytes": 17609718,
+                      "totalBytes": 23266558,
                       "expiresAt": "2024-01-12T11:20:13.816Z"
                     },
                     {
@@ -10760,31 +10781,32 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 179,
-                      "organizationId": "80cc1edd-9017-4e5b-949f-b1c3cc0f3df8",
+                      "linkCode": "50rs3xtuk0",
+                      "organizationId": "17e5b49f-b1c3-4cc0-bf3d-f8449a148ac7",
                       "status": "ready",
                       "channel": {
                         "entityType": "organization",
-                        "id": "80cc1edd-9017-4e5b-949f-b1c3cc0f3df8",
-                        "name": "Larkin LLC"
+                        "id": "17e5b49f-b1c3-4cc0-bf3d-f8449a148ac7",
+                        "name": "Stracke Inc"
                       },
                       "volumes": [
                         {
                           "status": "stored",
-                          "fileCount": 11,
-                          "textCount": 16,
+                          "fileCount": 22,
+                          "textCount": 5,
                           "filesMissing": 0,
-                          "bytes": 28641074,
+                          "bytes": 30516343,
                           "failure": null,
                           "startedAt": "2024-04-21T04:46:46.267Z"
                         }
                       ],
                       "bucketName": "cella-shared-private",
                       "keys": {
-                        "1": "80cc1edd-9017-4e5b-949f-b1c3cc0f3df8/5065e635-4659-4485-b9fc-3d4ffcd93da6/bundles/757fd00c-c2dc-465b-a1a0-1eb422db6339/volume-1.zip"
+                        "1": "17e5b49f-b1c3-4cc0-bf3d-f8449a148ac7/5065e635-4659-4485-b9fc-3d4ffcd93da6/bundles/757fd00c-c2dc-465b-a1a0-1eb422db6339/volume-1.zip"
                       },
-                      "fileCount": 11,
+                      "fileCount": 22,
                       "filesMissing": 0,
-                      "totalBytes": 28641074,
+                      "totalBytes": 30516343,
                       "expiresAt": "2024-04-28T04:48:46.267Z"
                     }
                   ],
@@ -10917,11 +10939,11 @@
                 "name": "Hammes Inc export",
                 "channel": {
                   "entityType": "organization",
-                  "id": "14f5eee7-9e4b-49d6-89cc-ed86f7025285"
+                  "id": "4b9d69cc-ed86-4f70-a252-852bb05120c6"
                 },
                 "volumeCount": 1,
-                "fileCount": 29,
-                "totalBytes": 36503099,
+                "fileCount": 39,
+                "totalBytes": 36845122,
                 "stx": {
                   "mutationId": "cdfd0c86-974c-4214-b2a1-b7b12e341cbc",
                   "sourceId": "5e2a4ed6-dd01-404e-8d2d-d5ab43717f74",
@@ -12613,13 +12635,99 @@
         }
       }
     },
+    "/links/{code}:locate": {
+      "get": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "locateLink",
+        "tags": ["share-links", "cella"],
+        "summary": "Locate link",
+        "description": "Answers where the product row of a 10-character link code sits, which is what the app needs to open the row's page. The code opens nothing: a caller who may not read the row gets the 404 of a code no row holds.",
+        "x-anonymous": true,
+        "x-guard": ["userGuard"],
+        "x-rate-limiter": ["readLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 10,
+              "pattern": "^[0-9][a-z0-9]*$"
+            },
+            "required": true,
+            "name": "code",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Row location",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tenantId": {
+                      "type": "string",
+                      "maxLength": 50
+                    },
+                    "organizationId": {
+                      "type": "string",
+                      "maxLength": 50
+                    },
+                    "channelType": {
+                      "type": "string",
+                      "enum": ["organization"],
+                      "description": "The type of the row's home channel: its deepest ancestor that is set"
+                    },
+                    "channelId": {
+                      "type": "string",
+                      "maxLength": 50
+                    },
+                    "productType": {
+                      "type": "string",
+                      "enum": ["attachment", "bundle"]
+                    },
+                    "subjectId": {
+                      "type": "string",
+                      "maxLength": 50,
+                      "description": "The row the code names"
+                    },
+                    "threadId": {
+                      "type": "string",
+                      "maxLength": 50,
+                      "description": "The row whose page shows the subject: the host of a bound row, else the subject itself"
+                    }
+                  },
+                  "required": ["tenantId", "organizationId", "channelType", "channelId", "productType", "subjectId", "threadId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
     "/links/{code}": {
       "get": {
         "security": [],
         "operationId": "openShareLink",
         "tags": ["share-links", "cella"],
         "summary": "Open share link",
-        "description": "Serves the unfurl of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share. Capitals in the code and the label count as lowercase.",
+        "description": "A 12-character code is a share code: the route serves the unfurl of the one row shared under it, from its visitor view, which sends a browser on to the app page of the share. A 10-character code is a link code: the route looks up no row and answers one page for every such code, which sends a browser on to the app page that opens the row for a signed-in reader of it. Capitals in the code count as lowercase.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["shareLinkLimiter"],
         "parameters": [
@@ -12642,7 +12750,7 @@
             "$ref": "#/components/responses/BadRequestError"
           },
           "404": {
-            "description": "Link refused\n\nA code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page."
+            "description": "Link refused\n\nA share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page."
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -12656,7 +12764,7 @@
         "operationId": "openLabeledShareLink",
         "tags": ["share-links", "cella"],
         "summary": "Open labeled share link",
-        "description": "Serves the unfurl of a share as `/{code}` does. The label is the row's type letter and number such as `a7`: it must name the shared row, and it opens nothing.",
+        "description": "Answers as `/{code}` does, whatever the label says. The label is the row's type letter and number such as `a7`, which tells a person what the link names: it opens nothing, and a label that names another row refuses nothing.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["shareLinkLimiter"],
         "parameters": [
@@ -12689,7 +12797,7 @@
             "$ref": "#/components/responses/BadRequestError"
           },
           "404": {
-            "description": "Link refused\n\nA code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page."
+            "description": "Link refused\n\nA share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page."
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"

@@ -146,6 +146,7 @@ export const zAttachment = z.object({
   deletedAt: z.string().nullable(),
   deletedBy: zActorRef.nullable(),
   seq: z.int().gte(-9007199254740991).lte(9007199254740991),
+  linkCode: z.string().max(10),
   number: z.int().gte(-2147483648).lte(2147483647),
   shared: z.boolean(),
   shareEndsAt: z.string().nullable(),
@@ -305,6 +306,7 @@ export const zBundle = z.object({
   deletedAt: z.string().nullable(),
   deletedBy: zActorRef.nullable(),
   seq: z.int().gte(-9007199254740991).lte(9007199254740991),
+  linkCode: z.string().max(10),
   status: z.enum(['building', 'ready', 'failed']),
   channel: z.object({
     entityType: z.enum(['organization']),
@@ -2091,6 +2093,26 @@ export const zImportLinkImagePath = z.object({
  * Image asset
  */
 export const zImportLinkImageResponse = zImageAsset;
+
+export const zLocateLinkPath = z.object({
+  code: z
+    .string()
+    .max(10)
+    .regex(/^[0-9][a-z0-9]*$/),
+});
+
+/**
+ * Row location
+ */
+export const zLocateLinkResponse = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+  channelType: z.enum(['organization']),
+  channelId: z.string().max(50),
+  productType: z.enum(['attachment', 'bundle']),
+  subjectId: z.string().max(50),
+  threadId: z.string().max(50),
+});
 
 export const zOpenShareLinkPath = z.object({
   code: z

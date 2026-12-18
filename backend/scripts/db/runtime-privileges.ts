@@ -27,7 +27,7 @@ export function classifyRlsTables(): {
   const rlsTables = [...productTableNames, getTableName(yjsDocumentsTable), getTableName(yjsUpdatesTable), ...appRlsTables];
 
   // Owned by `admin_role` and written only by its definer triggers: a request writes no row of its own.
-  const definerFedTables = ['deleted_storage', 'product_numbering'];
+  const definerFedTables = ['deleted_storage'];
 
   const crud: RuntimePrivilege[] = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
   const read: RuntimePrivilege[] = ['SELECT'];
@@ -68,7 +68,6 @@ export function classifyRlsTables(): {
     notifications: ['SELECT', 'INSERT', 'UPDATE'],
     // Definer-fed: the hourly purge reads the deletion queue and clears what it handled.
     deleted_storage: ['SELECT', 'DELETE'],
-    product_numbering: [],
     // CDC writes the sync state and its incident log; the API only reads them.
     system_roles: read,
     sync_state: read,
@@ -145,6 +144,8 @@ export const runtimeFunctions = [
   // `runtime_role` reads product tables only inside a tenant, which a share's short link does not name.
   // The function answers tenant, type and id for an exact code; the read under that tenant decides.
   { name: 'find_shared_row', definer: true },
+  // The same for a link code, which names a row of any product type and opens none.
+  { name: 'find_linked_row', definer: true },
 ];
 
 const grantStatements = (privilegesByTable: Record<string, RuntimePrivilege[]>, login: string): string =>

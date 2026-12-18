@@ -1,14 +1,17 @@
 // review:unreviewed
 
 import { describe, expect, it } from 'vitest';
-import { shareLinkPath } from './share-link.ts';
+import { linkCodePathname, shareLinkPath } from './share-link.ts';
 import { nanoidTenant } from './utils/nanoid.ts';
 
 const pattern = new RegExp(shareLinkPath);
 
 describe('shareLinkPath', () => {
-  it('matches a share link, with or without a label and a query, also typed in capitals', () => {
+  it('matches a share link and a short link, with or without a label and a query, also typed in capitals', () => {
     const links = [
+      '/4k2v9q7m1x',
+      '/4k2v9q7m1x/a7',
+      '/4K2V9Q7M1X?utm=x',
       '/4k2v9q7m1x0b',
       '/4k2v9q7m1x0b/a7',
       '/000000000000/t1',
@@ -41,6 +44,7 @@ describe('shareLinkPath', () => {
     for (const path of [
       '/4k9qx2m',
       '/4k9qx2m/t42',
+      '/4k2v9q7m1x0',
       '/4k2v9q7m1x0bx',
       '/4k2v9q7m1x0b/t0',
       '/4k2v9q7m1x0b/t042',
@@ -49,6 +53,18 @@ describe('shareLinkPath', () => {
       '/4k2v9q7m1x0b/tt42',
     ]) {
       expect(pattern.test(path), path).toBe(false);
+    }
+  });
+});
+
+describe('linkCodePathname', () => {
+  const pathname = new RegExp(linkCodePathname);
+
+  it('names the link code of a short link and leaves a share link to the network', () => {
+    expect(pathname.exec('/4k2v9q7m1x')?.[1]).toBe('4k2v9q7m1x');
+    expect(pathname.exec('/4K2V9Q7M1X/a7')?.[1]).toBe('4K2V9Q7M1X');
+    for (const path of ['/4k2v9q7m1x0b', '/4k2v9q7m1x0b/a7', '/4k2v9q7m1', '/link/4k2v9q7m1x', '/4k2v9q7m1x/a7/cover']) {
+      expect(pathname.test(path), path).toBe(false);
     }
   });
 });

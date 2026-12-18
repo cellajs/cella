@@ -38,7 +38,8 @@ export function buildInsertableProduct(
   const nullableAncestorKeys = new Set<string>(hierarchy.getNullableAncestors(entityType).map((type) => appConfig.entityIdColumnKeys[type]));
   const row: Record<string, unknown> = {};
   for (const [prop, value] of Object.entries(mock)) {
-    if (generatedProps.has(prop)) continue;
+    // The database draws a row's link code: two rows of one mock key would share the mock's.
+    if (generatedProps.has(prop) || prop === 'linkCode') continue;
     row[prop] = nullableAncestorKeys.has(prop) ? null : value;
   }
   return { ...row, ...overrides };

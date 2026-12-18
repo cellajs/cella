@@ -147,8 +147,9 @@ BEGIN
        OR NEW.created_at IS DISTINCT FROM OLD.created_at
        OR NEW.created_by IS DISTINCT FROM OLD.created_by
        OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
+       OR NEW.link_code IS DISTINCT FROM OLD.link_code
        OR (OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS DISTINCT FROM OLD.deleted_at) THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, created_by, organization_id, deleted_at', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, created_by, organization_id, link_code, deleted_at', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -164,11 +165,12 @@ BEGIN
        OR NEW.created_at IS DISTINCT FROM OLD.created_at
        OR NEW.created_by IS DISTINCT FROM OLD.created_by
        OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
+       OR NEW.link_code IS DISTINCT FROM OLD.link_code
        OR NEW.bucket_name IS DISTINCT FROM OLD.bucket_name
        OR (OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS DISTINCT FROM OLD.deleted_at)
        OR (NEW.keys IS DISTINCT FROM OLD.keys AND NOT NEW.keys @> COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.keys) AS stored
         WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb)) THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, created_by, organization_id, bucket_name, deleted_at, keys', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, created_by, organization_id, link_code, bucket_name, deleted_at, keys', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -594,6 +596,7 @@ ALTER FUNCTION public.remove_due_tenant(varchar) OWNER TO admin_role;
 -- Product numbering: the next number in the row's home channel for a row inserted at 0, a draft as it publishes, or a row that moved
 CREATE OR REPLACE FUNCTION public.assign_product_number() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+#variable_conflict use_variable
 DECLARE
   draft boolean := false;
   publishing boolean := false;
@@ -601,9 +604,9 @@ DECLARE
   old_home uuid;
 BEGIN
   IF TG_TABLE_NAME = 'attachments' THEN
-    home := COALESCE(NEW.organization_id);
+    home := NEW.organization_id;
     IF TG_OP = 'UPDATE' THEN
-      old_home := COALESCE(OLD.organization_id);
+      old_home := OLD.organization_id;
     END IF;
   ELSE
     RAISE EXCEPTION '% is not a numbered table', TG_TABLE_NAME;
@@ -626,49 +629,51 @@ BEGIN
   ELSIF TG_OP = 'INSERT' AND (draft OR coalesce(NEW.number, 0) > 0) THEN
     RETURN NEW;
   END IF;
-  INSERT INTO product_numbering (tenant_id, organization_id, channel_id, product_type, last_number)
-  VALUES (NEW.tenant_id, NEW.organization_id, home, NEW.entity_type, 1)
-  ON CONFLICT (channel_id, product_type)
-  DO UPDATE SET last_number = product_numbering.last_number + 1
-  RETURNING last_number INTO NEW.number;
+  -- Held to the commit: the next write of this home reads the highest number after this one is in.
+  PERFORM pg_advisory_xact_lock(hashtextextended('product_number:' || TG_TABLE_NAME || ':' || home::text, 0));
+  IF TG_TABLE_NAME = 'attachments' THEN
+    SELECT coalesce(max(r.number), 0) + 1 INTO NEW.number FROM public.attachments r WHERE r.organization_id = home AND r.number > 0;
+  END IF;
   RETURN NEW;
 END;
 $$;
 --> statement-breakpoint
 ALTER FUNCTION public.assign_product_number() OWNER TO admin_role;
 --> statement-breakpoint
-ALTER TABLE public.product_numbering OWNER TO admin_role;
---> statement-breakpoint
 DROP TRIGGER IF EXISTS attachments_number_trigger ON attachments;
 --> statement-breakpoint
 WITH numbered AS (
-  SELECT r.id, COALESCE(r.organization_id) AS home,
-    row_number() OVER (PARTITION BY COALESCE(r.organization_id) ORDER BY r.created_at, r.id) AS rank
+  SELECT r.id, r.organization_id AS home,
+    row_number() OVER (PARTITION BY r.organization_id ORDER BY r.created_at, r.id) AS rank
   FROM attachments r
   WHERE r.number = 0 AND r.published_at IS NOT NULL
+), highest AS (
+  SELECT r.organization_id AS home, max(r.number) AS number FROM attachments r WHERE r.number > 0 GROUP BY 1
 )
-UPDATE attachments SET number = coalesce(counter.last_number, 0) + numbered.rank
+UPDATE attachments SET number = coalesce(highest.number, 0) + numbered.rank
 FROM numbered
-LEFT JOIN product_numbering counter ON counter.channel_id = numbered.home AND counter.product_type = 'attachment'
+LEFT JOIN highest ON highest.home = numbered.home
 WHERE attachments.id = numbered.id;
---> statement-breakpoint
-INSERT INTO product_numbering (tenant_id, organization_id, channel_id, product_type, last_number)
-SELECT r.tenant_id, r.organization_id, COALESCE(r.organization_id), r.entity_type, max(r.number)
-FROM attachments r
-WHERE r.number > 0
-GROUP BY 1, 2, 3, 4
-ON CONFLICT (channel_id, product_type) DO UPDATE SET last_number = greatest(product_numbering.last_number, excluded.last_number);
 --> statement-breakpoint
 CREATE TRIGGER attachments_number_trigger BEFORE INSERT OR UPDATE ON attachments FOR EACH ROW EXECUTE FUNCTION assign_product_number('drafts');
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
--- [share_lookup] Share lookup, find_shared_row
+-- [share_lookup] Code lookups, find_shared_row and find_linked_row
 -- ══════════════════════════════════════════════════════════════════════════
--- Share lookup: find_shared_row(code), as the owner of the shareable product tables
+-- Code lookups: find_shared_row(code) and find_linked_row(code), as the owner of the product tables
 CREATE OR REPLACE FUNCTION public.find_shared_row(p_code varchar)
 RETURNS TABLE (tenant_id varchar, entity_type varchar, id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT tenant_id::varchar, 'attachment'::varchar, id FROM public.attachments WHERE share_code = p_code;
+  SELECT tenant_id::varchar, 'attachment'::varchar, id::uuid FROM public.attachments WHERE share_code = p_code;
 $$;
 --> statement-breakpoint
 ALTER FUNCTION public.find_shared_row(varchar) OWNER TO admin_role;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.find_linked_row(p_code varchar)
+RETURNS TABLE (organization_id uuid, entity_type varchar, id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT organization_id::uuid, 'attachment'::varchar, id::uuid FROM public.attachments WHERE link_code = p_code
+  UNION ALL SELECT organization_id::uuid, 'bundle'::varchar, id::uuid FROM public.bundles WHERE link_code = p_code;
+$$;
+--> statement-breakpoint
+ALTER FUNCTION public.find_linked_row(varchar) OWNER TO admin_role;

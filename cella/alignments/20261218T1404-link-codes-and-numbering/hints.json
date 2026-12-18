@@ -1,0 +1,4 @@
+[
+  { "type": "create", "kind": "column", "entity": ["public", "attachments", "link_code"] },
+  { "type": "create", "kind": "column", "entity": ["public", "bundles", "link_code"] }
+]

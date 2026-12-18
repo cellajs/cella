@@ -26,6 +26,7 @@ import { Route as PublicErrorRouteImport } from './_public/error'
 import { Route as PublicThumbnailRouteImport } from './_public/thumbnail'
 import { Route as EmbedNRouteImport } from './embed/n'
 import { Route as AppTenantIdOrganizationSlugRouteRouteImport } from './_app/$tenantId.$organizationSlug/route'
+import { Route as AppLinkCodeRouteImport } from './_app/link.$code'
 import { Route as AppSystemToolRouteImport } from './_app/system/$tool'
 import { Route as AppSystemSubmissionsRouteImport } from './_app/system/submissions'
 import { Route as AppSystemTenantsRouteImport } from './_app/system/tenants'
@@ -145,6 +146,11 @@ const AppTenantIdOrganizationSlugRouteRoute =
     path: '/$tenantId/$organizationSlug',
     getParentRoute: () => AppRouteRoute,
   } as any)
+const AppLinkCodeRoute = AppLinkCodeRouteImport.update({
+  id: '/link/$code',
+  path: '/link/$code',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppSystemToolRoute = AppSystemToolRouteImport.update({
   id: '/$tool',
   path: '/$tool',
@@ -349,6 +355,7 @@ export interface FileRoutesByFullPath {
   '/embed/n': typeof EmbedNRoute
   '/$tenantId/$organizationSlug': typeof AppTenantIdOrganizationSlugRouteRouteWithChildren
   '/embed/$tenantId/$organizationSlug': typeof EmbedTenantIdOrganizationSlugRouteRouteWithChildren
+  '/link/$code': typeof AppLinkCodeRoute
   '/system/$tool': typeof AppSystemToolRoute
   '/system/submissions': typeof AppSystemSubmissionsRoute
   '/system/tenants': typeof AppSystemTenantsRoute
@@ -398,6 +405,7 @@ export interface FileRoutesByTo {
   '/thumbnail': typeof PublicThumbnailRoute
   '/embed/n': typeof EmbedNRoute
   '/embed/$tenantId/$organizationSlug': typeof EmbedTenantIdOrganizationSlugRouteRouteWithChildren
+  '/link/$code': typeof AppLinkCodeRoute
   '/system/$tool': typeof AppSystemToolRoute
   '/system/submissions': typeof AppSystemSubmissionsRoute
   '/system/tenants': typeof AppSystemTenantsRoute
@@ -453,6 +461,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/$tenantId/$organizationSlug': typeof AppTenantIdOrganizationSlugRouteRouteWithChildren
   '/embed/$tenantId/$organizationSlug': typeof EmbedTenantIdOrganizationSlugRouteRouteWithChildren
+  '/_app/link/$code': typeof AppLinkCodeRoute
   '/_app/system/$tool': typeof AppSystemToolRoute
   '/_app/system/submissions': typeof AppSystemSubmissionsRoute
   '/_app/system/tenants': typeof AppSystemTenantsRoute
@@ -506,6 +515,7 @@ export interface FileRouteTypes {
     | '/embed/n'
     | '/$tenantId/$organizationSlug'
     | '/embed/$tenantId/$organizationSlug'
+    | '/link/$code'
     | '/system/$tool'
     | '/system/submissions'
     | '/system/tenants'
@@ -555,6 +565,7 @@ export interface FileRouteTypes {
     | '/thumbnail'
     | '/embed/n'
     | '/embed/$tenantId/$organizationSlug'
+    | '/link/$code'
     | '/system/$tool'
     | '/system/submissions'
     | '/system/tenants'
@@ -609,6 +620,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/$tenantId/$organizationSlug'
     | '/embed/$tenantId/$organizationSlug'
+    | '/_app/link/$code'
     | '/_app/system/$tool'
     | '/_app/system/submissions'
     | '/_app/system/tenants'
@@ -771,6 +783,13 @@ declare module '@tanstack/react-router' {
       path: '/$tenantId/$organizationSlug'
       fullPath: '/$tenantId/$organizationSlug'
       preLoaderRoute: typeof AppTenantIdOrganizationSlugRouteRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/link/$code': {
+      id: '/_app/link/$code'
+      path: '/link/$code'
+      fullPath: '/link/$code'
+      preLoaderRoute: typeof AppLinkCodeRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/system/$tool': {
@@ -1089,6 +1108,7 @@ interface AppRouteRouteChildren {
   AppOrganizationsRoute: typeof AppOrganizationsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppTenantIdOrganizationSlugRouteRoute: typeof AppTenantIdOrganizationSlugRouteRouteWithChildren
+  AppLinkCodeRoute: typeof AppLinkCodeRoute
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
@@ -1100,6 +1120,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppTenantIdOrganizationSlugRouteRoute:
     AppTenantIdOrganizationSlugRouteRouteWithChildren,
+  AppLinkCodeRoute: AppLinkCodeRoute,
 }
 
 const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
