@@ -125,7 +125,7 @@ and the renderers.
   - **Delete** (`delete-attachments.ts`): one call of `deleteProductsOp` with the product's table
     and the body's `stx`; an `onDelete` callback holds the product's own logic in the transaction, and
     what it returns comes back as `onDeleteResult`. A delete that narrows the ids in the transaction
-    calls `splitDeleteByPermission` with `forUpdate` there, then `tombstoneProducts` with the ids it keeps.
+    calls `splitDeleteByPermission` there, then `tombstoneProducts` with the ids it keeps.
   - **Single read** (`get-attachment.ts`).
 - `<name>-queries.ts`, `<name>-handlers.ts`, and `<name>-mocks.ts`: an insert mock, a response mock
   under `withFakerSeed`, and the request-body mocks the route examples use. A select whose rows only
@@ -166,7 +166,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     `rangeFetch` spreads the whole `query` it receives (range and chunk limit) into the list
     request and passes the `channelId` it gets as the list's channel filter: a sync read names none and
     reads the organization, an export of one channel names it. Without the registration the first stream
-    event for the type throws; without `rangeFetch` an export leaves the type out as unreadable. A
+    event for the type throws, and product keys without `rangeFetch` fail the type check. A
     channel entity takes `createEntityKeys`.
   - The canonical options (one list per parent channel, which sync keeps fresh, read whole through
     `fetchAllPages((page) => …)`), the list options (`tokenPaging(limit, (page, signal) => …)`, whose
@@ -175,10 +175,11 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     query and ends in `.then(existingRows)`, which types its rows.
     Both list options are wrapped in `syncedListOptions` (`~/query/lists/synced-list-options`): a list
     read keeps rows with a pending mutation as cached and runs on when the screen that started it
-    leaves. The canonical one also passes its home, `organizationId` and `tenantId`: its read merges
-    the changes it overlapped, and it stays fresh for as long as sync does, with no `staleTime` of its
-    own. The other list names `staleTime: syncStaleTime`, or a time of its own where its rows bring no
-    change frame, as bound rows do.
+    leaves. Its second argument says how the list stays fresh, and the type check asks for it. The
+    canonical one passes its home, `organizationId` and `tenantId`: its read merges the changes it
+    overlapped, and it stays fresh for as long as sync does. The other list passes
+    `{ staleTime: syncStaleTime }`, or a time of its own where its rows bring no change frame, as
+    bound rows do. Neither sets `staleTime` inside its own options.
   - Create, update and delete options are constants, and a callback that needs the query client reads
     `context.client`. Variables are typed `CreateVariables`, `UpdateVariables` and `DeleteVariables`
     (`~/query/writes/mutation-variables`), with the stx built when the edit is made and passed in the

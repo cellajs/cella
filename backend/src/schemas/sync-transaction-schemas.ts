@@ -2,6 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { stxSchema } from 'shared/sync/stx';
+import { batchDeleteMax } from 'shared/sync/sync-pace';
 import { schemaTags } from '#/core/openapi-helpers';
 import { hlcMaxLength, isValidHLC } from '#/core/stx/hlc';
 import { boundedRecord, idsBodySchema } from '#/schemas/common-schemas';
@@ -30,4 +31,4 @@ export type StxBase = z.infer<typeof stxBaseSchema>;
 export const stxIdsSchema = stxBaseSchema.pick({ mutationId: true, sourceId: true });
 
 /** The optional `stx` prevents echoing the change back to its source. */
-export const idsWithStxBodySchema = (maxItems = 50) => idsBodySchema(maxItems).extend({ stx: stxIdsSchema.optional() });
+export const idsWithStxBodySchema = (maxItems = batchDeleteMax) => idsBodySchema(maxItems).extend({ stx: stxIdsSchema.optional() });

@@ -95,9 +95,9 @@ export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
     infiniteQueryOptions({
       queryKey: keys.list.filtered(organizationId, filters),
       ...paging,
-      staleTime: syncStaleTime,
       meta: { ...paging.meta, persist: false },
     }),
+    { staleTime: syncStaleTime },
   );
 };
 

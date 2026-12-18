@@ -64,7 +64,7 @@ export async function deleteProductsOp<T extends TombstoneTable, R = undefined>(
     ctx,
     async (txCtx) => {
       // The split locks the rows and their bound hosts until the tombstone commits.
-      const split = await splitDeleteByPermission(txCtx, table, entityType, ids, { forUpdate: true });
+      const split = await splitDeleteByPermission(txCtx, table, entityType, ids);
       if (!split.allowedIds.length) return { ...split, onDeleteResult: undefined };
       const deleted = await tombstoneInOpenTransaction(txCtx, { entityType, table, ids: split.allowedIds, stx });
       return { ...split, onDeleteResult: await onDelete?.(txCtx, deleted) };

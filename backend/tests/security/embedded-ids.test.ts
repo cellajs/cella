@@ -89,7 +89,10 @@ describe('Embedded ids and create homes', async () => {
     const ctx = await memberContext();
     const ids = [ownDraft, hidden, foreign, generateId(), othersDraft, deleted, readable];
 
-    expect(await tenantRead(ctx, (readCtx) => filterExistingProductIds(readCtx, { entityType: 'attachment', ids }))).toEqual([ownDraft, readable]);
+    expect(await tenantRead(ctx, (readCtx) => filterExistingProductIds(readCtx, { entityType: 'attachment', ids, held: [] }))).toEqual([
+      ownDraft,
+      readable,
+    ]);
     // An id the stored host row holds stays: the Yjs materializer credits one editor for every editor's ids.
     const held = await tenantRead(ctx, (readCtx) =>
       filterExistingProductIds(readCtx, { entityType: 'attachment', ids: [hidden, alsoHidden], held: [hidden] }),

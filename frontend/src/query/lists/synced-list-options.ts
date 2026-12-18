@@ -16,6 +16,11 @@ interface ListHome {
   tenantId: string;
 }
 
+/** Any other list names how long its rows stay fresh: `syncStaleTime`, or milliseconds of its own where its rows bring no change frame. */
+interface ListStaleTime {
+  staleTime: number | (() => number);
+}
+
 /** Query context of a synced list's read; its `signal` never aborts. */
 interface ListReadContext<TKey> {
   client: QueryClient;
@@ -121,15 +126,15 @@ function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, at
  */
 const refetchOnMount = (): boolean => onlineManager.isOnline();
 
-/** Only a canonical list passes `home` and stays fresh with sync; any other list names its own `staleTime`. */
-export function syncedListOptions<T extends ListOptions<T>>(options: T, home?: ListHome): T;
-export function syncedListOptions<T extends PagedListOptions<T>>(options: T): T;
-export function syncedListOptions(options: AnyListOptions, home?: ListHome): AnyListOptions {
+/** A canonical list passes its home and stays fresh with sync; any other list, a paged one included, passes its `staleTime`. */
+export function syncedListOptions<T extends ListOptions<T>>(options: T, freshness: ListHome | ListStaleTime): T;
+export function syncedListOptions<T extends PagedListOptions<T>>(options: T, freshness: ListStaleTime): T;
+export function syncedListOptions(options: AnyListOptions, freshness: ListHome | ListStaleTime): AnyListOptions {
   const { queryKey } = options;
+  const synced = { ...options, staleTime: 'staleTime' in freshness ? freshness.staleTime : syncStaleTime };
   // A key that names no product has no cursor or queued writes for the sync rules to read.
   const entityType = productTypeOf(queryKey);
-  if (!entityType) return options;
-  const synced = home ? { staleTime: syncStaleTime, ...options } : { ...options };
+  if (!entityType) return synced;
 
   if ('getNextPageParam' in options) {
     const { queryFn: readPage } = options;

@@ -2,7 +2,6 @@
 
 import { infiniteQueryOptions, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  type BatchDeleteUsersResponse,
   batchDeleteUsers,
   countSystemInvitations,
   getUser,
@@ -26,6 +25,7 @@ import { createEntityKeys } from '~/query/lists/create-query-keys';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { tokenPaging } from '~/query/lists/infinite-query-options';
 import type { ListFilters, MutationData } from '~/query/types';
+import { type BatchRefusals, deleteInBatches } from '~/query/writes/delete-in-batches';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 type UserFilters = ListFilters<NonNullable<ListUsersData['query']>>;
@@ -110,9 +110,9 @@ export const useUpdateUser = (userId: string) => {
 export const useUserDeleteMutation = () => {
   const listKey = keys.list.base;
 
-  return useMutation<BatchDeleteUsersResponse, ApiError, BaseUser[]>({
+  return useMutation<BatchRefusals, ApiError, BaseUser[]>({
     mutationKey: keys.delete,
-    mutationFn: (users) => withStepUp(() => batchDeleteUsers({ body: { ids: users.map(({ id }) => id) } })),
+    mutationFn: (users) => withStepUp(() => deleteInBatches(users, (batch) => batchDeleteUsers({ body: { ids: batch.map(({ id }) => id) } }))),
     onSuccess: ({ refusedIds }, users) => {
       const deleted = users.filter(({ id }) => !refusedIds.includes(id));
       cacheRemove(listKey, deleted);

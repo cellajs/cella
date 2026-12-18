@@ -59,8 +59,10 @@ const requireMenuParentMembership = (
  * and a menu parent's membership it requires stays until the commit.
  * A caller that locks other users' memberships first locks these in the same statement.
  * @throws AppError 403 `parent_membership_required` from `requireMenuParentMembership`.
+ * @throws outside a transaction: its locks would end before the insert.
  */
 export const insertMemberships = async (ctx: DbContext, { items }: { items: MembershipToInsert[] }): Promise<MembershipBase[]> => {
+  if ('$client' in ctx.var.db) throw new Error('insertMemberships: the membership locks need the transaction of the insert');
   if (!items.length) return [];
 
   for (const [organizationId, inOrganization] of Map.groupBy(items, ({ entity }) => channelIdColumnsOf(entity).organizationId)) {

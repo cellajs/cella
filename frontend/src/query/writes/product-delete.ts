@@ -12,6 +12,7 @@ import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
+import { type BatchRefusals, deleteInBatches } from '~/query/writes/delete-in-batches';
 import { createEntityError } from '~/query/writes/entity-error';
 import { invalidateIfLastMutation, isUnsent, removeQueuedUpdates, syncWriteScope } from '~/query/writes/mutation-queue';
 import { createRowsOf, type DeleteVariables } from '~/query/writes/mutation-variables';
@@ -22,12 +23,10 @@ interface ProductRow extends RowBase {
   organizationId: string;
 }
 
-/** What a delete request answers: the ids of the rows the server refused, if any. */
-type DeleteAnswer = { refusedIds?: string[] } | undefined;
-
-interface ProductDeleteConfig<TVars, TAnswer> {
+interface ProductDeleteConfig<TVars> {
   keys: EntityKeys & { all: [ProductEntityType] };
-  send: (variables: TVars) => Promise<TAnswer>;
+  /** One request of at most `batchDeleteMax` rows: a longer delete calls it once per batch, each with the delete's `stx`. */
+  send: (variables: TVars) => Promise<Pick<BatchRefusals, 'refusedIds'> & Partial<BatchRefusals>>;
 }
 
 /**
@@ -61,22 +60,22 @@ export function removeDeletedRows(entityType: ProductEntityType, organizationId:
 }
 
 /** A product's delete mutation for its hook and its offline-replay defaults. */
-export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>, TAnswer extends DeleteAnswer>({
+export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>>({
   keys,
   send,
-}: ProductDeleteConfig<TVars, TAnswer>): UseMutationOptions<TAnswer, ApiError, TVars> {
+}: ProductDeleteConfig<TVars>): UseMutationOptions<BatchRefusals, ApiError, TVars> {
   const [entityType] = keys.all;
   const handleError = createEntityError(entityType);
 
   return {
     mutationKey: keys.delete,
     scope: syncWriteScope,
-    mutationFn: send,
+    mutationFn: (variables) => deleteInBatches(variables.rows, (rows) => send({ ...variables, rows })),
     meta: { suppressGlobalErrorToast: true },
     onMutate: ({ organizationId, rows }) => removeDeletedRows(entityType, organizationId, rows),
     onError: (error) => handleError('delete', error),
     onSuccess: (answer, { organizationId, rows }) => {
-      const rejected = new Set(answer?.refusedIds);
+      const rejected = new Set(answer.refusedIds);
       // A replayed create or a list fetch may put a row back while the delete waits; the delete's echo fetches nothing.
       removeDeletedRows(
         entityType,
@@ -86,7 +85,7 @@ export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>, 
       if (rejected.size) toaster.info(i18n.t('c:resources_delete_denied', { count: rejected.size, total: rows.length }));
     },
     onSettled: (answer, error, { organizationId }) => {
-      if (!error && !answer?.refusedIds?.length) return;
+      if (!error && !answer?.refusedIds.length) return;
       // A fetch brings the refused rows back, as the server holds them by now.
       invalidateEmbeddingHosts(entityType, organizationId);
       invalidateIfLastMutation(keys.all, keys.list.org(organizationId));

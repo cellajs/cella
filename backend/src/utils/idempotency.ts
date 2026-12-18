@@ -83,17 +83,18 @@ export async function answerCreate<T extends ReplayTable>(
  * A row that is already deleted is in neither list, whoever deleted it.
  * Only rows the caller deleted or can read count, and any other deleted row is refused like one that does not exist.
  * That includes a row bound to a host that someone else deleted: a filter of readable rows holds no bound row.
- * @param options.forUpdate - Inside the delete's transaction, locks the rows it decides on until that transaction ends.
+ * It locks the rows it decides on until the delete's transaction ends.
  * Both reads run with `includeDeleted`, the setting of that transaction.
  * @throws AppError 403 when the caller may delete none of the ids and none is already deleted.
+ * @throws outside a transaction: its locks would end before the tombstone.
  */
 export async function splitDeleteByPermission(
   ctx: ActorContext,
   table: ReplayTable & { deletedBy: PgColumn },
   entityType: ProductEntityType,
   ids: string[],
-  { forUpdate = false }: { forUpdate?: boolean } = {},
 ): Promise<{ allowedIds: string[]; refusedIds: string[] }> {
+  if ('$client' in ctx.var.db) throw new Error('splitDeleteByPermission: the row locks need the transaction of the delete');
   const productTable = getEntityTable(entityType);
   const alreadyDeleted = await tenantRead(
     ctx,
@@ -115,7 +116,7 @@ export async function splitDeleteByPermission(
   const remaining = ids.filter((id) => !deleted.has(id.toLowerCase()));
 
   const split = remaining.length
-    ? await partitionByPermission(ctx, 'delete', entityType, remaining, { forUpdate, includeDeleted: true })
+    ? await partitionByPermission(ctx, 'delete', entityType, remaining, { forUpdate: true, includeDeleted: true })
     : { allowedIds: [], refusedIds: [] };
   if (!split.allowedIds.length && !deleted.size) throw new AppError(403, 'forbidden', 'warn', { entityType });
   return split;

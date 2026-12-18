@@ -28,6 +28,7 @@ import { cancelKeepingInvalidated } from '~/query/lists/cache-mutations';
 import { forEachListQuery, isPagedList, listRows, mapListRows } from '~/query/lists/list-data';
 import { queryClient } from '~/query/query-client';
 import type { ListPage, QueryOrgContext } from '~/query/types';
+import { deleteInBatches } from '~/query/writes/delete-in-batches';
 
 const getMembershipChannelKey = (membership: Pick<MembershipBase, 'tenantId' | 'userId' | 'channelType' | 'channelId'>) =>
   [membership.tenantId, membership.userId, membership.channelType, membership.channelId].join(':');
@@ -196,7 +197,7 @@ export const useMembershipsDeleteMutation = () =>
   useMutation<void, ApiError, DeleteMembershipsVariables>({
     mutationKey: memberQueryKeys.delete,
     mutationFn: async ({ path, body, query }) => {
-      await batchDeleteMembers({ path, body, query });
+      await deleteInBatches(body.ids, (ids) => batchDeleteMembers({ path, body: { ids }, query }));
     },
     onMutate: async ({ members, query, path }) => {
       const ids = members.map(({ id }) => id);
