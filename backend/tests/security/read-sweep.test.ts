@@ -27,7 +27,7 @@ interface Parameter {
   schema?: { enum?: unknown[] };
 }
 interface BodySchema {
-  properties?: { ops?: { properties?: Record<string, { type?: string | string[] }> } };
+  properties?: { ops?: { properties?: Record<string, { type?: string | string[]; enum?: unknown[] }> } };
 }
 
 interface Operation {
@@ -39,7 +39,7 @@ interface Operation {
   /** True for a route that names a channel in its query, on the caller's own tenant and organization path. */
   channelInQuery: boolean;
   /** A product update's ops: the probe writes one string field, which the last test expects unwritten. */
-  ops?: Record<string, { type?: string | string[] }>;
+  ops?: Record<string, { type?: string | string[]; enum?: unknown[] }>;
   /** The required query parameters, each with its first enum value or empty; empty without any. */
   query: string;
 }
@@ -164,7 +164,8 @@ describe('Read sweep of every route that names a row', async () => {
   const updateBody = ({ ops }: Operation) => {
     if (!ops) return {};
     const field = Object.keys(ops).find((name) => [ops[name]?.type].flat().includes('string'));
-    return field ? { ops: { [field]: 'read sweep' }, stx: mockStxFor(field) } : { ops: {}, stx: mockStxFor() };
+    // A field of named values takes one of them, which validation passes.
+    return field ? { ops: { [field]: ops[field]?.enum?.at(-1) ?? 'read sweep' }, stx: mockStxFor(field) } : { ops: {}, stx: mockStxFor() };
   };
 
   const snapshot = async () =>

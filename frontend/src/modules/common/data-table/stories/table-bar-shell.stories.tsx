@@ -3,7 +3,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import i18n from 'i18next';
 import type { ReactNode } from 'react';
-import { hierarchy } from 'shared';
+import { appConfig, hierarchy } from 'shared';
 import { unboundColumns } from 'shared/testing/unbound-columns';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { AttachmentsTableBar } from '~/modules/attachment/table/attachments-bar';
@@ -43,6 +43,8 @@ const channel = {
   tenantId: 'tenant-1',
   organizationId: 'org-1',
 } as unknown as EnrichedChannel;
+// The attachments bar offers an upload only in a channel type the app uploads into.
+const uploadsHere = appConfig.attachmentUploadTargets.some((type) => type === channel.entityType);
 
 interface BarArgs {
   q?: string;
@@ -222,7 +224,7 @@ export const Attachments: Story = {
   args: { bar: 'attachments', selected: attachmentRows },
   play: async ({ canvasElement }) => {
     await expect(searchInput(canvasElement, 'attachmentSearch')).not.toBeNull();
-    await expect(within(canvasElement).getByRole('button', { name: 'upload' })).toBeInTheDocument();
+    await expect(within(canvasElement).queryByRole('button', { name: 'upload' }) !== null).toBe(uploadsHere);
     await expect(hasIcon(canvasElement, 'expand')).toBe(true);
     await expect(hasIcon(canvasElement, 'sliders-horizontal')).toBe(false);
     await expect(await body().findByRole('button', { name: 'delete' })).toBeInTheDocument();
@@ -234,7 +236,7 @@ export const Attachments: Story = {
 export const AttachmentsFiltered: Story = {
   args: { bar: 'attachments', q: 'x' },
   play: async ({ canvasElement, args }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'upload' })).toBeInTheDocument();
+    await expect(within(canvasElement).queryByRole('button', { name: 'upload' }) !== null).toBe(uploadsHere);
     await expect(hasIcon(canvasElement, 'expand')).toBe(true);
     await expectReset(canvasElement, args, { q: '' });
   },
