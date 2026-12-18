@@ -2,6 +2,7 @@
 
 import { html, raw } from 'hono/html';
 import { appConfig } from 'shared';
+import { linkPagePath } from 'shared/share-link';
 import type { ShareUnfurl } from '#/modules/entities/visitor-view';
 
 /** A JavaScript string literal of `value` that cannot close a script element: `<` is escaped. */
@@ -36,8 +37,8 @@ export const sharedRowPage = ({ title, description, image = '/thumbnail.jpg' }: 
   </html>
 `;
 
-/** The one page every refused share link answers: an unknown code, an ended share or a row a visitor may not read. */
-export const shareNotFoundPage = html`
+/** A page that names no row and sends a browser to `address`. */
+const forwardingPage = (address: string) => html`
   <!DOCTYPE html>
   <html lang="${appConfig.defaultLanguageCode}">
     <head>
@@ -48,7 +49,13 @@ export const shareNotFoundPage = html`
     </head>
 
     <script>
-      window.location.replace(${raw(scriptString(`${appConfig.frontendUrl}/error?error=not_found&severity=warn`))});
+      window.location.replace(${raw(scriptString(address))});
     </script>
   </html>
 `;
+
+/** The one page every refused share link answers: an unknown code, an ended share or a row a visitor may not read. */
+export const shareNotFoundPage = forwardingPage(`${appConfig.frontendUrl}/error?error=not_found&severity=warn`);
+
+/** The page of a short link, built from the code alone: a code no row holds answers it too. The app page it opens decides. */
+export const linkCodePage = (code: string) => forwardingPage(`${appConfig.frontendUrl}${linkPagePath(code)}`);

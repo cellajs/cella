@@ -892,8 +892,8 @@ const rlsSuiteReady = await (async () => {
       const setKeys = (keys: Record<string, string>) => `UPDATE attachments SET keys = '${JSON.stringify(keys)}'::jsonb WHERE id = '${fileId}'`;
 
       beforeAll(async () => {
-        // A copy of the seeded attachment whose file has not reached storage, numbered again by its insert.
-        const local = JSON.stringify({ id: fileId, number: 0, keys: { original: '' } });
+        // A copy of the seeded attachment whose file has not reached storage, numbered again by its insert, under a link code of its own.
+        const local = JSON.stringify({ id: fileId, number: 0, link_code: '0000000000', keys: { original: '' } });
         await maintenanceDb.execute(sql`
           INSERT INTO attachments
           SELECT (jsonb_populate_record(a, ${local}::jsonb)).* FROM attachments a WHERE a.id = ${attachmentAId}

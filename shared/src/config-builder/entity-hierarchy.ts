@@ -607,11 +607,13 @@ export class EntityHierarchy<
     return parts.join(' || ');
   };
 
-  /** SQL twin of {@link resolveHomeId}. Null when the entity has no ancestors. */
+  /** SQL twin of {@link resolveHomeId}: a product's `possibleHomeChannels`, a channel's every ancestor. Null without ancestors. */
   readonly homeIdSql = (entityType: string, alias: string): string | null => {
-    const ancestors = this.getOrderedAncestors(entityType);
-    if (!ancestors.length) return null;
-    return `COALESCE(${ancestors.map((ancestor) => `${alias}.${entityIdColumnName(ancestor)}`).join(', ')})`;
+    // The hierarchy declares which ancestor columns may be null for a product alone.
+    const ancestors = this.isProduct(entityType) ? this.possibleHomeChannels(entityType) : this.getOrderedAncestors(entityType);
+    const columns = ancestors.map((ancestor) => `${alias}.${entityIdColumnName(ancestor)}`);
+    if (!columns.length) return null;
+    return columns.length === 1 ? columns[0] : `COALESCE(${columns.join(', ')})`;
   };
 }
 

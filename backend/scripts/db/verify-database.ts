@@ -34,13 +34,13 @@ const pinnedSearchPath = 'search_path=public, pg_temp';
 const runtimeDefinerFunctions = runtimeFunctions.filter(({ definer }) => definer).map(({ name }) => name);
 
 /**
- * Definer trigger functions, each filling a `definerFedTables` table `runtime_role` may not write.
+ * Definer trigger functions: each writes or reads rows `runtime_role` may not.
  * A trigger fires its function without EXECUTE, and PostgreSQL calls a trigger function only as a trigger.
  */
 const definerTriggerFunctions = [
   // Queues what a deleted entity row stored outside it: the hourly purge deletes the files a queued row names.
   ...deletionQueueTriggers.map(({ functionName }) => functionName),
-  // Hands out the next number of a row's home channel: a counter set by hand would repeat or skip numbers.
+  // Reads the highest number of a row's home channel, tombstones included: the tenant policy hides those from `runtime_role`.
   assignNumberFunctionName,
 ];
 

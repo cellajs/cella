@@ -47,7 +47,7 @@ export async function upsertBenchTenant(pool: BenchPool, id: string, now: string
  * Tables whose rows in a bench tenant carry no bench id.
  * The Yjs relay seeds a document from its entity row only once the last run's document is gone.
  */
-const tenantTables = ['activities', 'memberships', 'product_numbering', 'yjs_updates', 'yjs_documents'];
+const tenantTables = ['activities', 'memberships', 'yjs_updates', 'yjs_documents'];
 
 /** Deletes a bench tenant and its rows in `tenantTables`. A row with a bench id goes in the cleanup of the seed that wrote it. */
 export async function deleteBenchTenant(client: BenchPoolClient, tenantId: string): Promise<void> {

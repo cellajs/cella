@@ -42,7 +42,7 @@ const tenantTransaction = async <T>(vars: TenantSessionVars, readOnly: boolean, 
  * A binding admits only while its tenant serves the actor: the guard that set the actor decided.
  * @throws AppError 404 without a binding in the organization.
  */
-const admittedTenantOf = (ctx: ActorContext, organizationId: string): string => {
+const admittedTenantOf = (ctx: { var: Pick<GuardVariables, 'actor'> }, organizationId: string): string => {
   const { actor } = ctx.var;
   const bound =
     actor.kind === 'service_account'
@@ -51,6 +51,9 @@ const admittedTenantOf = (ctx: ActorContext, organizationId: string): string => 
   if (!bound) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
   return bound;
 };
+
+/** What a tenant transaction reads of a request: its connection, the tenant `tenantGuard` set and who acts. */
+type TenantRequestVars = Pick<ActorContext['var'], 'db' | 'tenantId' | 'actor'>;
 
 /** `set_config` is transaction-local; inside a savepoint it reverts on rollback but survives release. */
 const setIncludeDeleted = (tx: DbOrTx, value: boolean) => tx.execute(sql`SELECT set_config('app.include_deleted', ${String(value)}, true)`);
@@ -63,7 +66,7 @@ const setIncludeDeleted = (tx: DbOrTx, value: boolean) => tx.execute(sql`SELECT 
  * @throws When the open transaction belongs to another tenant, or is read only while the request is not.
  * @throws When `ctx.var.db` is a transaction no tenant helper opened: a second connection may hang on its locks.
  */
-const requestTransaction = async <V extends ActorContext['var'], T>(
+const requestTransaction = async <V extends TenantRequestVars, T>(
   ctx: { var: V },
   organizationId: string | undefined,
   includeDeleted: boolean,
@@ -123,15 +126,15 @@ interface TenantReadOpts {
  * Read-only RLS transaction; a write reads its rows, `forUpdate` too, in its own open transaction.
  * `fn` gets the variables of `ctx` with the transaction as `db`.
  */
-export function tenantRead<V extends ActorContext['var'], T>(
+export function tenantRead<V extends TenantRequestVars, T>(
   ctx: { var: V },
   fn: (readCtx: { var: V }) => Promise<T>,
   options?: TenantReadOpts,
 ): Promise<T>;
-/** On a route without `tenantGuard`: `fn` gets the context with the tenant id of `organizationId`, and no tenant row. */
+/** On a route without `tenantGuard`: `fn` gets the context with `organizationId` and its tenant id, and no tenant row. */
 export function tenantRead<T, C extends DbContext & { var: Pick<GuardVariables, 'actor'> }>(
   ctx: C,
-  fn: (readCtx: C & TenantDbContext) => Promise<T>,
+  fn: (readCtx: C & TenantDbContext & { var: Pick<GuardVariables, 'organizationId'> }) => Promise<T>,
   options: TenantReadOpts & { organizationId: string },
 ): Promise<T>;
 // Reads `ctx.var.tenantId` only without `organizationId`, where the first overload guarantees it.
