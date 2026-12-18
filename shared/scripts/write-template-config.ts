@@ -156,6 +156,97 @@ export const appShapePermissionsEdit = {
   to: 'channels.organization.member({ create: 1, read: 1, update: 0, delete: 0 });',
 } as const;
 
+/** One edit of the channel shape: `from` occurs once in `file`, a path from the repo root, and becomes `to`. */
+interface ShapeEdit {
+  file: string;
+  from: string;
+  to: string;
+}
+
+/** The channel shape's table, with the columns every channel table has; the check writes it and removes it again. */
+export const channelShapeTable = {
+  file: 'backend/src/db/shape-project-db.ts',
+  source: `import { snakeCase, unique, uuid } from 'drizzle-orm/pg-core';
+import { channelColumns, channelSlugConstraints } from '#/db/utils/channel-columns';
+import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
+
+export const projectsTable = snakeCase.table('projects', { ...channelColumns('project'), organizationId: uuid().notNull() }, (table) => [
+  unique('projects_tenant_id_unique').on(table.tenantId, table.id),
+  unique('projects_tenant_id_organization_id_id_unique').on(table.tenantId, table.organizationId, table.id),
+  ...channelSlugConstraints('projects', table),
+  organizationForeignKey(table),
+]);
+`,
+} as const;
+
+/**
+ * Edits that give the repo a `project` channel below the organization that holds every attachment, for
+ * `check-config-shape.ts channels`: the registrations an app's first channel takes, without a module of its own.
+ */
+export const channelShapeEdits: readonly ShapeEdit[] = [
+  {
+    file: 'shared/config/hierarchy-config.ts',
+    from: ".organization({ roles: ['admin', 'member'], elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })",
+    to: ".organization({ roles: ['admin', 'member'], elevated: ['admin'], drafts: { prepareRoles: ['admin'] }, broughtAlongRole: 'member' })\n  .channel('project', { parent: 'organization', roles: [roles.admin, roles.member] })",
+  },
+  {
+    file: 'shared/config/hierarchy-config.ts',
+    from: ".product('attachment', { parent: 'organization', drafts: true })",
+    to: ".product('attachment', { parent: 'project', drafts: true })",
+  },
+  {
+    file: 'shared/config/permissions-config.ts',
+    from: "    case 'attachment':",
+    to: "    case 'project':\n      channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });\n      channels.organization.member({ read: 1 });\n      channels.project.admin({ read: 1, update: 1, delete: 1 });\n      channels.project.member({ read: 1 });\n      break;\n    case 'attachment':\n      channels.project.admin({ create: 1, read: 1, update: 1, delete: 1 });\n      channels.project.member({ create: 1, read: 1, update: 'own', delete: 'own' });",
+  },
+  { file: 'shared/config/config.default.ts', from: 'nestedType: null } as const],', to: "nestedType: 'project' } as const]," },
+  { file: 'shared/config/config.default.ts', from: '      user: 1000,\n', to: '      user: 1000,\n      project: 100,\n' },
+  {
+    file: 'shared/locales/en/common.json',
+    from: '  "organization": "Organization",\n',
+    to: '  "organization": "Organization",\n  "project": "Project",\n  "project_other": "Projects",\n',
+  },
+  {
+    file: 'backend/src/db/channel-tables.app.ts',
+    from: "import { organizationsTable } from '#/modules/organization/organization-db';",
+    to: "import { projectsTable } from '#/db/shape-project-db';\nimport { organizationsTable } from '#/modules/organization/organization-db';",
+  },
+  {
+    file: 'backend/src/db/channel-tables.app.ts',
+    from: '{ organization: () => organizationsTable }',
+    to: '{ organization: () => organizationsTable, project: () => projectsTable }',
+  },
+  { file: 'backend/src/modules/attachment/attachment-seed-homes.app.ts', from: 'home: {} }));', to: 'home: { projectId: org.id } }));' },
+  {
+    file: 'frontend/src/background-fill.app.ts',
+    from: '\n} satisfies Record<ChannelEntityType, (place: BackgroundFillPlace)',
+    to: '\n  project: () => [],\n} satisfies Record<ChannelEntityType, (place: BackgroundFillPlace)',
+  },
+  {
+    file: 'frontend/src/routes-config.app.tsx',
+    from: '\n} as const satisfies Record<ChannelEntityType, ChannelRouteEntry>;',
+    to: "\n  project: { path: '/$tenantId/$organizationSlug/organization' },\n} as const satisfies Record<ChannelEntityType, ChannelRouteEntry>;\n\ndeclare module '~/lib/placements' {\n  interface ChannelEntityByType {\n    project: { entityType: 'project' };\n  }\n}",
+  },
+];
+
+/**
+ * The channel shape's files after its edits, by path.
+ * @throws Error naming the edit whose `from` its file holds no longer, or more than once.
+ */
+export function applyShapeEdits(edits: readonly ShapeEdit[], read: (file: string) => string): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const { file, from, to } of edits) {
+    const source = files.get(file) ?? read(file);
+    if (source.split(from).length !== 2)
+      throw new Error(`${file} holds \`${from.trim()}\` ${source.includes(from) ? 'more than once' : 'no longer'}: adjust write-template-config.ts.`);
+    files.set(
+      file,
+      source.replace(from, () => to),
+    );
+  }
+  return files;
+}
+
 if (import.meta.main) {
   const repoRoot = join(import.meta.dirname, '..', '..');
   const configDir = join(repoRoot, 'shared/config');
@@ -168,12 +259,13 @@ if (import.meta.main) {
       writeFileSync(templatePath, rendered);
       console.info('Wrote shared/config/config.template.ts from config.default.ts.');
     }
-    // The app shape renders in memory too: a moved leaf or anchor fails the PR that moves it, not the release PR.
+    // The app and channel shapes render in memory too: a moved leaf or anchor fails the PR that moves it, not the release PR.
     applyLeaves(source, appShapeLeaves, 'config.default.ts');
     const permissions = readFileSync(join(configDir, appShapePermissionsEdit.file), 'utf8');
     if (!permissions.includes(appShapePermissionsEdit.from)) {
       throw new Error(`${appShapePermissionsEdit.file} no longer holds \`${appShapePermissionsEdit.from}\`: adjust write-template-config.ts.`);
     }
+    applyShapeEdits(channelShapeEdits, (file) => readFileSync(join(repoRoot, file), 'utf8'));
     // create-cella edits these paths in a new app: a rename the manifest misses breaks the scaffolder.
     const { remove, empty, copy, link, edit } = JSON.parse(readFileSync(join(repoRoot, 'cella/create-cella.json'), 'utf8')) as {
       remove: string[];
