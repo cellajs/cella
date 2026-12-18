@@ -91,17 +91,19 @@ export const useUpdateUser = (userId: string) => {
     {
       toastMessage,
       onSuccess,
+      onError,
     }: {
       /** Toasted by the mutation, also after the caller unmounts. */
       toastMessage: string;
       /** Runs only while the caller is still mounted. */
       onSuccess?: (user: User) => void;
+      onError?: (error: ApiError) => void;
     },
   ) => {
-    if (isSelf) return selfMutation.mutate({ body, toastMessage }, { onSuccess });
+    if (isSelf) return selfMutation.mutate({ body, toastMessage }, { onSuccess, onError });
     // A preference stays the user's own: the system update takes none.
     const { contrast: _contrast, languageCode: _languageCode, newsletter: _newsletter, ...profile } = body;
-    adminMutation.mutate({ path: { userId }, body: profile, toastMessage }, { onSuccess });
+    adminMutation.mutate({ path: { userId }, body: profile, toastMessage }, { onSuccess, onError });
   };
 
   return { mutate, isPending: selfMutation.isPending || adminMutation.isPending };

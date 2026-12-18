@@ -1,12 +1,12 @@
 // review:unreviewed
 
-import { useNavigate, useRouter } from '@tanstack/react-router';
-import type { Organization } from 'sdk';
+import { useNavigate } from '@tanstack/react-router';
 import { appConfig } from 'shared';
 import { ToolCard } from '~/modules/common/tool-card';
 import { DeleteToolCard, HideForMe } from '~/modules/entities/channel-settings-tools';
 import { DeleteChannels } from '~/modules/entities/delete-channels';
 import { TabsArrangementCard } from '~/modules/entities/tabs-arrangement-card';
+import { useFollowSavedChannel } from '~/modules/entities/use-follow-saved-channel';
 import { deleteOrganizations, useOrganizationUpdateMutation } from '~/modules/organization/query';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { UpdateOrganizationDetailsForm, updateOrganizationDetailsFormId } from '~/modules/organization/update-organization-details-form';
@@ -16,24 +16,8 @@ interface OrganizationCardProps {
   organization: EnrichedOrganization;
 }
 
-/** An unchanged slug reloads the routes in place: their `head` reads the saved name. */
-function useSlugChangeCallback(organization: EnrichedOrganization) {
-  const navigate = useNavigate();
-  const router = useRouter();
-
-  return (saved: Organization) => {
-    if (organization.slug === saved.slug) return void router.invalidate();
-    void navigate({
-      to: '/$tenantId/$organizationSlug/organization/settings',
-      params: { tenantId: organization.tenantId, organizationSlug: saved.slug },
-      hash: '',
-      replace: true,
-    });
-  };
-}
-
 export function OrganizationGeneralCard({ organization }: OrganizationCardProps) {
-  const onSaved = useSlugChangeCallback(organization);
+  const onSaved = useFollowSavedChannel(organization);
   return (
     <ToolCard title="c:general" formId={updateOrganizationFormId(organization.id)}>
       <UpdateOrganizationForm organization={organization} onSaved={onSaved} />
@@ -42,7 +26,7 @@ export function OrganizationGeneralCard({ organization }: OrganizationCardProps)
 }
 
 export function OrganizationDetailsCard({ organization }: OrganizationCardProps) {
-  const onSaved = useSlugChangeCallback(organization);
+  const onSaved = useFollowSavedChannel(organization);
   return (
     <ToolCard title="c:details" formId={updateOrganizationDetailsFormId(organization.id)}>
       <UpdateOrganizationDetailsForm organization={organization} onSaved={onSaved} />

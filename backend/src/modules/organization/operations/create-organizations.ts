@@ -7,9 +7,7 @@ import { AppError } from '#/core/error';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { userActorRef, withActorRefs } from '#/modules/actors/actor-refs';
-import { buildZeroCounts } from '#/modules/entities/helpers/build-zero-counts';
-import { toMembershipBase } from '#/modules/memberships/helpers/select';
+import { toCreatedChannelResponses } from '#/modules/entities/operations/to-channel-response';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import { organizationMemberContext } from '#/modules/organization/operations/member-context';
@@ -57,9 +55,6 @@ export async function createOrganizationsOp(ctx: UserContext & ActorContext, [it
   log.info('Organization created', { organizationId: organization.id });
   invalidateCache.user(user.id);
 
-  // The counts hold the creator alone: CDC has counted nothing for the new organization yet.
-  const included = { membership: toMembershipBase(membership), counts: buildZeroCounts('organization', creatorRole) };
-  const [withRefs] = await withActorRefs(ctx, [withOrganizationDefaults(organization)], [userActorRef(user)]);
-
-  return { results: [{ ...withRefs, included }], refusedIds: [], refusalReasons: {} };
+  const results = await toCreatedChannelResponses(ctx, 'organization', [withOrganizationDefaults(organization)], [membership]);
+  return { results, refusedIds: [], refusalReasons: {} };
 }

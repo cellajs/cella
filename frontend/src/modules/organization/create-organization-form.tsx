@@ -13,7 +13,7 @@ import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved'
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { InputFormField } from '~/modules/common/form-fields/input-form-field';
-import { SlugFormField } from '~/modules/common/form-fields/slug-form-field';
+import { SlugFormField, showTakenSlug } from '~/modules/common/form-fields/slug-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
@@ -69,7 +69,7 @@ function CreateOrganizationForm({ onCreated }: CreateOrganizationFormProps) {
       return;
     }
 
-    createMutation.mutate({ path: { tenantId }, body: [{ ...values, id: `temp-${generateId()}` }] }, { onSuccess });
+    createMutation.mutate({ path: { tenantId }, body: [{ ...values, id: `temp-${generateId()}` }] }, { onSuccess, onError: showTakenSlug(form) });
   };
 
   return (

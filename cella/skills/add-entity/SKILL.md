@@ -225,8 +225,8 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
   so the mutation defaults exist before the cache restore.
 - `types.ts`, `search-params-schemas.ts` and the UI. A reorderable list moves its rows through
   `ReorderHandle`.
-- `frontend/src/background-fill.app.ts`: import the canonical options and push them in the parent
-  channel's `case`.
+- `frontend/src/background-fill.app.ts`: import the canonical options and add them to the parent
+  channel's entry.
 - A route that shows it, usually a tab of the parent channel's page: a thin file in that channel's
   route folder, like `frontend/src/routes/_app/$tenantId.$organizationSlug/organization/attachments.tsx`,
   with its `staticData.navTab` and a `head` through `tabHead`, which reads the tab's label from it.
@@ -284,22 +284,26 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   counts the tenant quota under a lock, inserts the creator's membership with `insertMemberships`
   (role `hierarchy.getMostPrivilegedRole('<name>')`), and dispatches `<name>.created` after both: a handler that
   writes product rows needs the tenant transaction, whose tenant policy hides every row and refuses every
-  write outside one. Then `invalidateCache.user(user.id)`. A channel that
+  write outside one. Then `invalidateCache.user(user.id)`, and the answer comes from
+  `toCreatedChannelResponses(ctx, '<name>', rows, memberships)`: each row with its writer, the creator's
+  membership and the counts of a new channel. A channel that
   declares `drafts` accepts `draft` and creates with `publishedAt: null`, as the organization does
   ([Drafts](../../docs/PERMISSIONS.md#drafts)); a channel created under a draft parent is a draft too, and the
   parent's publish publishes it in the same transaction.
 - **Update** (`update-organization.ts`): `getValidChannel(txCtx, id, '<name>', 'update', { forUpdate: true })`
-  inside the operation's `tenantWrite`. The `If-Match` check, `filterNoOpFields` and the `before` of
-  `<name>.updated` all read that row, and the lock holds it until the write commits: a read for a write action
-  without it is refused once a request names an entity tag. A new slug goes through
-  `requireSlugFree(txCtx, row, slug)`. When no sent value differs from the locked row, the operation calls
-  `requirePreconditionsChecked` and returns that row. A query of the module's own that writes or looks up by
-  id narrows to the request with `requestOrganizationWhere(ctx, <name>sTable)`.
+  inside the operation's `tenantWrite`. The `If-Match` check and the `before` of `<name>.updated` read that
+  row, and the lock holds it until the write commits: a read for a write action without it is refused once a
+  request names an entity tag. A new slug goes through `requireSlugFree(txCtx, row, slug)`. Then
+  `writeChannelUpdate(txCtx, '<name>', row, values)` writes the fields that differ and dispatches
+  `<name>.updated`; when none differs it answers the locked row with `written: false`. A publish
+  (`publish-organization.ts`) calls it with `{ publishedAt }` after its `publishedAt !== null` return. A query
+  of the module's own that looks up by id narrows to the request with
+  `requestOrganizationWhere(ctx, <name>sTable)`.
 - **Delete**: the handler calls `deleteChannelsOp(ctx, '<name>', ids)`, which splits the ids by permission
   and then, in one `tenantWrite`, deletes inside the request's organization and dispatches `<name>.deleted`. The
   organization's own delete marks its tenant and is no example.
-- Every write of a channel row dispatches in its transaction: `<name>.updated` for an update, a publish and an
-  archive (`archiveChannelOp`), `<name>.deleted` for a delete.
+- Every write of a channel row dispatches in its transaction: `writeChannelUpdate` sends `<name>.updated` for an
+  update and a publish, `archiveChannelOp` for an archive, and `deleteChannelsOp` sends `<name>.deleted`.
 - Mocks (`organization-mocks.ts`): the response mock takes its membership from `mockMembershipOf(key, row)`,
   which reads the channel type, tenant and ancestor ids off the mocked row.
 - The policy case needs elevation and self lines ([Permissions](../../docs/PERMISSIONS.md#the-policy-consulted)).
@@ -320,13 +324,15 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
 - Routes under `frontend/src/routes/_app/$tenantId.$organizationSlug/<name>.$slug/`, built like the
   `organization/` folder: `route.tsx` with `tabsSlot: '<name>.tabs'` and a `beforeLoad` that resolves
   the channel from the slug (`resolveChannelBySlug`), puts only its id in the route context (a `head`
-  and a component read the row from the query cache) and calls `guardNavTabs`
-  with `slotConfig: channelSlotConfig(<name>, '<name>.tabs')`; `members.tsx`, `settings.tsx` (`<ChannelSettingsPage entity={…} />`, with a
-  `settings-tools.tsx` built from the `*ToolBase` helpers) and `$tool.tsx` for slot tabs. Logic goes
+  reads the name with `cachedChannelName('<name>', id)`, a component the row from the query cache) and calls
+  `guardChannelTabs(matches, '<layout route id>', <name>)`, which guards on the slot and the actions the
+  tab bar reads; `members.tsx`, `settings.tsx` (`<ChannelSettingsPage entity={…} />`, with a
+  `settings-tools.tsx` built from the `*ToolBase` helpers, whose forms take
+  `onSaved={useFollowSavedChannel(<name>)}`) and `$tool.tsx` for slot tabs. Logic goes
   in the module's `route-logic.ts`. A channel has several route components: each takes a file of its
   own under `route-components/`, which imports its page statically.
-- `frontend/src/background-fill.app.ts`: a `case '<name>'` that calls `addMembersQuery('<name>')`
-  and pushes the canonical options of the products below it.
+- `frontend/src/background-fill.app.ts`: an entry `<name>: (place) => [...]` with the canonical options
+  of the products below it, which the type check asks for. The fill adds the channel's members itself.
 - Locale keys in `shared/locales/en/common.app.json`: `<name>`, `<name>_other`, `tab_<name>s.text` when it is a
   tab of its parent, and the texts of its pages.
 

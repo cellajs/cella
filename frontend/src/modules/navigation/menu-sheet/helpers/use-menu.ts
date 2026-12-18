@@ -4,13 +4,13 @@ import { useQuery } from '@tanstack/react-query';
 import { appConfig, type ChannelEntityType } from 'shared';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { buildMenu } from '~/modules/navigation/menu-sheet/helpers/build-menu';
-import { menuEntityTypes, menuItemsFromList } from '~/modules/navigation/menu-sheet/helpers/build-menu-from-cache';
+import { menuEntityTypes, menuItemsFromList, menuListParams } from '~/modules/navigation/menu-sheet/helpers/build-menu-from-cache';
 import type { UserMenuItem } from '~/modules/navigation/types';
 import { useChannelListQueries } from '~/query/lists/use-channel-list-queries';
 
 /** Built from the query results: the React Compiler drops update times that sit only in a dependency array. */
 export function useMenu(userId: string | undefined) {
-  const lists = useChannelListQueries(menuEntityTypes, { memberUserId: userId ?? '' }, !!userId);
+  const lists = useChannelListQueries(menuEntityTypes, menuListParams(userId ?? ''), !!userId);
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
 
   const itemsByType = new Map<ChannelEntityType, UserMenuItem[]>(menuEntityTypes.map((entityType) => [entityType, []]));

@@ -2,7 +2,7 @@
 
 import type { InfiniteQueryExecuteOptions, QueryExecuteOptions, QueryKey } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { type EntityType, isSwitchOn } from 'shared';
+import { isSwitchOn } from 'shared';
 import { userReadFraction } from 'shared/sync/sync-pace';
 import { sleep } from 'shared/utils/sleep';
 import { useStore } from 'zustand';
@@ -10,7 +10,7 @@ import { backgroundFillQueries } from '~/background-fill.app';
 import type { ApiError } from '~/lib/api';
 import { rateLimitWaitMs } from '~/lib/rate-limits';
 import { canAccess, currentAccess } from '~/modules/entities/use-can';
-import { memberQueryKeys } from '~/modules/memberships/query';
+import { memberQueryKeys, membersListQueryOptions } from '~/modules/memberships/query';
 import type { UserMenuItem } from '~/modules/navigation/types';
 import { productTypeOf } from '~/query/lists/create-query-keys';
 import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
@@ -25,12 +25,11 @@ export interface BackgroundFillQuery {
   getNextPageParam?: unknown;
 }
 
-/** Input for building the set of queries to fill for a target entity. */
-export interface BackgroundFillParams {
-  targetEntityId: string;
-  targetEntityType: EntityType;
+/** A menu item's channel with the organization and tenant above it; an organization's own id is both. */
+export interface BackgroundFillPlace {
   tenantId: string;
-  currentOrganizationId: string;
+  organizationId: string;
+  channelId: string;
 }
 
 type SyncInfiniteCall = InfiniteQueryExecuteOptions<unknown, ApiError, unknown, QueryKey, unknown>;
@@ -81,23 +80,23 @@ async function fillWithinRateLimit(item: UserMenuItem, signal: AbortSignal): Pro
   if (!signal.aborted) await fillMenuItem(item);
 }
 
+const memberListLimit = 200;
+
 /** True for a members list (`['member', 'list', …]`) or an invitations list, the same key behind `'invites'`. */
 const listsPeople = (key: QueryKey) => [0, 1].some((at) => memberQueryKeys.list.base.every((part, i) => key[at + i] === part));
 
 /** `'static'` fetches only a cold entry: a stale list would otherwise refetch on every stream-live event. */
 async function fillMenuItem(item: UserMenuItem): Promise<void> {
-  if (item.membership.hidden) return;
+  if (item.membership.hidden || item.archived) return;
 
   const { organizationId } = item.membership;
   // A channel's members and invitations answer 403 to a user whose roles read none of its people.
   const access = await currentAccess();
   const readsPeople = !access || canAccess(access, 'read', 'user', item);
-  const queries = backgroundFillQueries({
-    targetEntityId: item.id,
-    targetEntityType: item.entityType,
-    tenantId: item.tenantId,
-    currentOrganizationId: organizationId,
-  }).filter(({ queryKey }) => {
+  const place = { tenantId: item.tenantId, organizationId, channelId: item.id };
+  const members = membersListQueryOptions({ ...place, channelType: item.entityType, limit: memberListLimit });
+  const fills: BackgroundFillQuery[] = [members, ...backgroundFillQueries[item.entityType](place)];
+  const queries = fills.filter(({ queryKey }) => {
     const product = productTypeOf(queryKey);
     // A list route of a product that is switched off answers 404.
     if (product && !isSwitchOn({ product })) return false;

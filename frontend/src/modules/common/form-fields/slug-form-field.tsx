@@ -1,14 +1,16 @@
 // review:unreviewed
 
 import { useQuery } from '@tanstack/react-query';
+import i18n from 'i18next';
 import { UndoIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useState } from 'react';
-import { useFormContext, useFormState, useWatch } from 'react-hook-form';
+import { type UseFormSetError, useFormContext, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { ChannelEntityType } from 'shared';
 import slugify from 'slugify';
 import { useDebounce } from '~/hooks/use-debounce';
 import { useOnlineManager } from '~/hooks/use-online-manager';
+import type { ApiError } from '~/lib/api';
 import { slugAvailabilityQueryOptions } from '~/modules/common/form-fields/query';
 import { typingPause } from '~/modules/common/search/search-field';
 import { Button } from '~/modules/ui/button';
@@ -18,6 +20,18 @@ import { cn } from '~/utils/cn';
 
 // The API's slug pattern, lower case only: the input lowercases what is typed.
 const slugPattern = /^[a-z0-9]+(-{1,3}[a-z0-9]+)*$/;
+
+interface SlugForm {
+  setError: UseFormSetError<{ slug: string }>;
+}
+
+// A manual error: the next available answer of the check clears it.
+const setSlugTaken = (form: SlugForm) => form.setError('slug', { type: 'manual', message: i18n.t('error:slug_exists') });
+
+/** A mutation's `onError` for a form with a `SlugFormField`: a slug the save refuses as taken shows on the field. */
+export const showTakenSlug = (form: SlugForm) => (error: ApiError) => {
+  if (error.type === 'slug_exists') setSlugTaken(form);
+};
 
 interface SlugFormFieldProps {
   label: string;
@@ -66,7 +80,7 @@ export function SlugFormField({ label, required = true, disabled, description, n
       return;
     }
     if (isDerived && !typedSlug.endsWith(suffix)) return form.setValue(name, `${typedSlug}-${suffix}`);
-    form.setError(name, { type: 'manual', message: t('error:slug_exists') });
+    setSlugTaken(form);
   });
   useEffect(() => {
     if (isSettled && answer) applyAnswer(answer, typedSlug);

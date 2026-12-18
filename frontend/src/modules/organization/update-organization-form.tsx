@@ -14,7 +14,7 @@ import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { InputFormField } from '~/modules/common/form-fields/input-form-field';
 import { TimezoneFormField } from '~/modules/common/form-fields/select-combobox/timezone-form-field';
 import { SelectLanguage } from '~/modules/common/form-fields/select-language';
-import { SlugFormField } from '~/modules/common/form-fields/slug-form-field';
+import { SlugFormField, showTakenSlug } from '~/modules/common/form-fields/slug-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { Spinner } from '~/modules/common/spinner';
 import { toaster } from '~/modules/common/toaster/toaster';
@@ -76,6 +76,7 @@ export function UpdateOrganizationForm({ organization, onSaved }: UpdateOrganiza
           toaster.success(t('c:success.update_resource', { resource: t('c:organization') }));
           onSaved(updatedOrganization);
         },
+        onError: showTakenSlug(form),
       },
     );
 

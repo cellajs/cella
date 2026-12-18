@@ -1,14 +1,13 @@
 // review:unreviewed
 
 import type { ActorContext, UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { tenantWrite } from '#/db/tenant-transaction';
-import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
+import { writeChannelUpdate } from '#/modules/entities/operations/write-channel-update';
 import { emailDraftInvitations } from '#/modules/memberships/operations/email-invitations';
 import { type OrganizationResponse, toOrganizationResponse } from '#/modules/organization/operations/to-organization-response';
-import { publishOrganization } from '#/modules/organization/organization-queries';
 import { getValidChannel } from '#/permissions/get-valid-channel';
+import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
 /**
@@ -26,9 +25,7 @@ export async function publishOrganizationOp(
       const { entity, membership } = await getValidChannel(txCtx, id, 'organization', 'update', { forUpdate: true });
       if (entity.publishedAt !== null) return { organization: entity, membership, published: false };
 
-      const organization = await publishOrganization(txCtx, { id: entity.id, actorId: txCtx.var.actor.id });
-      if (!organization) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
-      await dispatchMutation(txCtx, 'organization.updated', { before: [entity], after: [organization] });
+      const { row: organization } = await writeChannelUpdate(txCtx, 'organization', entity, { publishedAt: getIsoDate() });
       return { organization, membership, published: true };
     },
     { includeDeleted: true },

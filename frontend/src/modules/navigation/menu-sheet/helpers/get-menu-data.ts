@@ -4,7 +4,7 @@ import { appConfig } from 'shared';
 import { isNetworkError } from '~/lib/api';
 import { getChannelListQuery } from '~/lib/entity-modules';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
-import { buildMenuFromCache } from '~/modules/navigation/menu-sheet/helpers/build-menu-from-cache';
+import { buildMenuFromCache, menuListParams } from '~/modules/navigation/menu-sheet/helpers/build-menu-from-cache';
 import { getCurrentUser } from '~/modules/user/user-store';
 import { queryClient } from '~/query/query-client';
 
@@ -29,7 +29,7 @@ export async function getMenuData() {
     appConfig.channelEntityTypes.map(async (entityType) => {
       const listQuery = getChannelListQuery(entityType);
       if (!listQuery) return;
-      const options = { ...listQuery({ memberUserId: userId }), pages: menuListPages };
+      const options = { ...listQuery(menuListParams(userId)), pages: menuListPages };
       await coldRead(queryClient.infiniteQuery({ ...options, staleTime: 'static' }));
       void queryClient.infiniteQuery(options).catch(() => {});
     }),
