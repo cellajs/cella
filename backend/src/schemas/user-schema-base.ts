@@ -6,7 +6,7 @@ import { channelBaseSchema } from '#/schemas/entity-base';
 import { mockUserBase } from '#/schemas/entity-base-mocks';
 
 export const userBaseSchema = channelBaseSchema
-  .omit({ entityType: true, tenantId: true, archived: true })
+  .omit({ entityType: true, tenantId: true, archived: true, expiresAt: true })
   .extend({
     description: z.string().nullable(),
     email: z.email().nullable().openapi({

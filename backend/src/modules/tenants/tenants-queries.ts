@@ -178,7 +178,8 @@ export const insertTenant = async (ctx: DbContext, { values }: { values: InsertT
 interface UpdateTenantOpts {
   id: string;
   values: Omit<Partial<InsertTenantModel>, 'kind' | 'statusChangedAt' | 'updatedAt' | 'updatedBy'>;
-  by: ActorId;
+  /** Null for a write of the server's own. */
+  by: ActorId | null;
 }
 
 /**

@@ -2,7 +2,17 @@
 
 import { appConfig } from 'shared';
 import { describe, expect, it } from 'vitest';
-import { copyRules, expiryRules, sweepRules, tenantPeriods, tombstonePeriod, unreferencedPeriod } from '#/db/retention-rules';
+import {
+  channelPeriods,
+  copyRules,
+  expiryRules,
+  inactiveAccountPeriod,
+  quietOrganizationPeriod,
+  sweepRules,
+  tenantPeriods,
+  tombstonePeriod,
+  unreferencedPeriod,
+} from '#/db/retention-rules';
 
 // Values no config holds, so a rendered condition shows which of them it reads.
 const probe = { after: "interval '987654 days'", cap: 876543 };
@@ -16,6 +26,9 @@ describe('retention rules', () => {
       tombstonePeriod.period,
       unreferencedPeriod.period,
       ...Object.values(tenantPeriods).map(({ period }) => period),
+      ...Object.values(channelPeriods).map(({ period }) => period),
+      quietOrganizationPeriod.period,
+      inactiveAccountPeriod.period,
       ...copyRules.map(({ period }) => period),
     ]);
     expect(Object.keys(appConfig.retention).filter((key) => !read.has(key))).toEqual([]);

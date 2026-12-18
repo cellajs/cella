@@ -4,9 +4,12 @@ import { getTableName } from 'drizzle-orm';
 import { appConfig, hierarchy } from 'shared';
 import type { RetentionAnchor, RetentionDataKind, RetentionEntity, RetentionKey, RetentionRule, RetentionSchedule } from 'shared/retention-schedule';
 import {
+  channelPeriods,
   copyRules,
   expiryRules,
   expiryTableOf,
+  inactiveAccountPeriod,
+  quietOrganizationPeriod,
   sweepRules,
   tenantPeriods,
   tombstonePeriod,
@@ -17,6 +20,7 @@ import { appRetentionSteps } from '#/db/retention-steps.app';
 import { storageColumnsOf } from '#/db/storage-columns';
 import { getBackendJobs } from '#/lib/module';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
+import { usersTable } from '#/modules/user/user-db';
 import { getYjsMaterializer } from '#/modules/yjs/yjs-materializers';
 import { entityTables } from '#/tables';
 
@@ -64,9 +68,23 @@ export function describeRetention(): RetentionSchedule {
     const storage = hasFiles || hasDocument ? { storage: { files: hasFiles, document: hasDocument, job: job('deleted-storage-cleanup') } } : {};
     if (hierarchy.getKind(entityType) === 'user') return { entityType, kind: 'account', ...storage };
     if (entityType === 'organization') {
-      return { entityType, kind: 'tenant', hold: rule(tenantPeriods.deleted.period, tenantPeriods.deleted.anchor, 'tenants-removal'), ...storage };
+      return {
+        entityType,
+        kind: 'tenant',
+        hold: rule(tenantPeriods.deleted.period, tenantPeriods.deleted.anchor, 'tenants-removal'),
+        quiet: rule(quietOrganizationPeriod.period, quietOrganizationPeriod.anchor, 'retention'),
+        ...storage,
+      };
     }
-    if (hierarchy.isChannel(entityType)) return { entityType, kind: 'channel', ...storage };
+    if (hierarchy.isChannel(entityType)) {
+      return {
+        entityType,
+        kind: 'channel',
+        quiet: rule(channelPeriods.quiet.period, channelPeriods.quiet.anchor, 'retention'),
+        archived: rule(channelPeriods.archived.period, channelPeriods.archived.anchor, 'retention'),
+        ...storage,
+      };
+    }
     return {
       entityType,
       kind: 'product',
@@ -88,6 +106,11 @@ export function describeRetention(): RetentionSchedule {
       table: getTableName(tenantsTable),
       what: 'Demo tenants, with everything in them',
       ...rule(tenantPeriods.demo.period, tenantPeriods.demo.anchor, 'tenants-removal'),
+    },
+    {
+      table: getTableName(usersTable),
+      what: 'Accounts with no membership and no system role',
+      ...rule(inactiveAccountPeriod.period, inactiveAccountPeriod.anchor, 'retention'),
     },
   ];
 

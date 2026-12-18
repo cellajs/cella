@@ -55,10 +55,25 @@ export function RetentionEntities() {
       ]}
     >
       {retentionSchedule.entities.flatMap((entity) => {
-        const { entityType, kind, hold, unreferenced } = entity;
+        const { entityType, kind, hold, quiet, archived, unreferenced } = entity;
         const removedHours = hold ? hoursUntilRemoved(hold) : 0;
         // An unreferenced row becomes a tombstone first, which the hold then keeps.
         const unreferencedHours = unreferenced ? hoursUntilRemoved(unreferenced) + removedHours : 0;
+        const archivedHours = archived ? hoursUntilRemoved(archived) : 0;
+        // A quiet channel is archived first and a quiet tenant deleted, which the archive period or the hold then keeps.
+        const quietHours = quiet ? hoursUntilRemoved(quiet) + (archived ? archivedHours : removedHours) : 0;
+        const ruleRow = (rule: string, text: string, hours: number) => (
+          <tr key={`${entityType}-${rule}`}>
+            <td>
+              <code>{entityType}</code>
+            </td>
+            <td>{kind}</td>
+            <td>{text}</td>
+            <td>{duration(hours)}</td>
+            <td>{stored(entity)}</td>
+            <td>{duration(lastCopyHours(hours, entity.storage))}</td>
+          </tr>
+        );
         return [
           <tr key={entityType}>
             <td>
@@ -70,18 +85,10 @@ export function RetentionEntities() {
             <td>{stored(entity)}</td>
             <td>{duration(lastCopyHours(removedHours, entity.storage))}</td>
           </tr>,
-          unreferenced && (
-            <tr key={`${entityType}-unreferenced`}>
-              <td>
-                <code>{entityType}</code>
-              </td>
-              <td>{kind}</td>
-              <td>{t('c:docs.retention_unreferenced', { days: unreferenced.days })}</td>
-              <td>{duration(unreferencedHours)}</td>
-              <td>{stored(entity)}</td>
-              <td>{duration(lastCopyHours(unreferencedHours, entity.storage))}</td>
-            </tr>
-          ),
+          unreferenced && ruleRow('unreferenced', t('c:docs.retention_unreferenced', { days: unreferenced.days }), unreferencedHours),
+          archived && ruleRow('archived', t('c:docs.retention_archived', { days: archived.days }), archivedHours),
+          quiet &&
+            ruleRow('quiet', t(archived ? 'c:docs.retention_quiet_channel' : 'c:docs.retention_quiet_tenant', { days: quiet.days }), quietHours),
         ];
       })}
     </ScheduleTable>

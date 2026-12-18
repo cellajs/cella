@@ -177,7 +177,12 @@ const { retention } = appConfig;
 
 /** One row per kind of personal data a person would recognize; a rule of `sweepRules` over other data has none. */
 const templateRetentionRows: RetentionRow[] = [
-  { slug: 'account', data: 'c:retention.account', removed: 'c:retention.account_removed', notes: [{ text: 'c:retention.account_note' }] },
+  {
+    slug: 'account',
+    data: 'c:retention.account',
+    removed: 'c:retention.account_removed',
+    notes: [{ text: 'c:retention.account_note' }, { text: 'c:retention.inactive_account_note', count: retention.inactiveAccountDays }],
+  },
   {
     slug: 'deleted',
     data: 'c:retention.deleted',
@@ -188,7 +193,22 @@ const templateRetentionRows: RetentionRow[] = [
       { text: 'c:retention.product_hold', count: retention.deletedDays },
     ],
   },
-  { slug: 'channel', data: 'c:retention.channel', removed: 'c:retention.channel_removed' },
+  {
+    slug: 'quiet_organization',
+    data: 'c:retention.quiet_organization',
+    removed: 'c:retention.days_after_last_activity',
+    count: retention.quietOrganizationDays + retention.deletedDays,
+    notes: [{ text: 'c:retention.quiet_organization_note', count: retention.quietOrganizationDays }],
+  },
+  {
+    slug: 'channel',
+    data: 'c:retention.channel',
+    removed: 'c:retention.channel_removed',
+    notes: [
+      { text: 'c:retention.quiet_channel_note', count: retention.quietChannelDays },
+      { text: 'c:retention.archived_channel_note', count: retention.archivedChannelDays },
+    ],
+  },
   {
     slug: 'unreferenced',
     data: 'c:retention.unreferenced',

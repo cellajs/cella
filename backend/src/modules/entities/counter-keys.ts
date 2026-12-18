@@ -38,5 +38,8 @@ export const plainCountKeySql = (column: string): string => `(${likeAny(column, 
 /** The SQL form of `isMaxMergeKey`, a parenthesized condition on `column`; `apply_count_deltas` merges by it. */
 export const maxMergeKeySql = (column: string): string => `(${likeAny(column, maxMergePrefixes)})`;
 
+/** A parenthesized condition on `column`: a newest activity time key (`e:li:`, `e:lu:`), whose value is epoch ms. */
+export const activityAtKeySql = (column: string): string => `(${likeAny(column, activityAtPrefixes)})`;
+
 /** The SQL form of `isForwardOnlyCounterKey`: a parenthesized condition on `column`. */
 export const forwardOnlyCounterKeySql = (column: string): string => `(${column} = '${sequenceKey}' OR ${likeAny(column, [frontierPrefix])})`;

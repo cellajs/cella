@@ -1,28 +1,38 @@
 // review:unreviewed
 
-import { and, eq, inArray, like, sql } from 'drizzle-orm';
+import { and, eq, inArray, like, ne, sql } from 'drizzle-orm';
 import { appConfig } from 'shared';
+import { deepHierarchy } from 'shared/testing/deep-fixture';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
+import { objectEntries } from 'shared/utils/object-keys';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { unreferencedBatchSql } from '#/db/retention-batches';
+import { quietChannelBatchSql, quietTenantsSql, unreferencedBatchSql } from '#/db/retention-batches';
 import { rateLimitsTable } from '#/middlewares/rate-limiter/rate-limits-db';
 import { buildInsertableProduct } from '#/mocks';
+import { activeDaysTable } from '#/modules/actors/active-days-db';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { devicesTable } from '#/modules/auth/core/devices/devices-db';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { connectionsTable } from '#/modules/connections/connections-db';
+import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { runRetention } from '#/modules/entities/operations/run-retention';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { oidcPayloadsTable } from '#/modules/oauth-server/oidc-payloads-db';
+import { organizationsTable } from '#/modules/organization/organization-db';
+import { mockOrganization } from '#/modules/organization/organization-mocks';
 import { submissionsTable } from '#/modules/submissions/submissions-db';
+import { type InsertTenantModel, tenantsTable } from '#/modules/tenants/tenants-db';
 import { identitiesTable } from '#/modules/user/identities-db';
+import { usersTable } from '#/modules/user/user-db';
+import { mockUser } from '#/modules/user/user-mocks';
+import { insertUsers } from '#/modules/user/user-queries';
 import { hashDeviceIdForUser } from '#/utils/hash-pii';
 import { memberRole } from './fixtures';
-import { createTestOrganization, createTestUser, maintenanceDb as db, insertTestSession, insertTestToken } from './helpers';
+import { createTestOrganization, createTestUser, maintenanceDb as db, grantSystemAdmin, insertTestSession, insertTestToken } from './helpers';
 import { cleanupEntityHierarchy, insertAttachmentRow, seedAttachmentHome } from './hierarchy-helpers';
 import { clearDatabase } from './test-utils';
 
@@ -300,6 +310,110 @@ describe('runRetention() row rules', () => {
       removed: [ltiAccounts.unheld],
     });
 
+    const member = (userId: string, { id, tenantId }: { id: string; tenantId: string }, createdAt = new Date()) =>
+      db.insert(membershipsTable).values({
+        tenantId,
+        organizationId: id,
+        channelType: 'organization',
+        channelId: id,
+        userId,
+        role: memberRole,
+        displayOrder: 1,
+        createdAt: createdAt.toISOString(),
+      });
+
+    // Mock accounts are created in the past: seen today, each account above is in use, and only those below are judged.
+    await db.update(actorsTable).set({ lastSeenAt: new Date().toISOString() });
+    const account = async (createdAt: Date, { lastSeenAt, lastSignInAt }: { lastSeenAt?: Date; lastSignInAt?: Date } = {}) => {
+      const [holder] = await insertUsers({ var: { db } }, { users: [{ ...mockUser(), createdAt: createdAt.toISOString() }] });
+      const times = { lastSeenAt: lastSeenAt?.toISOString() ?? null, lastSignInAt: lastSignInAt?.toISOString() ?? null };
+      await db.update(actorsTable).set(times).where(eq(actorsTable.id, holder.id));
+      return holder.id;
+    };
+    const unseen = outside(retention.inactiveAccountDays);
+    const accounts = {
+      unseen: await account(unseen),
+      seenLongAgo: await account(ago(retention.inactiveAccountDays * 2), { lastSeenAt: unseen, lastSignInAt: unseen }),
+      seenRecently: await account(unseen, { lastSeenAt: inside(retention.inactiveAccountDays) }),
+      signedInRecently: await account(unseen, { lastSignInAt: inside(retention.inactiveAccountDays) }),
+      young: await account(inside(retention.inactiveAccountDays)),
+      member: await account(unseen),
+      systemAdmin: await account(unseen),
+    };
+    await member(accounts.member, organization, unseen);
+    await grantSystemAdmin({ id: accounts.systemAdmin });
+    const accountIds = Object.values(accounts);
+    cases.push({
+      rule: 'inactive accounts',
+      remaining: async () => (await db.select({ id: usersTable.id }).from(usersTable).where(inArray(usersTable.id, accountIds))).map((row) => row.id),
+      kept: [accounts.seenRecently, accounts.signedInRecently, accounts.young, accounts.member, accounts.systemAdmin],
+      removed: [accounts.unseen, accounts.seenLongAgo],
+    });
+    // What a removed account wrote keeps its writer.
+    cases.push({
+      rule: 'actors of inactive accounts',
+      remaining: async () =>
+        (await db.select({ id: actorsTable.id }).from(actorsTable).where(inArray(actorsTable.id, accountIds))).map((row) => row.id),
+      kept: accountIds,
+      removed: [],
+    });
+
+    const tenantOf = async (createdAt: Date, values: Partial<InsertTenantModel> = {}) => {
+      const at = createdAt.toISOString();
+      const [tenant] = await db
+        .insert(tenantsTable)
+        .values({ createdAt: at, ...values })
+        .returning();
+      const [created] = await db
+        .insert(organizationsTable)
+        .values({ ...mockOrganization({ createdAt: at }), tenantId: tenant.id })
+        .returning();
+      cleanups.push(async () => {
+        await db.delete(organizationsTable).where(eq(organizationsTable.id, created.id));
+        await db.delete(tenantsTable).where(eq(tenantsTable.id, tenant.id));
+      });
+      return created;
+    };
+    const quiet = outside(retention.quietOrganizationDays);
+    const recently = inside(retention.quietOrganizationDays);
+    const tenants = {
+      quiet: await tenantOf(quiet),
+      young: await tenantOf(recently),
+      restored: await tenantOf(quiet, { updatedAt: recently.toISOString() }),
+      ending: await tenantOf(quiet, { expiresAt: new Date(Date.now() + day).toISOString() }),
+      suspended: await tenantOf(quiet, { status: 'suspended' }),
+      visited: await tenantOf(quiet),
+      joined: await tenantOf(quiet),
+      written: await tenantOf(quiet),
+    };
+    // The quiet one holds only old signs of use, and counters a flush wrote today.
+    await member(crowded.id, tenants.quiet, quiet);
+    await db.insert(activeDaysTable).values([
+      { userId: user.id, organizationId: tenants.quiet.id, lastDay: quiet.toISOString().slice(0, 10) },
+      { userId: user.id, organizationId: tenants.visited.id, lastDay: recently.toISOString().slice(0, 10) },
+    ]);
+    await member(user.id, tenants.joined, recently);
+    await db.insert(channelCountersTable).values([
+      { channelKey: tenants.quiet.id, counts: { 'e:c:attachment': 3, 'e:li:h:attachment': quiet.getTime(), 'e:lu:h:attachment': quiet.getTime() } },
+      { channelKey: tenants.written.id, counts: { 'e:lu:h:attachment': recently.getTime() } },
+    ]);
+    cleanups.push(async () => {
+      await db.delete(channelCountersTable).where(inArray(channelCountersTable.channelKey, [tenants.quiet.id, tenants.written.id]));
+    });
+    const tenantIds = Object.values(tenants).map(({ tenantId }) => tenantId);
+    cases.push({
+      rule: 'quiet tenants',
+      remaining: async () =>
+        (
+          await db
+            .select({ id: tenantsTable.id })
+            .from(tenantsTable)
+            .where(and(inArray(tenantsTable.id, tenantIds), ne(tenantsTable.status, 'deleted')))
+        ).map((row) => row.id),
+      kept: tenantIds.filter((id) => id !== tenants.quiet.tenantId),
+      removed: [tenants.quiet.tenantId],
+    });
+
     await runRetention();
   });
 
@@ -392,5 +506,141 @@ describe('runRetention() collection of unreferenced owned rows', () => {
     expect(collected.map((row) => row.id).sort()).toEqual([rows.unnamed, rows.namedByDeletedHost, rows.namedElsewhere].sort());
     // The run's own `sourceId`: a delete carrying the last writer's ids reads as an echo in that writer's tab.
     for (const row of collected) expect(row.stx).toMatchObject({ sourceId: 'retention' });
+  });
+});
+
+/**
+ * The template has no channel below the organization: this runs the archive statements of a four-level hierarchy on test
+ * tables, because a channel the job archives closes to every member.
+ */
+describe('runRetention() archive of quiet channels', () => {
+  const tables = {
+    organization: 'retention_test_organizations',
+    course: 'retention_test_courses',
+    courseSection: 'retention_test_sections',
+    project: 'retention_test_projects',
+  };
+  const tenantIds: string[] = [];
+  const counterKeys: string[] = [];
+
+  afterAll(async () => {
+    await db.delete(channelCountersTable).where(inArray(channelCountersTable.channelKey, counterKeys));
+    await db.delete(tenantsTable).where(inArray(tenantsTable.id, tenantIds));
+  });
+
+  it('archives the topmost channel nothing changed in or below, and deletes only a tenant whose organization is as quiet', async () => {
+    const old = outside(retention.quietChannelDays);
+    const recent = inside(retention.quietChannelDays);
+    const earlierEnd = ago(-10).toISOString();
+
+    interface Row {
+      id: string;
+      organizationId?: string;
+      courseId?: string;
+      courseSectionId?: string;
+      tenantId?: string;
+      archived?: boolean;
+      expiresAt?: string;
+      createdAt?: Date;
+      updatedAt?: Date;
+    }
+    const rows: Record<keyof typeof tables, Row[]> = { organization: [], course: [], courseSection: [], project: [] };
+    const add = (type: keyof typeof tables, row: Omit<Row, 'id'> = {}) => {
+      const id = generateId();
+      rows[type].push({ id, ...row });
+      return id;
+    };
+    const counters = async (channelKey: string, at: Date) => {
+      counterKeys.push(channelKey);
+      await db.insert(channelCountersTable).values({ channelKey, counts: { 'e:c:item': 2, 'e:li:h:item': at.getTime() } });
+    };
+    const organization = async () => {
+      const [tenant] = await db
+        .insert(tenantsTable)
+        .values({ createdAt: outside(retention.quietOrganizationDays).toISOString() })
+        .returning();
+      tenantIds.push(tenant.id);
+      return {
+        tenantId: tenant.id,
+        organizationId: add('organization', { tenantId: tenant.id, createdAt: outside(retention.quietOrganizationDays) }),
+      };
+    };
+    const busy = await organization();
+    const dead = await organization();
+    const inBusy = { organizationId: busy.organizationId };
+
+    // Nothing changed anywhere in it: the course alone is archived, and closes what is inside it.
+    const inDead = { organizationId: dead.organizationId, createdAt: outside(retention.quietOrganizationDays) };
+    const deadCourse = add('course', inDead);
+    const deadSection = add('courseSection', { ...inDead, courseId: deadCourse });
+    add('project', { ...inDead, courseId: deadCourse, courseSectionId: deadSection });
+
+    // A product written two levels down keeps every channel above it open.
+    const busyCourse = add('course', inBusy);
+    const busySection = add('courseSection', { ...inBusy, courseId: busyCourse });
+    await counters(add('project', { ...inBusy, courseId: busyCourse, courseSectionId: busySection }), recent);
+
+    // One section was edited: it and its course stay open, its quiet sibling is archived on its own.
+    const partCourse = add('course', inBusy);
+    const quietSection = add('courseSection', { ...inBusy, courseId: partCourse });
+    add('courseSection', { ...inBusy, courseId: partCourse, updatedAt: recent });
+
+    // The last write of an archived channel is its archive, which is no change in the course.
+    const courseOfArchived = add('course', inBusy);
+    const archivedSection = add('courseSection', { ...inBusy, courseId: courseOfArchived, archived: true, expiresAt: earlierEnd, updatedAt: recent });
+
+    // An unarchive is a write of the course, and a project made in a course a change in it.
+    add('course', { ...inBusy, updatedAt: recent });
+    add('project', { ...inBusy, courseId: add('course', inBusy), createdAt: recent });
+
+    // Old product moments in counters a flush wrote today: no change.
+    const courseOfOldProducts = add('course', inBusy);
+    await counters(courseOfOldProducts, old);
+
+    // Inside a course a person archived: the project stays open, and the course keeps its own end.
+    const archivedCourse = add('course', { ...inBusy, archived: true, expiresAt: earlierEnd });
+    add('project', { ...inBusy, courseId: archivedCourse });
+
+    const literal = (value: string | boolean | undefined) =>
+      value === undefined ? 'NULL' : typeof value === 'boolean' ? String(value) : `'${value}'`;
+    // A temporary table lives on one connection, which the transaction keeps.
+    const { archived, quietTenants } = await db.transaction(async (tx) => {
+      for (const [type, table] of objectEntries(tables)) {
+        await tx.execute(
+          sql.raw(`CREATE TEMP TABLE ${table} (id uuid PRIMARY KEY, tenant_id varchar, organization_id uuid, course_id uuid,
+            course_section_id uuid, archived boolean NOT NULL, expires_at timestamptz, created_at timestamptz NOT NULL,
+            updated_at timestamptz, updated_by uuid) ON COMMIT DROP`),
+        );
+        for (const row of rows[type]) {
+          const values = [row.id, row.tenantId, row.organizationId, row.courseId, row.courseSectionId, row.archived ?? false, row.expiresAt];
+          const stamps = [(row.createdAt ?? old).toISOString(), row.updatedAt?.toISOString()];
+          await tx.execute(sql.raw(`INSERT INTO ${table} VALUES (${[...values, ...stamps].map(literal).join(', ')}, NULL)`));
+        }
+      }
+      for (const type of ['course', 'courseSection', 'project']) await tx.execute(sql.raw(quietChannelBatchSql(type, tables, deepHierarchy)));
+
+      const channelTables = [tables.course, tables.courseSection, tables.project];
+      const archived = await tx.execute<{ id: string; expires_at: string | Date; updated_by: string | null }>(
+        sql.raw(channelTables.map((table) => `SELECT id, expires_at, updated_by FROM ${table} WHERE archived`).join(' UNION ALL ')),
+      );
+      const quietTenants = await tx.execute<{ id: string }>(sql.raw(quietTenantsSql(tables, deepHierarchy)));
+      return { archived: archived.rows, quietTenants: quietTenants.rows.map((row) => row.id) };
+    });
+
+    const byHand = [archivedSection, archivedCourse];
+    const byJob = archived.filter((row) => !byHand.includes(row.id));
+    expect(byJob.map((row) => row.id).sort()).toEqual([deadCourse, quietSection, courseOfArchived, courseOfOldProducts].sort());
+
+    const end = Date.now() + retention.archivedChannelDays * day;
+    for (const row of byJob) {
+      expect(row.updated_by).toBeNull();
+      expect(Math.abs(new Date(row.expires_at).getTime() - end)).toBeLessThan(day);
+    }
+    // An archive a person made keeps its end.
+    for (const row of archived.filter((row) => byHand.includes(row.id))) expect(new Date(row.expires_at).getTime()).toBe(Date.parse(earlierEnd));
+
+    // The job's own archive of the dead course is no change in its organization.
+    expect(quietTenants).toContain(dead.tenantId);
+    expect(quietTenants).not.toContain(busy.tenantId);
   });
 });

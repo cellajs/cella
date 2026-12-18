@@ -78,6 +78,7 @@ interface MockChannelColumns<T extends ChannelEntityType> extends MockTenantEnti
   updatedBy: string | null;
   publishedAt: string | null;
   archived: boolean;
+  expiresAt: string | null;
   toolsConfig: ToolsConfig;
   path: string | null;
 }
@@ -98,6 +99,7 @@ export const mockChannelColumns = <T extends ChannelEntityType>(entityType: T, o
     updatedBy: options.updatedBy ?? null,
     publishedAt: options.publishedAt === undefined ? base.createdAt : options.publishedAt,
     archived: options.archived ?? false,
+    expiresAt: options.expiresAt ?? null,
     toolsConfig: options.toolsConfig ?? {},
     path: hierarchy.computeChannelPath(entityType, { id: base.id, ...options.channelIds }),
   };

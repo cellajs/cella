@@ -7,6 +7,7 @@ import { maxLength } from '#/db/utils/constraints';
 import { channelPathColumn } from '#/db/utils/path-column';
 import { channelPublishedColumn } from '#/db/utils/published-column';
 import { tenantEntityColumns } from '#/db/utils/tenant-entity-columns';
+import { isoTimestamp } from '#/db/utils/timestamp-columns';
 
 /** The columns of every channel table. */
 export const channelColumns = <T extends ChannelEntityType>(entityType: T) => ({
@@ -18,6 +19,8 @@ export const channelColumns = <T extends ChannelEntityType>(entityType: T) => ({
   ...channelPublishedColumn,
   /** Closes the channel to writes; the archive route refuses an organization, which archives through its tenant. */
   archived: boolean().notNull().default(false),
+  /** When an archived channel is removed with all it holds: set at its archive, null while it is open. */
+  expiresAt: isoTimestamp(),
   /** Tool arrangement per slot, stored sparse: a missing slot renders the manifest defaults. */
   toolsConfig: jsonb().$type<ToolsConfig>().notNull().default({}),
   ...channelPathColumn(entityType),

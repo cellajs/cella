@@ -623,6 +623,12 @@
           "anchor": "delete",
           "job": "tenants-removal"
         },
+        "quiet": {
+          "period": "quietOrganizationDays",
+          "days": 730,
+          "anchor": "lastActivity",
+          "job": "retention"
+        },
         "storage": {
           "files": true,
           "document": false,
@@ -848,6 +854,14 @@
         "days": 2,
         "anchor": "creation",
         "job": "tenants-removal"
+      },
+      {
+        "table": "users",
+        "what": "Accounts with no membership and no system role",
+        "period": "inactiveAccountDays",
+        "days": 730,
+        "anchor": "lastSeen",
+        "job": "retention"
       }
     ],
     "steps": [],
@@ -2028,9 +2042,13 @@
           "archived": {
             "type": "boolean",
             "description": "Closed to writes: it stays readable and keeps streaming, and only an unarchive or a delete changes it."
+          },
+          "expiresAt": {
+            "type": ["string", "null"],
+            "description": "When an archived channel below the organization is removed with all it holds; null while it is open. An unarchive before then keeps it."
           }
         },
-        "required": ["id", "name", "createdAt", "updatedAt", "tenantId", "entityType", "slug", "thumbnailUrl", "bannerUrl", "archived"],
+        "required": ["id", "name", "createdAt", "updatedAt", "tenantId", "entityType", "slug", "thumbnailUrl", "bannerUrl", "archived", "expiresAt"],
         "description": "The fields every channel entity shares, such as organization; a channel owns memberships and roles. Used where a response names a channel without its details, such as the channel an invitation is for.",
         "example": {
           "id": "288d15c3-2a96-4d92-903e-dcbb54ecd23d",
@@ -2042,7 +2060,8 @@
           "slug": "hamill---price",
           "thumbnailUrl": null,
           "bannerUrl": null,
-          "archived": false
+          "archived": false,
+          "expiresAt": null
         },
         "x-tags": ["embedded", "entities", "cella"]
       },
@@ -3797,6 +3816,9 @@
           "archived": {
             "type": "boolean"
           },
+          "expiresAt": {
+            "type": ["string", "null"]
+          },
           "toolsConfig": {
             "type": "object",
             "properties": {
@@ -4006,6 +4028,7 @@
           "bannerUrl",
           "publishedAt",
           "archived",
+          "expiresAt",
           "toolsConfig",
           "path",
           "shortName",
@@ -4037,6 +4060,7 @@
           "updatedBy": null,
           "publishedAt": "2024-12-25T15:04:42.969Z",
           "archived": false,
+          "expiresAt": null,
           "toolsConfig": {},
           "path": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
           "shortName": "Spencer,",
@@ -10391,7 +10415,8 @@
                         "slug": "hartmann-raynor-and-nader",
                         "thumbnailUrl": null,
                         "bannerUrl": null,
-                        "archived": false
+                        "archived": false,
+                        "expiresAt": null
                       },
                       "membershipsUrl": "https://lms.example.com/api/lti/courses/biology-101/memberships",
                       "importRanAt": "2024-12-15T19:00:35.514Z",
@@ -15108,7 +15133,8 @@
                         "slug": "macgyver-llc",
                         "thumbnailUrl": null,
                         "bannerUrl": null,
-                        "archived": false
+                        "archived": false,
+                        "expiresAt": null
                       },
                       "invitation": {
                         "id": "6486636d-7fef-47ab-adbc-02c9c4860869",
@@ -15147,7 +15173,8 @@
                         "slug": "kutch---bernier",
                         "thumbnailUrl": null,
                         "bannerUrl": null,
-                        "archived": false
+                        "archived": false,
+                        "expiresAt": null
                       },
                       "invitation": {
                         "id": "8a1f442e-acd5-477f-aa60-76f6b47c6293",
@@ -18156,6 +18183,7 @@
                       "updatedBy": null,
                       "publishedAt": "2024-11-21T01:19:53.533Z",
                       "archived": false,
+                      "expiresAt": null,
                       "toolsConfig": {},
                       "path": "bbb36038-9ce8-45db-8d91-cd87f54ea01d",
                       "shortName": "Anderson",
@@ -18226,6 +18254,7 @@
                       "updatedBy": null,
                       "publishedAt": "2024-10-29T04:35:17.725Z",
                       "archived": false,
+                      "expiresAt": null,
                       "toolsConfig": {},
                       "path": "772a771f-c150-465e-9635-46594859fc3d",
                       "shortName": "Wiegand,",
@@ -18413,6 +18442,7 @@
                       "updatedBy": null,
                       "publishedAt": "2024-04-18T21:12:59.543Z",
                       "archived": false,
+                      "expiresAt": null,
                       "toolsConfig": {},
                       "path": "9f9d2b57-55b6-48dd-9e9b-c4a075e7b480",
                       "shortName": "Conroy,",
@@ -18593,6 +18623,7 @@
                           "updatedBy": null,
                           "publishedAt": "2024-12-25T15:04:42.969Z",
                           "archived": false,
+                          "expiresAt": null,
                           "toolsConfig": {},
                           "path": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
                           "shortName": "Spencer,",
@@ -19294,6 +19325,7 @@
                     "updatedBy": null,
                     "publishedAt": "2024-12-25T15:04:42.969Z",
                     "archived": false,
+                    "expiresAt": null,
                     "toolsConfig": {},
                     "path": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
                     "shortName": "Spencer,",

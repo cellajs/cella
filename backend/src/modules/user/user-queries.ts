@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { and, count, eq, exists, inArray, ne, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, exists, inArray, lt, ne, notExists, type SQL, sql } from 'drizzle-orm';
 import type { UserFlags } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
@@ -302,6 +302,28 @@ export const findOrphanedAnonymousUserIds = async (ctx: DbContext, { ids }: User
         sql`NOT EXISTS (SELECT 1 FROM ${membershipsTable} WHERE ${membershipsTable.userId} = ${usersTable.id})`,
       ),
     );
+  return rows.map(({ id }) => id);
+};
+
+/**
+ * Accounts with no membership and no system role whose holder was last seen before `seenBefore`: the last of the
+ * actor's last request, its last sign-in and the account's creation.
+ */
+export const findInactiveAccountIds = async (ctx: DbContext, { seenBefore, limit }: { seenBefore: string; limit: number }): Promise<string[]> => {
+  const { db } = ctx.var;
+  const lastSeen = sql`greatest(${actorsTable.lastSeenAt}, ${actorsTable.lastSignInAt}, ${usersTable.createdAt})`;
+  const rows = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .innerJoin(actorsTable, userActorJoin)
+    .where(
+      and(
+        lt(lastSeen, seenBefore),
+        notExists(db.select({ id: membershipsTable.id }).from(membershipsTable).where(eq(membershipsTable.userId, usersTable.id))),
+        notExists(db.select({ id: systemRolesTable.id }).from(systemRolesTable).where(eq(systemRolesTable.userId, usersTable.id))),
+      ),
+    )
+    .limit(limit);
   return rows.map(({ id }) => id);
 };
 

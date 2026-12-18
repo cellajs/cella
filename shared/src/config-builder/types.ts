@@ -189,6 +189,20 @@ export interface RetentionConfig {
   unusedDays: number;
   /** A demo tenant, with its contents and account, from its creation. */
   demoTenantDays: number;
+  /**
+   * A channel below the organization is archived once nothing was created or edited in or below it this long, and no
+   * one joined it. An unarchive starts the period again.
+   */
+  quietChannelDays: number;
+  /** An archived channel below the organization, with all it holds, from its archive; an unarchive keeps it. */
+  archivedChannelDays: number;
+  /**
+   * An organization is deleted once no person was active in it this long and nothing was created or edited in it.
+   * `deletedDays` then holds it, restorable.
+   */
+  quietOrganizationDays: number;
+  /** An account with no membership and no system role, from when its holder was last seen. */
+  inactiveAccountDays: number;
   /** Sessions, single-use tokens, API keys and OAuth server records, from their end or use; an API key that never ends stays. */
   signInRecordDays: number;
   /** Known devices with their push subscription, from their last sign-in. */

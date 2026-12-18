@@ -4,6 +4,7 @@ import { getColumns, getTableName } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import type { RetentionAnchor, RetentionKey } from 'shared/retention-schedule';
+import { objectEntries } from 'shared/utils/object-keys';
 import { channelTables } from '#/db/channel-tables.app';
 import { appSweepRules, productTables } from '#/db/product-tables.app';
 import type { ExpiryRule, SweepRule } from '#/tables';
@@ -20,7 +21,12 @@ export const intervalOf = (period: RetentionKey | null) => `interval '${period ?
 const namesNoRowOf = (tables: string[], column: string, cast = ''): string =>
   tables.map((table) => `NOT EXISTS (SELECT 1 FROM ${table} r WHERE r.id${cast} = ${column})`).join(' AND ') || 'true';
 
-const channelTableNames = Object.values(channelTables).map((table) => getTableName(table()));
+/** Each channel type's table name. */
+export const channelTableByType: Record<string, string> = Object.fromEntries(
+  objectEntries(channelTables).map(([channelType, table]) => [channelType, getTableName(table())]),
+);
+
+const channelTableNames = Object.values(channelTableByType);
 
 /** Product tables, whose tombstones go `tombstonePeriod` after the delete. */
 export const tombstoneTables = Object.values(productTables).map((table) => getTableName(table()));
@@ -32,6 +38,18 @@ export const tenantPeriods = {
   deleted: { period: 'deletedDays', anchor: 'delete' },
   demo: { period: 'demoTenantDays', anchor: 'creation' },
 } as const satisfies Record<string, PeriodOf>;
+
+/** A channel below the organization is archived once quiet this long, then removed once archived this long. */
+export const channelPeriods = {
+  quiet: { period: 'quietChannelDays', anchor: 'lastChange' },
+  archived: { period: 'archivedChannelDays', anchor: 'archive' },
+} as const satisfies Record<string, PeriodOf>;
+
+/** A tenant is deleted once its organization was quiet this long; `tenantPeriods.deleted` then holds it. */
+export const quietOrganizationPeriod = { period: 'quietOrganizationDays', anchor: 'lastActivity' } as const satisfies PeriodOf;
+
+/** An account with no membership and no system role goes this long after its holder was last seen. */
+export const inactiveAccountPeriod = { period: 'inactiveAccountDays', anchor: 'lastSeen' } as const satisfies PeriodOf;
 
 /** Copies outside the database, which the deploy engine expires after `appConfig.retention.backupDays`. */
 export const copyRules = [
