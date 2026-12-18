@@ -8,7 +8,7 @@ import { appConfig } from 'shared';
 import { sleep } from 'shared/utils/sleep';
 import { authCookieName } from '#/modules/auth/core/general/helpers/cookie';
 import { benchUuidPrefix } from '#/utils/bench-identity';
-import { booksFindings, type PipelineSnapshot, pipelineFindings, settlePipeline } from './cdc-checks';
+import { booksFindings, costPerRow, type PipelineSnapshot, pipelineFindings, settlePipeline } from './cdc-checks';
 import { baseUrl, dbUrl } from './config';
 import { benchSignInStatus, healthUrls, isPostgresReady, isServiceHealthy } from './preflight';
 
@@ -78,12 +78,13 @@ async function afterEach({ counters, rejected, short }: RunOutcome, before: Pipe
 
   const results: CheckResult[] = pipelineFindings(before, after, counters).map((text) => ({ id: 'cdc', ok: false, text }));
   const recorded = after.activities - before.activities;
-  if (results.length === 0 && (written !== undefined || recorded > 0)) {
-    const exact = written === undefined ? '' : ' = rows written';
+  const cost = written === undefined ? null : costPerRow(before, after, written);
+  if (results.length === 0 && (cost || recorded > 0)) {
+    const perRow = cost ? ` = rows written, at ${cost.transactions} transactions and ${cost.walKb} kB of WAL a row` : '';
     results.push({
       id: 'cdc',
       ok: true,
-      text: `CDC caught up in ${(caughtUpMs / 1000).toFixed(1)} s, activities +${recorded.toLocaleString('en-US')}${exact}`,
+      text: `CDC caught up in ${(caughtUpMs / 1000).toFixed(1)} s, activities +${recorded.toLocaleString('en-US')}${perRow}`,
     });
   }
   if (!short) {
@@ -91,7 +92,9 @@ async function afterEach({ counters, rejected, short }: RunOutcome, before: Pipe
     if (books.length === 0) results.push({ id: 'books', ok: true, text: "CDC's books match the tables" });
     else results.push(...books.map((text) => ({ id: 'books', ok: false, text })));
   }
-  return { checks: results, columns: written === undefined ? {} : { 'CDC +s': (caughtUpMs / 1000).toFixed(1) } };
+  // The table of `--all` gives a column eight characters.
+  if (!cost) return { checks: results };
+  return { checks: results, columns: { 'CDC +s': (caughtUpMs / 1000).toFixed(1), 'Tx/row': cost.transactions, 'WAL/row': `${cost.walKb} kB` } };
 }
 
 await runBench({ target: baseUrl, preflight, seed, beforeAll, beforeEach, afterEach });

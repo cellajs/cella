@@ -3,6 +3,7 @@
 import { defineScenario } from '@cellajs/cli/bench';
 import { attachmentEdit } from '../attachment-requests';
 import { benchUser } from '../bench-user';
+import { editStored } from '../sync/product';
 
 /** The phases step up past what a laptop handles. */
 export default defineScenario({
@@ -18,9 +19,9 @@ export default defineScenario({
   async vu(vu) {
     const { cookie, userIndex } = benchUser(vu.index);
     for (let i = 0; i < 20; i++) {
-      const { path, json } = attachmentEdit(userIndex);
+      const { path, json, mutationId } = attachmentEdit(userIndex);
       const res = await vu.http.patch(path, { json, headers: { cookie }, name: 'PATCH /attachments/:id' });
-      if (res.status === 200) vu.counter('bench.rows_written');
+      if (editStored(res, mutationId)) vu.counter('bench.rows_written');
       await vu.think(50);
     }
   },

@@ -37,6 +37,7 @@ Only for an app that uses or overrides the key.
 3. A script or API client of your own that writes a made-up HLC timestamp sends `fieldTimestamps: {}`.
 4. A test of your own that calls `materializeDescriptionOp` passes `editedAt: new Date().toISOString()`.
 5. Deploy the API and the Yjs relay together. Until both run the new version, the API refuses the relay's writes and the relay keeps the typing in its log.
+6. A bench scenario of your own in which several users edit one row counts an edit as written with `editStored(res, mutationId)` from `bench/sync/product.ts`, not on a 200. An edit made before the row's last one answers 200 and writes nothing, and the CDC check then fails under load.
 
 ## Verify
 

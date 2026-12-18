@@ -1,6 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, d9f7a333)
 
 import type { BenchPool, BenchSeed } from '@cellajs/cli/bench';
+import { checkAccess, hierarchy, type RowToCheck } from 'shared';
 import { createPgConnection } from '#/db/create-connection';
 import type { InsertSessionModel } from '#/modules/auth/core/sessions/sessions-db';
 import type { InsertMembershipModel } from '#/modules/memberships/memberships-db';
@@ -15,7 +16,8 @@ import { benchTenantId } from '#/utils/bench-identity';
 import { hashToken } from '#/utils/hash-token';
 import type { MergePatch } from '#/utils/merge-patch';
 import { dbUrl } from '../config';
-import { benchIdsWhere, benchOrgId, emailId, sessionId, sessionSecret, totalUsers, userEmail, userId } from './ids';
+import { benchHome } from './attachment.bench';
+import { attachmentId, benchIdsWhere, benchOrgId, emailId, sessionId, sessionSecret, totalAttachments, totalUsers, userEmail, userId } from './ids';
 
 /** The CLI exports the type of the pool only. */
 type BenchPoolClient = Awaited<ReturnType<BenchPool['connect']>>;
@@ -72,10 +74,44 @@ export const loadtestOrganization = ({ id, tenantId, name, slug }: BenchOrganiza
   slug,
 });
 
-/** The admin membership of bench user `userIndex` in a bench organization. */
+/** Users from this index up to the attachment count each own the attachment they edit; the scenarios' fixed writers come before it. */
+const firstAuthor = 100;
+
+const adminRole = hierarchy.getMostPrivilegedRole('organization');
+
+/** A bench attachment as the permission engine reads it; `null` marks an ancestor its home leaves unused. */
+const benchRow = (index: number): RowToCheck => ({
+  entityType: 'attachment',
+  id: attachmentId(index),
+  createdBy: userId(index),
+  channelIds: Object.fromEntries(hierarchy.getOrderedAncestors('attachment').map((type) => [type, benchHome.channelIdsByType[type] ?? null])),
+});
+
+/**
+ * The least privileged organization role that reads another user's bench attachment and writes its own.
+ * In an app where only the first role does, every bench user is an admin.
+ */
+const authorRole =
+  hierarchy
+    .getRoles('organization')
+    .toReversed()
+    .find((role) => {
+      const access = {
+        actorId: userId(firstAuthor),
+        scopes: null,
+        bindings: [{ channelType: 'organization' as const, channelId: benchOrgId, role }],
+      };
+      const own = benchRow(firstAuthor);
+      return (
+        checkAccess(access, 'read', benchRow(0)).allowed &&
+        (['create', 'update', 'delete'] as const).every((action) => checkAccess(access, action, own).allowed)
+      );
+    }) ?? adminRole;
+
+/** The membership of bench user `userIndex` in a bench organization: authors are a second reader class beside the admins. */
 export const loadtestOrgMembership = (userIndex: number, organization = benchOrganization): InsertMembershipModel => ({
   ...mockChannelMembership('organization', organization, { id: userId(userIndex) }),
-  role: 'admin',
+  role: userIndex >= firstAuthor && userIndex < totalAttachments ? authorRole : adminRole,
   createdBy: userId(0),
   displayOrder: userIndex + 1,
 });

@@ -4,7 +4,7 @@ import { type BenchPool, type BenchSeed, insertSeedRows } from '@cellajs/cli/ben
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
 import { buildInsertableProduct } from '#/mocks';
 import { benchTenantId } from '#/utils/bench-identity';
-import { attachmentId, benchIdsWhere, benchOrgId, benchUuid, totalAttachments, userId } from './ids';
+import { attachmentId, benchIdsWhere, benchOrgId, benchUuid, totalAttachments, totalUsers, userId } from './ids';
 
 /** The channels the hierarchy requires above a bench attachment, row `n` of each type; the `home:` name keeps them apart from an app's own seeded channels. */
 export const attachmentHome = (organizationId: string, n: number) =>
@@ -45,8 +45,8 @@ export const loadtestAttachment = (index: number, home = benchHome) =>
       size: 1024,
       keys: { original: `uploads/xbench/${attachmentId(index)}/xbench-file-${index}.pdf` },
       ...home.channelIdColumns,
-      createdBy: userId(index % 100),
-      updatedBy: userId(index % 100),
+      createdBy: userId(index % totalUsers),
+      updatedBy: userId(index % totalUsers),
     },
     `attachment:loadtest:${index}`,
   );
