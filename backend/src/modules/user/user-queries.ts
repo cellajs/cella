@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { and, count, eq, exists, inArray, ne, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, exists, inArray, lt, ne, notExists, type SQL, sql } from 'drizzle-orm';
 import type { UserFlags } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
@@ -10,6 +10,7 @@ import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { deleteActorsByIds, insertActors } from '#/modules/actors/actors-queries';
+import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { type SystemRoleModel, systemRolesTable } from '#/modules/system/system-roles-db';
 import { type EmailProof, emailsTable } from '#/modules/user/emails-db';
@@ -289,19 +290,38 @@ export const findUserModelsByIds = async (ctx: DbContext, { ids }: UserIdsOpts) 
 export const findExistingUserIds = async (ctx: DbContext, { ids }: UserIdsOpts) =>
   ctx.var.db.select({ id: usersTable.id }).from(usersTable).where(inArray(usersTable.id, ids));
 
+const hasNoMembership = sql`NOT EXISTS (SELECT 1 FROM ${membershipsTable} WHERE ${membershipsTable.userId} = ${usersTable.id})`;
+
 /** The ids among `ids` of anonymous accounts left with no proven address and no membership. */
 export const findOrphanedAnonymousUserIds = async (ctx: DbContext, { ids }: UserIdsOpts): Promise<string[]> => {
   if (ids.length === 0) return [];
   const rows = await ctx.var.db
     .select({ id: usersTable.id })
     .from(usersTable)
+    .where(and(inArray(usersTable.id, ids), sql`NOT ${hasProvenEmail(usersTable.id)}`, hasNoMembership));
+  return rows.map(({ id }) => id);
+};
+
+/**
+ * Accounts with no membership, no invitation and no system role whose holder was last seen before `seenBefore`: the
+ * last of the actor's last request, its last sign-in and the account's creation.
+ */
+export const findInactiveAccountIds = async (ctx: DbContext, { seenBefore, limit }: { seenBefore: string; limit: number }): Promise<string[]> => {
+  const { db } = ctx.var;
+  const lastSeen = sql`greatest(${actorsTable.lastSeenAt}, ${actorsTable.lastSignInAt}, ${usersTable.createdAt})`;
+  const rows = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .innerJoin(actorsTable, userActorJoin)
     .where(
       and(
-        inArray(usersTable.id, ids),
-        sql`NOT ${hasProvenEmail(usersTable.id)}`,
-        sql`NOT EXISTS (SELECT 1 FROM ${membershipsTable} WHERE ${membershipsTable.userId} = ${usersTable.id})`,
+        lt(lastSeen, seenBefore),
+        hasNoMembership,
+        notExists(db.select({ id: invitationsTable.id }).from(invitationsTable).where(eq(invitationsTable.userId, usersTable.id))),
+        notExists(db.select({ id: systemRolesTable.id }).from(systemRolesTable).where(eq(systemRolesTable.userId, usersTable.id))),
       ),
-    );
+    )
+    .limit(limit);
   return rows.map(({ id }) => id);
 };
 

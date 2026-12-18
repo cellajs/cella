@@ -42,6 +42,7 @@ const organization: ChannelTileEntity = {
   thumbnailUrl: null,
   bannerUrl: null,
   archived: false,
+  expiresAt: null,
   publishedAt: '2026-01-10T09:00:00Z',
   included: {
     counts: {
