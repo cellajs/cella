@@ -50,8 +50,8 @@ describe('Share visitor read', async () => {
       body: JSON.stringify(body),
     });
   const open = (tenantId: string, shareCode: string, cookie?: string) => post(tenantId, 'open-share', { shareCode }, cookie);
-  const presign = (tenantId: string, shareCode: string, ids: string[]) =>
-    post(tenantId, 'presign-share-urls', { shareCode, items: ids.map((attachmentId) => ({ attachmentId, variant: 'original' })) });
+  const presign = (tenantId: string, shareCode: string, ids: string[], entityType = 'attachment') =>
+    post(tenantId, 'presign-share-urls', { shareCode, entityType, items: ids.map((attachmentId) => ({ attachmentId, variant: 'original' })) });
   const bodyOf = (response: Response) => response.text();
   const shareRow = (attachmentId: string, body: { shareEndsAt?: string } = {}) =>
     call(shareAttachment, {
@@ -151,6 +151,15 @@ describe('Share visitor read', async () => {
       body: JSON.stringify({ items: [{ attachmentId: sharedId, variant: 'original' }] }),
     });
     expect(visitor.status).toBe(404);
+  });
+
+  it("must not sign a file under a type other than the shared row's", async () => {
+    const reference = await bodyOf(await open(live.tenantId, newCode()));
+    for (const entityType of appConfig.productEntityTypes.filter((type) => type !== 'attachment')) {
+      const unsigned = await presign(live.tenantId, code, [sharedId], entityType);
+      expect(unsigned.status, entityType).toBe(404);
+      expect(await bodyOf(unsigned), entityType).toBe(reference);
+    }
   });
 
   it("must not sign a file of the share's organization beyond the shared row", async () => {

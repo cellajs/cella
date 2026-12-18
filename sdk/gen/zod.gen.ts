@@ -1088,6 +1088,7 @@ export const zOpenAttachmentShareResponse = z.object({
 
 export const zPresignAttachmentShareUrlsBody = z.object({
   shareCode: z.string().max(12),
+  entityType: z.enum(['attachment', 'bundle']),
   items: z
     .array(
       z.object({

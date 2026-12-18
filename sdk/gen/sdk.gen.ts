@@ -965,15 +965,16 @@ export const openAttachmentShare = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Get presigned URLs of a shared attachment
+ * Get presigned URLs of a share
  *
- * Signs download URLs for up to 50 files of the attachment a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte.
+ * Signs download URLs for up to 50 files of the row a share code opens, of every type with a visitor view: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte. So does a type other than the row's.
  *
  * **POST /share/tenants/{tenantId}/attachments:presign-share-urls** ·· [presignAttachmentShareUrls](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/share/tenants/{tenantId}/attachments:presign-share-urls) ·· _attachments · cella · product_
  *
  * @param {presignAttachmentShareUrlsData} options
  * @param {string} options.path.tenantId - `string`
  * @param {string} options.body.shareCode - `string`
+ * @param {enum} options.body.entityType - `enum`
  * @param {object[]} options.body.items - `object[]`
  * @returns Possible status codes: 200, 400, 404, 413, 415, 429
  */

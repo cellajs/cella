@@ -6920,8 +6920,8 @@
         "security": [],
         "operationId": "presignAttachmentShareUrls",
         "tags": ["attachments", "cella", "product"],
-        "summary": "Get presigned URLs of a shared attachment",
-        "description": "Signs download URLs for up to 50 files of the attachment a share code opens: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte.",
+        "summary": "Get presigned URLs of a share",
+        "description": "Signs download URLs for up to 50 files of the row a share code opens, of every type with a visitor view: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte. So does a type other than the row's.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -6950,6 +6950,11 @@
                     "maxLength": 12,
                     "description": "The code of the share link, from the fragment of the page it opens."
                   },
+                  "entityType": {
+                    "type": "string",
+                    "enum": ["attachment", "bundle"],
+                    "description": "The type of the row the share code opens, from the path of the page it opens."
+                  },
                   "items": {
                     "type": "array",
                     "items": {
@@ -6971,7 +6976,7 @@
                     "maxItems": 50
                   }
                 },
-                "required": ["shareCode", "items"]
+                "required": ["shareCode", "entityType", "items"]
               }
             }
           }

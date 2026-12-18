@@ -17,13 +17,14 @@ const route = getRouteApi('/share/$tenantId/$entityType');
 export function SharePage() {
   const { tenantId, entityType } = route.useParams();
   const shareCode = useLocation({ select: (location) => shareCodeFrom(location.hash) });
-  const View = isProduct(entityType) ? getProductModule(entityType)?.visitorView : undefined;
+  const productType = isProduct(entityType) ? entityType : undefined;
+  const View = productType && getProductModule(productType)?.visitorView;
 
   return (
     <main className="container flex h-dvh flex-col py-6">
-      {View && shareCode ? (
+      {View && productType && shareCode ? (
         <Suspense fallback={<PageSpinner />}>
-          <View key={shareCode} tenantId={tenantId} shareCode={shareCode} />
+          <View key={shareCode} tenantId={tenantId} entityType={productType} shareCode={shareCode} />
         </Suspense>
       ) : (
         <ShareOpensNothing />

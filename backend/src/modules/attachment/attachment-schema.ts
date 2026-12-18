@@ -15,6 +15,7 @@ import {
   batchResponseSchema,
   maxLength,
   orderByQuerySchema,
+  productEntityTypeSchema,
   productListQuerySchema,
   stxBaseSchema,
   tenantOrgParamSchema,
@@ -142,8 +143,11 @@ export const attachmentPresignedUrlsBodySchema = z.object({
 
 export const attachmentPresignedUrlSchema = z.object({ attachmentId: validUuidSchema, variant: attachmentVariantSchema, url: z.string() });
 
-/** The files of a shared row a visitor asks to sign, with the share code they present. */
-export const presignShareUrlsBodySchema = shareCodeBodySchema.extend(attachmentPresignedUrlsBodySchema.shape);
+/** The files of a shared row a visitor asks to sign, with the share code they present and the type of the row it opens. */
+export const presignShareUrlsBodySchema = shareCodeBodySchema.extend({
+  entityType: productEntityTypeSchema.openapi({ description: 'The type of the row the share code opens, from the path of the page it opens.' }),
+  ...attachmentPresignedUrlsBodySchema.shape,
+});
 
 /** A visitor's view of a shared attachment: the file, and nothing of where it lives or who keeps it. */
 export const attachmentVisitorViewSchema = z.object({

@@ -1914,6 +1914,10 @@ export type PresignAttachmentShareUrlsData = {
      * The code of the share link, from the fragment of the page it opens.
      */
     shareCode: string;
+    /**
+     * The type of the row the share code opens, from the path of the page it opens.
+     */
+    entityType: 'attachment' | 'bundle';
     items: Array<{
       attachmentId: string;
       variant?: 'original' | 'preview' | 'thumbnail' | 'converted';

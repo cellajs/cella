@@ -3,9 +3,9 @@
 import { batchUpdateMax } from 'shared/sync/sync-pace';
 import { batchUpdateTerms } from '#/core/schema-evolution/update-schema';
 import { createXRoutes, errors, json, jsonBody, replayedCreateLabel, xRoute } from '#/core/x-routes';
-import { actorGuard, orgGuard, tenantGuard } from '#/middlewares/guard';
+import { actorGuard, orgGuard, publicGuard, tenantGuard } from '#/middlewares/guard';
 import { keptRangeAnswers } from '#/middlewares/range-answers';
-import { bulkPointsLimiter, presignedUrlLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
+import { bulkPointsLimiter, presignedUrlLimiter, shareLinkLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
   mockAttachmentsPageResponse,
   mockBatchAttachmentsResponse,
@@ -27,7 +27,9 @@ import {
   attachmentPresignedUrlsBodySchema,
   attachmentSchema,
   attachmentUpdateStxBodySchema,
+  presignShareUrlsBodySchema,
 } from '#/modules/attachment/attachment-schema';
+import { visitorParamSchema, visitorRefusals } from '#/modules/entities/share-routes';
 import { batchResponseSchema, idsWithStxBodySchema, productListResponseSchema, tenantOrgParamSchema } from '#/schemas';
 
 /** OpenAPI tags of the attachment operations. */
@@ -136,5 +138,20 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
       'Signs download URLs for up to 50 private attachment files in one call, referenced by id + variant. Missing and denied ids come back in a uniform refusedIds list (no 403/404 split), and the call succeeds even when every item is refused. Public files should use the public CDN URL directly. Requires organization context.',
     request: { params: tenantOrgParamSchema, body: jsonBody(attachmentPresignedUrlsBodySchema, mockPresignedUrlsBody()) },
     responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema), mockPresignedUrlsResponse()) },
+  }),
+});
+
+/** The visitor's routes, mounted under `/share`: the share code in the body is their proof. */
+export const attachmentShareRoutes = createXRoutes(attachmentTags, {
+  presignAttachmentShareUrls: xRoute({
+    method: 'post',
+    path: '/~presign-share-urls',
+    xEnabledBy: { product: 'attachment' },
+    xGuard: [publicGuard],
+    xRateLimiter: [shareLinkLimiter, presignedUrlLimiter],
+    summary: 'Get presigned URLs of a share',
+    description: `Signs download URLs for up to 50 files of the row a share code opens, of every type with a visitor view: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. ${visitorRefusals} So does a type other than the row's.`,
+    request: { params: visitorParamSchema, body: jsonBody(presignShareUrlsBodySchema) },
+    responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema)) },
   }),
 });

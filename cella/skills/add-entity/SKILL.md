@@ -383,12 +383,13 @@ Rows that already exist need a data migration that gives them the new id column.
   Write `<name>VisitorView`, a `VisitorView` whose schema holds what a visitor reads and no id but the row's own
   and its files', copied from `attachment-visitor-view.ts`, and mount
   `{ path: '/share/tenants/:tenantId/<plural>', app: visitorHandlers('<name>', <name>VisitorView, <name>Tags) }`,
-  which adds the visitor's `~open-share` and `~presign-share-urls` and unfurls the type's share links. On the
-  frontend, copy the attachment's `useSharedAttachment` and `useSharedAttachmentUrls` into `query.ts`, and render the
-  type's visitor view, which the module's `product` declares lazily as `visitorView`, inside `VisitorRead`
-  (`attachment-visitor-view.tsx`). The type's `~share` and `~unshare` mutations spread `shareMutationOptions`.
-  Offer the share in the row menu with `ShareLinkForm` over them (`share-attachment.tsx`), and show
-  `ShareStatusLabel` in a column.
+  which adds the visitor's `~open-share` and unfurls the type's share links. On the frontend, copy the attachment's
+  `useSharedAttachment` into `query.ts`, and render the type's visitor view, which the module's `product` declares
+  lazily as `visitorView`, inside `VisitorRead` (`attachment-visitor-view.tsx`). It signs the row's attachments with
+  the attachment module's `useSharedAttachmentUrls`, which sends the share's type to the one
+  `presignAttachmentShareUrls` of every type. The type's `~share` and `~unshare` mutations spread
+  `shareMutationOptions`. Offer the share in the row menu with `ShareLinkForm` over them (`share-attachment.tsx`), and
+  show `ShareStatusLabel` in a column.
 - **Notifications**: `notifications: {}` in the backend module's `product` (or the readers of
   `ModuleNotifications` in `notification-sources.ts`), and `deepLinkParam` in the frontend
   `product` declaration: the search param that opens one row on the page that lists it.

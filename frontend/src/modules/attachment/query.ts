@@ -244,8 +244,9 @@ export const useSharedAttachment = ({ tenantId, shareCode }: VisitorViewProps) =
 /** A URL signed under a share expires after 15 minutes at most. */
 const shareResignMs = 10 * 60 * 1000;
 
+/** Signs attachments of a shared row of any type: the share's own file, or the files that are part of it. */
 export const useSharedAttachmentUrls = (
-  { tenantId, shareCode }: VisitorViewProps,
+  { tenantId, entityType, shareCode }: VisitorViewProps,
   attachmentId: string,
   variants: OpenAttachmentShareResponse['variants'],
 ) =>
@@ -254,7 +255,7 @@ export const useSharedAttachmentUrls = (
     queryFn: ({ signal }) =>
       presignAttachmentShareUrls({
         path: { tenantId },
-        body: { shareCode, items: variants.map((variant) => ({ attachmentId, variant })) },
+        body: { shareCode, entityType, items: variants.map((variant) => ({ attachmentId, variant })) },
         signal,
       }),
     staleTime: shareResignMs,
