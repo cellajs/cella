@@ -12,7 +12,7 @@ Every workspace package type-checks with `tsc` from `typescript` 7.1, which repl
 
 ## What & why
 
-`typescript` 7.1 is the stable release of the native compiler the preview shipped, faster and with less memory. Its package has no JS compiler API, which hey-api's codegen called up to 0.99. The sdk package takes a build of hey-api's main branch that prints its code without TypeScript, so every package runs one `typescript`. `pnpm-workspace.yaml` allows TypeScript 7 for Pulumi, which never loads it here. backend, cdc and yjs take `lib: es2026`. Node 26 runs all of its methods except `Math.sumPrecise`.
+`typescript` 7.1 is the stable release of the native compiler the preview shipped, faster and with less memory. Its package has no JS compiler API, which hey-api's codegen called up to 0.99. The sdk package takes a build of hey-api's main branch that prints its code without TypeScript. Pulumi parses each function it serializes with that API, in a JavaScript program too. So the cella package names `@typescript/typescript6` as its `typescript`, and gets `tsc` from the root. backend, cdc and yjs take `lib: es2026`. Node 26 runs all of its methods except `Math.sumPrecise`.
 
 ## Blast radius
 
@@ -25,8 +25,8 @@ No script: manual.
 ## Manual steps
 
 1. In an app-owned workspace package, replace `@typescript/native-preview` with `"typescript": "7.1.2"` and `tsgo` with `tsc` in its scripts.
-2. A package whose code or dependency imports the `typescript` JS API names `"typescript": "npm:@typescript/typescript6@6.0.2"`: pnpm takes a peer from the package that depends on it.
-3. An app that pins `pnpm-workspace.yaml` copies the `peerDependencyRules` entry and drops `typescript` from `updateConfig.ignoreDependencies`.
+2. A package whose code or dependency imports the `typescript` JS API names `"typescript": "npm:@typescript/typescript6@6.0.2"`, as `cella/package.json` does for Pulumi: pnpm takes a peer from the package that depends on it.
+3. An app that pins `pnpm-workspace.yaml` drops `typescript` from `updateConfig.ignoreDependencies` and adds `@hey-api/openapi-ts` and `@hey-api/spec-types` there.
 4. Fix what `pnpm ts` reports.
 
 ## Verify

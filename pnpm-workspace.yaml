@@ -52,7 +52,7 @@ patchedDependencies:
   '@blocknote/core@0.58.0': patches/@blocknote__core@0.58.0.patch
 peerDependencyRules:
   allowedVersions:
-    # Pulumi loads TypeScript only for a TypeScript program; cella/infra runs program.mjs with `typescript: false`.
+    # The root CLI's scaleway peer brings a Pulumi on TypeScript 7; the infra render loads the cella package's, on TypeScript 6.
     '@pulumi/pulumi>typescript': '7'
 updateConfig:
   ignoreDependencies:
