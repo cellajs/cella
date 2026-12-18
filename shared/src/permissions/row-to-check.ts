@@ -5,7 +5,7 @@ import type { ChannelEntityType, ProductEntityType } from '../../types.ts';
 import { appConfig } from '../config-builder/app-config.ts';
 import { generateId } from '../utils/entity-id.ts';
 import type { AncestorChannelIds, ChannelIdColumns, RowToCheck } from './engine/types.ts';
-import { validateAncestorIds } from './validate-ancestor-ids.ts';
+import { MissingAncestorError } from './missing-ancestor-error.ts';
 
 /**
  * A row to check from database-shaped ancestor id columns; other properties are ignored.
@@ -20,21 +20,19 @@ export const rowToCheckFrom = (
   const channelIds: AncestorChannelIds = {};
 
   for (const ancestor of hierarchy.getOrderedAncestors(entityType)) {
-    const value = ancestorChannelIds[appConfig.entityIdColumnKeys[ancestor]];
-    if (value !== undefined) channelIds[ancestor] = value;
+    const column = appConfig.entityIdColumnKeys[ancestor];
+    const value = ancestorChannelIds[column];
+    if (value === undefined) throw new MissingAncestorError(entityType, ancestor, column);
+    channelIds[ancestor] = value;
   }
 
-  const row: RowToCheck = {
+  return {
     entityType,
     id: options?.id ?? generateId(),
     channelIds,
     ...(options?.createdBy !== undefined && { createdBy: options.createdBy }),
     ...(options?.fields !== undefined && { fields: options.fields }),
   };
-
-  validateAncestorIds(row);
-
-  return row;
 };
 
 /** An entity row as `rowToCheck` reads it: its id, creator and ancestor id columns, and fields for row-derived rules. */

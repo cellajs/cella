@@ -8,7 +8,8 @@ import { type MouseEventHandler, type RefObject, useEffect, useEffectEvent, useL
 import { createPortal, flushSync } from 'react-dom';
 import type { MediaRefContext } from 'shared/documents/media-ref';
 import { attachmentIdOf } from 'shared/documents/text-from-block';
-import { childNodes, isDocumentNode, isRefusedMediaBlock } from 'shared/documents/validate-block-media-urls';
+import { childNodes, isRefusedMediaBlock } from 'shared/documents/validate-block-media-urls';
+import { isRecord } from 'shared/utils/as-record';
 import { getBlockPendingUpload, subscribePendingUploads } from '~/modules/attachment/helpers/pending-uploads';
 import { type RefContext, resolveBlockNoteFileRef, resolvePreviewImageUrl } from '~/modules/attachment/helpers/resolve-url';
 import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
@@ -44,7 +45,7 @@ const isSchemaBlockType = (type: string) => Object.hasOwn(customSchema.blockSche
 const renderableBlocks = (nodes: unknown, ctx: MediaRefContext): CustomBlock[] =>
   Array.isArray(nodes)
     ? nodes.flatMap((node) => {
-        if (!isDocumentNode(node)) return [];
+        if (!isRecord(node)) return [];
         const children = renderableBlocks(childNodes(node), ctx);
         if (typeof node.type !== 'string' || !isSchemaBlockType(node.type) || isRefusedMediaBlock(node, ctx)) return children;
         // A node of a schema type keeps its natural shape; BlockNote reads it as the block it names.

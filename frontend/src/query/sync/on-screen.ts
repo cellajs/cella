@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { appConfig, hierarchy, pathSegments } from 'shared';
+import { appConfig, hierarchy } from 'shared';
 import { backgroundTierMs, userReadFraction } from 'shared/sync/sync-pace';
 import { rateLimitWaitMs } from '~/lib/rate-limits';
 import { isFilterSegment } from '~/query/lists/create-query-keys';
@@ -47,7 +47,7 @@ const tierBackground: SyncTier = backgroundTierMs;
 /** Rows below the organization show when a mounted list fetches them: slug and board routes do not name every home. */
 export function isPathOnScreen(organizationId: string, path: string): boolean {
   if (getRouteOrganizationId() !== organizationId) return false;
-  const [, ...channelIds] = pathSegments(path);
+  const [, ...channelIds] = path.split('/');
   return channelIds.length === 0 || isShownByMountedList(organizationId, channelIds);
 }
 

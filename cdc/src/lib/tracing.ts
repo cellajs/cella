@@ -1,13 +1,26 @@
 // review:unreviewed
 
 import { SpanStatusCode, trace } from '@opentelemetry/api';
+import { hrTimeToMilliseconds } from '@opentelemetry/core';
+import type { SpanProcessor } from '@opentelemetry/sdk-trace';
 import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
-import { type CleanSpanAttributes, createSpanStoreProcessor, type TraceContext } from 'shared/telemetry/tracing';
+import type { CleanSpanAttributes, TraceContext } from 'shared/telemetry/tracing';
 import { log, service } from './pino';
 
-const debugProcessor = createSpanStoreProcessor((span) => {
-  log.trace(`Span: ${span.name}`, { traceId: span.traceId, duration: `${span.durationMs}ms`, status: span.status, ...span.attributes });
-});
+/**
+ * Logs each ended span at trace level.
+ * Without an exporter, this processor is what makes `createOtelSDK` build a tracer provider, which gives `withSpan` real trace ids.
+ */
+const debugProcessor: SpanProcessor = {
+  onStart: () => {},
+  onEnd: (span) => {
+    const { traceId } = span.spanContext();
+    const duration = `${hrTimeToMilliseconds(span.duration)}ms`;
+    log.trace(`Span: ${span.name}`, { traceId, duration, status: SpanStatusCode[span.status.code], ...span.attributes });
+  },
+  forceFlush: () => Promise.resolve(),
+  shutdown: () => Promise.resolve(),
+};
 
 /** Traces and metrics of the service `<slug>-cdc`. */
 export const otel: OtelSDK = createOtelSDK({

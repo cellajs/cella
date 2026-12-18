@@ -4,8 +4,9 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Hono } from 'hono';
 import type { Job, Queue, WorkOptions } from 'pg-boss';
 import type { ProductEntityType } from 'shared';
-import { type ModuleConfig, registerModule } from 'shared/module-registry';
+import type { ModuleConfig } from 'shared/module-registry';
 import type { Env, RequestContext } from '#/core/context';
+import { registerModuleTag } from '#/core/openapi-tag-registry';
 import type { AppBackendServiceName } from '#/env-service-secrets';
 import type { SecurityEventDeclaration } from '#/modules/activities/security-event-types';
 import type { StreamSignalDeclaration } from '#/modules/entities/stream/audiences';
@@ -151,19 +152,7 @@ function validateProductSwitches(moduleName: string, entityType: ProductEntityTy
  * @throws Error for a product or an email name another module already declares, or a product route without `xEnabledBy`.
  */
 export function defineBackendModule(module: BackendModule): void {
-  const {
-    jobs = [],
-    queues = [],
-    daemons: _daemons,
-    routes = [],
-    crossSiteRequests = [],
-    signals: _signals,
-    securityEvents: _securityEvents,
-    service,
-    product,
-    emails = [],
-    ...metadata
-  } = module;
+  const { jobs = [], queues = [], routes = [], crossSiteRequests = [], service, product, emails = [] } = module;
   if (product) {
     const declaring = backendModules.find((other) => other.product?.entityType === product.entityType);
     if (declaring) throw new Error(`Module '${module.name}' declares product '${product.entityType}', which module '${declaring.name}' declares`);
@@ -174,7 +163,7 @@ export function defineBackendModule(module: BackendModule): void {
     if (emailTemplates.has(email.name)) throw new Error(`Module '${module.name}' declares email '${email.name}', which another module declares`);
     emailTemplates.set(email.name, email);
   }
-  registerModule(metadata);
+  registerModuleTag(module);
   backendModules.push(module);
   backendJobs.push(...jobs);
   backendQueues.push(...queues);

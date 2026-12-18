@@ -42,6 +42,7 @@ describe('shared rowToCheckFrom', () => {
     } catch (e) {
       expect(e).toBeInstanceOf(MissingAncestorError);
       expect((e as MissingAncestorError).missingKey).toBe(ancestorIdKeys[0]);
+      expect((e as MissingAncestorError).missingChannel).toBe(ancestors[0]);
     }
   });
 });

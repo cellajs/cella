@@ -11,21 +11,18 @@ export {
   checkAccessPerActor,
   checkAccessPerRow,
   checkRoleAssignment,
-  type PermissionResult,
   readGrants,
   scopeAllows,
 } from './check-access.ts';
 export { buildPolicyIndex, type ChannelReadGrants, type Grant, type PolicyIndex, readsWholeChannel } from './engine/check.ts';
 export { type HierarchyOverrides, resolveHierarchy } from './engine/resolve-hierarchy.ts';
 export { mayAssignRole, type RoleAssignment } from './engine/role-assignment.ts';
-export type { AncestorChannelIds, Binding, ChannelIdColumns, RowToCheck } from './engine/types.ts';
+export type { Binding, ChannelIdColumns, RowToCheck } from './engine/types.ts';
 export { MissingAncestorError } from './missing-ancestor-error.ts';
 export type { PermissionsConfigResult } from './policy-matrix.ts';
 // Test-only, off this barrel and exported by `shared/testing/policies`: `configurePolicyMatrix`, `getDecision`,
 // `readGrantsOf`, `channelReadGrantsOf` and `checksUnderBindings`.
-export { configurePermissions, getEntityPolicies } from './policy-matrix.ts';
+export { configurePermissions } from './policy-matrix.ts';
 export type { RowConditionName } from './row-conditions.ts';
-export { isRowCondition } from './row-conditions.ts';
 export { type CheckableRow, peopleToCheck, rowToCheck, rowToCheckFrom } from './row-to-check.ts';
-export type { PolicyCallback, PolicyCell, PolicyCellInput, PolicyMatrix, VisitorViews } from './types.ts';
-export { validateAncestorIds } from './validate-ancestor-ids.ts';
+export type { PolicyCallback, PolicyCellInput, PolicyMatrix, VisitorViews } from './types.ts';

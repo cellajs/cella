@@ -5,26 +5,6 @@ import { type Context, ROOT_CONTEXT, TraceFlags, trace } from '@opentelemetry/ap
 /** No undefined values. */
 export type CleanSpanAttributes = Record<string, string | number | boolean | null>;
 
-/** An OTel span converted for the span store; times are epoch milliseconds, here and in `events`. */
-export interface SpanData {
-  traceId: string;
-  spanId: string;
-  name: string;
-  startTime: number;
-  endTime: number;
-  durationMs: number;
-  attributes: CleanSpanAttributes;
-  status: 'ok' | 'error' | 'unset';
-  events: SpanEvent[];
-  parentSpanId?: string;
-}
-
-export interface SpanEvent {
-  name: string;
-  time: number;
-  attributes?: Record<string, unknown>;
-}
-
 export interface TraceContext {
   traceId: string;
   spanId: string;

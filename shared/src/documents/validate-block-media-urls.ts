@@ -70,9 +70,6 @@ export interface DocumentNode {
   children?: unknown;
 }
 
-/** Whether a list item of a stored description is a node; every walk skips an item that is not. */
-export const isDocumentNode = (value: unknown): value is DocumentNode => isRecord(value);
-
 /** The nodes every walk descends into: `children` when it is an array, for a node of any type. */
 export const childNodes = (node: DocumentNode): unknown[] => (Array.isArray(node.children) ? node.children : []);
 
@@ -100,7 +97,7 @@ export const findRefusedMediaBlocks = (blocks: unknown[], ctx: MediaRefContext):
   const refused: RefusedMediaBlock[] = [];
 
   for (const node of blocks) {
-    if (!isDocumentNode(node)) continue;
+    if (!isRecord(node)) continue;
     if (isRefusedMediaBlock(node, ctx)) refused.push({ block: node, url: reportedReference(node) });
     const linkCardValue = node.type === linkCardType ? refusedLinkCardValue(node.props) : undefined;
     if (linkCardValue !== undefined) refused.push({ block: node, url: linkCardValue });

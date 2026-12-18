@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { deepHierarchy } from '../../testing/deep-fixture.ts';
-import { pathHomeId, pathSegments, pathStartsWith } from '../row-path.ts';
+import { pathHomeId } from '../row-path.ts';
 
 /** The path rule stays equivalent to deepest-non-null-ancestor: the last segment is the home. */
 describe('row-path (materialized id-path rule)', () => {
@@ -65,19 +65,8 @@ describe('row-path (materialized id-path rule)', () => {
     });
   });
 
-  describe('pathStartsWith', () => {
-    it('matches itself and true descendants only', () => {
-      expect(pathStartsWith('o1/c1/p1', 'o1/c1/p1')).toBe(true);
-      expect(pathStartsWith('o1/c1/p1', 'o1/c1')).toBe(true);
-      expect(pathStartsWith('o1/c1/p1', 'o1')).toBe(true);
-      expect(pathStartsWith('o1/c11', 'o1/c1')).toBe(false);
-      expect(pathStartsWith('o1', 'o1/c1')).toBe(false);
-    });
-  });
-
-  describe('pathSegments / pathHomeId', () => {
-    it('splits root-first and picks the deepest', () => {
-      expect(pathSegments('o1/c1/p1')).toEqual(['o1', 'c1', 'p1']);
+  describe('pathHomeId', () => {
+    it('picks the deepest segment', () => {
       expect(pathHomeId('o1/c1/p1')).toBe('p1');
       expect(pathHomeId('o1')).toBe('o1');
     });

@@ -107,7 +107,7 @@ export interface OtelSDKOptions {
   service: ServiceTelemetry;
   /** Registered by `start()` when spans are recorded; each hooks module loading from its construction on. */
   instrumentations?: Instrumentation[];
-  /** Additional span processors (e.g. SpanStoreProcessor for devtools/debug logging). */
+  /** Span processors that run after redaction and before the exporter. */
   spanProcessors?: SpanProcessor[];
   // instrumentation-pg miscounts connections once a process holds two pools.
   /** The service's main database pool, whose connections `start()` reports. */

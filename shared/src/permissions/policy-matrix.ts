@@ -9,7 +9,6 @@ import { type HierarchyOverrides, type ResolvedHierarchy, resolveHierarchy } fro
 import { isRowCondition } from './row-conditions.ts';
 import type {
   ChannelPolicyBuilder,
-  EntityPolicies,
   PolicyCallback,
   PolicyCell,
   PolicyConfiguration,
@@ -188,6 +187,3 @@ export const configurePermissions = (
 /** The policy matrix alone, for tests that drive the engine with synthetic policies. */
 export const configurePolicyMatrix = (entityTypes: readonly EntityType[], callback: PolicyCallback, overrides?: HierarchyOverrides): PolicyMatrix =>
   configurePermissions(entityTypes, callback, overrides).policyMatrix;
-
-/** An entity type the matrix does not cover yields no entries, which the engine reads as denied. */
-export const getEntityPolicies = (policies: PolicyMatrix, entityType: EntityType): EntityPolicies => policies[entityType] ?? [];

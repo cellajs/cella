@@ -4,43 +4,31 @@ import { hierarchy } from './config/config.default.ts';
 
 export { hierarchy, roles } from './config/config.default.ts';
 export { appConfig, originEnvName, syncAwayMarginDays, withConfiguredDevPorts } from './src/config-builder/app-config.ts';
-export { appBackendServicePaths, authPath, servicePaths } from './src/config-builder/service-paths.ts';
+export { appBackendServicePaths, servicePaths } from './src/config-builder/service-paths.ts';
 export type { AppServiceConfig, ConfigMode } from './src/config-builder/types.ts';
 export { type ConfigSwitch, isAuthMethodEnabled, isSwitchOn } from './src/config-switch.ts';
 
 export const { isChannel, isProduct } = hierarchy;
 
-export type { EntityHierarchy, ResolvedAncestor } from './src/config-builder/entity-hierarchy.ts';
+export type { EntityHierarchy } from './src/config-builder/entity-hierarchy.ts';
 export {
   createEntityHierarchy,
   createRoleRegistry,
 } from './src/config-builder/entity-hierarchy.ts';
 
 export { entityIdColumnKey, entityIdColumnName } from './src/config-builder/entity-id-column.ts';
-export { pathHomeId, pathSegments, pathStartsWith } from './src/config-builder/row-path.ts';
-export type {
-  CompanyAddress,
-  FederationConfig,
-  NavigationConfig,
-  RequiredConfig,
-  RestrictionCap,
-  S3Config,
-  S3ConfigInput,
-  TenantKind,
-  TenantKindConfig,
-} from './src/config-builder/types.ts';
+export { pathHomeId } from './src/config-builder/row-path.ts';
+export type { CompanyAddress, RestrictionCap, TenantKind, TenantKindConfig } from './src/config-builder/types.ts';
 export { tenantKindValues } from './src/config-builder/types.ts';
 export { nonEmpty } from './src/config-builder/utils.ts';
 export { menuNestedTypes, menuParentType } from './src/menu-parent.ts';
 export type {
-  AncestorChannelIds,
   Binding,
   ChannelIdColumns,
   ChannelReadGrants,
   CheckableRow,
   Grant,
   HierarchyOverrides,
-  PolicyCell,
   PolicyCellInput,
   PolicyIndex,
   PolicyMatrix,
@@ -61,12 +49,9 @@ export {
   checkAccessPerActor,
   checkAccessPerRow,
   checkRoleAssignment,
-  getEntityPolicies,
   isBoundRow,
-  isRowCondition,
   MissingAncestorError,
   mayAssignRole,
-  type PermissionResult,
   peopleToCheck,
   policyMatrix,
   productBindingOf,
@@ -77,7 +62,6 @@ export {
   rowToCheck,
   rowToCheckFrom,
   scopeAllows,
-  validateAncestorIds,
   visitorViews,
 } from './src/permissions/index.ts';
 export { isUnpublishedDraft } from './src/published-rows.ts';
