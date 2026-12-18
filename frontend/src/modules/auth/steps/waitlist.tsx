@@ -52,7 +52,7 @@ export function WaitlistStep() {
             <ArrowRightIcon />
           </>
         }
-        callback={() => setSent(true)}
+        onCreated={() => setSent(true)}
       />
     </>
   );

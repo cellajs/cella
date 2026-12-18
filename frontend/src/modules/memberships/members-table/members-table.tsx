@@ -7,6 +7,7 @@ import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import type { CellEdit } from '~/modules/common/data-grid/types';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
 import { orderBySort } from '~/modules/common/data-table/order-by-sort';
+import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
@@ -52,7 +53,8 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
   const queryOptions = membersListQueryOptions({ channelId, channelType, tenantId, organizationId, ...search, include: 'counts,mfa' });
 
   const list = useInfiniteRows(queryOptions);
-  const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(list.rows);
+  const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', role: undefined } });
+  const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(list.rows, filters.filterKey);
 
   const onCellEdit = ({ membership }: Member, { columnKey }: CellEdit) => {
     if (columnKey !== 'role') return;
@@ -62,7 +64,7 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
   return (
     <>
       <MembersTableBar
-        {...{ channel, selected, setSearch, columnState, clearSelection, ownsPage, canUpdate }}
+        {...{ channel, selected, filters, setSearch, columnState, clearSelection, ownsPage, canUpdate }}
         searchVars={{ q, role, orderBy }}
         queryKey={queryOptions.queryKey}
       />
@@ -73,8 +75,8 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
             onCellEdit,
             rowKeyGetter: rowKeyById,
             columns: columnState.columns,
-            isFiltered: role !== undefined || !!q,
-            onResetFilters: () => setSearch({ q: '', role: undefined }),
+            isFiltered: filters.isFiltered,
+            onResetFilters: filters.onResetFilters,
             selectedRows: selectedRowIds,
             onSelectedRowsChange,
             sortColumns,

@@ -193,6 +193,9 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     delete's do: every sync write of a browser tab goes in that one queue, and a `mutationFn` never
     waits for another sync write. They set `meta: { suppressGlobalErrorToast: true }` and toast
     through `createEntityError('<name>')`.
+  - A create whose form can close before the answer, as an offline one, adds `unsavedFormMeta(formId)`
+    (`~/modules/common/form/refused-values`) to that `meta`, and its `onError` gives a refusal back to
+    the form `unsavedFormIdOf(meta)` names through `restoreRefusedValues`.
   - The update's options come from `productUpdateOptions` and its variables from `productUpdateVariables`
     (`~/query/writes/product-update`). The options take the single request and, where the product has a
     batch route, the batch request: updates queued behind one go as one batch, a row's queued edits as
@@ -358,10 +361,11 @@ Rows that already exist need a data migration that gives them the new id column.
   and its files', copied from `attachment-visitor-view.ts`, and mount
   `{ path: '/share/tenants/:tenantId/<plural>', app: visitorHandlers('<name>', <name>VisitorView, <name>Tags) }`,
   which adds the visitor's `~open-share` and `~presign-share-urls` and unfurls the type's share links. On the
-  frontend, copy the attachment's `useSharedAttachment` and `useSharedAttachmentUrls` into `query.ts` and its
-  `attachment-visitor-view.tsx` as the type's visitor view, which the module's `product` declares lazily as `visitorView`.
-  Offer the share in the row menu with `ShareLinkForm` over the type's `~share` and `~unshare` mutations
-  (`share-attachment.tsx`), and show `ShareStatusLabel` in a column.
+  frontend, copy the attachment's `useSharedAttachment` and `useSharedAttachmentUrls` into `query.ts`, and render the
+  type's visitor view, which the module's `product` declares lazily as `visitorView`, inside `VisitorRead`
+  (`attachment-visitor-view.tsx`). The type's `~share` and `~unshare` mutations spread `shareMutationOptions`.
+  Offer the share in the row menu with `ShareLinkForm` over them (`share-attachment.tsx`), and show
+  `ShareStatusLabel` in a column.
 - **Notifications**: `notifications: {}` in the backend module's `product` (or the readers of
   `ModuleNotifications` in `notification-sources.ts`), and `deepLinkParam` in the frontend
   `product` declaration: the search param that opens one row on the page that lists it.

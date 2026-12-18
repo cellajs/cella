@@ -16,6 +16,14 @@ export const shareFieldKeys = ['shared', 'shareEndsAt'] satisfies (keyof ShareFi
 /** True when `~share` refuses an end that has passed: the share with that end is over. */
 export const isPassedEndRefusal = (error: unknown) => error instanceof ApiError && error.status === 400 && error.field === 'shareEndsAt';
 
+/** Shares need the server and never queue; `gcTime: 0` drops a share's link once its control unmounts. */
+export const shareMutationOptions = {
+  networkMode: 'always',
+  retry: false,
+  gcTime: 0,
+  meta: { suppressGlobalErrorToast: isPassedEndRefusal },
+} as const;
+
 /** `ended` once the end has passed: the row keeps its code, and its link opens nothing. */
 export const shareStatus = ({ shared, shareEndsAt }: ShareFields): 'none' | 'active' | 'ended' => {
   if (!shared) return 'none';

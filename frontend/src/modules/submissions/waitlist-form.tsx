@@ -9,7 +9,6 @@ import { zCreateSubmissionBody } from 'sdk/zod.gen';
 import type { z } from 'zod';
 import { isTouchInteraction } from '~/lib/input-modality';
 import { defaultOnInvalid } from '~/modules/common/form/form-on-invalid';
-import type { CallbackArgs } from '~/modules/common/form/types';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { NamedText } from '~/modules/common/named-text';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
@@ -32,11 +31,11 @@ interface WaitlistFormProps {
   buttonContent?: ReactNode;
   buttonSize?: ButtonProps['size'];
   className?: string;
-  callback?: (args: CallbackArgs) => void;
+  onCreated?: () => void;
 }
 
 /** In an overlay, a sent waitlist entry closes it; elsewhere the form shows where the confirmation went. */
-export function WaitlistForm({ email, inputClassName, buttonContent, buttonSize, callback, className }: WaitlistFormProps) {
+export function WaitlistForm({ email, inputClassName, buttonContent, buttonSize, onCreated, className }: WaitlistFormProps) {
   const { t } = useTranslation();
   const overlay = useOverlayClose();
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -59,7 +58,7 @@ export function WaitlistForm({ email, inputClassName, buttonContent, buttonSize,
         } else {
           setSentTo(body.email);
         }
-        callback?.({ status: 'success' });
+        onCreated?.();
       },
     });
   };

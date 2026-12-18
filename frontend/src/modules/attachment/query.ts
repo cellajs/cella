@@ -34,7 +34,7 @@ import {
   updateAttachmentMutationFn,
 } from '~/modules/attachment/query-mutations';
 import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
-import { isPassedEndRefusal, shareFieldKeys } from '~/modules/share/share-status';
+import { shareFieldKeys, shareMutationOptions } from '~/modules/share/share-status';
 import { useVisitorQueryOptions } from '~/modules/share/visitor-reads';
 import { createProductKeys } from '~/query/lists/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
@@ -218,14 +218,6 @@ export const useAttachmentUpdateMutation = (tenantId: string, organizationId: st
 
   return withVariablesFrom(mutation, ({ id, ops }: UpdateAttachmentVars) => productUpdateVariables({ tenantId, organizationId }, id, ops));
 };
-
-/** Shares need the server and never queue; `gcTime: 0` drops a share's link once its control unmounts. */
-const shareMutationOptions = {
-  networkMode: 'always',
-  retry: false,
-  gcTime: 0,
-  meta: { suppressGlobalErrorToast: isPassedEndRefusal },
-} as const;
 
 /** The answer's link is the caller's to keep. */
 export const useAttachmentShareMutation = () =>

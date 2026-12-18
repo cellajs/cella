@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { objectKeys } from 'shared/utils/object-keys';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import type { TKey } from '~/lib/i18n-locales';
 import { type TableBarAction, TableBarActionButton } from '~/modules/common/data-table/table-bar-action-button';
@@ -11,43 +12,45 @@ import { TableFilterBar } from '~/modules/common/data-table/table-filter-bar';
 import { ViewMenu, type ViewMenuProps } from '~/modules/common/data-table/view-menu';
 import { FocusViewToggle } from '~/modules/common/focus-view';
 import { countText } from '~/modules/common/search/count-text';
-import type { SearchChipsFieldProps, SearchFilters } from '~/modules/common/search/types';
+import type { SearchFilters } from '~/modules/common/search/types';
 import { SelectionActionBar } from '~/modules/common/selection-action-bar';
 import { FloatingAction } from '~/modules/navigation/floating-nav/floating-action';
 
 interface TableBarFiltersOptions<T extends { q?: string }> {
   searchVars: T;
   setSearch: (values: Partial<T>) => void;
-  clearSelection?: () => void;
   /** Search values a reset writes; a filter is active while its key holds another value. */
   reset: Partial<T>;
 }
 
-export function tableBarFilters<T extends { q?: string }>(options: TableBarFiltersOptions<T>) {
-  const { searchVars, setSearch, clearSelection, reset } = options;
-  const isFiltered = Object.entries(reset).some(([key, value]) => {
-    const current = searchVars[key as keyof T];
+/** What a list knows of its filters: one result feeds its bar, its empty state and its selection. */
+export interface TableBarFilters {
+  isFiltered: boolean;
+  /** Changes with a filter's value and with nothing else, a sort included. */
+  filterKey: string;
+  onSearch: (q: string) => void;
+  onResetFilters: () => void;
+}
+
+export function tableBarFilters<T extends { q?: string }>({ searchVars, setSearch, reset }: TableBarFiltersOptions<T>): TableBarFilters {
+  const isFiltered = objectKeys(reset).some((key) => {
+    const current = searchVars[key];
     if (current === undefined) return false;
     // A list filter resets to an empty array, and no two empty arrays are one object: the length decides.
     if (Array.isArray(current)) return current.length > 0;
-    return current !== value;
+    return current !== reset[key];
   });
 
-  const onSearch = (q: string) => {
-    clearSelection?.();
-    setSearch({ q } as Partial<T>);
+  return {
+    isFiltered,
+    filterKey: JSON.stringify(objectKeys(reset).map((key) => searchVars[key])),
+    onSearch: (q) => setSearch({ q } as Partial<T>),
+    onResetFilters: () => setSearch(reset),
   };
-
-  const onResetFilters = () => {
-    setSearch(reset);
-    clearSelection?.();
-  };
-
-  return { isFiltered, onSearch, onResetFilters };
 }
 
-export interface TableBarShellProps<TRow extends object> extends Omit<ReturnType<typeof tableBarFilters>, 'onSearch'> {
-  onSearch: SearchChipsFieldProps['onSearch'];
+export interface TableBarShellProps<TRow extends object> {
+  filters: TableBarFilters;
   searchVars: { q?: string };
   /** Null while loading keeps the last count shown; undefined shows no count. */
   total: number | null | undefined;
@@ -81,9 +84,7 @@ export interface TableBarShellProps<TRow extends object> extends Omit<ReturnType
 const noFilters: SearchFilters = { groups: [], chips: [] };
 
 export function TableBarShell<TRow extends object>({
-  isFiltered,
-  onSearch,
-  onResetFilters,
+  filters,
   searchVars,
   total,
   resource,
@@ -106,6 +107,7 @@ export function TableBarShell<TRow extends object>({
   const isMobile = useBreakpointBelow('sm');
   const isActionFloating = !!action && floatAction && isMobile;
 
+  const { isFiltered, onSearch, onResetFilters } = filters;
   const { wide, label, isSearching, onOpen } = searchField;
 
   // Keeps the last known count while `total` is null; a new `resource` or `countKey` drops it.

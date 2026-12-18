@@ -10,7 +10,7 @@ import type { CellEdit } from '~/modules/common/data-grid/types';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
 import { reorderColumn } from '~/modules/common/data-table/reorder-column';
 import { RowDragPreview } from '~/modules/common/data-table/row-drag-preview';
-import { TableBarShell, tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
+import { type TableBarFilters, TableBarShell, tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { expandToggleColumn } from '~/modules/common/data-table/tree/expand-toggle-column';
 import { useTreeRows } from '~/modules/common/data-table/tree/use-tree-rows';
 import type { ColumnState } from '~/modules/common/data-table/types';
@@ -29,14 +29,12 @@ const renderRowDragPreview = (row: PageTreeRow) => <RowDragPreview name={row.nam
 interface PagesTableBarProps {
   total: number;
   searchVars: PagesRouteSearchParams;
-  setSearch: (search: PagesRouteSearchParams) => void;
+  filters: TableBarFilters;
   columnState: ColumnState<PageTreeRow>;
 }
 
-export function PagesTableBar({ total, searchVars, setSearch, columnState }: PagesTableBarProps) {
-  const barFilters = tableBarFilters({ searchVars, setSearch, reset: { q: '' } });
-
-  return <TableBarShell {...barFilters} {...{ searchVars, total }} viewMenu={columnState} resource="c:page" searchName="pageSearch" />;
+export function PagesTableBar({ total, searchVars, filters, columnState }: PagesTableBarProps) {
+  return <TableBarShell {...{ filters, searchVars, total }} viewMenu={columnState} resource="c:page" searchName="pageSearch" />;
 }
 
 /** Edits persist to frontmatter in development; production content is read-only. */
@@ -69,6 +67,7 @@ export function PagesTable() {
     applyEdit(id, patch, ops);
   };
 
+  const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '' } });
   const terms = parseTerms(q);
   const filtered = terms.length
     ? pages.filter((page) =>
@@ -107,7 +106,7 @@ export function PagesTable() {
 
   return (
     <FocusViewContainer>
-      <PagesTableBar total={filtered.length} searchVars={search} setSearch={setSearch} columnState={columnState} />
+      <PagesTableBar total={filtered.length} searchVars={search} filters={filters} columnState={columnState} />
       <SearchScope q={q}>
         <DataTable
           {...tree.gridProps({ movable: canEditDocs })}
@@ -115,8 +114,8 @@ export function PagesTable() {
           rowHeight={pagesRowHeight}
           rowKeyGetter={rowKeyById}
           columns={columnState.columns}
-          isFiltered={!!q}
-          onResetFilters={() => setSearch({ q: '' })}
+          isFiltered={filters.isFiltered}
+          onResetFilters={filters.onResetFilters}
           {...(canEditDocs && { enableDragAutoScroll: true, onCellEdit, renderRowDragPreview })}
           emptyContent={<ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:page_other') }} />}
         />

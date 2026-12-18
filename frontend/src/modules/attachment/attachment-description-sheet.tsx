@@ -1,10 +1,9 @@
 // review:unreviewed
 
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import i18n from 'i18next';
 import { Suspense } from 'react';
 import type { Attachment } from 'sdk';
-import { hierarchy } from 'shared';
 import { isTouchInteraction } from '~/lib/input-modality';
 import { attachmentsCanonicalOptions, useAttachmentUpdateMutation } from '~/modules/attachment/query';
 import { BlockNoteFullHtml } from '~/modules/common/blocknote/lazy-full-html';
@@ -14,13 +13,11 @@ import { MiddleCut } from '~/modules/common/middle-cut';
 import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
 import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { useCan } from '~/modules/entities/use-can';
-import { membersListQueryOptions } from '~/modules/memberships/query';
-import type { Member } from '~/modules/memberships/types';
-import { listRows } from '~/query/lists/list-data';
+import { useMentionMembers } from '~/modules/memberships/use-mention-members';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
-/** Mention candidates come from the row's home channel, its deepest ancestor; with Yjs off, the mutation saves. */
+/** With Yjs off, the mutation saves. */
 function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Attachment }) {
   const { tenantId, organizationId } = openedRow;
   // Read live: the sheet content is built once, and the editor and the save compare with the stored text.
@@ -29,20 +26,10 @@ function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Atta
     select: ({ results }) => results.find((item) => item.id === openedRow.id),
   });
   const attachment = liveRow ?? openedRow;
-  const [deepest] = hierarchy.resolveNonNullAncestors('attachment', attachment);
-  const homeId = deepest?.id ?? organizationId;
-  const homeType = deepest?.type ?? 'organization';
 
   const can = useCan();
   const canEdit = can('update', 'attachment', attachment);
-  // The home channel's ancestor ids are the attachment's own
-  const readsPeople = can('read', 'user', { ...attachment, id: homeId, entityType: homeType });
-
-  const membersQuery = useInfiniteQuery({
-    ...membersListQueryOptions({ channelId: homeId, channelType: homeType, tenantId, organizationId }),
-    enabled: readsPeople,
-  });
-  const members = listRows<Member>(membersQuery.data);
+  const members = useMentionMembers('attachment', attachment);
 
   const { mutate } = useAttachmentUpdateMutation(tenantId, organizationId);
   const onCommit = (description: string, collaborative: boolean) =>

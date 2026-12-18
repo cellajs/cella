@@ -3,6 +3,7 @@
 import type { QueryKey } from '@tanstack/react-query';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Column } from '~/modules/common/data-grid/types';
+import type { TableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 
 /** Grid columns with a required `key`; the grid filters out hidden entries. */
 export interface TableColumn<TData> extends Column<TData> {
@@ -24,6 +25,7 @@ export interface BaseTableBarProps<T, K> {
   queryKey: QueryKey;
   columnState: ColumnState<T>;
   clearSelection: () => void;
+  filters: TableBarFilters;
   searchVars: K;
   setSearch: (newValues: Partial<K>) => void;
 }

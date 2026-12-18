@@ -12,14 +12,14 @@ import type { AttachmentsSearch } from '~/modules/attachment/types';
 import { AlertBanner } from '~/modules/common/alerter/alert-banner';
 import { openDeleteDialog } from '~/modules/common/confirm/open-confirm';
 import { TableBarButton } from '~/modules/common/data-table/table-bar-button';
-import { TableBarShell, tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
+import { TableBarShell } from '~/modules/common/data-table/table-bar-shell';
 import type { BaseTableBarProps } from '~/modules/common/data-table/types';
 import { useCan } from '~/modules/entities/use-can';
 import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type AttachmentsTableBarProps = AttachmentsTableProps & BaseTableBarProps<Attachment, AttachmentsSearch>;
 
-export function AttachmentsTableBar({ channel, selected, searchVars, setSearch, columnState, clearSelection, queryKey }: AttachmentsTableBarProps) {
+export function AttachmentsTableBar({ channel, selected, searchVars, filters, columnState, clearSelection, queryKey }: AttachmentsTableBarProps) {
   const { t } = useTranslation();
   const canUpload = useCanUploadAttachments(channel);
   const { open } = useAttachmentsUploadDialog(channel);
@@ -28,8 +28,6 @@ export function AttachmentsTableBar({ channel, selected, searchVars, setSearch, 
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
 
   const total = useListQueryTotal(queryKey);
-
-  const barFilters = tableBarFilters({ searchVars, setSearch, clearSelection, reset: { q: '' } });
 
   const deletable = selected.filter((row) => can('delete', 'attachment', row));
 
@@ -44,8 +42,7 @@ export function AttachmentsTableBar({ channel, selected, searchVars, setSearch, 
 
   return (
     <TableBarShell
-      {...barFilters}
-      {...{ searchVars, total }}
+      {...{ filters, searchVars, total }}
       viewMenu={columnState}
       resource="c:attachment"
       searchName="attachmentSearch"

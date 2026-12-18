@@ -14,7 +14,7 @@ import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import type { CellEdit } from '~/modules/common/data-grid/types';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
 import { orderBySort } from '~/modules/common/data-table/order-by-sort';
-import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
+import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
@@ -45,7 +45,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
 
   const { q, orderBy } = search;
 
-  const columnState = useColumnVisibility(useColumns());
+  const columnState = useColumns();
   const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
   // The unfiltered list uses the canonical query, which the background fill prefetches.
@@ -61,7 +61,8 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const { isLoading, isFetching, error } = canonical;
   const paging = unfiltered ? { isLoading, isFetching, error, hasNextPage: false } : filtered.paging;
   const rows = unfiltered ? canonical.data : filtered.rows;
-  const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(rows);
+  const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '' } });
+  const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(rows, filters.filterKey);
 
   const onCellEdit = (attachment: Attachment, { columnKey }: CellEdit) => {
     if (columnKey === 'name') updateAttachment.mutate({ id: attachment.id, ops: { name: attachment.name } });
@@ -74,7 +75,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
       <AttachmentsTableBar
         searchVars={{ q, orderBy }}
         queryKey={unfiltered ? canonicalOptions.queryKey : queryOptions.queryKey}
-        {...{ channel, selected, setSearch, columnState, clearSelection }}
+        {...{ channel, selected, filters, setSearch, columnState, clearSelection }}
       />
       <SearchScope q={q}>
         <DataTable<Attachment>
@@ -84,8 +85,8 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
             rowKeyGetter: rowKeyById,
             columns: columnState.columns,
             paging,
-            isFiltered: !!q,
-            onResetFilters: () => setSearch({ q: '' }),
+            isFiltered: filters.isFiltered,
+            onResetFilters: filters.onResetFilters,
             selectedRows: selectedRowIds,
             onSelectedRowsChange,
             sortColumns,

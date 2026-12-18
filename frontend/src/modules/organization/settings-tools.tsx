@@ -3,7 +3,6 @@
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import type { Organization } from 'sdk';
 import { appConfig } from 'shared';
-import type { CallbackArgs } from '~/modules/common/form/types';
 import { ToolCard } from '~/modules/common/tool-card';
 import { DeleteToolCard, HideForMe } from '~/modules/entities/channel-settings-tools';
 import { DeleteChannels } from '~/modules/entities/delete-channels';
@@ -22,12 +21,11 @@ function useSlugChangeCallback(organization: EnrichedOrganization) {
   const navigate = useNavigate();
   const router = useRouter();
 
-  return (args: CallbackArgs<Organization>) => {
-    if (args.status !== 'success') return;
-    if (organization.slug === args.data.slug) return void router.invalidate();
+  return (saved: Organization) => {
+    if (organization.slug === saved.slug) return void router.invalidate();
     void navigate({
       to: '/$tenantId/$organizationSlug/organization/settings',
-      params: { tenantId: organization.tenantId, organizationSlug: args.data.slug },
+      params: { tenantId: organization.tenantId, organizationSlug: saved.slug },
       hash: '',
       replace: true,
     });
@@ -35,19 +33,19 @@ function useSlugChangeCallback(organization: EnrichedOrganization) {
 }
 
 export function OrganizationGeneralCard({ organization }: OrganizationCardProps) {
-  const callback = useSlugChangeCallback(organization);
+  const onSaved = useSlugChangeCallback(organization);
   return (
     <ToolCard title="c:general" formId={updateOrganizationFormId(organization.id)}>
-      <UpdateOrganizationForm organization={organization} callback={callback} />
+      <UpdateOrganizationForm organization={organization} onSaved={onSaved} />
     </ToolCard>
   );
 }
 
 export function OrganizationDetailsCard({ organization }: OrganizationCardProps) {
-  const callback = useSlugChangeCallback(organization);
+  const onSaved = useSlugChangeCallback(organization);
   return (
     <ToolCard title="c:details" formId={updateOrganizationDetailsFormId(organization.id)}>
-      <UpdateOrganizationDetailsForm organization={organization} callback={callback} />
+      <UpdateOrganizationDetailsForm organization={organization} onSaved={onSaved} />
     </ToolCard>
   );
 }

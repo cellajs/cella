@@ -9,7 +9,6 @@ import { hierarchy } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { z } from 'zod';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
-import type { CallbackArgs } from '~/modules/common/form/types';
 import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
@@ -28,7 +27,7 @@ import { Switch } from '~/modules/ui/switch';
 import { formResolver } from '~/utils/form-resolver';
 
 interface CreateOrganizationFormProps {
-  callback?: (args: CallbackArgs<Organization>) => void;
+  onCreated: (organization: Organization) => void;
 }
 
 // The body takes one item: a tenant holds one organization.
@@ -39,7 +38,7 @@ type FormValues = z.infer<typeof formSchema>;
 // The dialog's id too.
 const formId = 'create-organization';
 
-function CreateOrganizationForm({ callback }: CreateOrganizationFormProps) {
+function CreateOrganizationForm({ onCreated }: CreateOrganizationFormProps) {
   const { t } = useTranslation();
   const overlay = useOverlayClose();
 
@@ -56,7 +55,7 @@ function CreateOrganizationForm({ callback }: CreateOrganizationFormProps) {
     form.reset();
     toaster.success(t('c:success.create_resource', { resource: t('c:organization') }));
     overlay?.close();
-    callback?.({ data: createdOrganization, status: 'success' });
+    onCreated(createdOrganization);
   };
 
   // Each organization lives in a tenant of its own.
@@ -113,13 +112,9 @@ function CreateOrganizationForm({ callback }: CreateOrganizationFormProps) {
   );
 }
 
-export function openCreateOrganizationDialog(triggerRef: TriggerRef, onCreated?: (organization: Organization) => void) {
+export function openCreateOrganizationDialog(triggerRef: TriggerRef, onCreated: (organization: Organization) => void) {
   const title = i18n.t('c:create_resource', { resource: i18n.t('c:organization') });
-  const callback = (args: CallbackArgs<Organization>) => {
-    if (args.status === 'success') onCreated?.(args.data);
-  };
-
-  dialoger.getState().create(<CreateOrganizationForm callback={callback} />, {
+  dialoger.getState().create(<CreateOrganizationForm onCreated={onCreated} />, {
     id: formId,
     triggerRef,
     className: 'sm:max-w-2xl',

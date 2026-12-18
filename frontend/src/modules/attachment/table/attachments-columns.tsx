@@ -14,6 +14,7 @@ import { EditCellInput } from '~/modules/common/data-grid/edit-cell-input';
 import { dateColumn, ellipsisColumn } from '~/modules/common/data-table/columns';
 import type { EllipsisOption } from '~/modules/common/data-table/table-ellipsis';
 import type { TableColumn } from '~/modules/common/data-table/types';
+import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
 import { HighlightText, MatchReason } from '~/modules/common/match-highlight/highlight-text';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { useCan } from '~/modules/entities/use-can';
@@ -35,7 +36,7 @@ const isOutsideSeenWindow = (createdAt: string | null | undefined) => {
   return Date.now() - createdTime > seenWindowMs;
 };
 
-export const useColumns = (): TableColumn<Attachment>[] => {
+export const useColumns = () => {
   const { t } = useTranslation();
 
   const can = useCan();
@@ -72,7 +73,7 @@ export const useColumns = (): TableColumn<Attachment>[] => {
     renderCell: ({ row }) => <ShareStatusLabel row={row} />,
   };
 
-  return [
+  const columns: TableColumn<Attachment>[] = [
     checkboxColumn(),
     {
       key: 'thumbnail',
@@ -179,4 +180,6 @@ export const useColumns = (): TableColumn<Attachment>[] => {
       renderCell: ({ row, tabIndex }) => row.updatedBy && <ActorCell actor={row.updatedBy} tabIndex={tabIndex} />,
     },
   ];
+
+  return useColumnVisibility(columns);
 };

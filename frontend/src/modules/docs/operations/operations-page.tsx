@@ -8,6 +8,7 @@ import { scrollToSectionById } from '~/hooks/scroll-spy';
 import { useScrollSpy } from '~/hooks/use-scroll-spy';
 import { useSearchParams } from '~/hooks/use-search-params';
 import { NoRows } from '~/modules/common/data-table/no-rows';
+import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { FocusViewContainer } from '~/modules/common/focus-view';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { ScrollReset } from '~/modules/common/scroll-reset';
@@ -25,6 +26,7 @@ export function OperationsPage() {
   const { t } = useTranslation();
   const { search, setSearch } = useSearchParams({ schema: operationsRouteSearchParamsSchema, from: '/_public/docs/operations' });
   const { q, filter, operationTag: activeTag } = search;
+  const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', filter: undefined } });
 
   const { data: operations } = useSuspenseQuery(operationsQueryOptions);
   const { data: operationsByTag } = useSuspenseQuery(operationsByTagQueryOptions);
@@ -59,7 +61,7 @@ export function OperationsPage() {
       <ScrollReset>
         {/* No gap: the sticky box's sentinel keeps the bar at the table view's height */}
         <FocusViewContainer className="gap-0">
-          <OperationsBar {...{ operations, total, setSearch }} search={{ q, filter }} sticky />
+          <OperationsBar {...{ operations, total, filters, setSearch }} search={{ q, filter }} sticky />
 
           <SearchScope q={q}>
             {sections.length > 0 ? (
@@ -70,7 +72,7 @@ export function OperationsPage() {
                 ))}
               </div>
             ) : (
-              <NoRows isFiltered />
+              <NoRows isFiltered={filters.isFiltered} onResetFilters={filters.onResetFilters} />
             )}
           </SearchScope>
         </FocusViewContainer>

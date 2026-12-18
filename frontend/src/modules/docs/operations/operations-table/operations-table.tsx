@@ -7,6 +7,7 @@ import { useSearchParams } from '~/hooks/use-search-params';
 import type { SortColumn } from '~/modules/common/data-grid/types';
 import { DataTable } from '~/modules/common/data-table/data-table';
 import { orderBySort } from '~/modules/common/data-table/order-by-sort';
+import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { FocusViewContainer } from '~/modules/common/focus-view';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { ScrollReset } from '~/modules/common/scroll-reset';
@@ -60,6 +61,7 @@ export function OperationsTable() {
 
   const columnState = useColumns(extensions, tagKinds);
 
+  const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', filter: undefined } });
   const filteredOperations = filterOperations(operations, { q, filter });
   const sortedOperations = sortOperations(filteredOperations, sortColumns);
 
@@ -72,14 +74,14 @@ export function OperationsTable() {
 
       <ScrollReset>
         <FocusViewContainer>
-          <OperationsBar total={filteredOperations.length} search={{ q, filter }} {...{ operations, setSearch, columnState }} />
+          <OperationsBar total={filteredOperations.length} search={{ q, filter }} {...{ operations, filters, setSearch, columnState }} />
           <SearchScope q={q}>
             <DataTable<GenOperationSummary>
               columns={columnState.columns}
               rows={sortedOperations}
               rowKeyGetter={(row) => row.hash}
-              isFiltered={!!q || !!filter}
-              onResetFilters={() => setSearch({ q: '', filter: undefined })}
+              isFiltered={filters.isFiltered}
+              onResetFilters={filters.onResetFilters}
               rowHeight={42}
               resetWidthsKey={focusView ? 'focus' : 'normal'}
               sortColumns={sortColumns}

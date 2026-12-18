@@ -36,13 +36,13 @@ export const unsavedFormIdOf = (meta: MutationMeta | undefined) => {
 /** Moves a form's oldest waiting create into its unsaved values, once they are empty and no submitted copy is closing. */
 export const landRefusedValues = (formId: string) => {
   if (closingCopies.has(formId)) return;
-  const { forms, resetForm, restoreForm } = unsavedStore.getState();
+  const { forms, resetForm, setForm } = unsavedStore.getState();
   const keys = Object.keys(forms).filter((key) => key.startsWith(waitingPrefix(formId)));
   const landing = forms[formId] ? undefined : keys[0];
   if (landing) {
     const values = forms[landing];
     resetForm(landing);
-    restoreForm(formId, values);
+    setForm(formId, values);
   }
   for (const key of keys) {
     const settle = settleByUnsavedKey.get(key);

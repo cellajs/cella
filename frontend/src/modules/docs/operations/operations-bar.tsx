@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { ListIcon, TableIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { GenOperationSummary } from 'sdk/docs-types';
-import { TableBarShell, tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
+import { type TableBarFilters, TableBarShell } from '~/modules/common/data-table/table-bar-shell';
 import type { ColumnState } from '~/modules/common/data-table/types';
 import { TooltipButton } from '~/modules/common/tooltip-button';
 import { useOperationFilterOptions } from '~/modules/docs/operations/operations-filter';
@@ -41,21 +41,20 @@ interface OperationsBarProps {
   operations: GenOperationSummary[];
   total: number;
   search: OperationSearch;
+  filters: TableBarFilters;
   setSearch: (values: OperationSearch) => void;
   columnState?: ColumnState<GenOperationSummary>;
   sticky?: boolean;
 }
 
-export function OperationsBar({ operations, total, search, setSearch, columnState, sticky }: OperationsBarProps) {
+export function OperationsBar({ operations, total, search, filters, setSearch, columnState, sticky }: OperationsBarProps) {
   const { t } = useTranslation();
-  const barFilters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', filter: undefined } });
   const filterOptions = useOperationFilterOptions(operations);
   const pickedFilter = filterOptions.find((option) => option.value === search.filter);
 
   return (
     <TableBarShell
-      {...barFilters}
-      {...{ total, sticky }}
+      {...{ filters, total, sticky }}
       viewMenu={columnState}
       searchVars={search}
       resource="c:operation"

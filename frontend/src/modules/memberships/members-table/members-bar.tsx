@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { appConfig, hierarchy } from 'shared';
 import { openDeleteDialog } from '~/modules/common/confirm/open-confirm';
 import { TableBarButton } from '~/modules/common/data-table/table-bar-button';
-import { TableBarShell, tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
+import { TableBarShell } from '~/modules/common/data-table/table-bar-shell';
 import type { BaseTableBarProps } from '~/modules/common/data-table/types';
 import { NamedText } from '~/modules/common/named-text';
 import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
@@ -31,6 +31,7 @@ export function MembersTableBar({
   channel,
   selected,
   searchVars,
+  filters,
   setSearch,
   queryKey,
   columnState,
@@ -46,17 +47,13 @@ export function MembersTableBar({
   const inviteContainerRef = useRef<HTMLDivElement>(null);
 
   const { q, role, orderBy } = searchVars;
-  const barFilters = tableBarFilters({ searchVars, setSearch, clearSelection, reset: { q: '', role: undefined } });
 
   const organizationId = channelOrganizationId(channel);
 
   const searchFilters = useRoleSearchFilter({
     roles: hierarchy.getRoles(channel.entityType),
     value: role,
-    onChange: (role) => {
-      clearSelection();
-      setSearch({ role });
-    },
+    onChange: (role) => setSearch({ role }),
   });
 
   const confirmRemove = () =>
@@ -88,13 +85,12 @@ export function MembersTableBar({
 
   return (
     <TableBarShell
-      {...barFilters}
-      {...{ searchVars, total }}
+      {...{ filters, searchVars, total }}
       resource="c:member"
       searchName="memberSearch"
       action={canUpdate ? { icon: UserRoundPlusIcon, label: t('c:invite'), onClick: openInvite } : undefined}
       floatAction={ownsPage}
-      countExtra={canUpdate && !barFilters.isFiltered && <ChannelInvitationsCount channel={channel} />}
+      countExtra={canUpdate && !filters.isFiltered && <ChannelInvitationsCount channel={channel} />}
       searchFilters={searchFilters}
       viewMenu={{
         ...columnState,

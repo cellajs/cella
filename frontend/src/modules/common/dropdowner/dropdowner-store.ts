@@ -50,7 +50,10 @@ interface DropdownerStoreState {
   back: () => void;
   remove: (id: string, opts?: CloseOptions) => void;
   removeAll: (opts?: CloseOptions) => void;
-  /** Closes the dropdown after its action worked; the trigger shows a check and a `label` tip for a moment. */
+  /**
+   * Closes the dropdown after its action worked; the trigger shows a check and a `label` tip for a moment.
+   * The tip is announced: a copy in the menu goes through `DropdownCopyItem`, whose clipboard write announces nothing.
+   */
   complete: (label: string) => void;
   drop: (id?: string) => void;
   get: (id: string) => InternalDropdown | undefined;

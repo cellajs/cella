@@ -7,7 +7,6 @@ import type { Organization } from 'sdk';
 import { zUpdateOrganizationBody } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import { z } from 'zod';
-import type { CallbackArgs } from '~/modules/common/form/types';
 import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
 import { AvatarFormField } from '~/modules/common/form-fields/avatar-form-field';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
@@ -47,12 +46,12 @@ type FormValues = z.infer<typeof formSchema>;
 
 interface UpdateOrganizationFormProps {
   organization: Organization;
-  callback?: (args: CallbackArgs<Organization>) => void;
+  onSaved: (organization: Organization) => void;
 }
 
 export const updateOrganizationFormId = (organizationId: string) => `update-organization-${organizationId}`;
 
-export function UpdateOrganizationForm({ organization, callback }: UpdateOrganizationFormProps) {
+export function UpdateOrganizationForm({ organization, onSaved }: UpdateOrganizationFormProps) {
   const { t, i18n } = useTranslation();
   const { mutate, isPending } = useOrganizationUpdateMutation();
   const languagesId = useId();
@@ -75,7 +74,7 @@ export function UpdateOrganizationForm({ organization, callback }: UpdateOrganiz
         onSuccess: (updatedOrganization) => {
           form.reset(formValuesOf(formSchema, updatedOrganization));
           toaster.success(t('c:success.update_resource', { resource: t('c:organization') }));
-          callback?.({ data: updatedOrganization, status: 'success' });
+          onSaved(updatedOrganization);
         },
       },
     );
