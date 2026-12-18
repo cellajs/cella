@@ -857,7 +857,7 @@
       },
       {
         "table": "users",
-        "what": "Accounts with no membership and no system role",
+        "what": "Accounts with no membership, no invitation and no system role",
         "period": "inactiveAccountDays",
         "days": 730,
         "anchor": "lastSeen",

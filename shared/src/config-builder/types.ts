@@ -191,7 +191,7 @@ export interface RetentionConfig {
   demoTenantDays: number;
   /**
    * A channel below the organization is archived once nothing was created or edited in or below it this long, and no
-   * one joined it. An unarchive starts the period again.
+   * one joined or was invited. An unarchive starts the period again, and so does its tenant's return from a closure.
    */
   quietChannelDays: number;
   /** An archived channel below the organization, with all it holds, from its archive; an unarchive keeps it. */
@@ -201,7 +201,7 @@ export interface RetentionConfig {
    * `deletedDays` then holds it, restorable.
    */
   quietOrganizationDays: number;
-  /** An account with no membership and no system role, from when its holder was last seen. */
+  /** An account with no membership, no invitation and no system role, from when its holder was last seen. */
   inactiveAccountDays: number;
   /** Sessions, single-use tokens, API keys and OAuth server records, from their end or use; an API key that never ends stays. */
   signInRecordDays: number;

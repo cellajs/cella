@@ -338,15 +338,28 @@ describe('runRetention() row rules', () => {
       signedInRecently: await account(unseen, { lastSignInAt: inside(retention.inactiveAccountDays) }),
       young: await account(inside(retention.inactiveAccountDays)),
       member: await account(unseen),
+      invited: await account(unseen),
       systemAdmin: await account(unseen),
     };
     await member(accounts.member, organization, unseen);
+    const invite = ({ id, tenantId }: { id: string; tenantId: string }, userId: string | null) =>
+      db.insert(invitationsTable).values({
+        email: `${generateId()}@retention.test`,
+        channelId: id,
+        organizationId: id,
+        tenantId,
+        channelType: 'organization',
+        role: memberRole,
+        userId,
+        createdBy: user.id,
+      });
+    await invite(organization, accounts.invited);
     await grantSystemAdmin({ id: accounts.systemAdmin });
     const accountIds = Object.values(accounts);
     cases.push({
       rule: 'inactive accounts',
       remaining: async () => (await db.select({ id: usersTable.id }).from(usersTable).where(inArray(usersTable.id, accountIds))).map((row) => row.id),
-      kept: [accounts.seenRecently, accounts.signedInRecently, accounts.young, accounts.member, accounts.systemAdmin],
+      kept: [accounts.seenRecently, accounts.signedInRecently, accounts.young, accounts.member, accounts.invited, accounts.systemAdmin],
       removed: [accounts.unseen, accounts.seenLongAgo],
     });
     // What a removed account wrote keeps its writer.
@@ -384,7 +397,10 @@ describe('runRetention() row rules', () => {
       suspended: await tenantOf(quiet, { status: 'suspended' }),
       visited: await tenantOf(quiet),
       joined: await tenantOf(quiet),
+      invited: await tenantOf(quiet),
       written: await tenantOf(quiet),
+      // No active day is recorded in a test tenant: nobody knows it is unused.
+      uncounted: await tenantOf(quiet, { kind: 'test' }),
     };
     // The quiet one holds only old signs of use, and counters a flush wrote today.
     await member(crowded.id, tenants.quiet, quiet);
@@ -393,6 +409,7 @@ describe('runRetention() row rules', () => {
       { userId: user.id, organizationId: tenants.visited.id, lastDay: recently.toISOString().slice(0, 10) },
     ]);
     await member(user.id, tenants.joined, recently);
+    await invite(tenants.invited, null);
     await db.insert(channelCountersTable).values([
       { channelKey: tenants.quiet.id, counts: { 'e:c:attachment': 3, 'e:li:h:attachment': quiet.getTime(), 'e:lu:h:attachment': quiet.getTime() } },
       { channelKey: tenants.written.id, counts: { 'e:lu:h:attachment': recently.getTime() } },
@@ -543,6 +560,7 @@ describe('runRetention() archive of quiet channels', () => {
       expiresAt?: string;
       createdAt?: Date;
       updatedAt?: Date;
+      updatedBy?: string;
     }
     const rows: Record<keyof typeof tables, Row[]> = { organization: [], course: [], courseSection: [], project: [] };
     const add = (type: keyof typeof tables, row: Omit<Row, 'id'> = {}) => {
@@ -554,52 +572,54 @@ describe('runRetention() archive of quiet channels', () => {
       counterKeys.push(channelKey);
       await db.insert(channelCountersTable).values({ channelKey, counts: { 'e:c:item': 2, 'e:li:h:item': at.getTime() } });
     };
-    const organization = async () => {
+    const longAgo = outside(retention.quietOrganizationDays);
+    const organization = async (values: Partial<InsertTenantModel> = {}) => {
       const [tenant] = await db
         .insert(tenantsTable)
-        .values({ createdAt: outside(retention.quietOrganizationDays).toISOString() })
+        .values({ createdAt: longAgo.toISOString(), statusChangedAt: longAgo.toISOString(), ...values })
         .returning();
       tenantIds.push(tenant.id);
-      return {
-        tenantId: tenant.id,
-        organizationId: add('organization', { tenantId: tenant.id, createdAt: outside(retention.quietOrganizationDays) }),
-      };
+      return { tenantId: tenant.id, organizationId: add('organization', { tenantId: tenant.id, createdAt: longAgo }) };
     };
     const busy = await organization();
-    const dead = await organization();
-    const inBusy = { organizationId: busy.organizationId };
 
     // Nothing changed anywhere in it: the course alone is archived, and closes what is inside it.
-    const inDead = { organizationId: dead.organizationId, createdAt: outside(retention.quietOrganizationDays) };
-    const deadCourse = add('course', inDead);
-    const deadSection = add('courseSection', { ...inDead, courseId: deadCourse });
-    add('project', { ...inDead, courseId: deadCourse, courseSectionId: deadSection });
+    const dead = { ...(await organization()), createdAt: longAgo };
+    const deadCourse = add('course', dead);
+    const deadSection = add('courseSection', { ...dead, courseId: deadCourse });
+    add('project', { ...dead, courseId: deadCourse, courseSectionId: deadSection });
+
+    // A tenant that is closed, or was until lately, keeps its channels open however quiet.
+    add('course', await organization({ status: 'suspended' }));
+    add('course', await organization({ statusChangedAt: recent.toISOString(), updatedAt: recent.toISOString() }));
 
     // A product written two levels down keeps every channel above it open.
-    const busyCourse = add('course', inBusy);
-    const busySection = add('courseSection', { ...inBusy, courseId: busyCourse });
-    await counters(add('project', { ...inBusy, courseId: busyCourse, courseSectionId: busySection }), recent);
+    const busyCourse = add('course', busy);
+    const busySection = add('courseSection', { ...busy, courseId: busyCourse });
+    await counters(add('project', { ...busy, courseId: busyCourse, courseSectionId: busySection }), recent);
 
     // One section was edited: it and its course stay open, its quiet sibling is archived on its own.
-    const partCourse = add('course', inBusy);
-    const quietSection = add('courseSection', { ...inBusy, courseId: partCourse });
-    add('courseSection', { ...inBusy, courseId: partCourse, updatedAt: recent });
+    const partCourse = add('course', busy);
+    const quietSection = add('courseSection', { ...busy, courseId: partCourse });
+    add('courseSection', { ...busy, courseId: partCourse, updatedAt: recent });
 
-    // The last write of an archived channel is its archive, which is no change in the course.
-    const courseOfArchived = add('course', inBusy);
-    const archivedSection = add('courseSection', { ...inBusy, courseId: courseOfArchived, archived: true, expiresAt: earlierEnd, updatedAt: recent });
+    // The last write of a section the job archived is that archive: no change in its course. A person's archive is one.
+    const courseOfArchived = add('course', busy);
+    const archivedSection = add('courseSection', { ...busy, courseId: courseOfArchived, archived: true, expiresAt: earlierEnd, updatedAt: recent });
+    const archivedByHand = { ...busy, archived: true, expiresAt: earlierEnd, updatedAt: recent, updatedBy: generateId() };
+    const handArchivedSection = add('courseSection', { ...archivedByHand, courseId: add('course', busy) });
 
     // An unarchive is a write of the course, and a project made in a course a change in it.
-    add('course', { ...inBusy, updatedAt: recent });
-    add('project', { ...inBusy, courseId: add('course', inBusy), createdAt: recent });
+    add('course', { ...busy, updatedAt: recent });
+    add('project', { ...busy, courseId: add('course', busy), createdAt: recent });
 
     // Old product moments in counters a flush wrote today: no change.
-    const courseOfOldProducts = add('course', inBusy);
+    const courseOfOldProducts = add('course', busy);
     await counters(courseOfOldProducts, old);
 
     // Inside a course a person archived: the project stays open, and the course keeps its own end.
-    const archivedCourse = add('course', { ...inBusy, archived: true, expiresAt: earlierEnd });
-    add('project', { ...inBusy, courseId: archivedCourse });
+    const archivedCourse = add('course', { ...busy, archived: true, expiresAt: earlierEnd });
+    add('project', { ...busy, courseId: archivedCourse });
 
     const literal = (value: string | boolean | undefined) =>
       value === undefined ? 'NULL' : typeof value === 'boolean' ? String(value) : `'${value}'`;
@@ -613,8 +633,8 @@ describe('runRetention() archive of quiet channels', () => {
         );
         for (const row of rows[type]) {
           const values = [row.id, row.tenantId, row.organizationId, row.courseId, row.courseSectionId, row.archived ?? false, row.expiresAt];
-          const stamps = [(row.createdAt ?? old).toISOString(), row.updatedAt?.toISOString()];
-          await tx.execute(sql.raw(`INSERT INTO ${table} VALUES (${[...values, ...stamps].map(literal).join(', ')}, NULL)`));
+          const stamps = [(row.createdAt ?? old).toISOString(), row.updatedAt?.toISOString(), row.updatedBy];
+          await tx.execute(sql.raw(`INSERT INTO ${table} VALUES (${[...values, ...stamps].map(literal).join(', ')})`));
         }
       }
       for (const type of ['course', 'courseSection', 'project']) await tx.execute(sql.raw(quietChannelBatchSql(type, tables, deepHierarchy)));
@@ -627,8 +647,8 @@ describe('runRetention() archive of quiet channels', () => {
       return { archived: archived.rows, quietTenants: quietTenants.rows.map((row) => row.id) };
     });
 
-    const byHand = [archivedSection, archivedCourse];
-    const byJob = archived.filter((row) => !byHand.includes(row.id));
+    const archivedBefore = [archivedSection, handArchivedSection, archivedCourse];
+    const byJob = archived.filter((row) => !archivedBefore.includes(row.id));
     expect(byJob.map((row) => row.id).sort()).toEqual([deadCourse, quietSection, courseOfArchived, courseOfOldProducts].sort());
 
     const end = Date.now() + retention.archivedChannelDays * day;
@@ -636,11 +656,11 @@ describe('runRetention() archive of quiet channels', () => {
       expect(row.updated_by).toBeNull();
       expect(Math.abs(new Date(row.expires_at).getTime() - end)).toBeLessThan(day);
     }
-    // An archive a person made keeps its end.
-    for (const row of archived.filter((row) => byHand.includes(row.id))) expect(new Date(row.expires_at).getTime()).toBe(Date.parse(earlierEnd));
+    // An earlier archive keeps its end.
+    for (const row of archived.filter((row) => archivedBefore.includes(row.id)))
+      expect(new Date(row.expires_at).getTime()).toBe(Date.parse(earlierEnd));
 
     // The job's own archive of the dead course is no change in its organization.
-    expect(quietTenants).toContain(dead.tenantId);
-    expect(quietTenants).not.toContain(busy.tenantId);
+    expect(quietTenants).toEqual([dead.tenantId]);
   });
 });

@@ -57,12 +57,7 @@ export function RetentionEntities() {
       {retentionSchedule.entities.flatMap((entity) => {
         const { entityType, kind, hold, quiet, archived, unreferenced } = entity;
         const removedHours = hold ? hoursUntilRemoved(hold) : 0;
-        // An unreferenced row becomes a tombstone first, which the hold then keeps.
-        const unreferencedHours = unreferenced ? hoursUntilRemoved(unreferenced) + removedHours : 0;
-        const archivedHours = archived ? hoursUntilRemoved(archived) : 0;
-        // A quiet channel is archived first and a quiet tenant deleted, which the archive period or the hold then keeps.
-        const quietHours = quiet ? hoursUntilRemoved(quiet) + (archived ? archivedHours : removedHours) : 0;
-        const ruleRow = (rule: string, text: string, hours: number) => (
+        const ruleRow = (rule: string, text: string | undefined, hours: number) => (
           <tr key={`${entityType}-${rule}`}>
             <td>
               <code>{entityType}</code>
@@ -74,21 +69,24 @@ export function RetentionEntities() {
             <td>{duration(lastCopyHours(hours, entity.storage))}</td>
           </tr>
         );
+        // A quiet channel is archived first and a quiet tenant deleted, which the archive period or the hold then keeps.
+        const afterQuietHours = archived ? hoursUntilRemoved(archived) : removedHours;
         return [
-          <tr key={entityType}>
-            <td>
-              <code>{entityType}</code>
-            </td>
-            <td>{kind}</td>
-            <td>{hold && t(kind === 'tenant' ? 'c:docs.retention_hold_restorable' : 'c:docs.retention_hold_tombstone', { days: hold.days })}</td>
-            <td>{duration(removedHours)}</td>
-            <td>{stored(entity)}</td>
-            <td>{duration(lastCopyHours(removedHours, entity.storage))}</td>
-          </tr>,
-          unreferenced && ruleRow('unreferenced', t('c:docs.retention_unreferenced', { days: unreferenced.days }), unreferencedHours),
-          archived && ruleRow('archived', t('c:docs.retention_archived', { days: archived.days }), archivedHours),
+          ruleRow(
+            'hold',
+            hold && t(kind === 'tenant' ? 'c:docs.retention_hold_restorable' : 'c:docs.retention_hold_tombstone', { days: hold.days }),
+            removedHours,
+          ),
+          // An unreferenced row becomes a tombstone first, which the hold then keeps.
+          unreferenced &&
+            ruleRow('unreferenced', t('c:docs.retention_unreferenced', { days: unreferenced.days }), hoursUntilRemoved(unreferenced) + removedHours),
+          archived && ruleRow('archived', t('c:docs.retention_archived', { days: archived.days }), hoursUntilRemoved(archived)),
           quiet &&
-            ruleRow('quiet', t(archived ? 'c:docs.retention_quiet_channel' : 'c:docs.retention_quiet_tenant', { days: quiet.days }), quietHours),
+            ruleRow(
+              'quiet',
+              t(kind === 'tenant' ? 'c:docs.retention_quiet_tenant' : 'c:docs.retention_quiet_channel', { days: quiet.days }),
+              hoursUntilRemoved(quiet) + afterQuietHours,
+            ),
         ];
       })}
     </ScheduleTable>

@@ -12,17 +12,17 @@ import { TimeSpan } from '#/utils/time-span';
 const batchSize = 100;
 
 /**
- * Deletes the accounts with no membership and no system role whose holder was last seen over `inactiveAccountDays`
- * ago. What an account wrote keeps its writer: the actor row stays, as after any account delete.
+ * Deletes the accounts with no membership, no invitation and no system role whose holder was last seen over
+ * `inactiveAccountDays` ago. What an account wrote keeps its writer: the actor row stays, as after any account delete.
  */
-export async function removeInactiveAccounts(ctx: DbContext): Promise<void> {
+export async function deleteInactiveAccounts(ctx: DbContext): Promise<void> {
   const seenBefore = isoDateAgo(new TimeSpan(appConfig.retention.inactiveAccountDays, 'd'));
-  let removed = 0;
+  let deleted = 0;
   let userIds: string[];
   do {
     userIds = await findInactiveAccountIds(ctx, { seenBefore, limit: batchSize });
     if (userIds.length) await deleteAccounts(ctx, { userIds });
-    removed += userIds.length;
+    deleted += userIds.length;
   } while (userIds.length > 0);
-  if (removed) log.info('Inactive accounts removed', { count: removed });
+  if (deleted) log.info('Inactive accounts deleted', { count: deleted });
 }

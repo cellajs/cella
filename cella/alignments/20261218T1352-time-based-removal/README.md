@@ -30,7 +30,7 @@ No script: manual.
 3. Add `expiresAt: null` to each channel object the app builds by hand (a story, a test, a mock): the type check reports them.
 4. Date the channel rows a seed inserts below the organization from the seed's run (`createdAt: getIsoDate()`): a mock date lies past `quietChannelDays`, and the first nightly run archives the row.
 5. In a test that calls `runRetention()`, give each account it still reads a membership or a recent `actors.last_seen_at`: a mock account's creation lies past `inactiveAccountDays`.
-6. Move what a `<channelType>.deleted` handler of the app does beyond the database's cascade to a step of `appRetentionSteps` as well: the job removes a channel without the handlers.
+6. Give what a `<channelType>.deleted` handler of the app does beyond the database's cascade a step of `appRetentionSteps` too. The job removes a channel without the handlers, and the app's steps run before that removal: the step selects the rows itself (`archived AND expires_at < now()`).
 7. Tell users before the deploy: the privacy policy promises notice of a material change.
 
 ## Verify
@@ -41,3 +41,5 @@ pnpm sdk
 pnpm --filter backend test tests/retention-rules.test.ts
 pnpm check
 ```
+
+After the migration, `SELECT count(*) FROM "<table>" WHERE "archived" AND "expires_at" IS NULL` answers 0 for each channel table below the organization.

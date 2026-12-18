@@ -28,28 +28,21 @@ export const channelTableByType: Record<string, string> = Object.fromEntries(
 
 const channelTableNames = Object.values(channelTableByType);
 
-/** Product tables, whose tombstones go `tombstonePeriod` after the delete. */
+/** Product tables, whose tombstones go `lifecyclePeriods.tombstone` after the delete. */
 export const tombstoneTables = Object.values(productTables).map((table) => getTableName(table()));
 
-export const tombstonePeriod = { period: 'deletedDays', anchor: 'delete' } as const satisfies PeriodOf;
-
-/** Periods of the hourly `tenants-removal` job; the demo period sets `expiresAt` at a demo's creation. */
-export const tenantPeriods = {
-  deleted: { period: 'deletedDays', anchor: 'delete' },
-  demo: { period: 'demoTenantDays', anchor: 'creation' },
+/** The period and the anchor of each rule that is no entry of `sweepRules` or `expiryRules`; `RetentionConfig` says what each ends. */
+export const lifecyclePeriods = {
+  tombstone: { period: 'deletedDays', anchor: 'delete' },
+  unreferenced: { period: 'unusedDays', anchor: 'creation' },
+  /** The hourly `tenants-removal` job applies this one and `demoTenant`, which sets `expiresAt` at a demo's creation. */
+  deletedTenant: { period: 'deletedDays', anchor: 'delete' },
+  demoTenant: { period: 'demoTenantDays', anchor: 'creation' },
+  quietChannel: { period: 'quietChannelDays', anchor: 'lastChange' },
+  archivedChannel: { period: 'archivedChannelDays', anchor: 'archive' },
+  quietOrganization: { period: 'quietOrganizationDays', anchor: 'lastActivity' },
+  inactiveAccount: { period: 'inactiveAccountDays', anchor: 'lastSeen' },
 } as const satisfies Record<string, PeriodOf>;
-
-/** A channel below the organization is archived once quiet this long, then removed once archived this long. */
-export const channelPeriods = {
-  quiet: { period: 'quietChannelDays', anchor: 'lastChange' },
-  archived: { period: 'archivedChannelDays', anchor: 'archive' },
-} as const satisfies Record<string, PeriodOf>;
-
-/** A tenant is deleted once its organization was quiet this long; `tenantPeriods.deleted` then holds it. */
-export const quietOrganizationPeriod = { period: 'quietOrganizationDays', anchor: 'lastActivity' } as const satisfies PeriodOf;
-
-/** An account with no membership and no system role goes this long after its holder was last seen. */
-export const inactiveAccountPeriod = { period: 'inactiveAccountDays', anchor: 'lastSeen' } as const satisfies PeriodOf;
 
 /** Copies outside the database, which the deploy engine expires after `appConfig.retention.backupDays`. */
 export const copyRules = [
@@ -253,6 +246,3 @@ function resolveUnreferencedRules(): UnreferencedRule[] {
 }
 
 export const unreferencedRules = resolveUnreferencedRules();
-
-/** A row of an owned embedding that no existing host names is soft-deleted this long after its creation. */
-export const unreferencedPeriod = { period: 'unusedDays', anchor: 'creation' } as const satisfies PeriodOf;

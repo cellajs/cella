@@ -19,21 +19,17 @@ import { TimeSpan } from '#/utils/time-span';
 
 type ChannelRows = CapturedModel<ChannelEntityType>[];
 
-/** An archive starts the period after which the nightly `retention` job removes the channel; an unarchive ends it. */
-const archiveValues = (archived: boolean) => ({
-  archived,
-  expiresAt: archived ? isoDateIn(new TimeSpan(appConfig.retention.archivedChannelDays, 'd')) : null,
-});
-
 /**
  * Writes `archived` and its `expiresAt` on rows of one channel type and dispatches their `<type>.updated`.
  * @returns The ids it wrote: a row deleted since it was read is absent.
  */
 const writeArchived = async (txCtx: OrgContext, channelType: ChannelEntityType, rows: ChannelRows, archived: boolean) => {
   const table = channelTables[channelType]();
+  // An archive starts the period after which the nightly `retention` job removes the channel; an unarchive ends it.
+  const expiresAt = archived ? isoDateIn(new TimeSpan(appConfig.retention.archivedChannelDays, 'd')) : null;
   const written: ChannelRows = await txCtx.var.db
     .update(table)
-    .set({ ...archiveValues(archived), ...updateStamps(txCtx.var.actor.id) })
+    .set({ archived, expiresAt, ...updateStamps(txCtx.var.actor.id) })
     .where(
       inArray(
         table.id,

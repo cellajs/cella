@@ -13,6 +13,7 @@ import { writeTransaction } from '#/db/write-transaction';
 import { constraintErrorType } from '#/lib/error';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { lastPostedAtOrder, type MemberCountReads, memberCountsSelect } from '#/modules/memberships/helpers/member-counts';
+import { channelIdColumnsOf, type MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
 import { membershipBaseSelect } from '#/modules/memberships/helpers/select';
 import { deleteOpenInvitationsOfRemoved } from '#/modules/memberships/invitations-queries';
 import { type InsertMembershipModel, type MembershipModel, membershipsTable } from '#/modules/memberships/memberships-db';
@@ -565,4 +566,10 @@ export const findOrganizationIdsWhereSeen = async (ctx: DbContext, { userId, acc
     .from(membershipsTable)
     .where(and(eq(membershipsTable.userId, userId), readableMembershipsWhere(access)));
   return rows.map(({ organizationId }) => organizationId);
+};
+
+/** Ends the organization memberships that deleted channels below the organization brought along, in the transaction of their delete. */
+export const endBroughtAlongMembershipsOfChannels = async (ctx: DbContext, { channels }: { channels: MembershipChannel[] }): Promise<void> => {
+  const organizationIds = new Set(channels.map((channel) => channelIdColumnsOf(channel).organizationId));
+  for (const organizationId of organizationIds) await endBroughtAlongMemberships(ctx, { organizationId });
 };
