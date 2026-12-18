@@ -166,27 +166,26 @@ export function LtiConnectionsList({ organization }: { organization: EnrichedOrg
 
   return (
     <div className="flex flex-col gap-3">
-      <div>
-        <TileListHeading title={t('c:lti_connections')} count={connections.length}>
-          <Button className="-mr-2" variant="ghost" size="sm" loading={isPending} onClick={onCreateLink}>
-            <LinkIcon />
-            {t('c:connect')}
-          </Button>
-        </TileListHeading>
-        <p className="text-muted-foreground text-sm">{t('c:lti_connections.text')}</p>
-      </div>
+      <TileListHeading title={t('c:lti_connections')} count={connections.length} help={t('c:lti_connections.text')}>
+        <Button className="-mr-2" variant="ghost" size="sm" loading={isPending} onClick={onCreateLink}>
+          <LinkIcon />
+          {t('c:connect')}
+        </Button>
+      </TileListHeading>
       {link && (
         <div className="flex flex-col gap-2">
           <SecretBox value={link.url} />
           <p className="text-muted-foreground text-sm">{t('c:registration_link.text', { time: clockTime(new Date(link.expiresAt)) })}</p>
         </div>
       )}
-      {connections.length > 0 && (
+      {connections.length > 0 ? (
         <Accordion value={openTile} onValueChange={setOpenTile} className="flex flex-col gap-2">
           {connections.map((connection) => (
             <LtiConnectionTile key={connection.id} connection={connection} path={path} />
           ))}
         </Accordion>
+      ) : (
+        <p className="text-muted-foreground text-sm">{t('c:no_resource_yet', { resource: t('c:platform_other') })}</p>
       )}
     </div>
   );

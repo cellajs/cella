@@ -14,6 +14,8 @@ interface ExpandToggleProps {
   depth?: number;
   isLastChild?: boolean;
   parentIsLastChild?: boolean;
+  joinsToggleAbove: boolean;
+  joinsToggleBelow: boolean;
   /** Number of levels; rows on the last level draw thin and hollow */
   maxDepth?: number;
   tabIndex?: number;
@@ -34,22 +36,6 @@ const strokeThin = 1;
 /** Half the `size-5` chevron's height; elbows stop this far from the row center to clear the chevron. */
 const chevronHalf = 10;
 
-interface ConnectorPath {
-  d: string;
-  thin: boolean;
-}
-
-interface ConnectorGeometry {
-  showLineAbove: boolean;
-  showLineBelow: boolean;
-  hasChildren: boolean;
-  lineAboveIsThin: boolean;
-  lineBelowIsThin: boolean;
-  parentTrunkContinues: boolean;
-  solidTrunkBelow: boolean;
-  rowHeight: number;
-}
-
 /** Draw a vertical-tangent elbow from the previous row's track to the chevron's unclipped top edge. */
 function elbowAbovePath(xStart: number, xEnd: number, rowHeight: number): string {
   const yEnd = rowHeight / 2 - chevronHalf;
@@ -66,28 +52,6 @@ function elbowBelowPath(xStart: number, xEnd: number, rowHeight: number): string
   return `M ${xStart} ${yStart} C ${xStart} ${midY}, ${xEnd} ${midY}, ${xEnd} ${yStem} V ${rowHeight}`;
 }
 
-function buildConnectorPaths(g: ConnectorGeometry): ConnectorPath[] {
-  const paths: ConnectorPath[] = [];
-  const rowHeight = g.rowHeight;
-  const yMid = rowHeight / 2;
-
-  if (g.parentTrunkContinues) paths.push({ d: `M ${solidX} 0 V ${rowHeight}`, thin: false });
-
-  if (g.showLineAbove) {
-    const x = g.lineAboveIsThin ? thinX : solidX;
-    paths.push({ d: g.hasChildren ? elbowAbovePath(x, cx, rowHeight) : `M ${x} 0 V ${yMid}`, thin: g.lineAboveIsThin });
-  }
-
-  if (g.showLineBelow) {
-    const x = g.lineBelowIsThin ? thinX : solidX;
-    paths.push({ d: g.hasChildren ? elbowBelowPath(cx, x, rowHeight) : `M ${x} ${yMid} V ${rowHeight}`, thin: g.lineBelowIsThin });
-  }
-
-  if (g.solidTrunkBelow) paths.push({ d: elbowBelowPath(cx, solidX, rowHeight), thin: false });
-
-  return paths;
-}
-
 /** Root rows show only a chevron; deeper rows add solid or thin connector tracks and leaf bullets. */
 export function ExpandToggle({
   isExpanded,
@@ -96,6 +60,8 @@ export function ExpandToggle({
   depth = 0,
   isLastChild,
   parentIsLastChild,
+  joinsToggleAbove,
+  joinsToggleBelow,
   maxDepth,
   tabIndex,
   label,
@@ -103,30 +69,32 @@ export function ExpandToggle({
 }: ExpandToggleProps) {
   const { t } = useTranslation();
 
-  const showLineAbove = depth > 0;
-  // A line below joins the first child of an expanded parent, or the next sibling of a nested row.
-  const showLineBelow = (hasChildren && isExpanded) || (depth > 0 && !isLastChild);
-
   const isDeepest = maxDepth !== undefined && depth >= maxDepth - 1;
   const childIsDeepest = maxDepth !== undefined && depth + 1 >= maxDepth - 1;
-  // The line below is as thin as the row it joins: the first child when expanded, else the next sibling.
-  const lineBelowIsThin = hasChildren && isExpanded ? childIsDeepest : isDeepest;
-  const lineAboveIsThin = isDeepest;
-  // Keeps the depth-1 trunk continuous through a deepest row while its parent has siblings below.
-  const parentTrunkContinues = isDeepest && !parentIsLastChild;
-  // Keeps the centered trunk continuous to the next sibling when children sit on the thin track.
-  const solidTrunkBelow = hasChildren && isExpanded && !isLastChild && childIsDeepest;
+  const yMid = rowHeight / 2;
+  const paths: { d: string; thin: boolean }[] = [];
 
-  const paths = buildConnectorPaths({
-    showLineAbove,
-    showLineBelow,
-    hasChildren,
-    lineAboveIsThin,
-    lineBelowIsThin,
-    parentTrunkContinues,
-    solidTrunkBelow,
-    rowHeight,
-  });
+  // Keeps the depth-1 trunk continuous through a deepest row while its parent has siblings below.
+  if (isDeepest && !parentIsLastChild) paths.push({ d: `M ${solidX} 0 V ${rowHeight}`, thin: false });
+
+  // Between two toggles the elbow starts and ends on the center, which draws it straight.
+  if (depth > 0) {
+    const x = isDeepest ? thinX : solidX;
+    const d = hasChildren ? elbowAbovePath(joinsToggleAbove ? cx : x, cx, rowHeight) : `M ${x} 0 V ${yMid}`;
+    paths.push({ d, thin: isDeepest });
+  }
+
+  // A line below joins the first child of an expanded parent, or the next sibling of a nested row.
+  if ((hasChildren && isExpanded) || (depth > 0 && !isLastChild)) {
+    // The line below is as thin as the row it joins: the first child when expanded, else the next sibling.
+    const thin = hasChildren && isExpanded ? childIsDeepest : isDeepest;
+    const x = thin ? thinX : solidX;
+    const d = hasChildren ? elbowBelowPath(cx, joinsToggleBelow ? cx : x, rowHeight) : `M ${x} ${yMid} V ${rowHeight}`;
+    paths.push({ d, thin });
+  }
+
+  // Keeps the centered trunk continuous to the next sibling when children sit on the thin track.
+  if (hasChildren && isExpanded && !isLastChild && childIsDeepest) paths.push({ d: elbowBelowPath(cx, solidX, rowHeight), thin: false });
 
   return (
     <span className="relative flex size-full items-center justify-center">
