@@ -242,12 +242,6 @@ export const extractIdentifiers = async (ctx: RequestContext, identifiersToExtra
   return results;
 };
 
-/** {@link checkRateLimitStatus} for the request's IP. */
-export const checkIpRateLimitStatus = (ctx: RequestContext, rateLimiterHandler: RateLimiterHandler) => {
-  const ip = getIp(ctx);
-  return checkRateLimitStatus(rateLimiterHandler, keyPartOf('ip', ip ?? ''));
-};
-
 /** Reports whether the limiter refuses the next request for `rateLimitKey`, without counting one. */
 export const checkRateLimitStatus = async (
   { buckets }: RateLimiterHandler,

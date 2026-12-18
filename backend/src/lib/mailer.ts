@@ -7,7 +7,6 @@ import { chunks } from 'shared/utils/chunks';
 import { env } from '#/env';
 import { currentRequestDetails } from '#/lib/request-details';
 import { ambientRequest, log } from '#/utils/logger';
-import { sanitizeEmailSubject } from '#/utils/sanitize-email-subject';
 import { type SafeHtmlPolicy, sanitizeEmailHtml } from '../../emails/components/safe-html';
 import { emailFrame } from '../../emails/frame';
 import { escapeString } from '../../emails/renderer/escape-string';
@@ -88,6 +87,20 @@ const plainTextPart = (htmlContent: string, params: Record<string, unknown>) => 
   });
   return neutralizeBrevoTags(htmlToText(filled), { params: [] }, 'text');
 };
+
+const subjectMaxChars = 150;
+
+/** A one-line subject of at most `subjectMaxChars` characters, ending in `…` when cut. */
+function sanitizeEmailSubject(value: string): string {
+  const subject = value
+    .normalize('NFC')
+    .replace(/[\r\n]+/g, ' ') // no newlines in headers
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: explicit control-char strip is the purpose of this sanitizer.
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return subject.length > subjectMaxChars ? `${subject.slice(0, subjectMaxChars - 1)}…` : subject;
+}
 
 interface Batch {
   subject: string;

@@ -26,19 +26,15 @@ export function createUpdateSchema<T extends z.ZodRawShape>(opsShape: T) {
   return registerFieldOperations(z.object({ ops: partialOps, stx: stxBaseSchema }).superRefine(checkOps));
 }
 
-/** One row of a batch update: the single update's `{ ops, stx }` with the row's id. */
-export function createUpdateItemSchema<T extends z.ZodRawShape>(opsShape: T) {
-  const partialOps = z.object(opsShape).partial();
-  return z.object({ id: validUuidSchema, ops: partialOps, stx: stxBaseSchema }).superRefine(checkOps);
-}
-
 /** The terms every batch update route answers by, appended to its own first sentence in the route's `description`. */
 export const batchUpdateTerms =
   'A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.';
 
-/** A product's batch update body: its update items, each of a different row. */
-export const batchUpdateBodySchema = <T extends z.ZodType<{ id: string }>>(item: T) =>
-  item
+/** A product's batch update body: its rows, each the single update's `{ ops, stx }` with the id of a different row. */
+export const createBatchUpdateBodySchema = <T extends z.ZodRawShape>(opsShape: T) =>
+  z
+    .object({ id: validUuidSchema, ops: z.object(opsShape).partial(), stx: stxBaseSchema })
+    .superRefine(checkOps)
     .array()
     .min(1)
     .max(batchUpdateMax)

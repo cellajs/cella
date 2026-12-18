@@ -27,14 +27,14 @@ describe('HLC wire format', () => {
     const observed = `${Date.now() + maxClockSkewMs / 2}:0007:0abcd`;
     advanceClock(observed);
 
-    expect(compareHLC(generateServerHLC(), observed)).toBe(1);
+    expect(compareHLC(generateServerHLC('server'), observed)).toBe(1);
   });
 
   it("must not let one request's HLC timestamp move the server clock past the skew bound", () => {
     const bound = BigInt(Date.now() + maxClockSkewMs);
     for (const observed of ['9999999999999999:0000:abcde', `${Date.now() + maxClockSkewMs + 1000}:0000:abcde`]) {
       advanceClock(observed);
-      expect(parseHLC(generateServerHLC())?.timestamp).toBeLessThanOrEqual(bound);
+      expect(parseHLC(generateServerHLC('server'))?.timestamp).toBeLessThanOrEqual(bound);
     }
   });
 
@@ -42,7 +42,7 @@ describe('HLC wire format', () => {
     const observed = `${Date.now() + maxClockSkewMs / 2}:9999999999:abcde`;
     advanceClock(observed);
 
-    const next = generateServerHLC();
+    const next = generateServerHLC('server');
     expect(isValidHLC(next)).toBe(true);
     expect(compareHLC(next, observed)).toBe(1);
   });

@@ -1,10 +1,10 @@
 // review:unreviewed
 
-import { boolean, jsonb, type PgColumn, unique, varchar } from 'drizzle-orm/pg-core';
-import type { ChannelEntityType } from 'shared';
+import { sql } from 'drizzle-orm';
+import { boolean, jsonb, type PgColumn, text, unique, varchar } from 'drizzle-orm/pg-core';
+import { type ChannelEntityType, hierarchy } from 'shared';
 import type { ToolsConfig } from 'shared/tools-config';
 import { maxLength } from '#/db/utils/constraints';
-import { channelPathColumn } from '#/db/utils/path-column';
 import { channelPublishedColumn } from '#/db/utils/published-column';
 import { tenantEntityColumns } from '#/db/utils/tenant-entity-columns';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
@@ -23,7 +23,8 @@ export const channelColumns = <T extends ChannelEntityType>(entityType: T) => ({
   expiresAt: isoTimestamp(),
   /** Tool arrangement per slot, stored sparse: a missing slot renders the manifest defaults. */
   toolsConfig: jsonb().$type<ToolsConfig>().notNull().default({}),
-  ...channelPathColumn(entityType),
+  /** Root-first ID path, generated from the row's own id and its ancestor id columns. */
+  path: text().generatedAlwaysAs(sql.raw(hierarchy.pathColumnSql(entityType))),
 });
 
 /** A slug is unique per tenant: a slug check or create in one tenant tells nothing about another's. */

@@ -4,7 +4,7 @@ import type { ChannelEntityType } from 'shared';
 import type { DbContext, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { type SlugLookup, slugTaken } from '#/modules/entities/entities-queries';
-import { filterWithRefusal } from '#/utils/batch-refusals';
+import type { RefusalState } from '#/utils/batch-refusals';
 
 /** Whether `slug` is free: a channel slug is unique inside its tenant, a user slug across tenants. */
 export async function slugIsFree(ctx: DbContext, slug: string, lookup: SlugLookup) {
@@ -23,7 +23,10 @@ export async function keepItemsWithFreeSlug<T extends { id: string; slug: string
       if (await slugTaken(ctx, { ...lookup, slug })) taken.add(slug);
     }),
   );
-  return filterWithRefusal(items, (item) => !taken.has(item.slug), 'slug_exists');
+  const refusedIds = items.filter((item) => taken.has(item.slug)).map(({ id }) => id);
+  // A reason never appears without ids: clients read the reason keys to pick their error.
+  const refusalState: RefusalState = { refusedIds, refusalReasons: refusedIds.length ? { slug_exists: refusedIds } : {} };
+  return { items: items.filter((item) => !taken.has(item.slug)), refusalState };
 }
 
 /**

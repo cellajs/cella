@@ -29,7 +29,7 @@ export interface UserActor {
 }
 
 /** A service account behind an API key or access token; `scopes` is the key's or token's mask. */
-export interface ServiceActor {
+interface ServiceActor {
   kind: 'service_account';
   id: ServiceAccountId;
   tenantId: string;

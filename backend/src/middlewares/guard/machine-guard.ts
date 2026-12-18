@@ -6,7 +6,7 @@ import type { Env, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { xMiddleware } from '#/core/x-middleware';
 import { baseDb } from '#/db/db';
-import { setAdmittedServiceActor, setAdmittedUserActor } from '#/middlewares/guard/admitted-bindings';
+import { admissionRefusal, setAdmittedUserActor } from '#/middlewares/guard/admitted-bindings';
 import { loadCachedApiKey } from '#/middlewares/guard/api-key-cache';
 import { loadMemberships } from '#/middlewares/guard/membership-cache';
 import { routeTarget } from '#/middlewares/guard/route-target';
@@ -20,6 +20,7 @@ import { bearerJwtFrom, type VerifiedAccessToken, verifyAccessToken } from '#/mo
 import { apiKeyFrom, apiKeyRefusal, parseApiKey } from '#/modules/service-accounts/helpers/api-key';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
 import { findApiKeyWithAccount } from '#/modules/service-accounts/service-accounts-queries';
+import { loadTenant } from '#/modules/tenants/load-tenant';
 import type { UserModel } from '#/modules/user/user-db';
 import { findUserModelsByIds } from '#/modules/user/user-queries';
 
@@ -39,7 +40,10 @@ export const challengeRefusal = async <T>(ctx: RequestContext, ref: ResourceRef,
   }
 };
 
-/** Sets the service account as actor, its bindings masked by the scopes of its `proof`, and never as system admin. */
+/**
+ * Sets the service account as actor, its bindings masked by the scopes of its `proof`, and never as system admin.
+ * The actor holds no bindings while the account's tenant serves no one.
+ */
 export const setServiceActor = async (
   ctx: Context<Env>,
   account: ServiceAccountModel,
@@ -49,7 +53,8 @@ export const setServiceActor = async (
   ctx.set('proof', proof);
   ctx.set('isSystemAdmin', false);
   ctx.set('db', baseDb);
-  await setAdmittedServiceActor(ctx, { kind: 'service_account', id: account.id, tenantId: account.tenantId, bindings: account.bindings, scopes });
+  const refused = account.bindings.length > 0 && (await admissionRefusal(ctx, await loadTenant(account.tenantId))) !== null;
+  ctx.set('actor', { kind: 'service_account', id: account.id, tenantId: account.tenantId, bindings: refused ? [] : account.bindings, scopes });
 };
 
 /** Sets the token's consenting user or `client_credentials` service account as actor, never as system admin. */
