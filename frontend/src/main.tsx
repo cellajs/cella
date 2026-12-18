@@ -33,8 +33,7 @@ import { PersistedQueryProvider } from '~/query/persisted-query-provider';
 import { registersWorker, reloadOntoWaitingWorker } from '~/service-worker/app-update';
 import { registerWorker } from '~/service-worker/register-worker';
 
-const memoryFetch = await memoryBoot?.loadFetch?.();
-client.setConfig(memoryFetch ? { ...createClientConfig(), fetch: memoryFetch } : createClientConfig());
+client.setConfig(memoryBoot?.fetch ? { ...createClientConfig(), fetch: memoryBoot.fetch } : createClientConfig());
 client.interceptors.request.use((request) => {
   const organizationId = getPageOrganizationId();
   if (organizationId) request.headers.set(pageOrganizationHeader, organizationId);

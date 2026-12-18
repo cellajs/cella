@@ -8,8 +8,11 @@ import { appMemoryBoot } from '~/lib/memory-boot.app';
 export interface MemoryBoot {
   /** Start path of the in-memory router: the address bar and the Back button stay the page's. */
   path: string;
-  /** Loads a `fetch` that answers API requests in the browser; absent, requests go to the API. */
-  loadFetch?: () => Promise<typeof fetch>;
+  /**
+   * Answers API requests in the browser; absent, requests go to the API. It imports its answers on a request: the
+   * start-up never waits for a chunk, which would wait for the start-up chunk in turn.
+   */
+  fetch?: typeof fetch;
   /** Shows over the layout, such as a demo's notice; like every import of `memory-boot.app.ts`, it reaches no module that reads `memoryBoot`. */
   Header?: ComponentType;
 }
