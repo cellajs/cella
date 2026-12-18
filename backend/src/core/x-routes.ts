@@ -12,6 +12,7 @@ import {
   type ExtensionPropId,
   type SecurityRequirement,
   toolAction,
+  type XMcpTool,
   type XMiddlewareHandler,
   type XRouteProps,
 } from '#/core/openapi-extensions';
@@ -370,8 +371,13 @@ interface Definition extends DefinitionOpts {
 
 type XRoutes<T extends Record<string, Definition>> = { [K in keyof T]: XRoute<T[K] & { tags: string[] }> };
 
+/** `T`, refusing a key `Shape` lacks: a literal read into a type parameter skips the excess property check. */
+type OnlyKeysOf<T, Shape> = T & Record<Exclude<keyof T, keyof Shape>, never>;
+
 /** One route of a `createXRoutes` module: keeps its literal types. */
-export const xRoute = <P extends string, R extends DefinitionOpts & { path: P }>(config: R) => config;
+export const xRoute = <P extends string, R extends DefinitionOpts & { path: P }>(
+  config: OnlyKeysOf<R, Definition> & { xMcpTool?: OnlyKeysOf<R['xMcpTool'], XMcpTool> },
+): R => config;
 
 /** Gives every route the module's `tags`, and an `operationId` of its route name unless the definition names one. */
 export const createXRoutes = <T extends Record<string, Definition>>(tags: string[], definitions: T): XRoutes<T> =>

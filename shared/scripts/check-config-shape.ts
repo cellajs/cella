@@ -5,11 +5,18 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from '../config/config.default.ts';
 import { localDatabasePort } from '../src/local-database.ts';
-import { applyLeaves, appShapeLeaves, appShapePermissionsEdit } from './write-template-config.ts';
+import {
+  applyLeaves,
+  applyShapeEdits,
+  appShapeLeaves,
+  appShapePermissionsEdit,
+  channelShapeEdits,
+  channelShapeTable,
+} from './write-template-config.ts';
 
 const mode = process.argv[2];
-if (mode !== 'template' && mode !== 'app') {
-  console.error('Usage: check-config-shape.ts <template|app> [--tests] [vitest options]');
+if (mode !== 'template' && mode !== 'app' && mode !== 'channels') {
+  console.error('Usage: check-config-shape.ts <template|app|channels> [--tests] [vitest options]');
   process.exit(1);
 }
 const vitestOptions = process.argv.slice(3).filter((arg) => arg !== '--tests');
@@ -106,12 +113,43 @@ const checkAppShape = () => {
   });
 };
 
+/** Typechecks the repo with a channel below the organization that holds every attachment, as most apps have. */
+const checkChannelShape = () => {
+  const specPath = join(repoRoot, 'backend/openapi.cache.json');
+  const tablePath = join(repoRoot, channelShapeTable.file);
+  const files = applyShapeEdits(channelShapeEdits, (file) => readFileSync(join(repoRoot, file), 'utf8'));
+  withRestoredPaths([...files.keys(), 'sdk/gen'], () => {
+    const spec = existsSync(specPath) ? readFileSync(specPath) : null;
+    try {
+      for (const [file, source] of files) writeFileSync(join(repoRoot, file), source);
+      writeFileSync(tablePath, channelShapeTable.source);
+      run('pnpm', ['sdk']);
+      run('pnpm', ['ts']);
+    } catch (error) {
+      failed = true;
+      if (!(error instanceof Error && 'status' in error)) console.error(error);
+    } finally {
+      rmSync(tablePath, { force: true });
+      if (spec) writeFileSync(specPath, spec);
+      else rmSync(specPath, { force: true });
+    }
+  });
+  // The typecheck wrote the locale types with the shape's keys.
+  run('pnpm', ['locales:types']);
+};
+
 if (mode === 'template') checkTemplateShape();
-else checkAppShape();
+else if (mode === 'app') checkAppShape();
+else checkChannelShape();
 
 if (failed && mode === 'template') {
   console.error('\nThe repo does not typecheck or pass as a new app: see the output above. Usual cause: code that reads a');
   console.error('sign-in method or a federation the template config leaves out. Ask `isAuthMethodEnabled` for a method.');
+  process.exit(1);
+}
+if (failed && mode === 'channels') {
+  console.error('\nThe repo does not typecheck with a channel below the organization: see the output above. Usual cause: code typed');
+  console.error('for the organization as the only channel, such as an id column key built at runtime or a union of channel tables.');
   process.exit(1);
 }
 if (failed) {
@@ -120,4 +158,9 @@ if (failed) {
   console.error('the test needs (`assumeNoArrangements`, `assumeMemberAttachmentPolicy`, a `beforeEach` that sets the feature).');
   process.exit(1);
 }
-console.info(mode === 'template' ? '\nThe repo typechecks as a new app.' : '\nThe core suites pass with an app-shaped config.');
+const passed = {
+  template: 'The repo typechecks as a new app.',
+  app: 'The core suites pass with an app-shaped config.',
+  channels: 'The repo typechecks with a channel below the organization.',
+} satisfies Record<typeof mode, string>;
+console.info(`\n${passed[mode]}`);

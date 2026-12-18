@@ -1,11 +1,12 @@
 // review:unreviewed
 
 import { faker } from '@faker-js/faker';
-import { appConfig, entityIdColumnKey, hierarchy } from 'shared';
+import { appConfig } from 'shared';
 import { formatHlc } from 'shared/sync/hlc';
 import { servedRow } from '#/db/utils/served-columns';
 import {
   generateMockEntityChannelIdColumns,
+  homeIdsOf,
   mockBatchResponse,
   mockListPage,
   mockNanoid,
@@ -73,10 +74,7 @@ export const mockCreateAttachmentsBody = () =>
   withFakerSeed('attachment:create-body', () => {
     const attachment = mockAttachment();
     const { id, name, filename, contentType, size, keys } = attachment;
-    // Where the hierarchy homes attachments below the organization, the body names the deepest home channel.
-    const home = hierarchy.possibleHomeChannels('attachment').find((type) => type !== 'organization');
-    const homeIds = home ? { [entityIdColumnKey(home)]: attachment[entityIdColumnKey(home) as keyof AttachmentModel] } : {};
-    return [{ id, name, filename, contentType, size, keys, ...homeIds, stx: mockStx() }];
+    return [{ id, name, filename, contentType, size, keys, ...homeIdsOf('attachment', attachment), stx: mockStx() }];
   });
 
 /** Each changed field carries its HLC timestamp, `millis:counter:sourceHash`. */

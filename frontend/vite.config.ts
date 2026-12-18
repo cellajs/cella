@@ -32,6 +32,7 @@ import { docRouteOf, docsFrontmatter, repoDocRouteMap } from './vite/docs-frontm
 import { indexHtml } from './vite/index-html.ts';
 import { localesPlugin } from './vite/locales-plugin.ts';
 import { precompress } from './vite/precompress.ts';
+import { reactCompilerOptions } from './vite/react-compiler.ts';
 import { remarkLinkRepoPaths, remarkStripRepoDocH1 } from './vite/remark-link-repo-paths.ts';
 import { sdkStatic } from './vite/sdk-static.ts';
 import { webManifest } from './vite/web-manifest.ts';
@@ -236,9 +237,8 @@ export default defineConfig({
     react({
       // Docs bodies are Fast Refresh boundaries.
       include: /\.(mdx?|[jt]sx?)$/,
-      // Loads oxc-transform-react, which nothing imports by name.
-      // An effect reads a value it must not re-run on through `useEffectEvent`: a missing dependency fails the build.
-      compiler: { panicThreshold: 'all_errors', environment: { validateExhaustiveEffectDependencies: 'missing-only' } },
+      // Runs through the optional oxc-transform-react package.
+      compiler: reactCompilerOptions,
     }),
     {
       name: 'react-compiler-compiled',

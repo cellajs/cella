@@ -184,7 +184,7 @@ A deploy that never serves its new version almost always hit a boot-time crash, 
 
 - `pnpm dev`: dev servers for every package; it starts the PostgreSQL container first when that one does not run (`pnpm docker`). A linked git worktree runs on ports of its own: never pass `--port`.
 - `pnpm stop`: ends this checkout's dev stack, its watchers included; the database container stays (`pnpm docker:down` stops it). The configured ports are the developer's, in the main checkout too: use the stack that answers there, ask the developer to start it, or run your own with `DEV_PORT_OFFSET=50 pnpm dev`, attached to your session (never `nohup`), and end it with `DEV_PORT_OFFSET=50 pnpm stop`. A stack left behind blocks the developer's `pnpm dev` and holds the CDC replication slot.
-- `pnpm check`: `sdk`, typecheck, a rewrite of the generated template config and permissions table, and `lint:fix` (Biome, its Tailwind class sort, then the style check `pnpm cella style`, which takes paths to check a few files).
+- `pnpm check`: `sdk`, typecheck, the React Compiler over the frontend source (`compiler:check`), a rewrite of the generated template config and permissions table, and `lint:fix` (Biome, its Tailwind class sort, then the style check `pnpm cella style`, which takes paths to check a few files).
 - `pnpm lint:types`: the Biome rules that read types (`biome.types.jsonc`), which refuse a promise nobody awaits. CI runs it and `pnpm check` does not: run it before a PR.
 - `pnpm generate`: Drizzle migrations from schema changes. `pnpm sdk`: the OpenAPI spec and the SDK.
 - `pnpm seed`: test data. `pnpm test`: the full suite with summary coverage.
