@@ -7,7 +7,7 @@ import { Trash2Icon, UploadIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { mediaBlockConfigs } from 'shared/documents/blocknote-schema-configs';
 import { mediaStorageOrigins } from 'shared/documents/media-ref';
-import { otherHost } from 'shared/utils/url-origin';
+import { isOriginIn } from 'shared/utils/url-origin';
 import { getBlockPendingUpload } from '~/modules/attachment/helpers/pending-uploads';
 import { editorPropsExtension } from '~/modules/common/blocknote/custom-elements/media/editor-props-extension';
 import { fileGroupExtension, fileGroupStore } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
@@ -155,16 +155,15 @@ function MediaBlock({ block, editor }: MediaRenderProps) {
   return editor.headless ? <StaticMedia block={block} editor={editor} /> : <LiveMedia block={block} editor={editor} />;
 }
 
-/** Portable HTML for the clipboard and for a document sent as HTML; media from another host becomes a link. */
+/** Portable HTML for the clipboard and for a document sent as HTML; media the app's storage does not serve becomes a link. */
 function ExternalMedia({ block }: MediaRenderProps) {
   const { url, name, caption, width, height, previewWidth } = block.props;
   if (!url) return <p>{name}</p>;
 
-  // A media tag fetches in the page: another host would learn who copied or dragged the block.
+  // A media tag fetches in the page and in the app it is pasted into: any other host would learn who copied the block.
   // Judged by origin, not media grammar: a headless export knows no organization and would refuse a newsletter's keys.
-  const host = otherHost(url, mediaStorageOrigins());
-  let media = <a href={url}>{name || host || url}</a>;
-  if (showsPreview(block) && !host) {
+  let media = <a href={url}>{name || url}</a>;
+  if (showsPreview(block) && isOriginIn(url, mediaStorageOrigins())) {
     const box = width && height ? reservedBoxStyle(block.props) : undefined;
     if (block.type === 'image') media = <img src={url} alt={name} width={previewWidth} style={box} />;
     if (block.type === 'video') media = <video src={url} width={previewWidth} />;

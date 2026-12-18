@@ -32,7 +32,7 @@ export function TermsText() {
           <LegalCrossLink page="privacy">Privacy Policy</LegalCrossLink> explains how we handle your data. Where your organization has its own
           agreement with us, that agreement prevails.
         </p>
-        <p>We announce material changes to these Terms at least two weeks in advance, by email or in the Service.</p>
+        <p>We announce substantive changes to these Terms at least two weeks in advance: by email or in the Service.</p>
       </LegalSection>
 
       <LegalSection page="terms" id="accounts">
@@ -61,7 +61,7 @@ export function TermsText() {
         <h4>Reporting content</h4>
         <p>
           Report illegal content or abuse to <SupportEmailLink />. A person reviews each report. We may remove content or suspend accounts that break
-          these Terms or the law, and tell those affected what we decided and why, unless the law prevents it. They can reply to contest the decision.
+          these Terms or the law.
         </p>
       </LegalSection>
 
@@ -79,19 +79,19 @@ export function TermsText() {
       <LegalSection page="terms" id="service-changes">
         <p>
           The Service evolves continuously. We may change, suspend or discontinue any part of the Service, introduce new features or impose limits. We
-          will try to give notice of material adverse changes.
+          will try to give notice of large changes.
         </p>
       </LegalSection>
 
       <LegalSection page="terms" id="termination">
         <p>
           You may delete your account at any time; our <LegalCrossLink page="privacy">Privacy Policy</LegalCrossLink> says what happens to your data.
-          If you deleted it by mistake, contact <SupportEmailLink />: we will try to help but cannot guarantee recovery.
+          Email us at <SupportEmailLink /> if you deleted it by mistake: we will try to help but cannot guarantee recovery.
         </p>
         <p>
           We may suspend or end your access for any reason, including a breach of these Terms. We will try to give notice first so you can retrieve
           important data, unless that is impractical, unlawful or unsafe. When your organization is deleted or stops using the Service, we keep its
-          data {appConfig.retention.deletedDays} more days, so we can restore it or hand it over on request, and then delete it for good.
+          data {appConfig.retention.deletedDays} more days, so we can restore it or hand it over on request. After that, we delete it for good.
         </p>
         <p>
           Provisions that by their nature should survive termination (payment obligations, liability limitations, intellectual property, dispute
@@ -125,8 +125,8 @@ export function TermsText() {
       <LegalSection page="terms" id="governing-law">
         <p>
           These Terms are governed by the law of the country where {company} is established
-          {regionCode && ` (${regionName(regionCode, 'en')})`}, and the competent court there decides disputes. Nothing in these Terms limits rights
-          that mandatory law where you live gives you.
+          {regionCode && ` (${regionName(regionCode, 'en')})`}. Disputes are settled by the competent court in that country. Nothing in these Terms
+          limits rights that mandatory law where you live gives you.
         </p>
       </LegalSection>
 

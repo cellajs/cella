@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-18, fb4bd393)
 
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

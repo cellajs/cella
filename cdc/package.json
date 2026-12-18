@@ -14,8 +14,8 @@
     "offline": "pnpm dev",
     "sync": "tsx src/sync-request.ts",
     "build": "cross-env NODE_ENV=production rolldown -c",
-    "ts": "tsgo --pretty",
-    "tsperf": "tsgo --noEmit --incremental false --extendedDiagnostics",
+    "ts": "tsc --pretty",
+    "tsperf": "tsc --noEmit --incremental false --extendedDiagnostics",
     "test": "vitest run"
   },
   "dependencies": {
@@ -41,7 +41,6 @@
     "@hono/node-server": "^2.1.12",
     "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
-    "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "cross-env": "^10.1.0",
     "drizzle-orm": "1.0.0-rc.6",
     "hono": "^5.0.3",
@@ -49,7 +48,7 @@
     "rolldown": "~1.5.0",
     "shared": "workspace:*",
     "tsx": "^4.23.16",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "vitest": "^5.1.2",
     "ws": "^8.23.2",
     "zod": "^4.6.7"

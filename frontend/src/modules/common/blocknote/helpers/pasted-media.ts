@@ -5,7 +5,7 @@ import { appConfig } from 'shared';
 import { type MediaRefContext, mediaStorageOrigins } from 'shared/documents/media-ref';
 import { isRefusedMediaBlock } from 'shared/documents/validate-block-media-urls';
 import { isRecord } from 'shared/utils/as-record';
-import { otherHost } from 'shared/utils/url-origin';
+import { isOriginIn } from 'shared/utils/url-origin';
 import { fileBaseName } from '~/modules/common/blocknote/helpers/pasted-text';
 import type { InsertedBlock, InsertedBlocks } from '~/modules/common/blocknote/types';
 
@@ -46,11 +46,11 @@ const notCopied = (block: InsertedBlock, name: string) => {
 /** The line left for a media block whose file cannot come in: a link to its web address, else a not-copied note. */
 export const mediaLine = (block: InsertedBlock) => {
   const { url, name } = propsOf(block);
-  // The app's storage is no other site: its address carries a signature that any reader of the line could use
-  const host = otherHost(url, mediaStorageOrigins());
+  const address = URL.parse(url);
   const type: keyof typeof fromHost = block.type === 'video' || block.type === 'audio' || block.type === 'image' ? block.type : 'file';
-  if (!host) return line([textOf(notCopied(block, name))]);
-  return line([{ type: 'link', href: url, content: [textOf(name || i18n.t(fromHost[type], { host }))] }]);
+  // The app's storage is no other site: its address carries a signature that any reader of the line could use
+  if (!address || !/^https?:$/.test(address.protocol) || isOriginIn(url, mediaStorageOrigins())) return line([textOf(notCopied(block, name))]);
+  return line([{ type: 'link', href: url, content: [textOf(name || i18n.t(fromHost[type], { host: address.host }))] }]);
 };
 
 /** Replaces each media block the media grammar refuses with what `bringIn` answers, else with `mediaLine`. */

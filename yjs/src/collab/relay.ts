@@ -236,11 +236,7 @@ export async function applyFrame(ctx: SocketContext, doc: YjsDocRef, ws: CollabS
     // A frame with more entries than a client announces reaches no peer and holds no client.
     if (!entries) return;
 
-    let rate = awarenessWindows.get(ws);
-    if (!rate) {
-      rate = { relayedAt: 0, held: new Map() };
-      awarenessWindows.set(ws, rate);
-    }
+    const rate = awarenessWindows.getOrInsertComputed(ws, () => ({ relayedAt: 0, held: new Map() }));
     const waitMs = rate.relayedAt + awarenessWindowMs - Date.now();
     if (waitMs <= 0 && !rate.timer) relayAwareness(ctx, collab, ws, rate, entries, data);
     else holdAwareness(ctx, collab, ws, rate, entries, Math.max(waitMs, 0));

@@ -12,8 +12,8 @@
   "scripts": {
     "dev": "cross-env NODE_ENV=development tsx --watch src/main.ts",
     "build": "cross-env NODE_ENV=production rolldown -c",
-    "ts": "tsgo --pretty",
-    "tsperf": "tsgo --noEmit --incremental false --extendedDiagnostics",
+    "ts": "tsc --pretty",
+    "tsperf": "tsc --noEmit --incremental false --extendedDiagnostics",
     "test": "vitest run"
   },
   "dependencies": {
@@ -39,7 +39,6 @@
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@types/ws": "^8.18.2",
-    "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "cross-env": "^10.1.0",
     "drizzle-orm": "1.0.0-rc.6",
     "hono": "^5.0.3",
@@ -49,7 +48,7 @@
     "rolldown": "~1.5.0",
     "shared": "workspace:*",
     "tsx": "^4.23.16",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "vitest": "^5.1.2",
     "ws": "^8.23.2",
     "y-websocket": "^3.1.0",

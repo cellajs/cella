@@ -14,7 +14,7 @@ description: Build, launch, and drive the cella frontend to verify UI changes at
 - A worktree's Vite proxies `/api` to the worktree's own backend, and its `pnpm dev` first migrates the database named in `.env`: the main checkout's, unless the worktree has its own. Give a branch with migrations its own database first ([A throwaway database](#a-throwaway-database)), and never run a second CDC process on a shared one: it waits for the slot the running one holds and reports degraded meanwhile.
 - When you start the stack yourself, capture its stdout with a size cap: `pnpm dev 2>&1 | head -c 200000000 > <scratch>/dev-stack.log` (background; macOS `head` takes bytes only). pino writes no file, and backend errors are there.
 - Stack health: the API's `/health?depth=full` shows the `cdc` component `healthy`, or the `reason` it is not. Why CDC does not read, such as its setup problems or the failure it reads again from, is in the CDC process's log.
-- Typecheck: `cd frontend && pnpm ts` (tsgo). Lint: `pnpm exec biome check <file>` from repo root.
+- Typecheck: `cd frontend && pnpm ts`. Lint: `pnpm exec biome check <file>` from repo root.
 
 ## Worktree stacks
 
