@@ -83,9 +83,3 @@ export const writeBlocksToClipboard = async (blocks: ExportBlock[]): Promise<boo
     return false;
   }
 };
-
-/** Copies a stored document as `blocksForExport` writes it; its files by name alone. */
-export const copyBlocksToClipboard = async (strBlocks: string | null): Promise<boolean> => {
-  const blocks = getParsedContent(strBlocks);
-  return blocks ? writeBlocksToClipboard(blocksForExport(blocks)) : false;
-};

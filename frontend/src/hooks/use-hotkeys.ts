@@ -53,24 +53,21 @@ function isExactHotkey(hotkey: Hotkey, event: KeyboardEvent): boolean {
 /** @public */
 export type HotkeyItem = [string, (event: KeyboardEvent) => void, { preventDefault?: boolean }?];
 
-export function shouldFireEvent(event: KeyboardEvent, tagsToIgnore: string[]) {
-  if (!(event.target instanceof HTMLElement)) return true;
-  return !event.target.isContentEditable && !tagsToIgnore.includes(event.target.tagName);
-}
-
 const defaultIgnoredTags = ['INPUT', 'TEXTAREA', 'SELECT'];
+
+/** The key belongs to the element it was typed in: an editable one, or one inside a match of a `tagsToIgnore` selector. */
+export const isTypedInField = ({ target }: KeyboardEvent, tagsToIgnore = defaultIgnoredTags) =>
+  target instanceof HTMLElement && (target.isContentEditable || tagsToIgnore.some((tag) => target.closest(tag)));
 
 // The browser activates these after the keydown: `defaultPrevented` cannot show the key as handled
 const isNativeActivation = ({ key, target }: KeyboardEvent) =>
   target instanceof Element && ((key === 'Enter' && !!target.closest('a[href], button')) || (key === ' ' && !!target.closest('button')));
 
 /** Listens on the window: a key that a handler on the document or below prevents is no shortcut. */
-export function useHotkeys(hotkeys: HotkeyItem[], tagsToIgnore: string[] = defaultIgnoredTags) {
+export function useHotkeys(hotkeys: HotkeyItem[], tagsToIgnore?: string[]) {
   useEventListener('keydown', (event) => {
-    const { target } = event;
     // A key the focused control handles is not a shortcut
-    if (event.defaultPrevented || isNativeActivation(event)) return;
-    if (target instanceof HTMLElement && (target.isContentEditable || tagsToIgnore.some((tag) => target.closest(tag)))) return;
+    if (event.defaultPrevented || isNativeActivation(event) || isTypedInField(event, tagsToIgnore)) return;
 
     for (const [hotkey, handler, options] of hotkeys) {
       if (!isExactHotkey(parseHotkey(hotkey), event)) continue;

@@ -3,17 +3,26 @@
 // @vitest-environment jsdom
 import { createMemoryHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
 import { describe, expect, it, vi } from 'vitest';
-import { rewriteUrlToSlug } from '~/query/lists/rewrite-url-to-slug';
+import { resolveChannelBySlug } from '~/query/lists/resolve-channel-by-slug';
 
-const slugs: Record<string, string> = { 'org-1': 'acme' };
+const organization = { id: 'org-1', slug: 'acme' };
 
-/** A layout that rewrites its param from an id, like the organization layout above a channel page. */
+/** A layout that resolves its param from an id, like the organization layout above a channel page. */
 function createTestRouter(url: string) {
   const rootRoute = createRootRoute();
   const layoutRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/$organizationSlug',
-    beforeLoad: ({ params }) => rewriteUrlToSlug(params, { organizationSlug: slugs[params.organizationSlug] }),
+    beforeLoad: ({ params, cause }) =>
+      resolveChannelBySlug({
+        params,
+        slugParam: 'organizationSlug',
+        tenantId: 'ten-1',
+        findInCache: () => organization,
+        detailQueryOptions: (id) => ({ queryKey: ['organization', 'detail', id], queryFn: async () => organization }),
+        fetchBySlug: async () => organization,
+        cause,
+      }),
   });
   const layoutIndexRoute = createRoute({ getParentRoute: () => layoutRoute, path: '/' });
   const pageRoute = createRoute({
@@ -25,8 +34,8 @@ function createTestRouter(url: string) {
   return createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [url] }) });
 }
 
-describe('rewriteUrlToSlug', () => {
-  it('rewrites the layout param and keeps the page below it, with its param, search and hash', async () => {
+describe('resolveChannelBySlug in a layout', () => {
+  it('rewrites the layout param to the slug and keeps the page below it, with its param, search and hash', async () => {
     const router = createTestRouter('/org-1/project/p-1?open=t1#pt');
     await router.load();
     await vi.waitFor(() => expect(router.state.status).toBe('idle'));

@@ -5,13 +5,12 @@ import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { ApiError, isRateLimited } from '~/lib/api';
 import { guardYjsOwnedFields } from '~/modules/common/description/description-columns';
-import { cacheRemove, removeDetailQueriesOnceUnobserved, writeKeepingInvalidated } from '~/query/lists/cache-mutations';
-import { type EntityKeys, isFilterSegment } from '~/query/lists/create-query-keys';
+import { removeDetailQueriesOnceUnobserved, writeKeepingInvalidated } from '~/query/lists/cache-mutations';
+import { isFilterSegment } from '~/query/lists/create-query-keys';
 import {
   getEntityQueryKeys,
   getEntityRangeFetch,
   getEqualityFilterKeys,
-  hasEntityQueryKeys,
   rangeChunkSize,
   rowOutsideRange,
   type SeqRange,
@@ -24,19 +23,6 @@ import { isTombstone, spliceRowsIntoLists } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { Lane } from '~/query/sync/sync-store';
 import { rowIdsOfMutations } from '~/query/writes/mutation-queue';
-
-/** Removes a row from detail and list caches without a refetch; `organizationId` narrows the list scan. */
-export function removeRow(entityType: ProductEntityType, entityId: string, organizationId?: string): void {
-  if (!hasEntityQueryKeys(entityType)) return;
-  const keys = getEntityQueryKeys(entityType);
-  queryClient.removeQueries({ queryKey: keys.detail.byId(entityId) });
-  cacheRemove(organizationId ? keys.list.org(organizationId) : keys.list.base, [{ id: entityId }]);
-}
-
-/** Invalidates a cached detail without refetching it now: its next read does. */
-export function invalidateDetail(entityId: string, keys: EntityKeys): void {
-  void queryClient.invalidateQueries({ queryKey: keys.detail.byId(entityId), refetchType: 'none' });
-}
 
 /** Drops cached details of rows below `channelId`, which may be an organization id, once nothing observes them. */
 export function removeEntityDetailsBelow(entityType: ProductEntityType, channelId: string): void {

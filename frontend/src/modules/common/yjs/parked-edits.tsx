@@ -81,19 +81,21 @@ export async function forgetParked(entry: ParkedYDocEntry | null): Promise<void>
 
 /** Shows the notice with no timeout; BlockNote loads with the first notice, keeping the boot check light. */
 export async function showParkedNotice(entry: ParkedYDocEntry): Promise<void> {
-  const [{ yDocToBlocks }, { copyBlocksToClipboard, getHeadlessEditor }] = await Promise.all([
+  const [{ yDocToBlocks }, { blocksForExport, getHeadlessEditor, writeBlocksToClipboard }] = await Promise.all([
     import('@blocknote/core/yjs'),
     import('~/modules/common/blocknote/helpers/blocknote-helpers'),
   ]);
 
   // The blocks are ready before the click: Safari requires the clipboard write inside the click handler.
   const doc = new Y.Doc();
-  let blocks: string | null = null;
+  let onCopy: (() => Promise<boolean>) | null = null;
   let firstLine: string | null = null;
   try {
     Y.applyUpdate(doc, entry.state);
     firstLine = firstLineOf(doc.getXmlFragment(yjsFragmentName));
-    blocks = JSON.stringify(yDocToBlocks(getHeadlessEditor(), doc, yjsFragmentName));
+    // Files go by name alone: no storage key or signed address reaches the other app.
+    const blocks = blocksForExport(yDocToBlocks(getHeadlessEditor(), doc, yjsFragmentName));
+    onCopy = () => writeBlocksToClipboard(blocks);
   } catch (error) {
     console.error('[yjs] Reading parked edits failed:', error);
   } finally {
@@ -105,7 +107,7 @@ export async function showParkedNotice(entry: ParkedYDocEntry): Promise<void> {
   toaster.warning(i18n.t(reasonTexts[entry.reason], { name }), {
     id,
     timeout: 0,
-    description: <NoticeActions onCopy={blocks ? () => copyBlocksToClipboard(blocks) : null} onDiscard={() => discardParked(entry, id)} />,
+    description: <NoticeActions onCopy={onCopy} onDiscard={() => discardParked(entry, id)} />,
   });
 }
 

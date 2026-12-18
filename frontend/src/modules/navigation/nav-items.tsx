@@ -9,9 +9,9 @@ import { MenuSheet } from '~/modules/navigation/menu-sheet/menu-sheet';
 import { OfflineBadge } from '~/modules/navigation/offline-status';
 import { openAppSearch } from '~/modules/navigation/open-app-search';
 import type { NavItem, NavItemId } from '~/modules/navigation/types';
+import { UnseenNavBadge } from '~/modules/navigation/unseen-nav-badge';
 import { NotificationsSheet } from '~/modules/notification/notifications-sheet';
 import { UnreadNavBadge } from '~/modules/notification/unread-nav-badge';
-import { UnseenNavBadge } from '~/modules/seen/unseen-nav-badge';
 
 export const navItems = [
   // Heads the bar only beside organization buttons; elsewhere the menu header links home

@@ -70,7 +70,7 @@ export function handleChannelDeleted({ organizationId, subjectId }: StreamSignal
   const path = subjectId ? `${organizationId}/${subjectId}` : organizationId;
   for (const productType of productTypes) {
     invalidateEmbeddingHosts(productType, organizationId);
-    invalidateUndelivered(productType, organizationId, [path], false);
+    invalidateUndelivered(productType, organizationId, path, false);
   }
 
   // A delete missed while away leaves the unseen recount and the memberships to the catchup that reported it.

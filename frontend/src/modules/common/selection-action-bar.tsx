@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useBodyClass } from '~/hooks/use-body-class';
 import { useEventListener } from '~/hooks/use-event-listener';
-import { shouldFireEvent } from '~/hooks/use-hotkeys';
+import { isTypedInField } from '~/hooks/use-hotkeys';
 import { announce } from '~/modules/common/announce';
 import { CountBadge } from '~/modules/common/count-badge';
 import { useDialoger } from '~/modules/common/dialoger/dialoger-store';
@@ -46,7 +46,7 @@ export function SelectionActionBar({ count, onClear, children }: SelectionAction
     'keydown',
     (event) => {
       if (event.key !== 'Escape' || event.defaultPrevented || confirming || isHoverContentOpen()) return;
-      if (shouldFireEvent(event, ['INPUT', 'TEXTAREA', 'SELECT'])) clearSelection();
+      if (!isTypedInField(event)) clearSelection();
     },
     { enabled: count > 0 },
   );

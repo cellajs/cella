@@ -4,9 +4,10 @@ import type { StreamChange } from 'sdk';
 import { userStore } from '~/modules/user/user-store';
 import { invalidateEmbeddingHosts, patchEmbeddingHosts } from '~/query/lists/embedding-hosts';
 import { getEntityQueryKeys, type SeqRange } from '~/query/lists/entity-query-registry';
-import * as cacheOps from '~/query/sync/cache-ops';
+import { queryClient } from '~/query/query-client';
+import { removeEntityDetailsBelow } from '~/query/sync/cache-ops';
 import { enqueueRange, invalidateUndelivered } from '~/query/sync/fetch-prioritizer';
-import { dropRow } from '~/query/sync/sync-cursor';
+import { dropRows } from '~/query/sync/sync-cursor';
 import { emitRowsRemoved } from '~/query/sync/sync-events';
 import { sourceId } from '~/query/writes/stx';
 
@@ -17,7 +18,7 @@ export function handleStreamChange(change: StreamChange): void {
     else handleProductChange(change);
   } catch (error) {
     console.error('[handleStreamChange] Failed, the lane is read again:', error);
-    invalidateUndelivered(change.productType, change.organizationId, [change.path], true);
+    invalidateUndelivered(change.productType, change.organizationId, change.path, true);
   }
 }
 
@@ -29,21 +30,21 @@ function handleOverflow(change: StreamChange, { afterSeq, untilSeq, subjectIds }
   if (!removal && afterSeq !== null && untilSeq !== null) enqueueAnnouncedRange(change, { afterSeq, untilSeq });
   else if (removal && subjectIds) removeRows(change, subjectIds);
   else {
-    invalidateUndelivered(productType, organizationId, [change.path], true);
-    if (removal) cacheOps.removeEntityDetailsBelow(productType, change.channelId ?? organizationId);
+    invalidateUndelivered(productType, organizationId, change.path, true);
+    if (removal) removeEntityDetailsBelow(productType, change.channelId ?? organizationId);
   }
 }
 
 /** Rows this reader can no longer fetch: a delete leaves no tombstone, and a moved-out row leaves the cache. */
 function removeRows(change: StreamChange, subjectIds: string[]): void {
   const { productType, action, organizationId, channelId } = change;
-  const keys = getEntityQueryKeys(productType);
-  for (const subjectId of subjectIds) {
-    if (action === 'moveOut') dropRow({ productType, organizationId }, subjectId);
-    else cacheOps.invalidateDetail(subjectId, keys);
+  if (action === 'moveOut') dropRows({ productType, organizationId }, subjectIds);
+  else {
+    const keys = getEntityQueryKeys(productType);
+    for (const id of subjectIds) void queryClient.invalidateQueries({ queryKey: keys.detail.byId(id), refetchType: 'none' });
   }
   emitRowsRemoved({ productType, organizationId, channelId, ids: subjectIds, softDeleted: false });
-  if (action === 'delete') invalidateUndelivered(productType, organizationId, [change.path], false);
+  if (action === 'delete') invalidateUndelivered(productType, organizationId, change.path, false);
 }
 
 /** Hands an announced range to the fetch prioritizer, which fetches it on the tier of its rows. */

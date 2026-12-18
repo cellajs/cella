@@ -29,10 +29,6 @@ export interface EntityKeys<TFiltered extends (...args: never[]) => QueryKey = (
   delete: [EntityType, 'delete'];
 }
 
-/** True when a list with these filters may read the live home list; unusable for a feed whose default answer applies a server filter. */
-export const hasDefaultFilters = (filters: Record<string, unknown>, defaults: Record<string, unknown>): boolean =>
-  Object.entries(filters).every(([key, value]) => value === undefined || value === '' || value === defaults[key]);
-
 /** The only object segment of a list key is its filter set. */
 export const isFilterSegment = isRecord;
 

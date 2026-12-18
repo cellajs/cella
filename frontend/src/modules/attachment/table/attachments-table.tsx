@@ -19,7 +19,6 @@ import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
-import { hasDefaultFilters } from '~/query/lists/create-query-keys';
 import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 
 const [defaultField, defaultOrder = 'asc'] = attachmentsSearchDefaults.orderBy.split(' ');
@@ -49,7 +48,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
   // The unfiltered list uses the canonical query, which the background fill prefetches.
-  const unfiltered = hasDefaultFilters({ q, orderBy }, attachmentsSearchDefaults);
+  const unfiltered = !q && orderBy === attachmentsSearchDefaults.orderBy;
 
   const canonicalOptions = attachmentsCanonicalOptions({ tenantId: channel.tenantId, organizationId });
   const canonical = useQuery({ ...canonicalOptions, enabled: unfiltered, select: selectUnfilteredRows });

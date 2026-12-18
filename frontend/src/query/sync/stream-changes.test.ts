@@ -6,13 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RemovedRows } from '~/query/sync/sync-events';
 
 // Mock the boundaries: the cache operations, the fetch queue, the browser tab's source id and the signed-in user.
-const invalidateDetail = vi.fn();
-const removeRow = vi.fn();
 const removeEntityDetailsBelow = vi.fn();
 vi.mock('~/query/sync/cache-ops', () => ({
-  invalidateDetail: (...a: unknown[]) => invalidateDetail(...a),
-  removeRow: (...a: unknown[]) => removeRow(...a),
   removeEntityDetailsBelow: (...a: unknown[]) => removeEntityDetailsBelow(...a),
+}));
+const dropRows = vi.fn();
+vi.mock('~/query/sync/sync-cursor', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/query/sync/sync-cursor')>()),
+  dropRows: (...a: unknown[]) => dropRows(...a),
 }));
 const enqueueRange = vi.fn();
 const invalidateUndelivered = vi.fn();
@@ -22,7 +23,7 @@ vi.mock('~/query/sync/fetch-prioritizer', () => ({
 }));
 vi.mock('~/query/lists/entity-query-registry', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/query/lists/entity-query-registry')>()),
-  getEntityQueryKeys: () => ({}),
+  getEntityQueryKeys: () => ({ detail: { byId: (id: string) => ['attachment', 'detail', id] } }),
 }));
 vi.mock('~/query/writes/stx', async (importOriginal) => ({ ...(await importOriginal<typeof import('~/query/writes/stx')>()), sourceId: 'tab-a' }));
 const session = { user: { id: 'user-a' } };
@@ -30,6 +31,11 @@ vi.mock('~/modules/user/user-store', () => ({ userStore: { getState: () => sessi
 
 const { handleStreamChange } = await import('~/query/sync/stream-changes');
 const { onRowsRemoved } = await import('~/query/sync/sync-events');
+const { queryClient } = await import('~/query/query-client');
+
+const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries');
+/** The ids whose cached detail was invalidated. */
+const invalidatedDetailIds = () => invalidateQueries.mock.calls.map(([filters]) => filters?.queryKey?.[2]);
 
 type ChangeRow = StreamChange['rows'][number];
 
@@ -87,7 +93,7 @@ describe('a frame whose handling fails', () => {
 
     handleStreamChange(change({ rows: [row(7, { actorId: 'user-b' })] }));
 
-    expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', ['org-1'], true);
+    expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', 'org-1', true);
   });
 });
 
@@ -99,7 +105,7 @@ describe('a hard delete of several rows', () => {
     handleStreamChange(change({ action: 'delete', rows: [row(0, { subjectId: 'att-a', seq: null }), row(0, { subjectId: 'att-b', seq: null })] }));
     stop();
 
-    expect(invalidateDetail.mock.calls.map(([subjectId]) => subjectId)).toEqual(['att-a', 'att-b']);
+    expect(invalidatedDetailIds()).toEqual(['att-a', 'att-b']);
     // The download service purges the stored files and the seen module decrements the unseen counts on this event.
     expect(removed).toEqual([{ productType: 'attachment', organizationId: 'org-1', channelId: null, ids: ['att-a', 'att-b'], softDeleted: false }]);
   });
@@ -112,7 +118,7 @@ describe('a soft delete: a delete carrying its tombstone', () => {
 
     handleStreamChange(change({ action: 'delete', rows: [row(8, { actorId: 'user-b' })] }));
     expect(enqueueRange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ afterSeq: 7, untilSeq: 8 }));
-    expect(invalidateDetail).not.toHaveBeenCalled();
+    expect(invalidateQueries).not.toHaveBeenCalled();
 
     handleStreamChange(change({ action: 'delete', rows: [row(9)] }));
     stop();
@@ -125,7 +131,7 @@ describe('a soft delete: a delete carrying its tombstone', () => {
     handleStreamChange(change({ action: 'delete', rows: [row(8, { actorId: 'user-b' }), row(0, { subjectId: 'att-gone', seq: null })] }));
 
     expect(enqueueRange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ afterSeq: 7, untilSeq: 8 }));
-    expect(invalidateDetail.mock.calls.map(([subjectId]) => subjectId)).toEqual(['att-gone']);
+    expect(invalidatedDetailIds()).toEqual(['att-gone']);
   });
 });
 
@@ -136,7 +142,7 @@ describe('a frame past the row cap', () => {
     handleStreamChange(change({ rows: [], overflow: { afterSeq: 40, untilSeq: 90, subjectIds: ids(25) } }));
 
     expect(enqueueRange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ afterSeq: 40, untilSeq: 90 }));
-    expect(invalidateDetail).not.toHaveBeenCalled();
+    expect(invalidateQueries).not.toHaveBeenCalled();
   });
 
   it('clears each of 25 deleted rows it names by id; past the id bound it refetches the lists and drops the details below the channel', () => {
@@ -146,16 +152,16 @@ describe('a frame past the row cap', () => {
     handleStreamChange(change({ action: 'delete', rows: [], overflow: { afterSeq: null, untilSeq: null, subjectIds: ids(25) } }));
 
     expect(removed).toEqual([{ productType: 'attachment', organizationId: 'org-1', channelId: null, ids: ids(25), softDeleted: false }]);
-    expect(invalidateDetail.mock.calls.map(([subjectId]) => subjectId)).toEqual(ids(25));
-    expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', ['org-1'], false);
+    expect(invalidatedDetailIds()).toEqual(ids(25));
+    expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', 'org-1', false);
 
     vi.clearAllMocks();
     handleStreamChange(change({ action: 'delete', rows: [], overflow: { afterSeq: null, untilSeq: null, subjectIds: null } }));
     stop();
 
     expect(removed).toHaveLength(1);
-    expect(invalidateDetail).not.toHaveBeenCalled();
-    expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', ['org-1'], true);
+    expect(invalidateQueries).not.toHaveBeenCalled();
+    expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', 'org-1', true);
     // The frame names no channel: the call falls back to the organization.
     expect(removeEntityDetailsBelow).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1');
   });
@@ -163,7 +169,7 @@ describe('a frame past the row cap', () => {
   it('drops each row a move-out names by id from the cache, and past the id bound every detail below the old home', () => {
     handleStreamChange(change({ action: 'moveOut', rows: [], overflow: { afterSeq: null, untilSeq: null, subjectIds: ids(30) } }));
 
-    expect(removeRow.mock.calls.map(([, subjectId]) => subjectId)).toEqual(ids(30));
+    expect(dropRows).toHaveBeenCalledExactlyOnceWith({ productType: 'attachment', organizationId: 'org-1' }, ids(30));
     expect(invalidateUndelivered).not.toHaveBeenCalled();
     expect(enqueueRange).not.toHaveBeenCalled();
 
@@ -172,6 +178,6 @@ describe('a frame past the row cap', () => {
       change({ action: 'moveOut', channelId: 'old-home', rows: [], overflow: { afterSeq: null, untilSeq: null, subjectIds: null } }),
     );
     expect(removeEntityDetailsBelow).toHaveBeenCalledExactlyOnceWith('attachment', 'old-home');
-    expect(removeRow).toHaveBeenCalledTimes(30);
+    expect(dropRows).toHaveBeenCalledTimes(1);
   });
 });

@@ -4,11 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { seenGroupingChannelTypes } from 'shared';
 import { menuOrganizations, organizationSections } from '~/modules/navigation/menu-sheet/helpers/menu-organizations';
 import { menuGroup } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
-import { useMenu } from '~/modules/navigation/menu-sheet/helpers/use-menu';
 import type { UserMenu, UserMenuItem } from '~/modules/navigation/types';
 import { unseenCountsQueryOptions } from '~/modules/seen/query';
 import { sumUnseenCounts, useUnseenCount } from '~/modules/seen/use-unseen-count';
-import { useUserStore } from '~/modules/user/user-store';
 
 export const menuUnseenChannelIds = (item: UserMenuItem, includeSubmenu: boolean) => [
   ...(seenGroupingChannelTypes.has(item.entityType) && !item.membership.muted ? [item.id] : []),
@@ -40,10 +38,4 @@ export const useOrganizationUnseenCounts = (menu: UserMenu) => {
     if (count) counts.set(organization.id, count);
   }
   return counts;
-};
-
-export const useTotalUnseenCount = () => {
-  const userId = useUserStore((state) => state.user?.id);
-  const { menu } = useMenu(userId);
-  return useUnseenCount(Object.values(menu).flatMap((items) => activeUnseenChannelIds(items)));
 };
