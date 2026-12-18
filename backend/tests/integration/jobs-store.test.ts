@@ -102,13 +102,11 @@ describe('job store as runtime_role', () => {
   it('reports the store in health', async () => {
     const snapshot = await readJobsHealth();
     expect(snapshot.installed).toBe(true);
-    expect(snapshot.schema).toBe(jobsSchema);
     expect(snapshot.queues.map((queue) => queue.name)).toEqual(expect.arrayContaining(getBackendJobs().map((job) => job.name)));
     const component = gradeJobs(
       snapshot,
       getBackendJobs().map((job) => job.name),
     );
     expect(['healthy', 'degraded']).toContain(component.status);
-    expect(component.details).toHaveProperty('queues');
   });
 });

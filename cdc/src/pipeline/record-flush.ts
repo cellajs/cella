@@ -7,7 +7,6 @@ import { chunks } from 'shared/utils/chunks';
 import { type ActivityModel, activitiesTable } from '#/modules/activities/activities-db';
 import { stripEmbeddingReferences } from '../embeddings/embedding-strip';
 import { generateActivityId, type ProductRow, securityEventId, sendMessageToApi, sendProductMessagesToApi } from '../lib/api-messages';
-import { metrics } from '../lib/cdc-metrics';
 import { cdcDb } from '../lib/db';
 import { addCounts, fence, plainCounts } from '../lib/fence';
 import { log } from '../lib/pino';
@@ -111,7 +110,6 @@ async function recordFlush(prepared: PreparedChange[], securityEvents: ActivityM
  * Any failure fails the flush: nothing is acknowledged, and the slot delivers the changes again.
  */
 export async function recordAndHandOver(transactions: PendingEntry[][]): Promise<void> {
-  const startMs = performance.now();
   await wsClient.whenConnected();
 
   // Only a change goes on past the activity rows: a security event reaches no listener of the API.
@@ -161,6 +159,4 @@ export async function recordAndHandOver(transactions: PendingEntry[][]): Promise
 
     log.trace('Group processed', { groupSize: group.length, entityType: activity.entityType, action });
   }
-
-  metrics.countFlush(prepared.length + securityEvents.length, performance.now() - startMs);
 }

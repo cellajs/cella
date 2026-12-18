@@ -6,21 +6,14 @@ import { createHealthApp } from 'shared/service/health-app';
 import { listenHost } from 'shared/service/listen-host';
 import { env } from './env';
 import { log } from './lib/pino';
-import { getHealthResponse } from './network/health';
+import { healthComponents } from './network/health';
 import { startCdc, stopCdc } from './pipeline/start';
 
 let healthServer: ServerType | null = null;
 
 /** Serves CDC's health and runs CDC; resolves once CDC stops, which `stopCdcService` does. */
 export async function startCdcService(): Promise<void> {
-  const version = env.RELEASE_SHA;
-  const healthApp = createHealthApp({
-    version,
-    full: () => {
-      const { response, httpStatus } = getHealthResponse();
-      return { httpStatus, body: { ...response, version } };
-    },
-  });
+  const healthApp = createHealthApp({ version: env.RELEASE_SHA, components: healthComponents });
 
   // `hostname` is the Host fallback for a host-less HTTP/1.0 probe, which @hono/node-server otherwise answers 400.
   const { port } = appConfig.services.cdc;

@@ -9,7 +9,7 @@ import { isRecord } from 'shared/utils/as-record';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { serviceSecret } from '#/env';
 import { type ActivityEvent, activityBus, activityRowSchema, perRowActivityColumns } from '#/lib/activity-bus';
-import type { CdcSocketSnapshot, HealthStatus } from '#/lib/health-grades';
+import type { HealthStatus } from '#/lib/health-grades';
 import { activitySchema } from '#/modules/activities/activities-schema';
 import { resyncStreams } from '#/modules/entities/helpers/session-streams';
 import { log } from '#/utils/logger';
@@ -98,9 +98,6 @@ class CdcSocket {
   private wss: WebSocketServer | null = null;
   private currentConnection: WebSocket | null = null;
   private idleTimer: NodeJS.Timeout | null = null;
-  private lastMessageAt: Date | null = null;
-  private messagesReceived = 0;
-  private parseErrors = 0;
   private cdcHealth: ReceivedHealthReport | null = null;
   private generation: number | null = null;
   /** Since when CDC has not read for this process, starting at boot; null while it reads. */
@@ -158,7 +155,6 @@ class CdcSocket {
       const result = cdcMessageSchema.safeParse(parsed);
 
       if (!result.success) {
-        this.parseErrors++;
         const activity = isRecord(parsed) && isRecord(parsed.activity) ? parsed.activity : undefined;
         const preview = { type: activity?.type, action: activity?.action };
         log.error('CDC message schema validation failed - message dropped', { errors: result.error.issues, preview });
@@ -166,14 +162,11 @@ class CdcSocket {
       }
 
       const event = eventOf(result.data);
-      this.messagesReceived++;
-      this.lastMessageAt = new Date();
 
       log.trace('CDC message processed', { type: event.type });
 
       activityBus.emit(event);
     } catch (err) {
-      this.parseErrors++;
       log.error('Failed to parse CDC message', { err });
     }
   }
@@ -235,13 +228,9 @@ class CdcSocket {
     return this.cdcHealth;
   }
 
-  getSnapshot(): CdcSocketSnapshot {
-    return {
-      cdcConnected: this.currentConnection !== null,
-      lastMessageAt: this.lastMessageAt?.toISOString() ?? null,
-      messagesReceived: this.messagesReceived,
-      parseErrors: this.parseErrors,
-    };
+  /** Whether CDC holds its socket to this process. */
+  isConnected(): boolean {
+    return this.currentConnection !== null;
   }
 
   close(): void {

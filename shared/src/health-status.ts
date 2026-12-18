@@ -6,33 +6,21 @@ const healthStatusSchema = z.enum(['healthy', 'degraded', 'unhealthy']);
 
 export type HealthStatus = z.infer<typeof healthStatusSchema>;
 
-const componentFields = {
+/** One service or dependency a health answer grades: a measurement is a metric, never part of it. */
+const healthComponentSchema = z.object({
   status: healthStatusSchema,
-  /** Short machine-readable reason when degraded/unhealthy. */
+  /** Short machine-readable reason when degraded or unhealthy; several are joined by commas. */
   reason: z.string().optional(),
-  details: z.record(z.string(), z.unknown()).optional(),
-};
-
-/** One service or dependency in the health envelope; `details` holds free-form diagnostics. */
-const healthComponentSchema = z.discriminatedUnion('checkedVia', [
-  /** A self-check: a cached one sets `ageMs`, a database check `latencyMs`. */
-  z.object({
-    ...componentFields,
-    checkedVia: z.literal('local'),
-    ageMs: z.number().nullable().optional(),
-    latencyMs: z.number().nullable().optional(),
-  }),
-  /** A service's report: `ageMs` is the age of its data, in ms. */
-  z.object({ ...componentFields, checkedVia: z.literal('push'), ageMs: z.number().nullable() }),
-  /** An active check: `latencyMs` is its round trip, in ms. */
-  z.object({ ...componentFields, checkedVia: z.literal('probe'), latencyMs: z.number() }),
-]);
+});
 
 export type HealthComponent = z.infer<typeof healthComponentSchema>;
 
+/** What `/health?depth=full` answers on every service; `status` is its worst component's. */
 export const healthResponseSchema = z.object({
   status: healthStatusSchema,
+  /** Seconds since the process started. */
   uptime: z.number(),
+  version: z.string(),
   components: z.record(z.string(), healthComponentSchema),
 });
 

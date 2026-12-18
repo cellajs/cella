@@ -13,10 +13,7 @@ const world = vi.hoisted(() => ({
 
 vi.mock('../network/websocket-client', () => ({
   wsClient: {
-    isConnected: () => world.apiAwaySince === null,
-    state: 'open',
     messagesSent: 7,
-    lastMessageAt: null,
     get apiAwaySince() {
       return world.apiAwaySince;
     },
@@ -34,7 +31,6 @@ vi.mock('../lib/cdc-metrics', () => ({
     get lagBytes() {
       return world.lagBytes;
     },
-    getSnapshot: () => ({ throughput: 12.5, processingLatency: { p95: 3 } }),
   },
 }));
 
@@ -46,7 +42,7 @@ vi.mock('shared/service/event-loop-monitor', async (importOriginal) => ({
 import { resourceLimits } from '../constants';
 import { replicationState } from '../lib/replication-state';
 import { replicationStatus } from '../lib/replication-status';
-import { getHealthResponse, gradeHealth } from '../network/health';
+import { gradeHealth } from '../network/health';
 
 const limits = resourceLimits.health;
 const mb = 1024 * 1024;
@@ -282,39 +278,5 @@ describe('gradeHealth', () => {
       messagesSent: 7,
       eventLoopDelayMs: 0,
     });
-  });
-});
-
-describe('getHealthResponse: the body of the health endpoint', () => {
-  it('answers 200 with the grade and what the skills and the bench read', () => {
-    const { response, httpStatus } = getHealthResponse();
-
-    expect(httpStatus).toBe(200);
-    expect(response).toMatchObject({
-      status: 'healthy',
-      reasons: [],
-      uptime: expect.any(Number),
-      eventLoopDelayMs: 0,
-      replication: { status: 'active', setupProblems: [], failure: null, lastAckedLsn: null },
-      websocket: { connected: true, state: 'open', messagesSent: 7, lastMessageAt: null },
-      metrics: { throughput: 12.5, processingLatency: { p95: 3 } },
-    });
-  });
-
-  it('answers 503 when unhealthy, with the same grade the API is pushed', () => {
-    replicationState.subscribed = false;
-    replicationState.setupProblems = ["publication 'cdc_pub' lacks captured tables: attachments"];
-
-    const { response, httpStatus } = getHealthResponse();
-
-    expect(httpStatus).toBe(503);
-    expect({ status: response.status, reasons: response.reasons }).toEqual(grade());
-    expect(response.replication).toMatchObject({ status: 'stopped', setupProblems: replicationState.setupProblems });
-  });
-
-  it('answers 200 when degraded', () => {
-    replicationState.subscribed = false;
-
-    expect(getHealthResponse().httpStatus).toBe(200);
   });
 });
