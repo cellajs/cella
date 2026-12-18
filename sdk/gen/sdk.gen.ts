@@ -310,6 +310,9 @@ import type {
   ListUsersData,
   ListUsersErrors,
   ListUsersResponses,
+  LocateLinkData,
+  LocateLinkErrors,
+  LocateLinkResponses,
   MarkNotificationsReadData,
   MarkNotificationsReadErrors,
   MarkNotificationsReadResponses,
@@ -590,6 +593,7 @@ import {
   zListSubmissionsResponse,
   zListTenantsResponse,
   zListUsersResponse,
+  zLocateLinkResponse,
   zMarkNotificationsReadResponse,
   zMarkSeenResponse,
   zNotifyBundleResponse,
@@ -2474,9 +2478,30 @@ export const importLinkImage = <ThrowOnError extends boolean = true>(
   });
 
 /**
+ * Locate link
+ *
+ * Answers where the product row of a 10-character link code sits, which is what the app needs to open the row's page. The code opens nothing: a caller who may not read the row gets the 404 of a code no row holds.
+ *
+ * **GET /links/{code}:locate** ·· [locateLink](https://www.cellajs.com/docs/operations?operationTag=share-links#tag/share-links/GET/links/{code}:locate) ·· _share-links · cella_
+ *
+ * @param {locateLinkData} options
+ * @param {string} options.path.code - `string`
+ * @returns Possible status codes: 200, 400, 401, 404, 429
+ */
+export const locateLink = <ThrowOnError extends boolean = true>(
+  options: Options<LocateLinkData, ThrowOnError>,
+): RequestResult<LocateLinkResponses, LocateLinkErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<LocateLinkResponses, LocateLinkErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zLocateLinkResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/links/{code}:locate',
+    ...options,
+  });
+
+/**
  * Open share link
  *
- * Serves the unfurl of the one row that holds a 12-character share code, from its visitor view, which sends a browser on to the app page of the share. Capitals in the code and the label count as lowercase.
+ * A 12-character code is a share code: the route serves the unfurl of the one row shared under it, from its visitor view, which sends a browser on to the app page of the share. A 10-character code is a link code: the route reads no row and answers one page for every such code, which sends a browser on to the app page that opens the row for a signed-in reader of it. Capitals in the code count as lowercase.
  *
  * **GET /links/{code}** ·· [openShareLink](https://www.cellajs.com/docs/operations?operationTag=share-links#tag/share-links/GET/links/{code}) ·· _share-links · cella_
  *
@@ -2496,7 +2521,7 @@ export const openShareLink = <ThrowOnError extends boolean = true>(
 /**
  * Open labeled share link
  *
- * Serves the unfurl of a share as `/{code}` does. The label is the row's type letter and number such as `a7`: it must name the shared row, and it opens nothing.
+ * Answers as `/{code}` does, whatever the label says. The label is the row's type letter and number such as `a7`, there for a person who reads the link: it opens nothing, and a label that names another row refuses nothing.
  *
  * **GET /links/{code}/{label}** ·· [openLabeledShareLink](https://www.cellajs.com/docs/operations?operationTag=share-links#tag/share-links/GET/links/{code}/{label}) ·· _share-links · cella_
  *

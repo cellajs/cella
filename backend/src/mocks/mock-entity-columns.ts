@@ -2,6 +2,7 @@
 
 import { faker } from '@faker-js/faker';
 import { type ChannelEntityType, type EntityIdColumns, type EntityType, hierarchy, type ProductEntityType } from 'shared';
+import { linkCodeLength } from 'shared/share-link';
 import type { ToolsConfig } from 'shared/tools-config';
 import { mockTenantId, mockUuid } from '#/mocks/mock-ids';
 import { mockPastIsoDate } from '#/mocks/mock-past-iso-date';
@@ -47,6 +48,7 @@ interface MockProductColumns<T extends ProductEntityType> extends MockTenantEnti
   deletedAt: string | null;
   deletedBy: string | null;
   seq: number;
+  linkCode: string;
 }
 
 type MockProductColumnOptions = Partial<Omit<MockProductColumns<ProductEntityType>, 'entityType'>>;
@@ -64,6 +66,7 @@ export const mockProductColumns = <T extends ProductEntityType>(entityType: T, o
     deletedAt: options.deletedAt ?? null,
     deletedBy: options.deletedBy ?? null,
     seq: options.seq ?? faker.number.int({ min: 1, max: 500 }),
+    linkCode: options.linkCode ?? `${faker.string.numeric(1)}${faker.string.alphanumeric({ length: linkCodeLength - 1, casing: 'lower' })}`,
   };
 };
 

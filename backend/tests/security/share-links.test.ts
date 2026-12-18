@@ -2,7 +2,7 @@
 
 import { randomInt } from 'node:crypto';
 import { eq, getTableName, sql } from 'drizzle-orm';
-import { shareAttachment } from 'sdk';
+import { type ApiError, locateLink, shareAttachment } from 'sdk';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
@@ -29,9 +29,11 @@ describe('Share links', async () => {
   const newCode = () => `7${nanoid().slice(0, 11)}`;
 
   let live: TestTenant;
+  let demo: TestTenant;
   let sharedId: string;
   let code: string;
   let label: string;
+  let otherLabels: string[];
   const refused: Record<string, string> = {};
 
   const numberOf = async (id: string) =>
@@ -65,7 +67,7 @@ describe('Share links', async () => {
     const draft = share();
     await insert({ ...draft, publishedAt: null });
 
-    const demo = await createTestTenant(call, 'share-links-demo', 'demo');
+    demo = await createTestTenant(call, 'share-links-demo', 'demo');
     const demoHome = await seedAttachmentHome({ id: demo.organization.id, tenantId: demo.tenantId }, demo.user.id);
     const demoShare = share();
     await insertAttachmentIn(demoHome, {
@@ -76,9 +78,9 @@ describe('Share links', async () => {
       ...demoShare,
     });
 
+    otherLabels = [`a${(await numberOf(sharedId)) + 1}`, `z${await numberOf(sharedId)}`];
+
     Object.assign(refused, {
-      'a changed label': `/links/${code}/a${(await numberOf(sharedId)) + 1}`,
-      "another type's letter": `/links/${code}/z${await numberOf(sharedId)}`,
       'a changed character': `/links/${code.slice(0, -1)}${code.endsWith('0') ? '1' : '0'}`,
       'an ended share': `/links/${ended.shareCode}`,
       'a deleted row': `/links/${deleted.shareCode}`,
@@ -91,8 +93,9 @@ describe('Share links', async () => {
 
   afterAll(async () => await clearSecurityTestData());
 
-  it('opens the shared row, with or without its label or typed in capitals, on a page that sends no referrer and is not indexed', async () => {
-    for (const path of [`/links/${code}/${label}`, `/links/${code}`, `/links/${code.toUpperCase()}/${label.toUpperCase()}`]) {
+  it('opens the shared row, whatever its label says or typed in capitals, on a page that sends no referrer and is not indexed', async () => {
+    const labeled = [label, label.toUpperCase(), ...otherLabels].map((tail) => `/links/${code}/${tail}`);
+    for (const path of [`/links/${code}`, `/links/${code.toUpperCase()}/${label.toUpperCase()}`, ...labeled]) {
       const response = await visitor(path);
       expect(response.status, path).toBe(200);
       expect(response.headers.get('Referrer-Policy')).toBe('no-referrer');
@@ -101,6 +104,8 @@ describe('Share links', async () => {
       const page = await response.text();
       expect(page).toContain('<title>Plan</title>');
       expect(page).toContain(`/share/${live.tenantId}/attachment#code=${code}`);
+      // The unfurl states the link with the row's own label, whatever label the request carried.
+      expect(page).toContain(`<meta property="og:url" content="${new URL(appConfig.frontendUrl).origin}/${code}/${label}" />`);
       expect(page).not.toContain(sharedId);
     }
   });
@@ -116,6 +121,30 @@ describe('Share links', async () => {
       expect(response.headers.get('Referrer-Policy'), reason).toBe('no-referrer');
       expect(await response.text(), reason).toBe(reference);
     }
+  });
+
+  it('must not tell a link code that names a row from one that names none, to a visitor or to a user who may not read the row', async () => {
+    const linkCode = (
+      await maintenanceDb.select({ linkCode: attachmentsTable.linkCode }).from(attachmentsTable).where(eq(attachmentsTable.id, sharedId))
+    )[0]?.linkCode as string;
+    const unknownCode = `${linkCode.startsWith('7') ? '8' : '7'}${linkCode.slice(1)}`;
+
+    const pages = await Promise.all([linkCode, unknownCode].map(async (path) => (await visitor(`/links/${path}`)).text()));
+    expect(pages[0].replaceAll(linkCode, unknownCode)).toBe(pages[1]);
+    expect(pages[0]).toContain(`/link/${linkCode}`);
+    expect(pages[0]).not.toContain('Plan');
+
+    const locate = (cookie: string, path: string) => call(locateLink, { path: { code: path }, headers: { ...headers, Cookie: cookie } });
+    const member = dataOf(await locate(live.sessionCookie, linkCode));
+    expect(member).toMatchObject({ tenantId: live.tenantId, organizationId: live.organization.id, productType: 'attachment', subjectId: sharedId });
+
+    const [outsider, unknown] = [await locate(demo.sessionCookie, linkCode), await locate(demo.sessionCookie, unknownCode)];
+    expect(outsider.response.status).toBe(404);
+    expect(unknown.response.status).toBe(404);
+    // A request's id, time and path are its own: the rest of the body is the answer about the row.
+    const answerOf = ({ instance, timestamp, path, ...answer }: Partial<ApiError> = {}) => answer;
+    expect(answerOf(outsider.error)).toEqual(answerOf(unknown.error));
+    expect(answerOf(outsider.error)).toMatchObject({ type: 'not_found' });
   });
 
   it("answers no channel's code: no channel table holds one and no channel schema names one", async () => {

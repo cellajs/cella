@@ -244,11 +244,15 @@ You declare a visitor view per product type with `visitorView()`, and its table 
 
 A member who may update the row shares it with `~share`, in a tenant whose kind shares with the public, and gets its link: a second share answers the same link and may move its end. Once its end has passed, sharing the row again makes a new link. `~unshare` ends the share, for whoever may update the row, the member who shared it and an organization admin. The type's list filters by `shared`.
 
-The link unfurls in a chat with the title, description and image of the row's visitor view, the shape its module mounts with `visitorHandlers`, and sends a browser on to the share's page in the app. A label after the code, such as `/a7`, must name the row and opens nothing. Every link that opens nothing answers the same page, whatever the reason.
+The link unfurls in a chat with the title, description and image of the row's visitor view, the shape its module mounts with `visitorHandlers`, and sends a browser on to the share's page in the app. A label after the code, such as `/a7`, names the row for a person who reads the link: nothing checks it, and it opens nothing. Every link that opens nothing answers the same page, whatever the reason.
 
 That page takes the code from its address's fragment, which no server receives, and shows the visitor view the type's frontend module registers. It fetches the row's visitor view with the code, and signs the row's own files: the row itself when it is an attachment, and the attachments that are part of it. A row id without its code opens nothing, and a session adds nothing to what a visitor reads.
 
 A file URL signed under a share lives 15 minutes at most, and never past the share's end date. One signed just before `~unshare` or a delete opens its file until it expires.
+
+Every product row also holds a link code, which the database draws when the row is created and nothing changes after. `/{linkCode}` is the short address of the row: its page is the same for every code, and the app opens the row only for a signed-in reader of it.
+
+The two codes differ in length. A share code has 12 characters, is a secret and opens one row to a visitor. A link code has 10, shows in every response and opens nothing.
 
 ### Drafts
 

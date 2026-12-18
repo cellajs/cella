@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 // Counter recovery and CDC must use the same deepest non-null ancestor.
 describe('homeIdSql', () => {
-  it('two-level hierarchy: product groups by parent context, then organization', () => {
+  it('two-level hierarchy: a product whose parent is never null groups by that column alone', () => {
     const roles = createRoleRegistry(['admin', 'member'] as const);
     const h = createEntityHierarchy(roles)
       .user()
@@ -14,7 +14,7 @@ describe('homeIdSql', () => {
       .product('task', { parent: 'project' })
       .build();
 
-    expect(h.homeIdSql('task', 't')).toBe('COALESCE(t.project_id, t.organization_id)');
+    expect(h.homeIdSql('task', 't')).toBe('t.project_id');
   });
 
   it('organization has no grouping expression (it is present in every hierarchy)', () => {

@@ -16,3 +16,17 @@ export const findSharedRow = async (ctx: DbContext, code: string) => {
   const entityType = row && appConfig.productEntityTypes.find((type) => type === row.entity_type);
   return entityType && { tenantId: row.tenant_id, entityType };
 };
+
+/**
+ * The rows that hold a link code, through `find_linked_row`: one as a rule, and more only where two tables drew the same code.
+ * It opens nothing: the caller's read under each row's tenant decides.
+ */
+export const findLinkedRows = async (ctx: DbContext, code: string) => {
+  const { rows } = await ctx.var.db.execute<{ organization_id: string; entity_type: string; id: string }>(
+    sql`SELECT organization_id, entity_type, id FROM public.find_linked_row(${code})`,
+  );
+  return rows.flatMap((row) => {
+    const entityType = appConfig.productEntityTypes.find((type) => type === row.entity_type);
+    return entityType ? [{ organizationId: row.organization_id, entityType, id: row.id }] : [];
+  });
+};

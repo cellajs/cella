@@ -147,6 +147,7 @@ export type Attachment = {
   deletedAt: string | null;
   deletedBy: ActorRef | null;
   seq: number;
+  linkCode: string;
   number: number;
   /**
    * Whether a share link opens the file to whoever holds the link, which no read of the file carries.
@@ -368,6 +369,7 @@ export type Bundle = {
   deletedAt: string | null;
   deletedBy: ActorRef | null;
   seq: number;
+  linkCode: string;
   /**
    * `building` until its volumes settle, `ready` once every volume is stored, `failed` once one is not.
    */
@@ -5401,6 +5403,62 @@ export type ImportLinkImageResponses = {
 
 export type ImportLinkImageResponse = ImportLinkImageResponses[keyof ImportLinkImageResponses];
 
+export type LocateLinkData = {
+  body?: never;
+  path: {
+    code: string;
+  };
+  query?: never;
+  url: '/links/{code}:locate';
+};
+
+export type LocateLinkErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type LocateLinkError = LocateLinkErrors[keyof LocateLinkErrors];
+
+export type LocateLinkResponses = {
+  /**
+   * Row location
+   */
+  200: {
+    tenantId: string;
+    organizationId: string;
+    /**
+     * The type of the row's home channel: its deepest ancestor that is set
+     */
+    channelType: 'organization';
+    channelId: string;
+    productType: 'attachment' | 'bundle';
+    /**
+     * The row the code names
+     */
+    subjectId: string;
+    /**
+     * The row whose page shows the subject: the host of a bound row, else the subject itself
+     */
+    threadId: string;
+  };
+};
+
+export type LocateLinkResponse = LocateLinkResponses[keyof LocateLinkResponses];
+
 export type OpenShareLinkData = {
   body?: never;
   path: {
@@ -5418,7 +5476,7 @@ export type OpenShareLinkErrors = {
   /**
    * Link refused
    *
-   * A code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page.
+   * A share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page.
    */
   404: unknown;
   /**
@@ -5454,7 +5512,7 @@ export type OpenLabeledShareLinkErrors = {
   /**
    * Link refused
    *
-   * A code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page.
+   * A share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page.
    */
   404: unknown;
   /**

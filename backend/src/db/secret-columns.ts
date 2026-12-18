@@ -55,6 +55,9 @@ export const spreadSecretColumns = ['shareCode'] as const satisfies readonly (ke
 
 export type SpreadSecretColumn = (typeof spreadSecretColumns)[number];
 
+/** Columns a spread adds that match `secretColumnPattern` but hold no secret: `linkCode` shows in every response and opens nothing. */
+export const spreadSecretLookingColumns = ['linkCode'] as const satisfies readonly (keyof ReturnType<typeof productColumns>)[];
+
 /** Product columns only the server reads, never in a response or the CDC row image; logs keep them. */
 export const serverOnlyColumns = ['keywords', 'sharedBy'] as const satisfies readonly (keyof (ReturnType<typeof productColumns> &
   ReturnType<typeof shareColumns>))[];

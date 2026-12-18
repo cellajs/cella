@@ -8,8 +8,8 @@ import { entityTables } from '#/tables';
 const baseEntityColumns = ['id', 'tenant_id', 'entity_type', 'created_at', 'created_by'] as const;
 const membershipChannelIdColumns = appConfig.channelEntityTypes.map((type) => toColumnName(appConfig.entityIdColumnKeys[type]));
 
-/** `organization_id` never changes either; the ancestor ids below it change when a row moves. */
-const productImmutableColumns = [...baseEntityColumns, 'organization_id'] as const;
+/** `organization_id` and the link code never change either; the ancestor ids below the organization change when a row moves. */
+const productImmutableColumns = [...baseEntityColumns, 'organization_id', 'link_code'] as const;
 
 /** No `user_id`: the account that claims an invitation sets it. */
 const invitationImmutableColumns = ['tenant_id', 'channel_id', 'channel_type', ...membershipChannelIdColumns] as const;

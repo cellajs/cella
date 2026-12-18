@@ -607,11 +607,21 @@ export class EntityHierarchy<
     return parts.join(' || ');
   };
 
-  /** SQL twin of {@link resolveHomeId}. Null when the entity has no ancestors. */
-  readonly homeIdSql = (entityType: string, alias: string): string | null => {
+  /**
+   * The ancestors whose id columns make a row's home: the deepest alone where its column is never null, all otherwise.
+   * An index on the home and a read that must find it build the same expression from this list.
+   */
+  readonly homeAncestors = (entityType: string): readonly TChannels[] => {
     const ancestors = this.getOrderedAncestors(entityType);
-    if (!ancestors.length) return null;
-    return `COALESCE(${ancestors.map((ancestor) => `${alias}.${entityIdColumnName(ancestor)}`).join(', ')})`;
+    const [deepest] = ancestors;
+    return deepest !== undefined && !this.getNullableAncestors(entityType).includes(deepest) ? [deepest] : ancestors;
+  };
+
+  /** SQL twin of {@link resolveHomeId}, over `homeAncestors`. Null when the entity has no ancestors. */
+  readonly homeIdSql = (entityType: string, alias: string): string | null => {
+    const columns = this.homeAncestors(entityType).map((ancestor) => `${alias}.${entityIdColumnName(ancestor)}`);
+    if (!columns.length) return null;
+    return columns.length === 1 ? columns[0] : `COALESCE(${columns.join(', ')})`;
   };
 }
 

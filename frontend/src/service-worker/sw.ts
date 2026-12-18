@@ -3,7 +3,7 @@
 /// <reference lib="webworker" />
 import { ExpirationPlugin, type PrecacheEntry, Serwist, StaleWhileRevalidate } from 'serwist';
 import type { NotificationPushPayload } from 'shared/push-payload';
-import { shareLinkPath } from 'shared/share-link';
+import { linkCodePathname, linkPagePath, shareLinkPath } from 'shared/share-link';
 import { isRecord } from 'shared/utils/as-record';
 import { escapeRegExp } from 'shared/utils/escape-regexp';
 import { parseJson } from 'shared/utils/parse-json';
@@ -26,6 +26,16 @@ const navigationDenylist = [
 ];
 
 const docsFiles = new Set(['/static/openapi.json', '/static/types.gen.ts', '/static/zod.gen.ts']);
+
+const linkCodePath = new RegExp(linkCodePathname);
+
+// Ahead of Serwist's listener: a short link opens its app page from the cached shell, with or without a network.
+self.addEventListener('fetch', (event) => {
+  if (event.request.mode !== 'navigate') return;
+  const url = new URL(event.request.url);
+  const code = url.origin === self.location.origin ? linkCodePath.exec(url.pathname)?.[1] : undefined;
+  if (code) event.respondWith(Response.redirect(new URL(linkPagePath(code), self.location.origin)));
+});
 
 // A new release waits until a browser tab posts `swMessage.skipWaiting`: from the prompt, a reload or the idle takeover.
 const serwist = new Serwist({

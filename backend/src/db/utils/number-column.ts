@@ -7,10 +7,10 @@ import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 /** Number in the home channel; 0 until `assign_product_number()` sets it, and always 0 for an unnumbered type. */
 export const numberColumn = { number: integer().notNull().default(0) };
 
-/** Home channel id, matching the numbering trigger: the COALESCE of the ancestors when the deepest is nullable. */
+/** Home channel id as `hierarchy.homeIdSql` writes it: the numbering trigger's read finds this index by that text. */
 const homeChannelId = (table: Record<string, PgColumn>, entityType: ProductEntityType): PgColumn | SQL => {
-  const [deepest, ...outer] = hierarchy.getOrderedAncestors(entityType).map((type) => table[appConfig.entityIdColumnKeys[type]]);
-  return deepest.notNull || !outer.length ? deepest : sql`coalesce(${sql.join([deepest, ...outer], sql`, `)})`;
+  const columns = hierarchy.homeAncestors(entityType).map((type) => table[appConfig.entityIdColumnKeys[type]]);
+  return columns.length === 1 ? columns[0] : sql`coalesce(${sql.join(columns, sql`, `)})`;
 };
 
 /** Numbers are unique per home channel, except 0, which unnumbered rows share. */

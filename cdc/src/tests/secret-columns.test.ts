@@ -5,7 +5,13 @@ import path from 'node:path';
 import { getColumns, getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { secretColumnPattern, secretColumnsByTable, secretLookingColumnsByTable, spreadSecretColumns } from '#/db/secret-columns';
+import {
+  secretColumnPattern,
+  secretColumnsByTable,
+  secretLookingColumnsByTable,
+  spreadSecretColumns,
+  spreadSecretLookingColumns,
+} from '#/db/secret-columns';
 
 /** Every table in the schema, from the folders drizzle-kit reads (`backend/src/{modules,middlewares}/** /*-db.ts`). */
 const srcDir = path.resolve(import.meta.dirname, '../../../backend/src');
@@ -40,7 +46,7 @@ describe('secretColumnsByTable registry', () => {
       for (const column of Object.keys(getColumns(pgTable))) {
         if (!secretColumnPattern.test(column)) continue;
         if (listed(secretColumnsByTable, table, column) || listed(secretLookingColumnsByTable, table, column)) continue;
-        if (spreadSecretColumns.some((name) => name === column)) continue;
+        if ([...spreadSecretColumns, ...spreadSecretLookingColumns].some((name) => name === column)) continue;
         missing.push(`${table}.${column}`);
       }
     }
