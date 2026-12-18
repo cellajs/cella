@@ -128,8 +128,8 @@ export interface AppServiceConfig {
 export interface AppBackendServiceConfig extends AppServiceConfig {
   /** Service-bound secrets it reads; `Uppercase` keeps each name literal for env-service-secrets.ts. */
   reads?: readonly Uppercase<string>[];
-  /** A `createBaseApp` listener, whose middleware opens each request's server span. */
-  traceRequests?: true;
+  /** A `createBaseApp` listener, whose middleware opens each request's server span; a boolean, as a config literal widens `true`. */
+  traceRequests?: boolean;
 }
 
 /** Template services take only the base fields, a routed one with its `path`. */
