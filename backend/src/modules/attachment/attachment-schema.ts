@@ -3,7 +3,6 @@
 import { z } from '@hono/zod-openapi';
 import { schemaTags } from '#/core/openapi-helpers';
 import { evolutionContract } from '#/core/schema-evolution/evolution-contract';
-import { batchUpdateBodySchema } from '#/core/schema-evolution/update-schema';
 import { createInsertSchema, createSelectSchema, describeFields } from '#/db/utils/drizzle-schema';
 import type { UnservedColumnsOf } from '#/db/utils/served-columns';
 import type { WithActorRefs } from '#/modules/actors/actor-refs';
@@ -102,7 +101,7 @@ export const attachmentCreateManyStxBodySchema = attachmentContract.createItemSc
 
 export const attachmentUpdateStxBodySchema = attachmentContract.updateBodySchema;
 
-export const attachmentBatchUpdateBodySchema = batchUpdateBodySchema(attachmentContract.updateItemSchema);
+export const attachmentBatchUpdateBodySchema = attachmentContract.batchUpdateBodySchema;
 
 /** The storage keys a deferred upload produced, for a row created while its file was still local. */
 export const attachmentLinkKeysBodySchema = z.object({

@@ -1,11 +1,18 @@
 // review:unreviewed
 
+import { and, eq } from 'drizzle-orm';
+import type { PgColumn, PgTable, PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
+import { requirePreconditionsChecked } from '#/core/preconditions';
+import { resolveServerFieldOps } from '#/core/stx/resolve-update';
 import { tenantWrite } from '#/db/tenant-transaction';
+import { requestOrganizationWhere } from '#/db/utils/request-organization';
+import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { partitionByPermission } from '#/permissions/split-by-permission';
+import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import type { EntityModel } from '#/tables';
 import { log } from '#/utils/logger';
 
@@ -126,4 +133,46 @@ export async function updateProductsOp<K extends ProductEntityType, I extends { 
   if (writtenIds.length) log.info('Products updated', { entityType, ids: writtenIds });
 
   return answer;
+}
+
+/** A product table with the columns a server update reads and stamps. */
+export type UpdatableTable = PgTable & Record<'id' | 'tenantId' | 'organizationId' | 'updatedAt', PgColumn>;
+
+interface ProductWrite<K extends ProductEntityType> {
+  entityType: K;
+  table: UpdatableTable;
+  entity: EntityModel<K>;
+}
+
+/**
+ * Writes `ops` to a product row the enclosing transaction holds locked; `columns` go beside `ops`, outside the field clock.
+ * @returns The row as written, or as stored when nothing changed, and whether it wrote.
+ * @throws AppError 404 when the row left the request's tenant and organization.
+ */
+export async function writeServerUpdate<K extends ProductEntityType>(
+  txCtx: ActorContext,
+  { entityType, table, entity }: ProductWrite<K>,
+  ops: Record<string, unknown>,
+  stx: StxBase | undefined,
+  columns: Record<string, unknown> = {},
+): Promise<{ row: EntityModel<K>; written: boolean }> {
+  const resolved = resolveServerFieldOps(entity, ops, stx);
+  if (!resolved.changed) {
+    requirePreconditionsChecked(txCtx, entityType);
+    return { row: entity, written: false };
+  }
+
+  // Drizzle types an update of a generic table loosely: the constraint names every key set.
+  const values = { ...resolved.values, ...columns, stx: resolved.stx, ...updateStamps(txCtx.var.actor.id) } as PgUpdateSetSource<UpdatableTable>;
+  const [updated] = await txCtx.var.db
+    .update(table)
+    .set(values)
+    .where(and(eq(table.id, entity.id), requestOrganizationWhere(txCtx, table)))
+    .returning();
+  if (!updated) throw new AppError(404, 'not_found', 'warn', { entityType });
+  // `table` is the table of `entityType`, a link the generic signature cannot state.
+  const after = updated as EntityModel<K>;
+  const event: `${ProductEntityType}.updated` = `${entityType}.updated`;
+  await dispatchMutation(txCtx, event, { before: [entity], after: [after], changedFields: [resolved.acceptedFieldNames] });
+  return { row: after, written: true };
 }

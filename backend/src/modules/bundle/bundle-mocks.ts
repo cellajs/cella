@@ -65,9 +65,3 @@ export const mockStartBundleVolumeBody = () =>
     textCount: 2,
     textBytes: 4096,
   }));
-
-export const mockDeleteBundlesBody = () =>
-  withFakerSeed('bundle:delete-body', () => {
-    const { mutationId, sourceId } = mockStx();
-    return { ids: [mockBundle().id], stx: { mutationId, sourceId } };
-  });

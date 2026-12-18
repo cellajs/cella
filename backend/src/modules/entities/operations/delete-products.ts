@@ -1,11 +1,14 @@
 // review:unreviewed
 
-import type { InferSelectModel } from 'drizzle-orm';
+import { and, type InferSelectModel, inArray, isNull, type SQL } from 'drizzle-orm';
+import type { PgColumn, PgTable, PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { createServerStx } from '#/core/stx/create-server-stx';
 import { tenantWrite } from '#/db/tenant-transaction';
-import { type TombstoneTable, tombstoneRows } from '#/db/utils/tombstone-rows';
+import { requestOrganizationWhere } from '#/db/utils/request-organization';
+import { deleteStamps } from '#/db/utils/stamps';
+import { stxWithIds } from '#/db/utils/stx-ids';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import type { CapturedModel } from '#/tables';
@@ -14,6 +17,10 @@ import { log } from '#/utils/logger';
 
 type DeleteStx = Pick<StxBase, 'mutationId' | 'sourceId'>;
 
+/** A product table with `auditColumns`, `tombstoneColumns` and `stx`. */
+type TombstoneTable = PgTable &
+  Record<'id' | 'tenantId' | 'organizationId' | 'createdBy' | 'updatedAt' | 'updatedBy' | 'deletedAt' | 'deletedBy' | 'stx', PgColumn>;
+
 interface TombstoneProductsInput<T extends TombstoneTable> {
   entityType: ProductEntityType;
   table: T;
@@ -21,14 +28,28 @@ interface TombstoneProductsInput<T extends TombstoneTable> {
   ids: string[];
   /** The delete's ids, stored on each row it removes. */
   stx: DeleteStx;
+  /** The moment of the tombstone, default now; an app's expiry write sets it. */
+  at?: string;
+  /** A condition each row must also meet; an app's expiry write sets it. */
+  where?: SQL;
 }
 
-/** Tombstones in the transaction `txCtx` holds, which reads deleted rows: RETURNING reads the rows it just tombstoned. */
+/**
+ * Tombstones the existing rows among `ids` in the request's tenant and organization, in the transaction `txCtx` holds.
+ * That transaction reads deleted rows: RETURNING reads the rows it just tombstoned.
+ */
 const tombstoneInOpenTransaction = async <T extends TombstoneTable>(
   txCtx: ActorContext,
-  { entityType, table, ids, stx }: TombstoneProductsInput<T>,
+  { entityType, table, ids, stx, at, where }: TombstoneProductsInput<T>,
 ): Promise<InferSelectModel<T>[]> => {
-  const deleted = await tombstoneRows(txCtx, table, { ids, actorId: txCtx.var.actor.id, stx });
+  // Casts: Drizzle types a generic table's update loosely; `T` holds each written column and RETURNING gives full rows.
+  const values = { ...deleteStamps(txCtx.var.actor.id, at), stx: stxWithIds(table.stx, stx) } as PgUpdateSetSource<T>;
+  const rows = await txCtx.var.db
+    .update(table)
+    .set(values)
+    .where(and(inArray(table.id, ids), requestOrganizationWhere(txCtx, table), isNull(table.deletedAt), where))
+    .returning();
+  const deleted = rows as InferSelectModel<T>[];
   // `table` is the table of `entityType`, a link the generic signature cannot state.
   await dispatchMutation(txCtx, `${entityType}.deleted`, { before: deleted as CapturedModel<ProductEntityType>[] });
   return deleted;
@@ -36,7 +57,7 @@ const tombstoneInOpenTransaction = async <T extends TombstoneTable>(
 
 /**
  * Soft-deletes the existing rows among `ids` and dispatches `<entityType>.deleted`, in the enclosing transaction if any.
- * @returns The rows it tombstoned; an id already deleted or outside the request's organization is absent.
+ * @returns The rows it tombstoned; an id already deleted, outside the request's organization or refused by `where` is absent.
  */
 export const tombstoneProducts = <T extends TombstoneTable>(ctx: ActorContext, input: TombstoneProductsInput<T>): Promise<InferSelectModel<T>[]> =>
   tenantWrite(ctx, (txCtx) => tombstoneInOpenTransaction(txCtx, input), { includeDeleted: true });

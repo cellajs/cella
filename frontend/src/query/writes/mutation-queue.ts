@@ -47,11 +47,14 @@ export function rowIdsOfMutations(
   return new Set(mutations.flatMap((mutation) => idsOf(mutation.state.variables)));
 }
 
-/** Queued updates of deleted rows cannot replay after the delete; an update in flight stays and runs first. */
-export function removeQueuedUpdates(updateKey: QueryKey, ids: string[]): void {
+/**
+ * Queued updates of deleted rows cannot replay after the delete; an update in flight stays and runs first.
+ * @param mutationKey - A product's `update` key, or its `all` key for every queued write of one row: a publish or a move too.
+ */
+export function removeQueuedUpdates(mutationKey: QueryKey, ids: string[]): void {
   const idSet = new Set(ids);
   const mutationCache = queryClient.getMutationCache();
-  for (const mutation of mutationCache.findAll({ mutationKey: updateKey, predicate: isQueued })) {
+  for (const mutation of mutationCache.findAll({ mutationKey, predicate: isQueued })) {
     const id = queuedUpdateOf(mutation.state.variables)?.id;
     if (id && idSet.has(id)) mutationCache.remove(mutation);
   }

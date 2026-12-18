@@ -37,11 +37,11 @@ import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-sc
 import { shareFieldKeys, shareMutationOptions } from '~/modules/share/share-status';
 import { useVisitorQueryOptions } from '~/modules/share/visitor-reads';
 import { createProductKeys } from '~/query/lists/create-query-keys';
+import { setDetailQueryDefaults } from '~/query/lists/detail-query-defaults';
 import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { findInCache, primedDetail } from '~/query/lists/find-in-list-cache';
 import { existingRows, tokenPaging } from '~/query/lists/infinite-query-options';
-import { resolveQueryOrgTenantIds } from '~/query/lists/org-tenant-ids';
 import { syncStaleTime } from '~/query/lists/sync-stale-state';
 import { syncedListOptions } from '~/query/lists/synced-list-options';
 import type { OrgRow } from '~/query/lists/types';
@@ -276,14 +276,7 @@ export const useAttachmentDeleteMutation = (tenantId: string, organizationId: st
 };
 
 // Set when the module loads, before the cache restore hydrates a queued mutation.
-queryClient.setQueryDefaults(keys.detail.base, {
-  queryFn: ({ queryKey }) => {
-    const id = queryKey[2] as string;
-    const cached = findAttachmentInCache(id);
-    const { organizationId, tenantId } = resolveQueryOrgTenantIds(cached, 'attachment');
-    return getAttachment({ path: { attachmentId: id, organizationId, tenantId } });
-  },
-});
+setDetailQueryDefaults('attachment', ({ id, ...path }) => getAttachment({ path: { ...path, attachmentId: id } }));
 
 queryClient.setMutationDefaults(keys.create, attachmentCreateOptions);
 queryClient.setMutationDefaults(keys.update, attachmentUpdateOptions);

@@ -88,17 +88,19 @@ and the renderers.
   `blockFields` names the BlockNote columns, empty when there are none. A request array takes a
   `.max()`. `pnpm test:registry` fails an entity type without its contract.
 - `operations/`, one file per operation:
-  - **Create** (`create-attachments.ts`): normalize the items with `await <name>Contract.normalizeCreateItems(ctx, items)`.
+  - **Create** (`create-attachments.ts`): normalize the items with `await <name>Contract.normalizeCreateItems(ctx, items)`,
+    which also refuses a block field with media of another organization.
     `splitReplayedItems(ctx, <name>sTable, items)` runs first, and only its `fresh` items go on:
     per item `resolveRowHome(txCtx, '<name>', item, values)`, which runs the create
     check on the row as placed (its `columns` join `values`), all inside the `tenantWrite` of
-    the insert; a create item that holds a block field calls `requireBlockFields` on it first. The insert runs
+    the insert. The insert runs
     through `insertWithinTenantQuota(txCtx, '<name>', insert)`, which checks
     the tenant quota under a lock, and shares that transaction with `dispatchMutation(txCtx, '<name>.created', { after })`.
     `answerCreate` gives the rows and `refusedIds` to answer with, and `created`: the answer is 201 only when this
     request inserted a row.
   - **Update**: `getValidProduct(txCtx, id, '<name>', 'update', { forUpdate: true })` inside the write
-    transaction, so the merge starts from a locked row; `requireBlockFields` on the ops. The `/{<name>Id}` routes
+    transaction: the merge starts from a locked row. `<name>Contract.resolveFieldOps` checks the block fields
+    of the ops and merges them. The `/{<name>Id}` routes
     take an `ETag` and `If-Match` from `createXRoute` and that read checks it: the lock holds the row until the
     write commits. The update query takes no version condition, and a read for a write action without the
     lock is refused once a request names an entity tag. When `resolveFieldOps` accepts no field, the operation calls
@@ -212,8 +214,8 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
   - These steps keep the copies in step that host rows embed (`appConfig.productEmbeddings`): a module
     calls no propagation of its own.
   - At the end of the file, `queryClient.setMutationDefaults(keys.create, …)` for all three and
-    `setQueryDefaults` for the detail ([Paused writes](../../docs/SYNC_ENGINE.md#paused-writes)), as
-    attachment's `query.ts` sets them.
+    `setDetailQueryDefaults('<name>', fetchRow)` for the detail
+    ([Paused writes](../../docs/SYNC_ENGINE.md#paused-writes)), as attachment's `query.ts` sets them.
   - Lists filtered on a row column: `registerEqualityFilterKeys('<name>', ['<column>'])`, so a new
     row refetches only the lists it can belong to.
 - `query-mutations.ts` from attachment's, for a product the client creates, updates and deletes: the variable types and
@@ -352,10 +354,14 @@ Rows that already exist need a data migration that gives them the new id column.
   column `keywords` reaches no client and registers nowhere. Model:
   [Sync engine](../../docs/SYNC_ENGINE.md#yjs).
 - **Drafts** ([Sync engine](../../docs/SYNC_ENGINE.md#drafts)): spread `...publishedColumn`
-  (`backend/src/db/utils/published-column.ts`) into the table and generate again. Publishing is a
-  route of its own: read the row with `getValidProduct(txCtx, id, '<name>', 'update', { forUpdate: true })`,
-  return a published row as it is, store `<name>Contract.resolveServerFieldOps(row, { publishedAt })`
-  and dispatch `<name>.updated`.
+  (`backend/src/db/utils/published-column.ts`) into the table and generate again. On a table that already
+  holds rows, add `UPDATE <table> SET published_at = created_at` to the migration: without it every stored
+  row becomes a draft. Publishing is a route of its own: read the row with
+  `getValidProduct(txCtx, id, '<name>', 'update', { forUpdate: true })`, return a published row as it is, and
+  write any other with
+  `writeServerUpdate(txCtx, { entityType: '<name>', table, entity: row }, { publishedAt: getIsoDate() }, undefined)`
+  (`entities/operations/update-products.ts`), which stores the server's `stx` and dispatches `<name>.updated`
+  with the fields it accepted.
 - **Kept range answers** ([Sync engine](../../docs/SYNC_ENGINE.md#kept-answers)): on the list route
   `xCache: [keptRangeAnswers('<name>')]`, as attachment does. Only for a list whose range answer
   depends on the reader class and the URL alone: a field that differs per user rules it out.

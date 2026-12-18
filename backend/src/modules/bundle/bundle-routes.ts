@@ -9,7 +9,7 @@ import {
   bundleRefreshLimiter,
   presignedUrlLimiter,
 } from '#/middlewares/rate-limiter/limiters';
-import { mockBundlesPageResponse, mockCreateBundleBody, mockDeleteBundlesBody, mockStartBundleVolumeBody } from '#/modules/bundle/bundle-mocks';
+import { mockBundlesPageResponse, mockCreateBundleBody, mockStartBundleVolumeBody } from '#/modules/bundle/bundle-mocks';
 import {
   bundleCreateBodyStxSchema,
   bundleDownloadBodySchema,
@@ -128,7 +128,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Delete bundles',
     description: "Deletes bundles by ID, their creator's alone. Their zips are deleted at once, and a volume still packing is cancelled.",
-    request: { params: tenantOrgParamSchema, body: jsonBody(idsWithStxBodySchema(), mockDeleteBundlesBody()) },
+    request: { params: tenantOrgParamSchema, body: jsonBody(idsWithStxBodySchema()) },
     responses: { 200: json('Success', batchResponseSchema()) },
   }),
 });

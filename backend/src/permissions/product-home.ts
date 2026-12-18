@@ -30,10 +30,10 @@ import type { EntityModel } from '#/tables';
 export type ResolvedHome<T extends ProductEntityType> = EntityIdColumns<Exclude<HomeChannelType<T>, NullableAncestorType<T>> & EntityType, string> &
   EntityIdColumns<Extract<HomeChannelType<T>, NullableAncestorType<T>> & EntityType, string | null>;
 
-/** The channel a product row lives in. */
-export interface HomeChannel {
-  type: ChannelEntityType;
-  entity: EntityModel<ChannelEntityType>;
+/** The channel a row of product `T` lives in. */
+export interface HomeChannel<T extends ProductEntityType> {
+  type: HomeChannelType<T> & ChannelEntityType;
+  entity: EntityModel<HomeChannelType<T> & ChannelEntityType>;
 }
 
 /** A home rule a create-body item breaks, with its path relative to the item. */
@@ -55,14 +55,21 @@ const hasId = (item: Record<string, unknown>, channelType: string) => {
   return typeof id === 'string' && id !== '';
 };
 
+/** A create item's home fields, keyed like the row's id columns: optional for a nullable ancestor, as a row may live above it. */
+type HomeFields<T extends ProductEntityType> = EntityIdColumns<
+  Extract<HomeChannelType<T>, NullableAncestorType<T>> & EntityType,
+  z.ZodOptional<typeof validUuidSchema>
+> &
+  EntityIdColumns<Exclude<HomeChannelType<T>, NullableAncestorType<T>> & EntityType, z.ZodType<string | undefined>>;
+
 /** Create-body home fields, one per home below the organization; `validateHomeIds` refuses two ids. */
-export const homeFieldsSchema = (entityType: ProductEntityType, { hierarchy = appHierarchy }: HierarchyOverrides = {}) => {
+export const homeFieldsSchema = <T extends ProductEntityType>(entityType: T, { hierarchy = appHierarchy }: HierarchyOverrides = {}) => {
   const { levels, organizationIsHome } = homeLevels(entityType, hierarchy);
   const onlyHome = levels.length === 1 && !organizationIsHome;
-  return Object.fromEntries(levels.map((type) => [entityIdColumnKey(type), onlyHome ? validUuidSchema : validUuidSchema.optional()])) as Record<
-    string,
-    z.ZodType<string | undefined>
-  >;
+  // Cast: the keys are built per hierarchy level at runtime, which the mapped type cannot follow.
+  return Object.fromEntries(
+    levels.map((type) => [entityIdColumnKey(type), onlyHome ? validUuidSchema : validUuidSchema.optional()]),
+  ) as HomeFields<T>;
 };
 
 /** Checks a create-body item for one home id at most, and at least one where the row needs a channel. */
@@ -123,7 +130,7 @@ export const resolveRowHome = async <T extends ProductEntityType>(
   input: Record<string, unknown>,
   row: RowWithHome,
   { hierarchy = appHierarchy, host, readHome = resolveReadableHome }: ResolveRowHomeOpts = {},
-): Promise<{ columns: ResolvedHome<T>; home: HomeChannel | null }> => {
+): Promise<{ columns: ResolvedHome<T>; home: HomeChannel<T> | null }> => {
   const issue = validateHomeIds(entityType, input, { hierarchy });
   if (issue) throw new AppError(400, issue.type, 'warn', { entityType, meta: { field: String(issue.path[0]) } });
 
@@ -143,6 +150,6 @@ export const resolveRowHome = async <T extends ProductEntityType>(
   }
 
   requireCanCreate(ctx, rowToCheck(entityType, { ...row, ...stamped }), host);
-  // Cast: the columns are built per hierarchy level at runtime, which the mapped type cannot follow.
-  return { columns: stamped as ResolvedHome<T>, home };
+  // Casts: the columns and the home are built per hierarchy level at runtime, which the mapped types cannot follow.
+  return { columns: stamped as ResolvedHome<T>, home: home as HomeChannel<T> | null };
 };

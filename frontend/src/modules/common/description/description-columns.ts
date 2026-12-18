@@ -7,7 +7,7 @@ import { asRecord } from 'shared/utils/as-record';
 interface DescriptionColumns {
   /** The columns derived from the description, server-computed ones included. */
   columns: readonly string[];
-  /** Derives the columns the update operation stores; pure and synchronous, run on each collaborative patch. */
+  /** Derives the columns the update operation stores; pure and synchronous, run on each collaborative patch and optimistic update. */
   derive?: (description: string) => Record<string, unknown>;
 }
 

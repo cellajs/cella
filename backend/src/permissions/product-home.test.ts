@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import type { z } from '@hono/zod-openapi';
 import { type ChannelEntityType, hierarchy } from 'shared';
 import { deepProductType, makeDeepHierarchy } from 'shared/testing/deep-fixture';
 import { describe, expect, it, vi } from 'vitest';
@@ -21,16 +22,19 @@ const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 // These cases pin the columns; home-decision.test.ts runs the create check on a fixture's grants.
 vi.mock('#/permissions/can-create', () => ({ requireCanCreate: () => {} }));
 
+/** The fixture's `item` is no product of the app: its fields are read by name. */
+type HomeFields = Record<string, z.ZodType<string | undefined>>;
+
 describe('homeFieldsSchema', () => {
   it('offers one optional id per channel a row may live in', () => {
     expect(Object.keys(homeFieldsSchema(item, { hierarchy: anyDepth }))).toEqual(['projectId', 'courseSectionId', 'courseId']);
-    const fields = homeFieldsSchema(item, { hierarchy: mixed });
+    const fields: HomeFields = homeFieldsSchema(item, { hierarchy: mixed });
     expect(Object.keys(fields)).toEqual(['projectId', 'courseSectionId', 'courseId']);
     for (const field of Object.values(fields)) expect(field.safeParse(undefined).success).toBe(true);
   });
 
   it('requires the id where a row has one place to live', () => {
-    const fields = homeFieldsSchema(item, { hierarchy: strict });
+    const fields: HomeFields = homeFieldsSchema(item, { hierarchy: strict });
     expect(Object.keys(fields)).toEqual(['projectId']);
     expect(fields.projectId.safeParse(undefined).success).toBe(false);
     expect(fields.projectId.safeParse(uuid(1)).success).toBe(true);

@@ -34,8 +34,6 @@ async function writeAttachmentUpdate(
   entity: AttachmentModel,
   { ops: rawOps, stx }: UpdateAttachmentInput,
 ): Promise<RowWrite<AttachmentModel>> {
-  attachmentContract.requireBlockFields(rawOps, entity.organizationId);
-
   const resolved = await attachmentContract.resolveFieldOps(txCtx, entity, rawOps, stx);
   // A write that accepts no field leaves the row as stored: no stamps, no change for CDC.
   if (!resolved.changed) return null;

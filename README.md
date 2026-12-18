@@ -79,7 +79,7 @@ As a reviewer you fill in the review status: `unreviewed`, `partly` or `reviewed
 | :-- | --: | --: | --: | --: |
 | frontend | 1,490 | 347 | 0 | 23% |
 | backend | 1,260 | 100 | 0 | 8% |
-| cella | 220 | 151 | 0 | 70% |
+| cella | 220 | 151 | 0 | 68% |
 | shared | 210 | 32 | 0 | 15% |
 | cdc | 80 | 3 | 0 | 4% |
 | yjs | 50 | 10 | 0 | 20% |

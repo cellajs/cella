@@ -4,6 +4,7 @@ import { onlineManager, type UseMutationOptions } from '@tanstack/react-query';
 import i18n from 'i18next';
 import type { ProductEntityType } from 'shared';
 import type { ApiError } from '~/lib/api';
+import { isTKey } from '~/lib/i18n-locales';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { cacheRemove, removeDetailQueriesById } from '~/query/lists/cache-mutations';
 import type { EntityKeys } from '~/query/lists/create-query-keys';
@@ -82,7 +83,17 @@ export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>>(
         organizationId,
         rows.filter(({ id }) => !rejected.has(id)),
       );
-      if (rejected.size) toaster.info(i18n.t('c:resources_delete_denied', { count: rejected.size, total: rows.length }));
+      if (!rejected.size) return;
+      // A reason with a text of its own is told; the other refused rows fall under the count.
+      const told = new Set<string>();
+      for (const [reason, ids] of Object.entries(answer.refusalReasons)) {
+        const key = `error:${reason}.text`;
+        if (!isTKey(key)) continue;
+        toaster.info(i18n.t(key, { resource: i18n.t(`c:${entityType}`) }));
+        for (const id of ids) told.add(id);
+      }
+      const untold = answer.refusedIds.filter((id) => !told.has(id)).length;
+      if (untold) toaster.info(i18n.t('c:resources_delete_denied', { count: untold, total: rows.length }));
     },
     onSettled: (answer, error, { organizationId }) => {
       if (!error && !answer?.refusedIds.length) return;
@@ -104,12 +115,15 @@ export function productDeleteVariables<TRow extends ProductRow>(
   const [first] = rows;
   if (!first) return null;
 
+  const keys = getEntityQueryKeys(first.entityType);
   const cancelled = new Set(
     cancelUnsentCreates(
-      getEntityQueryKeys(first.entityType).create,
+      keys.create,
       rows.map(({ id }) => id),
     ),
   );
+  // The server never got these rows: any queued write of one, a publish or a move too, could only fail.
+  removeQueuedUpdates(keys.all, [...cancelled]);
   removeDeletedRows(
     first.entityType,
     organizationId,

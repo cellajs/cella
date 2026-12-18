@@ -32,6 +32,10 @@ export function createUpdateItemSchema<T extends z.ZodRawShape>(opsShape: T) {
   return z.object({ id: validUuidSchema, ops: partialOps, stx: stxBaseSchema }).superRefine(checkOps);
 }
 
+/** The terms every batch update route answers by, appended to its own first sentence in the route's `description`. */
+export const batchUpdateTerms =
+  'A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.';
+
 /** A product's batch update body: its update items, each of a different row. */
 export const batchUpdateBodySchema = <T extends z.ZodType<{ id: string }>>(item: T) =>
   item

@@ -1,7 +1,8 @@
 // review:unreviewed
 
 import { batchUpdateMax } from 'shared/sync/sync-pace';
-import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
+import { batchUpdateTerms } from '#/core/schema-evolution/update-schema';
+import { createXRoutes, errors, json, jsonBody, replayedCreateLabel, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, tenantGuard } from '#/middlewares/guard';
 import { keptRangeAnswers } from '#/middlewares/range-answers';
 import { bulkPointsLimiter, presignedUrlLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
@@ -10,7 +11,6 @@ import {
   mockBatchAttachmentsResponse,
   mockBatchUpdateAttachmentsBody,
   mockCreateAttachmentsBody,
-  mockDeleteAttachmentsBody,
   mockLinkAttachmentKeysBody,
   mockPresignedUrlsBody,
   mockPresignedUrlsResponse,
@@ -58,11 +58,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
       "Registers one or more new attachments after client side upload. Includes metadata like name, content type, size and storage keys. Every storage key must lie under the caller's own upload prefix and name a stored object; the size comes from storage.",
     request: { params: tenantOrgParamSchema, body: jsonBody(attachmentCreateManyStxBodySchema, mockCreateAttachmentsBody()) },
     responses: {
-      200: json(
-        'Nothing created\n\nThis request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it refused.',
-        attachmentBatchResponseSchema,
-        mockBatchAttachmentsResponse(),
-      ),
+      200: json(replayedCreateLabel, attachmentBatchResponseSchema, mockBatchAttachmentsResponse()),
       201: json('Attachments created', attachmentBatchResponseSchema, mockBatchAttachmentsResponse()),
     },
   }),
@@ -74,7 +70,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xRateLimiter: [bulkPointsLimiter],
     xMcpTool: { entity: 'attachment' },
     summary: 'Update attachments',
-    description: `Renames up to ${batchUpdateMax} attachments or replaces their descriptions, each with its own ops, in one transaction. A row the caller may not update is listed in \`refusedIds\`, and a row whose ops change nothing is answered as stored. Takes no \`If-Match\`: send a conditional update to the single route.`,
+    description: `Renames up to ${batchUpdateMax} attachments or replaces their descriptions, each with its own ops, in one transaction. ${batchUpdateTerms}`,
     request: { params: tenantOrgParamSchema, body: jsonBody(attachmentBatchUpdateBodySchema, mockBatchUpdateAttachmentsBody()) },
     responses: { 200: json('Attachments', attachmentBatchResponseSchema, mockBatchAttachmentsResponse()) },
   }),
@@ -124,7 +120,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     summary: 'Delete attachments',
     description:
       'Deletes one or more attachments by ID. Their stored files are kept for the deleted-items period, then deleted when the nightly retention job removes the rows.',
-    request: { params: tenantOrgParamSchema, body: jsonBody(idsWithStxBodySchema(), mockDeleteAttachmentsBody()) },
+    request: { params: tenantOrgParamSchema, body: jsonBody(idsWithStxBodySchema()) },
     responses: { 200: json('Success', batchResponseSchema()) },
   }),
   presignAttachmentUrls: xRoute({

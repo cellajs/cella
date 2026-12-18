@@ -5,6 +5,7 @@ import type { ProductEntityType } from 'shared';
 import { applyArrayDelta, isArrayDelta } from 'shared/sync/array-delta';
 import { asRecord } from 'shared/utils/as-record';
 import { ApiError } from '~/lib/api';
+import { deriveDescriptionFields } from '~/modules/common/description/description-columns';
 import { cancelKeepingInvalidated } from '~/query/lists/cache-mutations';
 import type { EntityKeys } from '~/query/lists/create-query-keys';
 import { invalidateEmbeddingHosts, patchEmbeddingHostsOf } from '~/query/lists/embedding-hosts';
@@ -55,7 +56,8 @@ export function withQueuedEdits<TRow extends RowBase>(updateKey: readonly unknow
 export function patchRow(entityType: ProductEntityType, id: string, ops: object): void {
   const cached = findInCache<ProductRow>(entityType, id);
   if (!cached) return;
-  const patched = { ...withOps(cached, ops), updatedAt: new Date().toISOString() };
+  const derived = 'description' in ops && typeof ops.description === 'string' ? deriveDescriptionFields(entityType, ops.description) : {};
+  const patched = { ...withOps(cached, ops), ...derived, updatedAt: new Date().toISOString() };
   overwriteRows([patched]);
   patchEmbeddingHostsOf(entityType, [id], 'update');
 }

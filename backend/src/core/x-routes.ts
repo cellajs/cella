@@ -339,6 +339,10 @@ export const json = <S extends z.ZodType>(description: string, schema: S, exampl
   content: { 'application/json': example === undefined ? { schema } : { schema, example } },
 });
 
+/** The `200` label of a product batch create that inserted no row. */
+export const replayedCreateLabel =
+  'Nothing created\n\nThis request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it refused.';
+
 /** Shared error responses for the statuses a handler throws; `createXRoute` documents the chain's statuses itself. */
 export const errors = <C extends ErrorCode>(...codes: C[]): Pick<typeof sharedErrorResponses, C> => pickShared(codes);
 
