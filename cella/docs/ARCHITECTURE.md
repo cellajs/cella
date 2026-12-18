@@ -103,12 +103,14 @@ What a delete or an archive does depends on the entity:
 - **Organization**: deleting it marks its tenant deleted and ends access at once.
 - **Deleted tenant**: removed with everything in it after the deleted-tenant period, restorable until then.
 - **Nested channel**: removed at once, with the channels and products in it.
-- **Nested channel, archived**: readable, listed on request and closed to writes until unarchived.
+- **Nested channel, archived**: readable, listed on request and closed to writes until unarchived. It is removed with all it holds `archivedChannelDays` after its archive, unless it is unarchived first.
 - **Expiring rows**: Things like sessions, tokens, invitations are swept nightly.
 
 Whichever way a row leaves, the files and collaborative document it stored go after it. An uploaded file that no row ever names, such as a picture in a form nobody saved, goes after the period for unused rows.
 
 Your app sets every period in `appConfig.retention`. The nightly `retention` job removes rows past their period. The hourly `tenants-removal` job removes a deleted tenant past its period and a tenant past its expiry, such as a demo. [Data retention](./DATA_RETENTION.md) lists, per entity type and data kind, when the row and its last copy are gone.
+
+The `retention` job also archives a channel below the organization nothing changed in for `quietChannelDays`, deletes an account in no organization `inactiveAccountDays` after its holder was last seen, and deletes a tenant whose organization was quiet for `quietOrganizationDays`.
 
 ## Scaling
 

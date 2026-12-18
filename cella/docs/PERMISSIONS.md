@@ -299,6 +299,7 @@ Archiving closes a channel below the organization to writes and keeps it readabl
 - **Nobody stuck.** A member can still be removed or leave, in it and in the channels inside it, and a share of a row in it can still end.
 - **LTI tabs closed.** Its tabs of LTI tools do not open, and their LTI tools read no members there, until it is unarchived.
 - **Delete or unarchive.** Both stay possible with the matching grant, `delete` or `update`.
+- **Removed in time.** An archive sets `expiresAt`, the moment the channel is removed with all it holds. An unarchive clears it.
 - **Nested channels close with it.** Each keeps its own flag: lists go by it, and an unarchive of the parent leaves it as it is. The archive action offers to set theirs too, with a default each app sets.
 
 ## In the interface
