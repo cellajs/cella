@@ -122,9 +122,12 @@ export default defineScreenshotsBase({
       // The sign-in methods look the same on any database; the sessions card gains a row with every run.
       // With MFA on, this margin ends the frame below the next card's description, above its empty state.
       open: async (page) => {
-        await page.locator('#spy-authentication-anchor-wrap').evaluate((element: HTMLElement) => {
-          element.style.scrollMarginTop = '1.5rem';
-          element.scrollIntoView({ block: 'start' });
+        // The scroll spy's anchor sits above its section: the section is its parent
+        await page.locator('#spy-authentication').evaluate((anchor: HTMLElement) => {
+          const section = anchor.parentElement;
+          if (!section) throw new Error('The authentication anchor has no section');
+          section.style.scrollMarginTop = '1.5rem';
+          section.scrollIntoView({ block: 'start' });
         });
         await hideDevUi(page);
       },
@@ -138,8 +141,7 @@ export default defineScreenshotsBase({
       // The pencil beside "Documentation" is the pages shortcut only a system admin gets.
       open: async (page) => {
         await page.locator('.dg-row').first().waitFor();
-        // Its name ends in "Some columns hidden": the table hides a few by default
-        await page.getByRole('button', { name: /^View\b.*columns hidden$/ }).click();
+        await page.locator('button[data-view-menu]').click();
         await page.getByRole('menuitemcheckbox', { name: 'Module' }).click();
         await page.keyboard.press('Escape');
         await page.getByRole('menu').waitFor({ state: 'hidden' });

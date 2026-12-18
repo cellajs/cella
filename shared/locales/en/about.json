@@ -136,7 +136,7 @@
   "how.concept_2": "Synced data should be shaped & treated like non-synced data",
   "how.title": "Sync architecture",
   "install_copied": "copied! bon voyage 🚀",
-  "integrations.text": "Reduce time-to-market with these integrations.",
+  "integrations.text": "Rely on proven third-party services in Europe.",
   "integrations.title": "Integrations",
   "prerelease": "Prerelease",
   "pricing.plan_1.1": "Member of CellaJS community",
@@ -196,7 +196,7 @@
   "standards.oidc": "Institution sign-in",
   "standards.openapi": "Typed client, SDK & docs",
   "standards.otel": "Errors, logs, metrics, events",
-  "standards.text": "We build for <interoperabilityLink>interoperability</interoperabilityLink> by adopting open standards & conventions.",
+  "standards.text": "<interoperabilityLink>Interoperability</interoperabilityLink> is our secret weapon. Open standards & conventions help us get there.",
   "standards.title": "Open standards",
   "sync_diagram.one_vm": "Single VM",
   "sync_diagram.part_1.label": "Part 1",
@@ -214,5 +214,5 @@
   "why.text_3": "A CLI to install and deploy using only EU-based hosting & vendors. GDPR compliant.",
   "why.title_1": "Batteries included template",
   "why.title_2": "Selective sync engine",
-  "why.title_3": "100% EU-hosted"
+  "why.title_3": "100% European stack"
 }
