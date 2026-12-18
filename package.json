@@ -65,7 +65,7 @@
     "knip": "^6.56.0",
     "lefthook": "^2.3.3",
     "tsx": "^4.23.16",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@11.29.1"

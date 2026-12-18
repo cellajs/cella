@@ -1,6 +1,7 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
+    "lib": ["es2026"],
     "rootDir": "..",
     "tsBuildInfoFile": "./tsconfig.tsbuildinfo",
     "sourceMap": true,

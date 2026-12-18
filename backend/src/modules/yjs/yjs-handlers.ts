@@ -10,9 +10,9 @@ import { yjsRoutes } from '#/modules/yjs/yjs-routes';
 const app = new OpenAPIHono<Env>();
 
 /** The route schema already checked the base64url alphabet. */
-const fromBase64url = (value: string) => new Uint8Array(Buffer.from(value, 'base64url'));
+const fromBase64url = (value: string) => Uint8Array.fromBase64(value, { alphabet: 'base64url' });
 
-const toBase64url = (bytes: Uint8Array) => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64url');
+const toBase64url = (bytes: Uint8Array) => bytes.toBase64({ alphabet: 'base64url', omitPadding: true });
 
 app.openapi(yjsRoutes.getYjsToken, async (ctx) => {
   const data = await getYjsTokenOp(ctx, ctx.req.valid('query'));

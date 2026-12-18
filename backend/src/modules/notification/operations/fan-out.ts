@@ -100,7 +100,7 @@ async function fanOutRow(
   // The first kind added wins: a mention outranks the kind `resolveRecipients` gives the same user.
   const add = (userId: string | null | undefined, kind: NotificationKind) => {
     if (!userId || userId === actorId) return;
-    if (!candidates.has(userId)) candidates.set(userId, { userId, kind });
+    candidates.getOrInsert(userId, { userId, kind });
   };
 
   if (readsMentions) for (const mentioned of deriveDescription(row.description).mentions) add(mentioned, 'mention');

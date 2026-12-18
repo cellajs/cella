@@ -18,11 +18,10 @@ export async function getUnseenCountsOp(ctx: UserContext) {
   const windowStart = Date.parse(seenWindowStart());
   const orgGroups = new Map<string, { id: string; cutoff: string }[]>();
   for (const m of memberships) {
-    const channels = orgGroups.get(m.organizationId) ?? [];
+    const channels = orgGroups.getOrInsertComputed(m.organizationId, () => []);
     const cutoff = new Date(Math.max(windowStart, Date.parse(m.createdAt))).toISOString();
     // A user holds one membership per channel, so each channel is listed once.
     if (seenGroupingChannelTypes.has(m.channelType)) channels.push({ id: m.channelId, cutoff });
-    orgGroups.set(m.organizationId, channels);
   }
 
   const results: Record<string, Record<string, number>> = {};
