@@ -625,7 +625,8 @@ describe('LTI launch at the app as an LTI tool', async () => {
       rawIp: null,
       regionCode: null,
       asn: null,
-      device: { name: null, type: 'desktop', os: 'macOS', browser: 'Firefox' },
+      asnName: null,
+      device: { name: null, type: 'desktop', os: 'macOS', osVersion: null, browser: 'Firefox' },
       deviceId,
     } as const;
     const ordinary = await createSession({ id: identity.userId }, context, 'passkey');

@@ -5,6 +5,7 @@ import { generateId } from 'shared/utils/entity-id';
 import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
+import { maxLength } from '#/db/utils/constraints';
 import { deviceColumns } from '#/lib/request-device';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { type AuthMethod, isSecondFactor, type StepUpProof } from '#/modules/auth/core/auth-methods';
@@ -85,7 +86,7 @@ export const createSession = async (
   { steppedUpVia = null, steppedUpAt, connectionId = null, expiresAt: endsAt }: SessionExtras = {},
   embedded?: EmbeddedSession,
 ) => {
-  const { rawIp, regionCode, asn, device, deviceId } = context;
+  const { rawIp, regionCode, asn, asnName, device, deviceId } = context;
 
   // The raw IP is never persisted.
   const subnet = rawIp ? toSubnet(rawIp) : null;
@@ -105,11 +106,13 @@ export const createSession = async (
     userId: user.id,
     kind,
     ...deviceColumns(device),
+    deviceOsVersion: device.osVersion,
     authMethod,
     ipHash: rawIp ? hashIpForUser(rawIp, user.id) : null,
     ipSubnetHash: subnet ? hashSubnet(subnet) : null,
     ipRegionCode: regionCode,
     ipAsn: asn,
+    ipAsnName: asnName?.slice(0, maxLength.field) ?? null,
     deviceIdHash: deviceId ? hashDeviceIdForUser(deviceId, user.id) : null,
     browserKeyHash,
     createdAt: now,

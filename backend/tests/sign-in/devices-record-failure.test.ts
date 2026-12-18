@@ -20,7 +20,8 @@ describe('sign-in when recording the device fails', () => {
       rawIp: null,
       regionCode: null,
       asn: null,
-      device: { name: null, type: 'desktop' as const, os: null, browser: null },
+      asnName: null,
+      device: { name: null, type: 'desktop' as const, os: null, osVersion: null, browser: null },
       deviceId: nanoid(24),
     };
 

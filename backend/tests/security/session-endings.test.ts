@@ -149,7 +149,8 @@ describe('Ending a session closes its stream and its cached entry', async () => 
       rawIp: null,
       regionCode: null,
       asn: null,
-      device: { name: null, type: 'desktop', os: 'macOS', browser: 'Firefox' },
+      asnName: null,
+      device: { name: null, type: 'desktop', os: 'macOS', osVersion: null, browser: 'Firefox' },
       deviceId,
     });
 

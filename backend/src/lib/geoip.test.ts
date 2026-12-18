@@ -16,7 +16,9 @@ const { openMock } = vi.hoisted(() => ({
   openMock: vi.fn(async (path: string) => ({
     get: (ip: string) => {
       if (ip !== '203.0.113.7') return null;
-      return path.includes('country') ? { country: { iso_code: 'NL' } } : { autonomous_system_number: 1136 };
+      return path.includes('country')
+        ? { country: { iso_code: 'NL' } }
+        : { autonomous_system_number: 1136, autonomous_system_organization: 'KPN B.V.' };
     },
   })),
 }));
@@ -39,8 +41,8 @@ describe('lookupIp', () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
-    expect(await lookupIp('203.0.113.7')).toEqual({ regionCode: null, asn: null });
-    expect(await lookupIp(null)).toEqual({ regionCode: null, asn: null });
+    expect(await lookupIp('203.0.113.7')).toEqual({ regionCode: null, asn: null, asnName: null });
+    expect(await lookupIp(null)).toEqual({ regionCode: null, asn: null, asnName: null });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(openMock).not.toHaveBeenCalled();
   });
@@ -64,8 +66,8 @@ describe('refreshGeoipDatabases', () => {
     expect(readFileSync(join(dir, 'country.mmdb.etag'), 'utf8')).toBe('"v1-c"');
     expect(existsSync(join(dir, 'country.mmdb.tmp'))).toBe(false);
 
-    expect(await lookupIp('203.0.113.7')).toEqual({ regionCode: 'NL', asn: 1136 });
-    expect(await lookupIp('203.0.113.8')).toEqual({ regionCode: null, asn: null });
+    expect(await lookupIp('203.0.113.7')).toEqual({ regionCode: 'NL', asn: 1136, asnName: 'KPN B.V.' });
+    expect(await lookupIp('203.0.113.8')).toEqual({ regionCode: null, asn: null, asnName: null });
     expect(openMock).toHaveBeenCalledTimes(2);
   });
 
@@ -80,7 +82,7 @@ describe('refreshGeoipDatabases', () => {
     expect(headersFor('dbip-country-lite.mmdb.gz')).toEqual({ 'if-none-match': '"v1-c"' });
     expect(headersFor('dbip-asn-lite.mmdb.gz')).toEqual({ 'if-none-match': '"v1-a"' });
     expect(readFileSync(join(dir, 'country.mmdb'), 'utf8')).toBe('country-v1');
-    expect(await lookupIp('203.0.113.7')).toEqual({ regionCode: 'NL', asn: 1136 });
+    expect(await lookupIp('203.0.113.7')).toEqual({ regionCode: 'NL', asn: 1136, asnName: 'KPN B.V.' });
     // Mocks are cleared between tests: no reader reopens on a 304.
     expect(openMock).not.toHaveBeenCalled();
   });
@@ -96,7 +98,7 @@ describe('refreshGeoipDatabases', () => {
 
     expect(await refreshGeoipDatabases()).toEqual({ country: 'failed', asn: 'failed' });
     expect(readFileSync(join(dir, 'country.mmdb'), 'utf8')).toBe('country-v1');
-    expect(await lookupIp('203.0.113.7')).toEqual({ regionCode: 'NL', asn: 1136 });
+    expect(await lookupIp('203.0.113.7')).toEqual({ regionCode: 'NL', asn: 1136, asnName: 'KPN B.V.' });
   });
 
   it('replaces a database when its etag moved and reopens only that reader', async () => {
@@ -107,7 +109,7 @@ describe('refreshGeoipDatabases', () => {
 
     expect(await refreshGeoipDatabases()).toEqual({ country: 'updated', asn: 'unchanged' });
     expect(readFileSync(join(dir, 'country.mmdb'), 'utf8')).toBe('country-v2');
-    expect(await lookupIp('203.0.113.7')).toEqual({ regionCode: 'NL', asn: 1136 });
+    expect(await lookupIp('203.0.113.7')).toEqual({ regionCode: 'NL', asn: 1136, asnName: 'KPN B.V.' });
     expect(openMock).toHaveBeenCalledTimes(1);
     expect(openMock).toHaveBeenCalledWith(join(dir, 'country.mmdb'));
   });

@@ -77,20 +77,26 @@ export const lookupTargetIp = (ip: string | null | undefined, { mode, sampleIp }
 export interface IpLookup {
   regionCode: string | null;
   asn: number | null;
+  /** The organization the ASN belongs to, such as a mobile carrier or an internet provider. */
+  asnName: string | null;
 }
 
-/** ISO-3166 alpha-2 country code and ASN of an IP, each null when unknown or its database is missing; never throws. */
+/** ISO-3166 alpha-2 country code, ASN and its name of an IP, each null when unknown or its database is missing; never throws. */
 export const lookupIp = async (ip: string | null | undefined): Promise<IpLookup> => {
   const target = lookupTargetIp(ip, { mode: appConfig.mode, sampleIp: env.GEOIP_DEV_SAMPLE_IP });
-  if (!target) return { regionCode: null, asn: null };
+  if (!target) return { regionCode: null, asn: null, asnName: null };
   try {
     const [countryReader, asnReader] = await Promise.all([loadReader(country), loadReader(asn)]);
     const regionCode = countryReader?.get(target)?.country?.iso_code ?? null;
-    const asnNumber = asnReader?.get(target)?.autonomous_system_number ?? null;
-    return { regionCode, asn: asnNumber };
+    const asnRecord = asnReader?.get(target);
+    return {
+      regionCode,
+      asn: asnRecord?.autonomous_system_number ?? null,
+      asnName: asnRecord?.autonomous_system_organization ?? null,
+    };
   } catch (err) {
     log.warn('GeoIP lookup failed', { err });
-    return { regionCode: null, asn: null };
+    return { regionCode: null, asn: null, asnName: null };
   }
 };
 

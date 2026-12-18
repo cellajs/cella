@@ -285,6 +285,7 @@ export type MeAuth = {
     deviceName: string | null;
     deviceType: 'desktop' | 'mobile';
     deviceOs: string | null;
+    deviceOsVersion: string | null;
     browser: string | null;
     authMethod: 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
     connectionId: string | null;
@@ -292,6 +293,7 @@ export type MeAuth = {
     ipSubnetHash: string | null;
     ipRegionCode: string | null;
     ipAsn: number | null;
+    ipAsnName: string | null;
     deviceIdHash: string | null;
     createdAt: string;
     expiresAt: string;
@@ -2534,6 +2536,7 @@ export type RevokeMySessionsResponses = {
       deviceName: string | null;
       deviceType: 'desktop' | 'mobile';
       deviceOs: string | null;
+      deviceOsVersion: string | null;
       browser: string | null;
       authMethod: 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
       connectionId: string | null;
@@ -2541,6 +2544,7 @@ export type RevokeMySessionsResponses = {
       ipSubnetHash: string | null;
       ipRegionCode: string | null;
       ipAsn: number | null;
+      ipAsnName: string | null;
       deviceIdHash: string | null;
       createdAt: string;
       expiresAt: string;
