@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import type { z } from '@hono/zod-openapi';
 import { and, count, eq, exists, inArray, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
@@ -21,7 +22,7 @@ import type { AccessContext } from '#/permissions/access';
 import { type ChannelEntityTable, readableChannelsWhere } from '#/permissions/readable-rows';
 import type { OrderDirection } from '#/schemas/common-schemas';
 import { channelBaseSchema } from '#/schemas/entity-base';
-import { type EntityModel, getEntityTable } from '#/tables';
+import { getEntityTable } from '#/tables';
 import { getIsoDate } from '#/utils/iso-date';
 import { creationOrder } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
@@ -229,7 +230,7 @@ export async function findOrganizationLtiContexts(
       const ids = mapped.flatMap((row) => (row.channelType === channelType ? [row.channelId] : []));
       if (!ids.length) return [];
       const table: ChannelEntityTable = getEntityTable(channelType);
-      const readable: EntityModel<typeof channelType>[] = await ctx.var.db
+      const readable: z.infer<typeof channelBaseSchema>[] = await ctx.var.db
         .select(servedColumns(table))
         .from(table)
         .where(and(readableChannelsWhere(ctx, table), inArray(table.id, ids)));

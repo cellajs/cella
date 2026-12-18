@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { faker } from '@faker-js/faker';
 import { desc, eq, inArray, sql } from 'drizzle-orm';
-import { appConfig, hierarchy, isSeenTracked, seenWindowMs } from 'shared';
+import { appConfig, hierarchy, isSeenTracked, isSwitchOn, seenWindowMs } from 'shared';
 import { localDatabaseUrl } from 'shared/local-database';
 import { getSeedDb } from '#/db/db';
 import { updateStamps } from '#/db/utils/stamps';
@@ -273,7 +273,7 @@ export const showcaseSeed = async () => {
   await seedAppShowcase({ adminId, organizations: seeded });
 
   for (const { org, channel, createdAt, adminMembership, members } of seeded) {
-    const homes = await seedAttachmentHomes(db, [channel]);
+    const homes = isSwitchOn({ product: 'attachment' }) ? await seedAttachmentHomes(db, [channel]) : [];
     if (!homes.length) continue;
     const records = planAttachments(
       org,

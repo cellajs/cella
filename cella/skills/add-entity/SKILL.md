@@ -53,8 +53,8 @@ decides whether an upgrade touches it: a file with `.app.` in its name is the ap
    what, since nobody hands out a role above their own. The first channel below the organization also adds
    `broughtAlongRole` to `.organization()`: its last role, which a membership in such a channel brings along.
 2. `shared/config/permissions-config.ts`: a `case '<name>'` with one line per channel and role (`1`
-   allow, `0` deny, `'own'` creator only). A type without a case is denied to every role, and nothing
-   reports it. The model: [Permissions](../../docs/PERMISSIONS.md).
+   allow, `0` deny, `'own'` creator only). A type without a case fails the type check (`unhandled`).
+   The model: [Permissions](../../docs/PERMISSIONS.md).
 3. `shared/config/config.default.ts`: the opt-ins of step 6; a channel also goes in `menuStructure`.
    A channel nested under another there takes only members of that parent: settle with the user that
    people join the parent first.
@@ -123,7 +123,10 @@ and the renderers.
     `channelId` param narrows it with `rowsBelowWhere`. The product's own filters stay out of
     a range fetch: a row that leaves the filter would never reach the caches. The rows go out through
     `projectTombstones('<name>', …)` after `withActorRefs`, so a deleted row carries no content, and
-    the route declares the list page with `productListResponseSchema('<name>', <name>Schema)`.
+    the route declares the list page with `productListResponseSchema('<name>', <name>Schema)`. The total
+    comes from `productListTotal(ctx, '<name>', { unfiltered, countQuery })`, which answers the organization's
+    counter for an unfiltered list: `unfiltered` is false under a search, a param or a condition the list
+    always adds. A list that always filters passes `exactTotal(countQuery)`.
   - **Delete** (`delete-attachments.ts`): one call of `deleteProductsOp` with the product's table
     and the body's `stx`; an `onDelete` callback holds the product's own logic in the transaction, and
     what it returns comes back as `onDeleteResult`. A delete that narrows the ids in the transaction
@@ -290,8 +293,7 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   `toCreatedChannelResponses(ctx, '<name>', rows, memberships)`: each row with its writer, the creator's
   membership and the counts of a new channel. A channel that
   declares `drafts` accepts `draft` and creates with `publishedAt: null`, as the organization does
-  ([Drafts](../../docs/PERMISSIONS.md#drafts)); a channel created under a draft parent is a draft too, and the
-  parent's publish publishes it in the same transaction.
+  ([Drafts](../../docs/PERMISSIONS.md#drafts)).
 - **Update** (`update-organization.ts`): `getValidChannel(txCtx, id, '<name>', 'update', { forUpdate: true })`
   inside the operation's `tenantWrite`. The `If-Match` check and the `before` of `<name>.updated` read that
   row, and the lock holds it until the write commits: a read for a write action without it is refused once a
@@ -309,6 +311,12 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
 - Mocks (`organization-mocks.ts`): the response mock takes its membership from `mockMembershipOf(key, row)`,
   which reads the channel type, tenant and ancestor ids off the mocked row.
 - The policy case needs elevation and self lines ([Permissions](../../docs/PERMISSIONS.md#the-policy-consulted)).
+- A channel an LTI context becomes ([LTI](../../docs/LTI.md)): `ltiContextChannelType` answers it and
+  `createLtiContextChannel` creates it, both in the pinned `auth/flows/lti/lti-context-channel.app.ts`. The
+  create inserts through `insertWithinTenantQuota` and dispatches `<name>.created` with the member context the
+  launch hands it. `ltiContextTypes` in `lti-platform/launch-context.app.ts` says which LIS context types it is.
+- A seed, if the user wants channels to look at: `backend/scripts/seeds/NN-<name>.seed.ts` from
+  `10-organization.seed.ts`, each channel with its creator's membership.
 
 ### Frontend
 
@@ -320,7 +328,9 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   slot context with
   `declare module '~/lib/placements' { interface ChannelEntityByType { <name>: Enriched<Name> } }`.
 - `frontend/src/routes-config.app.tsx`: `<name>: { path: '/$tenantId/$organizationSlug/<name>/$slug' }`.
-  The params keep these names: every link to the channel fills `organizationSlug` and `slug`.
+  The params keep these names: every link to the channel fills `organizationSlug` and `slug`. A channel an
+  LTI context becomes also takes an entry in `embeddedChannelRouteConfig` there, with its route under
+  `frontend/src/routes/embed/`, built like `organization.tsx` in that folder.
 - `shared/config/config.default.ts`: an entry in `menuStructure`, and `arrangements['<name>.tabs']` when
   its tabs need an `order` other than their declared one, or a template tab is `hidden`.
 - Routes under `frontend/src/routes/_app/$tenantId.$organizationSlug/<name>.$slug/`, built like the

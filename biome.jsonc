@@ -380,6 +380,7 @@
       "includes": [
         "backend/src/modules/**",
         "!**/*.test.ts",
+        "!backend/src/modules/auth/flows/lti/operations/finish-lti-launch.ts",
         "!backend/src/modules/entities/operations/delete-replaced-images.ts",
         "!backend/src/modules/bundle/operations/notify-bundle.ts",
         "!backend/src/modules/bundle/operations/settle-bundle-volume.ts",

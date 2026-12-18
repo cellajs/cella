@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { type Access, appConfig, type EntityActionType, type EntityRole, type RowToCheck } from 'shared';
+import { type Access, appConfig, type EntityActionType, type EntityRole, hierarchy, type RowToCheck } from 'shared';
 import { existingRowColumns } from 'shared/testing/unbound-columns';
 import { describe, expect, it, vi } from 'vitest';
 import { canReceiveProductEvent, readerFrames, type SubscriberAccess } from '#/modules/entities/helpers/send-to-stream';
@@ -17,7 +17,7 @@ vi.mock('shared', async (importOriginal) => {
   const policies = configurePolicyMatrix(appConfig.entityTypes, ({ entityType, channels }) => {
     if (entityType !== 'attachment') return;
     channels.organization[hierarchy.getMostPrivilegedRole('organization')]({ read: 1 });
-    channels.organization[hierarchy.getDefaultRole('organization')]({ read: 'own' });
+    for (const role of hierarchy.getRoles('organization').slice(1)) channels.organization[role]({ read: 'own' });
   });
   const checkAccessPerActor = (accesses: Access[], action: EntityActionType, row: RowToCheck) =>
     getDecisionsForAccesses(
@@ -113,7 +113,7 @@ describe('dispatch batch eligibility: randomized parity sweep', () => {
     const SEED = 0xce11a;
     const random = mulberry32(SEED);
     const pick = <T>(items: T[]): T => items[Math.floor(random() * items.length)];
-    const roles: EntityRole[] = ['admin', memberRole];
+    const roles: EntityRole[] = [...hierarchy.getRoles('organization')];
 
     for (let iteration = 0; iteration < 300; iteration++) {
       const eventOrg = pick(orgs);

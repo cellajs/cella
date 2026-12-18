@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { faker } from '@faker-js/faker';
-import { appConfig } from 'shared';
+import { appConfig, isSwitchOn } from 'shared';
 import { deriveDescription } from 'shared/documents/derive-description-core';
 import { getSeedDb } from '#/db/db';
 import { mockStx, mockUuid, withFakerSeed } from '#/mocks';
@@ -83,6 +83,8 @@ export const seedAttachmentRecord = (
 
 /** Seeds one attachment row per published seed asset in each organization, round-robin over its homes. */
 export const attachmentsSeed = async () => {
+  if (!isSwitchOn({ product: 'attachment' })) return console.info('Attachment is switched off → skip seeding attachments');
+
   const spinner = startSpinner('Seeding attachments...');
 
   if (await isAttachmentSeeded()) {

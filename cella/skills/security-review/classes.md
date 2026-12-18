@@ -429,7 +429,7 @@ One class is one review iteration. A class names no files. Its `Search` line giv
 - **Holds:**
   - `attachment-idempotency`: user B sending A's mutationId with a new id gets only its own row, stored `createdBy` is B; B sending A's row id gets nothing (`refusedIds`); the same user with the same ids on another tenant's path gets nothing of the first tenant; a deleted row is not revived; partial and concurrent replays; quota with replays.
   - `attachment-overlapping-edits`: field timestamps of two edits while the row is held.
-  - `attachment-seq-reads`: seq order, tombstones, a page size above 1000 read as 1000 and a negative one refused, `afterSeq` exclusive and `untilSeq` inclusive, `channelId` narrowing, a range fetch with a page token or skip refused, a fetch from the lowest safe integer returning the unsequenced rows first and paging over them.
+  - `product-seq-reads`, for every product's range fetch: seq order, tombstones, a page size above 1000 read as 1000 and a negative one refused, `afterSeq` exclusive and `untilSeq` inclusive, `channelId` narrowing, a range fetch with a page token or skip refused, a fetch from the lowest safe integer returning the unsequenced rows first and paging over them.
   - `recalculate-sequence` (counters), `embedded-ids` (a host keeps only ids its writer reads, an unreadable create home answers 404), `catchup-propagation` (no unreadable row named).
   - `rls-security`: every immutable column, memberships, append-only activities.
   - `update-schema`: a timestamp without a scalar op is refused; a scalar op without one counts as edited on arrival, as does one timestamped in the future.
@@ -547,7 +547,7 @@ One class is one review iteration. A class names no files. Its `Search` line giv
 - **Sheets:** Authorization_Regression_Testing, Secure_Product_Design.
 - **Search:** start in `cella/skills/add-entity/`, `shared/config/` and every `*.app.ts`; grep `defineBackendModule`, `xGuard`, `xScope`, `configurePolicyMatrix`, `verifyDatabase`, `boot:check`, `test:registry`.
 - **Holds:**
-  - The registry suites: `route-guards`, `anonymous-guard`, `request-bodies`, `deleted-rows-range-fetch`, `permission-engine-boundary`, `read-sweep`, `tests/server-only-columns`, `src/mocks/product-mock-registry`, `cdc/src/tests/secret-columns`, `tests/integration/schema-verification` and `tests/integration/rls-security` iterate the app's own routes, types, tables and policy.
+  - The registry suites: `route-guards`, `anonymous-guard`, `request-bodies`, `deleted-rows-range-fetch`, `product-seq-reads`, `permission-engine-boundary`, `read-sweep`, `tests/server-only-columns`, `src/mocks/product-mock-registry`, `cdc/src/tests/secret-columns`, `tests/integration/schema-verification` and `tests/integration/rls-security` iterate the app's own routes, types, tables and policy.
   - Typecheck: `satisfies Record<…EntityType, …>` makes a missing table getter or insert mock a compile error.
   - Migrate: a tenant table without the policy, or a table that names an organization without a `tenant_id`, fails the release.
   - CI fails a stale `permissions.gen.md`.

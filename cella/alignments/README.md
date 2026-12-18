@@ -73,7 +73,9 @@ Ship the alignment in the same PR as the breaking change:
    message answers it when apps have nothing to do.
 6. A reference module (attachment, organization) that starts to call a shared helper another way
    gets a `breaking: false` alignment too: apps copied the old call into their own modules, as in
-   [filter-builders](./20261208T0607-filter-builders/README.md).
+   [filter-builders](./20261208T0607-filter-builders/README.md). A fix to a step every app module
+   copies ships as a shared function the reference calls, never as an edit to the reference alone: the
+   compiler then names each copy.
 7. In a security, permission or API-contract change, prefer one that leaves the app no step: the
    primitive enforces it, a check at load refuses the old form, or a test the app inherits fails.
    A README step is the last choice. [route-scope-gate](./20261207T2201-route-scope-gate/README.md) refuses at load.

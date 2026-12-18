@@ -1,11 +1,11 @@
 // review:unreviewed
 
 import { type ChannelEntityType, hierarchy } from 'shared';
-import type { DbContext } from '#/core/context';
 import { isLisContextRole, isLisContextType, lisContextRoles } from '#/lib/lti-vocabulary';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 import type { MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipModel } from '#/modules/memberships/memberships-db';
+import type { OrganizationMemberContext } from '#/modules/organization/operations/member-context';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 
 /** An LTI context as a launch names it (LTI Core 1.3, section 5.4.1). */
@@ -53,10 +53,15 @@ export const ltiContextChannelType = ({ types }: LtiContext): ChannelEntityType 
 
 /**
  * Creates the channel an LTI context becomes, below the organization and named after the context, on the first launch
- * by someone who sets it up (`ltiContextRole`); it runs inside the launch's transaction. Never called while
- * `ltiContextChannelType` answers the organization, which is the template's answer.
+ * by someone who sets it up (`ltiContextRole`). It runs in the launch's tenant transaction as that person, like the
+ * type's create operation: the insert goes through `insertWithinTenantQuota(memberCtx, '<type>', insert)` and
+ * `<type>.created` is dispatched with `memberCtx`. The launch gives the person their role in the channel after this
+ * returns. Never called while `ltiContextChannelType` answers the organization, which is the template's answer.
  */
-export const createLtiContextChannel = async (_ctx: DbContext, { context }: LtiContextChannelFacts): Promise<MembershipChannel> => {
+export const createLtiContextChannel = async (
+  _memberCtx: OrganizationMemberContext,
+  { context }: LtiContextChannelFacts,
+): Promise<MembershipChannel> => {
   throw new Error(`createLtiContextChannel: the template creates no channel for LTI context ${context.id}`);
 };
 

@@ -38,7 +38,7 @@ describe('a body that names the id of a channel above its type', () => {
   });
 
   it('refuses one in the update body of a channel, and leaves the id of a channel that is no ancestor', () => {
-    expect(() => requireNoAncestorColumns('project', 'update body', ['name', 'courseSectionId'])).toThrow('courseSectionId');
+    expect(() => requireNoAncestorColumns('courseSection', 'update body', ['name', 'courseId'])).toThrow('courseId');
     expect(() => requireNoAncestorColumns('course', 'update body', ['name', 'projectId'])).not.toThrow();
   });
 });
