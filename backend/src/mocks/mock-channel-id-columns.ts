@@ -6,7 +6,9 @@ import {
   type ChannelEntityType,
   type EntityIdColumns,
   type EntityType,
+  type HomeChannelType,
   hierarchy,
+  type NullableAncestorType,
   type ProductEntityType,
 } from 'shared';
 import { mockUuid } from '#/mocks/mock-ids';
@@ -35,3 +37,15 @@ export const generateMockActivityChannelIdColumns = (): MockActivityChannelIdCol
   mockIdColumns(
     new Set(appConfig.productEntityTypes.flatMap((entityType) => hierarchy.getOrderedAncestors(entityType))),
   ) as MockActivityChannelIdColumns;
+
+/** A create item's home ids as `homeFieldsSchema` types them: optional for a nullable ancestor. */
+type CreateItemHomeIds<E extends ProductEntityType> = EntityIdColumns<Exclude<HomeChannelType<E>, NullableAncestorType<E>> & EntityType, string> &
+  Partial<EntityIdColumns<Extract<HomeChannelType<E>, NullableAncestorType<E>> & EntityType, string>>;
+
+/** The home id a create item names for `row`: its deepest home below the organization, and none for a row in the organization. */
+export const homeIdsOf = <E extends ProductEntityType>(entityType: E, row: Record<string, unknown>): CreateItemHomeIds<E> => {
+  const homes = hierarchy.possibleHomeChannels(entityType).filter((type) => type !== 'organization');
+  const key = homes.map((type) => appConfig.entityIdColumnKeys[type]).find((idKey) => typeof row[idKey] === 'string');
+  // Cast: the key is built per hierarchy level at runtime, which the mapped type cannot follow.
+  return (key ? { [key]: row[key] } : {}) as CreateItemHomeIds<E>;
+};
