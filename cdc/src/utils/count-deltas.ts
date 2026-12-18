@@ -1,13 +1,12 @@
 // review:unreviewed
 
 import type { ActivityAction, EntityHierarchy, EntityType } from 'shared';
-import { hierarchy } from 'shared';
+import { hierarchy, isBoundRow, isUnpublishedDraft } from 'shared';
 import { entityCountHomePrefix, entityCountPrefix, signalCounterPrefix } from '#/modules/entities/counter-keys';
 import { type CountedSignal, countedSignalsOf } from '#/modules/entities/stream/counted-signals';
+import { getStringValue } from '../lib/row-image';
 import type { CdcActivity } from '../pipeline/parse-message';
 import type { CdcRowData, TableMeta } from '../types';
-import { isCountableRow } from './countability';
-import { getStringValue } from './get-string-value';
 
 /** What one change adds to the counters of one channel. */
 export interface CountDelta {
@@ -78,6 +77,11 @@ function getTableDeltas(
   }
 
   return [];
+}
+
+/** Existing, published rows count in entity counters and activity times, except a bound row: its host counts it. */
+function isCountableRow(entityType: string, row: CdcRowData): boolean {
+  return row.deletedAt == null && !isUnpublishedDraft(row) && !isBoundRow(entityType, row);
 }
 
 /** Maps a WAL action by the countable set: entering it is a create, leaving it a delete, staying outside it null. */

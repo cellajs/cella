@@ -3,14 +3,14 @@
 import { getTableName } from 'drizzle-orm';
 import type { ActivityAction, EntityHierarchy, ResourceType } from 'shared';
 import { actionToVerb, entityIdColumnKey, hierarchy, recordFromKeys } from 'shared';
+import { stxSchema } from 'shared/sync/stx';
 import type { ActivityKind } from '#/modules/activities/activities-db';
 import { getIsoDate } from '#/utils/iso-date';
 import type { CdcActivity } from '../pipeline/parse-message';
 import type { TableMeta } from '../types';
 import { channelIdColumnKeys } from '../utils/channel-columns';
-import { getStringValue } from '../utils/get-string-value';
-import { stxOf } from '../utils/stx-of';
 import { log } from './pino';
+import { getStringValue } from './row-image';
 
 /** Every channel id column of an activity set to null; the ids a row or an event names override them. */
 export const nullChannelIdColumns = recordFromKeys(channelIdColumnKeys, () => null);
@@ -93,7 +93,8 @@ export function createActivity(
     createdAt: getIsoDate(),
     ...channelIds,
     changedFields,
-    stx: stxOf(row),
+    // A channel row has no `stx` column, and a malformed value reads as none.
+    stx: stxSchema.safeParse(row.stx).data ?? null,
     kind: activityKindOf(tableMeta, h),
     outcome: 'success',
     // The provenance message of the write, applied at its commit, replaces these.

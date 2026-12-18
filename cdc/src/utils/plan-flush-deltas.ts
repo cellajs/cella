@@ -4,10 +4,10 @@ import type { EntityHierarchy } from 'shared';
 import { hierarchy, isBoundRow } from 'shared';
 import { isMaxMergeKey, signalCounterPrefix } from '#/modules/entities/counter-keys';
 import { type CountedSignal, countedSignalsOf } from '#/modules/entities/stream/counted-signals';
+import { isTombstone } from '../lib/row-image';
 import type { CdcActivity, ParseMessageResult } from '../pipeline/parse-message';
 import type { CdcRowData, CounterDeltas, PendingChange } from '../types';
 import { getCountDeltas } from './count-deltas';
-import { isTombstone } from './is-tombstone';
 
 /** One sequence group per organization, plus the accumulated count deltas. */
 export interface FlushDeltaPlan {

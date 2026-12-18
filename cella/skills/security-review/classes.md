@@ -264,7 +264,7 @@ One class is one review iteration. A class names no files. Its `Search` line giv
 
 ### C3 SQL assembly and identifiers
 - **Gain:** code execution on the server, so cross-tenant read.
-- **Merges:** every `sql.raw` argument: `member-counts.ts` (`'${type}'`, `scopeColumn`), `entities-queries.ts` (jsonb paths from entity types), `counters-queries.ts`, `yjs-queries.ts` (table and column names), `rls-helpers.ts` (setting names), `path-column.ts`; sort keys and `ORDER BY` from a request; `ILIKE` escaping of `%`, `_` and `\`; `current_setting` values; migrations written as strings.
+- **Merges:** every `sql.raw` argument: `member-counts.ts` (`'${type}'`, `scopeColumn`), `entities-queries.ts` (jsonb paths from entity types), `counters-queries.ts`, `yjs-queries.ts` (table and column names), `rls-helpers.ts` (setting names), `channel-columns.ts` (the generated `path` column); sort keys and `ORDER BY` from a request; `ILIKE` escaping of `%`, `_` and `\`; `current_setting` values; migrations written as strings.
 - **Advisories:** 13 (drizzle identifier escaping, pg 2018 in eleven rows).
 - **Search:** grep `sql.raw`, `sql.identifier`, `likeAny`, `jsonbIntRaw`, `textSearchFilter`, `getOrderColumns`, `pathColumnSql`, `homeIdSql`, `toColumnName`, `toTableName`, `set_config`, `withRlsTx`.
 - **Holds:**
@@ -357,7 +357,7 @@ One class is one review iteration. A class names no files. Its `Search` line giv
 - **Gain:** secret exposure.
 - **Merges:** the secret-column registry, `DATA_ENCRYPTION_KEY` (TOTP secrets, the private JWK), the PII hash secret, the cookie MAC key, env-mode secrets, log redaction (`redact-keys.ts`), OTel attributes, error messages, request details in emails, the CDC row image, activities, the browser (the per-user database deleted on a hard sign-out; what a soft sign-out leaves; the service worker), `.env` in dev, seeds.
 - **Advisories:** 1 (otel `db.user` span attribute).
-- **Search:** grep `secretColumnsOf`, `redactPaths`, `redactUrl`, `createRedactingSpanProcessor`, `exposesServerMessages`, `hideIfServerError`, `data-encryption`, `hashIpForUser`, `hashDeviceIdForUser`, `hashToken`, `runtimeSecrets`, `strippedKeys`, `createActivity`, `getChangedFields`, `process.env`, `idbKvStorage`, `localUserStores`, `endSession`; `.env.example` names every secret.
+- **Search:** grep `secretColumnsOf`, `redactPaths`, `redactUrl`, `createRedactingSpanProcessor`, `exposesServerMessages`, `hideIfServerError`, `data-encryption`, `hashIpForUser`, `hashDeviceIdForUser`, `hashToken`, `runtimeSecrets`, `strippedKeys`, `createActivity`, `changesOf`, `process.env`, `idbKvStorage`, `localUserStores`, `endSession`; `.env.example` names every secret.
 - **Holds:**
   - `response-secrets`: seeds real secrets, requests routes, fails when a stored secret value or a secret-named key appears in any body at any depth.
   - `trace-redaction`: a magic, invitation, unsubscribe or OAuth-callback token in a URL must not reach an exported span or the request log line.
