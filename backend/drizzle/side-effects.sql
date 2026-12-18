@@ -596,6 +596,7 @@ ALTER FUNCTION public.remove_due_tenant(varchar) OWNER TO admin_role;
 -- Product numbering: the next number in the row's home channel for a row inserted at 0, a draft as it publishes, or a row that moved
 CREATE OR REPLACE FUNCTION public.assign_product_number() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+#variable_conflict use_variable
 DECLARE
   draft boolean := false;
   publishing boolean := false;
@@ -669,10 +670,10 @@ $$;
 ALTER FUNCTION public.find_shared_row(varchar) OWNER TO admin_role;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.find_linked_row(p_code varchar)
-RETURNS TABLE (tenant_id varchar, organization_id uuid, entity_type varchar, id uuid)
+RETURNS TABLE (organization_id uuid, entity_type varchar, id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT tenant_id::varchar, organization_id::uuid, 'attachment'::varchar, id::uuid FROM public.attachments WHERE link_code = p_code
-  UNION ALL SELECT tenant_id::varchar, organization_id::uuid, 'bundle'::varchar, id::uuid FROM public.bundles WHERE link_code = p_code;
+  SELECT organization_id::uuid, 'attachment'::varchar, id::uuid FROM public.attachments WHERE link_code = p_code
+  UNION ALL SELECT organization_id::uuid, 'bundle'::varchar, id::uuid FROM public.bundles WHERE link_code = p_code;
 $$;
 --> statement-breakpoint
 ALTER FUNCTION public.find_linked_row(varchar) OWNER TO admin_role;

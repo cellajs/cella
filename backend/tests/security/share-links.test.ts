@@ -124,9 +124,12 @@ describe('Share links', async () => {
   });
 
   it('must not tell a link code that names a row from one that names none, to a visitor or to a user who may not read the row', async () => {
-    const linkCode = (
-      await maintenanceDb.select({ linkCode: attachmentsTable.linkCode }).from(attachmentsTable).where(eq(attachmentsTable.id, sharedId))
-    )[0]?.linkCode as string;
+    const [stored] = await maintenanceDb
+      .select({ linkCode: attachmentsTable.linkCode })
+      .from(attachmentsTable)
+      .where(eq(attachmentsTable.id, sharedId));
+    if (!stored) throw new Error('The shared attachment is gone');
+    const { linkCode } = stored;
     const unknownCode = `${linkCode.startsWith('7') ? '8' : '7'}${linkCode.slice(1)}`;
 
     const pages = await Promise.all([linkCode, unknownCode].map(async (path) => (await visitor(`/links/${path}`)).text()));

@@ -244,7 +244,7 @@ You declare a visitor view per product type with `visitorView()`, and its table 
 
 A member who may update the row shares it with `~share`, in a tenant whose kind shares with the public, and gets its link: a second share answers the same link and may move its end. Once its end has passed, sharing the row again makes a new link. `~unshare` ends the share, for whoever may update the row, the member who shared it and an organization admin. The type's list filters by `shared`.
 
-The link unfurls in a chat with the title, description and image of the row's visitor view, the shape its module mounts with `visitorHandlers`, and sends a browser on to the share's page in the app. A label after the code, such as `/a7`, names the row for a person who reads the link: nothing checks it, and it opens nothing. Every link that opens nothing answers the same page, whatever the reason.
+The link unfurls in a chat with the title, description and image of the row's visitor view, the shape its module mounts with `visitorHandlers`, and sends a browser on to the share's page in the app. A label after the code, such as `/a7`, tells a person which row the link names: nothing checks it, and it opens nothing. Every link that opens nothing answers the same page, whatever the reason.
 
 That page takes the code from its address's fragment, which no server receives, and shows the visitor view the type's frontend module registers. It fetches the row's visitor view with the code, and signs the row's own files: the row itself when it is an attachment, and the attachments that are part of it. A row id without its code opens nothing, and a session adds nothing to what a visitor reads.
 

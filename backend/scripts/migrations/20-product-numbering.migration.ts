@@ -39,6 +39,7 @@ function run(): SideEffectBlock {
     .join('\n');
 
   // The condition is the text of `homeNumberIndex`: with any other the read scans the table.
+  // `#variable_conflict` keeps `home` the variable on a table with a column of that name.
   const highestBranches = tables
     .map(
       ({ name, home }, i) => `  ${i === 0 ? 'IF' : 'ELSIF'} TG_TABLE_NAME = '${name}' THEN
@@ -70,6 +71,7 @@ CREATE TRIGGER ${numberTriggerName(name)} BEFORE INSERT OR UPDATE ON ${name} FOR
   const migrationSql = `-- Product numbering: the next number in the row's home channel for a row inserted at 0, a draft as it publishes, or a row that moved
 CREATE OR REPLACE FUNCTION public.${assignNumberFunctionName}() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+#variable_conflict use_variable
 DECLARE
   draft boolean := false;
   publishing boolean := false;

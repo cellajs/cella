@@ -2501,7 +2501,7 @@ export const locateLink = <ThrowOnError extends boolean = true>(
 /**
  * Open share link
  *
- * A 12-character code is a share code: the route serves the unfurl of the one row shared under it, from its visitor view, which sends a browser on to the app page of the share. A 10-character code is a link code: the route reads no row and answers one page for every such code, which sends a browser on to the app page that opens the row for a signed-in reader of it. Capitals in the code count as lowercase.
+ * A 12-character code is a share code: the route serves the unfurl of the one row shared under it, from its visitor view, which sends a browser on to the app page of the share. A 10-character code is a link code: the route looks up no row and answers one page for every such code, which sends a browser on to the app page that opens the row for a signed-in reader of it. Capitals in the code count as lowercase.
  *
  * **GET /links/{code}** ·· [openShareLink](https://www.cellajs.com/docs/operations?operationTag=share-links#tag/share-links/GET/links/{code}) ·· _share-links · cella_
  *
@@ -2521,7 +2521,7 @@ export const openShareLink = <ThrowOnError extends boolean = true>(
 /**
  * Open labeled share link
  *
- * Answers as `/{code}` does, whatever the label says. The label is the row's type letter and number such as `a7`, there for a person who reads the link: it opens nothing, and a label that names another row refuses nothing.
+ * Answers as `/{code}` does, whatever the label says. The label is the row's type letter and number such as `a7`, which tells a person what the link names: it opens nothing, and a label that names another row refuses nothing.
  *
  * **GET /links/{code}/{label}** ·· [openLabeledShareLink](https://www.cellajs.com/docs/operations?operationTag=share-links#tag/share-links/GET/links/{code}/{label}) ·· _share-links · cella_
  *

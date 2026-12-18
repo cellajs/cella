@@ -12623,7 +12623,7 @@
         "description": "Answers where the product row of a 10-character link code sits, which is what the app needs to open the row's page. The code opens nothing: a caller who may not read the row gets the 404 of a code no row holds.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
-        "x-rate-limiter": ["shareLinkLimiter"],
+        "x-rate-limiter": ["readLimiter"],
         "parameters": [
           {
             "schema": {
@@ -12702,7 +12702,7 @@
         "operationId": "openShareLink",
         "tags": ["share-links", "cella"],
         "summary": "Open share link",
-        "description": "A 12-character code is a share code: the route serves the unfurl of the one row shared under it, from its visitor view, which sends a browser on to the app page of the share. A 10-character code is a link code: the route reads no row and answers one page for every such code, which sends a browser on to the app page that opens the row for a signed-in reader of it. Capitals in the code count as lowercase.",
+        "description": "A 12-character code is a share code: the route serves the unfurl of the one row shared under it, from its visitor view, which sends a browser on to the app page of the share. A 10-character code is a link code: the route looks up no row and answers one page for every such code, which sends a browser on to the app page that opens the row for a signed-in reader of it. Capitals in the code count as lowercase.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["shareLinkLimiter"],
         "parameters": [
@@ -12739,7 +12739,7 @@
         "operationId": "openLabeledShareLink",
         "tags": ["share-links", "cella"],
         "summary": "Open labeled share link",
-        "description": "Answers as `/{code}` does, whatever the label says. The label is the row's type letter and number such as `a7`, there for a person who reads the link: it opens nothing, and a label that names another row refuses nothing.",
+        "description": "Answers as `/{code}` does, whatever the label says. The label is the row's type letter and number such as `a7`, which tells a person what the link names: it opens nothing, and a label that names another row refuses nothing.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["shareLinkLimiter"],
         "parameters": [

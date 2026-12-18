@@ -22,7 +22,7 @@ const notFoundResponse = {
     "Link refused\n\nA share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page.",
 };
 
-const codeLengths = `A ${shareCodeLength}-character code is a share code: the route serves the unfurl of the one row shared under it, from its visitor view, which sends a browser on to the app page of the share. A ${linkCodeLength}-character code is a link code: the route reads no row and answers one page for every such code, which sends a browser on to the app page that opens the row for a signed-in reader of it.`;
+const codeLengths = `A ${shareCodeLength}-character code is a share code: the route serves the unfurl of the one row shared under it, from its visitor view, which sends a browser on to the app page of the share. A ${linkCodeLength}-character code is a link code: the route looks up no row and answers one page for every such code, which sends a browser on to the app page that opens the row for a signed-in reader of it.`;
 
 export const shareLinkRoutes = createXRoutes(['share-links', 'cella'], {
   locateLink: xRoute({
@@ -30,7 +30,6 @@ export const shareLinkRoutes = createXRoutes(['share-links', 'cella'], {
     path: '/{code}/~locate',
     xGuard: [userGuard],
     xAnonymous: true,
-    xRateLimiter: [shareLinkLimiter],
     summary: 'Locate link',
     description: `Answers where the product row of a ${linkCodeLength}-character link code sits, which is what the app needs to open the row's page. The code opens nothing: a caller who may not read the row gets the 404 of a code no row holds.`,
     request: { params: z.object({ code: linkCodeSchema }) },
@@ -67,7 +66,7 @@ export const shareLinkRoutes = createXRoutes(['share-links', 'cella'], {
     xRateLimiter: [shareLinkLimiter],
     summary: 'Open labeled share link',
     description:
-      "Answers as `/{code}` does, whatever the label says. The label is the row's type letter and number such as `a7`, there for a person who reads the link: it opens nothing, and a label that names another row refuses nothing.",
+      "Answers as `/{code}` does, whatever the label says. The label is the row's type letter and number such as `a7`, which tells a person what the link names: it opens nothing, and a label that names another row refuses nothing.",
     request: { params: z.object({ code: codeSchema, label: labelSchema }) },
     responses: { 200: { description: 'Success' }, 404: notFoundResponse },
   }),

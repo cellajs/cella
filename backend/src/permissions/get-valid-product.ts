@@ -1,15 +1,15 @@
 // review:unreviewed
 
 import { boundHostIdOf, checkAccess, type EntityActionType, type ProductEntityType, rowToCheck } from 'shared';
-import type { ActorContext } from '#/core/context';
+import type { GuardVariables, TenantDbContext, TenantOrgIdsContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { requirePreconditions } from '#/core/preconditions';
+import { type PreconditionContext, requirePreconditions } from '#/core/preconditions';
 import { baseDb } from '#/db/db';
 import { tenantRead } from '#/db/tenant-transaction';
 import { requestOrganization } from '#/db/utils/request-organization';
 import { resolveEntity } from '#/modules/entities/entities-queries';
-import { accessFrom } from '#/permissions/access';
-import { requireUnarchived } from '#/permissions/archive';
+import { type AccessContext, accessFrom } from '#/permissions/access';
+import { type ArchiveContext, requireUnarchived } from '#/permissions/archive';
 import { findBoundHosts, lockBoundHostsOf } from '#/permissions/bound-hosts';
 import type { EntityModel } from '#/tables';
 
@@ -28,13 +28,13 @@ export interface ValidProductResult<K extends ProductEntityType> {
  * @throws AppError 403 `forbidden` when the caller reads it but may not perform `action`.
  */
 export const getValidProduct = async <K extends ProductEntityType>(
-  ctx: ActorContext,
+  ctx: TenantDbContext & TenantOrgIdsContext & AccessContext & PreconditionContext & ArchiveContext & { var: Pick<GuardVariables, 'actor'> },
   id: string,
   entityType: K,
   action: Exclude<EntityActionType, 'create'>,
   { forUpdate = false, ignoreArchive = false }: { forUpdate?: boolean; ignoreArchive?: boolean } = {},
 ): Promise<ValidProductResult<K>> => {
-  // Product routes run behind tenantGuard + orgGuard; a route defined without them is a bug, not a request error.
+  // The ids come from tenantGuard + orgGuard, or from `tenantRead` with an `organizationId`; a context without them is a bug, not a request error.
   const { tenantId, organizationId } = requestOrganization(ctx, entityType);
 
   // A lock ends with its transaction, and the read below opens a read-only transaction of its own.

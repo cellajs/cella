@@ -44,7 +44,7 @@ function run(): SideEffectBlock {
   const migrationSql = `-- Code lookups: find_shared_row(code) and find_linked_row(code), as the owner of the product tables
 ${lookupFunctionSql(findSharedRowFunctionName, 'share_code', shareable, { tenant_id: 'varchar', entity_type: 'varchar', id: 'uuid' })}
 --> statement-breakpoint
-${lookupFunctionSql(findLinkedRowFunctionName, 'link_code', linked, { tenant_id: 'varchar', organization_id: 'uuid', entity_type: 'varchar', id: 'uuid' })}`;
+${lookupFunctionSql(findLinkedRowFunctionName, 'link_code', linked, { organization_id: 'uuid', entity_type: 'varchar', id: 'uuid' })}`;
 
   return {
     tag: 'share_lookup',

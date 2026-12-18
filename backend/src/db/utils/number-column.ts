@@ -9,7 +9,7 @@ export const numberColumn = { number: integer().notNull().default(0) };
 
 /** Home channel id as `hierarchy.homeIdSql` writes it: the numbering trigger's read finds this index by that text. */
 const homeChannelId = (table: Record<string, PgColumn>, entityType: ProductEntityType): PgColumn | SQL => {
-  const columns = hierarchy.homeAncestors(entityType).map((type) => table[appConfig.entityIdColumnKeys[type]]);
+  const columns = hierarchy.possibleHomeChannels(entityType).map((type) => table[appConfig.entityIdColumnKeys[type]]);
   return columns.length === 1 ? columns[0] : sql`coalesce(${sql.join(columns, sql`, `)})`;
 };
 
