@@ -11,6 +11,8 @@ services:
   db: &db
     container_name: ${PROJECT_SLUG}_db
     build: ./db
+    # Postgres as process 1 takes an orphaned health check for a crashed backend and restarts in the middle of a run.
+    init: true
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: postgres
@@ -46,6 +48,7 @@ services:
   db_test:
     container_name: ${PROJECT_SLUG}_db_test
     build: ./db
+    init: true
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: postgres

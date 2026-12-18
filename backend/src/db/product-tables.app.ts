@@ -33,7 +33,7 @@ export const appRlsTables: string[] = [];
 /** App tables with a `tenant_id` column left outside RLS on purpose, each with its reason: the release verify refuses any other. */
 export const appTenantTablesOutsideRls: Record<string, string> = {};
 
-/** Regenerable app tables, merged after cella's in the UNLOGGED migration: a crash of Postgres empties them. */
+/** Regenerable app tables, which the migrate step sets UNLOGGED beside the template's: a crash of Postgres empties them. */
 export const appUnloggedTables: string[] = [];
 
 /** App rows the nightly retention run deletes, after cella's `sweepRules`; each period comes from `appConfig.retention`. */

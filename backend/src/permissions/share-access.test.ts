@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { appConfig, checkAccess, type ProductEntityType, rowToCheck, visitorViews } from 'shared';
+import { appConfig, checkAccess, hierarchy, type ProductEntityType, rowToCheck, visitorViews } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { describe, expect, it } from 'vitest';
 import { generateMockEntityChannelIdColumns } from '#/mocks';
@@ -32,14 +32,17 @@ describe.each(shareableTypes)('a share of a %s row', (entityType: ProductEntityT
     for (const action of ['update', 'delete'] as const) expect(checkAccess(visitor(code), action, toCheck).allowed, action).toBe(false);
   });
 
-  it.each([
+  const refusals: [string, ReturnType<typeof row>, string | undefined][] = [
     ["another row's code", row({ shareCode: '7p3n8r2t6w5y' }), code],
     ['a changed character', row(), `${code.slice(0, -1)}c`],
     ['no code', row(), undefined],
     ['a passed end', row({ shareEndsAt: new Date(now.getTime() - 1000).toISOString() }), code],
     ['a deleted row', row({ deletedAt: now.toISOString() }), code],
-    ['an unpublished draft', row({ publishedAt: null }), code],
-  ])('refuses a visitor with %s', (_case, toCheck, presented) => {
+  ];
+  // A type without drafts has no unpublished row.
+  if (hierarchy.canDraft(entityType)) refusals.push(['an unpublished draft', row({ publishedAt: null }), code]);
+
+  it.each(refusals)('refuses a visitor with %s', (_case, toCheck, presented) => {
     expect(checkAccess(visitor(presented), 'read', toCheck).allowed).toBe(false);
   });
 
