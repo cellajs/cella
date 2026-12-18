@@ -129,10 +129,12 @@ export const createMetadataExtensions = (config: XRouteProps): Record<string, un
       .map(([key, { id }]) => [key, config[id]]),
   );
 
-/** A route's middleware lists by spec key; a list that is not `required` is left out while it is empty. */
-export function createSpecificationExtensions(getValue: (key: MiddlewareExtensionType) => string[]): Partial<SpecificationExtensions> {
+/** The names of a route's middleware by spec key; a list that is not `required` is left out while it is empty. */
+export function createSpecificationExtensions(xMiddlewares: XMiddlewareHandler[]): Partial<SpecificationExtensions> {
   const keys = objectKeys(extensionMap).filter((key): key is MiddlewareExtensionType => extensionMap[key].kind === 'middleware');
-  const lists = keys.map((key) => [key, getValue(key)] as const).filter(([key, names]) => extensionMap[key].required || names.length > 0);
+  const lists = keys
+    .map((key) => [key, xMiddlewares.filter((mw) => mw.__extensionType === key && mw.name).map((mw) => mw.name)] as const)
+    .filter(([key, names]) => extensionMap[key].required || names.length > 0);
   return Object.fromEntries(lists);
 }
 

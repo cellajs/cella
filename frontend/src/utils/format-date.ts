@@ -37,25 +37,26 @@ type DateMiniKind = 'now' | 'count' | 'date';
 /** Milliseconds from now to `date`, negative for a past date. */
 export const msFromNow = (date: string | number) => new Date(date).getTime() - Date.now();
 
-export const dateMiniKind = (startDate: string, { compact }: DateMiniOptions = {}): DateMiniKind => {
+/** A compact date and what its text reads: "now", a count ("3h") or a date ("Sep 23"). */
+export const describeDateMini = (startDate: string, { ago, compact }: DateMiniOptions = {}): { text: string; kind: DateMiniKind } => {
   const diff = Math.abs(msFromNow(startDate));
-  if (diff <= secondMs) return 'now';
-  return diff < dayMs || compact ? 'count' : 'date';
-};
-
-export const dateMini = (startDate: string, { ago, compact }: DateMiniOptions = {}) => {
-  const diff = Math.abs(msFromNow(startDate));
-  if (diff <= secondMs) return t('c:time_mini.now');
+  if (diff <= secondMs) return { text: t('c:time_mini.now'), kind: 'now' };
   if (diff >= dayMs && !compact) {
     const year = diff < yearMs ? undefined : 'numeric';
-    return new Date(startDate).toLocaleDateString(i18n.language, { ...monthAndDay, year });
+    return { text: new Date(startDate).toLocaleDateString(i18n.language, { ...monthAndDay, year }), kind: 'date' };
   }
 
   // 28 and 29 days still read 4w: 1mo starts where a month has passed
   const [unit, unitMs] = unitOf(diff);
-  const result = t(`c:time_mini.${unit}s`, { count: Math.floor(diff / unitMs) });
-  return ago ? t('c:time_ago', { time: result }) : result;
+  const count = t(`c:time_mini.${unit}s`, { count: Math.floor(diff / unitMs) });
+  return { text: ago ? t('c:time_ago', { time: count }) : count, kind: 'count' };
 };
+
+/**
+ * `describeDateMini` as text alone.
+ * @public
+ */
+export const dateMini = (startDate: string, options?: DateMiniOptions) => describeDateMini(startDate, options).text;
 
 /** Distance from now in words, for inside a sentence: "3 hours ago", "in 2 days", "yesterday". */
 export const dateRelative = (date: string | number) => {

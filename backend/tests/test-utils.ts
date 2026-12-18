@@ -83,7 +83,6 @@ export const rateLimiterHelpersMock = async (importOriginal: () => Promise<Recor
   const actual = await importOriginal();
   return {
     ...actual,
-    checkIpRateLimitStatus: vi.fn().mockResolvedValue({ isLimited: false }),
     checkRateLimitStatus: vi.fn().mockResolvedValue({ isLimited: false }),
   };
 };

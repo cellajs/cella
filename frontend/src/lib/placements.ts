@@ -2,8 +2,8 @@
 
 import type { ReactNode } from 'react';
 import type { UserBase } from 'sdk';
-import { type ChannelEntityType, type EntityActionType, hierarchy, type ProductEntityType } from 'shared';
-import { type ChannelSlot, type Slot, slotArrangement } from 'shared/placements';
+import { appConfig, type ChannelEntityType, type EntityActionType, hierarchy, type ProductEntityType } from 'shared';
+import type { ChannelSlot, Slot } from 'shared/placements';
 import { type ChannelRole, mergeSlotArrangements, type SlotToolsConfig, type ToolsConfig } from 'shared/tools-config';
 import type { TKey } from '~/lib/i18n-locales';
 import type { EnrichedChannel } from '~/modules/entities/types';
@@ -168,13 +168,13 @@ export function isPlacementHidden(
   item: Pick<PlacementDescriptor, 'id' | 'locked'>,
   options: Pick<PlacementListOptions, 'slotConfig'> = {},
 ): boolean {
-  if (slotArrangement(slot)?.hidden?.includes(item.id)) return true;
+  if (appConfig.arrangements[slot]?.hidden?.includes(item.id)) return true;
   return !item.locked && (options.slotConfig?.hidden ?? []).includes(item.id);
 }
 
 /** A slot's placements in display order, including those the channel hides: the list a channel arranges. */
 export function arrangePlacements<T extends Arrangeable>(slot: Slot, items: T[], slotConfig?: SlotToolsConfig): T[] {
-  const { order = [], hidden = [] } = slotArrangement(slot) ?? {};
+  const { order = [], hidden = [] } = appConfig.arrangements[slot] ?? {};
   const shown = items.filter((item) => !hidden.includes(item.id));
   return orderByIds(shown, [...(slotConfig?.order ?? []), ...order]);
 }

@@ -74,7 +74,7 @@ describe('Input exhaustion', async () => {
     const stx = (timestamp: string) => ({ stx: { mutationId: generateId(), sourceId: 'exhaustion', fieldTimestamps: { name: timestamp } } });
 
     await expectRefusal(await createAttachment(stx(megabyteTimestamp)), 400, 'form.too_big');
-    expect(generateServerHLC().length).toBeLessThanOrEqual(hlcMaxLength);
+    expect(generateServerHLC('server').length).toBeLessThanOrEqual(hlcMaxLength);
 
     const rightful = await createAttachment(stx(generateServerHLC('client')));
     expect(rightful.response.status).toBe(201);
@@ -95,7 +95,7 @@ describe('Input exhaustion', async () => {
       headers: headers(),
     });
     expect(renamed.response.status).toBe(200);
-    expect(generateServerHLC().length).toBeLessThanOrEqual(hlcMaxLength);
+    expect(generateServerHLC('server').length).toBeLessThanOrEqual(hlcMaxLength);
     const [after] = await maintenanceDb.select({ stx: attachmentsTable.stx }).from(attachmentsTable).where(eq(attachmentsTable.id, id));
     expect(after.stx.fieldTimestamps.name.length).toBeLessThanOrEqual(hlcMaxLength);
   });

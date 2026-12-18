@@ -15,7 +15,7 @@ interface EnrichableListData {
 /** organizationId -> slug */
 type OrganizationSlugs = Map<string, string>;
 
-/** A row whose organization no list holds carries no slug: its link takes the id, which `rewriteUrlToSlug` corrects. */
+/** A row whose organization no list holds carries no slug: its link takes the id, which `resolveChannelBySlug` rewrites to the slug. */
 function enrichWithOrganizationSlug(item: unknown, slugs: OrganizationSlugs): unknown {
   if (!isRecord(item) || typeof item.organizationId !== 'string') return item;
   const organizationSlug = slugs.get(item.organizationId);

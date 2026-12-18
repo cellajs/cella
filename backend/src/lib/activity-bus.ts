@@ -2,11 +2,11 @@
 
 import { EventEmitter } from 'node:events';
 import { z } from '@hono/zod-openapi';
-import { SpanStatusCode } from '@opentelemetry/api';
-import type { ChangeEventType, ProductEntityType } from 'shared';
+import { SpanStatusCode, trace } from '@opentelemetry/api';
+import type { ChangeEventType, EntityType, ProductEntityType } from 'shared';
 import { permissionRowDataSchema } from 'shared/sync/permission-row-data';
-import type { TraceContext } from 'shared/telemetry/tracing';
-import { eventAttributes, recordMessageReceived, startSyncSpan, syncSpanNames } from '#/lib/sync-metrics';
+import { apiSpanNames, remoteParentContext, type TraceContext } from 'shared/telemetry/tracing';
+import { otel } from '#/lib/tracing';
 import { activitySchema, type WireActivity } from '#/modules/activities/activities-schema';
 import type { CapturedModel, CapturedType } from '#/tables';
 import { log } from '#/utils/logger';
@@ -73,6 +73,13 @@ export function getEventRow<T extends Exclude<CapturedType, ProductEntityType>>(
 
 type ActivityListener<T extends ChangeEventType> = (event: ActivityEventOf<T>) => void | Promise<void>;
 
+const tracer = trace.getTracer('app-sync');
+
+const cdcMessagesReceived = otel.meterProvider.getMeter('app-sync').createCounter('sync.cdc.messages_received', {
+  description: 'Messages received from CDC over its socket',
+  unit: '{message}',
+});
+
 /** Distributes the CDC events the socket receives to in-process listeners and stream subscribers. */
 class ActivityBus {
   private readonly emitter = new EventEmitter().setMaxListeners(100);
@@ -93,9 +100,13 @@ class ActivityBus {
   }
 
   emit(event: ActivityEvent): void {
-    const span = startSyncSpan(syncSpanNames.activityBusReceive, eventAttributes(event), event.trace);
+    const { subjectId, entityType }: { subjectId?: string | null; entityType: EntityType | null } = event;
+    const span = tracer.startSpan(apiSpanNames.activityBusReceive, {}, event.trace ? remoteParentContext(event.trace) : undefined);
+    span.setAttribute('event.type', event.type);
+    if (subjectId) span.setAttribute('event.subject_id', subjectId);
+    if (entityType) span.setAttribute('event.entity_type', entityType);
 
-    recordMessageReceived(event.entityType || 'unknown');
+    cdcMessagesReceived.add(1, { entity_type: entityType || 'unknown' });
 
     this.emitter.emit(event.type, event);
     log.trace('ActivityBus emitted event', { type: event.type });

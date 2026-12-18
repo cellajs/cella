@@ -105,10 +105,9 @@ const decideBatch = <T extends Binding>(
   rows.forEach((row, i) => {
     const key = row.id ?? `_idx:${i}`;
     const hostId = boundHostIdOf(row, productBindings);
-    const decision = decisions.get(key);
+    const decision = decisions[i];
     if (hostId !== null) results.set(key, decide(productBindings, access, action, row, (hostId && hosts.get(hostId)) || null));
-    else if (decision)
-      results.set(key, { allowed: decision.can[action] && scopeAllows(access, row.entityType, action), membership: decision.membership });
+    else results.set(key, { allowed: decision.can[action] && scopeAllows(access, row.entityType, action), membership: decision.membership });
   });
   return results;
 };

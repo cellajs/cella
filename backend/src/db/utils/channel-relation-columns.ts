@@ -98,15 +98,6 @@ export const membershipChannelIdCheck = (tableName: string, table: Record<string
     ),
   );
 
-/** A `(<channel>_id, user_id, hidden)` index per sub-organization channel, for member lookups in a channel. */
-export const membershipChannelIndexes = (tableName: string, table: Record<string, PgColumn>) =>
-  appConfig.channelEntityTypes
-    .filter((channelType) => channelType !== 'organization')
-    .map((channelType) => {
-      const channel = entityIdColumnName(channelType).replace(/_id$/, '');
-      return index(`${tableName}_${channel}_user_hidden_idx`).on(table[appConfig.entityIdColumnKeys[channelType]], table.userId, table.hidden);
-    });
-
 /** A nullable id column per ancestor channel of any product type, for tables that hold rows of several types. */
 export const activityChannelColumns = (): ActivityChannelColumns => {
   const columns: Record<string, NullableUuid> = {};

@@ -4,12 +4,13 @@ import type { Query, QueryKey } from '@tanstack/react-query';
 import type { MembershipBase } from 'sdk';
 import type { ProductEntityType } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
+import { cacheRemove, removeDetailQueriesById } from '~/query/lists/cache-mutations';
 import { productTypeOf } from '~/query/lists/create-query-keys';
 import { getEntityQueryKeys, getRegisteredProductEntityTypes, type SeqRange, seqOf } from '~/query/lists/entity-query-registry';
 import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
-import { removeRow, writeServerRows } from '~/query/sync/cache-ops';
+import { writeServerRows } from '~/query/sync/cache-ops';
 import { cursorOf, keepOrgs, type Lane, setCursor, setRoles, syncStore } from '~/query/sync/sync-store';
 import { rowIdsOfMutations, succeededSince } from '~/query/writes/mutation-queue';
 import { whenVisible } from '~/utils/waits';
@@ -130,9 +131,14 @@ export function noteRoles(memberships: MembershipBase[]): void {
   }
 }
 
-/** Takes a row this reader can no longer fetch out of every cached query of the lane. */
-export function dropRow(lane: Lane, id: string): void {
-  removeRow(lane.productType, id, lane.organizationId);
+/** Takes rows this reader can no longer fetch out of every cached query of the lane. */
+export function dropRows(lane: Lane, ids: string[]): void {
+  const keys = getEntityQueryKeys(lane.productType);
+  removeDetailQueriesById(keys.detail.base, ids);
+  cacheRemove(
+    keys.list.org(lane.organizationId),
+    ids.map((id) => ({ id })),
+  );
   for (const read of readsOf(lane)) read.missed = true;
 }
 

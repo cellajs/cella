@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { Context } from 'hono';
-import type { DbContext, Env, GuardVariables, ServiceActor, UserActor } from '#/core/context';
+import type { DbContext, Env, GuardVariables, UserActor } from '#/core/context';
 import { refusingConnection } from '#/middlewares/guard/sign-in-methods';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { statusRefusal } from '#/modules/tenants/tenant-serving';
@@ -25,15 +25,12 @@ export const admissionRefusal = async (
   return connection ? { connectionId: connection.id } : null;
 };
 
-const admitByTenant = async <B>(ctx: DbContext, bindings: B[], tenantIdOf: (binding: B) => string, signIn?: SignedInPerson): Promise<B[]> => {
-  const tenantIds = [...new Set(bindings.map(tenantIdOf))];
-  const refusals = new Map(await Promise.all(tenantIds.map(async (id) => [id, await admissionRefusal(ctx, await loadTenant(id), signIn)] as const)));
-  return bindings.filter((binding) => !refusals.get(tenantIdOf(binding)));
-};
-
 /** A person's memberships in the tenants that admit this sign-in now. */
-export const admitUserMemberships = <B extends { tenantId: string }>(ctx: DbContext, signIn: SignedInPerson, held: B[]): Promise<B[]> =>
-  admitByTenant(ctx, held, ({ tenantId }) => tenantId, signIn);
+export const admitUserMemberships = async <B extends { tenantId: string }>(ctx: DbContext, signIn: SignedInPerson, held: B[]): Promise<B[]> => {
+  const tenantIds = [...new Set(held.map(({ tenantId }) => tenantId))];
+  const refusals = new Map(await Promise.all(tenantIds.map(async (id) => [id, await admissionRefusal(ctx, await loadTenant(id), signIn)] as const)));
+  return held.filter(({ tenantId }) => !refusals.get(tenantId));
+};
 
 /** The memberships a session holds: for an embedded (`lti`) session, only those in its connection's tenant. */
 export const sessionMemberships = <B extends { tenantId: string }>(
@@ -49,9 +46,4 @@ export const setAdmittedUserActor = async (ctx: Context<Env>, actor: UserActor, 
   const admitted = await admitUserMemberships(ctx, actor, held);
   ctx.set('memberships', admitted);
   ctx.set('actor', { ...actor, bindings: admitted });
-};
-
-/** Sets a service account's actor with its stored bindings, or none while its tenant serves no one. */
-export const setAdmittedServiceActor = async (ctx: Context<Env>, actor: ServiceActor): Promise<void> => {
-  ctx.set('actor', { ...actor, bindings: await admitByTenant(ctx, actor.bindings, () => actor.tenantId) });
 };

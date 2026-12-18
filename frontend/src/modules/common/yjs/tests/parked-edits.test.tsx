@@ -11,7 +11,7 @@ import type { YDocWriter } from '~/modules/common/yjs/store-writer';
 import type { ParkedYDocEntry } from '~/query/local-user-db';
 
 const toasts = vi.hoisted(() => ({ shown: [] as { title: string; id: string; timeout?: number; description: ReactNode }[], closed: [] as string[] }));
-const copyBlocksToClipboard = vi.hoisted(() => vi.fn(async (_blocks: string | null) => true));
+const writeBlocksToClipboard = vi.hoisted(() => vi.fn(async (_blocks: { content: { text: string }[] }[]) => true));
 
 vi.mock('~/modules/common/toaster/toaster', () => ({
   toaster: {
@@ -21,7 +21,7 @@ vi.mock('~/modules/common/toaster/toaster', () => ({
 }));
 vi.mock('~/modules/common/blocknote/helpers/blocknote-helpers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/modules/common/blocknote/helpers/blocknote-helpers')>()),
-  copyBlocksToClipboard,
+  writeBlocksToClipboard,
 }));
 vi.mock('~/query/query-client', async () => {
   const { QueryClient } = await import('@tanstack/react-query');
@@ -93,7 +93,7 @@ const untilShown = (count = 1) => vi.waitFor(() => expect(toasts.shown).toHaveLe
 beforeEach(async () => {
   toasts.shown.length = 0;
   toasts.closed.length = 0;
-  copyBlocksToClipboard.mockClear();
+  writeBlocksToClipboard.mockClear();
   queryClient.clear();
   await db.unsaveableYDocs.clear();
 });
@@ -141,7 +141,7 @@ describe('parking edits that can never be saved', () => {
       await act(async () => root?.unmount());
       const container = await renderActions();
       await act(async () => button(container, 'c:copy_text').click());
-      expect((JSON.parse(copyBlocksToClipboard.mock.calls[i][0] as string) as { content: { text: string }[] }[])[0].content[0].text).toBe(text);
+      expect(writeBlocksToClipboard.mock.calls[i][0][0].content[0].text).toBe(text);
     }
   });
 });

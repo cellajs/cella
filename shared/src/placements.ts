@@ -2,9 +2,8 @@
 
 import { hierarchy } from '../config/config.default.ts';
 import type { ChannelEntityType } from '../types.ts';
-import { appConfig } from './config-builder/app-config.ts';
 import type { EntityHierarchy } from './config-builder/entity-hierarchy.ts';
-import type { ChannelSlotOf, SlotArrangement, SlotOf } from './config-builder/types.ts';
+import type { ChannelSlotOf, SlotOf } from './config-builder/types.ts';
 import { resolveHierarchy } from './permissions/engine/resolve-hierarchy.ts';
 
 /** A channel's settings page and tab bar: the only slots a channel row stores an arrangement for. */
@@ -24,6 +23,3 @@ export const storableSlots = (entityType: string, entityHierarchy: EntityHierarc
   const channelTypes = [entityType, ...resolved.getOrderedDescendants(entityType).filter(resolved.isChannel)];
   return channelTypes.flatMap((type) => [`${type}.settings` as const, `${type}.tabs` as const]);
 };
-
-/** The app's arrangement of a slot, or undefined when it arranges none. */
-export const slotArrangement = (slot: Slot): SlotArrangement | undefined => appConfig.arrangements[slot];

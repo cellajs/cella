@@ -6,12 +6,9 @@ import type { PermissionRowData } from 'shared/sync/permission-row-data';
 import type { ActivityModel } from '#/modules/activities/activities-db';
 import type { unsentActivityColumns, WireActivity } from '#/modules/activities/activities-schema';
 import { createActivity } from '../lib/create-activity';
+import { changesOf, convertRowKeys, isTombstone, stripRowData } from '../lib/row-image';
 import { tableRegistry } from '../table-registry';
 import type { CdcRowData, RowData, TableMeta } from '../types';
-import { convertRowKeys } from '../utils/convert-row-keys';
-import { isTombstone } from '../utils/is-tombstone';
-import { changesOf } from '../utils/recorded-changes';
-import { stripRowData } from '../utils/strip-row-data';
 import { parseUpdate } from './parse-update';
 
 /** A change of a row, the one kind of message the parser reads. */

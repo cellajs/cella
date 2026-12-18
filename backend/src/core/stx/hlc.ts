@@ -84,8 +84,8 @@ export function advanceClock(receivedHLC: string): void {
   }
 }
 
-/** Generates a server HLC. */
-export const generateServerHLC = (sourceId = 'server'): string => createHLC(Date.now(), sourceId);
+/** Generates a server HLC timestamp under `sourceId`. */
+export const generateServerHLC = (sourceId: string): string => createHLC(Date.now(), sourceId);
 
 /** The HLC timestamp of an edit made at `millis` that holds the value stored under `storedHLC`, which it therefore always follows. */
 export function hlcAfter(storedHLC: string | undefined, millis: number, sourceId: string): string {

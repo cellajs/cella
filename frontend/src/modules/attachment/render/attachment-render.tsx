@@ -8,7 +8,7 @@ import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';
 import { pendingUploadMessage } from '~/modules/attachment/helpers/pending-uploads';
 import { resolveOriginalFileUrl } from '~/modules/attachment/helpers/resolve-url';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
-import { getFileIcon, isTextFile } from '~/modules/common/file-placeholder';
+import { getFileKind, isTextFile } from '~/modules/common/file-placeholder';
 import { PageSpinner, Spinner } from '~/modules/common/spinner';
 import { useDownloader } from '~/modules/common/use-downloader';
 import { Button } from '~/modules/ui/button';
@@ -69,7 +69,7 @@ export function AttachmentRender({ item, active, className, onBackdropClick }: A
 
   const downloadPlaceholder = (
     // With `size-auto`, a click beside the placeholder in a dialog reaches the backdrop, like a click beside an image.
-    <ContentPlaceholder icon={getFileIcon(type)} title="c:download_to_view" className="size-auto">
+    <ContentPlaceholder icon={getFileKind(type).icon} title="c:download_to_view" className="size-auto">
       <Button
         variant="secondary"
         className="mt-4"

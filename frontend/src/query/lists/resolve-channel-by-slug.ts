@@ -6,7 +6,6 @@ import i18n from 'i18next';
 import { isUuid } from 'shared/utils/entity-id';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { writeKeepingInvalidated } from '~/query/lists/cache-mutations';
-import { rewriteUrlToSlug } from '~/query/lists/rewrite-url-to-slug';
 import { queryClient } from '~/query/query-client';
 import type { RouteCause } from '~/routes/-router-instance';
 
@@ -68,9 +67,10 @@ export async function resolveChannelBySlug<
     throw redirect({ to: '/home', replace: true });
   }
 
-  const slugOverrides: Partial<Record<keyof TParams, string>> = {};
-  slugOverrides[slugParam] = entity.slug;
-  rewriteUrlToSlug(params, slugOverrides);
+  // `to: '.'` resolves against the pending location: a layout's redirect keeps the path below the layout.
+  if (params[slugParam] !== entity.slug) {
+    throw redirect({ to: '.', params: { ...params, [slugParam]: entity.slug }, search: true, hash: true, replace: true });
+  }
 
   return entity;
 }

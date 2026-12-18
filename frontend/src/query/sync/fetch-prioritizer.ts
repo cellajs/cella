@@ -225,8 +225,8 @@ const refetchOf = ({ organizationId, paths }: { organizationId: string; paths: I
   [...paths].some((path) => isPathOnScreen(organizationId, path)) ? 'active' : 'none';
 
 /** For rows the client cannot fetch one by one: a refetch recovers their lists, at once when on screen. */
-export function invalidateUndelivered(productType: ProductEntityType, organizationId: string, paths: Iterable<string>, hasCreates: boolean): void {
-  invalidateLane({ productType, organizationId }, refetchOf({ organizationId, paths }));
+export function invalidateUndelivered(productType: ProductEntityType, organizationId: string, path: string, hasCreates: boolean): void {
+  invalidateLane({ productType, organizationId }, refetchOf({ organizationId, paths: [path] }));
   if (hasCreates) emitRowsMissed({ productTypes: [productType] });
 }
 

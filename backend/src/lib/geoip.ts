@@ -156,10 +156,10 @@ export const refreshGeoipDatabases = async (): Promise<Record<GeoipKind, 'update
 };
 
 /** Downloads the databases at boot and re-checks them daily, per process: every API replica keeps its own copy. */
-export const startGeoipRefresh = (intervalMs: number = refreshIntervalMs): (() => void) => {
+export const startGeoipRefresh = (): (() => void) => {
   if (!geoipSourceUrl()) return () => {};
   void refreshGeoipDatabases();
-  const timer = setInterval(() => void refreshGeoipDatabases(), intervalMs);
+  const timer = setInterval(() => void refreshGeoipDatabases(), refreshIntervalMs);
   timer.unref();
   return () => clearInterval(timer);
 };

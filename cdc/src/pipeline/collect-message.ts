@@ -10,7 +10,6 @@ import { FlushBuffer } from '../lib/flush-buffer';
 import { log } from '../lib/pino';
 import { replicationState } from '../lib/replication-state';
 import { type DiscardedTransaction, TransactionBuffer } from '../lib/transaction-buffer';
-import { lsnToBigInt } from '../utils/lsn';
 import { dropMessage, parseSecurityEvent, parseWriteProvenance } from './parse-activity-message';
 import { type DmlMessage, parseMessage } from './parse-message';
 import { recordAndHandOver } from './record-flush';
@@ -75,6 +74,12 @@ let changesInTransaction = 0;
 
 /** Counts subscriptions: a handler that outlives its subscription can tell. */
 let subscriptionCount = 0;
+
+/** Parses a pg_lsn such as '16/B374D848' into its byte position. */
+const lsnToBigInt = (lsn: string): bigint => {
+  const [high = '0', low = '0'] = lsn.split('/');
+  return (BigInt(`0x${high}`) << 32n) | BigInt(`0x${low}`);
+};
 
 /**
  * Acknowledges the latest keepalive position while nothing is in flight: every earlier commit was streamed before it.

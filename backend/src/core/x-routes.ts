@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { createRoute, z } from '@hono/zod-openapi';
+import { toSnakeCase } from 'drizzle-orm/casing';
 import type { MiddlewareHandler } from 'hono';
 import { type AccessScope, accessScopes, hierarchy } from 'shared';
 import type { Env, GuardContext, GuardEnv, RequestContext } from '#/core/context';
@@ -16,7 +17,6 @@ import {
   type XMiddlewareHandler,
   type XRouteProps,
 } from '#/core/openapi-extensions';
-import { toKebabCase } from '#/core/openapi-helpers';
 import {
   checksAuthoringRules,
   recordCustomVerb,
@@ -113,6 +113,9 @@ const keepsAnonymousOut = (route: string, provided: Set<GuardContext>, admits: b
 };
 
 const kebabCase = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+/** Kebab case split into words the way drizzle names columns: `serviceAccount` becomes `service-account`. */
+const toKebabCase = (text: string) => toSnakeCase(text).replaceAll('_', '-');
 
 const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
@@ -277,9 +280,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
   const errorPage = '302' in config.responses || '303' in config.responses ? [errorPageMiddleware] : [];
   // zod-openapi types a handler's env from this list: typed as one handler holding what the guards provide.
   const middleware = [operationMiddleware(config.operationId), ...errorPage, ...chain] as [MiddlewareHandler<GuardChainEnv<R['xGuard']>>];
-  const specificationExtensions = createSpecificationExtensions((key) =>
-    xMiddlewares.filter((mw) => mw.__extensionType === key && mw.name).map((mw) => mw.name),
-  );
+  const specificationExtensions = createSpecificationExtensions(xMiddlewares);
 
   const owners = chainErrors(config, xMiddlewares);
   for (const [code, owner] of owners) {

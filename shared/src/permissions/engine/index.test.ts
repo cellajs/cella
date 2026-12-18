@@ -378,22 +378,18 @@ describe('own permission, many rows', () => {
       attachmentRow('att-null', 'org1', { createdBy: null }),
     ];
 
-    const results = getDecisionsPerRow(ownPolicies, { bindings, actorId }, rows, wideOverrides);
+    const [ownDecision, otherDecision, nullDecision] = getDecisionsPerRow(ownPolicies, { bindings, actorId }, rows, wideOverrides);
 
-    const ownDecision = results.get('att-own')!;
     expect(ownDecision.can.update).toBe(true);
     expect(ownDecision.can.delete).toBe(true);
 
-    const otherDecision = results.get('att-other')!;
     expect(otherDecision.can.update).toBe(false);
     expect(otherDecision.can.delete).toBe(false);
 
-    const nullDecision = results.get('att-null')!;
     expect(nullDecision.can.update).toBe(false);
     expect(nullDecision.can.delete).toBe(false);
 
-    for (const id of ['att-own', 'att-other', 'att-null']) {
-      const d = results.get(id)!;
+    for (const d of [ownDecision, otherDecision, nullDecision]) {
       expect(d.can.create).toBe(true);
       expect(d.can.read).toBe(true);
     }

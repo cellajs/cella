@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { findUserSsoConnection } from '#/modules/connections/connections-queries';
 import { holdsMembershipInTenant } from '#/modules/memberships/memberships-queries';
 import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
-import { setAdmittedServiceActor, setAdmittedUserActor } from './admitted-bindings';
+import { setAdmittedUserActor } from './admitted-bindings';
+import { setServiceActor } from './machine-guard';
 import { clearTenantCache, setTenantCache } from './tenant-cache';
 import { tenantGuard } from './tenant-guard';
 import { thrownBy } from './tests/thrown-by';
@@ -45,7 +46,10 @@ const mockCtx = async (opts: { actor?: Actor; isSystemAdmin?: boolean; tenantId?
   };
   const { actor } = opts;
   if (actor?.kind === 'user') await setAdmittedUserActor(ctx as never, actor as never, actor.bindings as never);
-  else if (actor) await setAdmittedServiceActor(ctx as never, actor as never);
+  else if (actor) {
+    // A test mock: the stub context holds only `var` and `set`, and the actor stands in for the account row.
+    await setServiceActor(ctx as never, actor as never, [], { type: 'api_key', id: 'key1' });
+  }
   return ctx;
 };
 

@@ -4,7 +4,7 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { mailer } from '#/lib/mailer';
-import { checkIpRateLimitStatus } from '#/middlewares/rate-limiter/buckets';
+import { checkRateLimitStatus, keyPartOf } from '#/middlewares/rate-limiter/buckets';
 import { emailEnumLimiter } from '#/middlewares/rate-limiter/limiters';
 import { isRecognizedBrowser } from '#/modules/auth/core/devices/operations/recognized-browser';
 import { listSignInFederations } from '#/modules/auth/core/federations/list-sign-in-federations';
@@ -17,12 +17,14 @@ import { signOutOp } from '#/modules/auth/core/sessions/operations/sign-out';
 import '#/modules/auth/core/sessions/session-listeners';
 import { confirmHeldLink, openLinkToken } from '#/modules/auth/core/tokens/operations/open-link-token';
 import { readCookieToken, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { getIp } from '#/utils/get-ip';
 
 const app = new OpenAPIHono<Env>();
 
 app.openapi(authGeneralRoutes.getSignInOffer, async (ctx) => {
   // Check emailEnum rate limit status without consuming points
-  const [{ isLimited, retryAfter }, federations] = await Promise.all([checkIpRateLimitStatus(ctx, emailEnumLimiter), listSignInFederations()]);
+  const limitStatus = checkRateLimitStatus(emailEnumLimiter, keyPartOf('ip', getIp(ctx) ?? ''));
+  const [{ isLimited, retryAfter }, federations] = await Promise.all([limitStatus, listSignInFederations()]);
 
   return ctx.json({ restrictedMode: isLimited, ...(retryAfter && { retryAfter }), federations, emailEnabled: mailer.enabled }, 200);
 });

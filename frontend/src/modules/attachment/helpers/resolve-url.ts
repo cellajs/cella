@@ -80,7 +80,7 @@ export const signedTypeOf = (url: string): string | null => {
 };
 
 /** Null for a row that is gone, denied, not uploaded yet, or without a preview. */
-export async function resolvePreviewImageUrl(attachmentId: string, ctx: RefContext = {}): Promise<string | null> {
+export async function resolvePreviewImageUrl(attachmentId: string, ctx: RefContext): Promise<string | null> {
   const row = findAttachmentInCache(attachmentId);
   if (row && (!row.keys.preview || isPendingUpload(row))) return null;
   // No fallback: the stage after `preview` is the file itself, which an image cannot show.
@@ -95,7 +95,7 @@ export async function resolvePreviewImageUrl(attachmentId: string, ctx: RefConte
 }
 
 /** The URL of the file as uploaded, never a display variant, which holds other bytes; '' when none resolves. */
-export async function resolveOriginalFileUrl(props: { url: string; attachmentId?: string }, ctx: RefContext = {}): Promise<string> {
+export async function resolveOriginalFileUrl(props: { url: string; attachmentId?: string }, ctx: RefContext): Promise<string> {
   const attachmentId = attachmentIdOf(props);
   if (!attachmentId) return resolveBlockNoteFileRef(props.url, ctx).catch(() => '');
   // The shared blob URL: a caller saves or reads the file once and has no moment to revoke a URL of its own
@@ -108,7 +108,7 @@ export async function resolveOriginalFileUrl(props: { url: string; attachmentId?
 }
 
 /** '' when the ref renders nothing; the storage service caches one blob URL per ref and alone revokes it. */
-export async function resolveBlockNoteFileRef(ref: string, ctx: RefContext = {}): Promise<string> {
+export async function resolveBlockNoteFileRef(ref: string, ctx: RefContext): Promise<string> {
   // Stored documents and Yjs updates are client input: a non-string would reach the renderer coerced to a URL.
   if (typeof ref !== 'string' || !ref.length) return '';
 

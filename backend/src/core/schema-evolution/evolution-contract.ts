@@ -4,7 +4,7 @@ import type { z } from '@hono/zod-openapi';
 import { appConfig, type ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { requireNoAncestorColumns } from '#/core/openapi-validation';
-import { batchUpdateBodySchema, createUpdateItemSchema, createUpdateSchema } from '#/core/schema-evolution/update-schema';
+import { createBatchUpdateBodySchema, createUpdateSchema } from '#/core/schema-evolution/update-schema';
 import { isArrayDelta } from '#/core/stx/array-delta';
 import { resolveFieldOps, resolveServerFieldOps, type StxRow } from '#/core/stx/resolve-update';
 import { requestOrganization } from '#/db/utils/request-organization';
@@ -124,7 +124,7 @@ export const evolutionContract = {
       createItemSchema: options.createItem.extend({ stx: stxBaseSchema }),
       updateBodySchema: createUpdateSchema(options.fieldOps),
       /** A batch update's rows take no block field: one description may fill a whole request body. */
-      batchUpdateBodySchema: batchUpdateBodySchema(createUpdateItemSchema(omitKeys(options.fieldOps, blockFields))),
+      batchUpdateBodySchema: createBatchUpdateBodySchema(omitKeys(options.fieldOps, blockFields)),
       /**
        * The create items without the embedded ids the writer does not read.
        * @throws AppError 400 for a block field that references media outside the request's organization.

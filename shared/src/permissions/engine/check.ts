@@ -3,13 +3,16 @@
 import type { ChannelEntityType, EntityActionType, EntityType } from '../../../types.ts';
 import { appConfig } from '../../config-builder/app-config.ts';
 import type { EntityHierarchy } from '../../config-builder/entity-hierarchy.ts';
-import { allActionsDenied, createActionRecord } from '../action-records.ts';
+import { recordFromKeys } from '../../utils/object-keys.ts';
 import { boundHostIdOf } from '../bound-rows.ts';
 import { type ConditionActor, conditionRowOf, isRowCondition, matchesRowCondition, type RowConditionName } from '../row-conditions.ts';
 import type { EntityActionPermissions, PolicyMatrix, VisitorViews } from '../types.ts';
 import { type HierarchyOverrides, type ResolvedHierarchy, resolveHierarchy } from './resolve-hierarchy.ts';
 import type { Binding, EngineAccess, PermissionCheckOptions, PermissionDecision, RowToCheck } from './types.ts';
 import { validateBinding, validateRowToCheck } from './validation.ts';
+
+/** The secure-by-default base for building a permission record. */
+const allActionsDenied = Object.freeze(recordFromKeys(appConfig.entityActions, () => false as const));
 
 /** One role's bindings on one channel type: the ids of the channels it is held in. */
 interface RoleChannels {
@@ -110,7 +113,7 @@ const grantsFrom = (
   channels: readonly ChannelEntityType[],
   hierarchy: EntityHierarchy,
 ): GrantsByAction => {
-  const grants = createActionRecord((): Grant[] => []);
+  const grants = recordFromKeys(appConfig.entityActions, (): Grant[] => []);
   const isHomed = entityType !== channels[0];
   for (const { channelType, role, channelIds } of heldRoles) {
     // Missing policy rows deny by default, like omitted actions.
@@ -174,7 +177,7 @@ const decide = <T extends Binding>(
     if (!channelId || !channelIds.has(channelId) || notIn.some((below) => channelIdAt(row, below))) return false;
     return !condition || matchesRowCondition(condition, conditionRow, conditionActor);
   };
-  const can: Record<EntityActionType, boolean> = createActionRecord((action) => grants[action].some(admits));
+  const can: Record<EntityActionType, boolean> = recordFromKeys(appConfig.entityActions, (action) => grants[action].some(admits));
 
   // A share widens only a visitor's read, of the one row whose code they present.
   if (visitorViews?.[row.entityType] && matchesRowCondition('shared', conditionRow, conditionActor)) can.read = true;
@@ -280,27 +283,23 @@ export const getDecision = <T extends Binding>(
 
 /**
  * One actor, many rows, in one engine pass.
- * @returns Keyed by row id, or `_idx:<position>` for a row without one.
+ * @returns One decision per row, in their order.
  */
 export const getDecisionsPerRow = <T extends Binding>(
   policies: PolicyMatrix,
   access: EngineAccess<T>,
   rows: RowToCheck[],
   options?: PermissionCheckOptions,
-): Map<string, PermissionDecision<T>> => {
-  const results = new Map<string, PermissionDecision<T>>();
+): PermissionDecision<T>[] => {
   // An empty batch decides nothing and validates no binding.
-  if (rows.length === 0) return results;
+  if (rows.length === 0) return [];
 
   const resolvedHierarchy = resolveHierarchy(options);
   rows.forEach((row, i) => {
     validateRowToCheck(row, i, resolvedHierarchy.hierarchy);
   });
   const decideOne = deciderFor(policies, access, resolvedHierarchy, options?.visitorViews);
-  rows.forEach((row, i) => {
-    results.set(row.id ?? `_idx:${i}`, decideOne(row));
-  });
-  return results;
+  return rows.map((row) => decideOne(row));
 };
 
 /**

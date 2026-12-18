@@ -4,13 +4,8 @@ import type { Pgoutput } from 'pg-logical-replication';
 import { hierarchy, isProduct } from 'shared';
 import { isReferenceStripWrite } from '../embeddings/embedding-strip';
 import { createActivity } from '../lib/create-activity';
+import { changesOf, convertRowKeys, isTombstone, pickPermissionRowData, stripRowData } from '../lib/row-image';
 import type { TableMeta } from '../types';
-import { convertRowKeys } from '../utils/convert-row-keys';
-import { getChangedFields } from '../utils/get-changed-fields';
-import { isTombstone } from '../utils/is-tombstone';
-import { pickPermissionRowData } from '../utils/permission-row-data';
-import { changesOf } from '../utils/recorded-changes';
-import { stripRowData } from '../utils/strip-row-data';
 import type { ParseMessageResult } from './parse-message';
 
 /**
@@ -29,7 +24,10 @@ export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdat
   const rowData = convertRowKeys(message.new, tableMeta.columnNameMap);
   const oldRowData = convertRowKeys(message.old, tableMeta.columnNameMap);
 
-  const changedFields = getChangedFields(oldRowData, rowData).filter((field) => !bookkeepingFields.has(field));
+  // JSON comparison covers objects and arrays.
+  const changedFields = Object.keys(rowData).filter(
+    (field) => !bookkeepingFields.has(field) && JSON.stringify(oldRowData[field]) !== JSON.stringify(rowData[field]),
+  );
 
   // A write that changes no field still moves updatedAt.
   if (changedFields.every((field) => field === 'updatedAt')) return null;

@@ -9,8 +9,8 @@ import type { unsentActivityColumns } from '#/modules/activities/activities-sche
 import { wsClient } from '../network/websocket-client';
 import type { CdcActivity } from '../pipeline/parse-message';
 import type { CdcRowData, PendingChange } from '../types';
-import { pickPermissionRowData } from '../utils/permission-row-data';
 import { resolveChannelKey } from '../utils/plan-flush-deltas';
+import { pickPermissionRowData } from './row-image';
 
 type ProductMessageInput = Extract<CdcMessageInput, { rows: unknown }>;
 

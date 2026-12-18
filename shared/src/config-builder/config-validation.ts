@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, 63d0370b)
 
 import { policyMatrix } from '../../config/permissions-config.ts';
-import { getEntityPolicies, isRowCondition } from '../permissions/index.ts';
+import { isRowCondition } from '../permissions/row-conditions.ts';
 import { appConfig } from './app-config.ts';
 import type { RequiredConfig } from './types.ts';
 
@@ -14,7 +14,7 @@ void _configValid;
 
 // Unseen counts need unconditional channel reads; a type with conditional reads keeps endpoint-based counting.
 for (const entityType of appConfig.seenTrackedProductTypes) {
-  for (const policy of getEntityPolicies(policyMatrix, entityType)) {
+  for (const policy of policyMatrix[entityType] ?? []) {
     if (isRowCondition(policy.permissions.read)) {
       throw new Error(
         `[Config] Seen-tracked entity type "${entityType}" has a row-conditional read grant ` +

@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { onModuleRegister } from 'shared/module-registry';
+import type { ModuleConfig } from 'shared/module-registry';
 
 /** OpenAPI 3.2 tag kind: `module` is a sidebar group, `schema` a schema bucket, `hidden` is dropped from the docs. */
 export type OpenApiTagKind = 'module' | 'maintainer' | 'schema' | 'entity' | 'hidden';
@@ -50,10 +50,9 @@ registerTag({ tag: 'channel', kind: 'entity', description: 'Operations on channe
 
 registerTag({ tag: 'product', kind: 'entity', description: 'Operations on product entities: the content entities, which have no memberships.' });
 
-// Last in the file: `onModuleRegister` replays modules registered earlier, whose tags need `registerTag` initialized.
-// A module description wraps across source lines; the spec gets it as one line.
-onModuleRegister(({ name, maintainer, description, packages, hidden }) => {
+/** Registers a backend module's tag under its maintainer's; the module description, which wraps across source lines, becomes one line. */
+export const registerModuleTag = ({ name, maintainer, description, packages, hidden }: ModuleConfig): void => {
   if (packages.includes('backend')) {
     registerTag({ tag: name, kind: hidden ? 'hidden' : 'module', parent: maintainer, description: description.replace(/\s+/g, ' ') });
   }
-});
+};

@@ -75,12 +75,10 @@ function scheduleRecheck() {
   recheckTimer = setTimeout(recheckNow, delay);
 }
 
-export async function recheckNow(): Promise<boolean> {
+export async function recheckNow(): Promise<void> {
   clearRecheck();
-  const reachable = await isReachable();
-  if (reachable) onlineManager.setOnline(true);
+  if (await isReachable()) onlineManager.setOnline(true);
   else scheduleRecheck();
-  return reachable;
 }
 
 /** Re-checks while the app is offline, and at once when the browser tab becomes visible. */

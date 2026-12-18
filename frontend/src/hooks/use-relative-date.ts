@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type DateMiniOptions, dateMini, dateMiniKind, dayMs, hourMs, minuteMs, msFromNow } from '~/utils/format-date';
+import { type DateMiniOptions, dayMs, describeDateMini, hourMs, minuteMs, msFromNow } from '~/utils/format-date';
 
 const getDelay = (date: string, compact?: boolean) => {
   const age = -msFromNow(date);
@@ -13,8 +13,6 @@ const getDelay = (date: string, compact?: boolean) => {
   return 0;
 };
 
-const describe = (date: string, options: DateMiniOptions) => ({ text: dateMini(date, options), kind: dateMiniKind(date, options) });
-
 /**
  * `useRelativeDate` plus the text's `kind` ("now", a count or a date), for a sentence worded per kind.
  * @public
@@ -22,13 +20,13 @@ const describe = (date: string, options: DateMiniOptions) => ({ text: dateMini(d
 export const useRelativeTime = (date: string, { ago, compact }: DateMiniOptions = {}) => {
   const { i18n } = useTranslation();
   const language = i18n.language;
-  const [time, setTime] = useState(() => describe(date, { ago, compact }));
+  const [time, setTime] = useState(() => describeDateMini(date, { ago, compact }));
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
 
     const tick = () => {
-      const next = describe(date, { ago, compact });
+      const next = describeDateMini(date, { ago, compact });
       setTime((current) => (current.text === next.text && current.kind === next.kind ? current : next));
       const delay = getDelay(date, compact);
       if (delay) timer = setTimeout(tick, delay);
