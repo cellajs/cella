@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx src/generate-sdk.ts --watch",
-    "ts": "cd .. && tsgo -p sdk/tsconfig.json --pretty",
-    "tsperf": "tsgo --noEmit --incremental false --extendedDiagnostics"
+    "ts": "cd .. && tsc -p sdk/tsconfig.json --pretty",
+    "tsperf": "tsc --noEmit --incremental false --extendedDiagnostics"
   },
   "exports": {
     ".": "./gen/index.ts",
@@ -19,12 +19,10 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@hey-api/openapi-ts": "^0.99.0",
-    "@hey-api/spec-types": "^0.2.0",
+    "@hey-api/openapi-ts": "0.0.0-next-20260930190945",
+    "@hey-api/spec-types": "0.0.0-next-20260930190945",
     "@types/node": "^26.6.12",
-    "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "chokidar": "^6.0.1",
-    "tsx": "^4.23.16",
-    "typescript": "6.0.3"
+    "tsx": "^4.23.16"
   }
 }

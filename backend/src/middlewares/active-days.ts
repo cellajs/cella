@@ -53,18 +53,14 @@ export const nextActiveDays = (stored: ActiveDays | undefined, day: string): { p
 /** One formatter per zone: building one costs far more than formatting with it. */
 const dayFormats = new Map<string, Intl.DateTimeFormat>();
 
-const dayFormat = (timeZone: string): Intl.DateTimeFormat => {
-  let format = dayFormats.get(timeZone);
-  if (!format) {
+const dayFormat = (timeZone: string): Intl.DateTimeFormat =>
+  dayFormats.getOrInsertComputed(timeZone, () => {
     try {
-      format = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+      return new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
     } catch {
-      format = dayFormat('UTC');
+      return dayFormat('UTC');
     }
-    dayFormats.set(timeZone, format);
-  }
-  return format;
-};
+  });
 
 /** The calendar day `at` falls on in `timeZone`, `YYYY-MM-DD`; UTC for a missing or unknown zone. */
 export const calendarDay = (at: Date, timeZone?: string | null): string => {

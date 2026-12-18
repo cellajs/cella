@@ -3,8 +3,6 @@
 import { isRecord } from '../utils/as-record.ts';
 import type { DeepPartial } from './types.ts';
 
-const forbiddenKeys = new Set(['__proto__', 'constructor', 'prototype']);
-
 /** Deep-merges `sources` into `target` and returns the mutated `target`; an array replaces the target's. */
 export function mergeDeep<T extends {}, U extends DeepPartial<T>>(target: T, ...sources: U[]) {
   if (!sources.length) return target;
@@ -13,7 +11,7 @@ export function mergeDeep<T extends {}, U extends DeepPartial<T>>(target: T, ...
   if (isRecord(target) && isRecord(source)) {
     const into: Record<string, unknown> = target;
     for (const [key, value] of Object.entries(source)) {
-      if (forbiddenKeys.has(key)) continue;
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
       if (!isRecord(value)) {
         into[key] = value;
         continue;

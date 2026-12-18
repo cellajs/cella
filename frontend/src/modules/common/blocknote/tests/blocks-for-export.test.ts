@@ -82,11 +82,12 @@ describe('blocksForExport', () => {
 
 // A copy, cut or drag builds media in the page: fetching an outside picture tells its host who copied it and when
 describe('media from another site in an export', () => {
-  it('must not build it as media in the page: it is a link, named by it or else by its host', () => {
+  it('must not build it as media in the page or in the app it is pasted into: it is a link, named by it or else by its address', () => {
     fetched.length = 0;
     const html = getHeadlessEditor().blocksToHTMLLossy([
       media('image', 'https://outside.test/chart.png', 'Release chart'),
       media('image', '//outside.test/pixel.png', ''),
+      media('image', 'file://outside.test/share/pixel.png', ''),
       media('video', 'https://outside.test/clip.mp4', 'clip.mp4'),
       media('audio', 'https://outside.test/talk.mp3', ''),
     ] as never);
@@ -96,9 +97,10 @@ describe('media from another site in an export', () => {
     expect([links, body.querySelectorAll('img, video, audio').length, fetched]).toEqual([
       [
         ['https://outside.test/chart.png', 'Release chart'],
-        ['//outside.test/pixel.png', 'outside.test'],
+        ['//outside.test/pixel.png', '//outside.test/pixel.png'],
+        ['file://outside.test/share/pixel.png', 'file://outside.test/share/pixel.png'],
         ['https://outside.test/clip.mp4', 'clip.mp4'],
-        ['https://outside.test/talk.mp3', 'outside.test'],
+        ['https://outside.test/talk.mp3', 'https://outside.test/talk.mp3'],
       ],
       0,
       [],

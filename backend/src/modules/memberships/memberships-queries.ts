@@ -475,11 +475,7 @@ export const findMemberPreviewsByChannels = async (ctx: DbContext, { channelType
     .where(lte(rankedMembers.rowNumber, limit))
     .orderBy(rankedMembers.channelId, rankedMembers.rowNumber);
 
-  for (const { channelId, ...user } of rows) {
-    const list = previews.get(channelId) ?? [];
-    list.push(toMinimalBase('user', user));
-    previews.set(channelId, list);
-  }
+  for (const { channelId, ...user } of rows) previews.getOrInsertComputed(channelId, () => []).push(toMinimalBase('user', user));
 
   return previews;
 };

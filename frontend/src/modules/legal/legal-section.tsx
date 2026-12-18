@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { spyAnchorId } from '~/hooks/scroll-spy';
+import { HashUrlButton } from '~/modules/common/hash-url-button';
 import { type LegalPageId, legalConfig } from '~/modules/legal/legal-config';
 import { legalOverviewId } from '~/modules/legal/legal-types';
 import { cn } from '~/utils/cn';
@@ -21,7 +22,12 @@ export function LegalSection<S extends LegalPageId>({ page, id, lastUpdated, chi
 
   return (
     <section id={isOverview ? undefined : spyAnchorId(id)} aria-label={label ?? undefined} className={cn(!isOverview && 'mb-4 pt-4')}>
-      {label && <h3>{label}</h3>}
+      {label && (
+        <h3 className="group/hash-url">
+          {label}
+          <HashUrlButton className="ms-2" hash={id} />
+        </h3>
+      )}
       {lastUpdated && <p className="text-muted-foreground text-sm">Last updated: {lastUpdated}</p>}
       {children}
     </section>

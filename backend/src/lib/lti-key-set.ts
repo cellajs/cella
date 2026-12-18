@@ -59,8 +59,7 @@ const fetchKeySet = async (signer: LtiSigner): Promise<JSONWebKeySet> => {
  */
 export const readLtiKeySet = async (signer: LtiSigner, kid: string | undefined): Promise<JSONWebKeySet> => {
   const cacheKey = `${signer.id} ${signer.jwksUri}`;
-  const state = keySets.get(cacheKey) ?? {};
-  keySets.set(cacheKey, state);
+  const state = keySets.getOrInsertComputed(cacheKey, () => ({}));
   const { good, read } = state;
   const now = Date.now();
   if (good && now - good.readAt < keySetMaxAgeMs && (!kid || good.keySet.keys.some((key) => key.kid === kid))) return good.keySet;

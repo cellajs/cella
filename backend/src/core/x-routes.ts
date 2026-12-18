@@ -199,7 +199,7 @@ const pickShared = <C extends ErrorCode>(codes: Iterable<C>): Pick<typeof shared
 const chainErrors = (config: RouteOpts, chain: XMiddlewareHandler[]): Map<ErrorCode, string> => {
   const owners = new Map<ErrorCode, string>();
   const claim = (code: ErrorCode, owner: string) => {
-    if (!owners.has(code)) owners.set(code, owner);
+    owners.getOrInsert(code, owner);
   };
   if (config.request) claim(400, 'request validation');
   if (config.request?.body) {

@@ -132,10 +132,9 @@ interface GetTableColumnNamesOpts {
 }
 
 /** Column names of an app-declared table, cached per process: the relay imports no app-owned entity schema. */
-export const getTableColumnNames = (ctx: DbContext, { table }: GetTableColumnNamesOpts): Promise<Set<string>> => {
-  let cached = tableColumnsCache.get(table);
-  if (!cached) {
-    cached = ctx.var.db
+export const getTableColumnNames = (ctx: DbContext, { table }: GetTableColumnNamesOpts): Promise<Set<string>> =>
+  tableColumnsCache.getOrInsertComputed(table, () =>
+    ctx.var.db
       .execute<{ column_name: string }>(
         sql`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ${table}`,
       )
@@ -143,11 +142,8 @@ export const getTableColumnNames = (ctx: DbContext, { table }: GetTableColumnNam
       .catch((err) => {
         tableColumnsCache.delete(table);
         throw err;
-      });
-    tableColumnsCache.set(table, cached);
-  }
-  return cached;
-};
+      }),
+  );
 
 /**
  * The entity's description, read only after access is verified; null when the row is absent or deleted in the document's tenant.

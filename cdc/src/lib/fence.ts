@@ -46,9 +46,8 @@ export function plainCounts(deltas: CounterDeltas): CounterDeltas {
 /** Adds `source` into `target`, key by key. */
 export function addCounts(target: CounterDeltas, source: CounterDeltas, sign: 1 | -1 = 1): void {
   for (const [channelKey, values] of source) {
-    const into = target.get(channelKey) ?? {};
+    const into = target.getOrInsertComputed(channelKey, () => ({}));
     for (const [key, value] of Object.entries(values)) into[key] = (into[key] ?? 0) + sign * value;
-    target.set(channelKey, into);
   }
 }
 

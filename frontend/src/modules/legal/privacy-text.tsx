@@ -16,8 +16,8 @@ export function PrivacyText() {
       <LegalSection page="privacy" id="overview" lastUpdated="December 16, 2026">
         <p>
           {company} ("we") runs {appName} (the "Service") for organizations. This policy explains how we handle personal data under the EU General
-          Data Protection Regulation (GDPR). We are the controller of your account data. Content your organization puts in the Service, such as files,
-          is its responsibility: we process it on its behalf. We can sign a data processing agreement upon request.
+          Data Protection Regulation (GDPR). We are the controller of your account data. Content your organization puts in the Service is its
+          responsibility: we process it on its behalf. We can sign a data processing agreement (DPA) upon request.
         </p>
         <p>Questions about this policy? Contact us.</p>
         <LegalContact className="mt-8" />
@@ -36,14 +36,6 @@ export function PrivacyText() {
           </p>
         )}
         <ProcessedDataTypes />
-        {monitoringService && (
-          <p>
-            Our servers and your browser report to {monitoringService.name}, our monitoring service: each request, each page you open and, when
-            something fails, the error and the steps before it. Reports name you only by your user id and leave out your IP address, passwords,
-            sign-in tokens and what you type in forms and searches. To count active days, we keep the last two days you were active, in each
-            organization and in the Service, until your account is deleted.
-          </p>
-        )}
       </LegalSection>
 
       <LegalSection page="privacy" id="retention">
@@ -98,14 +90,14 @@ export function PrivacyText() {
 
       <LegalSection page="privacy" id="your-rights">
         <p>
-          You can ask us to access, correct, delete or export your data, to restrict its use, or object to it, and you can stop non-essential emails.
+          You can ask us to access, correct, delete or export your data, to restrict its use, or object to it. You can also stop non-essential emails.
           Email <SupportEmailLink /> and we reply within one month. For content your organization controls, we pass your request on to it.
         </p>
         <p>You can also complain to a data protection authority, for example in the EU country where you live or work.</p>
       </LegalSection>
 
       <LegalSection page="privacy" id="changes">
-        <p>We announce material changes to this policy at least two weeks in advance, by email or in the Service.</p>
+        <p>We announce substantive changes to this policy at least two weeks in advance: by email or in the Service.</p>
       </LegalSection>
     </div>
   );

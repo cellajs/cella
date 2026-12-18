@@ -13,6 +13,9 @@ ignoredOptionalDependencies:
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - '@cellajs/cli'
+  # TypeScript 7.1.2 came out on 2026-12-17 at 21:00 UTC: drop these two once it is a day old.
+  - typescript
+  - '@typescript/*'
 overrides:
   # BlockNote's shadcn kit asks for lucide-react 0.525; on the app's copy its icons follow LucideProvider's stroke.
   '@blocknote/shadcn>lucide-react': ^1.59.0
@@ -47,13 +50,18 @@ patchedDependencies:
   # The block-id plugin is quadratic in the blocks a change inserts: a long paste's fallback pays it at every settle.
   # BlockNote keeps its Word and Google Docs clean-up to its own paste; blocknote/helpers/text-file.ts needs it too.
   '@blocknote/core@0.58.0': patches/@blocknote__core@0.58.0.patch
+peerDependencyRules:
+  allowedVersions:
+    # The root CLI's scaleway peer brings a Pulumi on TypeScript 7; the infra render loads the cella package's, on TypeScript 6.
+    '@pulumi/pulumi>typescript': '7'
 updateConfig:
   ignoreDependencies:
     # 2.6 rewrites about 280 files and adds new lint errors, so it waits for an upgrade of its own (cella#1450).
     - '@biomejs/biome'
+    # The sdk runs a build of hey-api's main branch: its latest release, 0.99, calls the JS compiler API TypeScript 7 lacks.
+    - '@hey-api/openapi-ts'
+    - '@hey-api/spec-types'
     # Vitest 5.1 cannot read a Blob of jsdom 31.3, which fails every upload test (vitest-dev/vitest#12288).
     - jsdom
     # @vitejs/plugin-react caps its peer at <0.157.0, so a newer transform leaves the compiler without a plugin.
     - oxc-transform-react
-    # This package only hosts the JS compiler API for SDK codegen; 7, the native rewrite, no longer has that API.
-    - typescript
