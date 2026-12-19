@@ -18,6 +18,9 @@ const maxRangeAnswerLength = 256 * 1024;
 /** After this many serves the next request runs the route and its limiter, and keeps a new answer. */
 const maxServesPerAnswer = 100;
 
+/** What the client's range fetch names. A route may resolve any other parameter, such as a filter, per reader. */
+const rangeFetchParams = new Set(['afterSeq', 'untilSeq', 'maxPageSize']);
+
 interface KeptAnswer {
   body: string;
   /** `tenantWriteCount` when the read began: a later count means a write the answer may not hold. */
@@ -62,13 +65,14 @@ export const keptRangeAnswers = (entityType: ProductEntityType) =>
       type: 'x-cache',
       requires: ['tenant', 'organization'],
       name: 'Kept range answers',
-      description: `Readers who passed the guards with the same read grants, roles and access scopes take one kept answer to a range fetch (\`afterSeq\`, \`untilSeq\`) for ${rangeAnswerLifetimeMs / 1000} seconds. A request that takes it does not count toward the read rate limit.`,
+      description: `Readers who passed the guards with the same read grants, roles and access scopes take one kept answer to a range fetch that names \`afterSeq\`, \`untilSeq\` and \`maxPageSize\` alone, for ${rangeAnswerLifetimeMs / 1000} seconds. A request that takes it does not count toward the read rate limit.`,
     },
     async (ctx, next) => {
-      const { afterSeq, untilSeq } = ctx.req.query();
+      const query = ctx.req.query();
       const tenantId = ctx.var.tenantId;
       const organizationId = ctx.var.organization.id;
-      if (!afterSeq || !untilSeq) return next();
+      if (!query.afterSeq || !query.untilSeq) return next();
+      if (!Object.keys(query).every((name) => rangeFetchParams.has(name))) return next();
       const readerClass = readerClassOf(accessFrom(ctx), entityType, organizationId);
       if (readerClass === null) return next();
 

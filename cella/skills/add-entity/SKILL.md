@@ -375,6 +375,7 @@ Rows that already exist need a data migration that gives them the new id column.
 - **Kept range answers** ([Sync engine](../../docs/SYNC_ENGINE.md#kept-answers)): on the list route
   `xCache: [keptRangeAnswers('<name>')]`, as attachment does. Only for a list whose range answer
   depends on the reader class and the URL alone: a field that differs per user rules it out.
+  A filter the list resolves per user does not: a range fetch that names one takes no kept answer.
 - **Shares**: `visitorView()` in the policy case, `...shareColumns()` in the table, `...mockShareColumns()` in the insert mock and
   `{ path: <the list's mount path>, app: shareHandlers('<name>', <name>Schema, <name>Tags) }` in the module's routes,
   which adds `~share` and `~unshare`. Give the list query `shared: sharedQuerySchema` and filter on it.

@@ -118,6 +118,18 @@ describe('keptRangeAnswers', () => {
     expect(await list.json()).toEqual({ answeredFor: 'admin2' });
   });
 
+  it('keeps the answer to a range fetch with a page size, and none to one that names a filter the route may resolve per reader', async () => {
+    await get('admin1', `${range}&maxPageSize=50`);
+    await get('admin1', `${range}&onlyMine=true`);
+
+    const paged = await get('admin2', `${range}&maxPageSize=50`);
+    const filtered = await get('admin2', `${range}&onlyMine=true`);
+
+    expect(paged.headers.get('x-range-answer')).toBe('kept');
+    expect(filtered.headers.get('x-range-answer')).toBeNull();
+    expect(await filtered.json()).toEqual({ answeredFor: 'admin2' });
+  });
+
   it('serves no kept answer once a write of its tenant committed', async () => {
     await get('admin1');
     state.writes++;

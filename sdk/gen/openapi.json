@@ -93,7 +93,7 @@
         "values": {
           "keptRangeAnswers": {
             "name": "Kept range answers",
-            "description": "Readers who passed the guards with the same read grants, roles and access scopes take one kept answer to a range fetch (`afterSeq`, `untilSeq`) for 2 seconds. A request that takes it does not count toward the read rate limit."
+            "description": "Readers who passed the guards with the same read grants, roles and access scopes take one kept answer to a range fetch that names `afterSeq`, `untilSeq` and `maxPageSize` alone, for 2 seconds. A request that takes it does not count toward the read rate limit."
           }
         }
       },
