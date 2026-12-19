@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { EyeIcon, GlobeIcon, LinkIcon, TrashIcon } from 'lucide-react';
+import { EyeIcon, LinkIcon, ShareIcon, TrashIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';
 import { appConfig, isSeenTracked, seenWindowMs } from 'shared';
@@ -127,7 +127,7 @@ export const useColumns = () => {
       if (shareLinksOn && canUpdate(row)) {
         options.push({
           label: t('c:share'),
-          icon: GlobeIcon,
+          icon: ShareIcon,
           onSelect: openShareAttachmentDialog,
         });
       }

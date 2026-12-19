@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { appConfig, tenantKindValues } from 'shared';
-import { ApiError } from '~/lib/api';
 
 /** What a row whose type has a visitor view says about its share. */
 export interface ShareFields {
@@ -13,15 +12,8 @@ export interface ShareFields {
 /** The fields `~share` and `~unshare` write, which their answer brings into a cached row. */
 export const shareFieldKeys = ['shared', 'shareEndsAt'] satisfies (keyof ShareFields)[];
 
-/** True when `~share` refuses an end that has passed: the share with that end is over. */
-export const isPassedEndRefusal = (error: unknown) => error instanceof ApiError && error.status === 400 && error.field === 'shareEndsAt';
-
 /** Shares need the server and never queue. */
-export const shareMutationOptions = {
-  networkMode: 'always',
-  retry: false,
-  meta: { suppressGlobalErrorToast: isPassedEndRefusal },
-} as const;
+export const shareMutationOptions = { networkMode: 'always', retry: false } as const;
 
 /** `ended` once the end has passed: the row stays `shared`, and its link opens to no visitor. */
 export const shareStatus = ({ shared, shareEndsAt }: ShareFields): 'none' | 'active' | 'ended' => {
