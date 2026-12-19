@@ -4,6 +4,7 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { context } from '@opentelemetry/api';
 import { streamSSE } from 'hono/streaming';
 import { cdcAwayPing } from 'shared/sync/stream-ping';
+import { tenantPartOf } from 'shared/tenant-part';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { cdcSocket } from '#/lib/cdc-socket';
@@ -40,6 +41,8 @@ const maxStreamsPerUser = 10;
 const maxStreamSubscribers = 5000;
 /** Cap on outsider streams (anonymous or memberless): accounts anyone can make never crowd out a member's stream. */
 const maxOutsiderStreamSubscribers = maxStreamSubscribers / 10;
+/** Cap on the streams of one tenant's members: they never take every place of the process. */
+const maxStreamsPerTenant = tenantPartOf(maxStreamSubscribers);
 /** Retry-After in seconds: the client's first reconnect delay, since a cap frees no place at a known time. */
 const streamCapRetryAfter = 5;
 
@@ -47,6 +50,8 @@ const streamCapRetryAfter = 5;
 const admittedStreams = new Map<string, number>();
 /** Outsider streams, admitted or registered. */
 let outsiderStreams = 0;
+/** Member streams per tenant id, admitted or registered; a stream counts once for each tenant of its memberships. */
+const streamsByTenant = new Map<string, number>();
 
 function releaseAdmission(userId: string): void {
   const left = (admittedStreams.get(userId) ?? 1) - 1;
@@ -54,21 +59,33 @@ function releaseAdmission(userId: string): void {
   else admittedStreams.delete(userId);
 }
 
+function releaseTenantStreams(tenantIds: string[]): void {
+  for (const tenantId of tenantIds) {
+    const left = (streamsByTenant.get(tenantId) ?? 1) - 1;
+    if (left > 0) streamsByTenant.set(tenantId, left);
+    else streamsByTenant.delete(tenantId);
+  }
+}
+
 app.openapi(entityRoutes.getMyStream, async (ctx) => {
   const { user, memberships, session } = ctx.var;
   // A memberless stream carries its user topic alone.
   const isOutsider = session.authMethod === 'anonymous' || memberships.length === 0;
+  // Taken at admission: the memberships of an open stream change, and its release gives back what it took.
+  const tenantIds = isOutsider ? [] : [...new Set(memberships.map((membership) => membership.tenantId))];
 
   const admitted = admittedStreams.get(user.id) ?? 0;
   if (
     streamSubscriberManager.size >= maxStreamSubscribers ||
     streamSubscriberManager.getByTopic(userTopic(user.id)).length + admitted >= maxStreamsPerUser ||
-    (isOutsider && outsiderStreams >= maxOutsiderStreamSubscribers)
+    (isOutsider && outsiderStreams >= maxOutsiderStreamSubscribers) ||
+    tenantIds.some((tenantId) => (streamsByTenant.get(tenantId) ?? 0) >= maxStreamsPerTenant)
   ) {
     throw new AppError(429, 'too_many_requests', 'warn', { meta: { reason: 'stream_subscriber_cap', retryAfter: streamCapRetryAfter } });
   }
   admittedStreams.set(user.id, admitted + 1);
   if (isOutsider) outsiderStreams += 1;
+  for (const tenantId of tenantIds) streamsByTenant.set(tenantId, (streamsByTenant.get(tenantId) ?? 0) + 1);
 
   const organizationIds = new Set(memberships.map((membership) => membership.organizationId));
 
@@ -78,6 +95,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
     releaseAdmission(user.id);
     if (stream.aborted) {
       if (isOutsider) outsiderStreams -= 1;
+      releaseTenantStreams(tenantIds);
       return;
     }
 
@@ -99,6 +117,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
     stream.onAbort(
       context.bind(context.active(), () => {
         if (isOutsider) outsiderStreams -= 1;
+        releaseTenantStreams(tenantIds);
         streamSubscriberManager.unregister(subscriber.id);
         log.debug('Stream subscriber disconnected', { subscriberId: subscriber.id });
       }),

@@ -10,6 +10,7 @@ import { verifyYjsToken, yjsTokenVerifyKey } from 'shared/documents/yjs-token';
 import type { WebSocket, WebSocketServer } from 'ws';
 import { applyFrame, peekMessageType, refuseFrame, removeSocket, sendPresence } from '../collab/relay';
 import { joinCollab } from '../collab/sessions';
+import { heldBy, type Limit, releaseQueuedFrame, releaseSocket, socketLimit, takeQueuedFrame, takeSocket } from '../collab/tenant-parts';
 import { docKey, resourceLimits } from '../constants';
 import { authorizeDocument } from '../data/permissions';
 import { env } from '../env';
@@ -25,6 +26,8 @@ export interface SocketContext {
   requested: YjsDocRef;
   /** When the socket closes, epoch ms: its token's expiry, which a renewal moves. */
   expiresAt: number;
+  /** When the socket last had a renewal accepted, epoch ms; 0 before its first. */
+  renewedAt: number;
   /**
    * The document as its entity row states it; null until authorization read that row.
    * Only this value, never `requested`, reaches storage or a session.
@@ -32,9 +35,18 @@ export interface SocketContext {
   doc: YjsDocRef | null;
   /** True from the relay's Step1 to the socket's Step2: client updates are dropped, since the reply carries them. */
   awaitingReply: boolean;
+  /** True once the socket sent its Step1: y-websocket sends one per socket, and a second is refused. */
+  handshaken: boolean;
 }
 
 const statusText = { 400: 'Bad Request', 403: 'Forbidden', 429: 'Too Many Requests', 500: 'Internal Server Error' } as const;
+
+/** How a sync frame that finds no room in its socket's queue, its tenant's part or the relay's whole closes the socket. */
+const queuedFrameRefusals = {
+  socket: { code: 1011, reason: 'Too many queued frames' },
+  part: { code: 1013, reason: 'Tenant at its part of queued frames' },
+  whole: { code: 1013, reason: 'Relay at its whole of queued frames' },
+} satisfies Record<Limit, { code: number; reason: string }>;
 
 /** The one origin whose pages may open a socket: the app's. */
 const appOrigin = new URL(appConfig.frontendUrl).origin;
@@ -86,6 +98,8 @@ async function authorizeSocket(ws: WebSocket, ctx: SocketContext): Promise<void>
 
 /** Moves the deadline to a fresh token's expiry; the token route issues no token to a user whose access ended. */
 function renewToken(ctx: SocketContext, ws: WebSocket, data: Uint8Array): void {
+  const receivedAt = Date.now();
+  if (receivedAt - ctx.renewedAt < resourceLimits.socket.renewalGapMs) return;
   let token: string;
   try {
     const decoder = decoding.createDecoder(data);
@@ -106,6 +120,7 @@ function renewToken(ctx: SocketContext, ws: WebSocket, data: Uint8Array): void {
     claims.organizationId === requested.organizationId
   ) {
     ctx.expiresAt = Math.max(ctx.expiresAt, claims.exp);
+    ctx.renewedAt = receivedAt;
     return;
   }
   if (!result.ok && result.reason === 'expired') log.debug('Yjs token in a renewal expired');
@@ -223,14 +238,26 @@ async function admitUpgrade(
       organizationId: payload.organizationId,
     },
     expiresAt: payload.exp,
+    renewedAt: 0,
     doc: null,
     awaitingReply: false,
+    handshaken: false,
   };
 
   // A peer that reset the connection while the limiter answered is already gone.
   if (socket.destroyed) return;
-  log.info(`Connection accepted for ${docKey(ctx.requested)}`, { userId: ctx.userId, tenantId: payload.tenantId });
+  const { tenantId } = ctx.requested;
+  const socketsFull = socketLimit(tenantId);
+  if (socketsFull) {
+    log.warn('WS upgrade refused: open sockets at a limit', { tenantId, limit: socketsFull, held: heldBy(tenantId) });
+    refuseUpgrade(socket, 429, 'Too many open sockets');
+    return;
+  }
+  log.info(`Connection accepted for ${docKey(ctx.requested)}`, { userId: ctx.userId, tenantId });
   handOver((ws) => {
+    // `handleUpgrade` calls back in the turn of the check above: no other socket took the place since.
+    if (takeSocket(tenantId, ws)) throw new Error(`A socket of tenant ${tenantId} lost its place during the upgrade`);
+    ws.once('close', () => releaseSocket(tenantId, ws));
     // Awaited as the first task of the socket's queue, so no sync frame runs before it settles.
     const authorization = authorizeSocket(ws, ctx);
     // The socket lives no longer than its latest token.
@@ -293,6 +320,14 @@ export function setupConnectionHandler(server: WebSocketServer): void {
       if (held) relayAwareness(joined, held);
     });
 
+    const { tenantId } = ctx.requested;
+    // `enqueue` resolves whether the task ran or the queue closed, and never rejects: the frame's bytes are released either way.
+    const enqueueCharged = async (data: Uint8Array) => {
+      // The join is the queue's first task, and a refused socket's queue closes before any frame runs.
+      await queue.enqueue(() => (joined ? applyFrame(ctx, joined, ws, data) : undefined));
+      releaseQueuedFrame(tenantId, ws, data.length);
+    };
+
     let cleanedUp = false;
     const cleanup = () => {
       if (cleanedUp) return;
@@ -320,13 +355,14 @@ export function setupConnectionHandler(server: WebSocketServer): void {
         else if (!queue.closed) heldAwareness = data;
         return;
       }
-      // Bounds memory during a slow authorization; the client's next handshake carries the frames this close drops.
-      if (!ctx.doc && queue.size >= resourceLimits.socket.pendingQueueCap) {
-        if (ws.readyState === ws.OPEN) ws.close(1011, 'Too many frames before authorization');
+      // Bounds memory behind a slow authorization or database call; the client's next handshake carries the frames this close drops.
+      const refused = takeQueuedFrame(tenantId, ws, data.length);
+      if (refused) {
+        log.warn('Sync frame refused: queued frames at a limit', { tenantId, limit: refused, held: heldBy(tenantId) });
+        ws.close(queuedFrameRefusals[refused].code, queuedFrameRefusals[refused].reason);
         return;
       }
-      // The join is the queue's first task, and a refused socket's queue closes before any frame runs.
-      void queue.enqueue(() => (joined ? applyFrame(ctx, joined, ws, data) : undefined));
+      void enqueueCharged(data);
     };
 
     // An exception out of a socket listener is uncaught and ends the process, under singleVM the whole API.

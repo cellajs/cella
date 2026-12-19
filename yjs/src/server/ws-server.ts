@@ -3,8 +3,9 @@
 import { type ServerType, serve } from '@hono/node-server';
 import { appConfig } from 'shared';
 import { listenHost } from 'shared/service/listen-host';
-import { WebSocketServer } from 'ws';
+import { type ServerOptions, WebSocketServer } from 'ws';
 import { yjsMaxUpdateBytes } from '#/modules/yjs/helpers/yjs-log';
+import { resourceLimits } from '../constants';
 import { closeDb } from '../data/db';
 import { stopLogListener } from '../data/listener';
 import { logNotifier } from '../data/log-notifier';
@@ -23,8 +24,15 @@ export function startWsServer(): void {
   });
   httpServer = server;
 
-  // The relay speaks no subprotocol, so its handshake agrees to none a client offers (RFC 6455 §4.2.2).
-  const wsServer = new WebSocketServer({ noServer: true, maxPayload: yjsMaxUpdateBytes, handleProtocols: () => false });
+  // @types/ws 8.18 lacks `closeTimeout`, which ws 8.23 reads.
+  const options: ServerOptions & { closeTimeout: number } = {
+    noServer: true,
+    maxPayload: yjsMaxUpdateBytes,
+    // The relay speaks no subprotocol: its handshake agrees to none a client offers (RFC 6455 §4.2.2).
+    handleProtocols: () => false,
+    closeTimeout: resourceLimits.socket.closeTimeoutMs,
+  };
+  const wsServer = new WebSocketServer(options);
   wss = wsServer;
 
   server.on('upgrade', setupUpgradeHandler(wsServer));

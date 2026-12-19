@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { and, eq, inArray, lt, max, sql, TransactionRollbackError } from 'drizzle-orm';
+import { and, eq, lt, max, sql, TransactionRollbackError } from 'drizzle-orm';
 import type { YjsDocKey, YjsDocRef } from 'shared';
 import type { YjsSeed } from 'shared/documents/yjs-seed';
 import { chunks } from 'shared/utils/chunks';
@@ -68,6 +68,9 @@ export async function findLog(doc: YjsDocKey, seedId: string): Promise<LogRow[] 
   });
 }
 
+/** The log rows of `logIds`, bound as one array: a statement takes at most 65,535 parameters, and a long log has more rows. */
+const logIdsWhere = (logIds: number[]) => sql`${yjsUpdatesTable.id} = any(${sql.param(logIds)}::bigint[])`;
+
 /** How a fold ended: written, the document retired or reseeded since the read, or another compaction took its rows. */
 export type FoldResult = 'ok' | 'retired' | 'reseeded' | 'overlap';
 
@@ -89,7 +92,7 @@ export async function foldLog(doc: YjsDocKey, merged: Uint8Array, logIds: number
       if (logIds.length > 0) {
         const deleted = await tx
           .delete(yjsUpdatesTable)
-          .where(and(logWhere(doc), inArray(yjsUpdatesTable.id, logIds)))
+          .where(and(logWhere(doc), logIdsWhere(logIds)))
           .returning({ id: yjsUpdatesTable.id });
         if (deleted.length < logIds.length) tx.rollback();
       }
@@ -105,7 +108,7 @@ export async function foldLog(doc: YjsDocKey, merged: Uint8Array, logIds: number
 export async function discardLogRows(doc: YjsDocKey, logIds: number[]): Promise<void> {
   if (logIds.length === 0) return;
   await asSystem(doc.tenantId, async (tx) => {
-    await tx.delete(yjsUpdatesTable).where(and(logWhere(doc), inArray(yjsUpdatesTable.id, logIds)));
+    await tx.delete(yjsUpdatesTable).where(and(logWhere(doc), logIdsWhere(logIds)));
   });
 }
 

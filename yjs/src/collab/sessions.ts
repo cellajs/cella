@@ -8,9 +8,13 @@ import { docKey, resourceLimits } from '../constants';
 import { retireDocument, stampDocumentActive } from '../data/storage';
 import { log } from '../lib/pino';
 import { type CompactionResult, compactDocument } from './compaction';
+import { chargeUnsent, type Limit, releaseSocket, unsentHolderToEnd } from './tenant-parts';
 
 /** What the collab modules read of a socket; the connection handler keeps the whole `ws` socket. */
-export type CollabSocket = Pick<WebSocket, 'readyState' | 'OPEN' | 'bufferedAmount' | 'send' | 'close'>;
+export type CollabSocket = Pick<WebSocket, 'readyState' | 'OPEN' | 'bufferedAmount' | 'close' | 'terminate'> & {
+  /** `cb` runs once the frame left the process, or failed to because the socket closed. */
+  send: (data: Uint8Array, cb: (err?: Error) => void) => void;
+};
 
 /** What this relay keeps in memory for a document while editors are connected and until its finish. */
 export interface CollabSession {
@@ -257,7 +261,8 @@ function heldClientCount(collab: CollabSession, ws: CollabSocket): number {
 }
 
 /**
- * Decides an entry: `relay`, `drop` (another user's client or a stale echo) or `refuse` (the socket is over the cap).
+ * Decides an entry: `relay`, or `drop` (another user's client, a stale echo, or a free client past the socket's cap).
+ * No verdict closes the socket: y-websocket echoes every client it sees, and one editor can announce any number.
  * Another socket of its user takes a client over at a higher clock, while it holds fewer than `awareness.maxClients`.
  * A removal takes no client and frees one the socket holds: y-websocket re-sends the removal of each peer it timed out.
  */
@@ -266,7 +271,7 @@ export function claimAwarenessClient(
   ws: CollabSocket,
   userId: string,
   entry: { clientId: number; clock: number; state: string },
-): 'relay' | 'drop' | 'refuse' {
+): 'relay' | 'drop' {
   const holder = collab.awarenessHolders.get(entry.clientId);
   if (holder && holder.userId !== userId) return 'drop';
   if (entry.state === 'null') {
@@ -278,8 +283,8 @@ export function claimAwarenessClient(
     collab.awarenessHolders.set(entry.clientId, { ws, userId, clock: entry.clock, state: entry.state });
     return 'relay';
   }
-  // Past the cap a free client is refused; a client this user's sockets already hold keeps its holder.
-  if (!holder) return 'refuse';
+  // Past the cap a free client is dropped; a client this user's sockets already hold keeps its holder.
+  if (!holder) return 'drop';
   if (entry.clock >= holder.clock) Object.assign(holder, { clock: entry.clock, state: entry.state });
   return 'relay';
 }
@@ -302,17 +307,38 @@ export function recordRefusal(collab: CollabSession, result: CompactionResult): 
   broadcastToCollab(collab, encodeRefusal(refusal));
 }
 
-/** Sends a frame to every open socket but `exclude`; a slow socket is closed, and its client reconnects and reloads. */
+/** Ends a socket at once and gives back its place: `terminate` frees its buffer, and its client reconnects and reloads. */
+function endSocket(tenantId: string, ws: CollabSocket, limit: Limit, unsentBytes: number): void {
+  log.warn('Socket ended: unsent frames past a limit', { tenantId, limit, unsentBytes });
+  ws.terminate();
+  releaseSocket(tenantId, ws);
+}
+
+/**
+ * Sends a frame to an open socket: every frame the relay sends leaves through here, charged to the socket's tenant until written.
+ * A socket past its own buffer ceiling is ended and gets nothing. A frame its tenant's part or the relay's whole has no room for
+ * ends the largest holders until it fits, the receiver among them when it holds most.
+ */
+export function sendFrame(tenantId: string, ws: CollabSocket, frame: Uint8Array): void {
+  if (ws.readyState !== ws.OPEN) return;
+  if (ws.bufferedAmount > resourceLimits.socket.maxBufferedBytes) {
+    endSocket(tenantId, ws, 'socket', ws.bufferedAmount);
+    return;
+  }
+  for (let holder = unsentHolderToEnd(tenantId, frame.length); holder; holder = unsentHolderToEnd(tenantId, frame.length)) {
+    endSocket(holder.tenantId, holder.socket, holder.limit, holder.unsentBytes);
+  }
+  if (ws.readyState !== ws.OPEN) return;
+  ws.send(frame, chargeUnsent(tenantId, ws, frame.length));
+}
+
+/** Sends a frame to every open socket but `exclude`, through `sendFrame`. */
 export function broadcastToCollab(collab: CollabSession, message: Uint8Array, exclude?: CollabSocket): void {
   for (const socket of collab.sockets) {
     if (socket === exclude || socket.readyState !== socket.OPEN) continue;
-    if (socket.bufferedAmount > resourceLimits.socket.maxBufferedBytes) {
-      socket.close(1013, 'Too slow');
-      continue;
-    }
     // Only sync frames wait for the handshake answer: awareness keeps a joining client from timing out a slow load.
     const held = message[0] === yjsMessageTypes.Sync ? collab.handshakes.get(socket) : undefined;
     if (held) held.push(message);
-    else socket.send(message);
+    else sendFrame(collab.doc.tenantId, socket, message);
   }
 }

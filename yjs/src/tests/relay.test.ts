@@ -111,19 +111,36 @@ describe('applyFrame: sync step 1', () => {
 
   it('announces the same seed id at every handshake of a document, and a new one once it was retired and reseeded', async () => {
     const { ctx: c, doc, key, ws } = session();
+    const handshake = async () => {
+      const socket = mockWebSocket();
+      joinCollab(doc, socket);
+      await applyFrame(mockSocketContext({ requested: doc }), socket, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
+      return socket;
+    };
     await applyFrame(c, ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
-    await applyFrame(c, ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
-    const [first, , , , second] = ws.sent.map(decodeSeedId);
-    expect(first).toBe(second);
+    const first = decodeSeedId(ws.sent[0]);
+    expect(decodeSeedId((await handshake()).sent[0])).toBe(first);
 
     storage.bases.delete(key);
     storage.seedIds.delete(key);
-    await applyFrame(c, ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
-    expect(ws.closed?.code).toBe(1013);
+    expect((await handshake()).closed?.code).toBe(1013);
     const next = session({ entityId: doc.entityId });
     await applyFrame(next.ctx, next.ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
     expect(decodeSeedId(next.ws.sent[0])).not.toBe(first);
     expect(storage.seedDocument).toHaveBeenCalledTimes(2);
+  });
+
+  it('must not load and send the document again via a second Step1 on one socket: it closes with 4400 and gets nothing', async () => {
+    const { ctx: c, ws } = session();
+    await applyFrame(c, ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
+    const answered = ws.sent.length;
+    storage.findDocument.mockClear();
+
+    await applyFrame(c, ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
+
+    expect(storage.findDocument).not.toHaveBeenCalled();
+    expect(ws.sent).toHaveLength(answered);
+    expect(ws.closed).toEqual({ code: 4400, reason: 'Second handshake' });
   });
 
   it('must not seed under a new seed id in a session that loaded another: the session ends with 1013 and a fresh one reseeds', async () => {
@@ -136,7 +153,7 @@ describe('applyFrame: sync step 1', () => {
     // The document was retired; a socket handshakes before the notice or the active stamp ends the session.
     storage.bases.delete(key);
     storage.seedIds.delete(key);
-    await applyFrame(c, peer, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
+    await applyFrame(mockSocketContext({ requested: doc }), peer, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
 
     expect(storage.seedDocument).toHaveBeenCalledTimes(1);
     expect(peer.sent).toHaveLength(0);
@@ -200,7 +217,7 @@ describe('applyFrame: sync step 1', () => {
     joinCollab(doc, ws2);
 
     const first = applyFrame(c, ws1, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
-    const second = applyFrame(c, ws2, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
+    const second = applyFrame(mockSocketContext({ requested: doc }), ws2, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
     await flushMicrotasks();
     expect(storage.seedDocument).toHaveBeenCalledTimes(1);
     gate.release();
@@ -288,8 +305,8 @@ describe('applyFrame: sync update', () => {
     const gate = deferred();
     gates.set('appendUpdate', gate.promise);
 
-    const raw = buildSyncUpdate(mapUpdate('k', 1));
-    const done = applyFrame(c, ws, raw);
+    const update = mapUpdate('k', 1);
+    const done = applyFrame(c, ws, buildSyncUpdate(update));
     await flushMicrotasks();
     expect(peer.sent).toHaveLength(0);
     expect(ws.sent).toHaveLength(0);
@@ -298,9 +315,23 @@ describe('applyFrame: sync update', () => {
 
     expect(storage.logs.get(key)).toHaveLength(1);
     expect(storage.logs.get(key)?.[0].userId).toBe(c.userId);
-    expect(peer.sent[0]).toEqual(raw);
+    expect(peer.sent[0]).toEqual(buildSyncUpdate(update));
     // The sender gets no copy of its update, only word that it is logged.
     expect(ws.sent).toEqual([savedFrame]);
+    leaveCollab(collab.doc, peer);
+  });
+
+  it('must not relay bytes a sender appends behind its update: the peer gets the update the relay decoded', async () => {
+    const { ctx: c, doc, ws, collab } = session();
+    const peer = mockWebSocket();
+    joinCollab(doc, peer);
+    const update = mapUpdate('k', 1);
+    // The decoder stops after the update: a frame up to the size cap could carry anything behind it to every peer.
+    const padded = Uint8Array.of(...buildSyncUpdate(update), ...new Uint8Array(1024).fill(7));
+
+    await applyFrame(c, ws, padded);
+
+    expect(peer.sent).toEqual([buildSyncUpdate(update)]);
     leaveCollab(collab.doc, peer);
   });
 
@@ -470,8 +501,7 @@ describe('applyFrame: Saved', () => {
   it('must not answer a Step1: the handshake answer is the seed id, the refusal, a Step2 and a Step1', async () => {
     const { ctx: c, ws } = session();
     await applyFrame(c, ws, step1());
-    await applyFrame(c, ws, step1());
-    expect(ws.sent.map(peekMessageType)).toEqual([4, 6, 0, 0, 4, 6, 0, 0]);
+    expect(ws.sent.map(peekMessageType)).toEqual([4, 6, 0, 0]);
   });
 
   it('must not answer a frame it refuses: the socket closes with 4400 and is told nothing', async () => {
@@ -827,39 +857,43 @@ describe('applyFrame: awareness ownership', () => {
     for (const ws of [peer.ws, attacker.ws]) leaveCollab(collab.doc, ws);
   });
 
-  it('must not let one socket hold more than four awareness clients: the fifth closes it with 4400', async () => {
+  it('must not let one socket hold more than four awareness clients, nor close it for more: the fifth reaches no peer', async () => {
     const { doc, collab } = session();
     const peer = joined(doc, 'user-peer');
-    const attacker = joined(doc, 'user-attacker');
+    const editor = joined(doc, 'user-editor');
 
+    // y-websocket re-sends every client it sees: an editor that saw a flood of clients come and go echoes past the cap.
     for (let i = 0; i < 5; i++) {
       vi.advanceTimersByTime(600);
-      await applyFrame(attacker.ctx, attacker.ws, buildAwarenessMessage(awarenessUpdate({ clientId: 2_000 + i })));
+      await applyFrame(editor.ctx, editor.ws, buildAwarenessMessage(awarenessUpdate({ clientId: 2_000 + i })));
     }
 
-    expect(attacker.ws.closed).toEqual({ code: 4400, reason: 'Too many awareness clients' });
-    expect(heldBy(collab, attacker.ws)).toEqual([2000, 2001, 2002, 2003]);
+    expect(editor.ws.closed).toBeNull();
+    expect(heldBy(collab, editor.ws)).toEqual([2000, 2001, 2002, 2003]);
     expect(peer.ws.sent.map(awarenessClientIds)).toEqual([[2000], [2001], [2002], [2003]]);
-    // The refused frame comes back to no one, its sender included.
-    expect(attacker.ws.sent.map(awarenessClientIds)).toEqual([[2000], [2001], [2002], [2003]]);
-    leaveCollab(collab.doc, attacker.ws);
+    expect(editor.ws.sent.map(awarenessClientIds)).toEqual([[2000], [2001], [2002], [2003]]);
+
+    // Positive control: a client the socket holds still moves.
+    vi.advanceTimersByTime(600);
+    await applyFrame(editor.ctx, editor.ws, buildAwarenessMessage(awarenessUpdate({ clientId: 2_000, clock: 2 })));
+    expect(peer.ws.sent.map(awarenessClientIds).at(-1)).toEqual([2000]);
+    leaveCollab(collab.doc, editor.ws);
     expect(collab.awarenessHolders.size).toBe(0);
     leaveCollab(collab.doc, peer.ws);
   });
 
-  it('closes a socket whose fifth awareness client waited in its window, when the window ends', async () => {
+  it('drops a fifth awareness client that waited in the window when the window ends, and keeps its socket open', async () => {
     const { doc, collab } = session();
     const peer = joined(doc, 'user-peer');
-    const attacker = joined(doc, 'user-attacker');
+    const editor = joined(doc, 'user-editor');
 
-    for (let i = 0; i < 5; i++) await applyFrame(attacker.ctx, attacker.ws, buildAwarenessMessage(awarenessUpdate({ clientId: 2_000 + i })));
-    expect(attacker.ws.closed).toBeNull();
+    for (let i = 0; i < 5; i++) await applyFrame(editor.ctx, editor.ws, buildAwarenessMessage(awarenessUpdate({ clientId: 2_000 + i })));
     vi.advanceTimersByTime(500);
 
-    expect(attacker.ws.closed).toEqual({ code: 4400, reason: 'Too many awareness clients' });
-    // The refused frame reaches no one.
-    expect(peer.ws.sent.map(awarenessClientIds)).toEqual([[2000]]);
-    for (const ws of [peer.ws, attacker.ws]) leaveCollab(collab.doc, ws);
+    expect(editor.ws.closed).toBeNull();
+    // The first went out at once; the window ends with the three the cap leaves room for.
+    expect(peer.ws.sent.map(awarenessClientIds)).toEqual([[2000], [2001, 2002, 2003]]);
+    for (const ws of [peer.ws, editor.ws]) leaveCollab(collab.doc, ws);
   });
 
   it('never closes a socket for the changes y-websocket re-sends: removals take no client (positive control)', async () => {
@@ -1181,7 +1215,7 @@ describe('catch-up: log rows the session has not relayed', () => {
     }
     opened.ws.sent.length = 0;
     peer.sent.length = 0;
-    return { ...opened, peer, peerCtx };
+    return { ...opened, peer };
   }
 
   it('relays a row a notice announces to every socket of the session, once, and schedules compaction', async () => {
@@ -1292,15 +1326,18 @@ describe('catch-up: log rows the session has not relayed', () => {
   });
 
   it('catches up a missed notice at the next handshake: the other sockets get the row, the handshaking one its answer', async () => {
-    const { doc, key, ws, peer, peerCtx } = await openSession();
+    const { doc, key, ws, peer } = await openSession();
     await outsideWrite(doc, key, 2);
 
-    await applyFrame(peerCtx, peer, step1());
+    const joiner = mockWebSocket();
+    joinCollab(doc, joiner);
+    await applyFrame(mockSocketContext({ requested: doc }), joiner, step1());
 
     expect(relayedTo(ws)).toEqual([{ outside: 2 }]);
-    expect(relayedTo(peer)).toEqual([]);
-    expect(readMap(decodeSyncStep2(peer.sent[2]))).toEqual({ outside: 2 });
-    leaveCollab(doc, peer);
+    expect(relayedTo(peer)).toEqual([{ outside: 2 }]);
+    expect(relayedTo(joiner)).toEqual([]);
+    expect(readMap(decodeSyncStep2(joiner.sent[2]))).toEqual({ outside: 2 });
+    for (const socket of [peer, joiner]) leaveCollab(doc, socket);
   });
 
   it('catches up a missed notice at the active stamp, a minute later at most', async () => {

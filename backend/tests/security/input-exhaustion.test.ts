@@ -5,7 +5,7 @@ import { nanoid } from 'nanoid';
 import { batchCreateAttachments, receiveMcpMessage, updateAttachment } from 'sdk';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { generateServerHLC, hlcMaxLength } from '#/core/stx/hlc';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { resourceUri } from '#/modules/oauth-server/resources';
@@ -29,6 +29,14 @@ import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 const megabyteTimestamp = `${'9'.repeat(999_980)}:0000:abcde`;
 
 const MiB = 1024 * 1024;
+
+/** Every tenant's part of anything, at most: above the per-user cap of 10 streams, and few enough for one case to open. */
+const tenantPart = vi.hoisted(() => 12);
+
+vi.mock('shared/tenant-part', async (importOriginal) => {
+  const original = await importOriginal<typeof import('shared/tenant-part')>();
+  return { tenantPartOf: (whole: number) => Math.min(original.tenantPartOf(whole), tenantPart) };
+});
 
 /** 19.5 MiB of empty objects: about 21 times its size in heap once parsed. */
 const objectsBody = `{"email":"a@b.co","x":[${'{},'.repeat(Math.floor((19.5 * MiB) / 3))}0]}`;
@@ -191,5 +199,25 @@ describe('Input exhaustion', async () => {
     expect(parallel.filter((response) => response.status === 200)).toHaveLength(cap);
     for (const response of parallel.filter((answer) => answer.status !== 200)) await expectRefusal(response, 429, 'too_many_requests');
     await leave(parallel);
+  });
+
+  it("must not let one tenant's members take every stream slot of the process", async () => {
+    const crowded = await createTestOrganization();
+    const neighbour = await createTestOrganization();
+    const crowders = await Promise.all(
+      ['a', 'b'].map((label) => createFactorOrgUser(call, crowded.tenantId, crowded.id, `crowder-${label}-${nanoid(8)}`)),
+    );
+    const neighbourUser = await createFactorOrgUser(call, neighbour.tenantId, neighbour.id, `neighbour-${nanoid(8)}`);
+    const connect = (sessionCookie: string) => app.request('/me/stream', { headers: { ...defaultHeaders, Cookie: sessionCookie } });
+
+    // Two members share the part: neither reaches the per-user cap.
+    const held: Response[] = [];
+    for (let index = 0; index < tenantPart; index++) held.push(await connect(crowders[index % 2].sessionCookie));
+    expect(held.map((response) => response.status)).toEqual(held.map(() => 200));
+    await expectRefusal(await connect(crowders[0].sessionCookie), 429, 'too_many_requests');
+
+    const admitted = await connect(neighbourUser.sessionCookie);
+    expect(admitted.status).toBe(200);
+    await Promise.all([...held, admitted].map((response) => response.body?.cancel()));
   });
 });
