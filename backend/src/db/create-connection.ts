@@ -62,8 +62,8 @@ const keepAliveIdleMs = 30_000;
 /** How long past the server's statement timeout the client waits for its error: a frozen server never sends one. */
 const clientDeadlineMarginMs = 5_000;
 
-/** A connection attempt that takes longer fails the query waiting on it. */
-const connectTimeoutMs = 10_000;
+/** A connection attempt that takes longer fails the query waiting on it, as does a tenant transaction waiting for its tenant's part of a pool. */
+export const connectTimeoutMs = 10_000;
 
 /** The dialect drizzle builds for a node-postgres client without `jit` or `codecs`: no client here sets either. */
 const dialect = new PgDialect({ codecs: nodePgCodecs });

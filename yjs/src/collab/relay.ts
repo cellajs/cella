@@ -27,6 +27,7 @@ import {
   getCollabs,
   leaveCollab,
   recordRefusal,
+  sendFrame,
   setCatchUpHandler,
   withDocumentLock,
 } from './sessions';
@@ -78,8 +79,8 @@ function encodeSeedId(seedId: string): Uint8Array {
 }
 
 /** Tells a socket that one more of its Step2 or Update frames was handled. */
-function sendSaved(ws: CollabSocket): void {
-  if (ws.readyState === ws.OPEN) ws.send(savedFrame);
+function sendSaved(collab: CollabSession, ws: CollabSocket): void {
+  sendFrame(collab.doc.tenantId, ws, savedFrame);
 }
 
 /** Closes a socket whose frame is refused; the refused frame reaches neither the log nor a peer. */
@@ -139,28 +140,15 @@ function encodeAwarenessMessage(entries: AwarenessEntry[]): Uint8Array {
  * Relays the entries a socket may announce: an entry for another user's client would move or remove their cursor.
  * A frame with no entry to relay starts no rate window: y-websocket re-sends every change it applies.
  */
-function relayAwareness(
-  ctx: SocketContext,
-  collab: CollabSession,
-  ws: CollabSocket,
-  rate: AwarenessWindow,
-  entries: AwarenessEntry[],
-  frame?: Uint8Array,
-): void {
+function relayAwareness(ctx: SocketContext, collab: CollabSession, ws: CollabSocket, rate: AwarenessWindow, entries: AwarenessEntry[]): void {
   const relayed: AwarenessEntry[] = [];
   for (const entry of entries) {
-    if (!isRelayablePresence(entry.state)) continue;
-    const verdict = claimAwarenessClient(collab, ws, ctx.userId, entry);
-    if (verdict === 'refuse') {
-      refuseFrame(collab.doc, ctx.userId, ws, 'Too many awareness clients');
-      return;
-    }
-    if (verdict === 'relay') relayed.push(entry);
+    if (isRelayablePresence(entry.state) && claimAwarenessClient(collab, ws, ctx.userId, entry) === 'relay') relayed.push(entry);
   }
   if (relayed.length === 0) return;
   rate.relayedAt = Date.now();
   // Echoed to the sender: an editor alone gets nothing else, and y-websocket closes a socket idle for 30 s.
-  broadcastToCollab(collab, frame && relayed.length === entries.length ? frame : encodeAwarenessMessage(relayed));
+  broadcastToCollab(collab, encodeAwarenessMessage(relayed));
 }
 
 /** Holds each client's latest entry until the window ends: dropped, it would leave peers a stale cursor up to 15 s. */
@@ -191,7 +179,7 @@ function holdAwareness(
 /** Sends a joining socket its session's presence in one frame: peers' cursors show before their next change. */
 export function sendPresence(collab: CollabSession, ws: CollabSocket): void {
   const entries = [...collab.awarenessHolders].map(([clientId, { clock, state }]) => ({ clientId, clock, state }));
-  if (entries.length > 0) ws.send(encodeAwarenessMessage(entries));
+  if (entries.length > 0) sendFrame(collab.doc.tenantId, ws, encodeAwarenessMessage(entries));
 }
 
 /** Applies one frame of a socket joined to `doc`, the document its authorization read. */
@@ -216,14 +204,20 @@ export async function applyFrame(ctx: SocketContext, doc: YjsDocRef, ws: CollabS
     }
 
     if (syncType === yjsSyncSubtypes.Step1) {
+      // Each answer loads, merges and sends the whole document.
+      if (ctx.handshaken) {
+        refuseFrame(doc, ctx.userId, ws, 'Second handshake');
+        return;
+      }
+      ctx.handshaken = true;
       log.trace(`Sync step 1 from ${docKey(doc)}`, { bytes: data.length });
       await answerStep1(ctx, collab, ws, payload);
     } else if (syncType === yjsSyncSubtypes.Step2) {
       ctx.awaitingReply = false;
-      if (await receiveUpdate(collab, ctx.userId, ws, payload, data)) sendSaved(ws);
+      if (await receiveUpdate(collab, ctx.userId, ws, payload)) sendSaved(collab, ws);
     } else if (syncType === yjsSyncSubtypes.Update) {
       // Dropped while the Step2 reply is due: the reply carries it, and a client on another seed id logs nothing.
-      if (ctx.awaitingReply || (await receiveUpdate(collab, ctx.userId, ws, payload, data))) sendSaved(ws);
+      if (ctx.awaitingReply || (await receiveUpdate(collab, ctx.userId, ws, payload))) sendSaved(collab, ws);
     }
   } else if (messageType === yjsMessageTypes.Awareness) {
     let entries: AwarenessEntry[] | null;
@@ -238,7 +232,7 @@ export async function applyFrame(ctx: SocketContext, doc: YjsDocRef, ws: CollabS
 
     const rate = awarenessWindows.getOrInsertComputed(ws, () => ({ relayedAt: 0, held: new Map() }));
     const waitMs = rate.relayedAt + awarenessWindowMs - Date.now();
-    if (waitMs <= 0 && !rate.timer) relayAwareness(ctx, collab, ws, rate, entries, data);
+    if (waitMs <= 0 && !rate.timer) relayAwareness(ctx, collab, ws, rate, entries);
     else holdAwareness(ctx, collab, ws, rate, entries, Math.max(waitMs, 0));
   }
 }
@@ -353,34 +347,35 @@ async function answerStep1(ctx: SocketContext, collab: CollabSession, ws: Collab
     const loaded = await withDocumentLock(collab, () => loadDocumentState(collab, ws));
     if (!loaded || ws.readyState !== ws.OPEN) return;
 
-    ws.send(encodeSeedId(loaded.seedId));
-    ws.send(encodeRefusal(collab.refusal));
+    const send = (frame: Uint8Array) => sendFrame(collab.doc.tenantId, ws, frame);
+    send(encodeSeedId(loaded.seedId));
+    send(encodeRefusal(collab.refusal));
     ctx.awaitingReply = true;
     if (!loaded.state) {
-      ws.send(encodeSync(yjsSyncSubtypes.Step2, Y.encodeStateAsUpdate(new Y.Doc())));
-      ws.send(encodeSync(yjsSyncSubtypes.Step1, Y.encodeStateVector(new Y.Doc())));
+      send(encodeSync(yjsSyncSubtypes.Step2, Y.encodeStateAsUpdate(new Y.Doc())));
+      send(encodeSync(yjsSyncSubtypes.Step1, Y.encodeStateVector(new Y.Doc())));
     } else {
       try {
-        ws.send(encodeSync(yjsSyncSubtypes.Step2, Y.diffUpdate(loaded.state, clientStateVector)));
-        ws.send(encodeSync(yjsSyncSubtypes.Step1, Y.encodeStateVectorFromUpdate(loaded.state)));
+        send(encodeSync(yjsSyncSubtypes.Step2, Y.diffUpdate(loaded.state, clientStateVector)));
+        send(encodeSync(yjsSyncSubtypes.Step1, Y.encodeStateVectorFromUpdate(loaded.state)));
       } catch (err) {
         log.error(`The stored state of ${docKey(collab.doc)} does not encode: answering with all of it`, { err });
-        ws.send(encodeSync(yjsSyncSubtypes.Step2, loaded.state));
+        send(encodeSync(yjsSyncSubtypes.Step2, loaded.state));
         ctx.awaitingReply = false;
       }
     }
-    for (const frame of held) ws.send(frame);
+    for (const frame of held) send(frame);
   } finally {
     collab.handshakes.delete(ws);
   }
 }
 
 /**
- * Logs the update durably under its sender before broadcasting it to peers.
+ * Logs the update durably under its sender before broadcasting it to peers, re-encoded: bytes behind it in the frame reach no peer.
  * The row counts as seen before its append commits: the notice of the relay's own append relays nothing.
  * @returns True once the update is logged or carried nothing: its sender may be told it is saved.
  */
-async function receiveUpdate(collab: CollabSession, userId: string, ws: CollabSocket, update: Uint8Array, rawMessage: Uint8Array): Promise<boolean> {
+async function receiveUpdate(collab: CollabSession, userId: string, ws: CollabSocket, update: Uint8Array): Promise<boolean> {
   const kind = classifyUpdate(update);
   // A client's Step2 reply carries nothing when it holds nothing the relay lacks.
   if (kind === 'empty') return true;
@@ -409,7 +404,7 @@ async function receiveUpdate(collab: CollabSession, userId: string, ws: CollabSo
   }
   // The session ended while the append ran: its peers are gone and no timer may run on it.
   if (getCollab(collab.doc) !== collab) return false;
-  broadcastToCollab(collab, rawMessage, ws);
+  broadcastToCollab(collab, encodeSync(yjsSyncSubtypes.Update, update), ws);
   scheduleCompaction(collab);
   return true;
 }

@@ -6,8 +6,6 @@ export interface SerialQueue {
   enqueue: (task: () => Promise<void> | void) => Promise<void>;
   /** Drops every task not yet started; running tasks finish. */
   close: () => void;
-  /** Tasks waiting to run. */
-  readonly size: number;
   /** True once `close` ran: no task starts after it. */
   readonly closed: boolean;
 }
@@ -15,15 +13,12 @@ export interface SerialQueue {
 /** An open, empty queue; `onError` receives what a task throws. */
 export function createSerialQueue(onError: (err: unknown) => void): SerialQueue {
   let tail: Promise<void> = Promise.resolve();
-  let waiting = 0;
   let closed = false;
 
   return {
     enqueue(task) {
       if (closed) return Promise.resolve();
-      waiting++;
       const run = tail.then(async () => {
-        waiting--;
         if (closed) return;
         try {
           await task();
@@ -36,9 +31,6 @@ export function createSerialQueue(onError: (err: unknown) => void): SerialQueue 
     },
     close() {
       closed = true;
-    },
-    get size() {
-      return waiting;
     },
     get closed() {
       return closed;

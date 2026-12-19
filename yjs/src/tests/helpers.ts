@@ -65,8 +65,10 @@ export function mockSocketContext(overrides: { userId?: string; requested?: YjsD
     userId: overrides.userId ?? 'user-1',
     requested,
     expiresAt: Date.now() + 30 * 60 * 1000,
+    renewedAt: 0,
     doc: overrides.doc === undefined ? requested : overrides.doc,
     awaitingReply: false,
+    handshaken: false,
   };
 }
 
@@ -175,29 +177,46 @@ export async function flushMicrotasks(rounds = 50): Promise<void> {
   for (let i = 0; i < rounds; i++) await Promise.resolve();
 }
 
-/** Minimal fake WebSocket for unit tests; `closed` records the close the relay sent, if any. */
-export function mockWebSocket(overrides?: { readyState?: CollabSocket['readyState']; bufferedAmount?: number }): MockWebSocket {
+/**
+ * Minimal fake WebSocket for unit tests; `closed` records the close the relay sent, if any.
+ * A socket made with `holds` keeps each send's callback, as a peer that stopped reading does, until `drain` runs them.
+ */
+export function mockWebSocket(overrides?: { readyState?: CollabSocket['readyState']; bufferedAmount?: number; holds?: boolean }): MockWebSocket {
+  const held: Array<(err?: Error) => void> = [];
   return {
     readyState: overrides?.readyState ?? 1,
     OPEN: 1,
     bufferedAmount: overrides?.bufferedAmount ?? 0,
     sent: [],
     closed: null,
-    send(data: Uint8Array) {
+    terminated: false,
+    send(data: Uint8Array, cb: (err?: Error) => void) {
       this.sent.push(data);
+      if (overrides?.holds) held.push(cb);
+      else cb();
+    },
+    drain() {
+      for (const cb of held.splice(0)) cb();
     },
     close(code?: number, reason?: string) {
       this.closed = { code, reason };
+      this.readyState = 2;
+    },
+    terminate() {
+      this.terminated = true;
       this.readyState = 2;
     },
   };
 }
 
 export interface MockWebSocket extends CollabSocket {
-  /** Writable: `close` sets it to closing. */
+  /** Writable: `close` and `terminate` set it to closing. */
   readyState: CollabSocket['readyState'];
   sent: Uint8Array[];
   closed: { code?: number; reason?: string } | null;
+  terminated: boolean;
+  /** Runs the send callbacks a socket made with `holds` kept. */
+  drain: () => void;
 }
 
 /** Use at top level: vi.mock('../data/storage', () => storageMock()) */

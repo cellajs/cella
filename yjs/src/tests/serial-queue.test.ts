@@ -20,12 +20,10 @@ describe('createSerialQueue', () => {
     };
 
     const done = Promise.all([queue.enqueue(task('a', 15)), queue.enqueue(task('b', 1)), queue.enqueue(task('c', 5))]);
-    expect(queue.size).toBe(3);
     await done;
 
     expect(order).toEqual(['a', 'b', 'c']);
     expect(maxRunning).toBe(1);
-    expect(queue.size).toBe(0);
   });
 
   it('a failing task reports the error and does not block the next task', async () => {

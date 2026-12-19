@@ -7,7 +7,7 @@ import { deferred, mockDocRef, mockWebSocket, storageMock } from './helpers';
 vi.mock('../data/storage', () => storageMock());
 vi.mock('../collab/compaction', () => ({ compactDocument: vi.fn().mockResolvedValue('ok') }));
 
-const { getCollab, joinCollab, leaveCollab, broadcastToCollab, setCatchUpHandler, withDocumentLock } = await import('../collab/sessions');
+const { getCollab, joinCollab, leaveCollab, broadcastToCollab, sendFrame, setCatchUpHandler, withDocumentLock } = await import('../collab/sessions');
 const { retireDocument, stampDocumentActive } = await import('../data/storage');
 const { compactDocument } = await import('../collab/compaction');
 
@@ -424,7 +424,7 @@ describe('broadcastToCollab', () => {
     expect(closed.sent).toHaveLength(0);
   });
 
-  it('must not buffer without bound for a socket that never reads: past the ceiling it closes with 1013', () => {
+  it('must not buffer without bound for a socket that never reads: past the ceiling it is ended at once', () => {
     const ctx = uniqueCtx();
     const reader = mockWebSocket();
     const silent = mockWebSocket({ bufferedAmount: resourceLimits.socket.maxBufferedBytes + 1 });
@@ -433,8 +433,25 @@ describe('broadcastToCollab', () => {
 
     broadcastToCollab(collab, new Uint8Array([1, 2, 3]));
 
-    expect(silent.closed).toEqual({ code: 1013, reason: 'Too slow' });
+    // A close would keep the buffer until the close timer.
+    expect(silent.terminated).toBe(true);
     expect(silent.sent).toHaveLength(0);
     expect(reader.sent).toHaveLength(1);
+  });
+});
+
+describe('sendFrame', () => {
+  const frame = new Uint8Array([4, 0]);
+
+  it('must not write to a socket past its own buffer ceiling on a direct send, as a handshake answer makes: it is ended and gets nothing', () => {
+    const silent = mockWebSocket({ bufferedAmount: resourceLimits.socket.maxBufferedBytes + 1 });
+    sendFrame('tenant-1', silent, frame);
+    expect(silent.terminated).toBe(true);
+    expect(silent.sent).toHaveLength(0);
+
+    // Positive control: a socket that drains gets the frame.
+    const reader = mockWebSocket();
+    sendFrame('tenant-1', reader, frame);
+    expect(reader.sent).toEqual([frame]);
   });
 });

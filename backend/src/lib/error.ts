@@ -11,6 +11,7 @@ import { AppError, type AppErrorStatus, type ErrorKey, errorTitle } from '#/core
 import { checksAuthoringRules, clientPath, undocumentedErrorStatus } from '#/core/openapi-validation';
 import { isDatabaseUnavailable } from '#/db/driver-client';
 import { keepOrganizationAdminConstraint } from '#/db/membership-rules';
+import { TenantConnectionsBusyError } from '#/db/tenant-connections';
 import { env } from '#/env';
 import { recordDenial } from '#/modules/activities/record-security-event';
 import { ltiClientIdIndex } from '#/modules/connections/connections-db';
@@ -77,7 +78,7 @@ export function extractPgError(err: unknown): PgErrorInfo | null {
   return null;
 }
 
-/** Seconds a client waits before it retries a request an unavailable database refused. */
+/** Seconds a client waits before it retries a request an unavailable database, or its tenant's part of a pool, refused. */
 const unavailableRetryAfter = 1;
 
 /** A Hono `HTTPException` carries no error key: its status picks one. */
@@ -138,6 +139,15 @@ export function toClientError(
     log.error('Database unavailable', { err, ...fields });
     return {
       ...jsonClientError('service_unavailable', 503, 'Service temporarily unavailable, please retry', 'error'),
+      meta: { retryAfter: unavailableRetryAfter },
+    };
+  }
+
+  // The answer a full pool gives, to the one tenant that filled its part of it.
+  if (err instanceof TenantConnectionsBusyError) {
+    log.warn('Tenant at its part of the database connections', { err, ...fields });
+    return {
+      ...jsonClientError('service_unavailable', 503, 'Service temporarily unavailable, please retry', 'warn'),
       meta: { retryAfter: unavailableRetryAfter },
     };
   }

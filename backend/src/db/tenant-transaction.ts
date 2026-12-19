@@ -6,6 +6,7 @@ import type { ActorContext, DbContext, GuardVariables, TenantDbContext } from '#
 import { AppError } from '#/core/error';
 import { transactionOpenedWith } from '#/db/create-connection';
 import { baseDb, type DbOrTx, type Tx } from '#/db/db';
+import { withTenantConnection } from '#/db/tenant-connections';
 import { type TenantSessionVars, tenantTransactionOpening } from '#/db/tenant-transaction-opening';
 import { noteProvenanceOpened } from '#/db/write-transaction';
 import { writeProvenanceMessage } from '#/lib/write-provenance';
@@ -28,11 +29,14 @@ export const tenantWriteCount = (tenantId: string): number => committedWrites.ge
  */
 const tenantTransaction = async <T>(vars: TenantSessionVars, readOnly: boolean, fn: (tx: Tx) => Promise<T>): Promise<T> => {
   const provenance = readOnly ? null : await writeProvenanceMessage();
-  const result = await transactionOpenedWith(baseDb, tenantTransactionOpening(vars, readOnly, provenance), (tx) => {
-    openTransactions.set(tx, { ...vars, readOnly });
-    noteProvenanceOpened(tx);
-    return fn(tx);
-  });
+  const opening = tenantTransactionOpening(vars, readOnly, provenance);
+  const result = await withTenantConnection(baseDb, vars.tenantId, () =>
+    transactionOpenedWith(baseDb, opening, (tx) => {
+      openTransactions.set(tx, { ...vars, readOnly });
+      noteProvenanceOpened(tx);
+      return fn(tx);
+    }),
+  );
   if (!readOnly) committedWrites.set(vars.tenantId, tenantWriteCount(vars.tenantId) + 1);
   return result;
 };

@@ -32,11 +32,30 @@ export const resourceLimits = {
   socket: {
     /** The editor's client expects a frame this often; a socket whose ping is unanswered at the next ping is ended. */
     pingIntervalMs: 30_000,
-    /** Sync messages a socket may queue while it is still being authorized. */
-    pendingQueueCap: 100,
-    /** Bytes a socket may hold unsent before the relay closes it (1013): one that never reads would buffer every frame. */
+    /** Charged bytes of sync frames one socket may hold waiting, counted as its tenant's part counts them; one more closes it (1011). */
+    maxQueuedBytes: 4 * 1024 * 1024,
+    /** Bytes a socket may hold unsent before the relay ends it: one that never reads would buffer every frame. */
     maxBufferedBytes: 8 * 1024 * 1024,
+    /** How long a closing socket waits for its peer's close frame before it is destroyed and its buffers freed. */
+    closeTimeoutMs: 5_000,
+    /** A Renewal frame this soon after the socket's last accepted one is skipped unchecked: a replayed Yjs token buys no signature check. */
+    renewalGapMs: 10_000,
   },
+
+  /** What every tenant on this relay uses together: one tenant holds at most `tenantPartOf` of each. */
+  relay: {
+    /** Open editor sockets: as many as the API's stream takes subscribers per process. */
+    maxSockets: 5000,
+    /** Bytes of sync frames waiting in socket queues, each frame charged `queuedFrameOverheadBytes` beyond its own. */
+    maxQueuedBytes: 64 * 1024 * 1024,
+    /** A queue entry's own cost: a 4-byte frame takes memory per entry, not per byte. */
+    queuedFrameOverheadBytes: 512,
+    /** Bytes sent to sockets that have not left the process: charged at each send, released by its write callback. */
+    maxUnsentBytes: 256 * 1024 * 1024,
+  },
+
+  /** Limits Postgres applies to every session of the relay's pool: a hung session frees its database connection. */
+  database: { lockMs: 10_000, statementMs: 60_000, idleInTransactionMs: 30_000 },
 
   awareness: {
     /** Awareness frames a socket relays per second; between them the relay holds each client's latest state. */

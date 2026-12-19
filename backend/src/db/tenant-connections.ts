@@ -1,0 +1,72 @@
+// review:unreviewed
+
+import { isPool } from 'shared/telemetry/pool-metrics';
+import { tenantPartOf } from 'shared/tenant-part';
+import { connectTimeoutMs, type DB } from '#/db/create-connection';
+
+/**
+ * Thrown when a tenant transaction waited past the connect deadline while its tenant held its part of the pool.
+ * The API answers the 503 a full pool gives, to this tenant alone.
+ */
+export class TenantConnectionsBusyError extends Error {
+  constructor(tenantId: string) {
+    super(`Tenant ${tenantId} held its part of the pool's database connections through a waiter's connect deadline`);
+    this.name = 'TenantConnectionsBusyError';
+  }
+}
+
+/** A tenant's transactions on one pool: how many run, and the starts of those waiting, oldest first. */
+interface TenantLine {
+  running: number;
+  waiting: (() => void)[];
+}
+
+/** Per pool, the line of each tenant with a transaction running or waiting. */
+const linesByPool = new WeakMap<object, Map<string, TenantLine>>();
+
+const waitInLine = (line: TenantLine, tenantId: string): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const start = () => {
+      clearTimeout(deadline);
+      resolve();
+    };
+    const deadline = setTimeout(() => {
+      line.waiting.splice(line.waiting.indexOf(start), 1);
+      reject(new TenantConnectionsBusyError(tenantId));
+    }, connectTimeoutMs);
+    line.waiting.push(start);
+  });
+
+/**
+ * Runs `run` once the tenant holds less than its part of `db`'s pool; the tenant's transactions past it wait first come first served.
+ * A `db` without a pool, as the NODB stub, runs `run` at once.
+ * @throws TenantConnectionsBusyError when none of the tenant's transactions ended within `connectTimeoutMs`.
+ */
+export async function withTenantConnection<T>(db: DB, tenantId: string, run: () => Promise<T>): Promise<T> {
+  const pool = db.$client;
+  if (!isPool(pool)) return run();
+  const { max } = pool.options;
+  if (max === undefined) throw new Error('A pg pool without options.max: pg-pool sets it when it is made');
+
+  let linesByTenant = linesByPool.get(pool);
+  if (!linesByTenant) {
+    linesByTenant = new Map();
+    linesByPool.set(pool, linesByTenant);
+  }
+  const line = linesByTenant.get(tenantId) ?? { running: 0, waiting: [] };
+  linesByTenant.set(tenantId, line);
+  if (line.running < tenantPartOf(max)) line.running += 1;
+  else await waitInLine(line, tenantId);
+
+  try {
+    return await run();
+  } finally {
+    // A waiter takes over the place: `running` stays, and a newcomer never passes the line.
+    const next = line.waiting.shift();
+    if (next) next();
+    else {
+      line.running -= 1;
+      if (line.running === 0) linesByTenant.delete(tenantId);
+    }
+  }
+}
