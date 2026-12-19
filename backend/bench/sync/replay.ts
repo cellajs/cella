@@ -5,6 +5,7 @@ import type { Vu } from '@cellajs/cli/bench';
 import { nanoid } from 'nanoid';
 import { uuidv7 } from 'uuidv7';
 import { benchCookie } from '../bench-user';
+import { totalAttachments, totalUsers } from '../seeds/ids';
 import { createSyncClient, syncCounters, syncHistograms, waitFor } from './client';
 import type { BenchProduct } from './product';
 import { rowDivergence } from './row-divergence';
@@ -18,7 +19,8 @@ const convergedWithinMs = 60_000;
 /** The rival edits one in this many of the queue's rows. */
 const rivalEvery = 10;
 
-const queueUser = 0;
+// Drawn per run among the admins no scenario names: one user replaying run after run spends its hourly API points.
+const queueUser = totalAttachments + Math.floor(Math.random() * (totalUsers - totalAttachments - 100));
 const rivalUser = 1;
 const readerUser = 2;
 

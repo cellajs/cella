@@ -33,9 +33,9 @@ interface BenchOrganization {
 /** The organization every scenario but `full-list-read` works in: every bench user is a member. */
 const benchOrganization: BenchOrganization = { id: benchOrgId, tenantId: benchTenantId, name: 'Load Test Organization', slug: 'xbench-org' };
 
-/** Lifts the attachment cap, which the seeded attachments exceed, and sets a points budget no scenario spends. */
+/** Lifts the attachment cap, which the seeded attachments exceed, and raises the points budget to the ceiling `pointsLimiter` holds for each user. */
 export async function upsertBenchTenant(pool: BenchPool, id: string, now: string): Promise<void> {
-  const patch = { quotas: { attachment: 'unlimited' }, rateLimits: { apiPointsPerHour: 10_000_000 } } satisfies MergePatch<Restrictions>;
+  const patch = { quotas: { attachment: 'unlimited' }, rateLimits: { apiPointsPerHour: 'unlimited' } } satisfies MergePatch<Restrictions>;
   const restrictions = JSON.stringify(patch);
   await pool.query(
     'INSERT INTO tenants (id, restrictions, created_at) VALUES ($1, $2::jsonb, $3) ON CONFLICT (id) DO UPDATE SET restrictions = $2::jsonb',
@@ -67,11 +67,12 @@ const loadtestUser = (index: number): InsertUserModel => ({
 
 const loadtestEmail = (index: number) => ({ ...mockEmail({ id: userId(index), email: userEmail(index) }), id: emailId(index) });
 
-/** The row of a bench organization. */
+/** The row of a bench organization. A time zone drawn at each seeding would move its day, and every user would stamp an active day again. */
 export const loadtestOrganization = ({ id, tenantId, name, slug }: BenchOrganization): InsertOrganizationModel => ({
   ...mockOrganization({ id, name }),
   tenantId,
   slug,
+  timeZone: 'UTC',
 });
 
 /** Users from this index up to the attachment count each own the attachment they edit; the scenarios' fixed writers come before it. */
