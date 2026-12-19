@@ -3,9 +3,9 @@
 import { type ActivityAction, appConfig, boundHostIdOf, checkAccessPerActor, type ProductEntityType, rowToCheck } from 'shared';
 import { deriveDescription } from 'shared/documents/derive-description-core';
 import { buildNotificationLink } from 'shared/notification-link';
+import { productLocationOf } from 'shared/product-location';
 import { baseDb } from '#/db/db';
 import { tenantReadById } from '#/db/tenant-transaction';
-import { homeChannelOf } from '#/db/utils/home-channel';
 import type { ActivityRow, ProductActivityEvent } from '#/lib/activity-bus';
 import { toUser } from '#/modules/entities/stream/audiences';
 import { sendSignal } from '#/modules/entities/stream/send-signal';
@@ -113,14 +113,13 @@ async function fanOutRow(
 
   if (candidates.size === 0) return [];
 
-  const home = homeChannelOf(entityType, row);
-  const allowed = await filterByReadAccess(tenantId, entityType, row, home.channelId, [...candidates.values()]);
+  // The thread is the source's: the host a bound row's location names is a row whose name the source may not load.
+  const place = { ...productLocationOf(entityType, { ...row, tenantId }), threadId: resolveThreadId?.(row) ?? row.id };
+  const allowed = await filterByReadAccess(tenantId, entityType, row, place.channelId, [...candidates.values()]);
   if (allowed.length === 0) return [];
 
-  const threadId = resolveThreadId?.(row) ?? row.id;
-  const place = { tenantId, organizationId, ...home, productType: entityType, subjectId: row.id };
   const told = await insertNotificationsIgnoringDuplicates(dbCtx, {
-    rows: allowed.map<NotificationInsert>((recipient) => ({ ...recipient, ...place, threadId, activityId, actorId })),
+    rows: allowed.map<NotificationInsert>((recipient) => ({ ...recipient, ...place, activityId, actorId })),
   });
 
   if (told.length === 0) return [];
@@ -131,10 +130,10 @@ async function fanOutRow(
 
   if (isPushSendConfigured()) {
     const primaryKind = told.some((recipient) => recipient.kind === 'mention') ? 'mention' : told[0].kind;
-    const url = buildNotificationLink(appConfig.frontendUrl, { ...place, threadId });
+    const url = buildNotificationLink(appConfig.frontendUrl, place);
     await sendNotificationPush(
       told.map((recipient) => recipient.userId),
-      { t: 'notif', activityId, channelId: home.channelId, kind: primaryKind, url },
+      { t: 'notif', activityId, channelId: place.channelId, kind: primaryKind, url },
     );
   }
   return told;

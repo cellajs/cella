@@ -2,7 +2,7 @@
 
 import { faker } from '@faker-js/faker';
 import { type ChannelEntityType, type EntityIdColumns, type EntityType, hierarchy, type ProductEntityType } from 'shared';
-import { linkCodeLength } from 'shared/share-link';
+import { linkCodeLength } from 'shared/short-link';
 import type { ToolsConfig } from 'shared/tools-config';
 import { mockTenantId, mockUuid } from '#/mocks/mock-ids';
 import { mockPastIsoDate } from '#/mocks/mock-past-iso-date';
@@ -71,7 +71,7 @@ export const mockProductColumns = <T extends ProductEntityType>(entityType: T, o
 };
 
 /** Mirrors `shareColumns`, for a row that is not shared. */
-export const mockShareColumns = () => ({ shareCode: null, shared: false, sharedBy: null, shareEndsAt: null });
+export const mockShareColumns = () => ({ shared: false, sharedBy: null, shareEndsAt: null });
 
 interface MockChannelColumns<T extends ChannelEntityType> extends MockTenantEntityColumns<T> {
   slug: string;

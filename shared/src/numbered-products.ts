@@ -8,7 +8,7 @@ const linkLetters: Partial<Record<ProductEntityType, string>> = appConfig.number
 /** The product types numbered per home channel, in `productEntityTypes` order. */
 export const numberedProductTypes = appConfig.productEntityTypes.filter((type) => type in linkLetters);
 
-/** The letter in a numbered product type's share links, `a` in `/{code}/a7`; undefined for a type without numbers. */
+/** The letter in a numbered product type's short links, `a` in `/{code}/a7`; undefined for a type without numbers. */
 export const productLinkLetter = (type: ProductEntityType): string | undefined => linkLetters[type];
 
 /** How a product's number reads (`A7`); null for 0, which an unnumbered row holds, or for a type without numbers. */

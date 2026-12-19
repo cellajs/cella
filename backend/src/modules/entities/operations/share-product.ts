@@ -1,11 +1,9 @@
 // review:unreviewed
 
-import { randomInt } from 'node:crypto';
 import type { z } from '@hono/zod-openapi';
 import { and, eq } from 'drizzle-orm';
 import { type ProductEntityType, scopeAllows, visitorViews } from 'shared';
-import { productShareLink } from 'shared/product-share-link';
-import { shareCodeLength } from 'shared/share-link';
+import { productShortLink } from 'shared/product-short-link';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantWrite } from '#/db/tenant-transaction';
@@ -25,14 +23,6 @@ import { type EntityModel, getEntityTable } from '#/tables';
 import { isExpiredDate } from '#/utils/is-expired-date';
 import { log } from '#/utils/logger';
 
-const codeCharacters = '0123456789abcdefghijklmnopqrstuvwxyz';
-
-const generateShareCode = (): string => {
-  let code = String(randomInt(10));
-  while (code.length < shareCodeLength) code += codeCharacters[randomInt(codeCharacters.length)];
-  return code;
-};
-
 /**
  * The table of a product type with a visitor view.
  * @throws Error for a type without a visitor view or the share columns: its share route is an authoring mistake.
@@ -50,20 +40,20 @@ const shareStx = (stx: Pick<StxBase, 'mutationId' | 'sourceId'> | undefined): St
 
 const textOrNull = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
-/** The stored share of a row the enclosing transaction holds locked, its code and sharer included, which no served read carries. */
+/** The stored share of a row the enclosing transaction holds locked, its sharer included, which no served read carries. */
 const storedShare = async (txCtx: ActorContext, table: ShareTable, id: string) => {
   const [stored] = await txCtx.var.db
-    .select({ shareCode: table.shareCode, sharedBy: table.sharedBy, shareEndsAt: table.shareEndsAt })
+    .select({ shared: table.shared, sharedBy: table.sharedBy, shareEndsAt: table.shareEndsAt })
     .from(table)
     .where(and(eq(table.id, id), requestOrganizationWhere(txCtx, table)));
-  return { shareCode: textOrNull(stored?.shareCode), sharedBy: textOrNull(stored?.sharedBy), shareEndsAt: textOrNull(stored?.shareEndsAt) };
+  return { shared: stored?.shared === true, sharedBy: textOrNull(stored?.sharedBy), shareEndsAt: textOrNull(stored?.shareEndsAt) };
 };
 
 const servedShareRow = (ctx: ActorContext, table: ShareTable, row: EntityModel<ProductEntityType>) => withActorRef(ctx, servedRow(table, row));
 
 /**
- * Shares a product row the caller may update; until the share ends, every call answers the same link.
- * @returns The link, and the row under the type's name as the write left it.
+ * Shares a product row the caller may update: its short link then opens it to a visitor.
+ * @returns The row's short link, and the row under the type's name as the write left it.
  * @throws AppError 404 when the caller cannot read the row.
  * @throws AppError 403 when the caller may not update the row, or its tenant shares nothing.
  */
@@ -79,14 +69,14 @@ export async function shareProductOp(
     requireTenantShareLinks(txCtx.var.tenant);
 
     const stored = await storedShare(txCtx, table, entity.id);
-    const lastingCode = stored.shareEndsAt === null || !isExpiredDate(stored.shareEndsAt) ? stored.shareCode : null;
-    const shareCode = lastingCode ?? generateShareCode();
-    const keptEnd = lastingCode ? stored.shareEndsAt : null;
+    // A share whose end has passed is over: sharing again starts a new one, with its own sharer and end.
+    const lasting = stored.shared && (stored.shareEndsAt === null || !isExpiredDate(stored.shareEndsAt));
+    const keptEnd = lasting ? stored.shareEndsAt : null;
     const shareEndsAt = input.shareEndsAt === undefined ? keptEnd : input.shareEndsAt && new Date(input.shareEndsAt).toISOString();
 
-    const columns = lastingCode ? {} : { shareCode, sharedBy: txCtx.var.actor.id };
+    const columns = lasting ? {} : { sharedBy: txCtx.var.actor.id };
     const { row } = await writeServerUpdate(txCtx, { entityType, table, entity }, { shared: true, shareEndsAt }, shareStx(input.stx), columns);
-    return { link: productShareLink(shareCode, entityType, 'number' in entity ? entity.number : 0), row };
+    return { link: productShortLink(entity.linkCode, entityType, 'number' in entity ? entity.number : 0), row };
   });
 
   log.info('Product shared', { entityType, id });
@@ -126,7 +116,7 @@ export async function unshareProductOp(
         (await mayUpdate(txCtx, entityType, entity.id)));
     if (!mayEnd) throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action: 'update' } });
 
-    const columns = { shareCode: null, sharedBy: null };
+    const columns = { sharedBy: null };
     return writeServerUpdate(txCtx, { entityType, table, entity }, { shared: false, shareEndsAt: null }, shareStx(input.stx), columns);
   });
 

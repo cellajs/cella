@@ -7,6 +7,7 @@ import { getPendingUpload, PendingUploadError } from '~/modules/attachment/helpe
 import { type AttachmentMeta, resolveAttachmentUrl } from '~/modules/attachment/helpers/resolve-url';
 import { PresignRejectedError } from '~/modules/attachment/presign-batch';
 import { findAttachmentInCache } from '~/modules/attachment/query';
+import { productLink } from '~/modules/entities/product-link';
 
 /** A carousel item with all of its attachment metadata or none. */
 export type ResolvableItem = Partial<CarouselItemData> & { id: string } & (AttachmentMeta | { keys?: never });
@@ -35,6 +36,7 @@ function buildItemData(item: ResolvableItem, file: ResolvedFile): CarouselItemDa
     filename: item.filename ?? cached?.filename,
     contentType: item.contentType ?? cached?.contentType,
     description: item.description ?? cached?.description ?? null,
+    link: cached && productLink('attachment', cached),
   };
 }
 

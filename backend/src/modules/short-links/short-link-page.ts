@@ -2,16 +2,16 @@
 
 import { html, raw } from 'hono/html';
 import { appConfig } from 'shared';
-import { linkPagePath } from 'shared/share-link';
+import { linkPagePath } from 'shared/short-link';
 import type { ShareUnfurl } from '#/modules/entities/visitor-view';
 
 /** A JavaScript string literal of `value` that cannot close a script element: `<` is escaped. */
 const scriptString = (value: string) => JSON.stringify(value).replaceAll('<', '\\u003c');
 
 /**
- * A share link's page: an unfurl for chats and a script that sends a browser to the share's app page.
+ * A shared row's page: an unfurl for chats and a script that sends a browser to the share's app page.
  * Neither this page nor the app page it opens sends the code on as a `Referer`, and no search engine indexes this page.
- * @param link - The share link itself, the page's canonical address.
+ * @param link - The short link itself, the page's canonical address.
  */
 export const sharedRowPage = ({ title, description, image = '/thumbnail.jpg' }: ShareUnfurl, link: string, redirectUrl: string) => html`
   <!DOCTYPE html>
@@ -54,8 +54,5 @@ const forwardingPage = (address: string) => html`
   </html>
 `;
 
-/** The one page every refused share link answers: an unknown code, an ended share or a row a visitor may not read. */
-export const shareNotFoundPage = forwardingPage(`${appConfig.frontendUrl}/error?error=not_found&severity=warn`);
-
-/** The page of a short link, built from the code alone: a code no row holds answers it too. The app page it opens decides. */
+/** The page of a short link whose row is not shared, built from the code alone: a code no row holds answers it too. The app page it opens decides. */
 export const linkCodePage = (code: string) => forwardingPage(`${appConfig.frontendUrl}${linkPagePath(code)}`);

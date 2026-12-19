@@ -38,12 +38,12 @@ export function InfiniteLoader({ paging, fetchOnView = true }: InfiniteLoaderPro
 
 function AllLoaded() {
   return (
-    <div aria-hidden className="text-muted-foreground mt-4 mb-10 w-full text-center text-xl">
-      <div>&#183;</div>
-      <div className="-mt-5">&#183;</div>
-      <div className="-mt-5">&#183;</div>
-      <div className="-mt-3">&#176;</div>
-    </div>
+    <svg aria-hidden viewBox="0 0 7 34" className="fill-foreground/30 stroke-foreground/30 mx-auto mt-8 mb-14 h-8.5 w-1.75">
+      <circle cx="3.5" cy="1.5" r="1.5" stroke="none" />
+      <circle cx="3.5" cy="10.5" r="1.5" stroke="none" />
+      <circle cx="3.5" cy="19.5" r="1.5" stroke="none" />
+      <circle cx="3.5" cy="30.5" r="2.75" fill="none" strokeWidth="1.5" />
+    </svg>
   );
 }
 

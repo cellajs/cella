@@ -71,7 +71,7 @@ export async function findServiceAccountsPage(ctx: DbContext, { tenantId, q, off
     .select({ total: count() })
     .from(serviceAccountsTable)
     .where(and(...where));
-  return resolveListTotal(itemsQuery, exactTotal(totalQuery));
+  return resolveListTotal(itemsQuery, exactTotal(totalQuery), { limit, offset });
 }
 
 /** The only way to insert a service account: its `actors` row of kind `service` goes first, in one transaction. */

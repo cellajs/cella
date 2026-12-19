@@ -150,11 +150,11 @@ export type Attachment = {
   linkCode: string;
   number: number;
   /**
-   * Whether a share link opens the file to whoever holds the link, which no read of the file carries.
+   * Whether the file's short link opens it to whoever holds the link.
    */
   shared: boolean;
   /**
-   * When the share link stops opening the file; null for a share without an end.
+   * When the share ends; null for a share without an end.
    */
   shareEndsAt: string | null;
   /**
@@ -1097,7 +1097,7 @@ export type ListAttachmentsData = {
       | 'contentType desc';
     channelId?: string;
     /**
-     * Only the rows a share link opens (true) or only the others (false); both when left out.
+     * Only the shared rows (true) or only the others (false); both when left out.
      */
     shared?: 'true' | 'false';
   };
@@ -1771,11 +1771,11 @@ export type ShareAttachmentError = ShareAttachmentErrors[keyof ShareAttachmentEr
 
 export type ShareAttachmentResponses = {
   /**
-   * Share link
+   * Shared row
    */
   200: {
     /**
-     * The link that opens the row to whoever holds it, the same on each share of the row until the share ends.
+     * The row's short link, which opens the row to whoever holds it until the share ends.
      */
     link: string;
     attachment: Attachment;
@@ -1861,9 +1861,9 @@ export type UnshareAttachmentResponse = UnshareAttachmentResponses[keyof Unshare
 export type OpenAttachmentShareData = {
   body: {
     /**
-     * The code of the share link, from the fragment of the page it opens.
+     * The code of the shared row's short link, from the fragment of the page it opens.
      */
-    shareCode: string;
+    linkCode: string;
   };
   path: {
     tenantId: string;
@@ -1920,11 +1920,11 @@ export type OpenAttachmentShareResponse = OpenAttachmentShareResponses[keyof Ope
 export type PresignAttachmentShareUrlsData = {
   body: {
     /**
-     * The code of the share link, from the fragment of the page it opens.
+     * The code of the shared row's short link, from the fragment of the page it opens.
      */
-    shareCode: string;
+    linkCode: string;
     /**
-     * The type of the row the share code opens, from the path of the page it opens.
+     * The type of the shared row, from the path of the page its short link opens.
      */
     entityType: 'attachment' | 'bundle';
     items: Array<{
@@ -5464,7 +5464,7 @@ export type LocateLinkResponses = {
 
 export type LocateLinkResponse = LocateLinkResponses[keyof LocateLinkResponses];
 
-export type OpenShareLinkData = {
+export type OpenShortLinkData = {
   body?: never;
   path: {
     code: string;
@@ -5473,33 +5473,27 @@ export type OpenShareLinkData = {
   url: '/links/{code}';
 };
 
-export type OpenShareLinkErrors = {
+export type OpenShortLinkErrors = {
   /**
    * Bad request
    */
   400: BadRequestError;
-  /**
-   * Link refused
-   *
-   * A share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page.
-   */
-  404: unknown;
   /**
    * Too many requests
    */
   429: TooManyRequestsError;
 };
 
-export type OpenShareLinkError = OpenShareLinkErrors[keyof OpenShareLinkErrors];
+export type OpenShortLinkError = OpenShortLinkErrors[keyof OpenShortLinkErrors];
 
-export type OpenShareLinkResponses = {
+export type OpenShortLinkResponses = {
   /**
    * Success
    */
   200: unknown;
 };
 
-export type OpenLabeledShareLinkData = {
+export type OpenLabeledShortLinkData = {
   body?: never;
   path: {
     code: string;
@@ -5509,26 +5503,20 @@ export type OpenLabeledShareLinkData = {
   url: '/links/{code}/{label}';
 };
 
-export type OpenLabeledShareLinkErrors = {
+export type OpenLabeledShortLinkErrors = {
   /**
    * Bad request
    */
   400: BadRequestError;
-  /**
-   * Link refused
-   *
-   * A share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page.
-   */
-  404: unknown;
   /**
    * Too many requests
    */
   429: TooManyRequestsError;
 };
 
-export type OpenLabeledShareLinkError = OpenLabeledShareLinkErrors[keyof OpenLabeledShareLinkErrors];
+export type OpenLabeledShortLinkError = OpenLabeledShortLinkErrors[keyof OpenLabeledShortLinkErrors];
 
-export type OpenLabeledShareLinkResponses = {
+export type OpenLabeledShortLinkResponses = {
   /**
    * Success
    */

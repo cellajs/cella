@@ -47,15 +47,7 @@ export const secretLookingColumnsByTable = {
   ...appSecretLookingColumns,
 } as const satisfies Record<string, readonly string[]>;
 
-/**
- * Secret columns a spread adds to a table, by name: kept out of responses, logs and the CDC row image.
- * `shareCode` (`shareColumns`) opens a shared row to whoever holds it.
- */
-export const spreadSecretColumns = ['shareCode'] as const satisfies readonly (keyof ReturnType<typeof shareColumns>)[];
-
-export type SpreadSecretColumn = (typeof spreadSecretColumns)[number];
-
-/** Columns a spread adds that match `secretColumnPattern` but hold no secret: `linkCode` shows in every response and opens nothing. */
+/** Columns a spread adds that match `secretColumnPattern` but stay in every response: a reader of the row copies its `linkCode` as the link. */
 export const spreadSecretLookingColumns = ['linkCode'] as const satisfies readonly (keyof ReturnType<typeof productColumns>)[];
 
 /** Product columns only the server reads, never in a response or the CDC row image; logs keep them. */

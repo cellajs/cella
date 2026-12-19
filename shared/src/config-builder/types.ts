@@ -91,7 +91,7 @@ export interface TenantKindConfig<Q extends string = string> {
   counted: boolean;
   /** May invite, which emails third parties. */
   invitations: boolean;
-  /** May share publicly: share links to product rows and their link previews. */
+  /** May share publicly: a shared product row opens to whoever holds its link, with its link preview. */
   shareLinks: boolean;
   /** The operator hears of its tenants' creation and removal. */
   operatorEmails: boolean;
@@ -403,7 +403,7 @@ export interface RequiredConfig {
   memberCountProductTypes: readonly string[];
   /** Product types the app leaves out: routes naming one in `xEnabledBy` answer 404. */
   switchedOffProductTypes: readonly string[];
-  /** Product types numbered per home channel, with their share link letter: `/{code}/a7`. */
+  /** Product types numbered per home channel, with their short link letter: `/{code}/a7`. */
   numberedProducts: { readonly [productType: string]: string | undefined };
   defaultRestrictions: {
     /** Hard caps per tenant. */

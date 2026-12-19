@@ -8,9 +8,9 @@ import { accessFrom, membershipActorVars } from '#/permissions/access';
 
 const shareableTypes = appConfig.productEntityTypes.filter((type) => visitorViews[type]);
 
-/** A share code opens its own existing row to a visitor, for read alone, and no other row to anyone. */
+/** A link code opens its own existing row to a visitor while the row is shared, for read alone, and no other row to anyone. */
 describe.each(shareableTypes)('a share of a %s row', (entityType: ProductEntityType) => {
-  const code = '4k2v9q7m1x0b';
+  const code = '4k2v9q7m1x0b3h';
   const now = new Date();
   const row = (fields: Record<string, unknown> = {}) =>
     rowToCheck(entityType, {
@@ -20,11 +20,11 @@ describe.each(shareableTypes)('a share of a %s row', (entityType: ProductEntityT
       deletedAt: null,
       publishedAt: now.toISOString(),
       shared: true,
-      shareCode: code,
+      linkCode: code,
       shareEndsAt: null,
       ...fields,
     });
-  const visitor = (shareCode?: string) => accessFrom({ var: { shareCode } });
+  const visitor = (linkCode?: string) => accessFrom({ var: { linkCode } });
 
   it('opens the row to a visitor who presents its code, for read alone', () => {
     const toCheck = row({ shareEndsAt: new Date(now.getTime() + 60_000).toISOString() });
@@ -33,7 +33,8 @@ describe.each(shareableTypes)('a share of a %s row', (entityType: ProductEntityT
   });
 
   const refusals: [string, ReturnType<typeof row>, string | undefined][] = [
-    ["another row's code", row({ shareCode: '7p3n8r2t6w5y' }), code],
+    ["another row's code", row({ linkCode: '7p3n8r2t6w5y1d' }), code],
+    ['a row that is not shared', row({ shared: false }), code],
     ['a changed character', row(), `${code.slice(0, -1)}c`],
     ['no code', row(), undefined],
     ['a passed end', row({ shareEndsAt: new Date(now.getTime() - 1000).toISOString() }), code],
@@ -47,7 +48,7 @@ describe.each(shareableTypes)('a share of a %s row', (entityType: ProductEntityT
   });
 
   it("never widens a signed-in actor's read, whatever code its request presents", () => {
-    const actor = accessFrom({ var: { ...membershipActorVars(generateId(), []), shareCode: code } });
+    const actor = accessFrom({ var: { ...membershipActorVars(generateId(), []), linkCode: code } });
     expect(checkAccess(actor, 'read', row()).allowed).toBe(false);
   });
 });

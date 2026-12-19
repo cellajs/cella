@@ -58,7 +58,7 @@ function renderPermissionsTable(): string {
     ),
     ...table('Brought-along role', ['Organization role'], hierarchy.broughtAlongRole ? [[hierarchy.broughtAlongRole]] : []),
     ...table(
-      'Share links',
+      'Shares',
       ['Entity'],
       appConfig.productEntityTypes.filter((entityType) => visitorViews[entityType]).map((entityType) => [entityType]),
     ),

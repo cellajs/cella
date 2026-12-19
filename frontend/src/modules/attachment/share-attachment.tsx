@@ -6,6 +6,7 @@ import { useAttachmentShareMutation, useAttachmentUnshareMutation, useCachedAtta
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { NamedText } from '~/modules/common/named-text';
 import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
+import { productLink } from '~/modules/entities/product-link';
 import { ShareLinkForm } from '~/modules/share/share-link-form';
 
 function ShareAttachment({ attachment }: { attachment: Attachment }) {
@@ -17,9 +18,8 @@ function ShareAttachment({ attachment }: { attachment: Attachment }) {
   return (
     <ShareLinkForm
       row={row}
-      share={(shareEndsAt) =>
-        share({ tenantId, organizationId, id, shareEndsAt }).then(({ link, attachment: written }) => ({ link, updatedAt: written.updatedAt }))
-      }
+      link={productLink('attachment', row)}
+      share={(shareEndsAt) => share({ tenantId, organizationId, id, shareEndsAt })}
       unshare={() => unshare({ tenantId, organizationId, id })}
     />
   );
@@ -30,6 +30,6 @@ export const openShareAttachmentDialog = (attachment: Attachment, triggerRef: Tr
     id: `share-attachment-${attachment.id}`,
     triggerRef,
     className: 'sm:max-w-xl',
-    title: i18n.t('c:share.link'),
-    description: <NamedText i18nKey="c:share.link.text" name={attachment.name} />,
+    title: i18n.t('c:share'),
+    description: <NamedText i18nKey="c:share.text" name={attachment.name} />,
   });

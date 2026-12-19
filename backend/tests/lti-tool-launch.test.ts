@@ -171,6 +171,8 @@ describe('LTI launch at the app as an LTI tool', async () => {
   const sign = (claims: JWTPayload, platform: Pick<Platform, 'privateKey' | 'kid'>) =>
     new SignJWT(claims).setProtectedHeader({ alg: 'RS256', kid: platform.kid }).sign(platform.privateKey);
 
+  const tokenPart = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+
   const finish = (fields: { id_token: string; state: string; storage_value: string }, headers: Record<string, string> = {}) =>
     fetchApp('/auth/lti/finish', {
       method: 'POST',
@@ -236,6 +238,29 @@ describe('LTI launch at the app as an LTI tool', async () => {
       {
         name: 'signed by another key',
         run: async () => (await launch(connected, {}, other.platform)).response,
+        status: 401,
+        type: 'lti_launch_invalid',
+      },
+      {
+        name: 'unsigned, under the algorithm `none` and the name of the key',
+        run: async () => {
+          const started = await login(connected);
+          const header = tokenPart({ alg: 'none', kid: connected.platform.kid });
+          const idToken = `${header}.${tokenPart(launchClaims(connected, started.nonce))}.`;
+          return finish({ id_token: idToken, state: started.state, storage_value: started.value });
+        },
+        status: 401,
+        type: 'lti_launch_invalid',
+      },
+      {
+        name: 'another person under the signature of a valid launch',
+        run: async () => {
+          const started = await login(connected);
+          const claims = launchClaims(connected, started.nonce);
+          const [header, , signature] = (await sign(claims, connected.platform)).split('.');
+          const idToken = `${header}.${tokenPart({ ...claims, sub: 'someone-else' })}.${signature}`;
+          return finish({ id_token: idToken, state: started.state, storage_value: started.value });
+        },
         status: 401,
         type: 'lti_launch_invalid',
       },

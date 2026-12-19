@@ -114,7 +114,7 @@ const isFileOf = (entityType: ProductEntityType, row: Record<string, unknown> & 
 };
 
 /**
- * Signs only the files of the row a visitor's share code opens; no URL outlives the share's end.
+ * Signs only the files of the shared row whose link code a visitor presents; no URL outlives the share's end.
  * @returns Undefined when the code opens no row of `entityType` in the tenant, or the share ends within a second.
  */
 export async function presignSharedFilesOp(

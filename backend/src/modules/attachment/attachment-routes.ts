@@ -5,7 +5,7 @@ import { batchUpdateTerms } from '#/core/schema-evolution/update-schema';
 import { createXRoutes, errors, json, jsonBody, replayedCreateLabel, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, publicGuard, tenantGuard } from '#/middlewares/guard';
 import { keptRangeAnswers } from '#/middlewares/range-answers';
-import { bulkPointsLimiter, presignedUrlLimiter, shareLinkLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
+import { bulkPointsLimiter, presignedUrlLimiter, sharedReadLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
   mockAttachmentsPageResponse,
   mockBatchAttachmentsResponse,
@@ -141,16 +141,16 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
   }),
 });
 
-/** The visitor's routes, mounted under `/share`: the share code in the body is their proof. */
+/** The visitor's routes, mounted under `/share`: they read through the link code of a shared row, in the body. */
 export const attachmentShareRoutes = createXRoutes(attachmentTags, {
   presignAttachmentShareUrls: xRoute({
     method: 'post',
     path: '/~presign-share-urls',
     xEnabledBy: { product: 'attachment' },
     xGuard: [publicGuard],
-    xRateLimiter: [shareLinkLimiter, presignedUrlLimiter],
+    xRateLimiter: [sharedReadLimiter, presignedUrlLimiter],
     summary: 'Get presigned URLs of a share',
-    description: `Signs download URLs for up to 50 files of the row a share code opens, of every type with a visitor view: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. ${visitorRefusals} So does a type other than the row's.`,
+    description: `Signs download URLs for up to 50 files of the shared row that holds the link code, of every type with a visitor view: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. ${visitorRefusals} So does a type other than the row's.`,
     request: { params: visitorParamSchema, body: jsonBody(presignShareUrlsBodySchema) },
     responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema)) },
   }),

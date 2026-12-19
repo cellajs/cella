@@ -1,25 +1,15 @@
 // review:unreviewed
 
 import { getColumns, getTableName, type Table } from 'drizzle-orm';
-import {
-  type SecretColumnsOf,
-  type ServerOnlyColumn,
-  type SpreadSecretColumn,
-  secretColumnsOf,
-  serverOnlyColumns,
-  spreadSecretColumns,
-} from '#/db/secret-columns';
+import { type SecretColumnsOf, type ServerOnlyColumn, secretColumnsOf, serverOnlyColumns } from '#/db/secret-columns';
 
-/** The secret columns of a table: its `secretColumnsByTable` entry and the `spreadSecretColumns` it has. */
-export type SecretColumnsIn<T extends Table> = SecretColumnsOf<T['_']['name']> | Extract<keyof T['_']['columns'], SpreadSecretColumn>;
+/** The secret columns of a table: its `secretColumnsByTable` entry. */
+export type SecretColumnsIn<T extends Table> = SecretColumnsOf<T['_']['name']>;
 
 /** The columns of a table no response carries: its secret columns and the `serverOnlyColumns` it has. */
 export type UnservedColumnsOf<T extends Table> = SecretColumnsIn<T> | Extract<keyof T['_']['columns'], ServerOnlyColumn>;
 
-const secretColumnsIn = (table: Table): string[] => {
-  const columns = getColumns(table);
-  return [...secretColumnsOf(getTableName(table)), ...spreadSecretColumns.filter((key) => key in columns)];
-};
+const secretColumnsIn = (table: Table): string[] => [...secretColumnsOf(getTableName(table))];
 
 /** The runtime twin of `UnservedColumnsOf`. */
 export const unservedColumnsOf = (table: Table): string[] => {

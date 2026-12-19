@@ -8,7 +8,7 @@ import { appConfig, severityLevels } from 'shared';
 import { yjsTokenPublicKey } from 'shared/documents/yjs-token';
 import { localDatabaseUrl } from 'shared/local-database';
 import { checkoutRelease } from 'shared/service/checkout-release';
-import { databaseUrlEnv, loadRootEnv, nodeEnvs } from 'shared/service/service-env';
+import { databaseUrlEnv, loadRootEnv } from 'shared/service/service-env';
 import { defaultCdcSlotName } from 'shared/sync/replication';
 import { envFlag, parseEnv } from 'shared/utils/parse-env';
 import { appEnvIssues, appEnvShape } from '#/env.app';
@@ -84,8 +84,6 @@ const envSchema = z
     // PEM CA cert for the managed Postgres TLS connection; in production the DB client fails fast without it.
     DATABASE_SSL_CA: z.string().optional(),
 
-    // The build Node runs; `APP_MODE` names the config.
-    NODE_ENV: z.enum(nodeEnvs).default('development'),
     UNSUBSCRIBE_SECRET: secretString('UNSUBSCRIBE_SECRET').optional(),
 
     // Both keys enable Web Push; unset, VAPID_SUBJECT is the frontend URL, which web-push refuses on http://localhost.

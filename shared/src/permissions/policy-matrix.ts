@@ -158,7 +158,7 @@ export const configurePermissions = (
       channels,
       visitorView: () => {
         if (entityType === 'user' || channelEntityTypes.some((type) => type === entityType)) {
-          throw new Error(`[Permission] visitorView() on "${entityType}": a share link opens one product row, never a channel or a person.`);
+          throw new Error(`[Permission] visitorView() on "${entityType}": a share opens one product row, never a channel or a person.`);
         }
         if (visitorViews[entityType]) throw new Error(`[Permission] visitorView() called twice for "${entityType}"`);
         visitorViews[entityType] = true;

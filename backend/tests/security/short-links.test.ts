@@ -2,7 +2,7 @@
 
 import { randomInt } from 'node:crypto';
 import { eq, getTableName, sql } from 'drizzle-orm';
-import { type ApiError, locateLink, shareAttachment } from 'sdk';
+import { type ApiError, locateLink, shareAttachment, unshareAttachment } from 'sdk';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
@@ -19,25 +19,33 @@ import { clearSecurityTestData, createTestTenant, type TestTenant } from './help
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-/** Every share link that opens nothing answers the same 404 page as a code that never existed. */
-describe('Share links', async () => {
+/** A short link answers a visitor its row's unfurl only while the row is shared; every other code answers the page of a code no row holds. */
+describe('Short links', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
-  // An address of its own: the link limiter counts refusals per address.
+  // An address of its own: the read limiter counts requests per address.
   const headers = { ...defaultHeaders, 'x-forwarded-for': `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}` };
   const visitor = (path: string) => baseApp.request(path, { headers });
-  const newCode = () => `7${nanoid().slice(0, 11)}`;
+  const newCode = () => `7${nanoid().slice(0, 13)}`;
 
   let live: TestTenant;
   let demo: TestTenant;
   let sharedId: string;
+  let plainId: string;
   let code: string;
   let label: string;
   let otherLabels: string[];
   const refused: Record<string, string> = {};
 
-  const numberOf = async (id: string) =>
-    (await maintenanceDb.select({ number: attachmentsTable.number }).from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0]?.number;
+  const storedOf = async (id: string) => {
+    const [row] = await maintenanceDb
+      .select({ number: attachmentsTable.number, linkCode: attachmentsTable.linkCode })
+      .from(attachmentsTable)
+      .where(eq(attachmentsTable.id, id));
+    if (!row) throw new Error(`No attachment ${id}`);
+    return row;
+  };
+  const codeOf = async (id: string) => (await storedOf(id)).linkCode;
 
   beforeAll(async () => {
     live = await createTestTenant(call, 'share-links-live');
@@ -49,45 +57,43 @@ describe('Share links', async () => {
     };
 
     sharedId = await insert({ filename: 'plan.pdf', name: 'Plan', contentType: 'application/pdf' });
-    const shared = await call(shareAttachment, {
-      path: { tenantId: live.tenantId, organizationId: live.organization.id, attachmentId: sharedId },
+    const request = (attachmentId: string) => ({
+      path: { tenantId: live.tenantId, organizationId: live.organization.id, attachmentId },
       body: {},
       headers: { ...defaultHeaders, Cookie: live.sessionCookie },
     });
-    code = (await maintenanceDb.select({ shareCode: attachmentsTable.shareCode }).from(attachmentsTable).where(eq(attachmentsTable.id, sharedId)))[0]
-      ?.shareCode as string;
-    label = `a${await numberOf(sharedId)}`;
+    const shared = await call(shareAttachment, request(sharedId));
+    const stored = await storedOf(sharedId);
+    code = stored.linkCode;
+    label = `a${stored.number}`;
     expect(dataOf(shared).link.endsWith(`/${code}/${label}`)).toBe(true);
+    otherLabels = [`a${stored.number + 1}`, `z${stored.number}`];
 
-    const share = (shareEndsAt: string | null = null) => ({ shareCode: newCode(), shared: true, shareEndsAt });
-    const ended = share(new Date(Date.now() - 60_000).toISOString());
-    await insert(ended);
-    const deleted = share();
-    await insert({ ...deleted, deletedAt: getIsoDate() });
-    const draft = share();
-    await insert({ ...draft, publishedAt: null });
+    plainId = await insert({ filename: 'budget.pdf', name: 'Budget', contentType: 'application/pdf' });
+    const unsharedId = await insert({ filename: 'notes.pdf', name: 'Notes', contentType: 'application/pdf' });
+    expect((await call(shareAttachment, request(unsharedId))).response.status).toBe(200);
+    expect((await call(unshareAttachment, request(unsharedId))).response.status).toBe(200);
+
+    // A share as the database holds it.
+    const insertShared = async (columns: Record<string, unknown> = {}) => codeOf(await insert({ name: 'Shared', shared: true, ...columns }));
+    const ended = await insertShared({ shareEndsAt: new Date(Date.now() - 60_000).toISOString() });
+    const deleted = await insertShared({ deletedAt: getIsoDate() });
+    const draft = await insertShared({ publishedAt: null });
 
     demo = await createTestTenant(call, 'share-links-demo', 'demo');
     const demoHome = await seedAttachmentHome({ id: demo.organization.id, tenantId: demo.tenantId }, demo.user.id);
-    const demoShare = share();
-    await insertAttachmentIn(demoHome, {
-      id: generateId(),
-      tenantId: demo.tenantId,
-      createdBy: demo.user.id,
-      publishedAt: getIsoDate(),
-      ...demoShare,
-    });
-
-    otherLabels = [`a${(await numberOf(sharedId)) + 1}`, `z${await numberOf(sharedId)}`];
+    const demoId = generateId();
+    await insertAttachmentIn(demoHome, { id: demoId, tenantId: demo.tenantId, createdBy: demo.user.id, publishedAt: getIsoDate(), shared: true });
 
     Object.assign(refused, {
-      'a changed character': `/links/${code.slice(0, -1)}${code.endsWith('0') ? '1' : '0'}`,
-      'an ended share': `/links/${ended.shareCode}`,
-      'a deleted row': `/links/${deleted.shareCode}`,
-      'an unpublished row': `/links/${draft.shareCode}`,
-      'a tenant that serves no visitor read': `/links/${demoShare.shareCode}`,
-      'a channel link': '/links/4k9qx2m',
-      "a channel link with a file's number": `/links/4k9qx2m/${label}`,
+      'a changed character': `${code.slice(0, -1)}${code.endsWith('0') ? '1' : '0'}`,
+      'a row that is not shared': await codeOf(plainId),
+      'a row whose share was ended': await codeOf(unsharedId),
+      'an ended share': ended,
+      'a deleted row': deleted,
+      'an unpublished row': draft,
+      'a tenant that serves no visitor read': await codeOf(demoId),
+      'a shorter code': '4k9qx2m',
     });
   });
 
@@ -110,44 +116,44 @@ describe('Share links', async () => {
     }
   });
 
-  it('must not tell a link that opens nothing from a code that never existed', async () => {
-    const never = await visitor(`/links/${newCode()}`);
-    expect(never.status).toBe(404);
-    const reference = await never.text();
+  it("must not tell a code that opens nothing to a visitor from a code no row holds, with or without a row's label", async () => {
+    const never = newCode();
+    const response = await visitor(`/links/${never}`);
+    expect(response.status).toBe(200);
+    const reference = await response.text();
+    expect(reference).toContain(`/link/${never}`);
 
-    for (const [reason, path] of Object.entries(refused)) {
-      const response = await visitor(path);
-      expect(response.status, reason).toBe(404);
-      expect(response.headers.get('Referrer-Policy'), reason).toBe('no-referrer');
-      expect(await response.text(), reason).toBe(reference);
+    for (const [reason, refusedCode] of Object.entries(refused)) {
+      for (const path of [`/links/${refusedCode}`, `/links/${refusedCode}/${label}`]) {
+        const answer = await visitor(path);
+        expect(answer.status, reason).toBe(200);
+        expect(answer.headers.get('Referrer-Policy'), reason).toBe('no-referrer');
+        // The page is built from the code alone: with the code swapped, its bytes are those of a code no row holds.
+        expect((await answer.text()).replaceAll(refusedCode, never), reason).toBe(reference);
+      }
     }
   });
 
-  it('must not tell a link code that names a row from one that names none, to a visitor or to a user who may not read the row', async () => {
-    const [stored] = await maintenanceDb
-      .select({ linkCode: attachmentsTable.linkCode })
-      .from(attachmentsTable)
-      .where(eq(attachmentsTable.id, sharedId));
-    if (!stored) throw new Error('The shared attachment is gone');
-    const { linkCode } = stored;
-    const unknownCode = `${linkCode.startsWith('7') ? '8' : '7'}${linkCode.slice(1)}`;
-
-    const pages = await Promise.all([linkCode, unknownCode].map(async (path) => (await visitor(`/links/${path}`)).text()));
-    expect(pages[0].replaceAll(linkCode, unknownCode)).toBe(pages[1]);
-    expect(pages[0]).toContain(`/link/${linkCode}`);
-    expect(pages[0]).not.toContain('Plan');
-
+  it('must not tell a user who may not read a row its code from a code no row holds, shared or not', async () => {
+    const linkCode = await codeOf(plainId);
+    const unknownCode = newCode();
     const locate = (cookie: string, path: string) => call(locateLink, { path: { code: path }, headers: { ...headers, Cookie: cookie } });
-    const member = dataOf(await locate(live.sessionCookie, linkCode));
-    expect(member).toMatchObject({ tenantId: live.tenantId, organizationId: live.organization.id, productType: 'attachment', subjectId: sharedId });
 
-    const [outsider, unknown] = [await locate(demo.sessionCookie, linkCode), await locate(demo.sessionCookie, unknownCode)];
-    expect(outsider.response.status).toBe(404);
+    const member = dataOf(await locate(live.sessionCookie, linkCode));
+    expect(member).toMatchObject({ tenantId: live.tenantId, organizationId: live.organization.id, productType: 'attachment', subjectId: plainId });
+
+    const unknown = await locate(demo.sessionCookie, unknownCode);
     expect(unknown.response.status).toBe(404);
     // A request's id, time and path are its own: the rest of the body is the answer about the row.
     const answerOf = ({ instance, timestamp, path, ...answer }: Partial<ApiError> = {}) => answer;
-    expect(answerOf(outsider.error)).toEqual(answerOf(unknown.error));
-    expect(answerOf(outsider.error)).toMatchObject({ type: 'not_found' });
+    expect(answerOf(unknown.error)).toMatchObject({ type: 'not_found' });
+
+    // A share opens a row to a visitor's view, never to a user's read of it in the app.
+    for (const outsiderCode of [linkCode, code]) {
+      const outsider = await locate(demo.sessionCookie, outsiderCode);
+      expect(outsider.response.status).toBe(404);
+      expect(answerOf(outsider.error)).toEqual(answerOf(unknown.error));
+    }
   });
 
   it("answers no channel's code: no channel table holds one and no channel schema names one", async () => {

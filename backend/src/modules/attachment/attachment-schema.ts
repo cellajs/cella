@@ -9,7 +9,7 @@ import type { WithActorRefs } from '#/modules/actors/actor-refs';
 import { type AttachmentModel, attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockAttachmentResponse } from '#/modules/attachment/attachment-mocks';
 import { productViewCountSchema } from '#/modules/entities/entities-schema';
-import { shareCodeBodySchema, sharedQuerySchema } from '#/modules/entities/share-schema';
+import { linkCodeBodySchema, sharedQuerySchema } from '#/modules/entities/share-schema';
 import { homeFieldsSchema, refineHomeIds } from '#/permissions/product-home';
 import {
   batchResponseSchema,
@@ -39,8 +39,8 @@ const attachmentFieldDescriptions = {
   publicBucket: 'When true, the file is stored in the public bucket and served from the CDN without a presigned URL.',
   keys: 'Storage keys by variant name; only generated variants are present.',
   publishedAt: 'When the file became readable beyond its uploader; null while only a draft row holds it.',
-  shared: 'Whether a share link opens the file to whoever holds the link, which no read of the file carries.',
-  shareEndsAt: 'When the share link stops opening the file; null for a share without an end.',
+  shared: "Whether the file's short link opens it to whoever holds the link.",
+  shareEndsAt: 'When the share ends; null for a share without an end.',
 } as const;
 
 const keysRefinement = { keys: attachmentKeysSchema };
@@ -143,9 +143,9 @@ export const attachmentPresignedUrlsBodySchema = z.object({
 
 export const attachmentPresignedUrlSchema = z.object({ attachmentId: validUuidSchema, variant: attachmentVariantSchema, url: z.string() });
 
-/** The files of a shared row a visitor asks to sign, with the share code they present and the type of the row it opens. */
-export const presignShareUrlsBodySchema = shareCodeBodySchema.extend({
-  entityType: productEntityTypeSchema.openapi({ description: 'The type of the row the share code opens, from the path of the page it opens.' }),
+/** The files of a shared row a visitor asks to sign, with the link code they present and the type of the row it names. */
+export const presignShareUrlsBodySchema = linkCodeBodySchema.extend({
+  entityType: productEntityTypeSchema.openapi({ description: 'The type of the shared row, from the path of the page its short link opens.' }),
   ...attachmentPresignedUrlsBodySchema.shape,
 });
 

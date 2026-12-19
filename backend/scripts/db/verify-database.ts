@@ -356,8 +356,8 @@ async function tenantFindings(db: DbOrTx, { rlsTables, tenantTablesOutsideRls, t
 }
 
 /**
- * A product type with a visitor view carries the share columns, with the code unique where set and shared held to it
- * (shareConstraints). A type without one carries none: no route would end or check a share there.
+ * A product type with a visitor view carries the share columns.
+ * A type without one carries none: no route would end or check a share there.
  */
 async function shareFindings(db: DbOrTx): Promise<string[]> {
   const productTablesWhere = (shareable: boolean) =>
@@ -372,13 +372,6 @@ async function shareFindings(db: DbOrTx): Promise<string[]> {
       AND a.attname = ANY (${textArray(columnNames)}) AND NOT a.attisdropped`,
     'objects',
   );
-  const codeKeys = await singleColumnKeys(db, 'share_code', shareable);
-  const checked = await namesOf(
-    db,
-    sql`SELECT c.relname::text AS name FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid
-    WHERE c.relnamespace = 'public'::regnamespace AND c.relname = ANY (${textArray(shareable)}) AND con.contype = 'c'
-      AND pg_get_constraintdef(con.oid) = 'CHECK ((shared = (share_code IS NOT NULL)))'`,
-  );
 
   return [
     ...shareable.flatMap((table) =>
@@ -386,11 +379,6 @@ async function shareFindings(db: DbOrTx): Promise<string[]> {
         .filter((column) => !columns.some(({ relname, attname }) => relname === table && attname === column))
         .map((column) => `share-column:${table}.${column}`),
     ),
-    ...missingFrom(
-      shareable,
-      codeKeys.map(({ relname }) => relname),
-    ).map((table) => `share-code-unique:${table}`),
-    ...missingFrom(shareable, checked).map((table) => `share-check:${table}`),
     ...unshareable.filter((table) => columns.some(({ relname }) => relname === table)).map((table) => `share-undeclared:${table}`),
   ];
 }
@@ -402,7 +390,7 @@ async function objectFindings(db: DbOrTx): Promise<string[]> {
     ...membershipRuleTriggers.map((t) => t.functionName),
     ...deletionQueueTriggers.map((t) => t.functionName),
     ...boundHostTriggers.map((t) => t.functionName),
-    'apply_count_deltas',
+    'apply_flush_deltas',
   ];
   const expectedTriggers = [
     ...allImmutabilityTables.map(({ tableName }) => ({ tableName, triggerName: immutableKeysTriggerName(tableName) })),

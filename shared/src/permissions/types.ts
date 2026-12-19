@@ -22,7 +22,7 @@ export type EntityPolicies = PolicyEntry[];
 /** Channel and product entities have policies, and `user`, whose `read` decides whom a role sees. */
 export type PolicyMatrix = Partial<Record<EntityType, EntityPolicies>>;
 
-/** Product types where a share link opens one row, to a visitor who presents its share code and to no one else. */
+/** Product types where a share opens one row, to a visitor who presents its link code and to no one else. */
 export type VisitorViews = Partial<Record<EntityType, true>>;
 
 /** An omitted action denies: a policy lists only what it grants. */
@@ -36,7 +36,7 @@ export interface PolicyConfiguration {
   entityType: EntityType;
   channels: ChannelPolicyBuilder;
   /**
-   * Call at most once, on a product type: a visitor who presents a row's share code reads that row.
+   * Call at most once, on a product type: a visitor who presents a shared row's link code reads that row.
    * The type's table spreads `shareColumns`, and its rows take `~share`.
    */
   visitorView: () => void;

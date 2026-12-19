@@ -51,7 +51,7 @@ export const config = {
    */
   switchedOffProductTypes: [] as readonly (typeof hierarchy.productTypes)[number][],
 
-  /** Product types numbered per home channel, with the letter their share links carry: a file is `/{code}/a7`. */
+  /** Product types numbered per home channel, with the letter their short links carry: a file is `/{code}/a7`. */
   numberedProducts: { attachment: 'a' },
 
   /** Maps entity types to their ID column names, derived from the hierarchy (`${type}Id`). */
@@ -269,7 +269,7 @@ export const config = {
   apiVersion: 'v1',
   // Session cookies use the host-locked __Host- prefix; changing this version invalidates them.
   cookieVersion: 'v3',
-  clientCacheVersion: 79,
+  clientCacheVersion: 80,
 
   // Authentication
 

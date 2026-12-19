@@ -30,7 +30,7 @@ function AppThumbnail() {
   );
 }
 
-/** One per file kind: a share link's preview never shows the file itself. */
+/** One per file kind: the preview of a shared file's link never shows the file itself. */
 function FileKindThumbnail({ kind }: { kind: FileKindName }) {
   const { t } = useTranslation();
   const { icon: Icon, label } = fileKindView(kind);

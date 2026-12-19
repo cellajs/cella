@@ -54,13 +54,13 @@ describe('rowToCheck: carries the row', () => {
 
   const ancestorIds = Object.fromEntries(hierarchy.getOrderedAncestors(product).map((a) => [appConfig.entityIdColumnKeys[a], `test-${a}`]));
 
-  const entity = { ...ancestorIds, id: 'e1', createdBy: 'u1', shareCode: 'code-1', name: 'irrelevant' };
+  const entity = { ...ancestorIds, id: 'e1', createdBy: 'u1', linkCode: 'code-1', name: 'irrelevant' };
 
   it('passes the row through, so row-derived rules can evaluate', () => {
     const row = rowToCheck(product, entity);
 
     expect(row.fields).toBeDefined();
-    expect(row.fields?.shareCode).toBe('code-1');
+    expect(row.fields?.linkCode).toBe('code-1');
     expect(row.createdBy).toBe('u1');
   });
 });

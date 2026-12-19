@@ -18,7 +18,7 @@ export const buttonVariants = cva(
         info: 'intent-info',
         warning: 'intent-warning',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80 aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
-        outline: 'border-input bg-background hover:bg-hover hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground',
+        outline: 'border-input bg-background hover:bg-hover-layer hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground',
         ghost: 'hover:bg-hover hover:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground',
         quiet:
           'text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground',

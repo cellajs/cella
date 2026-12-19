@@ -94,5 +94,5 @@ export const findBundlesPage = async (ctx: ActorContext, opts: FindBundlesPageOp
   const totalSource: ListTotalSource = range
     ? { kind: 'pageLength' }
     : exactTotal(db.select({ total: count() }).from(bundlesTable).where(whereClause));
-  return resolveListTotal(itemsQuery, totalSource);
+  return resolveListTotal(itemsQuery, totalSource, { limit, offset });
 };

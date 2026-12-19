@@ -26,7 +26,7 @@ async function runStandalone(name: StandaloneService, load: () => Promise<Pick<B
     otel,
     log: (msg) => baseLog.info(msg),
     start: async () => {
-      if (env.NODE_ENV === 'development') await waitForApi();
+      if (appConfig.isDevStack) await waitForApi();
       await validateRuntimeLogin();
       await start();
     },

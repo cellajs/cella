@@ -63,6 +63,17 @@ Read each image. The command reports sizes, not whether a shot is worth shipping
 
 Then fix the shot's `open` or the data and re-shoot that one id.
 
+## A part of a screen
+
+A shot with a `frame` shows one part of the window, for a page that shows a section close up without the navigation:
+`frame: { from: '#app-content article', width: 928, height: 580, margin: 16 }` starts 16px above and left of the first
+element `from` matches. Sizes are CSS pixels, and the frame must fit the window.
+
+- A close-up gets a device of its own, at the width where the part fills the frame and its foot falls between two rows
+  or cards, not through a line of text. The width of the window decides where text wraps and rows end.
+- Choose the `scale` that makes the picture about 1800px wide: 2 for a part of 900px, 2.5 for one of 700px.
+- Hide what touches the frame's edge, such as a scrollbar, in `open` with `visibility: hidden`: nothing shifts.
+
 ## The link preview
 
 `thumbnail` is the image `index.html` names for link previews: the `c:tagline.text` translation over the `readme` shot,

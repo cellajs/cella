@@ -87,13 +87,13 @@ export const requestSpanAttributes = ({
  * A span that records nothing stamps no active day: a day the monitor never received cannot count as a day before.
  * @param at - When the request started, which picks its day.
  */
-export const setRequestSpanAttributes = async (ctx: RequestContext, at: Date): Promise<void> => {
+export const setRequestSpanAttributes = (ctx: RequestContext, at: Date): void => {
   const span = trace.getActiveSpan();
   if (!span?.isRecording()) return;
 
   const { tenant, organization, user, proof }: ActingAs = ctx.var;
   const background = !!organization && isBackgroundRead(ctx.req.method, ctx.req.header(pageOrganizationHeader), organization.id);
-  const usage = organization && tenant && (await usageDays({ tenant, organization, user, proof, status: ctx.res.status, background }, at));
+  const usage = organization && tenant && usageDays({ tenant, organization, user, proof, status: ctx.res.status, background }, at);
   // Cookies are read only for a request no proof verified: each read costs an HMAC per secret.
   const presented: Presented = proof ? {} : { presented: presentedProof(ctx), fromKnownBrowser: !!getAuthCookie(ctx, 'device-id') };
   const userAgent = ctx.req.header('user-agent');

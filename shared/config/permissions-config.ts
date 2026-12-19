@@ -15,7 +15,7 @@ export const { policyMatrix, visitorViews, accessScopes } = configurePermissions
       channels.organization.member({ read: 1, update: 0, delete: 0 });
       break;
     case 'attachment':
-      // A file's share link opens it to whoever holds the link.
+      // A shared file's link opens it to whoever holds the link.
       visitorView();
       channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });
       // 'own': members manage what they created; admins manage everything

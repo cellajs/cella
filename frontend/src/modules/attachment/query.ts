@@ -234,10 +234,10 @@ export const useAttachmentUnshareMutation = () =>
     onSuccess: (attachment) => writeAnsweredRow(attachment, { mutatedKeys: shareFieldKeys }),
   });
 
-export const useSharedAttachment = ({ tenantId, shareCode }: VisitorViewProps) =>
+export const useSharedAttachment = ({ tenantId, linkCode }: VisitorViewProps) =>
   useQuery({
     ...useVisitorQueryOptions('attachment'),
-    queryFn: ({ signal }) => openAttachmentShare({ path: { tenantId }, body: { shareCode }, signal }),
+    queryFn: ({ signal }) => openAttachmentShare({ path: { tenantId }, body: { linkCode }, signal }),
     staleTime: Number.POSITIVE_INFINITY,
   });
 
@@ -246,7 +246,7 @@ const shareResignMs = 10 * 60 * 1000;
 
 /** Signs attachments of a shared row of any type: the share's own file, or the files that are part of it. */
 export const useSharedAttachmentUrls = (
-  { tenantId, entityType, shareCode }: VisitorViewProps,
+  { tenantId, entityType, linkCode }: VisitorViewProps,
   attachmentId: string,
   variants: OpenAttachmentShareResponse['variants'],
 ) =>
@@ -255,7 +255,7 @@ export const useSharedAttachmentUrls = (
     queryFn: ({ signal }) =>
       presignAttachmentShareUrls({
         path: { tenantId },
-        body: { shareCode, entityType, items: variants.map((variant) => ({ attachmentId, variant })) },
+        body: { linkCode, entityType, items: variants.map((variant) => ({ attachmentId, variant })) },
         signal,
       }),
     staleTime: shareResignMs,

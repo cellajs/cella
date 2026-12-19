@@ -221,6 +221,11 @@
   border-color: var(--intent-color);
 }
 
+/* The hover tint over a control's own fill: as the fill itself, `bg-hover` lets a colored surface behind show through. */
+@utility bg-hover-layer {
+  background-image: linear-gradient(var(--hover), var(--hover));
+}
+
 /* A see-through material a button, a panel and an input share. */
 @utility glass {
   @apply border-glass-edge bg-glass backdrop-blur-md;

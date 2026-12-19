@@ -12,7 +12,7 @@ import '#/modules/auth/auth-module';
 import '#/modules/bundle/bundle-module';
 import '#/modules/entities/entities-module';
 import '#/modules/link-cards/link-cards-module';
-import '#/modules/share-links/share-links-module';
+import '#/modules/short-links/short-links-module';
 import '#/modules/lti-platform/lti-platform-module';
 import '#/modules/mcp/mcp-module';
 import '#/modules/me/me-module';

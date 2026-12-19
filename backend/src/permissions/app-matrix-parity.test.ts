@@ -31,8 +31,9 @@ interface Row {
   /** Ancestor id per level, null where the row leaves the level unset. */
   chain: Record<string, string | null>;
   createdBy: string | null;
-  /** An active share's code, which no list query takes and no visitor here presents. */
-  shareCode: string | null;
+  /** An active share, which no list query takes: no visitor here presents the row's link code. */
+  shared: boolean;
+  linkCode: string;
 }
 
 /** Every home of a product: each subset of its levels below the organization, all on the first or second id. */
@@ -45,7 +46,7 @@ const rowsOf = (hierarchy: EntityHierarchy, product: string): Row[] => {
         chain[level] = (mask >> i) & 1 ? (idsAt(level)[idIndex] ?? null) : null;
       });
       return [...users, null].flatMap((createdBy) =>
-        [null, 'code-1'].map((shareCode) => ({ id: `${mask}.${idIndex}:${createdBy ?? 'none'}:${shareCode}`, chain, createdBy, shareCode })),
+        [false, true].map((shared) => ({ id: `${mask}.${idIndex}:${createdBy ?? 'none'}:${shared}`, chain, createdBy, shared, linkCode: 'code-1' })),
       );
     }),
   );

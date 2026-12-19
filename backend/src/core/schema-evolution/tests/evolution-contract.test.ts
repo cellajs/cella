@@ -20,7 +20,7 @@ describe('a product body that names a share column', () => {
   const [entityType] = appConfig.productEntityTypes;
   const createItem = z.object({ id: z.string(), name: z.string() });
 
-  it.each(['shareCode', 'shared', 'sharedBy', 'shareEndsAt'])('refuses %s in a create item or in field operations', (column) => {
+  it.each(['shared', 'sharedBy', 'shareEndsAt'])('refuses %s in a create item or in field operations', (column) => {
     const field = { [column]: z.string() };
     expect(() => evolutionContract.product(entityType, { createItem: createItem.extend(field), fieldOps: {} })).toThrow(column);
     expect(() => evolutionContract.product(entityType, { createItem, fieldOps: field })).toThrow(column);

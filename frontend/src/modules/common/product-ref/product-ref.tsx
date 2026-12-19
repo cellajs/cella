@@ -20,24 +20,27 @@ interface ProductRefProps {
   number: number;
   /** Read at the click: the row's address in the app, or null while it has none to copy. */
   link: () => string | null;
+  /** What the tip says after a copy, where "Copied" says too little. */
+  copiedText?: string;
   tabIndex?: number;
   side?: 'top' | 'bottom';
   className?: string;
 }
 
-/** @public An `A7` button that copies the product's link; nothing for a row not yet numbered. */
-export function ProductRef({ type, number, link, tabIndex, side = 'top', className }: ProductRefProps) {
+/** An `A7` button that copies the product's link; nothing for a row not yet numbered. */
+export function ProductRef({ type, number, link, copiedText, tabIndex, side = 'top', className }: ProductRefProps) {
   const { t } = useTranslation();
   // A search finds a product by its number, not by the text `A7`
   const named = useMatchTerms().some((term) => productRefNumber(type, term) === number);
   const { copied, copyToClipboard } = useCopyToClipboard(checkShownMs);
   const ref = productRef(type, number);
+  const doneText = copiedText ?? t('c:copied');
 
   if (!ref) return null;
 
   const handleClick = async (target: HTMLElement) => {
     const text = link();
-    if (!text || !(await copyToClipboard(text, target))) toaster.error(t('c:copy_failed'));
+    if (!text || !(await copyToClipboard(text, target, doneText))) toaster.error(t('c:copy_failed'));
   };
 
   const content = (
@@ -64,7 +67,7 @@ export function ProductRef({ type, number, link, tabIndex, side = 'top', classNa
   );
 
   return (
-    <TooltipButton toolTipContent={copied ? t('c:copied') : t('c:copy_link')} side={side} sideOffset={5} hideWhenDetached>
+    <TooltipButton toolTipContent={copied ? doneText : t('c:copy_link')} side={side} sideOffset={5} hideWhenDetached>
       <button
         type="button"
         tabIndex={tabIndex}

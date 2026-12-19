@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { ChevronUpIcon, DownloadIcon, ExternalLinkIcon, InfoIcon, XIcon } from 'lucide-react';
+import { CheckIcon, ChevronUpIcon, DownloadIcon, ExternalLinkIcon, InfoIcon, LinkIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { textFromDocument } from 'shared/documents/text-from-block';
@@ -13,6 +13,8 @@ import { FilePlaceholder } from '~/modules/common/file-placeholder';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { Spinner } from '~/modules/common/spinner';
+import { toaster } from '~/modules/common/toaster/toaster';
+import { useCopyToClipboard } from '~/modules/common/use-copy-to-clipboard';
 import { useDownloader } from '~/modules/common/use-downloader';
 import { Button } from '~/modules/ui/button';
 import { Carousel, type CarouselApi, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '~/modules/ui/carousel';
@@ -35,6 +37,28 @@ export interface CarouselItemData {
   pendingUpload?: PendingUpload;
   /** The file as uploaded, which Download saves; without it, Download saves `url`. */
   original?: { url: string; attachmentId?: string; context: RefContext };
+  /** The attachment row's link for people who may read it; a file that is no row this device holds has none. */
+  link?: string;
+}
+
+/** Keyed by the slide: the check of one slide's copy never shows on the next. */
+function CopyLinkButton({ link }: { link: string }) {
+  const { t } = useTranslation();
+  const { copied, copyToClipboard } = useCopyToClipboard();
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      aria-label={t('c:copy_link')}
+      className="-my-1 shrink-0"
+      onClick={async ({ currentTarget }) => {
+        if (!(await copyToClipboard(link, currentTarget))) toaster.error(t('c:copy_failed'));
+      }}
+    >
+      {copied ? <CheckIcon className="text-success size-5" /> : <LinkIcon className="size-5" />}
+    </Button>
+  );
 }
 
 interface AttachmentViewerProps {
@@ -44,7 +68,7 @@ interface AttachmentViewerProps {
   onSelect?: (item: CarouselItemData | undefined) => void;
 }
 
-/** The attachment dialog's slides, under a header with the title, the description toggle, Open, Download and close. */
+/** The attachment dialog's slides, under a header with the title, the description toggle, Copy link, Open, Download and close. */
 export function AttachmentViewer({ items, itemIndex = 0, onSelect }: AttachmentViewerProps) {
   const { t } = useTranslation();
   const overlay = useOverlayClose();
@@ -115,6 +139,7 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect }: AttachmentV
             </Button>
           )}
           <div className="grow" />
+          {currentItem.link && <CopyLinkButton key={currentItem.id} link={currentItem.link} />}
           {isCDNUrl(currentItem.url) && (
             <Button
               variant="ghost"

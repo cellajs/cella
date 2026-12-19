@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { engineAssetsDir } from '@cellajs/cli/infra/contract';
 import { servicePaths } from 'shared';
-import { shareLinkPath } from 'shared/share-link';
+import { shortLinkPath } from 'shared/short-link';
 import { describe, expect, it } from 'vitest';
 
 const caddyfile = readFileSync(resolve(engineAssetsDir, 'caddy/Caddyfile'), 'utf-8');
@@ -27,10 +27,10 @@ describe("the engine's proxy and the app's paths", () => {
     expect(caddyfile.indexOf('handle @oauthMetadata')).toBeLessThan(caddyfile.indexOf('handle @wellKnown'));
   });
 
-  it("redirects a share link to its preview under the API's links, with the pattern the service worker and Vite use", () => {
+  it("redirects a short link to its page under the API's links, with the pattern the service worker and Vite use", () => {
     // With a drifted copy, the service worker or Vite lets through links that production serves as the SPA shell.
-    expect(caddyfile.match(/@shareLink\s+path_regexp\s+(\S+)/)?.[1]).toBe(shareLinkPath);
-    expect(caddyfile).toMatch(new RegExp(`handle @shareLink \\{\\s*\\n\\s*redir \\* ${servicePaths.backend}/links\\{uri\\}\\s*\\n`));
-    expect(caddyfile.indexOf('handle @shareLink')).toBeLessThan(caddyfile.indexOf('handle @root'));
+    expect(caddyfile.match(/@shortLink\s+path_regexp\s+(\S+)/)?.[1]).toBe(shortLinkPath);
+    expect(caddyfile).toMatch(new RegExp(`handle @shortLink \\{\\s*\\n\\s*redir \\* ${servicePaths.backend}/links\\{uri\\}\\s*\\n`));
+    expect(caddyfile.indexOf('handle @shortLink')).toBeLessThan(caddyfile.indexOf('handle @root'));
   });
 });

@@ -4,7 +4,7 @@ import { Link2OffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 
-/** The same view for every share link that opens nothing, for any reason. */
+/** The same view for every shared row's page that opens nothing, for any reason. */
 export function ShareOpensNothing() {
   const { t } = useTranslation();
 

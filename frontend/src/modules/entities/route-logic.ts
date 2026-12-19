@@ -6,6 +6,7 @@ import { appConfig } from 'shared';
 import { type ProductRowLocation, productLocationOf } from 'shared/product-location';
 import type { ProductLocation } from '~/lib/entity-modules';
 import { getProductRoute } from '~/modules/entities/channel-route';
+import type { LinkedRow } from '~/modules/entities/product-link';
 import { getMenuData } from '~/modules/navigation/menu-sheet/helpers/get-menu-data';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { localUserStorageReady } from '~/query/local-user-storage';
@@ -19,8 +20,6 @@ export async function redirectToLocation(location: ProductLocation): Promise<nev
   // `route.to` is a literal route template: the link's ids fill only its params.
   throw redirect({ to: route.to, params: route.params, search: route.search, ...(route.hash && { hash: route.hash }), replace: true }); // nosec
 }
-
-type LinkedRow = Record<string, unknown> & { id: string; tenantId: string; organizationId: string; linkCode: string };
 
 /** The location of the cached row that holds `code`; a row made on this device holds no code until the server answers. */
 const findCachedLocation = (code: string): ProductRowLocation | undefined => {

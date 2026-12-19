@@ -9,9 +9,6 @@ import { type LocalDatabaseRole, localDatabaseUrl } from '../local-database.ts';
 import { envFlag } from '../utils/parse-env.ts';
 import { checkoutRelease } from './checkout-release.ts';
 
-/** The values `NODE_ENV` takes in every service. */
-export const nodeEnvs = ['development', 'production', 'test'] as const;
-
 /**
  * Loads the root `.env` for a module two folders below the root; variables already in the environment win.
  * A test process loads nothing: a developer's keys never reach a test.
@@ -35,7 +32,6 @@ export const serviceEnvBase = z.object({
 
   RELEASE_SHA: z.string().default(checkoutRelease),
 
-  NODE_ENV: z.enum(nodeEnvs).default('development'),
   PINO_LOG_LEVEL: z.enum([...severityLevels, 'silent']).optional(),
   DEBUG: envFlag('false'),
 });

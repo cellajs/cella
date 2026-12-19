@@ -7,7 +7,7 @@ import { maxLength } from '#/db/utils/constraints';
 import { homeNumberIndex, numberColumn } from '#/db/utils/number-column';
 import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
 import { productColumns, productIndexes } from '#/db/utils/product-columns';
-import { shareColumns, shareConstraints } from '#/db/utils/share-columns';
+import { shareColumns } from '#/db/utils/share-columns';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import type { AttachmentKeys } from '#/modules/attachment/attachment-schema';
 
@@ -40,7 +40,6 @@ export const attachmentsTable = snakeCase.table(
     // An index and a tenant-checked key per sub-organization ancestor column; none for org-homed rows.
     ...channelRelationConstraints('attachments', table, 'attachment'),
     homeNumberIndex('attachments', table, 'attachment'),
-    ...shareConstraints('attachments', table),
     organizationForeignKey(table),
     tenantPolicy('attachments', table),
   ],

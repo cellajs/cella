@@ -86,7 +86,7 @@ export const findAttachmentsPage = async (ctx: OrgContext, opts: FindAttachments
         countQuery: db.select({ total: count() }).from(attachmentsTable).where(whereClause),
       });
 
-  return resolveListTotal(itemsQuery, totalSource);
+  return resolveListTotal(itemsQuery, totalSource, { limit, offset });
 };
 
 /** Publishes the drafts among `ids` that the actor uploaded. The stored `stx` stays: this is a server-driven write. */

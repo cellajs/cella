@@ -30,7 +30,7 @@ interface ActorFields {
 }
 
 /** Bindings travel with their actor: no call site can pair one user's bindings with another user's actor. */
-export type Access<T extends Binding = Binding> = (ActorFields & { bindings: T[] }) | { visitor: true; shareCode?: string };
+export type Access<T extends Binding = Binding> = (ActorFields & { bindings: T[] }) | { visitor: true; linkCode?: string };
 
 /**
  * `scopes` of an API key or access token narrow what its actor's grants allow, never widen it; null (a session) passes.
@@ -39,7 +39,7 @@ export const scopeAllows = (access: Access, entityType: EntityType, action: Enti
   'visitor' in access || accessScopes.allows(access.scopes, entityType, action);
 
 const toEngineAccess = <T extends Binding>(access: Access<T>): EngineAccess<T> =>
-  'visitor' in access ? { bindings: [], shareCode: access.shareCode } : { bindings: access.bindings, actorId: access.actorId };
+  'visitor' in access ? { bindings: [], linkCode: access.linkCode } : { bindings: access.bindings, actorId: access.actorId };
 
 export interface PermissionResult<T extends Binding = Binding> {
   allowed: boolean;

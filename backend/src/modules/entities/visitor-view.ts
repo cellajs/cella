@@ -8,7 +8,7 @@ import { errorTitle } from '#/core/error';
 import { accessFrom } from '#/permissions/access';
 import { problemJsonType } from '#/schemas/error-response-schemas';
 
-/** The unfurl of a share's short link in a chat. */
+/** The unfurl of a shared row's short link in a chat. */
 export interface ShareUnfurl {
   title: string;
   description: string;
@@ -17,7 +17,7 @@ export interface ShareUnfurl {
 }
 
 /**
- * What a share link shows; `view` gets a row the permission engine opened, in a read-only tenant transaction.
+ * What a shared row's link shows a visitor; `view` gets a row the permission engine opened, in a read-only tenant transaction.
  * `schema` parses the answer, which no undeclared field passes; the answer names no id but the row's and its files'.
  */
 export interface VisitorView<TRow = Record<string, unknown>, S extends z.ZodType = z.ZodType> {
@@ -32,13 +32,13 @@ export interface VisitorView<TRow = Record<string, unknown>, S extends z.ZodType
 export const mountedVisitorViews = new Map<ProductEntityType, VisitorView>();
 
 /**
- * Sets the visitor's share code and keeps it out of referrers and search engines; `no-store` is the API's default.
+ * Sets the link code the visitor presents and keeps it out of referrers and search engines; `no-store` is the API's default.
  * @returns The visitor's access, which counts the code.
  */
-export const presentShareCode = (ctx: Context<Env>, shareCode: string) => {
+export const presentLinkCode = (ctx: Context<Env>, linkCode: string) => {
   ctx.header('Referrer-Policy', 'no-referrer');
   ctx.header('X-Robots-Tag', 'noindex, nofollow');
-  ctx.set('shareCode', shareCode);
+  ctx.set('linkCode', linkCode);
   return accessFrom(ctx);
 };
 

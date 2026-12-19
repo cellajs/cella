@@ -124,8 +124,8 @@ export interface Env {
     proof?: { type: ProofType; id: string };
     /** This browser's step-up cookie (`userGuard` only); the session's step-up stamp counts only with it. */
     stepUpCookie?: string;
-    /** The share code a visitor presents; the permission engine reads it only for a request without an actor. */
-    shareCode?: string;
+    /** The link code a visitor presents; the permission engine reads it only for a request without an actor. */
+    linkCode?: string;
     /** The installed LTI tool the request acts as (`ltiToolGuard` only). */
     ltiInstallation?: LtiInstallationRecord;
     requestId: string;

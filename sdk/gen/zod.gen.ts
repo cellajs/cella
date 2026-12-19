@@ -146,7 +146,7 @@ export const zAttachment = z.object({
   deletedAt: z.string().nullable(),
   deletedBy: zActorRef.nullable(),
   seq: z.int().gte(-9007199254740991).lte(9007199254740991),
-  linkCode: z.string().max(10),
+  linkCode: z.string().max(14),
   number: z.int().gte(-2147483648).lte(2147483647),
   shared: z.boolean(),
   shareEndsAt: z.string().nullable(),
@@ -306,7 +306,7 @@ export const zBundle = z.object({
   deletedAt: z.string().nullable(),
   deletedBy: zActorRef.nullable(),
   seq: z.int().gte(-9007199254740991).lte(9007199254740991),
-  linkCode: z.string().max(10),
+  linkCode: z.string().max(14),
   status: z.enum(['building', 'ready', 'failed']),
   channel: z.object({
     entityType: z.enum(['organization']),
@@ -1040,7 +1040,7 @@ export const zShareAttachmentPath = z.object({
 });
 
 /**
- * Share link
+ * Shared row
  */
 export const zShareAttachmentResponse = z.object({
   link: z.string(),
@@ -1072,7 +1072,7 @@ export const zUnshareAttachmentPath = z.object({
 export const zUnshareAttachmentResponse = zAttachment;
 
 export const zOpenAttachmentShareBody = z.object({
-  shareCode: z.string().max(12),
+  linkCode: z.string().max(14),
 });
 
 export const zOpenAttachmentSharePath = z.object({
@@ -1093,7 +1093,7 @@ export const zOpenAttachmentShareResponse = z.object({
 });
 
 export const zPresignAttachmentShareUrlsBody = z.object({
-  shareCode: z.string().max(12),
+  linkCode: z.string().max(14),
   entityType: z.enum(['attachment', 'bundle']),
   items: z
     .array(
@@ -2097,7 +2097,7 @@ export const zImportLinkImageResponse = zImageAsset;
 export const zLocateLinkPath = z.object({
   code: z
     .string()
-    .max(10)
+    .max(14)
     .regex(/^[0-9][a-z0-9]*$/),
 });
 
@@ -2114,17 +2114,17 @@ export const zLocateLinkResponse = z.object({
   threadId: z.string().max(50),
 });
 
-export const zOpenShareLinkPath = z.object({
+export const zOpenShortLinkPath = z.object({
   code: z
     .string()
-    .max(12)
+    .max(14)
     .regex(/^[0-9][a-z0-9]*$/),
 });
 
-export const zOpenLabeledShareLinkPath = z.object({
+export const zOpenLabeledShortLinkPath = z.object({
   code: z
     .string()
-    .max(12)
+    .max(14)
     .regex(/^[0-9][a-z0-9]*$/),
   label: z
     .string()

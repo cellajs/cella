@@ -3,7 +3,6 @@
 import { appConfig } from 'shared';
 import { runAsService } from 'shared/service/service-lifecycle';
 import { waitForApi } from 'shared/service/wait-for-api';
-import { env } from './env';
 import { startCdcService, stopCdcService } from './index';
 import { log } from './lib/pino';
 import { otel } from './lib/tracing';
@@ -16,7 +15,7 @@ async function run() {
     log: (msg) => log.info(msg),
     otel,
     start: async () => {
-      if (env.NODE_ENV === 'development') await waitForApi();
+      if (appConfig.isDevStack) await waitForApi();
       await startCdcService();
     },
     stop: stopCdcService,

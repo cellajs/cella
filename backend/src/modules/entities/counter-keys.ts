@@ -35,8 +35,8 @@ export const isForwardOnlyCounterKey = (key: string): boolean => key === sequenc
 /** The SQL form of `isPlainCountKey`: a parenthesized condition on `column`. */
 export const plainCountKeySql = (column: string): string => `(${likeAny(column, plainCountPrefixes)})`;
 
-/** The SQL form of `isMaxMergeKey`, a parenthesized condition on `column`; `apply_count_deltas` merges by it. */
-export const maxMergeKeySql = (column: string): string => `(${likeAny(column, maxMergePrefixes)})`;
+/** A parenthesized condition on `column`: a frontier key (`e:f:`), whose delta `apply_flush_deltas` reads as a position. */
+export const frontierKeySql = (column: string): string => `(${likeAny(column, [frontierPrefix])})`;
 
 /** A parenthesized condition on `column`: a newest activity time key (`e:li:`, `e:lu:`), whose value is epoch ms. */
 export const activityAtKeySql = (column: string): string => `(${likeAny(column, activityAtPrefixes)})`;

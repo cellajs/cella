@@ -155,7 +155,7 @@ const decide = <T extends Binding>(
   grants: GrantsByAction,
   row: RowToCheck,
   channels: readonly ChannelEntityType[],
-  { actorId, shareCode }: EngineAccess<T>,
+  { actorId, linkCode }: EngineAccess<T>,
   { hierarchy, productBindings }: ResolvedHierarchy,
   visitorViews: VisitorViews | undefined,
 ): PermissionDecision<T> => {
@@ -170,7 +170,7 @@ const decide = <T extends Binding>(
   if (hidesProductDraft(row, actorId, hierarchy)) return { can: { ...allActionsDenied }, membership: binding };
 
   const conditionRow = conditionRowOf(row);
-  const conditionActor: ConditionActor = { actorId, shareCode };
+  const conditionActor: ConditionActor = { actorId, linkCode };
 
   const admits = ({ channelType, channelIds, condition, notIn }: Grant): boolean => {
     const channelId = channelIdAt(row, channelType);
@@ -179,7 +179,7 @@ const decide = <T extends Binding>(
   };
   const can: Record<EntityActionType, boolean> = recordFromKeys(appConfig.entityActions, (action) => grants[action].some(admits));
 
-  // A share widens only a visitor's read, of the one row whose code they present.
+  // A share widens only a visitor's read, of the one shared row whose link code they present.
   if (visitorViews?.[row.entityType] && matchesRowCondition('shared', conditionRow, conditionActor)) can.read = true;
 
   // The grants are asked first: a row they reach needs no `publishedAt`.

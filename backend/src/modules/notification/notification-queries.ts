@@ -69,7 +69,7 @@ export async function findNotificationsByUser(ctx: DbContext, { unreadOnly, offs
     .limit(limit)
     .offset(offset);
 
-  return resolveListTotal(itemsQuery, exactTotal(db.select({ total: count() }).from(notificationsTable).where(where)));
+  return resolveListTotal(itemsQuery, exactTotal(db.select({ total: count() }).from(notificationsTable).where(where)), { limit, offset });
 }
 
 /** Counts the user's unread rows the inbox lists. */

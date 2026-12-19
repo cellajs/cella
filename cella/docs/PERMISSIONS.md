@@ -99,7 +99,7 @@ A revocation reaches each holder of access within a known bound. The process tha
 | A Yjs socket | 90 s after the Yjs token route last signed it a Yjs token. What was typed meanwhile is materialized under the newest editor who may still update the row | `authorizeYjsEditor`, the relay's `renewToken` |
 | A member's signed file URL | 2 h. It names bytes its holder could fetch when it was signed | `getSignedUrlFromKey` |
 | A file URL signed under a share | 15 min, never past the share's end | `presignSharedFilesOp` |
-| A share code | Until `~unshare` or the share's end date | `unshareProductOp`, `shareIsActive` |
+| A share | Until `~unshare` or the share's end date | `unshareProductOp`, `shareIsActive` |
 | An export bundle's download URL | 5 min, and none is signed past the bundle's `expiresAt` | `downloadBundleOp` |
 | An upload signature | 15 min | `signedUploadParams` |
 
@@ -236,23 +236,23 @@ In development and tests, a list page of entity rows answers 500 when its reques
 Two mechanisms decide by the row's columns:
 
 - **Row condition:** a name such as `'own'` in a policy cell grants only on matching rows, where a `1` grants on every row the role reaches.
-- **Share:** widens only a visitor's `read`, to the one row whose share code the visitor presents.
+- **Share:** widens only a visitor's `read`, to the one shared row whose link code the visitor presents.
 
 The set is **closed** to `own` and `shared`: every rule must be evaluable from the row alone, by the engine wherever it runs and as a list's SQL. No cross-row or app-defined condition exists. A [bound row](#bound-rows) has no row condition: its host row's check replaces its own.
 
-You declare a visitor view per product type with `visitorView()`, and its table spreads `shareColumns`: the migration's verify refuses one without the other. A share opens a published row to a visitor who presents its code, until the row is deleted or the share ends. A signed-in actor never reads through a share, and no list shows a visitor a shared row. Members see the row's `shared` field and its end; the code reaches no response, log, stream or mutation handler.
+Every product row holds a link code, which the database draws when the row is created and nothing changes after, and every reader of the row holds it. `/{linkCode}` is the row's short link, the one link a row has: the app opens the row for a signed-in reader of it, and a share opens it to a visitor too.
 
-A member who may update the row shares it with `~share`, in a tenant whose kind shares with the public, and gets its link: a second share answers the same link and may move its end. Once its end has passed, sharing the row again makes a new link. `~unshare` ends the share, for whoever may update the row, the member who shared it and an organization admin. The type's list filters by `shared`.
+You declare a visitor view per product type with `visitorView()`, and its table spreads `shareColumns`: the migration's verify refuses one without the other. A share opens a published row to a visitor who presents its link code, until the row is deleted or the share ends. A signed-in actor never reads through a share, and no list shows a visitor a shared row. Members see the row's `shared` field and its end.
 
-The link unfurls in a chat with the title, description and image of the row's visitor view, the shape its module mounts with `visitorHandlers`, and sends a browser on to the share's page in the app. A label after the code, such as `/a7`, tells a person which row the link names: nothing checks it, and it opens nothing. Every link that opens nothing answers the same page, whatever the reason.
+A member who may update the row shares it with `~share`, in a tenant whose kind shares with the public: a second share may move its end. A row keeps its link for life: a share after an end opens the same link again, to whoever kept it. `~unshare` ends the share, for whoever may update the row, the member who shared it and an organization admin. The type's list filters by `shared`.
 
-That page takes the code from its address's fragment, which no server receives, and shows the visitor view the type's frontend module registers. It fetches the row's visitor view with the code, and signs the row's own files: the row itself when it is an attachment, and the attachments that are part of it. A row id without its code opens nothing, and a session adds nothing to what a visitor reads.
+While the row is shared, its link unfurls in a chat with the title, description and image of the row's visitor view, the shape its module mounts with `visitorHandlers`, and sends a browser on to the share's page in the app. A label after the code, such as `/a7`, tells a person which row the link names: nothing checks it, and it opens nothing.
+
+The share's page takes the code from its address's fragment and shows the visitor view the type's frontend module registers. It fetches the row's visitor view with the code, and signs the row's own files: the row itself when it is an attachment, and the attachments that are part of it. A row id without its code opens nothing, and a session adds nothing to what a visitor reads.
+
+Every other code answers one page, whatever the reason, which sends a browser on to the app. There a signed-in reader of the row opens it, from the share's page too, and a visitor meets the sign-in page.
 
 A file URL signed under a share lives 15 minutes at most, and never past the share's end date. One signed just before `~unshare` or a delete opens its file until it expires.
-
-Every product row also holds a link code, which the database draws when the row is created and nothing changes after. `/{linkCode}` is the short address of the row: its page is the same for every code, and the app opens the row only for a signed-in reader of it.
-
-The two codes differ in length. A share code has 12 characters, is a secret and opens one row to a visitor. A link code has 10, shows in every response and opens nothing.
 
 ### Drafts
 
@@ -279,7 +279,7 @@ The engine refuses a bound row asked about directly, and a row of a bound type w
 | Single row, bulk | `getValidProduct` and `splitByPermission` load the hosts (`findBoundHosts`) |
 | Create | `requireCanCreate` takes the host the caller loaded. Without it the create is refused |
 | List | Every readable-rows filter of a product leaves bound rows out. `boundRowsWhere` lists the rows bound to one host, after the host's single-row check |
-| Files | The presign route signs a bound file for a reader of its host. Bundle exports refuse it, and so does a share link |
+| Files | The presign route signs a bound file for a reader of its host. Bundle exports refuse it, and so does a share |
 | Notifications | Each recipient is checked against the host. The host's touch notifies no one |
 | Stream | No frame. The host's change tells its readers ([Bound rows](./SYNC_ENGINE.md#bound-rows)) |
 | Collaborative editing | The Yjs relay refuses it |

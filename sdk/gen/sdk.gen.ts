@@ -325,14 +325,14 @@ import type {
   OpenAttachmentShareData,
   OpenAttachmentShareErrors,
   OpenAttachmentShareResponses,
-  OpenLabeledShareLinkData,
-  OpenLabeledShareLinkErrors,
-  OpenLabeledShareLinkResponses,
+  OpenLabeledShortLinkData,
+  OpenLabeledShortLinkErrors,
+  OpenLabeledShortLinkResponses,
   OpenLinkTokenData,
   OpenLinkTokenErrors,
-  OpenShareLinkData,
-  OpenShareLinkErrors,
-  OpenShareLinkResponses,
+  OpenShortLinkData,
+  OpenShortLinkErrors,
+  OpenShortLinkResponses,
   OpenUnsubscribeLinkData,
   OpenUnsubscribeLinkErrors,
   PresignAttachmentShareUrlsData,
@@ -945,13 +945,13 @@ export const unshareAttachment = <ThrowOnError extends boolean = true>(
 /**
  * Open shared attachment
  *
- * Answers the attachment a share code opens as its visitor view: what a visitor of its share link reads, with no id but the row's own and its files'. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte.
+ * Answers the shared attachment that holds the link code as its visitor view: what a visitor of its short link reads, with no id but the row's own and its files'. A code no row holds, a row that is not shared, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte.
  *
  * **POST /share/tenants/{tenantId}/attachments:open-share** ·· [openAttachmentShare](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/share/tenants/{tenantId}/attachments:open-share) ·· _attachments · cella · product_
  *
  * @param {openAttachmentShareData} options
  * @param {string} options.path.tenantId - `string`
- * @param {string} options.body.shareCode - `string`
+ * @param {string} options.body.linkCode - `string`
  * @returns Possible status codes: 200, 400, 404, 413, 415, 429
  */
 export const openAttachmentShare = <ThrowOnError extends boolean = true>(
@@ -971,13 +971,13 @@ export const openAttachmentShare = <ThrowOnError extends boolean = true>(
 /**
  * Get presigned URLs of a share
  *
- * Signs download URLs for up to 50 files of the row a share code opens, of every type with a visitor view: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte. So does a type other than the row's.
+ * Signs download URLs for up to 50 files of the shared row that holds the link code, of every type with a visitor view: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code no row holds, a row that is not shared, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte. So does a type other than the row's.
  *
  * **POST /share/tenants/{tenantId}/attachments:presign-share-urls** ·· [presignAttachmentShareUrls](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/share/tenants/{tenantId}/attachments:presign-share-urls) ·· _attachments · cella · product_
  *
  * @param {presignAttachmentShareUrlsData} options
  * @param {string} options.path.tenantId - `string`
- * @param {string} options.body.shareCode - `string`
+ * @param {string} options.body.linkCode - `string`
  * @param {enum} options.body.entityType - `enum`
  * @param {object[]} options.body.items - `object[]`
  * @returns Possible status codes: 200, 400, 404, 413, 415, 429
@@ -2480,9 +2480,9 @@ export const importLinkImage = <ThrowOnError extends boolean = true>(
 /**
  * Locate link
  *
- * Answers where the product row of a 10-character link code sits, which is what the app needs to open the row's page. The code opens nothing: a caller who may not read the row gets the 404 of a code no row holds.
+ * Answers where the product row of a 14-character link code sits, which is what the app needs to open the row's page. A caller who may not read the row gets the 404 of a code no row holds, also where the row is shared.
  *
- * **GET /links/{code}:locate** ·· [locateLink](https://www.cellajs.com/docs/operations?operationTag=share-links#tag/share-links/GET/links/{code}:locate) ·· _share-links · cella_
+ * **GET /links/{code}:locate** ·· [locateLink](https://www.cellajs.com/docs/operations?operationTag=short-links#tag/short-links/GET/links/{code}:locate) ·· _short-links · cella_
  *
  * @param {locateLinkData} options
  * @param {string} options.path.code - `string`
@@ -2499,41 +2499,41 @@ export const locateLink = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Open share link
+ * Open short link
  *
- * A 12-character code is a share code: the route serves the unfurl of the one row shared under it, from its visitor view, which sends a browser on to the app page of the share. A 10-character code is a link code: the route looks up no row and answers one page for every such code, which sends a browser on to the app page that opens the row for a signed-in reader of it. Capitals in the code count as lowercase.
+ * Answers the page of a 14-character link code. For a row that is shared, it is the unfurl of the row's visitor view, which sends a browser on to the app page of the share. Every other code answers one page, which sends a browser on to the app page that opens the row for a signed-in reader of it: a code no row holds and a row that is not shared read alike. Capitals in the code count as lowercase.
  *
- * **GET /links/{code}** ·· [openShareLink](https://www.cellajs.com/docs/operations?operationTag=share-links#tag/share-links/GET/links/{code}) ·· _share-links · cella_
+ * **GET /links/{code}** ·· [openShortLink](https://www.cellajs.com/docs/operations?operationTag=short-links#tag/short-links/GET/links/{code}) ·· _short-links · cella_
  *
- * @param {openShareLinkData} options
+ * @param {openShortLinkData} options
  * @param {string} options.path.code - `string`
- * @returns Possible status codes: 200, 400, 404, 429
+ * @returns Possible status codes: 200, 400, 429
  */
-export const openShareLink = <ThrowOnError extends boolean = true>(
-  options: Options<OpenShareLinkData, ThrowOnError>,
-): RequestResult<OpenShareLinkResponses, OpenShareLinkErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<OpenShareLinkResponses, OpenShareLinkErrors, ThrowOnError, 'data'>({
+export const openShortLink = <ThrowOnError extends boolean = true>(
+  options: Options<OpenShortLinkData, ThrowOnError>,
+): RequestResult<OpenShortLinkResponses, OpenShortLinkErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<OpenShortLinkResponses, OpenShortLinkErrors, ThrowOnError, 'data'>({
     responseStyle: 'data',
     url: '/links/{code}',
     ...options,
   });
 
 /**
- * Open labeled share link
+ * Open labeled short link
  *
  * Answers as `/{code}` does, whatever the label says. The label is the row's type letter and number such as `a7`, which tells a person what the link names: it opens nothing, and a label that names another row refuses nothing.
  *
- * **GET /links/{code}/{label}** ·· [openLabeledShareLink](https://www.cellajs.com/docs/operations?operationTag=share-links#tag/share-links/GET/links/{code}/{label}) ·· _share-links · cella_
+ * **GET /links/{code}/{label}** ·· [openLabeledShortLink](https://www.cellajs.com/docs/operations?operationTag=short-links#tag/short-links/GET/links/{code}/{label}) ·· _short-links · cella_
  *
- * @param {openLabeledShareLinkData} options
+ * @param {openLabeledShortLinkData} options
  * @param {string} options.path.code - `string`
  * @param {string} options.path.label - `string`
- * @returns Possible status codes: 200, 400, 404, 429
+ * @returns Possible status codes: 200, 400, 429
  */
-export const openLabeledShareLink = <ThrowOnError extends boolean = true>(
-  options: Options<OpenLabeledShareLinkData, ThrowOnError>,
-): RequestResult<OpenLabeledShareLinkResponses, OpenLabeledShareLinkErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<OpenLabeledShareLinkResponses, OpenLabeledShareLinkErrors, ThrowOnError, 'data'>({
+export const openLabeledShortLink = <ThrowOnError extends boolean = true>(
+  options: Options<OpenLabeledShortLinkData, ThrowOnError>,
+): RequestResult<OpenLabeledShortLinkResponses, OpenLabeledShortLinkErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<OpenLabeledShortLinkResponses, OpenLabeledShortLinkErrors, ThrowOnError, 'data'>({
     responseStyle: 'data',
     url: '/links/{code}/{label}',
     ...options,

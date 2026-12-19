@@ -5,7 +5,7 @@ import { type ProductRowLocation, productLocationOf } from 'shared/product-locat
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantRead } from '#/db/tenant-transaction';
-import { findLinkedRows } from '#/modules/share-links/share-links-queries';
+import { findLinkedRows } from '#/modules/short-links/short-links-queries';
 import { getValidProduct } from '#/permissions/get-valid-product';
 
 interface LinkedRow {

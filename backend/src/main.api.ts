@@ -7,7 +7,6 @@ import { setupGracefulShutdown } from 'shared/service/service-lifecycle';
 import { registerOpenApiDocs, writeOpenApiCache } from '#/core/openapi-registration';
 import { checksAuthoringRules } from '#/core/openapi-validation';
 import { validateRuntimeLogin } from '#/db/db';
-import { env } from '#/env';
 import '#/lib/i18n';
 import process from 'node:process';
 import { startGeoipRefresh } from '#/lib/geoip';
@@ -46,7 +45,7 @@ const main = async () => {
   }
 
   // A deployed API never migrates: the migrate companion ran before it.
-  if (env.NODE_ENV === 'development') await (await import('../scripts/db/migrate-on-dev-start')).migrateOnDevStart();
+  if (appConfig.isDevStack) await (await import('../scripts/db/migrate-on-dev-start')).migrateOnDevStart();
   await validateRuntimeLogin();
 
   stops.push(startGeoipRefresh(), sendHeldChangesOnStop, await startDaemons('api'));

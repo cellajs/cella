@@ -25,7 +25,7 @@ Ask the user what the request leaves open. These are costly to change once rows 
 | Roles | None of its own: the policy matrix grants per channel role | `roles` from the registry, most privileged first; optional `elevated`, `drafts` and `defaultRole`. The first channel below the organization gives the organization a `broughtAlongRole` |
 | Reference | `attachment` | `organization` (step 5 lists what a channel below it adds) |
 
-Then ask which opt-ins it needs (step 6): a collaborative description, drafts, share links,
+Then ask which opt-ins it needs (step 6): a collaborative description, drafts, shares,
 notifications, unseen badges, member stats, view counts, embedding in another product.
 
 ## 2. Keep it upgrade-safe
@@ -375,15 +375,14 @@ Rows that already exist need a data migration that gives them the new id column.
 - **Kept range answers** ([Sync engine](../../docs/SYNC_ENGINE.md#kept-answers)): on the list route
   `xCache: [keptRangeAnswers('<name>')]`, as attachment does. Only for a list whose range answer
   depends on the reader class and the URL alone: a field that differs per user rules it out.
-- **Share links**: `visitorView()` in the policy case, `...shareColumns()` and
-  `...shareConstraints('<table>', table)` in the table, `...mockShareColumns()` in the insert mock and
+- **Shares**: `visitorView()` in the policy case, `...shareColumns()` in the table, `...mockShareColumns()` in the insert mock and
   `{ path: <the list's mount path>, app: shareHandlers('<name>', <name>Schema, <name>Tags) }` in the module's routes,
   which adds `~share` and `~unshare`. Give the list query `shared: sharedQuerySchema` and filter on it.
-  Keep the four share columns out of the create and update bodies: the contract refuses them at boot.
+  Keep the three share columns out of the create and update bodies: the contract refuses them at boot.
   Write `<name>VisitorView`, a `VisitorView` whose schema holds what a visitor reads and no id but the row's own
   and its files', copied from `attachment-visitor-view.ts`, and mount
   `{ path: '/share/tenants/:tenantId/<plural>', app: visitorHandlers('<name>', <name>VisitorView, <name>Tags) }`,
-  which adds the visitor's `~open-share` and unfurls the type's share links. On the frontend, copy the attachment's
+  which adds the visitor's `~open-share` and unfurls the short link of a shared row. On the frontend, copy the attachment's
   `useSharedAttachment` into `query.ts`, and render the type's visitor view, which the module's `product` declares
   lazily as `visitorView`, inside `VisitorRead` (`attachment-visitor-view.tsx`). It signs the row's attachments with
   the attachment module's `useSharedAttachmentUrls`, which sends the share's type to the one

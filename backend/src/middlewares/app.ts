@@ -89,7 +89,7 @@ export const instrumentRequest: MiddlewareHandler<Env> = (ctx, next) => {
       const startedAt = new Date();
       try {
         await next();
-        await setRequestSpanAttributes(ctx, startedAt);
+        setRequestSpanAttributes(ctx, startedAt);
       } finally {
         request.open = false;
       }

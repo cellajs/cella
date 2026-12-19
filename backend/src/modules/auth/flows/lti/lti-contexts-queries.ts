@@ -251,6 +251,7 @@ export async function findOrganizationLtiContexts(
   const { items: contexts, total } = await resolveListTotal(
     itemsQuery,
     exactTotal(ctx.var.db.select({ total: count() }).from(ltiContextsTable).where(where)),
+    { limit, offset },
   );
   const items = contexts.flatMap((context) => {
     const channel = byId.get(context.channelId);

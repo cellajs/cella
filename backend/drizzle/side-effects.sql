@@ -22,26 +22,35 @@ BEGIN
 END $$;
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
--- [counter_functions] Counter functions, apply_count_deltas
+-- [counter_functions] Counter functions, apply_flush_deltas
 -- ══════════════════════════════════════════════════════════════════════════
 -- Counter Functions Setup
 -- PL/pgSQL helper for JSONB counter delta merging.
 -- Used by CDC for prepared-statement-compatible counter upserts.
 
-CREATE OR REPLACE FUNCTION apply_count_deltas(existing jsonb, deltas jsonb)
+-- The function it replaces took a frontier as a sequence value: a CDC that still sends one fails its flush until it restarts.
+DROP FUNCTION IF EXISTS apply_count_deltas(jsonb, jsonb);
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION apply_flush_deltas(existing jsonb, deltas jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql IMMUTABLE STRICT PARALLEL SAFE
 AS $$
 DECLARE
   result jsonb := COALESCE(existing, '{}'::jsonb);
+  -- The sequence the deltas reserve their range from
+  reserved_from bigint := COALESCE((existing->>'sequence')::bigint, 0);
   k text;
   v text;
 BEGIN
   FOR k, v IN SELECT * FROM jsonb_each_text(deltas)
   LOOP
-    IF (k LIKE 'e:li:%' OR k LIKE 'e:lu:%' OR k LIKE 'e:f:%') THEN
-      -- Activity stamps (epoch ms) and the organization's sequence frontiers:
-      -- keep the max, the signal only moves forward
+    IF (k LIKE 'e:f:%') THEN
+      -- A frontier delta is a position in the reserved range: only the row knows where the range starts
+      result := result || jsonb_build_object(
+        k, GREATEST(COALESCE((result->>k)::bigint, 0), reserved_from + v::bigint)
+      );
+    ELSIF (k LIKE 'e:li:%' OR k LIKE 'e:lu:%') THEN
+      -- Activity stamps (epoch ms): keep the max, the signal only moves forward
       result := result || jsonb_build_object(
         k, GREATEST(COALESCE((result->>k)::bigint, 0), v::bigint)
       );
@@ -593,6 +602,10 @@ ALTER FUNCTION public.remove_due_tenant(varchar) OWNER TO admin_role;
 -- ══════════════════════════════════════════════════════════════════════════
 -- [product_numbering] Product numbering, assign_product_number trigger per numbered table
 -- ══════════════════════════════════════════════════════════════════════════
+DROP TRIGGER IF EXISTS bundles_number_trigger ON bundles;
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS bundles_number_update_trigger ON bundles;
+--> statement-breakpoint
 -- Product numbering: the next number in the row's home channel for a row inserted at 0, a draft as it publishes, or a row that moved
 CREATE OR REPLACE FUNCTION public.assign_product_number() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -633,6 +646,8 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('product_number:' || TG_TABLE_NAME || ':' || home::text, 0));
   IF TG_TABLE_NAME = 'attachments' THEN
     SELECT coalesce(max(r.number), 0) + 1 INTO NEW.number FROM public.attachments r WHERE r.organization_id = home AND r.number > 0;
+  ELSE
+    RAISE EXCEPTION '% is not a numbered table', TG_TABLE_NAME;
   END IF;
   RETURN NEW;
 END;
@@ -641,6 +656,8 @@ $$;
 ALTER FUNCTION public.assign_product_number() OWNER TO admin_role;
 --> statement-breakpoint
 DROP TRIGGER IF EXISTS attachments_number_trigger ON attachments;
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS attachments_number_update_trigger ON attachments;
 --> statement-breakpoint
 WITH numbered AS (
   SELECT r.id, r.organization_id AS home,
@@ -655,7 +672,9 @@ FROM numbered
 LEFT JOIN highest ON highest.home = numbered.home
 WHERE attachments.id = numbered.id;
 --> statement-breakpoint
-CREATE TRIGGER attachments_number_trigger BEFORE INSERT OR UPDATE ON attachments FOR EACH ROW EXECUTE FUNCTION assign_product_number('drafts');
+CREATE TRIGGER attachments_number_trigger BEFORE INSERT ON attachments FOR EACH ROW EXECUTE FUNCTION assign_product_number('drafts');
+--> statement-breakpoint
+CREATE TRIGGER attachments_number_update_trigger BEFORE UPDATE ON attachments FOR EACH ROW WHEN (NEW.number IS DISTINCT FROM OLD.number OR NEW.organization_id IS DISTINCT FROM OLD.organization_id OR (OLD.published_at IS NULL AND NEW.published_at IS NOT NULL)) EXECUTE FUNCTION assign_product_number('drafts');
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
 -- [share_lookup] Code lookups, find_shared_row and find_linked_row
@@ -664,7 +683,7 @@ CREATE TRIGGER attachments_number_trigger BEFORE INSERT OR UPDATE ON attachments
 CREATE OR REPLACE FUNCTION public.find_shared_row(p_code varchar)
 RETURNS TABLE (tenant_id varchar, entity_type varchar, id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT tenant_id::varchar, 'attachment'::varchar, id::uuid FROM public.attachments WHERE share_code = p_code;
+  SELECT tenant_id::varchar, 'attachment'::varchar, id::uuid FROM public.attachments WHERE link_code = p_code AND shared;
 $$;
 --> statement-breakpoint
 ALTER FUNCTION public.find_shared_row(varchar) OWNER TO admin_role;

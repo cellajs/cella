@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { decodeJwt, decodeProtectedHeader, type JWTPayload, type ProtectedHeaderParameters } from 'jose';
+import { type CompactJWSHeaderParameters, decodeJwt, decodeProtectedHeader, type JWTPayload } from 'jose';
 import { appConfig } from 'shared';
 import { AppError, type ErrorKey } from '#/core/error';
 import { baseDb } from '#/db/db';
@@ -9,7 +9,7 @@ import { maxLength } from '#/db/utils/constraints';
 import { lisContextTypeUri, lisRoleUri, ltiClaims, ltiTestUserRole } from '#/lib/lti-vocabulary';
 import { spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import type { LaunchState } from '#/modules/auth/flows/lti/helpers/launch-state';
-import { isSignedByPlatform } from '#/modules/auth/flows/lti/helpers/platform-key-set';
+import { readPlatformSignedToken } from '#/modules/auth/flows/lti/helpers/platform-key-set';
 import { ltiIdSchema, profileClaim } from '#/modules/auth/flows/lti/lti-schema';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 import { findActiveLtiConnections } from '#/modules/connections/connections-queries';
@@ -47,11 +47,9 @@ const ltiLaunchSchema = z.object({
     .optional(),
 });
 
-type LtiLaunch = z.infer<typeof ltiLaunchSchema>;
-
+/** What the rules read of a launch: its header and claims come from `readPlatformSignedToken` alone. */
 interface LaunchFacts {
-  token: string;
-  header: ProtectedHeaderParameters;
+  header: CompactJWSHeaderParameters;
   claims: JWTPayload;
   connection: LtiConnection;
   state: LaunchState;
@@ -59,6 +57,8 @@ interface LaunchFacts {
   storageValue: string;
   nowSeconds: number;
 }
+
+type LaunchInput = Pick<LaunchFacts, 'connection' | 'state' | 'storageValue'> & { token: string };
 
 interface LaunchRule {
   rule: string;
@@ -76,11 +76,10 @@ const rolesOf = (claims: JWTPayload) => {
   return Array.isArray(roles) ? roles : [];
 };
 
-/** Launch rules in the order of Security Framework 1.1 (section 5.1.3) and LTI Core 1.3 (section 5.3), after `kid`. */
+/** A signed launch's rules in the order of Security Framework 1.1 (section 5.1.3) and LTI Core 1.3 (section 5.3), after `kid`. */
 const launchRules: LaunchRule[] = [
-  // The certification guide refuses a header without `kid`, which jose would verify with a one-key set's only key.
+  // The certification guide refuses a header without `kid`, which jose verifies with a one-key set's only key.
   { rule: 'kid', holds: ({ header }) => typeof header.kid === 'string' && header.kid.length > 0 },
-  { rule: 'signature', holds: ({ token, connection }) => isSignedByPlatform(token, connection) },
   { rule: 'alg', holds: ({ header }) => header.alg === 'RS256' },
   { rule: 'issuer', holds: ({ claims, connection }) => claims.iss === connection.issuer },
   // Only the client id as audience: the tool would have to trust any other (Security Framework 1.1, section 5.1.3).
@@ -130,9 +129,11 @@ const launchRules: LaunchRule[] = [
   { rule: 'test_user', holds: ({ claims }) => !rolesOf(claims).includes(ltiTestUserRole), refusal: { status: 403, type: 'lti_launch_test_user' } },
 ];
 
-const decodeLaunch = (token: string) => {
+/** The claims a launch names its connection by, ahead of any check; undefined when its header or claims do not parse. */
+const unverifiedClaims = (token: string) => {
   try {
-    return { header: decodeProtectedHeader(token), claims: decodeJwt(token) };
+    decodeProtectedHeader(token);
+    return decodeJwt(token);
   } catch {
     return undefined;
   }
@@ -144,29 +145,32 @@ const decodeLaunch = (token: string) => {
  *   connection matches.
  */
 export const findLaunchConnection = async (token: string) => {
-  const decoded = decodeLaunch(token);
-  if (!decoded) throw new AppError(401, 'lti_launch_invalid', 'warn', { meta: { rule: 'parse' } });
-  const { iss } = decoded.claims;
-  const clientIds = typeof decoded.claims.azp === 'string' ? [decoded.claims.azp] : audiences(decoded.claims).slice(0, 10);
+  const claims = unverifiedClaims(token);
+  if (!claims) throw new AppError(401, 'lti_launch_invalid', 'warn', { meta: { rule: 'parse' } });
+  const { iss } = claims;
+  const clientIds = typeof claims.azp === 'string' ? [claims.azp] : audiences(claims).slice(0, 10);
   const [connection] = typeof iss === 'string' && clientIds.length ? await findActiveLtiConnections(dbCtx, { issuer: iss, clientIds }) : [];
   if (!connection) throw new AppError(401, 'lti_platform_unknown', 'warn', { meta: { issuer: iss ?? null } });
-  return { connection, ...decoded };
+  return connection;
 };
 
 /**
- * Checks a launch against every rule and spends its nonce.
+ * Checks a launch's signature, then its signed header and claims against every rule, and spends its nonce.
+ * @returns The launch, beside the claims as the platform signed them.
  * @throws AppError 401 `lti_launch_invalid` naming the failed rule in `meta.rule`, 403 `lti_launch_anonymous` or
  *   `lti_launch_test_user`, 401 `lti-nonce_not_found` or `lti-nonce_expired`, and what reading the platform's key set
  *   throws.
  */
-export const validateLtiLaunch = async (facts: Omit<LaunchFacts, 'nowSeconds'>): Promise<LtiLaunch> => {
-  const checked = { ...facts, nowSeconds: Math.floor(Date.now() / 1000) };
+export const validateLtiLaunch = async ({ token, connection, state, storageValue }: LaunchInput) => {
+  const invalid = (rule: string) => new AppError(401, 'lti_launch_invalid', 'warn', { meta: { rule, connectionId: connection.id } });
+  const signed = await readPlatformSignedToken(token, connection);
+  if (!signed) throw invalid('signature');
+  const facts = { ...signed, connection, state, storageValue, nowSeconds: Math.floor(Date.now() / 1000) };
   for (const { rule, holds, refusal } of launchRules) {
-    if (await holds(checked)) continue;
-    const meta = { rule, connectionId: facts.connection.id };
-    throw refusal ? new AppError(refusal.status, refusal.type, 'warn', { meta }) : new AppError(401, 'lti_launch_invalid', 'warn', { meta });
+    if (await holds(facts)) continue;
+    throw refusal ? new AppError(refusal.status, refusal.type, 'warn', { meta: { rule, connectionId: connection.id } }) : invalid(rule);
   }
-  const launch = ltiLaunchSchema.safeParse(facts.claims);
-  if (!launch.success) throw new AppError(401, 'lti_launch_invalid', 'warn', { meta: { rule: 'claims', connectionId: facts.connection.id } });
-  return launch.data;
+  const launch = ltiLaunchSchema.safeParse(signed.claims);
+  if (!launch.success) throw invalid('claims');
+  return { launch: launch.data, claims: signed.claims };
 };
