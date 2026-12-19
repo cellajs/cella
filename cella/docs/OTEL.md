@@ -135,6 +135,7 @@ Three rules keep names alike across services:
 | --- | --- | --- |
 | HTTP server, outbound fetch, Postgres query | Backend | Every request except an untraced one and the favicon as one server span, and every query that runs inside a span such as a request's, by the OTel conventions: a request's method, route, path and query, status and the caller's user agent, and a query's text without its values |
 | `db.transaction` span | Backend | Each transaction that runs inside a span such as a request's, with its statements as query spans beside it. Its wait for a connection, its opening and its COMMIT or ROLLBACK are timed as attributes of this span and make no span of their own |
+| `db.tenant_wait` span | Backend | The wait of such a transaction while its tenant holds as many of the pool's connections as one tenant may, until one of that tenant's transactions ends or the connect deadline refuses it |
 | `request.route`, `request.method` | Backend | On each query and `db.transaction` span: the route and method of the request it runs in, as that request's span names them. A request dispatched inside another names the outer one. A job, the OAuth service and work that outlives its request name neither |
 | `job <name>` span | Jobs service | Each run of a cron job and each batch of a queue handler as a root span, with its queries and log lines inside. A failed one records its exception and ends with status ERROR |
 | `nodejs.eventloop.*`, `v8js.*`, `process.*` | Every service | Event loop delay and use, heap and garbage collection, resident memory against its limit, CPU, uptime |
@@ -195,7 +196,7 @@ Any other request records its day alone and keeps none: one without a user's ses
 
 A loaded page names its organization with each request, or says it shows none. A read for any other organization is a background read. A request sent while a page loads names nothing, so the page's own reads count.
 
-Each day before is a date, or `none` for a user with no active day before. The app records each one it knows. After a failed or slow stamp, it records neither. A stored day after the request's leaves out that day before alone, as around midnight or across time zones. A user just active in an organization ahead in time then has no `usage.previous_project_day` in one behind, and keeps `usage.previous_day`.
+Each day before is a date, or `none` for a user with no active day before. The app records each one it knows. A day's first request in an organization, and any request while its stamp runs or after it failed, records neither. A stored day after the request's leaves out that day before alone, as around midnight or across time zones. A user just active in an organization ahead in time then has no `usage.previous_project_day` in one behind, and keeps `usage.previous_day`.
 
 To know the days before, the app keeps each user's last two active days per organization and overall.
 

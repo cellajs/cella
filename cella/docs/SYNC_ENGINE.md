@@ -114,7 +114,7 @@ With kept answers, every fetch passes the guards as any request does. The first 
 
 - A reader class holds the reader's read grants, its roles in the organization and the access scopes of its API key or access token. Readers who differ in any of them never take one kept answer.
 - A kept answer serves only the URL it was made for, lasts seconds and never outlives a tenant write of its API process: the writer's next fetch queries the database.
-- A product list route opts in with `xCache` only when its answer to a range fetch depends on the reader class and the URL alone: no row carries a field that differs per user.
+- A product list route opts in with `xCache` only when its answer to a range fetch depends on the reader class and the URL alone: no row carries a field that differs per user. A range fetch that names a filter takes no kept answer: a list may resolve a filter per user.
 
 ## Client
 
