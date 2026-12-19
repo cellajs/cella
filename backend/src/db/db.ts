@@ -6,6 +6,7 @@ import { resolvePostgresSslCa } from 'shared/service/postgres-tls';
 import { isPool } from 'shared/telemetry/pool-metrics';
 import { createPgConnection, type DB, type SessionTimeouts, validateLogin } from '#/db/create-connection';
 import { migrateSessionTimeouts } from '#/db/migrate-timeouts';
+import { tenantWaitingCount } from '#/db/tenant-connections';
 import { env } from '#/env';
 import { ambientRequest } from '#/utils/logger';
 
@@ -43,12 +44,12 @@ export const baseDb: DB = env.NODB ? createNoDbStub() : connect(env.DATABASE_URL
 /** @throws When the database does not answer, or the runtime pool signs in as another login than the one RLS binds. */
 export const validateRuntimeLogin = () => validateLogin(baseDb, 'runtime_role');
 
-/** Waiting clients relative to pool size (0 = idle, 1 or more = queueing). */
+/** Queries waiting for a connection and transactions waiting for their tenant's turn, relative to pool size (0 = idle, 1 or more = queueing). */
 export const dbPoolPressure = (): number => {
   const client: unknown = baseDb.$client;
   if (!isPool(client)) return 0;
   const max = client.options.max;
-  return max ? client.waitingCount / max : 0;
+  return max ? (client.waitingCount + tenantWaitingCount(baseDb)) / max : 0;
 };
 
 /**
