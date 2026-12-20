@@ -70,6 +70,14 @@ export const sweepRules: SweepRule[] = [
     anchor: 'expiry',
     aged: ({ after }) => `expires_at < now() - ${after}`,
   },
+  // A hand-over record holds no address: no late click needs an answer from it.
+  {
+    table: 'tokens',
+    what: 'Hand-over records for another system, such as an LTI launch',
+    period: null,
+    anchor: 'expiry',
+    aged: () => 'expires_at < now() AND email IS NULL',
+  },
   {
     table: 'devices',
     what: 'Known devices, with their push subscription',

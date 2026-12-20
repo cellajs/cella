@@ -75,12 +75,14 @@ describe('runRetention() row rules', () => {
     const tokens = {
       gone: (await insertTestToken('magic', user, { expiresInMs: -(retention.signInRecordDays + 1) * day })).row,
       kept: (await insertTestToken('magic', user, { expiresInMs: -(retention.signInRecordDays - 1) * day })).row,
+      // A hand-over record goes at its expiry
+      handedOver: (await insertTestToken('lti-handoff', user, { expiresInMs: -60_000, email: null, tenantId: organization.tenantId })).row,
     };
     cases.push({
       rule: 'tokens',
       remaining: async () => (await db.select({ id: tokensTable.id }).from(tokensTable).where(eq(tokensTable.userId, user.id))).map((row) => row.id),
       kept: [tokens.kept.id],
-      removed: [tokens.gone.id],
+      removed: [tokens.gone.id, tokens.handedOver.id],
     });
 
     const device = (userId: string, lastSignIn: Date) => {
