@@ -23,7 +23,6 @@
     "@blocknote/core": "^0.58.0",
     "@blocknote/react": "^0.58.0",
     "@blocknote/shadcn": "^0.58.0",
-    "@hookform/resolvers": "^7.0.22",
     "@mdx-js/react": "^3.1.1",
     "@orama/orama": "^3.1.18",
     "@sentry/browser": "^11.28.0",
@@ -91,7 +90,6 @@
     "@cellajs/cli": "^0.21.0",
     "@mdx-js/mdx": "^3.1.1",
     "@mdx-js/rollup": "^3.1.1",
-    "@sentry/vite-plugin": "^11.28.0",
     "@serwist/vite": "^9.6.0",
     "@shikijs/rehype": "^4.6.1",
     "@storybook/addon-a11y": "^11.0.7",
@@ -120,7 +118,6 @@
     "tsx": "^4.23.16",
     "typescript": "7.1.2",
     "vite": "^8.4.4",
-    "vite-plugin-svgr": "^5.2.0",
     "vitest": "^5.1.2",
     "yaml": "^2.9.1"
   },

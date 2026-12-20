@@ -44,7 +44,6 @@
     "cross-env": "^10.1.0",
     "drizzle-orm": "1.0.0-rc.6",
     "hono": "^5.0.3",
-    "pino-pretty": "^13.2.0",
     "rolldown": "~1.5.1",
     "shared": "workspace:*",
     "tsx": "^4.23.16",

@@ -1,6 +1,5 @@
 // review:unreviewed
 
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { trace } from '@opentelemetry/api';
 import pino from 'pino';
@@ -11,6 +10,7 @@ import type { serviceEnvBase } from '../service/service-env.ts';
 import { isRecord } from '../utils/as-record.ts';
 import { failedQueryReason, isFailedQueryMessage, replaceInStack } from './failed-query.ts';
 import type { OtelLogTransportOptions } from './otel-log-transport.ts';
+import { type PrettyLogOptions, prettyLogStream } from './pretty-log.ts';
 import { redactText, redactUrl } from './redact-url.ts';
 import type { ServiceTelemetry } from './service-name.ts';
 
@@ -19,8 +19,8 @@ interface CreateLoggerOptions {
   level?: Severity | 'silent';
   /** fast-redact paths redacted in every line (secret columns, transport keys); required for every logger. */
   redactPaths: readonly string[];
-  /** pino-pretty options over the console defaults; unused where the console writes JSON. */
-  transportOptions?: Record<string, unknown>;
+  /** How the development console prints a line; unused where the console writes JSON. */
+  pretty?: PrettyLogOptions;
   /** Names the exported logs; outside tests they ship to its sink beside the console. */
   service?: ServiceTelemetry;
   /** Writes every line here and builds no console or OTel target (tests). */
@@ -69,32 +69,12 @@ const serializeError = (err: unknown): unknown => {
 /** The OTLP log transport: next to this module in source, and its own entry next to the bundle in a service build. */
 const otelLogTransportPath = fileURLToPath(new URL(`./otel-log-transport.${import.meta.url.endsWith('.ts') ? 'ts' : 'js'}`, import.meta.url));
 
-const resolvable = (name: string) => {
-  try {
-    createRequire(import.meta.url).resolve(name);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 /** A service's pino logger: errors, URLs and `redactPaths` are redacted. */
-export const createLogger = ({
-  level,
-  redactPaths,
-  transportOptions,
-  service,
-  destination: injectedDestination,
-}: CreateLoggerOptions): pino.Logger => {
+export const createLogger = ({ level, redactPaths, pretty, service, destination: injectedDestination }: CreateLoggerOptions): pino.Logger => {
   const isTest = appConfig.mode === 'test';
-  // pino-pretty is a devDependency: an image started in a local mode logs JSON too.
-  const jsonConsole = appConfig.isDeployed || !resolvable('pino-pretty');
-  const consoleTarget: pino.TransportTargetOptions = jsonConsole
-    ? { target: 'pino/file', options: { destination: 1 } }
-    : {
-        target: 'pino-pretty',
-        options: { colorize: true, singleLine: true, ignore: 'pid,hostname', ...transportOptions },
-      };
+  // A local mode prints in the main thread, beside the OTel transport's worker when a sink is set.
+  const prettyConsole = appConfig.isDeployed ? undefined : prettyLogStream(pretty);
+  const jsonConsole: pino.TransportTargetOptions = { target: 'pino/file', options: { destination: 1 } };
 
   // The transport runs in a worker thread and builds its own exporter from the sink's options.
   const otelTarget: pino.TransportTargetOptions | undefined =
@@ -114,10 +94,17 @@ export const createLogger = ({
         }
       : undefined;
 
-  // Without OTel: raw stdout for JSON (no worker thread), else the pretty transport.
+  // Without OTel and deployed: raw stdout for JSON, with no worker thread.
   const destination =
     injectedDestination ??
-    (otelTarget ? pino.transport({ targets: [consoleTarget, otelTarget] }) : jsonConsole ? undefined : pino.transport(consoleTarget));
+    (otelTarget && prettyConsole
+      ? pino.multistream([
+          { level: 'trace', stream: prettyConsole },
+          { level: 'trace', stream: pino.transport(otelTarget) },
+        ])
+      : otelTarget
+        ? pino.transport({ targets: [jsonConsole, otelTarget] })
+        : prettyConsole);
 
   return pino(
     {

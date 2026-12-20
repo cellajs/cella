@@ -43,7 +43,6 @@
     "drizzle-orm": "1.0.0-rc.6",
     "hono": "^5.0.3",
     "lib0": "^0.2.121",
-    "pino-pretty": "^13.2.0",
     "rate-limiter-flexible": "^11.8.0",
     "rolldown": "~1.5.1",
     "shared": "workspace:*",

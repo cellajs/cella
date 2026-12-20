@@ -168,6 +168,8 @@
         "sdk/openapi-ts.config.ts",
         "frontend/.storybook/**",
         "frontend/src/content/mdx.d.ts",
+        // An `*.svg?react` import is its module's default export.
+        "frontend/src/globals.d.ts",
         "backend/tests/global-setup.ts",
         "yjs/src/tests/integration/global-setup.ts",
         // `pnpm cella bench` loads each scenario module's default export, and its seed runner each seed file's.

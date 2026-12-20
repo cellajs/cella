@@ -5,7 +5,6 @@ import { connect } from 'node:net';
 import path from 'node:path';
 import { createProcessor } from '@mdx-js/mdx';
 import mdx from '@mdx-js/rollup';
-import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { serwist } from '@serwist/vite';
 import rehypeShiki from '@shikijs/rehype';
 import tailwindcss from '@tailwindcss/vite';
@@ -14,9 +13,7 @@ import react from '@vitejs/plugin-react';
 import rehypeSlug from 'rehype-slug';
 import remarkFrontmatter from 'remark-frontmatter';
 import remarkGfm from 'remark-gfm';
-import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
-import svgr from 'vite-plugin-svgr';
 import rootPkg from '../package.json' with { type: 'json' };
 import { type AppServiceConfig, appBackendServicePaths, appConfig, originEnvName, servicePaths } from '../shared/index.ts';
 import { checkoutRelease } from '../shared/src/service/checkout-release.ts';
@@ -27,6 +24,7 @@ import { sleep } from '../shared/src/utils/sleep.ts';
 import { codeTheme } from './src/utils/code-theme.ts';
 import { changelogReleases } from './vite/changelog-releases.ts';
 import { codeSplitting } from './vite/code-splitting.ts';
+import { debugIds } from './vite/debug-ids.ts';
 import { docsEditor } from './vite/docs-editor.ts';
 import { docRouteOf, docsFrontmatter, repoDocRouteMap } from './vite/docs-frontmatter.ts';
 import { indexHtml } from './vite/index-html.ts';
@@ -35,6 +33,7 @@ import { precompress } from './vite/precompress.ts';
 import { reactCompilerOptions } from './vite/react-compiler.ts';
 import { remarkLinkRepoPaths, remarkStripRepoDocH1 } from './vite/remark-link-repo-paths.ts';
 import { sdkStatic } from './vite/sdk-static.ts';
+import { svgComponent } from './vite/svg-component.ts';
 import { webManifest } from './vite/web-manifest.ts';
 
 const isStorybook = process.env.STORYBOOK === 'true';
@@ -232,8 +231,8 @@ export default defineConfig({
     // Dev only: the pages table edits frontmatter and reparents pages by rewriting and moving the md and mdx files.
     ...(canEditDocs ? [docsEditor()] : []),
     ...(pageEditor ? [pageEditor.vitePlugin] : []),
-    // Must run before `react()`; the template has no `*.svg?react` import, but apps do.
-    svgr({ include: '**/*.svg?react' }),
+    // The template has no `*.svg?react` import, but apps do.
+    svgComponent(),
     react({
       // Docs bodies are Fast Refresh boundaries.
       include: /\.(mdx?|[jt]sx?)$/,
@@ -259,15 +258,18 @@ export default defineConfig({
     // Serves the API docs assets from `sdk/gen` at /static without bundling them.
     sdkStatic(),
     indexHtml(),
-    // Debug ids let an event name each frame's map; maps upload only with a token and `SENTRY_URL`, to that URL alone.
-    ...(!isDev && !isStorybook
-      ? sentryVitePlugin({
-          telemetry: false,
-          release: { name: releaseSha, inject: false, create: false, finalize: false, setCommits: false },
-          sourcemaps: { injectDebugIds: true, upload: !!(process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_URL) },
-        })
+    // Debug ids let an event name each frame's map, which an upload after the build gives the error tracker.
+    ...(!isDev && !isStorybook ? [debugIds()] : []),
+    ...(isAnalyze
+      ? [
+          (await import('rollup-plugin-visualizer')).visualizer({
+            filename: 'stats/bundle.html',
+            template: 'treemap',
+            gzipSize: true,
+            brotliSize: true,
+          }),
+        ]
       : []),
-    ...(isAnalyze ? [visualizer({ filename: 'stats/bundle.html', template: 'treemap', gzipSize: true, brotliSize: true })] : []),
     // Only a deployed build ships the Brotli copies.
     ...(!isDev && !isAnalyze && !isStorybook ? [precompress()] : []),
     ...(appConfig.has.pwa && !isStorybook

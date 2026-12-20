@@ -1,6 +1,5 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, f9ab9382)
 
-/// <reference types="vite-plugin-svgr/client" />
 /** `RELEASE_SHA`, else the checkout's commit, else 'unknown'; the servers report the same release. */
 declare const __APP_VERSION__: string;
 
@@ -23,6 +22,12 @@ declare module 'virtual:docs-search-sections' {
 /** Build-time markdown characters and words per docs page (vite/docs-frontmatter.ts). */
 declare module 'virtual:docs-sizes' {
   export const docsSizes: Record<string, import('../vite/docs-frontmatter').DocSize>;
+}
+
+/** An SVG file as a React component (vite/svg-component.ts). */
+declare module '*.svg?react' {
+  const SvgComponent: import('react').FunctionComponent<import('react').ComponentProps<'svg'>>;
+  export default SvgComponent;
 }
 
 /** The spec's `x-retention`, bundled at build time (vite/sdk-static.ts). */

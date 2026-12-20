@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { type AsnResponse, type CountryResponse, type Response as MmdbResponse, open, type Reader } from 'maxmind';
+import { type AsnResponse, type CountryResponse, type Response as MmdbResponse, Reader } from 'mmdb-lib';
 import { appConfig } from 'shared';
 import { env } from '#/env';
 import { baseLog } from '#/lib/pino';
@@ -59,7 +59,7 @@ const loadReader = async <T extends MmdbResponse>(db: GeoipDatabase<T>): Promise
     }
     return null;
   }
-  db.reader = await open<T>(db.path);
+  db.reader = new Reader<T>(await readFile(db.path));
   return db.reader;
 };
 

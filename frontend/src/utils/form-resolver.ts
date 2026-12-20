@@ -1,7 +1,6 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, 523794b0)
 
-import { zodResolver } from '@hookform/resolvers/zod';
-import type { FieldValues, Resolver } from 'react-hook-form';
+import { type FieldErrors, type FieldValues, type Resolver, set } from 'react-hook-form';
 import { z } from 'zod';
 
 const emptyBlanks = <V extends FieldValues>(shape: Record<string, z.ZodType>, values: V): V => {
@@ -20,9 +19,21 @@ const emptyBlanks = <V extends FieldValues>(shape: Record<string, z.ZodType>, va
 export const formResolver = <Input extends FieldValues, Output, Context = unknown>(
   schema: z.ZodType<Output, Input>,
 ): Resolver<Input, Context, Output> => {
-  const resolve = zodResolver<Input, Context, Output>(schema);
   const shape = schema instanceof z.ZodObject ? schema.shape : {};
-  return (values, context, options) => resolve(emptyBlanks(shape, values), context, options);
+  return async (values) => {
+    const result = await schema.safeParseAsync(emptyBlanks(shape, values));
+    if (result.success) return { values: result.data, errors: {} };
+    const errors: FieldErrors<Input> = {};
+    const named = new Set<string>();
+    // A field shows the first issue zod reports for it
+    for (const { path, code, message } of result.error.issues) {
+      const name = path.join('.');
+      if (named.has(name)) continue;
+      named.add(name);
+      set(errors, name, { type: code, message });
+    }
+    return { values: {}, errors };
+  };
 };
 
 export const formValuesOf = <S extends z.ZodObject>(schema: S, row: z.infer<S>): z.infer<S> => {

@@ -86,7 +86,7 @@ export function frontendCsp(config: BuiltConfig, frameAncestors = "'self'"): str
 
   return [
     `default-src 'self'`,
-    `script-src 'self' ${cspOrigins.chatSupport}`,
+    `script-src 'self'`,
     `worker-src 'self' blob:`,
     `style-src 'self' 'unsafe-inline'`,
     connectSrc,

@@ -79,10 +79,6 @@
       // vite.config.ts aliases `#pdfjs` to the pdfjs-dist react-pdf pins exactly: the app lists no copy of its own.
       "ignoreDependencies": ["pdfjs-dist"]
     },
-    "shared": {
-      // pino resolves transport targets by name.
-      "ignoreDependencies": ["pino-pretty"]
-    },
     "yjs": {
       "entry": ["src/tests/integration/global-setup.ts"],
       "ignoreDependencies": ["@opentelemetry/.+", "^pino(-.+)?$"]

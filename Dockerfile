@@ -29,8 +29,10 @@ COPY yjs/package.json ./yjs/
 # The process can read its code and dependencies but not rewrite them: files a production stage copies stay root's.
 FROM ${NODE_IMAGE} AS runtime
 
+# A service starts with `node` alone: npm and its bundled packages would only serve a shell in the container.
 RUN addgroup --system --gid 1001 app && \
-    adduser --system --uid 1001 app
+    adduser --system --uid 1001 app && \
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 WORKDIR /app
 

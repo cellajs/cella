@@ -10,15 +10,11 @@ export const backendRedactPaths = [...redactPaths, 'req.headers.authorization', 
 
 const loggerOptions = { level: env.PINO_LOG_LEVEL, service, redactPaths: backendRedactPaths };
 
-/** Request logger: pino-pretty locally, JSON to stdout when deployed, the OTLP sink when one is set. */
+/** Request logger: one line per request locally, JSON to stdout when deployed, the OTLP sink when one is set. */
 export const requestLogger = createLogger({
   ...loggerOptions,
-  transportOptions: {
-    colorize: false,
-    singleLine: false,
-    ignore: 'pid,hostname,level',
-    messageFormat: '{method} {status} {url} ({responseTime}ms){if userId} @{userId}{end}',
-    hideObject: true,
+  pretty: {
+    message: ({ method, status, url, responseTime, userId }) => `${method} ${status} ${url} (${responseTime}ms)${userId ? ` @${userId}` : ''}`,
   },
 });
 

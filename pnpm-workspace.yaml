@@ -26,10 +26,6 @@ overrides:
   # gRPC loads its proto loader only for its channelz and ORCA services, and Pulumi its OTLP exporter only for a run
   # that sets TRACEPARENT. A deploy starts neither, and the loader brought protobufjs with its install script.
   '@grpc/grpc-js>@grpc/proto-loader': '-'
-  # Optional peers nothing here uses. A lockfile that once held one keeps it, with the advisories it collects.
-  '@hookform/resolvers>ajv': '-'
-  '@hookform/resolvers>joi': '-'
-  '@hookform/resolvers>typanion': '-'
   # Vite 8 bundles with Rolldown. These ask for rollup 4 as a peer for its types alone.
   '@mdx-js/rollup>rollup': '-'
   # instrumentation-pg lists these type packages as runtime dependencies, so every service image installed them.
@@ -37,9 +33,6 @@ overrides:
   '@opentelemetry/instrumentation-pg>@types/pg-pool': '-'
   '@pulumi/pulumi>@opentelemetry/exporter-trace-otlp-grpc': '-'
   '@rollup/pluginutils>rollup': '-'
-  # The plugin parses with Oxc only to annotate components, which is off, and skips the step without the parser.
-  '@sentry/bundler-plugins>oxc-parser': '-'
-  '@sentry/bundler-plugins>rollup': '-'
   '@serwist/vite>rollup': '-'
   # Storybook's docgen server reads props through TypeScript's own API, and builder docgen is off in `.storybook/main.ts`.
   '@storybook/react-vite>@joshwooding/vite-plugin-react-docgen-typescript': '-'
@@ -59,6 +52,9 @@ overrides:
   '@tanstack/query-devtools>superjson': '-'
   # express types behind oidc-provider's cookie types, which no code here names.
   '@types/cookies>@types/express': '-'
+  # debug takes only ms's humanize, which its patch inlines. Without this line every service image holds ms, a package
+  # of 55 maintainer accounts.
+  debug>ms: '-'
   'gleap>@rrweb/packer': '-'
   'gleap>@rrweb/record': '-'
   'gleap>modern-screenshot': '-'
@@ -105,6 +101,8 @@ patchedDependencies:
   # The block-id plugin is quadratic in the blocks a change inserts: a long paste's fallback pays it at every settle.
   # BlockNote keeps its Word and Google Docs clean-up to its own paste; blocknote/helpers/text-file.ts needs it too.
   '@blocknote/core@0.58.0': patches/@blocknote__core@0.58.0.patch
+  # Names no version: an app on another debug 4 takes the patch too, and a debug that changes the line fails the install.
+  debug: patches/debug.patch
 peerDependencyRules:
   allowedVersions:
     # The root CLI's scaleway peer brings a Pulumi on TypeScript 7; the infra render loads the cella package's, on TypeScript 6.

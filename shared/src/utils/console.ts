@@ -14,7 +14,7 @@ export const tildeMark = pc.bold(pc.yellowBright('~'));
 
 export const loadingMark = pc.bold(pc.cyan('↻'));
 
-/** pino-pretty format: [HH:MM:ss.lll]. */
+/** The development log format: [HH:MM:ss.lll]. */
 export const timestamp = () => {
   const d = new Date();
   const h = String(d.getHours()).padStart(2, '0');

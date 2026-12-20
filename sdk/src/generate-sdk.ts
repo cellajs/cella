@@ -2,12 +2,11 @@
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs';
+import { basename, dirname, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@hey-api/openapi-ts';
-import chokidar from 'chokidar';
 import { changeMark, checkMark, crossMark, loadingMark, timestamp } from 'shared/utils/console';
 import { createOpenApiConfig } from '../openapi-ts.config';
 
@@ -257,16 +256,18 @@ if (process.argv.includes('--watch')) {
     console.info(`${timestamp()} ${loadingMark} Waiting for the backend to write openapi.cache.json...`);
   }
 
-  const watcher = chokidar.watch(specPath, { ignoreInitial: true, awaitWriteFinish: { stabilityThreshold: 150, pollInterval: 50 } });
-
-  watcher.on('change', () => {
-    void triggerGeneration();
+  // The API replaces the spec by a rename, which ends a watch on the file itself: its folder is watched.
+  let settling: NodeJS.Timeout | undefined;
+  const watcher = watch(dirname(specPath), (_event, file) => {
+    if (file !== basename(specPath)) return;
+    clearTimeout(settling);
+    settling = setTimeout(() => void triggerGeneration(), 150);
   });
 
   console.info(`${timestamp()} ${checkMark} Watching openapi.cache.json for changes...`);
 
   const shutdown = () => {
-    void watcher.close();
+    watcher.close();
     process.exit(0);
   };
 

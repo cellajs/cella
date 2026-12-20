@@ -1,0 +1,16 @@
+diff --git a/src/common.js b/src/common.js
+index 141cb578b7722324d8e1799b2a41bac473f6a9c1..eab06950a9c2298399ca9fa154e4e49f182fe6b2 100644
+--- a/src/common.js
++++ b/src/common.js
+@@ -11,7 +11,10 @@ function setup(env) {
+ 	createDebug.disable = disable;
+ 	createDebug.enable = enable;
+ 	createDebug.enabled = enabled;
+-	createDebug.humanize = require('ms');
++	createDebug.humanize = (ms) => {
++		for (const [unit, size] of [['d', 864e5], ['h', 36e5], ['m', 6e4], ['s', 1e3]]) if (Math.abs(ms) >= size) return Math.round(ms / size) + unit;
++		return ms + 'ms';
++	};
+ 	createDebug.destroy = destroy;
+ 
+ 	Object.keys(env).forEach(key => {
