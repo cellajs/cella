@@ -67,7 +67,8 @@ const send = async (request: Request): Promise<Response> => {
   let response: Response;
 
   try {
-    response = await fetch(new Request(request, { signal: AbortSignal.any([request.signal, unreachable.signal]) }));
+    // Firefox takes `keepalive` from the fetch call alone, never from the request
+    response = await fetch(request, { signal: AbortSignal.any([request.signal, unreachable.signal]), keepalive: request.keepalive });
     noteServerDate(response.headers.get('date'), sentAt);
     if (!isRead(request)) noteOwnWrite(response.headers.get('x-request-id'));
     clearTimeout(slowResponse);
@@ -100,7 +101,9 @@ const send = async (request: Request): Promise<Response> => {
 
 /** A read the read rate limit refuses waits and goes again, until it is let through or its signal aborts. */
 export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-  const request = new Request(input, { ...init, credentials: 'include' });
+  // Firefox drops `keepalive` from a request built from another one
+  const keepalive = input instanceof Request ? input.keepalive : init?.keepalive;
+  const request = new Request(input, { ...init, credentials: 'include', keepalive });
   // Only a page that hears of a new release names its own: the API then answers `update_required` to a request it cannot read.
   if (takesUpdates()) request.headers.set(releaseHeader, __APP_VERSION__);
   // With this header the API reads only the embedded session; the token stays empty until the handoff.
