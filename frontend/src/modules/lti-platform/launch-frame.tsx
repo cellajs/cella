@@ -1,15 +1,28 @@
 // review:unreviewed
 
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LtiResourceLink } from 'sdk';
+import { presentationChangedSubject, type presentationChangeSchema, presentationSubject, readySubject } from 'shared/embedded-presentation';
+import type { z } from 'zod';
 import { getErrorInfo } from '~/lib/get-error-info';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { Spinner } from '~/modules/common/spinner';
+import { uiStore } from '~/modules/common/ui-store';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
+import { answerPresentationMessage, type FramePresentation } from '~/modules/lti-platform/frame-presentation';
 import { answerStorageMessage, type PlatformStorage } from '~/modules/lti-platform/platform-storage';
 import { type ResourceLinkChannel, useStartLtiLaunchMutation } from '~/modules/lti-platform/query';
 import { Button } from '~/modules/ui/button';
+
+/** How long the status stays after the frame's last page load, for an LTI tool that never asked how to present itself. */
+const quietMs = 300;
+
+/** The same wait for an LTI tool that asked: its ready message lifts the status sooner. */
+const readyWaitMs = 3000;
+
+/** How long after the launch started the status lifts, whatever the frame shows. */
+const maxCoverMs = 10_000;
 
 interface LtiLaunchFrameProps {
   channel: ResourceLinkChannel;
@@ -23,6 +36,9 @@ export function LtiLaunchFrame({ channel, resourceLink }: LtiLaunchFrameProps) {
   const { mutate, data: launch, error } = useStartLtiLaunchMutation();
   // Kept across StrictMode's simulated remount: the remount starts no second launch
   const startedForRef = useRef<string | null>(null);
+  // The launch whose frame shows: the status covers the frame of any other, as after "try again"
+  const [shownUrl, setShownUrl] = useState<string | null>(null);
+  const covered = !launch || shownUrl !== launch.url;
 
   const start = () =>
     mutate({ path: { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel), ltiResourceLinkId: resourceLink.id } });
@@ -35,16 +51,61 @@ export function LtiLaunchFrame({ channel, resourceLink }: LtiLaunchFrameProps) {
     startOnMount();
   }, [resourceLink.id]);
 
+  // One launch's talk with its frame: platform storage, how the LTI tool presents itself, and when the status lifts.
   useEffect(() => {
-    if (!launch) return;
+    const frame = frameRef.current;
+    if (!launch || !frame) return;
     const storage: PlatformStorage = new Map();
-    const onMessage = (event: MessageEvent) => {
-      const frame = frameRef.current?.contentWindow ?? null;
-      const reply = answerStorageMessage(event, { frame, storage });
-      if (reply) frame?.postMessage(reply.message, reply.targetOrigin);
+    const startedAt = Date.now();
+    let lifted = false;
+    let askedOrigin: string | null = null;
+    let waitTimer: number | undefined;
+
+    const lift = () => {
+      lifted = true;
+      setShownUrl(launch.url);
     };
+    const liftAfter = (ms: number) => {
+      window.clearTimeout(waitTimer);
+      if (!lifted) waitTimer = window.setTimeout(lift, ms);
+    };
+    const deadlineTimer = window.setTimeout(lift, maxCoverMs);
+
+    // A launch page that forwards while it loads fires no load event: each load is a page that stays
+    const onLoad = () => liftAfter(askedOrigin ? readyWaitMs : quietMs);
+
+    const presentation = (): FramePresentation => ({
+      color_scheme: uiStore.getState().mode,
+      covered: !lifted,
+      cover_timeout_ms: lifted ? 0 : Math.max(0, startedAt + maxCoverMs - Date.now()),
+    });
+    const onMessage = (event: MessageEvent) => {
+      const source = frame.contentWindow;
+      const answer = answerPresentationMessage(event, { frame: source, presentation });
+      if (answer?.subject === presentationSubject) {
+        askedOrigin = answer.targetOrigin;
+        liftAfter(readyWaitMs);
+      }
+      if (answer?.subject === readySubject) lift();
+      const reply = answer ?? answerStorageMessage(event, { frame: source, storage });
+      if (reply) source?.postMessage(reply.message, reply.targetOrigin);
+    };
+
+    const stopFollowingMode = uiStore.subscribe((state, prev) => {
+      if (!askedOrigin || state.mode === prev.mode) return;
+      const change: z.input<typeof presentationChangeSchema> = { subject: presentationChangedSubject, color_scheme: state.mode };
+      frame.contentWindow?.postMessage(change, askedOrigin);
+    });
+
+    frame.addEventListener('load', onLoad);
     window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
+    return () => {
+      frame.removeEventListener('load', onLoad);
+      window.removeEventListener('message', onMessage);
+      stopFollowingMode();
+      window.clearTimeout(waitTimer);
+      window.clearTimeout(deadlineTimer);
+    };
   }, [launch]);
 
   if (error) {
@@ -58,24 +119,26 @@ export function LtiLaunchFrame({ channel, resourceLink }: LtiLaunchFrameProps) {
     );
   }
 
-  if (!launch) {
-    return (
-      <div role="status" className="flex flex-col items-center gap-4 p-8">
-        <Spinner />
-        <p className="text-muted-foreground text-sm">{t('c:lti_launch_loading', { name: resourceLink.title })}</p>
-      </div>
-    );
-  }
-
   return (
-    <iframe
-      ref={frameRef}
-      key={launch.url}
-      src={launch.url}
-      title={resourceLink.title}
-      sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-downloads"
-      allow="fullscreen; clipboard-write"
-      className="h-[calc(100dvh-12rem)] min-h-96 w-full border-0"
-    />
+    <div className="relative h-[calc(100dvh-12rem)] min-h-96">
+      {launch && (
+        <iframe
+          ref={frameRef}
+          key={launch.url}
+          src={launch.url}
+          title={resourceLink.title}
+          sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-downloads"
+          allow="fullscreen; clipboard-write"
+          inert={covered}
+          className="absolute inset-0 size-full border-0"
+        />
+      )}
+      {covered && (
+        <div role="status" className="bg-background absolute inset-0 flex flex-col items-center gap-4 p-8">
+          <Spinner noDelay />
+          <p className="text-muted-foreground text-sm">{t('c:lti_launch_loading', { name: resourceLink.title })}</p>
+        </div>
+      )}
+    </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { html } from 'hono/html';
 import { appConfig } from 'shared';
+import { presentationSubject } from 'shared/embedded-presentation';
 import type { RequestContext } from '#/core/context';
 import { i18n } from '#/lib/i18n';
 import { anyFrameAncestor, protocolPage, refusalPage } from '#/lib/protocol-page';
@@ -32,7 +33,10 @@ export type StorageExchange = {
     }
 );
 
-/** Outside a frame the script only shows the unframed text. */
+/**
+ * Outside a frame the script only shows the unframed text.
+ * In a frame it first asks the platform how the app presents itself: a platform that knows the question keeps its loader over the frame until the app says ready.
+ */
 const storageScript = `const output = document.getElementById('status');
 const data = JSON.parse(output.dataset.exchange);
 const put = data.value !== undefined;
@@ -80,6 +84,7 @@ const platformStorage = () => {
 };
 if (window.parent === window) output.textContent = data.unframed;
 else {
+  window.parent.postMessage({ subject: '${presentationSubject}', message_id: 'launch' }, '*');
   const held = ownStorage();
   if (held) proceed(held);
   else platformStorage();

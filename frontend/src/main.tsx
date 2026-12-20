@@ -17,12 +17,14 @@ import { client } from 'sdk/client.gen';
 import { appConfig } from 'shared';
 import { pageOrganizationHeader } from 'shared/page-organization';
 import { createClientConfig } from '~/lib/api-client';
+import { isEmbedded } from '~/lib/embedded-context';
 import { initInputModality } from '~/lib/input-modality';
 import { memoryBoot } from '~/lib/memory-boot';
 import { reportReactError, reportRejectedResponse } from '~/lib/monitoring';
 import { ToasterProvider } from '~/modules/common/toaster/toaster-provider';
 import { AppRouter } from '~/modules/shell/app-router';
 import { initCutTextTitle } from '~/modules/shell/cut-text-title';
+import { initEmbeddedPresentation } from '~/modules/shell/init-embedded-presentation';
 import { initFaviconBadge } from '~/modules/shell/init-favicon-badge';
 import { ReloadPrompt } from '~/modules/shell/reload-prompt';
 import { initTextEditingObserver } from '~/modules/shell/text-editing-observer';
@@ -58,6 +60,7 @@ initTextEditingObserver();
 initInputModality();
 initCutTextTitle();
 initThemer();
+if (isEmbedded) void initEmbeddedPresentation();
 
 // Removes the service workers a `pnpm offline` run left behind.
 if (import.meta.env.DEV && 'serviceWorker' in navigator) {

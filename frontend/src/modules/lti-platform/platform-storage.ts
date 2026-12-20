@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { isRecord } from 'shared/utils/as-record';
+import { presentationSubjects } from '~/modules/lti-platform/frame-presentation';
 
 /** Values the framed LTI tool put, by origin and then by key; they last as long as the frame. */
 export type PlatformStorage = Map<string, Map<string, string>>;
@@ -43,7 +44,9 @@ export function answerStorageMessage(event: Pick<MessageEvent, 'data' | 'origin'
 
   if (!supportedSubjects.includes(subject)) return refuse('unsupported_subject', `${subject} is not supported`);
   if (typeof messageId !== 'string' && typeof messageId !== 'number') return refuse('bad_request', 'message_id is required');
-  if (subject === 'lti.capabilities') return reply({ supported_messages: supportedSubjects.map((supported) => ({ subject: supported })) });
+  if (subject === 'lti.capabilities') {
+    return reply({ supported_messages: [...supportedSubjects, ...presentationSubjects].map((supported) => ({ subject: supported })) });
+  }
 
   const { key, value } = data;
   if (typeof key !== 'string' || !key) return refuse('bad_request', 'key must be a non-empty string');

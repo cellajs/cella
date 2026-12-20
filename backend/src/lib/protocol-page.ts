@@ -44,6 +44,7 @@ export const protocolPage = (ctx: RequestContext, { body, script, frameAncestors
 <html lang="${appConfig.defaultLanguageCode}">
   <head>
     <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
     <title>${appConfig.name}</title>
     <style>${raw(pageStyle)}</style>
   </head>
