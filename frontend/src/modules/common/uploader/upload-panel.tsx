@@ -18,7 +18,6 @@ import { SourceStage } from '~/modules/common/uploader/source-stage';
 import type { CustomUppy, CustomUppyFile, Plugins } from '~/modules/common/uploader/types';
 import { UploadFileRows } from '~/modules/common/uploader/upload-file-rows';
 import { type Source, SourcePicker, type SourceView, useUsableSources } from '~/modules/common/uploader/upload-sources';
-import { useQueueLanding } from '~/modules/common/uploader/use-queue-landing';
 import type { UppyEvents } from '~/modules/common/uploader/use-uppy-upload';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
@@ -142,11 +141,9 @@ const carriedFiles = (event: Event) => {
 function SourcesView({ uppy, files, hidden, sources, view, onView, onOpen, onLink }: SourcesViewProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
-  const flightsRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState(noDrag);
   const isUploading = useUppyState(uppy, (state) => Object.keys(state.currentUploads).length > 0);
   const hasFiles = files.length > 0;
-  useQueueLanding(uppy, slotRef, flightsRef);
 
   const { getRootProps, getInputProps } = useDropzone({
     noClick: true,
@@ -197,7 +194,6 @@ function SourcesView({ uppy, files, hidden, sources, view, onView, onOpen, onLin
           {drag.keepsSource && frame}
         </div>
         {!drag.keepsSource && frame}
-        <div ref={flightsRef} aria-hidden className="pointer-events-none absolute inset-0 z-20" />
       </div>
 
       {hasFiles && <QueueActions uppy={uppy} count={files.length} isUploading={isUploading} />}

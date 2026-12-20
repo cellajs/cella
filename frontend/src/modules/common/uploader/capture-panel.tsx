@@ -94,10 +94,7 @@ const startCards = {
   'screen-ended': { icon: MonitorOffIcon, title: 'c:sharing_stopped', text: null, action: 'c:share_again' },
 } as const satisfies Record<string, { icon: IconComponent; title: TKey; text: TKey | null; action: TKey }>;
 
-/**
- * A capture joins the queue the moment it is taken; the stream stays on until the view closes.
- * A stream that fails or ends, as by the browser's own stop button, shows a card that starts it again.
- */
+/** A capture joins the queue as it is taken and the stream stays on: one that fails or ends shows a card that starts it again. */
 function CaptureView({ controls, hasFiles }: { controls: CaptureControls; hasFiles: boolean }) {
   const { t } = useTranslation();
   const { kind, status, canRecord, stillLabel, start, stop } = controls;
@@ -126,7 +123,7 @@ function CaptureView({ controls, hasFiles }: { controls: CaptureControls; hasFil
     <div className="flex flex-col gap-4">
       {/* Until the first file a phone's picture fills the screen, its buttons at the foot */}
       <div
-        // A capture travels from the live picture into its row
+        // A drop's frame leaves a live picture in sight
         data-live-source={card ? undefined : controls.source}
         className={cn('bg-muted relative aspect-video overflow-hidden rounded-md', !hasFiles && 'max-sm:aspect-auto max-sm:flex-1')}
       >

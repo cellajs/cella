@@ -18,17 +18,16 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { objectEntries } from 'shared/utils/object-keys';
 import type { TKey } from '~/lib/i18n-locales';
+import { type AnnotationSize, annotationColors, annotationSizes } from '~/modules/common/annotator/annotation-layer';
 import {
-  type AnnotationColor,
-  type AnnotationLayer,
-  type AnnotationSize,
-  annotationColors,
-  annotationSizes,
-} from '~/modules/common/annotator/annotation-layer';
-import { type Annotator, type AnnotatorState, type AnnotatorTool, createAnnotator } from '~/modules/common/annotator/annotator';
+  type Annotator,
+  type AnnotatorState,
+  type AnnotatorTool,
+  createAnnotator,
+  type AnnotatorOptions as EngineOptions,
+} from '~/modules/common/annotator/annotator';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { Button } from '~/modules/ui/button';
-import { SegmentedControl, SegmentedControlItem } from '~/modules/ui/segmented-control';
 import { cn } from '~/utils/cn';
 
 const tools = [
@@ -40,35 +39,12 @@ const tools = [
   { tool: 'hide', label: 'c:annotate_hide', icon: EyeOffIcon, shortcut: 'H' },
 ] as const satisfies { tool: AnnotatorTool; label: TKey; icon: IconComponent; shortcut: string }[];
 
-const colorLabels = {
-  white: 'c:color_white',
-  black: 'c:color_black',
-  red: 'c:color_red',
-  yellow: 'c:color_yellow',
-  green: 'c:color_green',
-  blue: 'c:color_blue',
-  orange: 'c:color_orange',
-} satisfies Record<AnnotationColor, TKey>;
-
-const sizes = {
-  small: { label: 'c:size_small', dot: 'size-1.5' },
-  medium: { label: 'c:size_medium', dot: 'size-2.5' },
-  large: { label: 'c:size_large', dot: 'size-3.5' },
-} satisfies Record<AnnotationSize, { label: TKey; dot: string }>;
+const sizeDots = { small: 'size-1.5', medium: 'size-2.5', large: 'size-3.5' } satisfies Record<AnnotationSize, string>;
 
 const nextSize = { small: 'medium', medium: 'large', large: 'small' } satisfies Record<AnnotationSize, AnnotationSize>;
 
-interface UseAnnotatorOptions {
-  /** Read once, as the annotator opens. */
-  layer?: AnnotationLayer;
-  tool: AnnotatorTool;
-  cropAspectRatio?: number;
-  /** Called for an Escape that ends nothing in the annotator, with whether the layer changed; without it that Escape goes on to the dialog. */
-  onEscape?: (dirty: boolean) => void;
-}
-
 /** An annotator mounted on `containerRef` for as long as `image` stays, and what its controls show; null until it is mounted. */
-export function useAnnotator(image: Blob, { layer, tool, cropAspectRatio, onEscape }: UseAnnotatorOptions) {
+export function useAnnotator(image: Blob, { layer, tool, cropAspectRatio, onEscape }: Omit<EngineOptions, 'onChange'>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [annotator, setAnnotator] = useState<Annotator | null>(null);
   const [state, setState] = useState<AnnotatorState | null>(null);
@@ -168,16 +144,6 @@ function CropOptions({ annotator, state }: ControlsProps) {
         <RotateCwSquareIcon className="size-4" aria-hidden="true" />
         {t('c:rotate_right')}
       </Toolbar.Button>
-      <SegmentedControl
-        size="xs"
-        aria-label={t('c:crop_shape')}
-        className="pointer-coarse:h-10"
-        value={state.square ? 'square' : 'free'}
-        onValueChange={(value) => annotator.setSquare(value === 'square')}
-      >
-        <SegmentedControlItem value="free">{t('c:crop_free')}</SegmentedControlItem>
-        <SegmentedControlItem value="square">{t('c:crop_square')}</SegmentedControlItem>
-      </SegmentedControl>
       <Toolbar.Button
         render={<Button variant="ghost" size="xs" />}
         className="data-disabled:opacity-50 pointer-coarse:h-11"
@@ -190,10 +156,7 @@ function CropOptions({ annotator, state }: ControlsProps) {
   );
 }
 
-/**
- * What the picked tool takes below the picture: the seven colours and three sizes of the selected shape or the next one,
- * or under the crop tool its turn, shape and reset. A crop held to an aspect ratio takes none of them.
- */
+/** What the picked tool takes below the picture: colours and sizes, or the crop's turn and reset, which a crop held to an aspect ratio leaves out. */
 export function AnnotatorOptions({ annotator, state, lockedCrop = false }: ControlsProps & { lockedCrop?: boolean }) {
   const { t } = useTranslation();
 
@@ -205,7 +168,7 @@ export function AnnotatorOptions({ annotator, state, lockedCrop = false }: Contr
       {objectEntries(annotationColors).map(([color, hex]) => (
         <Toolbar.Button
           key={color}
-          aria-label={t(colorLabels[color])}
+          aria-label={t(`c:color_${color}`)}
           aria-pressed={state.color === color}
           className={cn(targetClassName, 'group/swatch focus-effect flex items-center justify-center rounded-full')}
           onClick={() => annotator.setColor(color)}
@@ -219,16 +182,16 @@ export function AnnotatorOptions({ annotator, state, lockedCrop = false }: Contr
       <Toolbar.Separator className="bg-border mx-1 h-5 w-px shrink-0" />
       {/* One size button under a finger, which steps through the three: seven colours and three sizes at 44 px pass a phone's width */}
       <Toolbar.Button
-        aria-label={t(sizes[state.size].label)}
+        aria-label={t(`c:size_${state.size}`)}
         className={cn(targetClassName, 'focus-effect bg-secondary hidden items-center justify-center rounded-full pointer-coarse:flex')}
         onClick={() => annotator.setSize(nextSize[state.size])}
       >
-        <span className={cn('bg-foreground rounded-full', sizes[state.size].dot)} />
+        <span className={cn('bg-foreground rounded-full', sizeDots[state.size])} />
       </Toolbar.Button>
       {annotationSizes.map((size) => (
         <Toolbar.Button
           key={size}
-          aria-label={t(sizes[size].label)}
+          aria-label={t(`c:size_${size}`)}
           aria-pressed={state.size === size}
           className={cn(
             targetClassName,
@@ -236,7 +199,7 @@ export function AnnotatorOptions({ annotator, state, lockedCrop = false }: Contr
           )}
           onClick={() => annotator.setSize(size)}
         >
-          <span className={cn('bg-foreground rounded-full', sizes[size].dot)} />
+          <span className={cn('bg-foreground rounded-full', sizeDots[size])} />
         </Toolbar.Button>
       ))}
     </Toolbar.Root>
@@ -249,7 +212,13 @@ export function AnnotatorSelectionActions({ annotator, state }: ControlsProps) {
   if (!state.selected) return null;
 
   return createPortal(
-    <Button variant="outline" size="icon-xs" aria-label={t('c:delete')} className="shadow-floating rounded-full" onClick={annotator.removeSelection}>
+    <Button
+      variant="outline"
+      size="icon-xs"
+      aria-label={t('c:delete')}
+      className="shadow-floating absolute bottom-1.5 left-1.5 rounded-full"
+      onClick={annotator.removeSelection}
+    >
       <Trash2Icon className="size-4" aria-hidden="true" />
     </Button>,
     annotator.selectionSlot,

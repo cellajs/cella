@@ -198,7 +198,7 @@ function LiveWaveform({ levels, listening = false, className }: LiveWaveformProp
   return (
     <span
       aria-hidden
-      // A recording travels from here into its row
+      // A drop's frame leaves a recording that runs in sight
       data-live-source={listening ? undefined : audioSource}
       className={cn(
         'flex min-w-0 items-center justify-end gap-[2px] overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_18%)]',

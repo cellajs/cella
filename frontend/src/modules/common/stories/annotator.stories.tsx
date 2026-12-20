@@ -13,13 +13,12 @@ import {
   AnnotatorTools,
   useAnnotator,
 } from '~/modules/common/annotator/annotator-controls';
-import { labelSize } from '~/modules/common/annotator/paint-annotations';
 import { Button } from '~/modules/ui/button';
 
 const sampleWidth = 640;
 const sampleHeight = 400;
 
-/** A drawn stand-in for a screenshot: a header bar, a sidebar, cards and some text. */
+/** A drawn stand-in for a screenshot: a header bar, a sidebar, a card and some text. */
 const samplePicture = () => {
   const canvas = document.createElement('canvas');
   canvas.width = sampleWidth;
@@ -33,14 +32,7 @@ const samplePicture = () => {
   context.fillStyle = '#e4e4e7';
   context.fillRect(0, 48, 140, sampleHeight - 48);
   context.fillStyle = '#ffffff';
-  for (const [x, y] of [
-    [164, 72],
-    [400, 72],
-    [164, 236],
-    [400, 236],
-  ]) {
-    context.fillRect(x, y, 212, 140);
-  }
+  context.fillRect(164, 72, 448, 304);
   context.fillStyle = '#fafafa';
   context.font = '600 18px sans-serif';
   context.fillText('Sample screenshot', 16, 30);
@@ -49,38 +41,6 @@ const samplePicture = () => {
   context.fillText('alex@example.com', 180, 100);
   context.fillText('Invoice 2026-114', 416, 100);
   return new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('No blob'))), 'image/png'));
-};
-
-/** A shape of each kind and a crop, as an earlier edit of the sample left them. */
-const sampleLayer = (): AnnotationLayer => {
-  const style = { color: 'red', size: 'medium', unit: sampleWidth } as const;
-  const text = 'Wrong total';
-  return {
-    turns: 0,
-    crop: { x: 150, y: 60, width: 476, height: 330 },
-    shapes: [
-      { type: 'hide', x: 176, y: 84, width: 140, height: 24, unit: sampleWidth },
-      { type: 'box', x: 400, y: 72, width: 212, height: 140, ...style },
-      { type: 'arrow', x: 300, y: 330, width: 90, height: -110, ...style },
-      {
-        type: 'pen',
-        x: 180,
-        y: 250,
-        width: 120,
-        height: 20,
-        points: [
-          { x: 0, y: 10 },
-          { x: 30, y: 0 },
-          { x: 60, y: 20 },
-          { x: 90, y: 0 },
-          { x: 120, y: 10 },
-        ],
-        ...style,
-        color: 'blue',
-      },
-      { type: 'text', x: 180, y: 320, text, ...labelSize(text, style, getComputedStyle(document.body).fontFamily), ...style, color: 'yellow' },
-    ],
-  };
 };
 
 interface Saved {
@@ -95,9 +55,9 @@ interface EditorProps {
   onSave: (saved: Saved) => void;
 }
 
-function Editor({ picture, layer, tool, cropAspectRatio, onSave }: EditorProps & { picture: Blob; layer?: AnnotationLayer }) {
+function Editor({ picture, tool, cropAspectRatio, onSave }: EditorProps & { picture: Blob }) {
   const { t } = useTranslation();
-  const { containerRef, annotator, state } = useAnnotator(picture, { layer, tool, cropAspectRatio });
+  const { containerRef, annotator, state } = useAnnotator(picture, { tool, cropAspectRatio });
 
   const save = () => {
     if (annotator) void annotator.save().then(onSave, (error) => console.error('Failed to save the picture:', error));
@@ -130,22 +90,14 @@ function Editor({ picture, layer, tool, cropAspectRatio, onSave }: EditorProps &
   );
 }
 
-interface AnnotatorStoryProps extends EditorProps {
-  /** Opens with the shapes and the crop of an earlier edit. */
-  edited: boolean;
-}
-
-function AnnotatorStory({ edited, ...props }: AnnotatorStoryProps) {
-  const [opened, setOpened] = useState<{ picture: Blob; layer?: AnnotationLayer } | null>(null);
+function AnnotatorStory(props: EditorProps) {
+  const [picture, setPicture] = useState<Blob | null>(null);
 
   useEffect(() => {
-    void samplePicture().then(
-      (picture) => setOpened({ picture, layer: edited ? sampleLayer() : undefined }),
-      (error) => console.error('Failed to draw the sample picture:', error),
-    );
-  }, [edited]);
+    void samplePicture().then(setPicture, (error) => console.error('Failed to draw the sample picture:', error));
+  }, []);
 
-  return opened && <Editor {...opened} {...props} />;
+  return picture && <Editor picture={picture} {...props} />;
 }
 
 const onSave = fn<(saved: Saved) => void>();
@@ -158,7 +110,7 @@ const meta = {
   title: 'common/Annotator',
   component: AnnotatorStory,
   parameters: { layout: 'centered' },
-  args: { tool: 'text', edited: false, onSave },
+  args: { tool: 'text', onSave },
 } satisfies Meta<typeof AnnotatorStory>;
 
 export default meta;
@@ -166,9 +118,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
-
-/** Reopened on what an earlier edit drew: each shape can be selected, and the crop tool shows the whole picture with its frame. */
-export const Edited: Story = { args: { edited: true } };
 
 export const Crop: Story = { args: { tool: 'crop' } };
 

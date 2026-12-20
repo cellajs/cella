@@ -30,7 +30,7 @@ interface WaveformProps {
   /** Sizes the room the bars take. */
   className: string;
   /** For the bars themselves, as wide as they draw: a player makes them its seek slider. */
-  barsProps?: ComponentProps<'span'> & { [data: `data-${string}`]: string };
+  barsProps?: ComponentProps<'span'>;
 }
 
 /** Bars of 3 px, 2 px apart, never stretched; they fill up to `--played`, a share from 0 to 1 an ancestor sets. */
