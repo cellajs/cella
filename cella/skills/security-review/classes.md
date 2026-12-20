@@ -456,13 +456,14 @@ One class is one review iteration. A class names no files. Its `Search` line giv
 
 ### F1 Supply chain and build integrity
 - **Gain:** secret exposure, code execution.
-- **Merges:** `minimumReleaseAge: 1440`, `blockExoticSubdeps`, `allowBuilds`, the lockfile, `pnpm cella audit`, overrides hygiene, third-party scripts in the browser (Gleap, Sentry's browser SDK), locale and font loading, subresource integrity, base images by digest (infra G12), CI tokens, lefthook.
+- **Merges:** `minimumReleaseAge: 1440`, `trustPolicy: no-downgrade`, `blockExoticSubdeps`, `allowBuilds`, the lockfile, `pnpm cella audit`, overrides hygiene, third-party scripts in the browser (Gleap, Sentry's browser SDK), locale and font loading, subresource integrity, base images by digest (infra G12), CI tokens, lefthook.
 - **Advisories:** 10 (the 2026 `@tanstack/*` malware release, playwright downloads without certificate verification, otel module generation).
-- **Search:** start in `.github/`, `pnpm-workspace.yaml`, `lefthook.yaml` and every `Dockerfile`; grep `minimumReleaseAge`, `allowBuilds`, `blockExoticSubdeps`, `packageManager`, `frontendCsp`. In cella-cli, `src/infra/`: its Dockerfiles and `FRONTEND_CSP`. `pnpm cella audit` lives in `@cellajs/cli`.
+- **Search:** start in `.github/`, `pnpm-workspace.yaml`, `lefthook.yaml` and every `Dockerfile`; grep `minimumReleaseAge`, `trustPolicy`, `allowBuilds`, `blockExoticSubdeps`, `packageManager`, `frontendCsp`. In cella-cli, `src/infra/`: its Dockerfiles and `FRONTEND_CSP`. `pnpm cella audit` lives in `@cellajs/cli`.
 - **Holds:**
   - Fresh release blocked: `minimumReleaseAge: 1440` refuses a version published under a day ago.
+  - Publish with a stolen token: `trustPolicy: no-downgrade` refuses a version with less publish evidence (a trusted publisher, provenance) than an earlier version of its package has; `trustPolicyExclude` names the versions let through.
   - Exotic transitive sources (git, tarball URLs): `blockExoticSubdeps`.
-  - Install scripts: only esbuild and lefthook may build; images install with `--ignore-scripts` and `--frozen-lockfile`.
+  - Install scripts: `allowBuilds` refuses every package that asks to build; images install with `--ignore-scripts` and `--frozen-lockfile`.
   - CI: `permissions: {}` at the top; jobs `contents: read`; every third-party `uses:` is a 40-character SHA with a tag comment; the trigger is `pull_request` only (no `pull_request_target`); heavy jobs run only for same-repo branches; the privileged-changes step of `lint` and `release-applied` hold no secret.
   - Browser: `script-src 'self'`, with `*.gleap.io` under `has.chatSupport`, no `unsafe-inline` for scripts, `object-src 'none'`, `font-src 'self' data:`. Fonts are self-hosted (`frontend/index.html`). Gleap and Sentry's browser SDK are npm packages bundled by Vite (`frontend/src/modules/common/chat-support/gleap-support.ts`, `frontend/src/lib/monitoring.ts`). They carry lockfile integrity, not a script tag.
   - The infra review (`INFRA_ADVERSARIAL_REVIEW.md`: the F2 line on a compromised build dependency, which reaches a builder that holds no key; G1; G12), cited and not redone.
