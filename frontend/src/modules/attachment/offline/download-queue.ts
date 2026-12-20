@@ -5,10 +5,14 @@ import type { Attachment } from 'sdk';
 import { appConfig } from 'shared';
 import { attachmentsDb, type DownloadQueueEntry, type DownloadStatus } from '~/modules/attachment/offline/attachments-db';
 
-/** Counts an attempt only when the row was `pending`: two tabs that claim it together count one. */
-async function transition(id: string, to: DownloadStatus): Promise<void> {
+/**
+ * Counts an attempt only when the row was `pending`: two tabs that claim it together count one.
+ * @param fileReplacedAt The stamp of the file a download ended for: an entry queued again for a later file stays as it is.
+ */
+async function transition(id: string, to: DownloadStatus, fileReplacedAt?: string | null): Promise<void> {
   try {
     await attachmentsDb.downloadQueue.update(id, (entry) => {
+      if (fileReplacedAt !== undefined && (entry.fileReplacedAt ?? null) !== fileReplacedAt) return;
       if (to === 'downloading' && entry.status === 'pending') entry.attempts += 1;
       entry.status = to;
     });
@@ -17,7 +21,7 @@ async function transition(id: string, to: DownloadStatus): Promise<void> {
   }
 }
 
-/** Adds each attachment once: the table keeps finished rows as the dedupe registry. */
+/** Adds each attachment once per file: the table keeps finished rows as the dedupe registry, and a replaced file is queued again. */
 async function enqueue(attachments: Attachment[], organizationId: string): Promise<void> {
   if (!attachments.length) return;
 
@@ -32,12 +36,14 @@ async function enqueue(attachments: Attachment[], organizationId: string): Promi
 
     const newEntries: DownloadQueueEntry[] = [];
     const revivedIds: string[] = [];
+    const replaced: Attachment[] = [];
 
     for (const attachment of attachments) {
       const existing = existingById.get(attachment.id);
 
       if (existing) {
-        if (existing.status === 'failed' && existing.attempts < config.downloadRetryAttempts) revivedIds.push(attachment.id);
+        if ((existing.fileReplacedAt ?? null) !== attachment.fileReplacedAt) replaced.push(attachment);
+        else if (existing.status === 'failed' && existing.attempts < config.downloadRetryAttempts) revivedIds.push(attachment.id);
         continue;
       }
 
@@ -48,10 +54,15 @@ async function enqueue(attachments: Attachment[], organizationId: string): Promi
         status: 'pending',
         queuedAt: new Date(),
         attempts: 0,
+        fileReplacedAt: attachment.fileReplacedAt,
       });
     }
 
     if (newEntries.length > 0) await addNew(newEntries);
+
+    for (const { id, fileReplacedAt } of replaced) {
+      await attachmentsDb.downloadQueue.update(id, { status: 'pending', attempts: 0, queuedAt: new Date(), fileReplacedAt });
+    }
 
     if (revivedIds.length > 0) {
       await attachmentsDb.downloadQueue.where('id').anyOf(revivedIds).modify({ status: 'pending' });

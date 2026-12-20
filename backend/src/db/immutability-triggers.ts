@@ -2,7 +2,7 @@
 
 import { getTableName } from 'drizzle-orm';
 import { appConfig, hierarchy, toColumnName } from 'shared';
-import { storageColumnsOf } from '#/db/storage-columns';
+import { holdsReplaceableFiles, replaceStampColumn, storageColumnsOf } from '#/db/storage-columns';
 import { entityTables } from '#/tables';
 
 const baseEntityColumns = ['id', 'tenant_id', 'entity_type', 'created_at', 'created_by'] as const;
@@ -30,29 +30,38 @@ interface ColumnRules {
   writeOnce?: readonly string[];
   /** Expiry columns, which only move earlier; null (no expiry) is the latest value. */
   onlyEarlier?: readonly string[];
+  /** Stamps of an act that repeats, which only move later; null (never) is the earliest value. */
+  onlyLater?: readonly string[];
   /** Maps of storage keys: an entry naming a stored object stays; a local one (`isLocalStorageKey`) may change. */
   keepsStoredKeys?: readonly string[];
+  /** The stamp whose move lets `keepsStoredKeys` entries change: a replace writes both. */
+  replaceStamp?: string;
 }
 
 /** The entries of `OLD.<col>` that name a stored object, as one jsonb object. */
-const storedKeysOf = (col: string) =>
+export const storedKeysOf = (col: string) =>
   `COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.${col}) AS stored
         WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb)`;
 
 /** Raises an unmapped SQLSTATE 23000: a refused update answers 500, and its log line names the trigger. */
-function buildFunctionSQL(functionName: string, { fixed = [], writeOnce = [], onlyEarlier = [], keepsStoredKeys = [] }: ColumnRules): string {
+function buildFunctionSQL(
+  functionName: string,
+  { fixed = [], writeOnce = [], onlyEarlier = [], onlyLater = [], keepsStoredKeys = [], replaceStamp }: ColumnRules,
+): string {
+  const unlessReplaced = replaceStamp ? ` AND NEW.${replaceStamp} IS NOT DISTINCT FROM OLD.${replaceStamp}` : '';
   const guard = [
     ...fixed.map((col) => `NEW.${col} IS DISTINCT FROM OLD.${col}`),
     ...writeOnce.map((col) => `(OLD.${col} IS NOT NULL AND NEW.${col} IS DISTINCT FROM OLD.${col})`),
     ...onlyEarlier.map((col) => `(OLD.${col} IS NOT NULL AND (NEW.${col} IS NULL OR NEW.${col} > OLD.${col}))`),
-    ...keepsStoredKeys.map((col) => `(NEW.${col} IS DISTINCT FROM OLD.${col} AND NOT NEW.${col} @> ${storedKeysOf(col)})`),
+    ...onlyLater.map((col) => `(OLD.${col} IS NOT NULL AND (NEW.${col} IS NULL OR NEW.${col} < OLD.${col}))`),
+    ...keepsStoredKeys.map((col) => `(NEW.${col} IS DISTINCT FROM OLD.${col} AND NOT NEW.${col} @> ${storedKeysOf(col)}${unlessReplaced})`),
   ].join('\n       OR ');
 
   return `
 CREATE OR REPLACE FUNCTION ${functionName}() RETURNS TRIGGER AS $$
 BEGIN
   IF ${guard} THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', '${[...fixed, ...writeOnce, ...onlyEarlier, ...keepsStoredKeys].join(', ')}', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', '${[...fixed, ...writeOnce, ...onlyEarlier, ...onlyLater, ...keepsStoredKeys].join(', ')}', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -107,11 +116,19 @@ const productRules: ColumnRules = { fixed: productImmutableColumns, writeOnce: [
 /** A product table that stores files in an attachment's shape also keeps which file a row names. */
 const productFileRules: ColumnRules = { ...productRules, fixed: [...productImmutableColumns, 'bucket_name'], keepsStoredKeys: ['keys'] };
 
+/** A file table with the replace stamp: a stored key leaves a row only in the write that moves the stamp later. */
+const replaceableFileRules: ColumnRules = { ...productFileRules, onlyLater: [replaceStampColumn], replaceStamp: replaceStampColumn };
+
 const storesFiles = (tableName: string) => ['bucket_name', 'keys'].every((column) => storageColumnsOf(tableName).includes(column));
+
+const productFunctionName = (tableName: string) => {
+  if (!storesFiles(tableName)) return 'product_entity_immutable_keys';
+  return holdsReplaceableFiles(tableName) ? 'product_replaceable_file_immutable_keys' : 'product_file_immutable_keys';
+};
 
 const productConfigs: TableImmutabilityConfig[] = appConfig.productEntityTypes.map((t) => {
   const tableName = getTableName(entityTables[t]);
-  return { tableName, functionName: storesFiles(tableName) ? 'product_file_immutable_keys' : 'product_entity_immutable_keys' };
+  return { tableName, functionName: productFunctionName(tableName) };
 });
 
 const membershipConfigs: TableImmutabilityConfig[] = [
@@ -184,6 +201,7 @@ export const allImmutabilityFunctionsSQL: string[] = [
   buildFunctionSQL('base_entity_immutable_keys', { fixed: baseEntityColumns }),
   buildFunctionSQL('product_entity_immutable_keys', productRules),
   buildFunctionSQL('product_file_immutable_keys', productFileRules),
+  buildFunctionSQL('product_replaceable_file_immutable_keys', replaceableFileRules),
   buildFunctionSQL('membership_immutable_keys', { fixed: membershipImmutableColumns }),
   // The address is who may claim the role.
   buildFunctionSQL('invitation_immutable_keys', { fixed: [...invitationImmutableColumns, 'email'] }),

@@ -42,18 +42,19 @@ export function useSearchParams<S extends ListSearchSchema>({ schema, from, save
 
   const setSearch = (newValues: Partial<T>) => {
     // Only the keys asked for: a second write in the same tick holds a stale `currentSearch`, and would undo the first
+    const kept: Partial<T> = {};
     const written: Partial<T> = {};
     for (const key of objectKeys(newValues)) {
       const value = newValues[key];
-      // An empty value is absent in the URL; the route's zod defaults fill it back in on read
-      const isEmpty = value === '' || (Array.isArray(value) && value.length === 0);
-      written[key] = isEmpty ? undefined : value;
+      // An empty value is absent in the URL; the state holds what a read of the absent key gives: no string, an empty list
+      kept[key] = value === '' ? undefined : value;
+      written[key] = Array.isArray(value) && value.length === 0 ? undefined : kept[key];
     }
 
     // A list compares by content: the router writes it comma-separated
-    if (!objectKeys(written).some((key) => JSON.stringify(written[key]) !== JSON.stringify(currentSearch[key]))) return;
+    if (!objectKeys(kept).some((key) => JSON.stringify(kept[key]) !== JSON.stringify(currentSearch[key]))) return;
 
-    setCurrentSearch((current) => ({ ...current, ...written }));
+    setCurrentSearch((current) => ({ ...current, ...kept }));
     if (saveDataInSearch) {
       void navigate({
         replace: true,

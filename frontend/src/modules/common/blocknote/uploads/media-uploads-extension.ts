@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { createExtension, createStore } from '@blocknote/core';
+import type { MediaLook } from 'shared/documents/blocknote-schema-configs';
 import { yjsMaxClaimedBlocks, yjsUploadsField } from 'shared/documents/yjs-protocol';
 import { isRecord } from 'shared/utils/as-record';
 import { isUuid } from 'shared/utils/entity-id';
@@ -19,11 +20,17 @@ export interface Uploader {
   name: string;
 }
 
+/** The block the added files go in at, and how a picture or a video among them shows. */
+export interface AddTarget {
+  blockId: string;
+  look: MediaLook;
+}
+
 interface MediaUploadsState {
   /** Blocks whose file uploads from this editor. */
   uploading: ReadonlySet<string>;
-  /** The block an open "Add files" dialog inserts at (`addFileBlocks`); null with no dialog open. */
-  addAt: string | null;
+  /** Where an open upload dialog adds its files (`addFileBlocks`); null with no such dialog open. */
+  addAt: AddTarget | null;
   /** The pasted content each uploading block came from, which a stored document holds until the file is in. */
   fallbacks: ReadonlyMap<string, Fallback>;
   /** Blocks whose file uploads in another editor, by the claims in the document's presence. */
@@ -71,9 +78,12 @@ export const flagUploading = (editor: AnyBlockNoteEditor, blockIds: string[], on
   });
 };
 
-/** Opens the upload dialog for files inserted at `blockId`; null closes the dialog. */
-export const setAddAt = (editor: AnyBlockNoteEditor, blockId: string | null) => {
-  uploadsStore(editor).setState((state) => (state.addAt === blockId ? state : { ...state, addAt: blockId }));
+/** Opens the upload dialog for files added at `addAt`; null closes the dialog. */
+export const setAddAt = (editor: AnyBlockNoteEditor, addAt: AddTarget | null) => {
+  uploadsStore(editor).setState((state) => {
+    const same = state.addAt?.blockId === addAt?.blockId && state.addAt?.look === addAt?.look;
+    return same ? state : { ...state, addAt };
+  });
 };
 
 /** Sets the fallback blocks of uploading blocks, by their index in `blockIds`; without `fallbackOf` drops them. */

@@ -54,14 +54,15 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const canonical = useQuery({ ...canonicalOptions, enabled: unfiltered, select: selectUnfilteredRows });
 
   const queryOptions = attachmentsListQueryOptions({ tenantId: channel.tenantId, organizationId, q, orderBy });
-  const filtered = useInfiniteRows({ ...queryOptions, enabled: !unfiltered });
+  // No placeholder: after the unfiltered list it would be an earlier search's answer. The table keeps the rows it showed.
+  const filtered = useInfiniteRows({ ...queryOptions, enabled: !unfiltered, placeholderData: undefined });
 
   // The canonical query holds every row: its paging has no next page.
   const { isLoading, isFetching, error } = canonical;
   const paging = unfiltered ? { isLoading, isFetching, error, hasNextPage: false } : filtered.paging;
   const rows = unfiltered ? canonical.data : filtered.rows;
   const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '' } });
-  const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(rows, filters.filterKey);
+  const selection = useRowSelection(rows);
 
   const onCellEdit = (attachment: Attachment, { columnKey }: CellEdit) => {
     if (columnKey === 'name') updateAttachment.mutate({ id: attachment.id, ops: { name: attachment.name } });
@@ -74,7 +75,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
       <AttachmentsTableBar
         searchVars={{ q, orderBy }}
         queryKey={unfiltered ? canonicalOptions.queryKey : queryOptions.queryKey}
-        {...{ channel, selected, filters, setSearch, columnState, clearSelection }}
+        {...{ channel, selection, filters, setSearch, columnState }}
       />
       <SearchScope q={q}>
         <DataTable<Attachment>
@@ -86,8 +87,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
             paging,
             isFiltered: filters.isFiltered,
             onResetFilters: filters.onResetFilters,
-            selectedRows: selectedRowIds,
-            onSelectedRowsChange,
+            selection,
             sortColumns,
             onSortColumnsChange,
             emptyContent,

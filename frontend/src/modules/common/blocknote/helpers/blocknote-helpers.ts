@@ -15,9 +15,9 @@ export const getHeadlessEditor = () => {
   return headlessEditor;
 };
 
-/** `includeWrapped` also matches media inside the target and file blocks without a preview. */
+/** `includeWrapped` also matches media inside the target and file blocks without a preview. A link's tile is no media: its click opens the page. */
 export const findClickedMediaBlockId = (target: EventTarget, { includeWrapped = false } = {}): string | null => {
-  if (!(target instanceof Element)) return null;
+  if (!(target instanceof Element) || target.closest('[data-link-card]')) return null;
   const media =
     target.closest('img, video, audio, .bn-file-tile-face') ??
     (includeWrapped ? (target.querySelector('img, video, audio') ?? target.closest('.bn-file-block-content-wrapper')) : null);

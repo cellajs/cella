@@ -20,7 +20,7 @@ import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type UsersTableBarProps = BaseTableBarProps<BaseUser, UsersSearch>;
 
-export function UsersTableBar({ selected, queryKey, searchVars, filters, setSearch, columnState, clearSelection }: UsersTableBarProps) {
+export function UsersTableBar({ selection, queryKey, searchVars, filters, setSearch, columnState }: UsersTableBarProps) {
   const { t } = useTranslation();
 
   const total = useListQueryTotal(queryKey);
@@ -53,14 +53,14 @@ export function UsersTableBar({ selected, queryKey, searchVars, filters, setSear
       id: 'delete-users',
       triggerRef: deleteButtonRef,
       resource: 'c:user',
-      count: selected.length,
-      content: <DeleteUsers users={selected} onDeleted={clearSelection} />,
+      count: selection.rows.length,
+      content: <DeleteUsers users={selection.rows} onDeleted={selection.clear} />,
       description: (
         <NamedText
           i18nKey="c:confirm.delete_resource"
           values={{
-            name: selected.map((user) => user.email ?? user.name),
-            resource: t('c:user', { count: selected.length }),
+            name: selection.rows.map((user) => user.email ?? user.name),
+            resource: t('c:user', { count: selection.rows.length }),
           }}
         />
       ),
@@ -68,7 +68,7 @@ export function UsersTableBar({ selected, queryKey, searchVars, filters, setSear
 
   return (
     <TableBarShell
-      {...{ filters, searchVars, total }}
+      {...{ filters, searchVars, total, queryKey }}
       viewMenu={columnState}
       resource="c:user"
       searchName="userSearch"
@@ -85,11 +85,8 @@ export function UsersTableBar({ selected, queryKey, searchVars, filters, setSear
         )
       }
       searchFilters={searchFilters}
-      selection={{
-        count: selected.length,
-        onClear: clearSelection,
-        children: <TableBarButton ref={deleteButtonRef} variant="destructive" onClick={confirmDelete} icon={TrashIcon} label={t('c:delete')} />,
-      }}
+      selection={selection}
+      selectionActions={<TableBarButton ref={deleteButtonRef} variant="destructive" onClick={confirmDelete} icon={TrashIcon} label={t('c:delete')} />}
       after={<div ref={inviteContainerRef} className="empty:hidden" />}
     />
   );

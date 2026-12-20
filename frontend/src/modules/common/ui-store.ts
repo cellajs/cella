@@ -32,6 +32,10 @@ interface UIStoreState {
 
   focusView: boolean;
   setFocusView: (focusView: boolean) => void;
+
+  /** The input picked for recordings; null for the browser's default. */
+  microphoneId: string | null;
+  setMicrophoneId: (microphoneId: string) => void;
 }
 
 const browserMode = globalThis.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -43,6 +47,7 @@ const initStore = {
   publicAlertsSeen: [],
   hintsSeen: [],
   focusView: false,
+  microphoneId: null,
 } satisfies Partial<UIStoreState>;
 
 /** UI store for state that identifies no user. */
@@ -75,6 +80,9 @@ export const useUIStore = create<UIStoreState>()(
         setFocusView: (focusView) => {
           if (focusView !== get().focusView) set({ focusView });
         },
+        setMicrophoneId: (microphoneId) => {
+          if (microphoneId !== get().microphoneId) set({ microphoneId });
+        },
       })),
       {
         version: 1,
@@ -85,6 +93,7 @@ export const useUIStore = create<UIStoreState>()(
           contrast: state.contrast,
           publicAlertsSeen: state.publicAlertsSeen,
           hintsSeen: state.hintsSeen,
+          microphoneId: state.microphoneId,
         }),
         storage: createJSONStorage(() => (memoryBoot ? memoryStorage(localStorage) : localStorage)),
       },

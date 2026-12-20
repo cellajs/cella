@@ -6,8 +6,8 @@ import { maxWalkedBlockLevels } from './document-limits.ts';
 import {
   attachmentIdOf,
   type DescriptionBlock,
+  holdsAttachment,
   inlineTextFromBlock,
-  mediaBlockTypes,
   parseBlocks,
   searchableTextFromBlocks,
 } from './text-from-block.ts';
@@ -32,9 +32,9 @@ const emptyDescriptionCounts = (): DescriptionCounts => ({
 
 const isMediaOrBlankLine = (block: DescriptionBlock) =>
   !block.children?.length &&
-  (mediaBlockTypes.has(block.type) || (block.type !== 'checklistItem' && Array.isArray(block.content) && !inlineTextFromBlock(block)));
+  (holdsAttachment(block.type) || (block.type !== 'checklistItem' && Array.isArray(block.content) && !inlineTextFromBlock(block)));
 
-/** `attachmentCount` counts every media block with a reference; `attachments` collects only attachment ids. */
+/** `attachmentCount` counts every media block and link card with a reference; `attachments` collects only attachment ids. */
 export const countDescriptionBlocks = (blocks: DescriptionBlock[]): DescriptionCounts => {
   const counts = emptyDescriptionCounts();
   const source = attempt(
@@ -52,7 +52,7 @@ export const countDescriptionBlocks = (blocks: DescriptionBlock[]): DescriptionC
         counts.checkboxCount++;
         if (block.props?.checked) counts.checkedCount++;
       }
-      if (mediaBlockTypes.has(block.type) && block.props) {
+      if (holdsAttachment(block.type) && block.props) {
         const url = block.props.url;
         if (typeof url === 'string' && url.trim().length > 0) counts.attachmentCount++;
         const attachmentId = attachmentIdOf(block.props);

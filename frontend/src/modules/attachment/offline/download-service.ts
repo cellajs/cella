@@ -5,8 +5,8 @@ import { liveQuery, type Subscription } from 'dexie';
 import type { Attachment } from 'sdk';
 import { appConfig } from 'shared';
 import { hasCloudFile } from 'shared/storage-key';
-import { type CloudFileVariant, getCloudUrl, getVariantKey } from '~/modules/attachment/file-url';
-import { attachmentsDb } from '~/modules/attachment/offline/attachments-db';
+import { getCloudUrl, getVariantKey } from '~/modules/attachment/file-url';
+import { attachmentsDb, type BlobVariant } from '~/modules/attachment/offline/attachments-db';
 import { downloadQueue } from '~/modules/attachment/offline/download-queue';
 import {
   currentOfflineFilesTier,
@@ -26,6 +26,9 @@ import { queryClient } from '~/query/query-client';
 import { onRowsRemoved, onSyncedRows } from '~/query/sync/sync-events';
 import { rowIdsOf } from '~/query/writes/mutation-variables';
 
+/** The cloud variants a device keeps as blobs. */
+type StoredVariant = Exclude<BlobVariant, 'raw'>;
+
 const matchesMimePattern = (mimeType: string, pattern: string): boolean =>
   pattern === '*' || pattern === '*/*' || (pattern.endsWith('/*') ? mimeType.startsWith(pattern.slice(0, -1)) : mimeType === pattern);
 
@@ -39,13 +42,13 @@ const keepsFile = ({ size, contentType }: Attachment): boolean => {
 };
 
 /** The variants a viewer shows: a text file with a converted copy opens as uploaded from a document, converted elsewhere. */
-const shownFileVariants = (attachment: Attachment): CloudFileVariant[] => {
+const shownFileVariants = (attachment: Attachment): StoredVariant[] => {
   if (!getVariantKey(attachment, 'converted')) return ['original'];
   return isTextFile(attachment.contentType, attachment.filename) ? ['original', 'converted'] : ['converted'];
 };
 
 /** Previews first, then the file. */
-const wantedVariants = (attachment: Attachment, { previews, files }: OfflineFilesRules): CloudFileVariant[] => [
+const wantedVariants = (attachment: Attachment, { previews, files }: OfflineFilesRules): StoredVariant[] => [
   ...(previews ? (['thumbnail', 'preview'] as const) : []),
   ...(files && keepsFile(attachment) ? shownFileVariants(attachment) : []),
 ];
@@ -201,15 +204,16 @@ class AttachmentDownloadService {
       const candidates = pending.filter((entry) => bytes < rules.budgetBytes || -entry.priority > oldestRank).sort((a, b) => a.priority - b.priority);
 
       // A row whose attachment this tab's cache lacks stays pending for a tab that holds the attachment.
-      const batch: { attachment: Attachment; organizationId: string }[] = [];
-      for (const { id, organizationId } of candidates) {
+      const batch: Attachment[] = [];
+      for (const { id } of candidates) {
         if (batch.length >= appConfig.localBlobStorage.downloadConcurrency) break;
         const attachment = findAttachmentInCache(id);
-        if (attachment) batch.push({ attachment, organizationId });
+        // A file that waits to replace this one is the newest: fetching the stored file would show the old one again.
+        if (attachment && !(await attachmentStorage.hasWaitingReplacement(id))) batch.push(attachment);
       }
       if (batch.length === 0) return;
 
-      await Promise.all(batch.map(({ attachment, organizationId }) => this.downloadAttachment(attachment, organizationId, rules)));
+      await Promise.all(batch.map((attachment) => this.downloadAttachment(attachment, rules)));
       claimedAny = true;
       await attachmentStorage.trimToTier(rules);
     } catch (error) {
@@ -221,14 +225,15 @@ class AttachmentDownloadService {
     }
   }
 
-  private async downloadAttachment(attachment: Attachment, organizationId: string, rules: OfflineFilesRules): Promise<void> {
-    const attachmentId = attachment.id;
+  private async downloadAttachment(attachment: Attachment, rules: OfflineFilesRules): Promise<void> {
+    const { id: attachmentId, fileReplacedAt } = attachment;
     await downloadQueue.transition(attachmentId, 'downloading');
 
     try {
+      await attachmentStorage.dropReplacedBlobs(attachment);
       const results: VariantResult[] = [];
       for (const variant of wantedVariants(attachment, rules)) {
-        const result = await this.downloadVariant(attachment, variant, organizationId);
+        const result = await this.downloadVariant(attachment, variant);
         results.push(result);
         // Auth/permission failures will repeat for every variant.
         if (result === 'failed-auth') break;
@@ -238,15 +243,15 @@ class AttachmentDownloadService {
       // Nothing to fetch counts as done, also for a revived entry.
       const failed = results.some((result) => result === 'failed-auth' || result === 'failed-other');
       const stored = results.includes('stored');
-      await downloadQueue.transition(attachmentId, failed && !stored ? 'failed' : 'downloaded');
+      await downloadQueue.transition(attachmentId, failed && !stored ? 'failed' : 'downloaded', fileReplacedAt);
       console.debug(`[DownloadService] ${failed && !stored ? 'Failed' : 'Finished'} downloading attachment ${attachmentId}`);
     } catch (error) {
       console.error(`[DownloadService] Failed to download ${attachmentId}:`, error);
-      await downloadQueue.transition(attachmentId, 'failed');
+      await downloadQueue.transition(attachmentId, 'failed', fileReplacedAt);
     }
   }
 
-  private async downloadVariant(attachment: Attachment, variant: CloudFileVariant, organizationId: string): Promise<VariantResult> {
+  private async downloadVariant(attachment: Attachment, variant: StoredVariant): Promise<VariantResult> {
     if (!getVariantKey(attachment, variant)) return 'skipped';
 
     if (await attachmentStorage.hasVariant(attachment.id, variant)) return 'skipped';
@@ -275,14 +280,7 @@ class AttachmentDownloadService {
       const contentType =
         variant === 'converted' && attachment.convertedContentType ? attachment.convertedContentType : attachment.contentType || blob.type;
 
-      await attachmentStorage.storeDownloadBlobWithVariant(
-        attachment.id,
-        variant,
-        organizationId,
-        blob,
-        contentType,
-        Date.parse(attachment.createdAt),
-      );
+      await attachmentStorage.storeDownloadBlobWithVariant(attachment, variant, blob, contentType);
 
       console.debug(`[DownloadService] Downloaded ${variant} for ${attachment.id}`);
       return 'stored';

@@ -46,7 +46,8 @@ export async function createAttachmentsOp(
   if (fresh.some(({ keys }) => !namesUploaderStorage(keys, organization.id, ctx.var.actor.id, { allowLocal: true }))) {
     throw new AppError(400, 'invalid_request', 'warn', { entityType: 'attachment', meta: { reason: 'storage_key' } });
   }
-  const storedSizes = await Promise.all(fresh.map(({ keys }) => storedFileSize(keys, storage.bucketName)));
+  // A link stores no file: its size is 0, whatever the client sent.
+  const storedSizes = await Promise.all(fresh.map(({ keys, linkCard }) => (linkCard ? 0 : storedFileSize(keys, storage.bucketName))));
 
   const createdAttachments = await tenantWrite(ctx, async (txCtx) => {
     const attachmentsToInsert: InsertAttachmentModel[] = [];
@@ -55,6 +56,7 @@ export async function createAttachmentsOp(
         ...att,
         ...storage,
         size: storedSizes[index] ?? att.size,
+        linkCard: att.linkCard ?? null,
         convertedContentType: att.convertedContentType || null,
         groupId: att.groupId || null,
         tenantId: organization.tenantId,

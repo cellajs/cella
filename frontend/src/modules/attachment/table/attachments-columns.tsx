@@ -176,7 +176,9 @@ export const useColumns = () => {
       name: t('c:size'),
       minBreakpoint: 'md',
       width: 100,
-      renderCell: ({ row }) => <span className="text-muted-foreground">{formatBytes(row.size)}</span>,
+      placeholderValue: '-',
+      // A link holds no file.
+      renderCell: ({ row }) => (row.linkCard ? null : <span className="text-muted-foreground">{formatBytes(row.size)}</span>),
     },
     ...(viewsTracked ? [viewsColumn] : []),
     dateColumn('createdAt', { name: t('c:created_at') }),

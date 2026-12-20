@@ -6,6 +6,7 @@ import { orderBySort } from '~/modules/common/data-table/order-by-sort';
 import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
+import { useUrlSheetValue } from '~/modules/common/sheeter/use-url-sheet';
 import { usersListQueryOptions } from '~/modules/user/query';
 import { usersSearchSchema } from '~/modules/user/search-params-schemas';
 import { UsersTableBar } from '~/modules/user/table/users-bar';
@@ -24,14 +25,15 @@ export function UsersTable() {
   const queryOptions = usersListQueryOptions(search);
   const list = useInfiniteRows(queryOptions);
   const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', role: undefined, accounts: [] } });
-  const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(list.rows, filters.filterKey);
+  const selection = useRowSelection(list.rows);
+  const openUserId = useUrlSheetValue('userSheetId');
 
   return (
     <>
       <UsersTableBar
         queryKey={queryOptions.queryKey}
         searchVars={{ q, role, accounts, orderBy }}
-        {...{ selected, columnState, filters, setSearch, clearSelection }}
+        {...{ selection, columnState, filters, setSearch }}
       />
       <SearchScope q={q}>
         <DataTable<BaseUser>
@@ -41,8 +43,8 @@ export function UsersTable() {
             columns: columnState.columns,
             isFiltered: filters.isFiltered,
             onResetFilters: filters.onResetFilters,
-            selectedRows: selectedRowIds,
-            onSelectedRowsChange,
+            selection,
+            currentRowKey: openUserId,
             sortColumns,
             onSortColumnsChange,
           }}

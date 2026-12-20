@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { QueryCacheNotifyEvent, UseMutationOptions } from '@tanstack/react-query';
-import { infiniteQueryOptions, queryOptions, skipToken, useMutation, useQuery } from '@tanstack/react-query';
+import { infiniteQueryOptions, mutationOptions, queryOptions, skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import {
   type Attachment,
@@ -11,11 +11,17 @@ import {
   type OpenAttachmentShareResponse,
   openAttachmentShare,
   presignAttachmentShareUrls,
+  type ResolveLinkCardData,
+  type ResolveLinkCardResponse,
+  resolveLinkCard,
 } from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
 import { appConfig, hierarchy } from 'shared';
+import { parseJson } from 'shared/utils/parse-json';
+import { z } from 'zod';
 import { ApiError } from '~/lib/api';
 import type { VisitorViewProps } from '~/lib/entity-modules';
+import { getCloudUrl } from '~/modules/attachment/file-url';
 import { clearStoredUploads, hasPendingUploads, isPendingUpload } from '~/modules/attachment/helpers/pending-uploads';
 import { removeStoredFiles } from '~/modules/attachment/offline/storage-service';
 import type {
@@ -34,6 +40,7 @@ import {
   updateAttachmentMutationFn,
 } from '~/modules/attachment/query-mutations';
 import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
+import { levelOfDecibels, poolLevels } from '~/modules/common/waveform';
 import { shareFieldKeys, shareMutationOptions } from '~/modules/share/share-status';
 import { useVisitorQueryOptions } from '~/modules/share/visitor-reads';
 import { createProductKeys } from '~/query/lists/create-query-keys';
@@ -47,7 +54,7 @@ import { syncedListOptions } from '~/query/lists/synced-list-options';
 import type { OrgRow } from '~/query/lists/types';
 import { writeRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
-import type { ListFilters, QueryOrgContext } from '~/query/types';
+import type { ListFilters, MutationData, QueryOrgContext } from '~/query/types';
 import { createOptimisticRow } from '~/query/writes/create-optimistic';
 import { createEntityError } from '~/query/writes/entity-error';
 import { invalidateIfLastMutation, syncWriteScope } from '~/query/writes/mutation-queue';
@@ -140,6 +147,39 @@ export const useCachedAttachmentKey = (attachmentId: string | undefined, variant
 
 export const useCachedAttachment = (attachmentId: string) => useSyncExternalStore(subscribeToAttachments, () => findAttachmentInCache(attachmentId));
 
+/** Empty for a row this browser tab does not hold and for a stored file nobody replaced: a row that arrives later changes nothing. */
+const fileVersionOf = (attachmentId: string) => {
+  const row = findAttachmentInCache(attachmentId);
+  return row ? `${row.fileReplacedAt ?? ''}${isPendingUpload(row) ? '*' : ''}` : '';
+};
+
+/** One string for the files of `attachmentIds`: it changes when one is replaced, here or elsewhere, or reaches storage. */
+export const useCachedFileVersions = (attachmentIds: readonly string[]) =>
+  useSyncExternalStore(subscribeToAttachments, () => attachmentIds.map(fileVersionOf).join('|'));
+
+/** Enough for a bar a tenth of a second over a minute, and for any width a waveform draws. */
+const waveformLevelCount = 600;
+const waveformSchema = z.array(z.number().min(0).max(1));
+
+/** An audio file's levels from 0 to 1, null without a waveform file; a visitor passes the URL its share signed. */
+export const waveformQueryOptions = (attachmentId: string, signedUrl?: string) =>
+  queryOptions({
+    // A replaced file brings a waveform file of its own.
+    queryKey: [...keys.all, 'waveform', attachmentId, findAttachmentInCache(attachmentId)?.keys.waveform ?? null],
+    queryFn: async ({ signal }) => {
+      const row = signedUrl ? null : findAttachmentInCache(attachmentId);
+      const url = signedUrl ?? (row?.keys.waveform ? await getCloudUrl(row, 'waveform') : null);
+      if (!url) return null;
+      const response = await fetch(url, { signal });
+      if (!response.ok) throw new Error(`Waveform of ${attachmentId} answered ${response.status}`);
+      const parsed = waveformSchema.safeParse(parseJson(await response.text()));
+      if (!parsed.success) throw new Error(`Waveform of ${attachmentId} is no list of amplitudes`);
+      const amplitudes = parsed.data.length > waveformLevelCount ? poolLevels(parsed.data, waveformLevelCount) : parsed.data;
+      return amplitudes.map((amplitude) => (amplitude === 0 ? 0 : levelOfDecibels(20 * Math.log10(amplitude))));
+    },
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
 /** Reads the cache first; null when the attachment is gone or denied. */
 export const fetchAttachment = (tenantId: string, organizationId: string, id: string) =>
   queryClient
@@ -205,6 +245,13 @@ const attachmentUpdateOptions = productUpdateOptions({
 });
 
 export const attachmentDeleteOptions = productDeleteOptions({ keys, send: deleteAttachmentsMutationFn });
+
+/** No global toast: an address the API reads no page at is imported as its file. */
+export const resolveLinkCardOptions = mutationOptions<ResolveLinkCardResponse, ApiError, MutationData<ResolveLinkCardData>>({
+  mutationKey: ['linkCards', 'resolve'],
+  mutationFn: ({ path, body }) => resolveLinkCard({ path, body }),
+  meta: { suppressGlobalErrorToast: true },
+});
 
 export const useAttachmentCreateMutation = (tenantId: string, organizationId: string) => {
   const mutation = useMutation(attachmentCreateOptions);

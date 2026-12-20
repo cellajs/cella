@@ -1,15 +1,19 @@
 // review:unreviewed
 
 import { useEffect, useState } from 'react';
+import { attachmentIdOf } from 'shared/documents/text-from-block';
 import { getBlockPendingUpload, type PendingUpload, subscribePendingUploads } from '~/modules/attachment/helpers/pending-uploads';
+import { useCachedFileVersions } from '~/modules/attachment/query';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 
 /** `gone`: the reference resolves to no file (deleted, denied, refused by the media grammar). */
 export type MediaFile = { status: 'loading' } | { status: 'ready'; src: string } | { status: 'pending'; pending: PendingUpload } | { status: 'gone' };
 
-/** Resolves again when a file still on its uploader's device arrives; `loading` until the current url resolves. */
+/** Resolves again when a file still on its uploader's device arrives or the row's file is replaced; `loading` until the current url resolves. */
 export function useMediaFile(editor: CustomBlockNoteEditor, url: string, attachmentId: string): MediaFile {
   const [resolved, setResolved] = useState<{ url: string; attachmentId: string; file: MediaFile }>();
+  const rowId = attachmentIdOf({ url, attachmentId });
+  const fileVersion = useCachedFileVersions(rowId ? [rowId] : []);
 
   useEffect(() => {
     let active = true;
@@ -29,7 +33,7 @@ export function useMediaFile(editor: CustomBlockNoteEditor, url: string, attachm
       active = false;
       unsubscribe();
     };
-  }, [editor, url, attachmentId]);
+  }, [editor, url, attachmentId, fileVersion]);
 
   return resolved?.url === url && resolved.attachmentId === attachmentId ? resolved.file : { status: 'loading' };
 }

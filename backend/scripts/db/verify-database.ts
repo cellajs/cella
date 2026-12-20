@@ -20,7 +20,7 @@ import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
 import { entityTables, type RuntimePrivilege, resourceTables } from '#/tables';
 import { cdcPublicationName } from '../../../cdc/src/constants';
 import { boundHostTriggers } from '../migrations/10-bound-hosts.migration';
-import { deletionQueueTriggers } from '../migrations/10-deletion-queue.migration';
+import { deletionQueueTriggers, replacedStorageTriggers } from '../migrations/10-deletion-queue.migration';
 import { assignNumberFunctionName } from '../migrations/20-product-numbering.migration';
 import { classifyRlsTables, runtimeFunctions } from './runtime-privileges';
 
@@ -40,6 +40,7 @@ const runtimeDefinerFunctions = runtimeFunctions.filter(({ definer }) => definer
 const definerTriggerFunctions = [
   // Queues what a deleted entity row stored outside it: the hourly purge deletes the files a queued row names.
   ...deletionQueueTriggers.map(({ functionName }) => functionName),
+  ...replacedStorageTriggers.map(({ functionName }) => functionName),
   // Reads the highest number of a row's home channel, tombstones included: the tenant policy hides those from `runtime_role`.
   assignNumberFunctionName,
 ];
@@ -389,6 +390,7 @@ async function objectFindings(db: DbOrTx): Promise<string[]> {
     ...new Set([...allImmutabilityTables, ...allAdminOnlyWriteTables].map((t) => t.functionName)),
     ...membershipRuleTriggers.map((t) => t.functionName),
     ...deletionQueueTriggers.map((t) => t.functionName),
+    ...replacedStorageTriggers.map((t) => t.functionName),
     ...boundHostTriggers.map((t) => t.functionName),
     'apply_flush_deltas',
   ];
@@ -400,6 +402,7 @@ async function objectFindings(db: DbOrTx): Promise<string[]> {
     ]),
     ...membershipRuleTriggers,
     ...deletionQueueTriggers,
+    ...replacedStorageTriggers,
     ...boundHostTriggers.flatMap(({ tableName, triggers }) => triggers.map(({ triggerName }) => ({ tableName, triggerName }))),
   ];
 

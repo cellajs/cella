@@ -65,10 +65,11 @@ END;
 $$;
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
--- [deletion_queue] Delete triggers feeding deleted_storage
+-- [deletion_queue] Delete and replace triggers feeding deleted_storage
 -- ══════════════════════════════════════════════════════════════════════════
 -- Deletion queue: every entity table records what a deleted row stored outside it
--- (files, collaborative documents) in deleted_storage, for the deleted-storage-cleanup job.
+-- (files, collaborative documents) in deleted_storage, for the deleted-storage-cleanup job. A file table whose rows
+-- take a replace also records the files a row gave up.
 -- The queue belongs to admin_role, the owner of its definer triggers, whichever login migrates: a delete later in this
 -- migration fires them.
 ALTER TABLE public.deleted_storage OWNER TO admin_role;
@@ -116,6 +117,20 @@ END $fn$;
 ALTER FUNCTION public.queue_deleted_storage_bundles() OWNER TO admin_role;
 CREATE OR REPLACE TRIGGER bundles_queue_deleted_storage AFTER DELETE ON public.bundles
   REFERENCING OLD TABLE AS gone FOR EACH STATEMENT EXECUTE FUNCTION public.queue_deleted_storage_bundles();
+
+CREATE OR REPLACE FUNCTION public.queue_replaced_storage_attachments() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $fn$
+BEGIN
+  IF NOT NEW.keys @> COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.keys) AS stored
+        WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb) THEN
+    INSERT INTO public.deleted_storage (entity_type, entity_id, tenant_id, organization_id, storage, replaced)
+    VALUES ('attachment', OLD.id, OLD.tenant_id, OLD.organization_id, jsonb_build_object('bucket_name', OLD.bucket_name, 'keys', OLD.keys), true);
+  END IF;
+  RETURN NULL;
+END $fn$;
+ALTER FUNCTION public.queue_replaced_storage_attachments() OWNER TO admin_role;
+CREATE OR REPLACE TRIGGER attachments_queue_replaced_storage AFTER UPDATE OF keys ON public.attachments
+  FOR EACH ROW WHEN (OLD.keys IS DISTINCT FROM NEW.keys) EXECUTE FUNCTION public.queue_replaced_storage_attachments();
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
 -- [search_functions] Search folding, fold_search
@@ -180,6 +195,28 @@ BEGIN
        OR (NEW.keys IS DISTINCT FROM OLD.keys AND NOT NEW.keys @> COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.keys) AS stored
         WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb)) THEN
     RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, created_by, organization_id, link_code, bucket_name, deleted_at, keys', TG_TABLE_NAME
+      USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+--> statement-breakpoint
+
+CREATE OR REPLACE FUNCTION product_replaceable_file_immutable_keys() RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.id IS DISTINCT FROM OLD.id
+       OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+       OR NEW.entity_type IS DISTINCT FROM OLD.entity_type
+       OR NEW.created_at IS DISTINCT FROM OLD.created_at
+       OR NEW.created_by IS DISTINCT FROM OLD.created_by
+       OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
+       OR NEW.link_code IS DISTINCT FROM OLD.link_code
+       OR NEW.bucket_name IS DISTINCT FROM OLD.bucket_name
+       OR (OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS DISTINCT FROM OLD.deleted_at)
+       OR (OLD.file_replaced_at IS NOT NULL AND (NEW.file_replaced_at IS NULL OR NEW.file_replaced_at < OLD.file_replaced_at))
+       OR (NEW.keys IS DISTINCT FROM OLD.keys AND NOT NEW.keys @> COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.keys) AS stored
+        WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb) AND NEW.file_replaced_at IS NOT DISTINCT FROM OLD.file_replaced_at) THEN
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, created_by, organization_id, link_code, bucket_name, deleted_at, file_replaced_at, keys', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -469,7 +506,7 @@ END;
 $$ LANGUAGE plpgsql;
 --> statement-breakpoint
 CREATE OR REPLACE TRIGGER organizations_immutable_keys_trigger BEFORE UPDATE ON organizations FOR EACH ROW EXECUTE FUNCTION base_entity_immutable_keys();
-CREATE OR REPLACE TRIGGER attachments_immutable_keys_trigger BEFORE UPDATE ON attachments FOR EACH ROW EXECUTE FUNCTION product_file_immutable_keys();
+CREATE OR REPLACE TRIGGER attachments_immutable_keys_trigger BEFORE UPDATE ON attachments FOR EACH ROW EXECUTE FUNCTION product_replaceable_file_immutable_keys();
 CREATE OR REPLACE TRIGGER bundles_immutable_keys_trigger BEFORE UPDATE ON bundles FOR EACH ROW EXECUTE FUNCTION product_file_immutable_keys();
 CREATE OR REPLACE TRIGGER memberships_immutable_keys_trigger BEFORE UPDATE ON memberships FOR EACH ROW EXECUTE FUNCTION membership_immutable_keys();
 CREATE OR REPLACE TRIGGER invitations_immutable_keys_trigger BEFORE UPDATE ON invitations FOR EACH ROW EXECUTE FUNCTION invitation_immutable_keys();

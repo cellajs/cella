@@ -64,7 +64,7 @@ const mediaProps = (editor: ReturnType<typeof createEditor>) => editor.document.
 const createPastingEditor = (maxLines = 2) => {
   const editor = BlockNoteEditor.create({
     schema: customSchema,
-    pasteHandler: (context) => pasteByKind(context, { media, linkCardOrgContext: undefined, maxLines }),
+    pasteHandler: (context) => pasteByKind(context, { media, maxLines }),
     extensions: [headingLevelsExtension({ levels: [1, 2, 3] })],
   });
   editor.mount(document.body.appendChild(document.createElement('div')));
@@ -210,7 +210,7 @@ describe('insertFiles', () => {
     const editor = BlockNoteEditor.create(
       withCollaboration({
         schema: customSchema,
-        pasteHandler: (context) => pasteByKind(context, { media, linkCardOrgContext: undefined, maxLines: 2 }),
+        pasteHandler: (context) => pasteByKind(context, { media, maxLines: 2 }),
         extensions: [undoSelectionExtension()],
         collaboration: { provider: { awareness: new Awareness(doc) }, fragment: doc.getXmlFragment('document'), user: { name: 'a', color: '#000' } },
       }),
@@ -734,7 +734,7 @@ describe('the line limit of a pasted table', () => {
     uploadAttachmentFiles.mockImplementation(() => new Promise(() => {}));
     const editor = BlockNoteEditor.create({
       schema: customSchema,
-      pasteHandler: (context) => pasteByKind(context, { media, linkCardOrgContext: undefined, maxLines: 40 }),
+      pasteHandler: (context) => pasteByKind(context, { media, maxLines: 40 }),
     });
     editor.mount(document.body.appendChild(document.createElement('div')));
     onTestFinished(() => editor.unmount());

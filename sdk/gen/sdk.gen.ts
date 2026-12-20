@@ -383,6 +383,9 @@ import type {
   RemoveUserIdentitiesData,
   RemoveUserIdentitiesErrors,
   RemoveUserIdentitiesResponses,
+  ReplaceAttachmentFileData,
+  ReplaceAttachmentFileErrors,
+  ReplaceAttachmentFileResponses,
   ResendInvitationData,
   ResendInvitationErrors,
   ResendInvitationResponses,
@@ -611,6 +614,7 @@ import {
   zRemovePushSubscriptionResponse,
   zRemoveUserFactorResponse,
   zRemoveUserIdentitiesResponse,
+  zReplaceAttachmentFileResponse,
   zResendInvitationResponse,
   zResendInvitationWithTokenResponse,
   zResolveLinkCardResponse,
@@ -850,6 +854,39 @@ export const linkAttachmentKeys = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zLinkAttachmentKeysResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:link-keys',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Replace attachment file
+ *
+ * Stores another file under an attachment whoever may update it uploaded under their own upload prefix, as a crop of a picture does. The attachment keeps its id, name, description and link, takes the new file's keys, size and content type, and names who replaced the file and when. The file it gives up is deleted. An attachment that is a link, whose file is not stored yet or whose file is in the public bucket is refused, and so is a replace of a file that changed since the client read it. Repeating the same keys returns the attachment unchanged.
+ *
+ * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:replace-file** ·· [replaceAttachmentFile](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:replace-file) ·· _attachments · cella · product_
+ *
+ * @param {replaceAttachmentFileData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.path.attachmentId - `string`
+ * @param {object} options.body.keys - `object`
+ * @param {string} options.body.replacesKey - `string`
+ * @param {string} options.body.filename - `string`
+ * @param {string} options.body.contentType - `string`
+ * @param {integer} options.body.size - `integer`
+ * @param {string | null} options.body.convertedContentType - `string | null`
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 412, 413, 415, 429
+ */
+export const replaceAttachmentFile = <ThrowOnError extends boolean = true>(
+  options: Options<ReplaceAttachmentFileData, ThrowOnError>,
+): RequestResult<ReplaceAttachmentFileResponses, ReplaceAttachmentFileErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<ReplaceAttachmentFileResponses, ReplaceAttachmentFileErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zReplaceAttachmentFileResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:replace-file',
     ...options,
     headers: {
       'Content-Type': 'application/json',

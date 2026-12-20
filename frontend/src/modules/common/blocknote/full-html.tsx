@@ -12,6 +12,7 @@ import { childNodes, isRefusedMediaBlock } from 'shared/documents/validate-block
 import { isRecord } from 'shared/utils/as-record';
 import { getBlockPendingUpload, subscribePendingUploads } from '~/modules/attachment/helpers/pending-uploads';
 import { type RefContext, resolveBlockNoteFileRef, resolvePreviewImageUrl } from '~/modules/attachment/helpers/resolve-url';
+import { useCachedFileVersions } from '~/modules/attachment/query';
 import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { downloadGroupFiles, type GroupDownloadOptions } from '~/modules/common/blocknote/custom-elements/media/file-group-download';
 import { renderWithFileGroups } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
@@ -22,6 +23,7 @@ import {
   fileGroupsOf,
   hiddenFileGroupMembers,
 } from '~/modules/common/blocknote/custom-elements/media/file-groups';
+import { useFittedPictures } from '~/modules/common/blocknote/custom-elements/media/fit-picture';
 import { fileDefaults, type MediaBlockShape } from '~/modules/common/blocknote/custom-elements/media/media-props';
 import { usePlayingInPlace } from '~/modules/common/blocknote/custom-elements/media/play-in-place';
 import { TextFileRow } from '~/modules/common/blocknote/custom-elements/media/text-file-row';
@@ -65,11 +67,19 @@ interface StoredDocument {
   /** None for an empty or unparsable document. */
   blocks: CustomBlock[];
   groups: FileGroup[];
+  /** The attachments its media blocks name, at any depth. */
+  attachmentIds: string[];
 }
+
+const mediaAttachmentIds = (blocks: CustomBlock[]): string[] =>
+  blocks.flatMap((block) => {
+    const attachmentId = isMediaBlock(block) ? attachmentIdOf(block.props) : undefined;
+    return [...(attachmentId ? [attachmentId] : []), ...mediaAttachmentIds(block.children)];
+  });
 
 const storedDocument = (document: string, organizationId?: string): StoredDocument => {
   const blocks = renderableBlocks(getParsedContent(document), { organizationId });
-  return { key: firstPassKey(document, organizationId), blocks, groups: fileGroupsIn(blocks) };
+  return { key: firstPassKey(document, organizationId), blocks, groups: fileGroupsIn(blocks), attachmentIds: mediaAttachmentIds(blocks) };
 };
 
 /** A file block as stored, at any depth: its props are another client's, and the render replaced its reference with a URL. */
@@ -198,7 +208,7 @@ interface RenderState {
 const noUrls: ReadonlyMap<string, string> = new Map();
 const unrendered: RenderState = { key: null, html: '', groups: [], urls: noUrls };
 
-/** The HTML of `stored`: its first pass, then its resolved pass, again when a pending upload's file arrives. */
+/** The HTML of `stored`: its first pass, then its resolved pass, again when a pending upload's file arrives or a file is replaced. */
 function useDocumentHtml(stored: StoredDocument, context: RefContext): RenderState {
   const { tenantId, organizationId } = context;
   const [renderState, setRenderState] = useState<RenderState>(() => {
@@ -209,6 +219,7 @@ function useDocumentHtml(stored: StoredDocument, context: RefContext): RenderSta
   // Bumped when a pending upload's file arrives, so the resolved pass swaps its placeholder for the file.
   const [uploadsArrived, setUploadsArrived] = useState(0);
   useEffect(() => subscribePendingUploads(() => setUploadsArrived((count) => count + 1)), []);
+  const fileVersions = useCachedFileVersions(stored.attachmentIds);
 
   useLayoutEffect(() => {
     const { key, blocks, groups } = stored;
@@ -264,7 +275,7 @@ function useDocumentHtml(stored: StoredDocument, context: RefContext): RenderSta
     return () => {
       cancelled = true;
     };
-  }, [stored, tenantId, organizationId, uploadsArrived]);
+  }, [stored, tenantId, organizationId, uploadsArrived, fileVersions]);
 
   // An empty document is ready as it renders: it has nothing to wait for.
   return stored.blocks.length ? renderState : { ...unrendered, key: stored.key };
@@ -288,6 +299,7 @@ export function BlockNoteFullHtml({ id, defaultValue, className, dense = false, 
   const footers = useElementsByAttribute(containerRef, html, 'data-file-group-footer');
   const textFileBoxes = useElementsByAttribute(containerRef, html, 'data-text-file');
   const playing = usePlayingInPlace(containerRef, html);
+  useFittedPictures(containerRef, html);
   const toggles = useStaticToggles(containerRef, html, !inline);
 
   useMentionLinks(containerRef, html);

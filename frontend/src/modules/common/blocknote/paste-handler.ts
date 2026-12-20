@@ -8,7 +8,6 @@ import { appConfig } from 'shared';
 import { unhandled } from 'shared/utils/unhandled';
 import { attachmentAtAddress } from '~/modules/attachment/helpers/attachment-at-address';
 import type { customSchema } from '~/modules/common/blocknote/blocknote-schema';
-import { pasteLinkCard } from '~/modules/common/blocknote/custom-elements/link-card/link-card-paste';
 import { documentRoom, fileBlockRoom } from '~/modules/common/blocknote/document-guard-extension';
 import { mediaLine, pictureTaker, readPastedBlobs } from '~/modules/common/blocknote/helpers/pasted-media';
 import { classifyPaste, countRenderedLines, type InsertedContent, unixLines } from '~/modules/common/blocknote/helpers/pasted-text';
@@ -28,7 +27,6 @@ import type { AttachmentMedia } from '~/modules/common/blocknote/uploads/file-bl
 import { pasteFiles } from '~/modules/common/blocknote/uploads/file-entry-extension';
 import { insertFiles } from '~/modules/common/blocknote/uploads/insert-files';
 import { toaster } from '~/modules/common/toaster/toaster';
-import type { QueryOrgContext } from '~/query/types';
 
 type EditorOptions = BlockNoteEditorOptions<
   typeof customSchema.blockSchema,
@@ -168,14 +166,11 @@ const pastePlain = (editor: CustomBlockNoteEditor, event: PasteContext['event'],
 interface PasteOptions {
   /** Set while pasted files become attachment rows. */
   media: AttachmentMedia | undefined;
-  /** Undefined where the editor makes no link cards. */
-  linkCardOrgContext: QueryOrgContext | undefined;
   maxLines: number;
 }
 
 /**
- * Decides an editable editor's paste, in order: files become one upload, a lone link on an empty line a card, text in
- * code stays code, up to `maxLines` lines go in as blocks, and more go in as one file where `media` keeps attachment rows.
+ * Decides an editable editor's paste, in order: files become one upload, text in code stays code, up to `maxLines` lines go in as blocks, and more go in as one file where `media` keeps attachment rows.
  * A throw falls back to `pastePlain` only while the document is unchanged: after a change it would paste twice.
  * These apply to every paste, whoever inserts it:
  * - `pasteScrollExtension`'s capture listener reveals the caret and keeps the pasted content's start in view.
@@ -183,12 +178,12 @@ interface PasteOptions {
  * - `documentGuardExtension`'s `filterTransaction` refuses a paste past the document's limits.
  * - `appendTransaction` plugins keep the written media lines, move headings to allowed levels and lift deep nesting.
  */
-export const pasteByKind = ({ event, editor, defaultPasteHandler }: PasteContext, { media, linkCardOrgContext, maxLines }: PasteOptions) => {
+export const pasteByKind = ({ event, editor, defaultPasteHandler }: PasteContext, { media, maxLines }: PasteOptions) => {
   const before = editor.prosemirrorState.doc;
   try {
     const data = event.clipboardData;
     if (!data) return defaultPasteHandler();
-    if (pasteFiles(editor, data, media) || pasteLinkCard(editor, data, linkCardOrgContext)) return true;
+    if (pasteFiles(editor, data, media)) return true;
     if (inCode(editor)) return defaultPasteHandler();
     const content = classifyPaste(data);
     if (content.type === 'internal' || content.type === 'none') return defaultPasteHandler();

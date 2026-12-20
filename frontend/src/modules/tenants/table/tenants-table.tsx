@@ -30,7 +30,7 @@ export function TenantsTable() {
   const queryOptions = tenantsListQueryOptions(search);
   const list = useInfiniteRows(queryOptions);
   const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', kind: [] } });
-  const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(list.rows, filters.filterKey);
+  const selection = useRowSelection(list.rows);
 
   const onCellEdit = (tenant: Tenant, { columnKey }: CellEdit) => {
     if (columnKey === 'status') updateTenant.mutate({ path: { tenantId: tenant.id }, body: { status: tenant.status } });
@@ -38,7 +38,7 @@ export function TenantsTable() {
 
   return (
     <>
-      <TenantsTableBar queryKey={queryOptions.queryKey} searchVars={search} {...{ selected, columnState, filters, setSearch, clearSelection }} />
+      <TenantsTableBar queryKey={queryOptions.queryKey} searchVars={search} {...{ selection, columnState, filters, setSearch }} />
       <SearchScope q={q}>
         <DataTable<Tenant>
           {...{
@@ -48,8 +48,7 @@ export function TenantsTable() {
             columns: columnState.columns,
             isFiltered: filters.isFiltered,
             onResetFilters: filters.onResetFilters,
-            selectedRows: selectedRowIds,
-            onSelectedRowsChange,
+            selection,
             sortColumns,
             onSortColumnsChange,
             emptyContent: <ContentPlaceholder icon={BuildingIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:tenant_other') }} />,

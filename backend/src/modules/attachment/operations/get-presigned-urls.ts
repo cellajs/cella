@@ -24,11 +24,12 @@ interface PresignedUrlsResult {
   refusedIds: string[];
 }
 
-/** A preview or thumbnail is an image the pipeline wrote, typed by its key's extension. */
+/** A preview or thumbnail is an image the pipeline wrote, typed by its key's extension; a waveform is JSON, which downloads. */
 const declaredTypeOf = (attachment: AttachmentModel, variant: AttachmentVariant): string | null => {
   const key = attachment.keys[variant];
   if (key === undefined || variant === 'original') return attachment.contentType;
   if (variant === 'converted') return attachment.convertedContentType;
+  if (variant === 'waveform') return 'application/json';
   return `image/${key.slice(key.lastIndexOf('.') + 1)}`;
 };
 

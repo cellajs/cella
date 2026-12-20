@@ -7,15 +7,23 @@ import { appConfig } from 'shared';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { lastTriggerRef } from '~/modules/common/overlay/trigger-focus';
+import { UnsavedTitle } from '~/modules/common/unsaved-badge';
+import { restrictionNote } from '~/modules/common/uploader/helpers/restriction-note';
+import { useKeptFileCount } from '~/modules/common/uploader/kept-uploads-store';
 import type { UppyEvents, UppyRequest } from '~/modules/common/uploader/use-uppy-upload';
 
 export interface UploadOptions extends UppyRequest {
   onComplete: UppyEvents['onComplete'];
+  onLink?: UppyEvents['onLink'];
   /** Without it the dialog is named "Upload" for screen readers only. */
   title?: string;
-  description?: string;
-  /** Replaces the description with a link that deletes the image being changed. */
+  /** Adds a link that deletes the image being changed to the description. */
   onDeleteImage?: () => void;
+}
+
+/** The title, with the unsaved badge while a closed dialog keeps files. */
+function KeptTitle({ title, keepId }: { title: string; keepId: string }) {
+  return <UnsavedTitle title={title} unsaved={useKeptFileCount(keepId) > 0} />;
 }
 
 const uploaderId = 'uploader';
@@ -33,17 +41,22 @@ export const openUploader = async (data: UploadOptions) => {
 
   // Keeps Uppy out of the main bundle
   const { Uploader } = await import('~/modules/common/uploader/uploader');
-  dialoger.getState().create(<Uploader request={request} events={{ onComplete: data.onComplete, onFailed: closeUploader }} />, {
+  const title = data.title ?? i18n.t('c:upload');
+  const note = restrictionNote(i18n.t, request.restrictions);
+  dialoger.getState().create(<Uploader request={request} events={{ onComplete: data.onComplete, onLink: data.onLink, onFailed: closeUploader }} />, {
     id: uploaderId,
     triggerRef: lastTriggerRef,
-    title: data.title ?? i18n.t('c:upload'),
+    title: data.keepId ? <KeptTitle title={title} keepId={data.keepId} /> : title,
     titleHidden: !data.title,
     description: data.onDeleteImage ? (
-      <Trans t={i18n.t} i18nKey="c:replace_image.text" components={{ delete_anchor: <InlineLinkButton onClick={data.onDeleteImage} /> }} />
+      <>
+        <span className="block">{note}</span>
+        <Trans t={i18n.t} i18nKey="c:replace_image.text" components={{ delete_anchor: <InlineLinkButton onClick={data.onDeleteImage} /> }} />
+      </>
     ) : (
-      data.description
+      note
     ),
-    className: 'sm:max-w-xl',
+    className: 'upload-dialog-height flex flex-col sm:max-w-2xl',
     drawerOnMobile: false,
   });
 };

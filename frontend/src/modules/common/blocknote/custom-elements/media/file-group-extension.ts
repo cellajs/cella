@@ -17,7 +17,7 @@ import {
 import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
 import { uploadsStore } from '~/modules/common/blocknote/uploads/media-uploads-extension';
 
-/** A tile of a group, a lone document's tile, or a lone picture or video in its natural shape. */
+/** A tile of a group, a lone tile, or a picture or video in the text, in its natural shape. */
 export type MemberLayout = 'tile' | 'lone' | 'naturalShape';
 
 interface FileGroupState {
@@ -25,7 +25,7 @@ interface FileGroupState {
   members: ReadonlyMap<string, MemberLayout>;
   /** The members behind a "+N" tile where not every tile shows. */
   hidden: ReadonlySet<string>;
-  /** By group id, in a mounted editor only. */
+  /** By the id of a group of tiles, in a mounted editor only. */
   footers: ReadonlyMap<string, HTMLElement>;
   /** Preview images by block id, for a render that cannot wait for them: the static render passes them in. */
   previews: ReadonlyMap<string, string>;
@@ -86,9 +86,11 @@ export const fileGroupExtension = createExtension(({ editor }) => {
     const placed = placedFileGroups(blocks);
     const decorations = placed.flatMap(({ group, start }) => {
       const members = blocks.slice(start, start + group.blockIds.length);
+      const tiles = members.map(({ from, to }, index) => Decoration.node(from, to, fileGroupMemberAttributes(group, index)));
+      if (!group.spans) return tiles;
       const end = members[members.length - 1].to;
       return [
-        ...members.map(({ from, to }, index) => Decoration.node(from, to, fileGroupMemberAttributes(group, index))),
+        ...tiles,
         Decoration.widget(end, () => footerOf(group.id), {
           key: `file-group-footer:${group.id}`,
           side: -1,
@@ -111,7 +113,7 @@ export const fileGroupExtension = createExtension(({ editor }) => {
       groups,
       members: membersOf(groups),
       hidden: hiddenFileGroupMembers(groups),
-      footers: new Map(groups.map(({ id }) => [id, footerOf(id)])),
+      footers: new Map(groups.filter(({ spans }) => spans).map(({ id }) => [id, footerOf(id)])),
     }));
   };
 

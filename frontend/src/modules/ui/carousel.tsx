@@ -35,8 +35,11 @@ const CarouselContext = createContext<CarouselContextProps | null>(null);
 
 /** Slide content marked `data-carousel-hold` keeps the drags and arrow keys that otherwise page the carousel. */
 const holdSelector = '[data-carousel-hold]';
+/** A slider keeps the drags and the arrow keys that start on it. */
+const sliderSelector = '[role="slider"]';
 
-const dragOutsideHold = (_api: unknown, event: MouseEvent | TouchEvent) => !(event.target instanceof Element && event.target.closest(holdSelector));
+const dragOutsideHold = (_api: unknown, event: MouseEvent | TouchEvent) =>
+  !(event.target instanceof Element && event.target.closest(`${holdSelector}, ${sliderSelector}`));
 
 function useCarousel() {
   const context = use(CarouselContext);
@@ -96,7 +99,7 @@ export function Carousel({
   useEventListener(
     'keydown',
     (event) => {
-      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (event.target instanceof Element && event.target.closest(`input, textarea, select, [contenteditable="true"], ${sliderSelector}`)) return;
       if (api?.slideNodes()[api.selectedScrollSnap()]?.querySelector(holdSelector)) return;
       if (event.key === 'ArrowLeft') {
         event.preventDefault();

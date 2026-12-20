@@ -495,7 +495,7 @@
   line-height: var(--text-sm--line-height);
 }
 
-/* A lone picture or video keeps its natural shape, within `naturalShapeLimit` (media-blocks.tsx). */
+/* A lone picture or video keeps its natural shape, within `naturalShapeLimit` (fit-picture.ts). */
 .bn-file-tile[data-natural-shape],
 .bn-file-natural-shape {
   max-width: 100%;
@@ -614,6 +614,26 @@ button.bn-file-tile-play {
 .bn-file-tile[data-scrim] .bn-file-tile-extension {
   background-color: rgb(9 9 11 / 0.62);
 }
+/* A link tile's face is an anchor: it keeps the tile's colour, never a link's, in the editor and in the static render. */
+a.bn-file-tile-face,
+.bn-shadcn .bn-editor a.bn-file-tile-face {
+  color: var(--muted-foreground);
+  text-decoration: none;
+}
+/* A link's chip names its site beside the site's icon, and cuts a long name at the tile's edge. */
+.bn-file-tile-extension[data-kind="link"] {
+  max-width: calc(100% - 0.75rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bn-file-tile-extension[data-kind="link"] > img {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-right: 0.25rem;
+  border-radius: 0.125rem;
+  vertical-align: -0.0625rem;
+}
 .bn-file-tile-size {
   display: none;
   font-weight: 500;
@@ -627,13 +647,13 @@ button.bn-file-tile-play {
   }
 }
 
-.bn-file-tile:is([data-type="file"], [data-type="image"])[data-view="image"] .bn-file-action {
+.bn-file-tile:is([data-type="file"], [data-type="image"], [data-type="link"])[data-view="image"] .bn-file-action {
   border-color: #e4e4e7;
   background-color: #fff;
   color: #18181b;
 }
 @media (hover: hover) {
-  .bn-file-tile:is([data-type="file"], [data-type="image"])[data-view="image"] .bn-file-action:hover {
+  .bn-file-tile:is([data-type="file"], [data-type="image"], [data-type="link"])[data-view="image"] .bn-file-action:hover {
     background-color: #f4f4f5;
   }
 }
@@ -661,7 +681,7 @@ button.bn-file-tile-play {
       0 0 0 1px rgb(9 9 11 / 0.08),
       0 1px 3px rgb(9 9 11 / 0.12);
   }
-  .bn-file-tile:is([data-type="file"], [data-type="image"])[data-view="image"] .bn-file-action[data-menu] {
+  .bn-file-tile:is([data-type="file"], [data-type="image"], [data-type="link"])[data-view="image"] .bn-file-action[data-menu] {
     background-color: rgb(255 255 255 / 0.86);
   }
   /* A 45px touch target grows into the tile: the tile clips anything past its edge. */

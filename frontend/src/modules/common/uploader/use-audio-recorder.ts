@@ -1,76 +1,77 @@
 // review:unreviewed
 
 import { useEffect, useRef, useState } from 'react';
+import type { OpenMicrophone } from '~/modules/common/uploader/use-microphone';
 
 // Safari records only mp4
 const audioTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+/** One level a tick: the waveform's bar width in time. */
+const tickMs = 100;
 
-type AudioState = { status: 'ready' | 'recording' | 'error'; recording: null } | { status: 'captured'; recording: { blob: Blob; url: string } };
+interface Recording {
+  microphone: OpenMicrophone;
+  startedAt: number;
+}
 
-const releaseMicrophone = (stream: MediaStream) => {
-  for (const track of stream.getTracks()) track.stop();
-};
-
-/** Records the microphone; the status turns `error` when the browser refuses it. */
-export function useAudioRecorder() {
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const hasLeftRef = useRef(false);
-  const [state, setState] = useState<AudioState>({ status: 'ready', recording: null });
-  const [seconds, setSeconds] = useState(0);
-  const { status, recording } = state;
+/** The open microphone's last `count` levels, one a tick, read only while `microphone` is given. */
+export function useHeardLevels(microphone: OpenMicrophone | null, count: number) {
+  const [levels, setLevels] = useState<number[]>([]);
 
   useEffect(() => {
-    if (status !== 'recording') return;
-    const startedAt = Date.now();
-    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - startedAt) / 1000)), 250);
+    if (!microphone) return;
+    const timer = setInterval(() => setLevels((heard) => [...heard.slice(1 - count), microphone.readLevel()]), tickMs);
     return () => clearInterval(timer);
-  }, [status]);
+  }, [microphone, count]);
+
+  return levels;
+}
+
+/**
+ * Records the open microphone and reads its level once a tick; `onRecorded` gets each recording with those levels.
+ * Leaving mid-recording stops it, and `onRecorded` still gets the recording.
+ */
+export function useAudioRecorder(onRecorded: (blob: Blob, levels: number[]) => void) {
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  // The event that ends a recording reads the levels after the last render
+  const levelsRef = useRef<number[]>([]);
+  const [recording, setRecording] = useState<Recording | null>(null);
+  const [levels, setLevels] = useState<number[]>([]);
+  const [seconds, setSeconds] = useState(0);
 
   useEffect(() => {
-    if (recording) return () => URL.revokeObjectURL(recording.url);
-    return undefined;
+    if (!recording) return;
+    const timer = setInterval(() => {
+      levelsRef.current = [...levelsRef.current, recording.microphone.readLevel()];
+      setLevels(levelsRef.current);
+      setSeconds(Math.floor((Date.now() - recording.startedAt) / 1000));
+    }, tickMs);
+    return () => clearInterval(timer);
   }, [recording]);
 
-  // Leaving the view mid-recording releases the microphone
-  useEffect(() => {
-    hasLeftRef.current = false;
-    return () => {
-      hasLeftRef.current = true;
-      recorderRef.current?.stop();
-    };
-  }, []);
+  useEffect(() => () => recorderRef.current?.stop(), []);
 
-  const record = async () => {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    // While the permission prompt is open the view can close, or a second press can ask again
-    if (hasLeftRef.current || recorderRef.current) return releaseMicrophone(stream);
-
+  const start = (microphone: OpenMicrophone) => {
+    if (recorderRef.current) return;
     const mimeType = audioTypes.find((type) => MediaRecorder.isTypeSupported(type));
-    const recorder = new MediaRecorder(stream, { mimeType });
+    const recorder = new MediaRecorder(microphone.stream, { mimeType });
     const chunks: Blob[] = [];
 
     recorder.addEventListener('dataavailable', (event) => chunks.push(event.data));
     recorder.addEventListener('stop', () => {
-      releaseMicrophone(stream);
       recorderRef.current = null;
-      const blob = new Blob(chunks, { type: recorder.mimeType });
-      setState({ status: 'captured', recording: { blob, url: URL.createObjectURL(blob) } });
+      onRecorded(new Blob(chunks, { type: recorder.mimeType }), levelsRef.current);
+      levelsRef.current = [];
+      setLevels([]);
+      setSeconds(0);
+      setRecording(null);
     });
 
     recorder.start();
     recorderRef.current = recorder;
-    setSeconds(0);
-    setState({ status: 'recording', recording: null });
+    setRecording({ microphone, startedAt: Date.now() });
   };
-
-  const start = () => record().catch(() => setState({ status: 'error', recording: null }));
 
   const stop = () => recorderRef.current?.stop();
 
-  const discard = () => {
-    setSeconds(0);
-    setState({ status: 'ready', recording: null });
-  };
-
-  return { ...state, seconds, start, stop, discard };
+  return { recording: recording !== null, seconds, levels, start, stop };
 }

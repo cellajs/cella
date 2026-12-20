@@ -10,6 +10,7 @@ import { getAttachmentOp } from '#/modules/attachment/operations/get-attachment'
 import { getAttachmentsOp } from '#/modules/attachment/operations/get-attachments';
 import { getPresignedUrlsOp, presignSharedFilesOp } from '#/modules/attachment/operations/get-presigned-urls';
 import { linkAttachmentKeysOp } from '#/modules/attachment/operations/link-attachment-keys';
+import { replaceAttachmentFileOp } from '#/modules/attachment/operations/replace-attachment-file';
 import { batchUpdateAttachmentsOp, updateAttachmentOp } from '#/modules/attachment/operations/update-attachment';
 import { mountedVisitorViews, presentLinkCode, shareNotFound } from '#/modules/entities/visitor-view';
 import { readListPage } from '#/utils/list-page';
@@ -38,6 +39,10 @@ app.openapi(attachmentRoutes.updateAttachment, async (ctx) => {
 
 app.openapi(attachmentRoutes.linkAttachmentKeys, async (ctx) => {
   return ctx.json(await linkAttachmentKeysOp(ctx, ctx.req.valid('param').attachmentId, ctx.req.valid('json')), 200);
+});
+
+app.openapi(attachmentRoutes.replaceAttachmentFile, async (ctx) => {
+  return ctx.json(await replaceAttachmentFileOp(ctx, ctx.req.valid('param').attachmentId, ctx.req.valid('json')), 200);
 });
 
 app.openapi(attachmentRoutes.batchDeleteAttachments, async (ctx) => {

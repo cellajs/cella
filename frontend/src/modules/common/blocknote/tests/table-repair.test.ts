@@ -32,7 +32,7 @@ const { isMediaBlock } = await import('~/modules/common/blocknote/types');
 const createPastingEditor = (maxLines: number) => {
   const editor = BlockNoteEditor.create({
     schema: customSchema,
-    pasteHandler: (context) => pasteByKind(context, { media, linkCardOrgContext: undefined, maxLines }),
+    pasteHandler: (context) => pasteByKind(context, { media, maxLines }),
     extensions: [pastedMediaExtension({ getOrganizationId: () => media.organizationId, getMedia: () => undefined })],
   });
   editor.mount(document.body.appendChild(document.createElement('div')));

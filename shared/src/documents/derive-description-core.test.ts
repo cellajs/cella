@@ -30,12 +30,14 @@ describe('countDescriptionBlocks', () => {
       // External media URL: counted, but contributes no attachment id
       media('video', 'https://example.com/clip.mp4'),
       media('image', a1, a1),
+      // A link is an attachment too: its tile names the row
+      media('linkCard', 'https://example.com/post', a9),
     ]);
 
     expect(counts.checkboxCount).toBe(2);
     expect(counts.checkedCount).toBe(1);
-    expect(counts.attachmentCount).toBe(4);
-    expect(counts.attachments).toEqual([a1, a2]);
+    expect(counts.attachmentCount).toBe(5);
+    expect(counts.attachments).toEqual([a1, a2, a9]);
     expect(counts.expandable).toBe(true);
   });
 

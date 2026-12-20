@@ -256,7 +256,7 @@ export const config = {
     ltiPlatform: false,
     publicCounts: false,
     userProfiles: true,
-    linkCards: false,
+    linkCards: true,
   },
 
   shareTarget: undefined as ShareTargetConfig | undefined,
@@ -269,7 +269,7 @@ export const config = {
   apiVersion: 'v1',
   // Session cookies use the host-locked __Host- prefix; changing this version invalidates them.
   cookieVersion: 'v3',
-  clientCacheVersion: 80,
+  clientCacheVersion: 82,
 
   // Authentication
 

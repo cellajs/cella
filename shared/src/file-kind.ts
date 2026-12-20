@@ -31,6 +31,9 @@ const kindMatches: [FileKindName, string[]][] = [
   ['text', ['text']],
 ];
 
+/** The content type of an attachment that holds a link and no file. */
+export const linkContentType = 'application/internet-shortcut';
+
 /** Code languages by VS Code language id; a new file of a language takes its first extension. */
 export const codeLanguages: Record<string, { name: string; extensions: [string, ...string[]]; contentType?: string }> = {
   bat: { name: 'Batch', extensions: ['bat'] },

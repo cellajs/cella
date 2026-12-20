@@ -18,7 +18,7 @@ const { pasteByKind } = await import('~/modules/common/blocknote/paste-handler')
 
 const editor = BlockNoteEditor.create({
   schema: customSchema,
-  pasteHandler: (context) => pasteByKind(context, { media: undefined, linkCardOrgContext: undefined, maxLines: 40 }),
+  pasteHandler: (context) => pasteByKind(context, { media: undefined, maxLines: 40 }),
 });
 editor.mount(document.body.appendChild(document.createElement('div')));
 

@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { hashKey, type QueryKey, useIsFetching } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { objectKeys } from 'shared/utils/object-keys';
@@ -9,6 +10,7 @@ import { type TableBarAction, TableBarActionButton } from '~/modules/common/data
 import { TableBarSearch, type TableBarSearchProps } from '~/modules/common/data-table/table-bar-search';
 import { TableCount } from '~/modules/common/data-table/table-count';
 import { TableFilterBar } from '~/modules/common/data-table/table-filter-bar';
+import type { RowSelection } from '~/modules/common/data-table/use-row-selection';
 import { ViewMenu, type ViewMenuProps } from '~/modules/common/data-table/view-menu';
 import { FocusViewToggle } from '~/modules/common/focus-view';
 import { countText } from '~/modules/common/search/count-text';
@@ -23,11 +25,9 @@ interface TableBarFiltersOptions<T extends { q?: string }> {
   reset: Partial<T>;
 }
 
-/** What a list knows of its filters: one result feeds its bar, its empty state and its selection. */
+/** What a list knows of its filters: one result feeds its bar and its empty state. */
 export interface TableBarFilters {
   isFiltered: boolean;
-  /** Changes with a filter's value and with nothing else, a sort included. */
-  filterKey: string;
   onSearch: (q: string) => void;
   onResetFilters: () => void;
 }
@@ -43,7 +43,6 @@ export function tableBarFilters<T extends { q?: string }>({ searchVars, setSearc
 
   return {
     isFiltered,
-    filterKey: JSON.stringify(objectKeys(reset).map((key) => searchVars[key])),
     onSearch: (q) => setSearch({ q } as Partial<T>),
     onResetFilters: () => setSearch(reset),
   };
@@ -54,6 +53,8 @@ export interface TableBarShellProps<TRow extends object> {
   searchVars: { q?: string };
   /** Null while loading keeps the last count shown; undefined shows no count. */
   total: number | null | undefined;
+  /** The query of a list the server filters: the search field spins while a new search, filter or sort waits for its answer. */
+  queryKey?: QueryKey;
   /** The counted noun, pluralized by the total. */
   resource: TKey;
   /** Identifies what the list counts: a new `countKey` or `resource` drops the kept count. */
@@ -61,7 +62,7 @@ export interface TableBarShellProps<TRow extends object> {
   searchName: string;
   allowOfflineSearch?: boolean;
   /** `onOpen` is called on a focus or press in the field, e.g. to start reading its options. */
-  searchField?: Partial<Pick<TableBarSearchProps, 'wide' | 'label' | 'isSearching'>> & { onOpen?: () => void };
+  searchField?: Partial<Pick<TableBarSearchProps, 'wide' | 'label'>> & { onOpen?: () => void };
   /** Before the count; on a phone a floating button */
   action?: TableBarAction;
   /** False keeps the action in the row on a phone. */
@@ -76,7 +77,9 @@ export interface TableBarShellProps<TRow extends object> {
   /** Shows the focus view toggle from `lg` up */
   focusView?: boolean;
   sticky?: boolean;
-  selection?: { count: number; onClear: () => void; children: ReactNode };
+  selection?: RowSelection<TRow>;
+  /** In the selection bar, beside its clear button */
+  selectionActions?: ReactNode;
   /** Rendered below the bar */
   after?: ReactNode;
 }
@@ -87,6 +90,7 @@ export function TableBarShell<TRow extends object>({
   filters,
   searchVars,
   total,
+  queryKey,
   resource,
   countKey,
   searchName,
@@ -101,6 +105,7 @@ export function TableBarShell<TRow extends object>({
   focusView = true,
   sticky,
   selection,
+  selectionActions,
   after,
 }: TableBarShellProps<TRow>) {
   const { t } = useTranslation();
@@ -108,16 +113,21 @@ export function TableBarShell<TRow extends object>({
   const isActionFloating = !!action && floatAction && isMobile;
 
   const { isFiltered, onSearch, onResetFilters } = filters;
-  const { wide, label, isSearching, onOpen } = searchField;
+  const { wide, label, onOpen } = searchField;
 
-  // Keeps the last known count while `total` is null; a new `resource` or `countKey` drops it.
+  // Keeps the last known count and its wording while `total` is null; a new `resource` or `countKey` drops it.
   const counted = `${resource}:${countKey ?? ''}`;
-  const [kept, setKept] = useState({ total, counted });
-  if (counted !== kept.counted || (total !== null && total !== kept.total)) setKept({ total, counted });
+  const [kept, setKept] = useState({ total, counted, found: isFiltered });
+  if (counted !== kept.counted || (total !== null && (total !== kept.total || isFiltered !== kept.found)))
+    setKept({ total, counted, found: isFiltered });
   const shownTotal = kept.total ?? null;
   const resultCount = shownTotal === null ? undefined : { count: shownTotal, resource };
   // Empty for no results: the list's empty state says so and offers the clear
-  const foundCount = isFiltered && resultCount?.count ? countText(t, resultCount, { found: true }) : '';
+  const foundCount = kept.found && resultCount?.count ? countText(t, resultCount, { found: true }) : '';
+
+  // A first load shows pending rows and no spinner: only a list that kept a count waits under it.
+  const keyHash = queryKey && hashKey(queryKey);
+  const awaitsAnswer = useIsFetching({ predicate: (query) => query.queryHash === keyHash && query.state.data === undefined }) > 0;
 
   return (
     <>
@@ -136,7 +146,7 @@ export function TableBarShell<TRow extends object>({
               isFiltered={isFiltered}
               allowOfflineSearch={allowOfflineSearch}
               wide={wide}
-              isSearching={isSearching}
+              isSearching={awaitsAnswer && shownTotal !== null}
               name={searchName}
               label={label ?? t('c:placeholder.search_list')}
               value={searchVars.q ?? ''}
@@ -149,7 +159,7 @@ export function TableBarShell<TRow extends object>({
         actions={action && !isActionFloating && <TableBarActionButton {...action} />}
         count={
           !wide && (
-            <TableCount count={shownTotal} found={isFiltered} resource={resource}>
+            <TableCount count={shownTotal} found={kept.found} resource={resource}>
               {countExtra}
             </TableCount>
           )
@@ -164,7 +174,11 @@ export function TableBarShell<TRow extends object>({
       />
 
       {isActionFloating && <FloatingAction {...action} />}
-      {selection && <SelectionActionBar {...selection} />}
+      {selection && (
+        <SelectionActionBar count={selection.rows.length} onClear={selection.clear}>
+          {selectionActions}
+        </SelectionActionBar>
+      )}
       {after}
     </>
   );

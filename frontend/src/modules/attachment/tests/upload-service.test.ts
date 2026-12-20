@@ -9,14 +9,22 @@ vi.mock('@tanstack/react-query', () => ({ onlineManager: { isOnline: () => true 
 
 const getUploadToken = vi.fn();
 const linkAttachmentKeys = vi.fn();
+const replaceAttachmentFile = vi.fn();
+const getAttachment = vi.fn();
 vi.mock('sdk', () => ({
   getUploadToken: (...args: unknown[]) => getUploadToken(...args),
   linkAttachmentKeys: (...args: unknown[]) => linkAttachmentKeys(...args),
+  replaceAttachmentFile: (...args: unknown[]) => replaceAttachmentFile(...args),
+  getAttachment: (...args: unknown[]) => getAttachment(...args),
 }));
+const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }));
+vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { error: toastError } }));
 
 /** Results of the fake Transloadit assembly; the stored keys come from them. */
 let assemblyResults: Record<string, unknown[]> = {};
 const addedFiles: { meta: Record<string, unknown> }[] = [];
+/** What happens on the device while a file is on its way to storage. */
+let duringUpload: () => Promise<unknown> = async () => {};
 vi.mock('@uppy/transloadit', () => ({ default: class {} }));
 vi.mock('@uppy/core', () => ({
   Uppy: class {
@@ -32,6 +40,7 @@ vi.mock('@uppy/core', () => ({
       addedFiles.push(file);
     }
     async upload() {
+      await duringUpload();
       this.handlers.get('transloadit:complete')?.({ results: assemblyResults });
       return { successful: addedFiles.slice(-1) };
     }
@@ -57,8 +66,8 @@ const blobId = makeBlobKey(attachmentId, 'raw');
 const cloudToken = { params: 'params', signature: 'signature' };
 const storedKey = `/org-1/user-1/${attachmentId}.png`;
 
-const storeBlob = (uploadStatus: AttachmentBlob['uploadStatus']) =>
-  attachmentsDb.blobs.add({
+const storeBlob = (uploadStatus: AttachmentBlob['uploadStatus'], replacement: Pick<AttachmentBlob, 'replacesKey' | 'storedAt'> | null = null) =>
+  attachmentsDb.blobs.put({
     id: blobId,
     attachmentId,
     variant: 'raw',
@@ -74,18 +83,20 @@ const storeBlob = (uploadStatus: AttachmentBlob['uploadStatus']) =>
     nextRetryAt: null,
     lastError: null,
     storedAt: new Date(),
+    ...replacement,
   });
 
 const blob = () => attachmentsDb.blobs.get(blobId);
 
-describe('uploadService: files uploaded after their row was created', () => {
-  beforeEach(async () => {
-    await attachmentsDb.blobs.clear();
-    vi.clearAllMocks();
-    addedFiles.length = 0;
-    assemblyResults = { ':original': [{ url: storedKey, original_id: 'upload-1', mime: 'image/png' }] };
-  });
+beforeEach(async () => {
+  await attachmentsDb.blobs.clear();
+  vi.clearAllMocks();
+  addedFiles.length = 0;
+  duringUpload = async () => {};
+  assemblyResults = { ':original': [{ url: storedKey, original_id: 'upload-1', mime: 'image/png' }] };
+});
 
+describe('uploadService: files uploaded after their row was created', () => {
   it('uploads a pending file and links its keys to the row', async () => {
     await storeBlob('pending');
     getUploadToken.mockResolvedValue(cloudToken);
@@ -123,5 +134,72 @@ describe('uploadService: files uploaded after their row was created', () => {
     expect(addedFiles).toHaveLength(1);
     expect(linkAttachmentKeys).toHaveBeenCalledTimes(2);
     expect((await blob())?.keysLinkedAt).toEqual(expect.any(Date));
+  });
+});
+
+describe('uploadService: a file that waits to replace a stored one', () => {
+  const replacesKey = `/org-1/user-1/${attachmentId}-first.png`;
+  const path = { tenantId: 'tenant-1', organizationId: 'org-1', attachmentId };
+  const replaceBody = { keys: { original: storedKey }, convertedContentType: null, filename: 'shot.png', contentType: 'image/png', size: 3 };
+  const replacedRow = { id: attachmentId, keys: { original: storedKey }, fileReplacedAt: '2026-12-20T10:00:00.000Z' };
+
+  beforeEach(() => {
+    getUploadToken.mockResolvedValue(cloudToken);
+    replaceAttachmentFile.mockResolvedValue(replacedRow);
+  });
+
+  // A link would be refused for a row that holds a file, and this device alone would keep showing the replacement.
+  it('takes the place of the file it names through the replace route, never through a link', async () => {
+    await storeBlob('pending', { replacesKey, storedAt: new Date() });
+
+    await uploadService.processPendingUploads();
+
+    expect(replaceAttachmentFile).toHaveBeenCalledWith({ path, body: { ...replaceBody, replacesKey } });
+    expect(linkAttachmentKeys).not.toHaveBeenCalled();
+    expect(writeRows).toHaveBeenCalledWith([replacedRow]);
+    expect(await blob()).toMatchObject({ fileReplacedAt: replacedRow.fileReplacedAt, keysLinkedAt: expect.any(Date) });
+    expect((await blob())?.replacesKey).toBeUndefined();
+  });
+
+  it('is given up when the stored file changed since, with a notice, and the device shows the stored file again', async () => {
+    await storeBlob('pending', { replacesKey, storedAt: new Date() });
+    replaceAttachmentFile.mockRejectedValue(new ApiError({ status: 409, reason: 'file_changed' }));
+    const theirs = { id: attachmentId, keys: { original: '/org-1/user-2/theirs.png' } };
+    getAttachment.mockResolvedValue(theirs);
+
+    await uploadService.processPendingUploads();
+
+    expect(await blob()).toBeUndefined();
+    expect(toastError).toHaveBeenCalledOnce();
+    expect(writeRows).toHaveBeenCalledWith([theirs]);
+  });
+
+  it('stays on the device after a failure the server did not judge, and is sent again without a second upload', async () => {
+    await storeBlob('pending', { replacesKey, storedAt: new Date() });
+    replaceAttachmentFile.mockRejectedValueOnce(new ApiError({ status: 429 })).mockResolvedValueOnce(replacedRow);
+
+    await uploadService.processPendingUploads();
+    expect(await blob()).toMatchObject({ replacesKey, keysLinkedAt: null, linkAttempts: 1 });
+    expect(toastError).not.toHaveBeenCalled();
+
+    await uploadService.processPendingUploads();
+    expect(addedFiles).toHaveLength(1);
+    expect((await blob())?.replacesKey).toBeUndefined();
+  });
+
+  // The second file waits under the first one's blob key: recorded as the first, the device would show a file no server holds.
+  it('must not be recorded as the upload it interrupted: the later file is sent by a run of its own', async () => {
+    await storeBlob('pending', { replacesKey, storedAt: new Date(1) });
+    duringUpload = () => storeBlob('pending', { replacesKey, storedAt: new Date(2) });
+
+    await uploadService.processPendingUploads();
+
+    expect(replaceAttachmentFile).not.toHaveBeenCalled();
+    expect(await blob()).toMatchObject({ uploadStatus: 'pending', replacesKey, storedAt: new Date(2) });
+
+    duringUpload = async () => {};
+    await uploadService.processPendingUploads();
+    expect(replaceAttachmentFile).toHaveBeenCalledExactlyOnceWith({ path, body: { ...replaceBody, replacesKey } });
+    expect((await blob())?.replacesKey).toBeUndefined();
   });
 });

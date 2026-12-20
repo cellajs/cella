@@ -10,6 +10,7 @@ import { orderBySort } from '~/modules/common/data-table/order-by-sort';
 import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
+import { useUrlSheetValue } from '~/modules/common/sheeter/use-url-sheet';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { useCan } from '~/modules/entities/use-can';
@@ -54,7 +55,8 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
 
   const list = useInfiniteRows(queryOptions);
   const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', role: undefined } });
-  const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(list.rows, filters.filterKey);
+  const selection = useRowSelection(list.rows);
+  const openUserId = useUrlSheetValue('userSheetId');
 
   const onCellEdit = ({ membership }: Member, { columnKey }: CellEdit) => {
     if (columnKey !== 'role') return;
@@ -64,7 +66,7 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
   return (
     <>
       <MembersTableBar
-        {...{ channel, selected, filters, setSearch, columnState, clearSelection, ownsPage, canUpdate }}
+        {...{ channel, selection, filters, setSearch, columnState, ownsPage, canUpdate }}
         searchVars={{ q, role, orderBy }}
         queryKey={queryOptions.queryKey}
       />
@@ -77,8 +79,8 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
             columns: columnState.columns,
             isFiltered: filters.isFiltered,
             onResetFilters: filters.onResetFilters,
-            selectedRows: selectedRowIds,
-            onSelectedRowsChange,
+            selection,
+            currentRowKey: openUserId,
             sortColumns,
             onSortColumnsChange,
             emptyContent: <ContentPlaceholder icon={UsersIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:member_other') }} />,

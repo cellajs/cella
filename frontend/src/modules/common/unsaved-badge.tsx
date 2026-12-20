@@ -8,8 +8,13 @@ import { Badge } from '~/modules/ui/badge';
 
 /** Shows while the form with this id has unsaved values, also before that form mounts. */
 export function UnsavedBadge({ title, formId }: { title: ReactNode; formId: string }) {
-  const { t } = useTranslation();
   const unsaved = useUnsavedStore((state) => !!state.forms[formId]);
+  return <UnsavedTitle title={title} unsaved={unsaved} />;
+}
+
+/** A title with the badge of unsaved work, for work no form holds. */
+export function UnsavedTitle({ title, unsaved }: { title: ReactNode; unsaved: boolean }) {
+  const { t } = useTranslation();
   return (
     <>
       {typeof title === 'string' ? <span>{title}</span> : title}

@@ -256,7 +256,7 @@ export const config = {
     ltiPlatform: false,
     publicCounts: false,
     userProfiles: true,
-    linkCards: false,
+    linkCards: true,
   },
 
   shareTarget: undefined as ShareTargetConfig | undefined,

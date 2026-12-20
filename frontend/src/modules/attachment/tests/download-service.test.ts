@@ -41,12 +41,17 @@ const cacheRows = (...rows: ReturnType<typeof cachedRow>[]) =>
 const storedVariants = async (id: string) =>
   (await attachmentsDb.blobs.where('attachmentId').equals(id).toArray()).map((blob) => blob.variant).sort();
 const statusOf = async (id: string) => (await attachmentsDb.downloadQueue.get(id))?.status;
+/** A test holds the downloads back by swapping in a promise it settles itself. */
+let downloadsMayAnswer: Promise<void> = Promise.resolve();
 
 describe('download service', () => {
   beforeAll(() => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({ ok: true, status: 200, blob: async () => new Blob(['bytes']) })),
+      vi.fn(async () => {
+        await downloadsMayAnswer;
+        return { ok: true, status: 200, blob: async () => new Blob(['bytes']) };
+      }),
     );
     bindLocalUserDb('test-user');
     downloadService.start();
@@ -61,6 +66,7 @@ describe('download service', () => {
     queryClient.removeQueries({ queryKey: attachmentQueryKeys.list.base });
     await attachmentsDb.downloadQueue.clear();
     await attachmentsDb.blobs.clear();
+    downloadsMayAnswer = Promise.resolve();
     resetMutationHooks();
   });
 
@@ -136,6 +142,27 @@ describe('download service', () => {
       { status: 'pending', attempts: 0 },
       { status: 'pending', attempts: 0 },
     ]);
+  });
+
+  // A copy that outlives its file shows on this device a picture nobody else sees any more.
+  it('must not show its copy of a file that was replaced: the copy is a miss until the new file is stored', async () => {
+    offlineFilesStore.setState({ tier: 'previews' });
+    const row = cachedRow('att-replaced');
+    cacheRows(row);
+    await vi.waitFor(async () => expect(await statusOf('att-replaced')).toBe('downloaded'));
+    expect(await attachmentStorage.hasVariant('att-replaced', 'preview')).toBe(true);
+
+    const { promise, resolve } = Promise.withResolvers<void>();
+    downloadsMayAnswer = promise;
+    const fileReplacedAt = '2026-12-20T10:00:00.000Z';
+    cacheRows({ ...row, keys: storedKeys('att-replaced-again'), fileReplacedAt });
+
+    expect(await attachmentStorage.hasVariant('att-replaced', 'preview')).toBe(false);
+    expect(await attachmentStorage.createBlobUrlWithVariant('att-replaced', 'preview')).toBeNull();
+
+    resolve();
+    await vi.waitFor(async () => expect((await attachmentsDb.blobs.get('att-replaced:preview'))?.fileReplacedAt).toBe(fileReplacedAt));
+    expect(await attachmentStorage.hasVariant('att-replaced', 'preview')).toBe(true);
   });
 
   // A converted file served for the original makes a pasted .ts download as a PDF and a .png as WebP bytes.

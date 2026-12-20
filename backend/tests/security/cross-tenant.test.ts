@@ -112,10 +112,8 @@ describe('Cross-tenant API isolation', async () => {
     let storedKey: string;
 
     beforeAll(async () => {
-      const body = attachmentBody(presignAttachmentId, homeA, {
-        keys: { original: `${tenantA.organization.id}/${tenantA.user.id}/${presignAttachmentId}.pdf` },
-      });
-      storedKey = body.keys.original;
+      storedKey = `${tenantA.organization.id}/${tenantA.user.id}/${presignAttachmentId}.pdf`;
+      const body = attachmentBody(presignAttachmentId, homeA, { keys: { original: storedKey } });
       const { response } = await call(batchCreateAttachments, {
         path: { tenantId: tenantA.tenantId, organizationId: tenantA.organization.id },
         body: [body],

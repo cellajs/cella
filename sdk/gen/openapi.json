@@ -1854,10 +1854,101 @@
               "converted": {
                 "type": "string",
                 "maxLength": 2048
+              },
+              "waveform": {
+                "type": "string",
+                "maxLength": 2048
               }
             },
-            "required": ["original"],
-            "description": "Storage keys by variant name; only generated variants are present."
+            "description": "Storage keys by variant name; only generated variants are present, and a link holds none."
+          },
+          "linkCard": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "The page the link opens"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "Plain text; empty when the page names none"
+                  },
+                  "publisher": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The page's own name for its site, or else its hostname"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": ["link", "article", "video"],
+                    "description": "From the page's `og:type`"
+                  },
+                  "image": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Asset URL of the copy of the page's preview image"
+                  },
+                  "icon": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Asset URL of the copy of the page's icon"
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Pixel width of `image`, 0 when unknown"
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Pixel height of `image`, 0 when unknown"
+                  },
+                  "fetchedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the API read the page"
+                  }
+                },
+                "required": ["url", "description", "publisher", "type", "image", "icon", "width", "height", "fetchedAt"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The card of the page a link attachment opens; null for a file. A link stores no file: its `contentType` is the link content type and its `size` is 0."
+          },
+          "fileReplacedAt": {
+            "type": ["string", "null"],
+            "description": "When the file was last replaced; null for the file as uploaded. A client that keeps a copy of the file fetches it again when this changes."
+          },
+          "fileReplacedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActorRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who last replaced the file; null for the file as uploaded."
           },
           "publishedAt": {
             "type": ["string", "null"],
@@ -1898,6 +1989,9 @@
           "convertedContentType",
           "size",
           "keys",
+          "linkCard",
+          "fileReplacedAt",
+          "fileReplacedBy",
           "publishedAt",
           "organizationId"
         ],
@@ -1944,6 +2038,9 @@
           "keys": {
             "original": "uploads/mw4vp8xlg4xl34pfj472lk4k/ick_thoroughly_coincide.text"
           },
+          "linkCard": null,
+          "fileReplacedAt": null,
+          "fileReplacedBy": null,
           "number": 258,
           "shared": false,
           "shareEndsAt": null,
@@ -5025,6 +5122,9 @@
                       "keys": {
                         "original": "uploads/sar9hbjwtoksrox8rpubibp4/finally_wherever_nasalise.php"
                       },
+                      "linkCard": null,
+                      "fileReplacedAt": null,
+                      "fileReplacedBy": null,
                       "number": 748,
                       "shared": false,
                       "shareEndsAt": null,
@@ -5072,6 +5172,9 @@
                       "keys": {
                         "original": "uploads/e92ta8rpig1rxpmc6pv1fvu0/buzzing_brr_hm.rmi"
                       },
+                      "linkCard": null,
+                      "fileReplacedAt": null,
+                      "fileReplacedBy": null,
                       "number": 3,
                       "shared": false,
                       "shareEndsAt": null,
@@ -5230,7 +5333,7 @@
                         },
                         "variant": {
                           "type": "string",
-                          "enum": ["original", "preview", "thumbnail", "converted"],
+                          "enum": ["original", "preview", "thumbnail", "converted", "waveform"],
                           "default": "original"
                         }
                       },
@@ -5279,7 +5382,7 @@
                           },
                           "variant": {
                             "type": "string",
-                            "enum": ["original", "preview", "thumbnail", "converted"]
+                            "enum": ["original", "preview", "thumbnail", "converted", "waveform"]
                           },
                           "url": {
                             "type": "string"
@@ -5713,10 +5816,13 @@
                         "converted": {
                           "type": "string",
                           "maxLength": 2048
+                        },
+                        "waveform": {
+                          "type": "string",
+                          "maxLength": 2048
                         }
                       },
-                      "required": ["original"],
-                      "description": "Storage keys by variant name; only generated variants are present."
+                      "description": "Storage keys by variant name; only generated variants are present, and a link holds none."
                     },
                     "groupId": {
                       "type": ["string", "null"],
@@ -5726,6 +5832,72 @@
                       "type": ["string", "null"],
                       "maxLength": 255,
                       "description": "MIME type of the server-converted variant; null when none."
+                    },
+                    "linkCard": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "maxLength": 2048,
+                          "description": "The page the link opens"
+                        },
+                        "description": {
+                          "type": "string",
+                          "maxLength": 1000,
+                          "description": "Plain text; empty when the page names none"
+                        },
+                        "publisher": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "description": "The page's own name for its site, or else its hostname"
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": ["link", "article", "video"],
+                          "description": "From the page's `og:type`"
+                        },
+                        "image": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 2048
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Asset URL of the copy of the page's preview image"
+                        },
+                        "icon": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 2048
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Asset URL of the copy of the page's icon"
+                        },
+                        "width": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Pixel width of `image`, 0 when unknown"
+                        },
+                        "height": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Pixel height of `image`, 0 when unknown"
+                        },
+                        "fetchedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "When the API read the page"
+                        }
+                      },
+                      "required": ["url", "description", "publisher", "type", "image", "icon", "width", "height", "fetchedAt"],
+                      "description": "Creates a link: the item then holds no `keys`, and its `contentType` is the link content type."
                     },
                     "draft": {
                       "type": "boolean",
@@ -5792,6 +5964,9 @@
                       "keys": {
                         "original": "uploads/dmwpblyotm2bb6438g9cersd/inasmuch.xhtml"
                       },
+                      "linkCard": null,
+                      "fileReplacedAt": null,
+                      "fileReplacedBy": null,
                       "number": 754,
                       "shared": false,
                       "shareEndsAt": null,
@@ -5839,6 +6014,9 @@
                       "keys": {
                         "original": "uploads/jbednvd5gs836nelud6hh0ie/victoriously.mp4"
                       },
+                      "linkCard": null,
+                      "fileReplacedAt": null,
+                      "fileReplacedBy": null,
                       "number": 820,
                       "shared": false,
                       "shareEndsAt": null,
@@ -5927,6 +6105,9 @@
                       "keys": {
                         "original": "uploads/dmwpblyotm2bb6438g9cersd/inasmuch.xhtml"
                       },
+                      "linkCard": null,
+                      "fileReplacedAt": null,
+                      "fileReplacedBy": null,
                       "number": 754,
                       "shared": false,
                       "shareEndsAt": null,
@@ -5974,6 +6155,9 @@
                       "keys": {
                         "original": "uploads/jbednvd5gs836nelud6hh0ie/victoriously.mp4"
                       },
+                      "linkCard": null,
+                      "fileReplacedAt": null,
+                      "fileReplacedBy": null,
                       "number": 820,
                       "shared": false,
                       "shareEndsAt": null,
@@ -6181,6 +6365,9 @@
                       "keys": {
                         "original": "uploads/dmwpblyotm2bb6438g9cersd/inasmuch.xhtml"
                       },
+                      "linkCard": null,
+                      "fileReplacedAt": null,
+                      "fileReplacedBy": null,
                       "number": 754,
                       "shared": false,
                       "shareEndsAt": null,
@@ -6228,6 +6415,9 @@
                       "keys": {
                         "original": "uploads/jbednvd5gs836nelud6hh0ie/victoriously.mp4"
                       },
+                      "linkCard": null,
+                      "fileReplacedAt": null,
+                      "fileReplacedBy": null,
                       "number": 820,
                       "shared": false,
                       "shareEndsAt": null,
@@ -6358,8 +6548,8 @@
             "application/json": {
               "example": {
                 "keys": {
-                  "original": "uploads/mw4vp8xlg4xl34pfj472lk4k/ick_thoroughly_coincide.text",
-                  "thumbnail": "uploads/mw4vp8xlg4xl34pfj472lk4k/ick_thoroughly_coincide.text.thumbnail.webp"
+                  "original": "uploads/bad021eb-efc6-48ff-835e-959b96d6abdd/ick_thoroughly_coincide.text",
+                  "thumbnail": "uploads/bad021eb-efc6-48ff-835e-959b96d6abdd/ick_thoroughly_coincide.text.thumbnail.webp"
                 },
                 "convertedContentType": null
               },
@@ -6384,6 +6574,10 @@
                       "converted": {
                         "type": "string",
                         "maxLength": 2048
+                      },
+                      "waveform": {
+                        "type": "string",
+                        "maxLength": 2048
                       }
                     },
                     "required": ["original"]
@@ -6401,6 +6595,178 @@
         "responses": {
           "200": {
             "description": "Attachment with stored file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailedError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:replace-file": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["attachment:write"]
+          },
+          {
+            "oauth2": ["attachment:write"]
+          }
+        ],
+        "operationId": "replaceAttachmentFile",
+        "tags": ["attachments", "cella", "product"],
+        "summary": "Replace attachment file",
+        "description": "Stores another file under an attachment whoever may update it uploaded under their own upload prefix, as a crop of a picture does. The attachment keeps its id, name, description and link, takes the new file's keys, size and content type, and names who replaced the file and when. The file it gives up is deleted. An attachment that is a link, whose file is not stored yet or whose file is in the public bucket is refused, and so is a replace of a file that changed since the client read it. Repeating the same keys returns the attachment unchanged.",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "attachmentId",
+            "in": "path"
+          }
+        ],
+        "x-enabled-by": {
+          "product": "attachment"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "keys": {
+                  "original": "uploads/bad021eb-efc6-48ff-835e-959b96d6abdd/cropped-ick_thoroughly_coincide.text"
+                },
+                "replacesKey": "uploads/bad021eb-efc6-48ff-835e-959b96d6abdd/ick_thoroughly_coincide.text",
+                "filename": "ick_thoroughly_coincide.text",
+                "contentType": "application/xhtml+xml",
+                "size": 5113354,
+                "convertedContentType": null
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "keys": {
+                    "type": "object",
+                    "properties": {
+                      "original": {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      "preview": {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      "thumbnail": {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      "converted": {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      "waveform": {
+                        "type": "string",
+                        "maxLength": 2048
+                      }
+                    },
+                    "required": ["original"]
+                  },
+                  "replacesKey": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "The attachment's `keys.original` as the client last read it: a replace of a file someone else replaced since is refused."
+                  },
+                  "filename": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "contentType": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Bytes of the original; the stored object's size replaces it where the API reads the bucket."
+                  },
+                  "convertedContentType": {
+                    "type": ["string", "null"],
+                    "maxLength": 255
+                  }
+                },
+                "required": ["keys", "replacesKey", "filename", "contentType", "size", "convertedContentType"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Attachment with its new file",
             "content": {
               "application/json": {
                 "schema": {
@@ -6939,16 +7305,89 @@
                     "size": {
                       "type": "integer"
                     },
+                    "linkCard": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "url": {
+                              "type": "string",
+                              "maxLength": 2048,
+                              "description": "The page the link opens"
+                            },
+                            "description": {
+                              "type": "string",
+                              "maxLength": 1000,
+                              "description": "Plain text; empty when the page names none"
+                            },
+                            "publisher": {
+                              "type": "string",
+                              "maxLength": 200,
+                              "description": "The page's own name for its site, or else its hostname"
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": ["link", "article", "video"],
+                              "description": "From the page's `og:type`"
+                            },
+                            "image": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 2048
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Asset URL of the copy of the page's preview image"
+                            },
+                            "icon": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 2048
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Asset URL of the copy of the page's icon"
+                            },
+                            "width": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "description": "Pixel width of `image`, 0 when unknown"
+                            },
+                            "height": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "description": "Pixel height of `image`, 0 when unknown"
+                            },
+                            "fetchedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "When the API read the page"
+                            }
+                          },
+                          "required": ["url", "description", "publisher", "type", "image", "icon", "width", "height", "fetchedAt"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The card of the page a link attachment opens; null for a file."
+                    },
                     "variants": {
                       "type": "array",
                       "items": {
                         "type": "string",
-                        "enum": ["original", "preview", "thumbnail", "converted"]
+                        "enum": ["original", "preview", "thumbnail", "converted", "waveform"]
                       },
-                      "description": "The stored files of the attachment a visitor may sign, `original` first."
+                      "description": "The stored files of the attachment a visitor may sign, `original` first; none for a link."
                     }
                   },
-                  "required": ["id", "name", "filename", "contentType", "convertedContentType", "size", "variants"]
+                  "required": ["id", "name", "filename", "contentType", "convertedContentType", "size", "linkCard", "variants"]
                 }
               }
             }
@@ -7022,7 +7461,7 @@
                         },
                         "variant": {
                           "type": "string",
-                          "enum": ["original", "preview", "thumbnail", "converted"],
+                          "enum": ["original", "preview", "thumbnail", "converted", "waveform"],
                           "default": "original"
                         }
                       },
@@ -7056,7 +7495,7 @@
                           },
                           "variant": {
                             "type": "string",
-                            "enum": ["original", "preview", "thumbnail", "converted"]
+                            "enum": ["original", "preview", "thumbnail", "converted", "waveform"]
                           },
                           "url": {
                             "type": "string"

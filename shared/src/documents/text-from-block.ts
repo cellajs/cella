@@ -11,6 +11,12 @@ export type MediaBlockType = (typeof mediaBlockTypeNames)[number];
 
 export const mediaBlockTypes: ReadonlySet<string> = new Set(mediaBlockTypeNames);
 
+/** The type of `linkCardConfig`, copied: importing the block configs would pull BlockNote into this module. */
+export const linkCardBlockType = 'linkCard';
+
+/** Whether a block of this type names an attachment row: a file's, or a link's. */
+export const holdsAttachment = (type: string) => mediaBlockTypes.has(type) || type === linkCardBlockType;
+
 /** The `attachmentId` prop, else an id-shaped `url` from older blocks; undefined when neither is a UUID. */
 export const attachmentIdOf = (props: { attachmentId?: unknown; url?: unknown } | undefined): string | undefined => {
   for (const ref of [props?.attachmentId, props?.url]) if (typeof ref === 'string' && isUuid(ref)) return ref;
@@ -99,10 +105,9 @@ const contentText = (content: DescriptionBlock['content']): string =>
 export const textFromBlock = (block: DescriptionBlock): string => {
   const { content, children } = block;
 
-  // Media blocks carry no inline content; their file name stands in.
-  const name = block.props?.name;
-  const mediaName = mediaBlockTypes.has(block.type) && typeof name === 'string' ? name : '';
-  let text = contentText(content) || mediaName;
+  // Media blocks and link cards carry no inline content; the file name or the link's title stands in.
+  const name = block.type === linkCardBlockType ? block.props?.title : mediaBlockTypes.has(block.type) ? block.props?.name : '';
+  let text = contentText(content) || (typeof name === 'string' ? name : '');
 
   if (Array.isArray(children)) {
     const childrenText = children.map(textFromBlock).filter(Boolean).join(' ');
@@ -130,8 +135,9 @@ export const searchableTextFromBlock = (block: DescriptionBlock): string => {
   if (Array.isArray(content)) parts.push(getSearchableTextFromInlineContent(content));
   else parts.push(tableCellContents(content).map(getSearchableTextFromInlineContent).filter(Boolean).join(' '));
 
-  if (mediaBlockTypes.has(block.type) && props) {
-    if (typeof props.name === 'string') parts.push(props.name);
+  if (holdsAttachment(block.type) && props) {
+    const name = block.type === linkCardBlockType ? props.title : props.name;
+    if (typeof name === 'string') parts.push(name);
     if (typeof props.url === 'string') parts.push(searchableTextFromUrl(props.url));
   }
 

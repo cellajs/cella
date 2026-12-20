@@ -2,6 +2,7 @@
 
 import { bigint, boolean, index, jsonb, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
 import { tenantPolicy } from '#/db/rls-helpers';
+import { writerColumn } from '#/db/utils/audit-columns';
 import { channelRelationColumns, channelRelationConstraints } from '#/db/utils/channel-relation-columns';
 import { maxLength } from '#/db/utils/constraints';
 import { homeNumberIndex, numberColumn } from '#/db/utils/number-column';
@@ -9,7 +10,7 @@ import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
 import { productColumns, productIndexes } from '#/db/utils/product-columns';
 import { shareColumns } from '#/db/utils/share-columns';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
-import type { AttachmentKeys } from '#/modules/attachment/attachment-schema';
+import type { AttachmentKeys, AttachmentLinkCard } from '#/modules/attachment/attachment-schema';
 
 /** Each attachment belongs to exactly one tenant and organization: the RLS isolation boundary. */
 export const attachmentsTable = snakeCase.table(
@@ -27,8 +28,13 @@ export const attachmentsTable = snakeCase.table(
     contentType: varchar({ length: maxLength.field }).notNull(),
     convertedContentType: varchar({ length: maxLength.field }),
     size: bigint({ mode: 'number' }).notNull(),
-    /** Storage keys per variant; a variant other than `original` appears once the upload pipeline generates it. */
+    /** Storage keys per variant; a variant other than `original` appears once the upload pipeline generates it. Empty for a link. */
     keys: jsonb().$type<AttachmentKeys>().notNull(),
+    /** The card of the page a link attachment opens, as the API read it when the link was added; null for a file. */
+    linkCard: jsonb().$type<AttachmentLinkCard>(),
+    /** When a replace last stored another file under this row; null for the file its upload stored. A copy on a device remembers it. */
+    fileReplacedAt: isoTimestamp(),
+    fileReplacedBy: writerColumn(),
     /** Null while only an unpublished document holds the file (`draft` at create): its uploader alone reads it. */
     publishedAt: isoTimestamp().defaultNow(),
     ...channelRelationColumns('attachment'),

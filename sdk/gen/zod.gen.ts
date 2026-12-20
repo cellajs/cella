@@ -158,11 +158,27 @@ export const zAttachment = z.object({
   convertedContentType: z.string().max(255).nullable(),
   size: z.int().gte(-9007199254740991).lte(9007199254740991),
   keys: z.object({
-    original: z.string().max(2048),
+    original: z.string().max(2048).optional(),
     preview: z.string().max(2048).optional(),
     thumbnail: z.string().max(2048).optional(),
     converted: z.string().max(2048).optional(),
+    waveform: z.string().max(2048).optional(),
   }),
+  linkCard: z
+    .object({
+      url: z.string().max(2048),
+      description: z.string().max(1000),
+      publisher: z.string().max(200),
+      type: z.enum(['link', 'article', 'video']),
+      image: z.string().max(2048).nullable(),
+      icon: z.string().max(2048).nullable(),
+      width: z.int().gte(0),
+      height: z.int().gte(0),
+      fetchedAt: z.iso.datetime(),
+    })
+    .nullable(),
+  fileReplacedAt: z.string().nullable(),
+  fileReplacedBy: zActorRef.nullable(),
   publishedAt: z.string().nullable(),
   organizationId: z.uuid(),
   viewCount: z.int().gte(0).optional(),
@@ -836,7 +852,7 @@ export const zPresignAttachmentUrlsBody = z.object({
     .array(
       z.object({
         attachmentId: z.uuid(),
-        variant: z.enum(['original', 'preview', 'thumbnail', 'converted']).optional().default('original'),
+        variant: z.enum(['original', 'preview', 'thumbnail', 'converted', 'waveform']).optional().default('original'),
       }),
     )
     .min(1)
@@ -855,7 +871,7 @@ export const zPresignAttachmentUrlsResponse = z.object({
   results: z.array(
     z.object({
       attachmentId: z.uuid(),
-      variant: z.enum(['original', 'preview', 'thumbnail', 'converted']),
+      variant: z.enum(['original', 'preview', 'thumbnail', 'converted', 'waveform']),
       url: z.string(),
     }),
   ),
@@ -911,13 +927,27 @@ export const zBatchCreateAttachmentsBody = z
       contentType: z.string().max(255),
       size: z.int().gte(0),
       keys: z.object({
-        original: z.string().max(2048),
+        original: z.string().max(2048).optional(),
         preview: z.string().max(2048).optional(),
         thumbnail: z.string().max(2048).optional(),
         converted: z.string().max(2048).optional(),
+        waveform: z.string().max(2048).optional(),
       }),
       groupId: z.uuid().nullish(),
       convertedContentType: z.string().max(255).nullish(),
+      linkCard: z
+        .object({
+          url: z.string().max(2048),
+          description: z.string().max(1000),
+          publisher: z.string().max(200),
+          type: z.enum(['link', 'article', 'video']),
+          image: z.string().max(2048).nullable(),
+          icon: z.string().max(2048).nullable(),
+          width: z.int().gte(0),
+          height: z.int().gte(0),
+          fetchedAt: z.iso.datetime(),
+        })
+        .optional(),
       draft: z.boolean().optional(),
       stx: zStxBase,
     }),
@@ -976,6 +1006,7 @@ export const zLinkAttachmentKeysBody = z.object({
     preview: z.string().max(2048).optional(),
     thumbnail: z.string().max(2048).optional(),
     converted: z.string().max(2048).optional(),
+    waveform: z.string().max(2048).optional(),
   }),
   convertedContentType: z.string().max(255).nullish(),
 });
@@ -994,6 +1025,36 @@ export const zLinkAttachmentKeysPath = z.object({
  * Attachment with stored file
  */
 export const zLinkAttachmentKeysResponse = zAttachment;
+
+export const zReplaceAttachmentFileBody = z.object({
+  keys: z.object({
+    original: z.string().max(2048),
+    preview: z.string().max(2048).optional(),
+    thumbnail: z.string().max(2048).optional(),
+    converted: z.string().max(2048).optional(),
+    waveform: z.string().max(2048).optional(),
+  }),
+  replacesKey: z.string().max(2048),
+  filename: z.string().max(255),
+  contentType: z.string().max(255),
+  size: z.int().gte(0),
+  convertedContentType: z.string().max(255).nullable(),
+});
+
+export const zReplaceAttachmentFileHeaders = z.object({
+  'If-Match': z.string().max(255).optional(),
+});
+
+export const zReplaceAttachmentFilePath = z.object({
+  tenantId: z.string().max(50),
+  organizationId: z.string().max(50),
+  attachmentId: z.string().max(50),
+});
+
+/**
+ * Attachment with its new file
+ */
+export const zReplaceAttachmentFileResponse = zAttachment;
 
 export const zBatchDeleteAttachmentsBody = z.object({
   ids: z.array(z.string().max(50)).min(1).max(50),
@@ -1089,7 +1150,20 @@ export const zOpenAttachmentShareResponse = z.object({
   contentType: z.string(),
   convertedContentType: z.string().nullable(),
   size: z.int(),
-  variants: z.array(z.enum(['original', 'preview', 'thumbnail', 'converted'])),
+  linkCard: z
+    .object({
+      url: z.string().max(2048),
+      description: z.string().max(1000),
+      publisher: z.string().max(200),
+      type: z.enum(['link', 'article', 'video']),
+      image: z.string().max(2048).nullable(),
+      icon: z.string().max(2048).nullable(),
+      width: z.int().gte(0),
+      height: z.int().gte(0),
+      fetchedAt: z.iso.datetime(),
+    })
+    .nullable(),
+  variants: z.array(z.enum(['original', 'preview', 'thumbnail', 'converted', 'waveform'])),
 });
 
 export const zPresignAttachmentShareUrlsBody = z.object({
@@ -1099,7 +1173,7 @@ export const zPresignAttachmentShareUrlsBody = z.object({
     .array(
       z.object({
         attachmentId: z.uuid(),
-        variant: z.enum(['original', 'preview', 'thumbnail', 'converted']).optional().default('original'),
+        variant: z.enum(['original', 'preview', 'thumbnail', 'converted', 'waveform']).optional().default('original'),
       }),
     )
     .min(1)
@@ -1117,7 +1191,7 @@ export const zPresignAttachmentShareUrlsResponse = z.object({
   results: z.array(
     z.object({
       attachmentId: z.uuid(),
-      variant: z.enum(['original', 'preview', 'thumbnail', 'converted']),
+      variant: z.enum(['original', 'preview', 'thumbnail', 'converted', 'waveform']),
       url: z.string(),
     }),
   ),

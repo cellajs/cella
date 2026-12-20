@@ -16,7 +16,7 @@ interface UseUrlSheetConfig {
   options: UrlSheetOptions | ((id: string) => UrlSheetOptions);
 }
 
-/** @public Null while the param is absent. */
+/** Null while the param is absent. */
 export const useUrlSheetValue = (searchParamKey: string) =>
   useSearch({ strict: false, select: (search) => (search as Record<string, string | undefined>)[searchParamKey] ?? null });
 

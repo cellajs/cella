@@ -16,6 +16,7 @@ import { Input } from '~/modules/ui/input';
 import { Label } from '~/modules/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '~/modules/ui/popover';
 import { SegmentedControl, SegmentedControlItem } from '~/modules/ui/segmented-control';
+import { cn } from '~/utils/cn';
 import { dateShort } from '~/utils/format-date';
 
 type Access = 'members' | 'anyone';
@@ -91,13 +92,13 @@ export function ShareLinkForm({ row, link, share, unshare }: ShareLinkFormProps)
           disabled={disabled}
           onValueChange={(value: Access) => void run(value === 'anyone' ? () => share(null) : unshare)}
         >
-          <SegmentedControlItem value="members" className="flex-1">
-            <LockIcon />
-            <span className="truncate">{t('c:share.people')}</span>
+          <SegmentedControlItem value="members" className="flex-auto">
+            <LockIcon className="max-sm:hidden" />
+            <span className="truncate">{t('c:share.who_people')}</span>
           </SegmentedControlItem>
-          <SegmentedControlItem value="anyone" className="flex-1">
-            <GlobeIcon className={access === 'anyone' ? 'text-success' : undefined} />
-            <span className="truncate">{t('c:share.anyone_link')}</span>
+          <SegmentedControlItem value="anyone" className="flex-auto">
+            <GlobeIcon className={cn('max-sm:hidden', access === 'anyone' && 'text-success')} />
+            <span className="truncate">{t('c:share.who_anyone')}</span>
           </SegmentedControlItem>
         </SegmentedControl>
       </div>

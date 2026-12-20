@@ -2,10 +2,7 @@
 
 import { isRecord } from '../utils/as-record.ts';
 import { type MediaRefContext, parseMediaRef } from './media-ref.ts';
-import { mediaBlockTypes } from './text-from-block.ts';
-
-/** The type of `linkCardConfig`, copied: importing the block configs would pull BlockNote into this module. */
-const linkCardType = 'linkCard';
+import { linkCardBlockType, mediaBlockTypes } from './text-from-block.ts';
 
 /** A blank `url` means no file yet; a non-string fails because a renderer would coerce it to a URL. */
 const isAcceptedMediaUrl = (url: unknown, ctx: MediaRefContext): boolean =>
@@ -99,7 +96,7 @@ export const findRefusedMediaBlocks = (blocks: unknown[], ctx: MediaRefContext):
   for (const node of blocks) {
     if (!isRecord(node)) continue;
     if (isRefusedMediaBlock(node, ctx)) refused.push({ block: node, url: reportedReference(node) });
-    const linkCardValue = node.type === linkCardType ? refusedLinkCardValue(node.props) : undefined;
+    const linkCardValue = node.type === linkCardBlockType ? refusedLinkCardValue(node.props) : undefined;
     if (linkCardValue !== undefined) refused.push({ block: node, url: linkCardValue });
     refused.push(...findRefusedMediaBlocks(childNodes(node), ctx));
   }
@@ -109,7 +106,7 @@ export const findRefusedMediaBlocks = (blocks: unknown[], ctx: MediaRefContext):
 
 /** Blanks a refused block's references in place. */
 export const blankMediaReference = ({ block }: RefusedMediaBlock): void => {
-  block.props = block.type === linkCardType ? safeLinkCardProps(block.props) : { ...(isRecord(block.props) ? block.props : {}), url: '' };
+  block.props = block.type === linkCardBlockType ? safeLinkCardProps(block.props) : { ...(isRecord(block.props) ? block.props : {}), url: '' };
 };
 
 /** Whether a description holds a refused media block or link card. */

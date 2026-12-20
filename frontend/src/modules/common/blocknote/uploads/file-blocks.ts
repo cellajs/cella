@@ -1,6 +1,8 @@
 // review:unreviewed
 
 import type { Attachment } from 'sdk';
+import type { MediaLook } from 'shared/documents/blocknote-schema-configs';
+import type { LinkAttachment } from '~/modules/attachment/helpers/link-attachment';
 import type { MediaBlockProps } from '~/modules/common/blocknote/custom-elements/media/media-props';
 import {
   type BlockNoteMediaMode,
@@ -29,7 +31,7 @@ export type FileBlockProps = Pick<MediaBlockProps, 'name' | 'url'> &
 export const attachmentBlockProps = (attachment: Attachment, mediaMode: BlockNoteMediaMode): FileBlockProps => {
   const { keys, id, filename, contentType, size } = attachment;
   const publicKey = contentType.startsWith('image/') ? keys.preview || keys.converted || keys.original : keys.converted || keys.original;
-  const url = mediaMode !== 'private-attachment' && attachment.publicBucket ? publicKey : id;
+  const url = (mediaMode !== 'private-attachment' && attachment.publicBucket && publicKey) || id;
   return { name: filename, url, attachmentId: id, mimeType: contentType, size };
 };
 
@@ -52,14 +54,41 @@ export const writeFileBlocks = (editor: CustomBlockNoteEditor, files: FileBlockP
 export const isEmptyParagraph = (block: CustomBlock) =>
   block.type === 'paragraph' && Array.isArray(block.content) && block.content.length === 0 && block.children.length === 0;
 
-export const addFileBlocks = (editor: CustomBlockNoteEditor, files: FileBlockProps[], atBlockId: string) => {
-  const blocks = files.map((props) => ({ type: mediaTypeOf(props.name, props.mimeType), props }));
+/** A file's block by its name and content type; only a picture or a video holds `look`. */
+export const fileBlock = <TProps extends Partial<FileBlockProps>>(props: TProps, look: MediaLook) => {
+  const type = mediaTypeOf(props.name, props.mimeType);
+  return type === 'image' || type === 'video' ? { type, props: { ...props, look } } : { type, props };
+};
+
+/** A link attachment's tile, which holds what it shows: a reader without the row sees the same tile. */
+const linkBlock = ({ id, name, linkCard }: LinkAttachment) => {
+  const { image, icon, ...card } = linkCard;
+  return { type: 'linkCard' as const, props: { ...card, attachmentId: id, title: name, image: image ?? '', icon: icon ?? '' } };
+};
+
+/**
+ * Puts `blocks` in the empty paragraph `atBlockId`, or after that block; without it, after the last block.
+ * @returns the id of the last block put in, where what the dialog adds next goes.
+ */
+const addBlocks = (editor: CustomBlockNoteEditor, blocks: (ReturnType<typeof fileBlock> | ReturnType<typeof linkBlock>)[], atBlockId: string) =>
   editor.transact(() => {
     const at = editor.getBlock(atBlockId);
-    if (at && isEmptyParagraph(at)) editor.replaceBlocks([at], blocks);
-    else editor.insertBlocks(blocks, at ?? editor.document[editor.document.length - 1], 'after');
+    const added =
+      at && isEmptyParagraph(at)
+        ? editor.replaceBlocks([at], blocks).insertedBlocks
+        : editor.insertBlocks(blocks, at ?? editor.document[editor.document.length - 1], 'after');
+    return added.at(-1)?.id ?? atBlockId;
   });
-};
+
+export const addFileBlocks = (editor: CustomBlockNoteEditor, files: FileBlockProps[], atBlockId: string, look: MediaLook) =>
+  addBlocks(
+    editor,
+    files.map((props) => fileBlock(props, look)),
+    atBlockId,
+  );
+
+export const addLinkBlock = (editor: CustomBlockNoteEditor, link: LinkAttachment, atBlockId: string) =>
+  addBlocks(editor, [linkBlock(link)], atBlockId);
 
 // A next paste continues after these files; a new line between two files would split their group.
 export const placeCaretAfter = (editor: CustomBlockNoteEditor, blockId: string) => {

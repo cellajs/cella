@@ -12,6 +12,7 @@ import { type RefContext, resolvePreviewImageUrl } from '~/modules/attachment/he
 import { useCachedAttachmentKey } from '~/modules/attachment/query';
 import { editorPropsExtension } from '~/modules/common/blocknote/custom-elements/media/editor-props-extension';
 import { fileGroupExtension, type MemberLayout } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
+import { fitTileToPicture, naturalShapeLimit } from '~/modules/common/blocknote/custom-elements/media/fit-picture';
 import { MediaActions } from '~/modules/common/blocknote/custom-elements/media/media-actions';
 import { type EditedField, MediaField, ResizeHandles } from '~/modules/common/blocknote/custom-elements/media/media-fields';
 import { isLoadableUrl, kindOf, type MediaBlockShape, type MediaRenderProps } from '~/modules/common/blocknote/custom-elements/media/media-props';
@@ -35,9 +36,6 @@ type TileView =
   | { type: 'empty' };
 
 const shows = (view: TileView) => view.type === 'image' || view.type === 'video' || view.type === 'playing';
-
-// The box a lone picture or video takes unless resized: a phone screenshot stops at 480 high.
-const naturalShapeLimit = { width: 640, height: 480 };
 
 /** With no stored size, a video or a file not yet showing reserves 16:9; a picture keeps its natural size. */
 const naturalShapeStyle = (block: MediaBlockShape, view: TileView, resizedWidth?: number): CSSProperties | undefined => {
@@ -90,11 +88,18 @@ function FileTile({ block, view, naturalShape = false, resizedWidth, onOpen, pla
       data-view={view.type}
       data-scrim={(block.type === 'video' && shows(view)) || undefined}
       data-natural-shape={naturalShape ? '' : undefined}
+      data-resized={naturalShape && resizedWidth ? '' : undefined}
       data-natural={natural ? (resizedWidth ? 'resized' : '') : undefined}
     >
       <div className="bn-file-tile-face" title={name} {...(onOpen && { role: 'button', tabIndex: 0, 'aria-label': name, onKeyDown: openOnKey })}>
         {view.type === 'image' && (
-          <img className="bn-file-tile-image" src={view.src} alt={block.type === 'image' && view.src ? name : ''} draggable={false} />
+          <img
+            className="bn-file-tile-image"
+            src={view.src}
+            alt={block.type === 'image' && view.src ? name : ''}
+            draggable={false}
+            onLoad={({ currentTarget }) => fitTileToPicture(currentTarget)}
+          />
         )}
         {view.type === 'video' && <video className="bn-file-tile-image" src={view.src} preload="metadata" muted playsInline draggable={false} />}
         {view.type === 'icon' && (

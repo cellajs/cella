@@ -2,22 +2,25 @@
 
 import i18n from 'i18next';
 import type { Attachment } from 'sdk';
+import type { MediaLook } from 'shared/documents/blocknote-schema-configs';
 import { splitFileName } from 'shared/file-kind';
 import { generateId } from 'shared/utils/entity-id';
 import type { XmlFragment } from 'yjs';
 import { holdUnload } from '~/hooks/use-before-unload';
 import { discardAttachments } from '~/modules/attachment/helpers/persist-attachments';
 import { uploadAttachmentFiles } from '~/modules/attachment/helpers/upload-file';
+import { fileGroupStore } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
 import { documentGuardKey, documentRoom, fileBlockRoom } from '~/modules/common/blocknote/document-guard-extension';
 import type { CustomBlockNoteEditor, InsertedBlocks } from '~/modules/common/blocknote/types';
 import {
   type AttachmentMedia,
   attachmentBlockProps,
   type FileBlockProps,
+  fileBlock,
   isEmptyParagraph,
   placeCaretAfter,
 } from '~/modules/common/blocknote/uploads/file-blocks';
-import { mediaTypeOf, readFileFacts } from '~/modules/common/blocknote/uploads/file-facts';
+import { readFileFacts } from '~/modules/common/blocknote/uploads/file-facts';
 import { appendFileBlocks, takeOutOfDocument, watchRemovals, writeBlockProps } from '~/modules/common/blocknote/uploads/held-document';
 import { flagUploading, setUploadFallbacks, uploadsStore } from '~/modules/common/blocknote/uploads/media-uploads-extension';
 import { putInFallback, takeOut } from '~/modules/common/blocknote/uploads/settled-document';
@@ -83,13 +86,21 @@ const insertAtCursor = (editor: CustomBlockNoteEditor, placeholders: { id: strin
   editor.insertBlocks(placeholders, anchor, atBlockStart ? 'before' : 'after');
 };
 
+/** Several files are tiles, and so is a file dropped on a tile; one picture or video shows in the text, as each picture of pasted content does. */
+const lookOf = (editor: CustomBlockNoteEditor, files: File[], at: InsertFilesOptions['at']): MediaLook => {
+  if (at && 'replaces' in at) return 'inline';
+  if (files.length > 1) return 'tile';
+  const layout = at && fileGroupStore(editor).state.members.get(at.blockId);
+  return layout === 'tile' || layout === 'lone' ? 'tile' : 'inline';
+};
+
 /** Puts in a block per file, flagged with its fallback, and holds the stored document for the upload's end. */
 const placeUploadBlocks = (editor: CustomBlockNoteEditor, files: File[], media: AttachmentMedia, { at, fallback }: InsertFilesOptions): UploadRun => {
+  const look = lookOf(editor, files, at);
   const placeholders = files.map((file) => ({
     // Other editors read from this UUID v7 when the upload began (`uploadStartOf`)
     id: generateId(),
-    type: mediaTypeOf(file.name, file.type),
-    props: { name: file.name, mimeType: file.type, size: file.size },
+    ...fileBlock({ name: file.name, mimeType: file.type, size: file.size }, look),
   }));
   const blockIds = placeholders.map(({ id }) => id);
   // Flagged before they go in: the first write of the document already holds their fallbacks (`settledDocument`)

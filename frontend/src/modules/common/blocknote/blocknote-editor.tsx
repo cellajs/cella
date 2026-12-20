@@ -56,7 +56,6 @@ import type { UploadingMedia } from '~/modules/common/blocknote/uploads/uppy-upl
 import { useUIStore } from '~/modules/common/ui-store';
 import type { DocumentHold } from '~/modules/common/yjs/document-hold';
 import { userStore } from '~/modules/user/user-store';
-import type { QueryOrgContext } from '~/query/types';
 import { cn } from '~/utils/cn';
 
 /** Yjs connection and cursor identity: an editor that gets this bundle is collaborative. */
@@ -186,10 +185,6 @@ export function BlockNote({
   // Pasted or dropped files and long pastes become attachment rows; a mode without rows leaves files to the dialog.
   const getMedia = useLatestCallback(() => (isAttachmentMedia(uploadingMedia) ? uploadingMedia : undefined));
   const getFiles = useLatestCallback(() => files);
-  // The API reads a card in the document's organization, which only a document of a tenant has.
-  const getLinkCardOrgContext = useLatestCallback(() =>
-    allowedBlockTypes.includes('linkCard') && files?.tenantId ? { tenantId: files.tenantId, organizationId: files.organizationId } : undefined,
-  );
 
   const editor = useCreateBlockNote(
     editorOptions({
@@ -203,7 +198,6 @@ export function BlockNote({
       dictionary: getDictionary(isAttachmentMedia(uploadingMedia)),
       getFiles,
       getMedia,
-      getLinkCardOrgContext,
     }),
   );
 
@@ -250,7 +244,7 @@ export function BlockNote({
   const addFiles = useLatestCallback(() => {
     if (!upload || !editor.isEditable) return;
     const at = hasFocusedRef.current ? editor.getTextCursorPosition().block : editor.document[editor.document.length - 1];
-    setAddAt(editor, at.id);
+    setAddAt(editor, { blockId: at.id, look: 'tile' });
   });
 
   useImperativeHandle(
@@ -377,7 +371,6 @@ interface EditorOptionsInput
   dictionary: Dictionary;
   getFiles: () => DocumentFiles | undefined;
   getMedia: () => AttachmentMedia | undefined;
-  getLinkCardOrgContext: () => QueryOrgContext | undefined;
 }
 
 /**
@@ -397,7 +390,6 @@ const editorOptions = ({
   dictionary,
   getFiles,
   getMedia,
-  getLinkCardOrgContext,
 }: EditorOptionsInput) => {
   const options = {
     schema: customSchema,
@@ -419,8 +411,7 @@ const editorOptions = ({
       undoSelectionExtension(),
       documentGuardExtension(),
     ],
-    pasteHandler: (context: PasteContext) =>
-      pasteByKind(context, { media: getMedia(), linkCardOrgContext: getLinkCardOrgContext(), maxLines: pastedTextMaxLines }),
+    pasteHandler: (context: PasteContext) => pasteByKind(context, { media: getMedia(), maxLines: pastedTextMaxLines }),
     dropCursor: { hooks: { computeDropPosition: fileGroupDropPosition } },
     // Tiptap's mark paste rules are looser than Markdown (`a * b * c` loses its stars); only its link rule stays.
     _tiptapOptions: { enablePasteRules: ['link'] },

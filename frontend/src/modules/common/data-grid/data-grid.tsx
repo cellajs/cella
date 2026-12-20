@@ -27,6 +27,7 @@ import type {
   CellNavigationMode,
   Column,
   ColumnWidths,
+  GridSelection,
   RenderRowProps,
   SortColumn,
   TreeRowAttributes,
@@ -56,9 +57,9 @@ export interface DataGridProps<TRow> extends Pick<ComponentProps<'div'>, 'aria-l
   columnWidths: ColumnWidths;
   onColumnWidthsChange: (columnWidths: ColumnWidths) => void;
 
-  selectedRows?: ReadonlySet<string>;
+  /** Makes rows selectable while the checkbox column shows. */
+  selection?: GridSelection;
   isRowSelectionDisabled?: (row: TRow) => boolean;
-  onSelectedRowsChange?: (selectedRows: Set<string>) => void;
   sortColumns?: readonly SortColumn[];
   onSortColumnsChange?: (sortColumns: SortColumn[]) => void;
 
@@ -101,9 +102,8 @@ export function DataGrid<TRow>(props: DataGridProps<TRow>) {
     rowHeight,
     columnWidths,
     onColumnWidthsChange,
-    selectedRows,
+    selection,
     isRowSelectionDisabled,
-    onSelectedRowsChange,
     sortColumns,
     onSortColumnsChange,
     onCellClick,
@@ -139,7 +139,7 @@ export function DataGrid<TRow>(props: DataGridProps<TRow>) {
   const { columns, templateColumns } = useCalculatedColumns({ rawColumns, getColumnWidth, currentBreakpoint, activeModes });
   const { gridTemplateColumns, handleColumnResize } = useColumnWidths(columns, templateColumns, gridRef, columnWidths, onColumnWidthsChange);
   const drag = useRowDrag({ onRowReorder, onRowReparent, canDropRow, renderRowDragPreview, renderRow, enableVirtualization });
-  const checkboxes = useRowCheckboxes({ rows, rowKeyGetter, columns, selectedRows, onSelectedRowsChange, isRowSelectionDisabled });
+  const checkboxes = useRowCheckboxes({ rows, rowKeyGetter, columns, selection, isRowSelectionDisabled });
   const layout = useRowLayout({
     gridRef,
     rows,

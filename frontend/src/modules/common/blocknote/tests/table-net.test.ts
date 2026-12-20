@@ -29,7 +29,7 @@ beforeAll(() => i18n.init({ lng: 'en', resources: locales, ns: ['c', 'error'], d
 const createPastingEditor = (maxLines: number) => {
   const editor = BlockNoteEditor.create({
     schema: customSchema,
-    pasteHandler: (context) => pasteByKind(context, { media, linkCardOrgContext: undefined, maxLines }),
+    pasteHandler: (context) => pasteByKind(context, { media, maxLines }),
   });
   editor.mount(document.body.appendChild(document.createElement('div')));
   onTestFinished(() => editor.unmount());

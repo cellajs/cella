@@ -38,7 +38,6 @@
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-router-devtools": "^1.167.5",
     "@uppy/core": "^6.4.0",
-    "@uppy/image-editor": "^5.0.2",
     "@uppy/react": "^6.2.0",
     "@uppy/screen-capture": "^6.0.4",
     "@uppy/thumbnail-generator": "^6.0.3",

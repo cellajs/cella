@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { type DefaultReactSuggestionItem, SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/react';
-import { useBlockNoteComponents } from '~/modules/common/blocknote/hooks/use-blocknote-components';
+import { SuggestionList, SuggestionRow } from '~/modules/common/blocknote/menus/suggestion-list';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import type { Member } from '~/modules/memberships/types';
@@ -17,7 +17,6 @@ const getMentionMenuItems = (members: Member[], editor: CustomBlockNoteEditor, q
     .map(({ id, name, slug, thumbnailUrl }) => ({
       id,
       title: name,
-      size: 'small',
       onItemClick: () => editor.insertInlineContent([{ type: 'mention', props: { name, id, slug } }]),
       icon: <EntityAvatar entity={{ entityType: 'user', id, name, thumbnailUrl }} className="size-5" />,
     }));
@@ -25,20 +24,19 @@ const getMentionMenuItems = (members: Member[], editor: CustomBlockNoteEditor, q
 
 /** BlockNote's default list keys its rows by title, and two members can share a name. */
 function MentionMenuList({ items, selectedIndex, onItemClick }: SuggestionMenuProps<MentionMenuItem>) {
-  const Components = useBlockNoteComponents();
   return (
-    <Components.SuggestionMenu.Root id="bn-suggestion-menu" className="bn-suggestion-menu">
+    <SuggestionList>
       {items.map((item, index) => (
-        <Components.SuggestionMenu.Item
+        <SuggestionRow
           key={item.id}
-          id={`bn-suggestion-menu-item-${index}`}
-          className="bn-suggestion-menu-item"
-          item={item}
-          isSelected={index === selectedIndex}
+          index={index}
+          icon={item.icon}
+          title={item.title}
+          selected={index === selectedIndex}
           onClick={() => onItemClick?.(item)}
         />
       ))}
-    </Components.SuggestionMenu.Root>
+    </SuggestionList>
   );
 }
 

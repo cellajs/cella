@@ -21,9 +21,9 @@ import { pendingText } from '~/modules/common/blocknote/custom-elements/media/up
 import { useMediaFile } from '~/modules/common/blocknote/custom-elements/media/use-media-file';
 import { openAttachment } from '~/modules/common/blocknote/helpers/open-attachment';
 
-/** Reserves the box from the stored pixel size: the document does not move when the file loads. */
+/** Reserves the box from the stored pixel size: the document does not move when the file loads. A replaced file of another shape takes its own once it loads. */
 const boxStyle = ({ width, height }: MediaBlockProps): CSSProperties | undefined =>
-  width && height ? { aspectRatio: `${width} / ${height}`, width: '100%', maxWidth: '100%', height: 'auto' } : undefined;
+  width && height ? { aspectRatio: `auto ${width} / ${height}`, width: '100%', maxWidth: '100%', height: 'auto' } : undefined;
 
 /** The box of a file not showing yet: its stored ratio, at its stored width or the full width. */
 export const reservedBoxStyle = ({ width, height, previewWidth }: MediaBlockProps): CSSProperties => ({

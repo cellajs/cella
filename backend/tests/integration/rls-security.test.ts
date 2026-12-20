@@ -912,6 +912,14 @@ const rlsSuiteReady = await (async () => {
         await refused(`UPDATE attachments SET bucket_name = 'another-bucket' WHERE id = '${fileId}'`);
       });
 
+      it('lets another file take its place only in a write that moves the replace stamp later', async () => {
+        const replaced = setKeys({ original: 'org/user/cropped' }).replace(' WHERE', ', file_replaced_at = now() WHERE');
+        await accepted(replaced);
+        await refused(replaced.replace('cropped', 'again').replace('now()', "now() - interval '1 hour'"));
+        await refused(setKeys({ original: 'org/user/again' }));
+        await refused(`UPDATE attachments SET file_replaced_at = NULL WHERE id = '${fileId}'`);
+      });
+
       it('keeps a tombstone', async () => {
         await accepted(`UPDATE attachments SET deleted_at = now() WHERE id = '${fileId}'`);
         await refused(`UPDATE attachments SET deleted_at = NULL WHERE id = '${fileId}'`);
@@ -950,6 +958,19 @@ const rlsSuiteReady = await (async () => {
       const queued = getRows(await maintenanceDb.execute(sql`SELECT tenant_id, organization_id FROM deleted_storage WHERE entity_id = ${id}`));
       await removeRow(attachment.table, id);
       expect(queued).toEqual([{ tenant_id: tenantAId, organization_id: organizationAId }]);
+    });
+
+    it.skipIf(attachments.length === 0)('queues the file an attachment gives up when `runtime_role` replaces it', async () => {
+      const [, attachment] = attachments[0];
+      const id = randomUUID();
+      await attachment.insert(maintenanceDb, { id, tenantId: tenantAId, createdBy: userAId });
+      await queryAsRuntimeRole(tenantAId, (tx) =>
+        tx.execute(sql`UPDATE attachments SET keys = '{"original":"org/user/cropped"}'::jsonb, file_replaced_at = now() WHERE id = ${id}`),
+      );
+
+      const queued = getRows(await maintenanceDb.execute(sql`SELECT tenant_id, replaced FROM deleted_storage WHERE entity_id = ${id}`));
+      await removeRow(attachment.table, id);
+      expect(queued).toEqual([{ tenant_id: tenantAId, replaced: true }]);
     });
 
     it.skipIf(numberedProducts.length === 0)('numbers a row `runtime_role` inserts at 0', async () => {

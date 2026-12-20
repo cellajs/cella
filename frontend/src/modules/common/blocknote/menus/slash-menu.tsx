@@ -2,12 +2,14 @@
 
 import { type DefaultSuggestionItem, filterSuggestionItems } from '@blocknote/core/extensions';
 import { type DefaultReactSuggestionItem, getDefaultReactSlashMenuItems, SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/react';
+import i18n from 'i18next';
 import { Fragment } from 'react';
+import type { MediaLook } from 'shared/documents/blocknote-schema-configs';
 import { objectKeys } from 'shared/utils/object-keys';
 import { useEventListener } from '~/hooks/use-event-listener';
 import { getChecklistSlashItem } from '~/modules/common/blocknote/custom-elements/checklist/checklist-item-block';
 import { getNotifySlashItem } from '~/modules/common/blocknote/custom-elements/notify/notify-block';
-import { useBlockNoteComponents } from '~/modules/common/blocknote/hooks/use-blocknote-components';
+import { SuggestionList, SuggestionRow } from '~/modules/common/blocknote/menus/suggestion-list';
 import type { CustomBlockNoteEditor, CustomBlockNoteMenuProps, CustomBlockTypes } from '~/modules/common/blocknote/types';
 import { setAddAt } from '~/modules/common/blocknote/uploads/media-uploads-extension';
 import { Separator } from '~/modules/ui/separator';
@@ -47,6 +49,8 @@ const baseBlockNoteTypeToKeys = {
 
 interface SlashItem extends DefaultReactSuggestionItem {
   key: SlashItemKeys;
+  /** The digit key that picks the item, on the list as `/` opens it. */
+  digit?: number;
 }
 
 /** `indexed` comes first, picked by the digit keys (at most nine), then `rest`. */
@@ -55,27 +59,36 @@ interface OrderedSlashItems {
   rest: SlashItem[];
 }
 
+const leadKeys: SlashItemKeys[] = ['checklistItem', 'bullet_list', 'numbered_list', 'code_block', 'notify'];
 const mediaKeys: SlashItemKeys[] = ['image', 'video', 'audio', 'file'];
-const listKeys: SlashItemKeys[] = ['bullet_list', 'numbered_list', 'checklistItem', 'notify'];
-const mediaAliases = ['image', 'picture', 'photo', 'screenshot', 'video', 'audio'];
+const trailKeys: SlashItemKeys[] = [...objectKeys(headingKeyLevels), 'paragraph', 'table', 'quote', 'divider'];
+const lookAliases: Record<MediaLook, string[]> = {
+  inline: ['picture', 'photo', 'screenshot', 'video'],
+  tile: ['attachment', 'tile', 'audio'],
+};
 
-/** The `file` item as Files: it opens the upload dialog, which takes every kind of file. */
-const anyFileItem = (item: SlashItem, editor: CustomBlockNoteEditor): SlashItem => ({
+/** Opens the upload dialog at the cursor: the entry decides how a picture or a video among the files shows. */
+const addItem = (item: SlashItem, editor: CustomBlockNoteEditor, look: MediaLook): SlashItem => ({
   ...item,
-  aliases: [...new Set([...(item.aliases ?? []), ...mediaAliases])],
-  onItemClick: () => setAddAt(editor, editor.getTextCursorPosition().block.id),
+  title: look === 'inline' ? i18n.t('c:picture_or_video') : i18n.t('c:attachment', { count: 2 }),
+  aliases: [...new Set([...(item.aliases ?? []), ...lookAliases[look]])],
+  onItemClick: () => setAddAt(editor, { blockId: editor.getTextCursorPosition().block.id, look }),
 });
 
-/** Files and lists go on the digit keys, the other items after them in BlockNote's order. */
+/** Lists, code, notify, files and the toggle list go on the digit keys; headings, paragraph, table, quote and divider follow. */
 const orderSlashItems = (items: SlashItem[], editor: CustomBlockNoteEditor): OrderedSlashItems => {
   const pick = (keys: SlashItemKeys[]) => keys.flatMap((key) => items.filter((item) => item.key === key));
   const fileItem = items.find((item) => item.key === 'file');
   // An editor that takes no plain file keeps its media kinds apart: an any-file dialog would let other kinds in.
-  const files = fileItem ? [anyFileItem(fileItem, editor)] : pick(['image', 'video', 'audio']);
+  const files = fileItem
+    ? [...pick(['image']).map((item) => addItem(item, editor, 'inline')), addItem(fileItem, editor, 'tile')]
+    : pick(['image', 'video', 'audio']);
 
+  // An item no list names comes last, in BlockNote's order.
+  const listedKeys = [...leadKeys, ...mediaKeys, 'toggle_list', ...trailKeys];
   return {
-    indexed: [...files, ...pick(listKeys)],
-    rest: items.filter((item) => !mediaKeys.includes(item.key) && !listKeys.includes(item.key)),
+    indexed: [...pick(leadKeys), ...files, ...pick(['toggle_list'])],
+    rest: [...pick(trailKeys), ...items.filter((item) => !listedKeys.includes(item.key))],
   };
 };
 
@@ -90,34 +103,31 @@ const getSlashMenuItems = (
   const allowedTypeToKeys = { ...restTypeToKeys, heading: heading.filter((key) => headingLevels.includes(headingKeyLevels[key])) };
   const allowedKeys: Set<string> = new Set(allowedTypes.flatMap((type) => allowedTypeToKeys[type]));
 
-  const items = baseItems
-    .filter((item): item is SlashItem => 'key' in item && typeof item.key === 'string' && allowedKeys.has(item.key))
-    .map((item) => ({ ...item, size: 'small' as const }));
+  const items = baseItems.filter((item): item is SlashItem => 'key' in item && typeof item.key === 'string' && allowedKeys.has(item.key));
   return orderSlashItems(items, editor);
 };
 
 export function CustomSlashMenu({ editor, allowedTypes, headingLevels }: CustomBlockNoteMenuProps) {
   const { indexed, rest } = getSlashMenuItems(editor, allowedTypes, headingLevels);
-  const numbered = [...indexed.map((item, index) => ({ ...item, badge: `${index + 1}` })), ...rest];
+  const numbered = [...indexed.map((item, index) => ({ ...item, digit: index + 1 })), ...rest];
 
   // Only the list as `/` opens it carries the digits; a typed query filters the unnumbered items.
   return (
     <SuggestionMenuController
       triggerCharacter="/"
-      getItems={async (query): Promise<DefaultReactSuggestionItem[]> => (query ? filterSuggestionItems([...indexed, ...rest], query) : numbered)}
+      getItems={async (query: string): Promise<SlashItem[]> => (query ? filterSuggestionItems([...indexed, ...rest], query) : numbered)}
       suggestionMenuComponent={SlashMenuList}
     />
   );
 }
 
-function SlashMenuList({ items, loadingState, selectedIndex, onItemClick }: SuggestionMenuProps<DefaultReactSuggestionItem>) {
-  const Components = useBlockNoteComponents();
-  const firstUnnumbered = items.findIndex((item) => !item.badge);
+function SlashMenuList({ items, loadingState, selectedIndex, onItemClick }: SuggestionMenuProps<SlashItem>) {
+  const firstUnnumbered = items.findIndex((item) => !item.digit);
 
   useEventListener(
     'keydown',
     (event) => {
-      const item = items.find(({ badge }) => badge === event.key);
+      const item = items.find(({ digit }) => `${digit}` === event.key);
       if (!item) return;
       event.preventDefault();
       onItemClick?.(item);
@@ -126,20 +136,20 @@ function SlashMenuList({ items, loadingState, selectedIndex, onItemClick }: Sugg
   );
 
   return (
-    <Components.SuggestionMenu.Root id="bn-suggestion-menu" className="bn-suggestion-menu max-h-[40vh] min-w-56">
+    <SuggestionList>
       {items.map((item, index) => (
         <Fragment key={item.title}>
           {index > 0 && index === firstUnnumbered && <Separator className="my-1" />}
-          <Components.SuggestionMenu.Item
-            id={`bn-suggestion-menu-item-${index}`}
-            // BlockNote's shadcn theme resets icons without a size-* class in an unlayered rule: only `!` outranks it.
-            className="bn-suggestion-menu-item [&_svg]:size-4!"
-            item={item}
-            isSelected={index === selectedIndex}
+          <SuggestionRow
+            index={index}
+            icon={item.icon}
+            title={item.title}
+            hint={item.digit}
+            selected={index === selectedIndex}
             onClick={() => onItemClick?.(item)}
           />
         </Fragment>
       ))}
-    </Components.SuggestionMenu.Root>
+    </SuggestionList>
   );
 }

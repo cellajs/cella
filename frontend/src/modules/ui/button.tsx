@@ -24,7 +24,7 @@ export const buttonVariants = cva(
           'text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground',
         link: 'link-inline text-primary',
         glass: 'glass hover:border-foreground/30 more-contrast:hover:border-foreground hover:bg-background/60 aria-busy:opacity-100',
-        cell: 'group/cell-button text-foreground-soft hover:text-foreground flex w-full justify-start font-normal focus-visible:ring-transparent focus-visible:ring-offset-transparent *:data-[slot=avatar]:transition-opacity hover:*:data-[slot=avatar]:opacity-100 sm:*:data-[slot=avatar]:opacity-80',
+        cell: 'group/cell-button text-foreground-soft hover:text-foreground flex w-full justify-start font-normal focus-visible:ring-transparent focus-visible:ring-offset-transparent *:data-[slot=avatar]:transition-[opacity,scale] hover:*:data-[slot=avatar]:opacity-100 sm:*:data-[slot=avatar]:opacity-80',
         input: 'border-input bg-background aria-invalid:border-destructive',
         row: 'text-md active:bg-accent relative w-full justify-start gap-3 font-normal',
         nav: 'focus-inset text-muted-foreground hover:bg-hover hover:text-foreground justify-start font-normal',

@@ -14,6 +14,7 @@ import {
   mockLinkAttachmentKeysBody,
   mockPresignedUrlsBody,
   mockPresignedUrlsResponse,
+  mockReplaceAttachmentFileBody,
   mockUpdateAttachmentBody,
 } from '#/modules/attachment/attachment-mocks';
 import {
@@ -25,6 +26,7 @@ import {
   attachmentParamSchema,
   attachmentPresignedUrlSchema,
   attachmentPresignedUrlsBodySchema,
+  attachmentReplaceFileBodySchema,
   attachmentSchema,
   attachmentUpdateStxBodySchema,
   presignShareUrlsBodySchema,
@@ -111,6 +113,19 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
       'Stores the storage keys of a file its uploader uploaded after creating the attachment, for a file added offline. Only the uploader may link them, under their own upload prefix, and only while the attachment has no stored file. Repeating the same keys returns the attachment unchanged.',
     request: { params: attachmentParamSchema, body: jsonBody(attachmentLinkKeysBodySchema, mockLinkAttachmentKeysBody()) },
     responses: { 200: json('Attachment with stored file', attachmentSchema), ...errors(409) },
+  }),
+  replaceAttachmentFile: xRoute({
+    method: 'post',
+    path: '/{attachmentId}/~replace-file',
+    xEnabledBy: { product: 'attachment' },
+    xGuard: [actorGuard, tenantGuard, orgGuard],
+    xScope: 'attachment:write',
+    xRateLimiter: [singlePointsLimiter],
+    summary: 'Replace attachment file',
+    description:
+      "Stores another file under an attachment whoever may update it uploaded under their own upload prefix, as a crop of a picture does. The attachment keeps its id, name, description and link, takes the new file's keys, size and content type, and names who replaced the file and when. The file it gives up is deleted. An attachment that is a link, whose file is not stored yet or whose file is in the public bucket is refused, and so is a replace of a file that changed since the client read it. Repeating the same keys returns the attachment unchanged.",
+    request: { params: attachmentParamSchema, body: jsonBody(attachmentReplaceFileBodySchema, mockReplaceAttachmentFileBody()) },
+    responses: { 200: json('Attachment with its new file', attachmentSchema), ...errors(409) },
   }),
   batchDeleteAttachments: xRoute({
     method: 'post',

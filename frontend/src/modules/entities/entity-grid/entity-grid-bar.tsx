@@ -80,6 +80,7 @@ export function EntityGridBar<TOrderBy extends string>(props: EntityGridBarProps
   return (
     <TableBarShell
       {...{ filters, searchVars, total, action, focusView }}
+      queryKey={props.queryKey}
       resource={props.resource}
       searchName="entitySearch"
       searchFilters={roleFilter ? searchFilters : undefined}

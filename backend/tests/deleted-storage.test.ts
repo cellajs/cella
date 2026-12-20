@@ -85,6 +85,23 @@ describe('Deleted storage', async () => {
     expect(await db.select().from(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, dropped))).toHaveLength(0);
   });
 
+  it("deletes the file a replace gave up and keeps the row's new file and its document", async () => {
+    const { tenant, keyOf, insert } = await seed('replaced-storage');
+    const replaced = await insert({ original: keyOf('picture.png'), thumbnail: keyOf('picture-thumbnail.webp') });
+    const scope: YjsDocRef = { entityType: 'attachment', entityId: replaced, tenantId: tenant.tenantId, organizationId: tenant.organization.id };
+    await db.insert(yjsDocumentsTable).values({ ...scope, state: Buffer.from(new Uint8Array()) });
+
+    await db
+      .update(attachmentsTable)
+      .set({ keys: { original: keyOf('cropped.png') }, fileReplacedAt: getIsoDate() })
+      .where(eq(attachmentsTable.id, replaced));
+    await clearDeletedStorage();
+
+    expect(deletedKeys().sort()).toEqual([keyOf('picture-thumbnail.webp'), keyOf('picture.png')]);
+    expect(await db.select().from(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, replaced))).toHaveLength(1);
+    await db.delete(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, replaced));
+  });
+
   it("deletes the files of an organization's cascade and everything under its prefix", async () => {
     const { tenant, keyOf, insert } = await seed('deleted-organization');
     const attachment = await insert({ original: keyOf('cascaded.pdf') });

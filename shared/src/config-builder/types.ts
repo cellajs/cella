@@ -72,7 +72,7 @@ export interface FeaturesConfig {
   publicCounts: boolean;
   /** User profile sheets; off, people show by name and avatar and `getUser` answers 404. */
   userProfiles: boolean;
-  /** Pasted URLs become cards; off, `resolveLinkCard` and `importLinkImage` answer 404. */
+  /** A web page added through an upload dialog becomes a link attachment; off, `resolveLinkCard` and `importLinkImage` answer 404. */
   linkCards: boolean;
 }
 

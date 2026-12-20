@@ -475,9 +475,6 @@ importers:
       '@uppy/core':
         specifier: ^6.4.0
         version: 6.4.0
-      '@uppy/image-editor':
-        specifier: ^5.0.2
-        version: 5.0.2(@uppy/core@6.4.0)
       '@uppy/react':
         specifier: ^6.2.0
         version: 6.2.0(@uppy/core@6.4.0)(@uppy/google-drive-picker@2.0.1(@uppy/core@6.4.0))(@uppy/google-photos-picker@2.0.1(@uppy/core@6.4.0))(@uppy/image-editor@5.0.2(@uppy/core@6.4.0))(@uppy/screen-capture@6.0.4(@uppy/core@6.4.0))(@uppy/webcam@6.0.4(@uppy/core@6.4.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -10487,6 +10484,7 @@ snapshots:
       preact: 10.29.8
     transitivePeerDependencies:
       - preact-render-to-string
+    optional: true
 
   '@uppy/react@6.2.0(@uppy/core@6.4.0)(@uppy/google-drive-picker@2.0.1(@uppy/core@6.4.0))(@uppy/google-photos-picker@2.0.1(@uppy/core@6.4.0))(@uppy/image-editor@5.0.2(@uppy/core@6.4.0))(@uppy/screen-capture@6.0.4(@uppy/core@6.4.0))(@uppy/webcam@6.0.4(@uppy/core@6.4.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
@@ -10999,7 +10997,8 @@ snapshots:
     dependencies:
       luxon: 3.7.2
 
-  cropperjs@1.6.3: {}
+  cropperjs@1.6.3:
+    optional: true
 
   cross-env@10.1.0:
     dependencies:
