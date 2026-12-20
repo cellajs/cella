@@ -667,7 +667,7 @@ describe('OAuth grants', async () => {
         expect(await providerSessionsOf(user.id)).toEqual([]);
       }
       // Housekeeping at a sign-in ends a session, not the person's presence: the rows stay.
-      for (const reason of ['session_cap', 'replaced'] as const) {
+      for (const reason of ['session_cap', 'replaced', 'iframe_closed'] as const) {
         await ending(reason, (await signIn()).id);
         expect(await providerSessionsOf(user.id)).not.toEqual([]);
       }

@@ -31,6 +31,7 @@ const streamEndings: Record<EndingReason, StreamErrorPayload> = {
   mfa_enabled: revoked,
   admin_revoke: revoked,
   session_cap: revoked,
+  iframe_closed: revoked,
   user_deleted: revoked,
   session_revoked: revoked,
   replaced: { code: 'session_replaced', message: 'Session replaced' },
