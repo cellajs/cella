@@ -13,13 +13,13 @@ type Answers = Record<string, 'varchar' | 'uuid'>;
 
 /**
  * A read without a tenant, as the owner of the product tables: it answers ids for an exact code and nothing else.
- * It probes every table of `types` by the unique index of `codeColumn`: a hit and a miss do the same work.
+ * It probes every table of `types` by the unique index of `link_code`: a hit and a miss do the same work.
  */
-const lookupFunctionSql = (functionName: string, codeColumn: string, types: readonly ProductEntityType[], answers: Answers) => {
+const lookupFunctionSql = (functionName: string, where: string, types: readonly ProductEntityType[], answers: Answers) => {
   const fields = Object.entries(answers);
   const probes = types.map((type) => {
     const selected = fields.map(([field, sqlType]) => (field === 'entity_type' ? `'${type}'::varchar` : `${field}::${sqlType}`));
-    return `SELECT ${selected.join(', ')} FROM public.${getTableName(entityTables[type])} WHERE ${codeColumn} = p_code`;
+    return `SELECT ${selected.join(', ')} FROM public.${getTableName(entityTables[type])} WHERE ${where}`;
   });
   // An app without such a type keeps a function that finds nothing: its GRANT statement and the verify name it.
   const nothing = `SELECT ${fields.map(([, sqlType]) => `NULL::${sqlType}`).join(', ')} WHERE false`;
@@ -34,7 +34,7 @@ ALTER FUNCTION public.${functionName}(varchar) OWNER TO admin_role;`;
 };
 
 /**
- * `find_shared_row(code)` finds the row a share code opens, `find_linked_row(code)` the row a link code names.
+ * `find_linked_row(code)` finds the row a link code names, `find_shared_row(code)` only where that row is shared.
  * Neither opens a row: the read under the tenant it answers decides.
  */
 function run(): SideEffectBlock {
@@ -42,9 +42,9 @@ function run(): SideEffectBlock {
   const linked = appConfig.productEntityTypes;
 
   const migrationSql = `-- Code lookups: find_shared_row(code) and find_linked_row(code), as the owner of the product tables
-${lookupFunctionSql(findSharedRowFunctionName, 'share_code', shareable, { tenant_id: 'varchar', entity_type: 'varchar', id: 'uuid' })}
+${lookupFunctionSql(findSharedRowFunctionName, 'link_code = p_code AND shared', shareable, { tenant_id: 'varchar', entity_type: 'varchar', id: 'uuid' })}
 --> statement-breakpoint
-${lookupFunctionSql(findLinkedRowFunctionName, 'link_code', linked, { organization_id: 'uuid', entity_type: 'varchar', id: 'uuid' })}`;
+${lookupFunctionSql(findLinkedRowFunctionName, 'link_code = p_code', linked, { organization_id: 'uuid', entity_type: 'varchar', id: 'uuid' })}`;
 
   return {
     tag: 'share_lookup',

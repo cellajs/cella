@@ -18,8 +18,16 @@ const isLocalBlobUrl = (key: string): boolean => {
 /** An offline upload keeps its local blob URL, or nothing, until it syncs: neither names a stored object. */
 export const isLocalStorageKey = (key: string) => key === '' || isLocalBlobUrl(key);
 
-/** Whether an attachment's file reached storage; until it does, only the uploader's device holds it. */
-export const hasCloudFile = (keys: { original: string }) => !isLocalStorageKey(keys.original);
+/** What every reader of an attachment's file takes: a link holds no `original`. */
+interface StoredKeys extends Partial<Record<string, unknown>> {
+  original?: string;
+}
+
+/** Whether an attachment's file reached storage: false for an upload only its uploader's device holds, and for a link. */
+export const hasCloudFile = (keys: StoredKeys) => keys.original !== undefined && !isLocalStorageKey(keys.original);
+
+/** Whether an attachment's file waits on its uploader's device; a link has no file to wait for. */
+export const hasLocalFile = (keys: StoredKeys) => keys.original !== undefined && isLocalStorageKey(keys.original);
 
 /**
  * Whether the presign boundary may sign `key` in `bucketName` for a row of `organizationId`.
@@ -30,14 +38,10 @@ export const isSignableKey = (key: string, bucketName: string, organizationId: s
   !isLocalStorageKey(key) &&
   isOrganizationKey(key, organizationId);
 
-interface StoredKeys extends Partial<Record<string, unknown>> {
-  original: string;
-}
-
-/** The stored key of an attachment's `variant`, falling back to the original for a variant not generated. */
+/** The stored key of an attachment's `variant`, falling back to the original for a variant not generated; empty for a link. */
 export const variantKeyOf = (keys: StoredKeys, variant: string): string => {
   const key = keys[variant];
-  return typeof key === 'string' ? key : keys.original;
+  return typeof key === 'string' ? key : (keys.original ?? '');
 };
 
 /** Whether the server signs an attachment's `variant`: the one test of what an export can pack, on both sides. */

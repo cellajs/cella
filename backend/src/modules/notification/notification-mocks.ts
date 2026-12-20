@@ -2,7 +2,7 @@
 
 import { faker } from '@faker-js/faker';
 import type { ProductEntityType } from 'shared';
-import { homeChannelOf } from '#/db/utils/home-channel';
+import { productLocationOf } from 'shared/product-location';
 import type { InsertNotificationModel } from '#/modules/notification/notification-db';
 import type { NotificationKind } from '#/modules/notification/notification-kinds';
 import type { NotificationSubjectRow } from '#/modules/notification/notification-sources';
@@ -35,12 +35,9 @@ export function mockSeedNotification(
     userId,
     actorId,
     kind,
-    productType,
-    subjectId: subject.id,
+    ...productLocationOf(productType, subject),
+    // As the fan-out writes it for a source without a thread rule.
     threadId: subject.id,
-    ...homeChannelOf(productType, subject),
-    organizationId: subject.organizationId,
-    tenantId: subject.tenantId,
     activityId: `seed:${subject.id}`,
     createdAt,
     readAt: faker.datatype.boolean({ probability: readProbability }) ? createdAt : null,

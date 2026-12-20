@@ -3,7 +3,6 @@
 import 'fake-indexeddb/auto';
 import type { Body, Meta, PluginOpts } from '@uppy/core';
 import type { AssemblyResponse } from '@uppy/transloadit';
-import type { Attachment } from 'sdk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fake = vi.hoisted(() => ({
@@ -54,7 +53,7 @@ vi.mock('sdk', async () => {
   return {
     getUploadToken: async () => ({ params: 'params', signature: 'signature' }),
     // Answers like the server: a 404 when no row exists yet, a 409 when the row holds other keys.
-    linkAttachmentKeys: async ({ path, body }: { path: { attachmentId: string }; body: { keys: Attachment['keys'] } }) => {
+    linkAttachmentKeys: async ({ path, body }: { path: { attachmentId: string }; body: { keys: { original: string } } }) => {
       const stored = fake.rows.get(path.attachmentId);
       const status = stored === undefined ? 404 : stored !== null && stored !== body.keys.original ? 409 : null;
       if (status) {
@@ -110,7 +109,7 @@ describe('a file uploaded online', () => {
     releaseFirstAssembly();
     const [attachment] = await uploading;
     // The row the caller creates next (`persistAttachments`) holds the keys of its own upload
-    fake.rows.set(attachment.id, attachment.keys.original);
+    fake.rows.set(attachment.id, attachment.keys.original ?? null);
     await vi.waitUntil(async () => (await storedBlob())?.uploadStatus === 'uploaded', patience);
     await uploadService.processPendingUploads();
 

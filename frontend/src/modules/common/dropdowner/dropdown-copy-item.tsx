@@ -9,12 +9,14 @@ import { toaster } from '~/modules/common/toaster/toaster';
 
 interface DropdownCopyItemProps {
   value: string;
+  /** What the trigger's tip says after the copy. */
+  doneText: string;
   icon: IconComponent;
   children: ReactNode;
 }
 
-/** @public The done tip on the trigger announces the copy: `useCopyToClipboard` would announce it a second time. */
-export function DropdownCopyItem({ value, icon, children }: DropdownCopyItemProps) {
+/** The done tip on the trigger announces the copy: `useCopyToClipboard` would announce it a second time. */
+export function DropdownCopyItem({ value, doneText, icon, children }: DropdownCopyItemProps) {
   const { t } = useTranslation();
 
   const copy = async () => {
@@ -24,7 +26,7 @@ export function DropdownCopyItem({ value, icon, children }: DropdownCopyItemProp
       toaster.error(t('c:copy_failed'));
       return;
     }
-    dropdowner.getState().complete(t('c:copied'));
+    dropdowner.getState().complete(doneText);
   };
 
   return (

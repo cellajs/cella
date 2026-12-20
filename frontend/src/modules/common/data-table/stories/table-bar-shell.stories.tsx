@@ -85,8 +85,7 @@ function BarFor({ bar, q, role, selected = [], ownsPage = true, canUpdate = true
     columnState: { columns: [], setColumns: () => {}, hidesDefaultColumn: false },
     filters,
     setSearch,
-    clearSelection,
-    selected: selected as never[],
+    selection: { rows: selected as never[], rowKeys: new Set(selected.map(({ id }) => id)), onChange: () => {}, clear: clearSelection },
   };
   // A list filter's search param always parses to an array, empty when nothing is picked.
   const searchVars = { q, role, kind: [], accounts: [], limit: 20 } as never;

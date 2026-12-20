@@ -63,6 +63,12 @@ export interface AttachmentBlob {
 
   /** In ms, set on downloaded blobs: the offline budget keeps the newest and ranks uploads by `storedAt`. */
   attachmentCreatedAt?: number;
+
+  /** The row's `fileReplacedAt` this blob was stored for; a blob without one holds the file as uploaded. */
+  fileReplacedAt?: string | null;
+
+  /** Set while the blob waits to replace the attachment's stored file: the row's `keys.original` it was made from. */
+  replacesKey?: string;
 }
 
 export interface DownloadQueueEntry {
@@ -77,6 +83,9 @@ export interface DownloadQueueEntry {
   status: DownloadStatus;
   queuedAt: Date;
   attempts: number;
+
+  /** The row's `fileReplacedAt` this entry was queued for; a row with another one is queued again. */
+  fileReplacedAt?: string | null;
 }
 
 function boundDb() {

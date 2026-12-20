@@ -22,26 +22,35 @@ BEGIN
 END $$;
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
--- [counter_functions] Counter functions, apply_count_deltas
+-- [counter_functions] Counter functions, apply_flush_deltas
 -- ══════════════════════════════════════════════════════════════════════════
 -- Counter Functions Setup
 -- PL/pgSQL helper for JSONB counter delta merging.
 -- Used by CDC for prepared-statement-compatible counter upserts.
 
-CREATE OR REPLACE FUNCTION apply_count_deltas(existing jsonb, deltas jsonb)
+-- The function it replaces took a frontier as a sequence value: a CDC that still sends one fails its flush until it restarts.
+DROP FUNCTION IF EXISTS apply_count_deltas(jsonb, jsonb);
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION apply_flush_deltas(existing jsonb, deltas jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql IMMUTABLE STRICT PARALLEL SAFE
 AS $$
 DECLARE
   result jsonb := COALESCE(existing, '{}'::jsonb);
+  -- The sequence the deltas reserve their range from
+  reserved_from bigint := COALESCE((existing->>'sequence')::bigint, 0);
   k text;
   v text;
 BEGIN
   FOR k, v IN SELECT * FROM jsonb_each_text(deltas)
   LOOP
-    IF (k LIKE 'e:li:%' OR k LIKE 'e:lu:%' OR k LIKE 'e:f:%') THEN
-      -- Activity stamps (epoch ms) and the organization's sequence frontiers:
-      -- keep the max, the signal only moves forward
+    IF (k LIKE 'e:f:%') THEN
+      -- A frontier delta is a position in the reserved range: only the row knows where the range starts
+      result := result || jsonb_build_object(
+        k, GREATEST(COALESCE((result->>k)::bigint, 0), reserved_from + v::bigint)
+      );
+    ELSIF (k LIKE 'e:li:%' OR k LIKE 'e:lu:%') THEN
+      -- Activity stamps (epoch ms): keep the max, the signal only moves forward
       result := result || jsonb_build_object(
         k, GREATEST(COALESCE((result->>k)::bigint, 0), v::bigint)
       );
@@ -56,10 +65,11 @@ END;
 $$;
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
--- [deletion_queue] Delete triggers feeding deleted_storage
+-- [deletion_queue] Delete and replace triggers feeding deleted_storage
 -- ══════════════════════════════════════════════════════════════════════════
 -- Deletion queue: every entity table records what a deleted row stored outside it
--- (files, collaborative documents) in deleted_storage, for the deleted-storage-cleanup job.
+-- (files, collaborative documents) in deleted_storage, for the deleted-storage-cleanup job. A file table whose rows
+-- take a replace also records the files a row gave up.
 -- The queue belongs to admin_role, the owner of its definer triggers, whichever login migrates: a delete later in this
 -- migration fires them.
 ALTER TABLE public.deleted_storage OWNER TO admin_role;
@@ -107,6 +117,20 @@ END $fn$;
 ALTER FUNCTION public.queue_deleted_storage_bundles() OWNER TO admin_role;
 CREATE OR REPLACE TRIGGER bundles_queue_deleted_storage AFTER DELETE ON public.bundles
   REFERENCING OLD TABLE AS gone FOR EACH STATEMENT EXECUTE FUNCTION public.queue_deleted_storage_bundles();
+
+CREATE OR REPLACE FUNCTION public.queue_replaced_storage_attachments() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $fn$
+BEGIN
+  IF NOT NEW.keys @> COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.keys) AS stored
+        WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb) THEN
+    INSERT INTO public.deleted_storage (entity_type, entity_id, tenant_id, organization_id, storage, replaced)
+    VALUES ('attachment', OLD.id, OLD.tenant_id, OLD.organization_id, jsonb_build_object('bucket_name', OLD.bucket_name, 'keys', OLD.keys), true);
+  END IF;
+  RETURN NULL;
+END $fn$;
+ALTER FUNCTION public.queue_replaced_storage_attachments() OWNER TO admin_role;
+CREATE OR REPLACE TRIGGER attachments_queue_replaced_storage AFTER UPDATE OF keys ON public.attachments
+  FOR EACH ROW WHEN (OLD.keys IS DISTINCT FROM NEW.keys) EXECUTE FUNCTION public.queue_replaced_storage_attachments();
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
 -- [search_functions] Search folding, fold_search
@@ -171,6 +195,28 @@ BEGIN
        OR (NEW.keys IS DISTINCT FROM OLD.keys AND NOT NEW.keys @> COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.keys) AS stored
         WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb)) THEN
     RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, created_by, organization_id, link_code, bucket_name, deleted_at, keys', TG_TABLE_NAME
+      USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+--> statement-breakpoint
+
+CREATE OR REPLACE FUNCTION product_replaceable_file_immutable_keys() RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.id IS DISTINCT FROM OLD.id
+       OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+       OR NEW.entity_type IS DISTINCT FROM OLD.entity_type
+       OR NEW.created_at IS DISTINCT FROM OLD.created_at
+       OR NEW.created_by IS DISTINCT FROM OLD.created_by
+       OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
+       OR NEW.link_code IS DISTINCT FROM OLD.link_code
+       OR NEW.bucket_name IS DISTINCT FROM OLD.bucket_name
+       OR (OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS DISTINCT FROM OLD.deleted_at)
+       OR (OLD.file_replaced_at IS NOT NULL AND (NEW.file_replaced_at IS NULL OR NEW.file_replaced_at < OLD.file_replaced_at))
+       OR (NEW.keys IS DISTINCT FROM OLD.keys AND NOT NEW.keys @> COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.keys) AS stored
+        WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb) AND NEW.file_replaced_at IS NOT DISTINCT FROM OLD.file_replaced_at) THEN
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, created_by, organization_id, link_code, bucket_name, deleted_at, file_replaced_at, keys', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -460,7 +506,7 @@ END;
 $$ LANGUAGE plpgsql;
 --> statement-breakpoint
 CREATE OR REPLACE TRIGGER organizations_immutable_keys_trigger BEFORE UPDATE ON organizations FOR EACH ROW EXECUTE FUNCTION base_entity_immutable_keys();
-CREATE OR REPLACE TRIGGER attachments_immutable_keys_trigger BEFORE UPDATE ON attachments FOR EACH ROW EXECUTE FUNCTION product_file_immutable_keys();
+CREATE OR REPLACE TRIGGER attachments_immutable_keys_trigger BEFORE UPDATE ON attachments FOR EACH ROW EXECUTE FUNCTION product_replaceable_file_immutable_keys();
 CREATE OR REPLACE TRIGGER bundles_immutable_keys_trigger BEFORE UPDATE ON bundles FOR EACH ROW EXECUTE FUNCTION product_file_immutable_keys();
 CREATE OR REPLACE TRIGGER memberships_immutable_keys_trigger BEFORE UPDATE ON memberships FOR EACH ROW EXECUTE FUNCTION membership_immutable_keys();
 CREATE OR REPLACE TRIGGER invitations_immutable_keys_trigger BEFORE UPDATE ON invitations FOR EACH ROW EXECUTE FUNCTION invitation_immutable_keys();
@@ -593,6 +639,10 @@ ALTER FUNCTION public.remove_due_tenant(varchar) OWNER TO admin_role;
 -- ══════════════════════════════════════════════════════════════════════════
 -- [product_numbering] Product numbering, assign_product_number trigger per numbered table
 -- ══════════════════════════════════════════════════════════════════════════
+DROP TRIGGER IF EXISTS bundles_number_trigger ON bundles;
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS bundles_number_update_trigger ON bundles;
+--> statement-breakpoint
 -- Product numbering: the next number in the row's home channel for a row inserted at 0, a draft as it publishes, or a row that moved
 CREATE OR REPLACE FUNCTION public.assign_product_number() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -633,6 +683,8 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('product_number:' || TG_TABLE_NAME || ':' || home::text, 0));
   IF TG_TABLE_NAME = 'attachments' THEN
     SELECT coalesce(max(r.number), 0) + 1 INTO NEW.number FROM public.attachments r WHERE r.organization_id = home AND r.number > 0;
+  ELSE
+    RAISE EXCEPTION '% is not a numbered table', TG_TABLE_NAME;
   END IF;
   RETURN NEW;
 END;
@@ -641,6 +693,8 @@ $$;
 ALTER FUNCTION public.assign_product_number() OWNER TO admin_role;
 --> statement-breakpoint
 DROP TRIGGER IF EXISTS attachments_number_trigger ON attachments;
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS attachments_number_update_trigger ON attachments;
 --> statement-breakpoint
 WITH numbered AS (
   SELECT r.id, r.organization_id AS home,
@@ -655,7 +709,9 @@ FROM numbered
 LEFT JOIN highest ON highest.home = numbered.home
 WHERE attachments.id = numbered.id;
 --> statement-breakpoint
-CREATE TRIGGER attachments_number_trigger BEFORE INSERT OR UPDATE ON attachments FOR EACH ROW EXECUTE FUNCTION assign_product_number('drafts');
+CREATE TRIGGER attachments_number_trigger BEFORE INSERT ON attachments FOR EACH ROW EXECUTE FUNCTION assign_product_number('drafts');
+--> statement-breakpoint
+CREATE TRIGGER attachments_number_update_trigger BEFORE UPDATE ON attachments FOR EACH ROW WHEN (NEW.number IS DISTINCT FROM OLD.number OR NEW.organization_id IS DISTINCT FROM OLD.organization_id OR (OLD.published_at IS NULL AND NEW.published_at IS NOT NULL)) EXECUTE FUNCTION assign_product_number('drafts');
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
 -- [share_lookup] Code lookups, find_shared_row and find_linked_row
@@ -664,7 +720,7 @@ CREATE TRIGGER attachments_number_trigger BEFORE INSERT OR UPDATE ON attachments
 CREATE OR REPLACE FUNCTION public.find_shared_row(p_code varchar)
 RETURNS TABLE (tenant_id varchar, entity_type varchar, id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT tenant_id::varchar, 'attachment'::varchar, id::uuid FROM public.attachments WHERE share_code = p_code;
+  SELECT tenant_id::varchar, 'attachment'::varchar, id::uuid FROM public.attachments WHERE link_code = p_code AND shared;
 $$;
 --> statement-breakpoint
 ALTER FUNCTION public.find_shared_row(varchar) OWNER TO admin_role;

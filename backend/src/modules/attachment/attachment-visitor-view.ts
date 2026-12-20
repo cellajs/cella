@@ -22,16 +22,18 @@ const kindWords: Record<FileKindName, string> = {
   file: 'File',
 };
 
-/** A shared file's name, type and size, the variants a visitor may sign, and an unfurl over a picture of its kind. */
+/** A shared file's name, type and size, the variants a visitor may sign, and an unfurl over a picture of its kind; a shared link answers its card. */
 export const attachmentVisitorView: VisitorView<AttachmentModel, typeof attachmentVisitorViewSchema> = {
   schema: attachmentVisitorViewSchema,
   view: (_ctx, attachment) => ({
-    ...pick(attachment, ['id', 'name', 'filename', 'contentType', 'convertedContentType', 'size']),
+    ...pick(attachment, ['id', 'name', 'filename', 'contentType', 'convertedContentType', 'size', 'linkCard']),
     variants: attachmentVariantSchema.options.filter(
       (variant) => (variant === 'original' || attachment.keys[variant] !== undefined) && isSignableFile(attachment, variant),
     ),
   }),
-  unfurl: ({ name, filename, contentType, convertedContentType, size }) => {
+  unfurl: ({ name, filename, contentType, convertedContentType, size, linkCard }) => {
+    // A link's `filename` is its hostname.
+    if (linkCard) return { title: name || filename, description: filename };
     const kind = fileKindOf(convertedContentType || contentType);
     const extension = filename.lastIndexOf('.') > 0 ? filename.slice(filename.lastIndexOf('.') + 1).toUpperCase() : kindWords[kind];
     return {

@@ -93,7 +93,7 @@
         "values": {
           "keptRangeAnswers": {
             "name": "Kept range answers",
-            "description": "Readers who passed the guards with the same read grants, roles and access scopes take one kept answer to a range fetch (`afterSeq`, `untilSeq`) for 2 seconds. A request that takes it does not count toward the read rate limit."
+            "description": "Readers who passed the guards with the same read grants, roles and access scopes take one kept answer to a range fetch that names `afterSeq`, `untilSeq` and `maxPageSize` alone, for 2 seconds. A request that takes it does not count toward the read rate limit."
           }
         }
       },
@@ -302,9 +302,9 @@
               "duration": 1800
             }
           },
-          "shareLinkLimiter": {
-            "name": "Unknown share links",
-            "description": "Share links that name nothing, for each IP address.",
+          "sharedReadLimiter": {
+            "name": "Refused visitor reads",
+            "description": "Visitor reads of a row that is not shared, for each IP address.",
             "policy": {
               "mode": "fail",
               "points": 50,
@@ -484,8 +484,8 @@
       "x-kind": "module"
     },
     {
-      "name": "share-links",
-      "description": "Links by code: a 12-character share code at `/{code}` opens the one product row shared under it to a visitor, through the unfurl of its visitor view. A 10-character link code is the short address of any product row: its page sends a browser on to the app, which asks `/{code}:locate` where the row sits for a signed-in reader of it. A label such as `/{code}/a7` names the row for a person and decides nothing.",
+      "name": "short-links",
+      "description": "Links by code: a link code at `/{code}` is the short address of a product row. Its page sends a browser on to the app, which asks `/{code}:locate` where the row sits for a signed-in reader of it. While the row is shared, the page is the unfurl of the row's visitor view and opens that view to a visitor. A label such as `/{code}/a7` names the row for a person and decides nothing.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -1790,7 +1790,7 @@
           },
           "linkCode": {
             "type": "string",
-            "maxLength": 10
+            "maxLength": 14
           },
           "number": {
             "type": "integer",
@@ -1799,11 +1799,11 @@
           },
           "shared": {
             "type": "boolean",
-            "description": "Whether a share link opens the file to whoever holds the link, which no read of the file carries."
+            "description": "Whether the file's short link opens it to whoever holds the link."
           },
           "shareEndsAt": {
             "type": ["string", "null"],
-            "description": "When the share link stops opening the file; null for a share without an end."
+            "description": "When the share ends; null for a share without an end."
           },
           "publicBucket": {
             "type": "boolean",
@@ -1854,10 +1854,101 @@
               "converted": {
                 "type": "string",
                 "maxLength": 2048
+              },
+              "waveform": {
+                "type": "string",
+                "maxLength": 2048
               }
             },
-            "required": ["original"],
-            "description": "Storage keys by variant name; only generated variants are present."
+            "description": "Storage keys by variant name; only generated variants are present, and a link holds none."
+          },
+          "linkCard": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "The page the link opens"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "Plain text; empty when the page names none"
+                  },
+                  "publisher": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The page's own name for its site, or else its hostname"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": ["link", "article", "video"],
+                    "description": "From the page's `og:type`"
+                  },
+                  "image": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Asset URL of the copy of the page's preview image"
+                  },
+                  "icon": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Asset URL of the copy of the page's icon"
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Pixel width of `image`, 0 when unknown"
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Pixel height of `image`, 0 when unknown"
+                  },
+                  "fetchedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the API read the page"
+                  }
+                },
+                "required": ["url", "description", "publisher", "type", "image", "icon", "width", "height", "fetchedAt"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The card of the page a link attachment opens; null for a file. A link stores no file: its `contentType` is the link content type and its `size` is 0."
+          },
+          "fileReplacedAt": {
+            "type": ["string", "null"],
+            "description": "When the file was last replaced; null for the file as uploaded. A client that keeps a copy of the file fetches it again when this changes."
+          },
+          "fileReplacedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActorRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who last replaced the file; null for the file as uploaded."
           },
           "publishedAt": {
             "type": ["string", "null"],
@@ -1898,6 +1989,9 @@
           "convertedContentType",
           "size",
           "keys",
+          "linkCard",
+          "fileReplacedAt",
+          "fileReplacedBy",
           "publishedAt",
           "organizationId"
         ],
@@ -1932,18 +2026,21 @@
           "deletedAt": null,
           "deletedBy": null,
           "seq": 447,
-          "linkCode": "0pq6i415c5",
+          "linkCode": "0pq6i415c5jhbl",
           "publishedAt": "2024-05-01T22:40:37.374Z",
           "publicBucket": false,
           "bucketName": "attachments",
           "groupId": null,
           "filename": "ick_thoroughly_coincide.text",
-          "contentType": "audio/aac",
+          "contentType": "application/xhtml+xml",
           "convertedContentType": null,
-          "size": 4762291,
+          "size": 5113354,
           "keys": {
-            "original": "uploads/blgimw4vp8xlg4xl34pfj472/ick_thoroughly_coincide.text"
+            "original": "uploads/mw4vp8xlg4xl34pfj472lk4k/ick_thoroughly_coincide.text"
           },
+          "linkCard": null,
+          "fileReplacedAt": null,
+          "fileReplacedBy": null,
           "number": 258,
           "shared": false,
           "shareEndsAt": null,
@@ -2589,7 +2686,7 @@
           },
           "linkCode": {
             "type": "string",
-            "maxLength": 10
+            "maxLength": 14
           },
           "status": {
             "type": "string",
@@ -2742,32 +2839,32 @@
           "deletedAt": null,
           "deletedBy": null,
           "seq": 206,
-          "linkCode": "1azcvwvglw",
-          "organizationId": "4b9d69cc-ed86-4f70-a252-852bb05120c6",
+          "linkCode": "1azcvwvglwaqmu",
+          "organizationId": "69cced86-f702-4528-a52b-b05120c69fb1",
           "status": "ready",
           "channel": {
             "entityType": "organization",
-            "id": "4b9d69cc-ed86-4f70-a252-852bb05120c6",
-            "name": "Pagac - Gleichner"
+            "id": "69cced86-f702-4528-a52b-b05120c69fb1",
+            "name": "Konopelski - Emmerich"
           },
           "volumes": [
             {
               "status": "stored",
-              "fileCount": 39,
+              "fileCount": 28,
               "textCount": 10,
               "filesMissing": 0,
-              "bytes": 36845122,
+              "bytes": 33841306,
               "failure": null,
               "startedAt": "2024-03-14T17:27:20.475Z"
             }
           ],
           "bucketName": "cella-shared-private",
           "keys": {
-            "1": "4b9d69cc-ed86-4f70-a252-852bb05120c6/7155aa98-4a97-4ca4-a648-87955c5841c7/bundles/00b65275-3a8e-4e7b-bd6e-3c642a83da58/volume-1.zip"
+            "1": "69cced86-f702-4528-a52b-b05120c69fb1/7155aa98-4a97-4ca4-a648-87955c5841c7/bundles/00b65275-3a8e-4e7b-bd6e-3c642a83da58/volume-1.zip"
           },
-          "fileCount": 39,
+          "fileCount": 28,
           "filesMissing": 0,
-          "totalBytes": 36845122,
+          "totalBytes": 33841306,
           "expiresAt": "2024-03-21T17:29:20.475Z"
         },
         "x-tags": ["data", "bundles", "cella"]
@@ -4968,10 +5065,10 @@
             "schema": {
               "type": "string",
               "enum": ["true", "false"],
-              "description": "Only the rows a share link opens (true) or only the others (false); both when left out."
+              "description": "Only the shared rows (true) or only the others (false); both when left out."
             },
             "required": false,
-            "description": "Only the rows a share link opens (true) or only the others (false); both when left out.",
+            "description": "Only the shared rows (true) or only the others (false); both when left out.",
             "name": "shared",
             "in": "query"
           }
@@ -5013,18 +5110,21 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 108,
-                      "linkCode": "7dsllfn51v",
+                      "linkCode": "7dsllfn51vpq8c",
                       "publishedAt": "2024-06-13T07:35:15.527Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "finally_wherever_nasalise.php",
-                      "contentType": "image/bmp",
+                      "contentType": "font/woff",
                       "convertedContentType": null,
-                      "size": 7449707,
+                      "size": 4318737,
                       "keys": {
-                        "original": "uploads/8cnfsar9hbjwtoksrox8rpub/finally_wherever_nasalise.php"
+                        "original": "uploads/sar9hbjwtoksrox8rpubibp4/finally_wherever_nasalise.php"
                       },
+                      "linkCard": null,
+                      "fileReplacedAt": null,
+                      "fileReplacedBy": null,
                       "number": 748,
                       "shared": false,
                       "shareEndsAt": null,
@@ -5060,18 +5160,21 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 306,
-                      "linkCode": "54rvg8ngqz",
+                      "linkCode": "54rvg8ngqzxmk3",
                       "publishedAt": "2024-03-16T09:09:58.231Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "buzzing_brr_hm.rmi",
-                      "contentType": "video/mp4",
+                      "contentType": "application/vnd.amazon.ebook",
                       "convertedContentType": null,
-                      "size": 6116475,
+                      "size": 4112774,
                       "keys": {
-                        "original": "uploads/k35ee92ta8rpig1rxpmc6pv1/buzzing_brr_hm.rmi"
+                        "original": "uploads/e92ta8rpig1rxpmc6pv1fvu0/buzzing_brr_hm.rmi"
                       },
+                      "linkCard": null,
+                      "fileReplacedAt": null,
+                      "fileReplacedBy": null,
                       "number": 3,
                       "shared": false,
                       "shareEndsAt": null,
@@ -5230,7 +5333,7 @@
                         },
                         "variant": {
                           "type": "string",
-                          "enum": ["original", "preview", "thumbnail", "converted"],
+                          "enum": ["original", "preview", "thumbnail", "converted", "waveform"],
                           "default": "original"
                         }
                       },
@@ -5255,12 +5358,12 @@
                     {
                       "attachmentId": "4380b296-f3c4-4dff-b2fe-77a8fb8a8a44",
                       "variant": "thumbnail",
-                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/v2n0dmwpblyotm2bb6438g9c/inasmuch.xhtml?X-Amz-Signature=…"
+                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/dmwpblyotm2bb6438g9cersd/inasmuch.xhtml?X-Amz-Signature=…"
                     },
                     {
                       "attachmentId": "e5ea44c3-c32a-4472-930f-592f25efbf32",
                       "variant": "thumbnail",
-                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/zr0yjbednvd5gs836nelud6h/victoriously.mp4?X-Amz-Signature=…"
+                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/jbednvd5gs836nelud6hh0ie/victoriously.mp4?X-Amz-Signature=…"
                     }
                   ],
                   "refusedIds": []
@@ -5279,7 +5382,7 @@
                           },
                           "variant": {
                             "type": "string",
-                            "enum": ["original", "preview", "thumbnail", "converted"]
+                            "enum": ["original", "preview", "thumbnail", "converted", "waveform"]
                           },
                           "url": {
                             "type": "string"
@@ -5657,10 +5760,10 @@
                   "id": "bad021eb-efc6-48ff-835e-959b96d6abdd",
                   "name": "ick_thoroughly_coincide.text",
                   "filename": "ick_thoroughly_coincide.text",
-                  "contentType": "audio/aac",
-                  "size": 4762291,
+                  "contentType": "application/xhtml+xml",
+                  "size": 5113354,
                   "keys": {
-                    "original": "uploads/blgimw4vp8xlg4xl34pfj472/ick_thoroughly_coincide.text"
+                    "original": "uploads/mw4vp8xlg4xl34pfj472lk4k/ick_thoroughly_coincide.text"
                   },
                   "stx": {
                     "mutationId": "40639480-2005-4112-8487-03deda0af54e",
@@ -5713,10 +5816,13 @@
                         "converted": {
                           "type": "string",
                           "maxLength": 2048
+                        },
+                        "waveform": {
+                          "type": "string",
+                          "maxLength": 2048
                         }
                       },
-                      "required": ["original"],
-                      "description": "Storage keys by variant name; only generated variants are present."
+                      "description": "Storage keys by variant name; only generated variants are present, and a link holds none."
                     },
                     "groupId": {
                       "type": ["string", "null"],
@@ -5726,6 +5832,72 @@
                       "type": ["string", "null"],
                       "maxLength": 255,
                       "description": "MIME type of the server-converted variant; null when none."
+                    },
+                    "linkCard": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "maxLength": 2048,
+                          "description": "The page the link opens"
+                        },
+                        "description": {
+                          "type": "string",
+                          "maxLength": 1000,
+                          "description": "Plain text; empty when the page names none"
+                        },
+                        "publisher": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "description": "The page's own name for its site, or else its hostname"
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": ["link", "article", "video"],
+                          "description": "From the page's `og:type`"
+                        },
+                        "image": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 2048
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Asset URL of the copy of the page's preview image"
+                        },
+                        "icon": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 2048
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Asset URL of the copy of the page's icon"
+                        },
+                        "width": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Pixel width of `image`, 0 when unknown"
+                        },
+                        "height": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Pixel height of `image`, 0 when unknown"
+                        },
+                        "fetchedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "When the API read the page"
+                        }
+                      },
+                      "required": ["url", "description", "publisher", "type", "image", "icon", "width", "height", "fetchedAt"],
+                      "description": "Creates a link: the item then holds no `keys`, and its `contentType` is the link content type."
                     },
                     "draft": {
                       "type": "boolean",
@@ -5780,18 +5952,21 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 482,
-                      "linkCode": "2wdl2xm36u",
+                      "linkCode": "2wdl2xm36um7v2",
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "inasmuch.xhtml",
-                      "contentType": "audio/webm",
+                      "contentType": "font/ttf",
                       "convertedContentType": null,
-                      "size": 2210853,
+                      "size": 236763,
                       "keys": {
-                        "original": "uploads/v2n0dmwpblyotm2bb6438g9c/inasmuch.xhtml"
+                        "original": "uploads/dmwpblyotm2bb6438g9cersd/inasmuch.xhtml"
                       },
+                      "linkCard": null,
+                      "fileReplacedAt": null,
+                      "fileReplacedBy": null,
                       "number": 754,
                       "shared": false,
                       "shareEndsAt": null,
@@ -5827,18 +6002,21 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 39,
-                      "linkCode": "7h3rrfeu66",
+                      "linkCode": "7h3rrfeu660ozr",
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "victoriously.mp4",
-                      "contentType": "application/epub+zip",
+                      "contentType": "application/gzip",
                       "convertedContentType": null,
-                      "size": 6679662,
+                      "size": 9652932,
                       "keys": {
-                        "original": "uploads/zr0yjbednvd5gs836nelud6h/victoriously.mp4"
+                        "original": "uploads/jbednvd5gs836nelud6hh0ie/victoriously.mp4"
                       },
+                      "linkCard": null,
+                      "fileReplacedAt": null,
+                      "fileReplacedBy": null,
                       "number": 820,
                       "shared": false,
                       "shareEndsAt": null,
@@ -5915,18 +6093,21 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 482,
-                      "linkCode": "2wdl2xm36u",
+                      "linkCode": "2wdl2xm36um7v2",
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "inasmuch.xhtml",
-                      "contentType": "audio/webm",
+                      "contentType": "font/ttf",
                       "convertedContentType": null,
-                      "size": 2210853,
+                      "size": 236763,
                       "keys": {
-                        "original": "uploads/v2n0dmwpblyotm2bb6438g9c/inasmuch.xhtml"
+                        "original": "uploads/dmwpblyotm2bb6438g9cersd/inasmuch.xhtml"
                       },
+                      "linkCard": null,
+                      "fileReplacedAt": null,
+                      "fileReplacedBy": null,
                       "number": 754,
                       "shared": false,
                       "shareEndsAt": null,
@@ -5962,18 +6143,21 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 39,
-                      "linkCode": "7h3rrfeu66",
+                      "linkCode": "7h3rrfeu660ozr",
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "victoriously.mp4",
-                      "contentType": "application/epub+zip",
+                      "contentType": "application/gzip",
                       "convertedContentType": null,
-                      "size": 6679662,
+                      "size": 9652932,
                       "keys": {
-                        "original": "uploads/zr0yjbednvd5gs836nelud6h/victoriously.mp4"
+                        "original": "uploads/jbednvd5gs836nelud6hh0ie/victoriously.mp4"
                       },
+                      "linkCard": null,
+                      "fileReplacedAt": null,
+                      "fileReplacedBy": null,
                       "number": 820,
                       "shared": false,
                       "shareEndsAt": null,
@@ -6169,18 +6353,21 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 482,
-                      "linkCode": "2wdl2xm36u",
+                      "linkCode": "2wdl2xm36um7v2",
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "inasmuch.xhtml",
-                      "contentType": "audio/webm",
+                      "contentType": "font/ttf",
                       "convertedContentType": null,
-                      "size": 2210853,
+                      "size": 236763,
                       "keys": {
-                        "original": "uploads/v2n0dmwpblyotm2bb6438g9c/inasmuch.xhtml"
+                        "original": "uploads/dmwpblyotm2bb6438g9cersd/inasmuch.xhtml"
                       },
+                      "linkCard": null,
+                      "fileReplacedAt": null,
+                      "fileReplacedBy": null,
                       "number": 754,
                       "shared": false,
                       "shareEndsAt": null,
@@ -6216,18 +6403,21 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 39,
-                      "linkCode": "7h3rrfeu66",
+                      "linkCode": "7h3rrfeu660ozr",
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "victoriously.mp4",
-                      "contentType": "application/epub+zip",
+                      "contentType": "application/gzip",
                       "convertedContentType": null,
-                      "size": 6679662,
+                      "size": 9652932,
                       "keys": {
-                        "original": "uploads/zr0yjbednvd5gs836nelud6h/victoriously.mp4"
+                        "original": "uploads/jbednvd5gs836nelud6hh0ie/victoriously.mp4"
                       },
+                      "linkCard": null,
+                      "fileReplacedAt": null,
+                      "fileReplacedBy": null,
                       "number": 820,
                       "shared": false,
                       "shareEndsAt": null,
@@ -6358,8 +6548,8 @@
             "application/json": {
               "example": {
                 "keys": {
-                  "original": "uploads/blgimw4vp8xlg4xl34pfj472/ick_thoroughly_coincide.text",
-                  "thumbnail": "uploads/blgimw4vp8xlg4xl34pfj472/ick_thoroughly_coincide.text.thumbnail.webp"
+                  "original": "uploads/bad021eb-efc6-48ff-835e-959b96d6abdd/ick_thoroughly_coincide.text",
+                  "thumbnail": "uploads/bad021eb-efc6-48ff-835e-959b96d6abdd/ick_thoroughly_coincide.text.thumbnail.webp"
                 },
                 "convertedContentType": null
               },
@@ -6384,6 +6574,10 @@
                       "converted": {
                         "type": "string",
                         "maxLength": 2048
+                      },
+                      "waveform": {
+                        "type": "string",
+                        "maxLength": 2048
                       }
                     },
                     "required": ["original"]
@@ -6401,6 +6595,178 @@
         "responses": {
           "200": {
             "description": "Attachment with stored file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailedError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:replace-file": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["attachment:write"]
+          },
+          {
+            "oauth2": ["attachment:write"]
+          }
+        ],
+        "operationId": "replaceAttachmentFile",
+        "tags": ["attachments", "cella", "product"],
+        "summary": "Replace attachment file",
+        "description": "Stores another file under an attachment whoever may update it uploaded under their own upload prefix, as a crop of a picture does. The attachment keeps its id, name, description and link, takes the new file's keys, size and content type, and names who replaced the file and when. The file it gives up is deleted. An attachment that is a link, whose file is not stored yet or whose file is in the public bucket is refused, and so is a replace of a file that changed since the client read it. Repeating the same keys returns the attachment unchanged.",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "attachmentId",
+            "in": "path"
+          }
+        ],
+        "x-enabled-by": {
+          "product": "attachment"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "keys": {
+                  "original": "uploads/bad021eb-efc6-48ff-835e-959b96d6abdd/cropped-ick_thoroughly_coincide.text"
+                },
+                "replacesKey": "uploads/bad021eb-efc6-48ff-835e-959b96d6abdd/ick_thoroughly_coincide.text",
+                "filename": "ick_thoroughly_coincide.text",
+                "contentType": "application/xhtml+xml",
+                "size": 5113354,
+                "convertedContentType": null
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "keys": {
+                    "type": "object",
+                    "properties": {
+                      "original": {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      "preview": {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      "thumbnail": {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      "converted": {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      "waveform": {
+                        "type": "string",
+                        "maxLength": 2048
+                      }
+                    },
+                    "required": ["original"]
+                  },
+                  "replacesKey": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "The attachment's `keys.original` as the client last read it: a replace of a file someone else replaced since is refused."
+                  },
+                  "filename": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "contentType": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Bytes of the original; the stored object's size replaces it where the API reads the bucket."
+                  },
+                  "convertedContentType": {
+                    "type": ["string", "null"],
+                    "maxLength": 255
+                  }
+                },
+                "required": ["keys", "replacesKey", "filename", "contentType", "size", "convertedContentType"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Attachment with its new file",
             "content": {
               "application/json": {
                 "schema": {
@@ -6692,7 +7058,7 @@
         },
         "responses": {
           "200": {
-            "description": "Share link",
+            "description": "Shared row",
             "content": {
               "application/json": {
                 "schema": {
@@ -6700,7 +7066,7 @@
                   "properties": {
                     "link": {
                       "type": "string",
-                      "description": "The link that opens the row to whoever holds it, the same on each share of the row until the share ends."
+                      "description": "The row's short link, which opens the row to whoever holds it until the share ends."
                     },
                     "attachment": {
                       "$ref": "#/components/schemas/Attachment"
@@ -6870,12 +7236,12 @@
         "operationId": "openAttachmentShare",
         "tags": ["attachments", "cella", "product"],
         "summary": "Open shared attachment",
-        "description": "Answers the attachment a share code opens as its visitor view: what a visitor of its share link reads, with no id but the row's own and its files'. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte.",
+        "description": "Answers the shared attachment that holds the link code as its visitor view: what a visitor of its short link reads, with no id but the row's own and its files'. A code no row holds, a row that is not shared, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte.",
         "x-enabled-by": {
           "product": "attachment"
         },
         "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["shareLinkLimiter"],
+        "x-rate-limiter": ["sharedReadLimiter"],
         "parameters": [
           {
             "schema": {
@@ -6894,13 +7260,13 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "shareCode": {
+                  "linkCode": {
                     "type": "string",
-                    "maxLength": 12,
-                    "description": "The code of the share link, from the fragment of the page it opens."
+                    "maxLength": 14,
+                    "description": "The code of the shared row's short link, from the fragment of the page it opens."
                   }
                 },
-                "required": ["shareCode"]
+                "required": ["linkCode"]
               }
             }
           }
@@ -6939,16 +7305,89 @@
                     "size": {
                       "type": "integer"
                     },
+                    "linkCard": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "url": {
+                              "type": "string",
+                              "maxLength": 2048,
+                              "description": "The page the link opens"
+                            },
+                            "description": {
+                              "type": "string",
+                              "maxLength": 1000,
+                              "description": "Plain text; empty when the page names none"
+                            },
+                            "publisher": {
+                              "type": "string",
+                              "maxLength": 200,
+                              "description": "The page's own name for its site, or else its hostname"
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": ["link", "article", "video"],
+                              "description": "From the page's `og:type`"
+                            },
+                            "image": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 2048
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Asset URL of the copy of the page's preview image"
+                            },
+                            "icon": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 2048
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Asset URL of the copy of the page's icon"
+                            },
+                            "width": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "description": "Pixel width of `image`, 0 when unknown"
+                            },
+                            "height": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "description": "Pixel height of `image`, 0 when unknown"
+                            },
+                            "fetchedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "When the API read the page"
+                            }
+                          },
+                          "required": ["url", "description", "publisher", "type", "image", "icon", "width", "height", "fetchedAt"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The card of the page a link attachment opens; null for a file."
+                    },
                     "variants": {
                       "type": "array",
                       "items": {
                         "type": "string",
-                        "enum": ["original", "preview", "thumbnail", "converted"]
+                        "enum": ["original", "preview", "thumbnail", "converted", "waveform"]
                       },
-                      "description": "The stored files of the attachment a visitor may sign, `original` first."
+                      "description": "The stored files of the attachment a visitor may sign, `original` first; none for a link."
                     }
                   },
-                  "required": ["id", "name", "filename", "contentType", "convertedContentType", "size", "variants"]
+                  "required": ["id", "name", "filename", "contentType", "convertedContentType", "size", "linkCard", "variants"]
                 }
               }
             }
@@ -6977,12 +7416,12 @@
         "operationId": "presignAttachmentShareUrls",
         "tags": ["attachments", "cella", "product"],
         "summary": "Get presigned URLs of a share",
-        "description": "Signs download URLs for up to 50 files of the row a share code opens, of every type with a visitor view: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code that opens nothing, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte. So does a type other than the row's.",
+        "description": "Signs download URLs for up to 50 files of the shared row that holds the link code, of every type with a visitor view: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code no row holds, a row that is not shared, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte. So does a type other than the row's.",
         "x-enabled-by": {
           "product": "attachment"
         },
         "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["shareLinkLimiter", "presignedUrlLimiter"],
+        "x-rate-limiter": ["sharedReadLimiter", "presignedUrlLimiter"],
         "parameters": [
           {
             "schema": {
@@ -7001,15 +7440,15 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "shareCode": {
+                  "linkCode": {
                     "type": "string",
-                    "maxLength": 12,
-                    "description": "The code of the share link, from the fragment of the page it opens."
+                    "maxLength": 14,
+                    "description": "The code of the shared row's short link, from the fragment of the page it opens."
                   },
                   "entityType": {
                     "type": "string",
                     "enum": ["attachment", "bundle"],
-                    "description": "The type of the row the share code opens, from the path of the page it opens."
+                    "description": "The type of the shared row, from the path of the page its short link opens."
                   },
                   "items": {
                     "type": "array",
@@ -7022,7 +7461,7 @@
                         },
                         "variant": {
                           "type": "string",
-                          "enum": ["original", "preview", "thumbnail", "converted"],
+                          "enum": ["original", "preview", "thumbnail", "converted", "waveform"],
                           "default": "original"
                         }
                       },
@@ -7032,7 +7471,7 @@
                     "maxItems": 50
                   }
                 },
-                "required": ["shareCode", "entityType", "items"]
+                "required": ["linkCode", "entityType", "items"]
               }
             }
           }
@@ -7056,7 +7495,7 @@
                           },
                           "variant": {
                             "type": "string",
-                            "enum": ["original", "preview", "thumbnail", "converted"]
+                            "enum": ["original", "preview", "thumbnail", "converted", "waveform"]
                           },
                           "url": {
                             "type": "string"
@@ -10723,32 +11162,32 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 425,
-                      "linkCode": "11mz5oaqf1",
-                      "organizationId": "0b63f20b-c295-4d29-b966-a04b550926e5",
+                      "linkCode": "11mz5oaqf10oe7",
+                      "organizationId": "f20bc295-d299-466a-a04b-550926e5ef73",
                       "status": "ready",
                       "channel": {
                         "entityType": "organization",
-                        "id": "0b63f20b-c295-4d29-b966-a04b550926e5",
-                        "name": "Schneider - Keebler"
+                        "id": "f20bc295-d299-466a-a04b-550926e5ef73",
+                        "name": "Olson Group"
                       },
                       "volumes": [
                         {
                           "status": "stored",
-                          "fileCount": 40,
-                          "textCount": 14,
+                          "fileCount": 16,
+                          "textCount": 2,
                           "filesMissing": 0,
-                          "bytes": 23266558,
+                          "bytes": 40220723,
                           "failure": null,
                           "startedAt": "2024-01-05T11:18:13.816Z"
                         }
                       ],
                       "bucketName": "cella-shared-private",
                       "keys": {
-                        "1": "0b63f20b-c295-4d29-b966-a04b550926e5/ce85dbd9-1cd8-47f5-84ea-01d336a3f30f/bundles/43315ebe-d4a4-4eac-ab4a-6c0fe212f507/volume-1.zip"
+                        "1": "f20bc295-d299-466a-a04b-550926e5ef73/ce85dbd9-1cd8-47f5-84ea-01d336a3f30f/bundles/43315ebe-d4a4-4eac-ab4a-6c0fe212f507/volume-1.zip"
                       },
-                      "fileCount": 40,
+                      "fileCount": 16,
                       "filesMissing": 0,
-                      "totalBytes": 23266558,
+                      "totalBytes": 40220723,
                       "expiresAt": "2024-01-12T11:20:13.816Z"
                     },
                     {
@@ -10781,32 +11220,32 @@
                       "deletedAt": null,
                       "deletedBy": null,
                       "seq": 179,
-                      "linkCode": "50rs3xtuk0",
-                      "organizationId": "17e5b49f-b1c3-4cc0-bf3d-f8449a148ac7",
+                      "linkCode": "50rs3xtuk03gxc",
+                      "organizationId": "b49fb1c3-cc0f-43df-8844-9a148ac7c898",
                       "status": "ready",
                       "channel": {
                         "entityType": "organization",
-                        "id": "17e5b49f-b1c3-4cc0-bf3d-f8449a148ac7",
-                        "name": "Stracke Inc"
+                        "id": "b49fb1c3-cc0f-43df-8844-9a148ac7c898",
+                        "name": "Koss LLC"
                       },
                       "volumes": [
                         {
                           "status": "stored",
-                          "fileCount": 22,
-                          "textCount": 5,
+                          "fileCount": 31,
+                          "textCount": 20,
                           "filesMissing": 0,
-                          "bytes": 30516343,
+                          "bytes": 43231989,
                           "failure": null,
                           "startedAt": "2024-04-21T04:46:46.267Z"
                         }
                       ],
                       "bucketName": "cella-shared-private",
                       "keys": {
-                        "1": "17e5b49f-b1c3-4cc0-bf3d-f8449a148ac7/5065e635-4659-4485-b9fc-3d4ffcd93da6/bundles/757fd00c-c2dc-465b-a1a0-1eb422db6339/volume-1.zip"
+                        "1": "b49fb1c3-cc0f-43df-8844-9a148ac7c898/5065e635-4659-4485-b9fc-3d4ffcd93da6/bundles/757fd00c-c2dc-465b-a1a0-1eb422db6339/volume-1.zip"
                       },
-                      "fileCount": 22,
+                      "fileCount": 31,
                       "filesMissing": 0,
-                      "totalBytes": 30516343,
+                      "totalBytes": 43231989,
                       "expiresAt": "2024-04-28T04:48:46.267Z"
                     }
                   ],
@@ -10939,11 +11378,11 @@
                 "name": "Hammes Inc export",
                 "channel": {
                   "entityType": "organization",
-                  "id": "4b9d69cc-ed86-4f70-a252-852bb05120c6"
+                  "id": "69cced86-f702-4528-a52b-b05120c69fb1"
                 },
                 "volumeCount": 1,
-                "fileCount": 39,
-                "totalBytes": 36845122,
+                "fileCount": 28,
+                "totalBytes": 33841306,
                 "stx": {
                   "mutationId": "cdfd0c86-974c-4214-b2a1-b7b12e341cbc",
                   "sourceId": "5e2a4ed6-dd01-404e-8d2d-d5ab43717f74",
@@ -12643,9 +13082,9 @@
           }
         ],
         "operationId": "locateLink",
-        "tags": ["share-links", "cella"],
+        "tags": ["short-links", "cella"],
         "summary": "Locate link",
-        "description": "Answers where the product row of a 10-character link code sits, which is what the app needs to open the row's page. The code opens nothing: a caller who may not read the row gets the 404 of a code no row holds.",
+        "description": "Answers where the product row of a 14-character link code sits, which is what the app needs to open the row's page. A caller who may not read the row gets the 404 of a code no row holds, also where the row is shared.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -12653,7 +13092,7 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 10,
+              "maxLength": 14,
               "pattern": "^[0-9][a-z0-9]*$"
             },
             "required": true,
@@ -12724,17 +13163,17 @@
     "/links/{code}": {
       "get": {
         "security": [],
-        "operationId": "openShareLink",
-        "tags": ["share-links", "cella"],
-        "summary": "Open share link",
-        "description": "A 12-character code is a share code: the route serves the unfurl of the one row shared under it, from its visitor view, which sends a browser on to the app page of the share. A 10-character code is a link code: the route looks up no row and answers one page for every such code, which sends a browser on to the app page that opens the row for a signed-in reader of it. Capitals in the code count as lowercase.",
+        "operationId": "openShortLink",
+        "tags": ["short-links", "cella"],
+        "summary": "Open short link",
+        "description": "Answers the page of a 14-character link code. For a row that is shared, it is the unfurl of the row's visitor view, which sends a browser on to the app page of the share. Every other code answers one page, which sends a browser on to the app page that opens the row for a signed-in reader of it: a code no row holds and a row that is not shared read alike. Capitals in the code count as lowercase.",
         "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["shareLinkLimiter"],
+        "x-rate-limiter": ["readLimiter"],
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "maxLength": 12,
+              "maxLength": 14,
               "pattern": "^[0-9][a-z0-9]*$"
             },
             "required": true,
@@ -12749,9 +13188,6 @@
           "400": {
             "$ref": "#/components/responses/BadRequestError"
           },
-          "404": {
-            "description": "Link refused\n\nA share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page."
-          },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
           }
@@ -12761,17 +13197,17 @@
     "/links/{code}/{label}": {
       "get": {
         "security": [],
-        "operationId": "openLabeledShareLink",
-        "tags": ["share-links", "cella"],
-        "summary": "Open labeled share link",
+        "operationId": "openLabeledShortLink",
+        "tags": ["short-links", "cella"],
+        "summary": "Open labeled short link",
         "description": "Answers as `/{code}` does, whatever the label says. The label is the row's type letter and number such as `a7`, which tells a person what the link names: it opens nothing, and a label that names another row refuses nothing.",
         "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["shareLinkLimiter"],
+        "x-rate-limiter": ["readLimiter"],
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "maxLength": 12,
+              "maxLength": 14,
               "pattern": "^[0-9][a-z0-9]*$"
             },
             "required": true,
@@ -12795,9 +13231,6 @@
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
-          },
-          "404": {
-            "description": "Link refused\n\nA share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page."
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"

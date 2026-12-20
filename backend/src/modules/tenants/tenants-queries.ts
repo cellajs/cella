@@ -95,7 +95,7 @@ export const findTenantsPage = async (ctx: DbContext, { q, status, kinds, field,
     .from(tenantsTable)
     .leftJoin(organizationsTable, eq(organizationsTable.tenantId, tenantsTable.id))
     .where(filter);
-  return resolveListTotal(itemsQuery, exactTotal(totalQuery));
+  return resolveListTotal(itemsQuery, exactTotal(totalQuery), { limit, offset });
 };
 
 interface FindTenantOpts {

@@ -9,6 +9,7 @@ import { ApiError } from '~/lib/api';
 import type { VisitorViewProps } from '~/lib/entity-modules';
 import { useSharedAttachment, useSharedAttachmentUrls } from '~/modules/attachment/query';
 import { AttachmentRender } from '~/modules/attachment/render/attachment-render';
+import { RenderLink } from '~/modules/attachment/render/link';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { Spinner } from '~/modules/common/spinner';
 import { useDownloader } from '~/modules/common/use-downloader';
@@ -24,7 +25,23 @@ const urlOf = (signed: Signed, variant: Variant) => signed?.results.find((result
 
 export function AttachmentVisitorView(share: VisitorViewProps) {
   const opened = useSharedAttachment(share);
-  return <VisitorRead query={opened}>{(file) => <SharedFile file={file} share={share} />}</VisitorRead>;
+  return (
+    <VisitorRead query={opened}>
+      {(file) => (file.linkCard ? <SharedLink title={file.name} linkCard={file.linkCard} /> : <SharedFile file={file} share={share} />)}
+    </VisitorRead>
+  );
+}
+
+/** A shared link holds no file to sign: the card it answers is all a visitor needs. */
+function SharedLink({ title, linkCard }: { title: string; linkCard: NonNullable<OpenAttachmentShareResponse['linkCard']> }) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <h1 className="sr-only">{title}</h1>
+      <div className="flex min-h-0 flex-1 items-center justify-center">
+        <RenderLink linkCard={linkCard} title={title} />
+      </div>
+    </div>
+  );
 }
 
 function SharedFile({ file, share }: { file: OpenAttachmentShareResponse; share: VisitorViewProps }) {
@@ -36,7 +53,11 @@ function SharedFile({ file, share }: { file: OpenAttachmentShareResponse; share:
   const [retried, setRetried] = useState(false);
 
   const shown = file.variants.includes('converted') ? 'converted' : 'original';
-  const signed = useSharedAttachmentUrls(share, file.id, shown === 'original' ? ['original'] : [shown, 'original']);
+  const signed = useSharedAttachmentUrls(
+    share,
+    file.id,
+    file.variants.filter((variant) => variant === shown || variant === 'original' || variant === 'waveform'),
+  );
   const newestUrl = urlOf(signed.data, shown);
   const originalUrl = urlOf(signed.data, 'original');
   if (!heldUrl && newestUrl && !signed.isError) setHeldUrl(newestUrl);
@@ -89,6 +110,7 @@ function SharedFile({ file, share }: { file: OpenAttachmentShareResponse; share:
               name: file.name,
               filename: file.filename,
               contentType: (shown === 'converted' && file.convertedContentType) || file.contentType,
+              waveformUrl: urlOf(signed.data, 'waveform'),
             }}
             active
           />

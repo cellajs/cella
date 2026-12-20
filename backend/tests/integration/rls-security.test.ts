@@ -912,6 +912,14 @@ const rlsSuiteReady = await (async () => {
         await refused(`UPDATE attachments SET bucket_name = 'another-bucket' WHERE id = '${fileId}'`);
       });
 
+      it('lets another file take its place only in a write that moves the replace stamp later', async () => {
+        const replaced = setKeys({ original: 'org/user/cropped' }).replace(' WHERE', ', file_replaced_at = now() WHERE');
+        await accepted(replaced);
+        await refused(replaced.replace('cropped', 'again').replace('now()', "now() - interval '1 hour'"));
+        await refused(setKeys({ original: 'org/user/again' }));
+        await refused(`UPDATE attachments SET file_replaced_at = NULL WHERE id = '${fileId}'`);
+      });
+
       it('keeps a tombstone', async () => {
         await accepted(`UPDATE attachments SET deleted_at = now() WHERE id = '${fileId}'`);
         await refused(`UPDATE attachments SET deleted_at = NULL WHERE id = '${fileId}'`);
@@ -952,6 +960,19 @@ const rlsSuiteReady = await (async () => {
       expect(queued).toEqual([{ tenant_id: tenantAId, organization_id: organizationAId }]);
     });
 
+    it.skipIf(attachments.length === 0)('queues the file an attachment gives up when `runtime_role` replaces it', async () => {
+      const [, attachment] = attachments[0];
+      const id = randomUUID();
+      await attachment.insert(maintenanceDb, { id, tenantId: tenantAId, createdBy: userAId });
+      await queryAsRuntimeRole(tenantAId, (tx) =>
+        tx.execute(sql`UPDATE attachments SET keys = '{"original":"org/user/cropped"}'::jsonb, file_replaced_at = now() WHERE id = ${id}`),
+      );
+
+      const queued = getRows(await maintenanceDb.execute(sql`SELECT tenant_id, replaced FROM deleted_storage WHERE entity_id = ${id}`));
+      await removeRow(attachment.table, id);
+      expect(queued).toEqual([{ tenant_id: tenantAId, replaced: true }]);
+    });
+
     it.skipIf(numberedProducts.length === 0)('numbers a row `runtime_role` inserts at 0', async () => {
       const [, numbered] = numberedProducts[0];
       const id = randomUUID();
@@ -963,32 +984,40 @@ const rlsSuiteReady = await (async () => {
     });
   });
 
-  // A share link names no tenant: `find_shared_row` is the one read across tenants, and it answers an exact code only.
+  // A short link names no tenant: `find_shared_row` is the one read of shared rows across tenants, and it answers an exact code only.
   describe('Share lookup', () => {
-    const code = '7rls9share2x';
+    let code: string;
+    const setShared = (shared: boolean) => maintenanceDb.execute(sql`UPDATE attachments SET shared = ${shared} WHERE id = ${attachmentAId}`);
+    const found = async (presented: string) => getRows(await runtimeDb.execute(sql`SELECT * FROM find_shared_row(${presented})`));
 
     beforeAll(async () => {
-      await maintenanceDb.execute(sql`UPDATE attachments SET share_code = ${code}, shared = true WHERE id = ${attachmentAId}`);
+      await setShared(true);
+      const rows = getRows<{ link_code: string }>(await maintenanceDb.execute(sql`SELECT link_code FROM attachments WHERE id = ${attachmentAId}`));
+      code = rows[0].link_code;
     });
 
     afterAll(async () => {
-      await maintenanceDb.execute(sql`UPDATE attachments SET share_code = NULL, shared = false WHERE id = ${attachmentAId}`);
+      await setShared(false);
     });
 
-    it('answers tenant, type and id alone for the exact code, outside any tenant', async () => {
-      expect(getRows(await runtimeDb.execute(sql`SELECT id FROM attachments WHERE share_code = ${code}`))).toEqual([]);
-      const rows = getRows(await runtimeDb.execute(sql`SELECT * FROM find_shared_row(${code})`));
-      expect(rows).toEqual([{ tenant_id: tenantAId, entity_type: 'attachment', id: attachmentAId }]);
+    it('answers tenant, type and id alone for the exact code of a shared row, outside any tenant', async () => {
+      expect(getRows(await runtimeDb.execute(sql`SELECT id FROM attachments WHERE link_code = ${code}`))).toEqual([]);
+      expect(await found(code)).toEqual([{ tenant_id: tenantAId, entity_type: 'attachment', id: attachmentAId }]);
     });
 
     it.each([
-      ['a pattern', '%'],
-      ['a prefix', code.slice(0, -1)],
-      ['a pattern of its length', `${code.slice(0, -1)}_`],
-      ['another case', code.toUpperCase()],
-      ['no code', ''],
+      ['a pattern', () => '%'],
+      ['a prefix', () => code.slice(0, -1)],
+      ['a pattern of its length', () => `${code.slice(0, -1)}_`],
+      ['another case', () => code.toUpperCase()],
+      ['no code', () => ''],
     ])('must not answer %s', async (_case, presented) => {
-      expect(getRows(await runtimeDb.execute(sql`SELECT * FROM find_shared_row(${presented})`))).toEqual([]);
+      expect(await found(presented())).toEqual([]);
+    });
+
+    it('must not answer the code of a row that is not shared', async () => {
+      await setShared(false);
+      expect(await found(code)).toEqual([]);
     });
   });
 

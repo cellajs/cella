@@ -41,12 +41,23 @@ const withMediaProps = <C extends { propSchema: Record<string, unknown> }>(confi
   propSchema: { ...config.propSchema, ...mediaPropSchema },
 });
 
+/** A picture or a video shows in the text at its own shape, or as a tile among the files beside it. */
+export const mediaLooks = ['inline', 'tile'] as const;
+
+export type MediaLook = (typeof mediaLooks)[number];
+
+/** Set where the file enters: by the menu entry that added it, or by how many files came with it. */
+const withLook = <C extends { propSchema: Record<string, unknown> }>(config: C) => ({
+  ...config,
+  propSchema: { ...config.propSchema, look: { default: mediaLooks[0], values: mediaLooks } },
+});
+
 /** Shared by every schema that round-trips a Y.Doc: their ProseMirror node specs must stay identical. */
 export const mediaBlockConfigs = {
   audio: withMediaProps(createAudioBlockConfig({})),
   file: withMediaProps(createFileBlockConfig()),
-  image: withMediaProps(createImageBlockConfig({})),
-  video: withMediaProps(createVideoBlockConfig({})),
+  image: withLook(withMediaProps(createImageBlockConfig({}))),
+  video: withLook(withMediaProps(createVideoBlockConfig({}))),
 } satisfies Record<MediaBlockType, unknown>;
 
 /** Block types the schemas add to or replace in BlockNote's defaults; a schema missing any of them fails to compile. */
@@ -55,17 +66,16 @@ export type CustomBlockType = MediaBlockType | 'checklistItem' | 'notify' | 'cod
 /** From the page's `og:type`, as the API answers it. */
 export const linkCardTypes = ['link', 'article', 'video'] as const;
 
-/** `pending` until the API answers for the editor that made the card; `failed` when the link has no card. */
-const linkCardFetchStatuses = ['pending', 'ok', 'failed'] as const;
-
 /**
- * A link shown as a card, with what the API read of the page when it was pasted.
+ * A link that is an attachment, shown as a tile, with what the API read of the page when the link was added.
  * Every write and render checks its props with `safeLinkCardProps`:
  * `image` and `icon` only as asset URLs, a link only as http(s).
  */
 export const linkCardConfig = {
   type: 'linkCard' as const,
   propSchema: {
+    /** Attachment id of the link's row. */
+    attachmentId: { default: '' },
     url: { default: '' },
     title: { default: '' },
     description: { default: '' },
@@ -79,8 +89,7 @@ export const linkCardConfig = {
     /** Pixel size of `image`, 0 when unknown. */
     width: { default: 0 },
     height: { default: 0 },
-    fetchStatus: { default: linkCardFetchStatuses[0], values: linkCardFetchStatuses },
-    /** When the API read the page, an ISO date; empty before it answered. */
+    /** When the API read the page, an ISO date. */
     fetchedAt: { default: '' },
   },
   content: 'none' as const,

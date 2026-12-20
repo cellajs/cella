@@ -1,15 +1,17 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { batchCreateAttachments, getUploadToken, linkAttachmentKeys, presignAttachmentUrls } from 'sdk';
+import { batchCreateAttachments, getUploadToken, linkAttachmentKeys, presignAttachmentUrls, replaceAttachmentFile } from 'sdk';
 import { appConfig } from 'shared';
+import { linkContentType } from 'shared/file-kind';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deleteStoredObjects } from '#/lib/object-storage';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { adminRole, defaultHeaders, overrideConfig } from '../fixtures';
 import { expectRefusal, maintenanceDb } from '../helpers';
-import { attachmentBody, seedAttachmentHome } from '../hierarchy-helpers';
+import { attachmentBody, insertAttachmentIn, seedAttachmentHome } from '../hierarchy-helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -183,6 +185,40 @@ describe('Attachment storage keys', async () => {
     expect(result.results[0]?.url).toContain(key);
   });
 
+  // Every reader of a link row loads its card's picture: one from another site would learn who read the row.
+  it("must not store a link that loads another site's picture, opens a script, names storage or passes as a file", async () => {
+    const linkCard = {
+      url: 'https://example.com/post',
+      description: '',
+      publisher: 'example.com',
+      type: 'link',
+      image: null,
+      icon: null,
+      width: 0,
+      height: 0,
+      fetchedAt: new Date().toISOString(),
+    };
+    const link = { contentType: linkContentType, size: 0, keys: {}, filename: 'example.com', linkCard };
+    const refused = [
+      { ...link, linkCard: { ...linkCard, image: 'https://evil.example/pixel.png' } },
+      { ...link, linkCard: { ...linkCard, url: 'javascript:alert(1)' } },
+      { ...link, keys: { original: keyOf(attacker, 'file.pdf') } },
+      { ...link, contentType: 'application/pdf' },
+      // A file under the link content type would skip the stored-size check.
+      { contentType: linkContentType },
+    ];
+    for (const fields of refused) {
+      const id = generateId();
+      const { response } = await create(attachmentBody(id, attackerPlan, fields));
+      expect(response.status, JSON.stringify(fields)).toBe(400);
+      expect(await rowExists(id)).toBe(false);
+    }
+
+    const id = generateId();
+    const created = await create(attachmentBody(id, attackerPlan, { ...link, size: 5_000_000 }));
+    expect(dataOf(created).results[0]).toMatchObject({ id, keys: {}, size: 0, linkCard: { url: linkCard.url, image: null } });
+  });
+
   it('must not issue an upload token into another organization via organizationId', async () => {
     const foreign = await call(getUploadToken, {
       query: { templateId: 'attachment', organizationId: victim.organization.id },
@@ -279,6 +315,114 @@ describe('Attachment storage keys', async () => {
 
       const { response, error } = await link(id, { original: keyOf(attacker, 'late.png') });
       await expectRefusal({ response, error }, 404, 'not_found');
+    });
+  });
+
+  /** A replace signs the caller's new keys and deletes the row's old ones: neither may reach a file the caller does not hold. */
+  describe('replacing a stored file', () => {
+    const replace = (id: string, original: string, replacesKey: string, tenant = attacker) =>
+      call(replaceAttachmentFile, {
+        path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id, attachmentId: id },
+        body: { keys: { original }, replacesKey, filename: 'cropped.png', contentType: 'image/png', size: 2048, convertedContentType: null },
+        headers: { ...defaultHeaders, Cookie: attacker.sessionCookie },
+      });
+
+    const fileOf = async (id: string) =>
+      (
+        await maintenanceDb
+          .select({ keys: attachmentsTable.keys, fileReplacedAt: attachmentsTable.fileReplacedAt, fileReplacedBy: attachmentsTable.fileReplacedBy })
+          .from(attachmentsTable)
+          .where(eq(attachmentsTable.id, id))
+      )[0];
+
+    const createStored = async (name: string) => {
+      const id = generateId();
+      const original = keyOf(attacker, name);
+      expect((await create(bodyFor(id, { original }))).response.status).toBe(201);
+      return { id, original };
+    };
+
+    const deletedKeys = () => vi.mocked(deleteStoredObjects).mock.calls.flatMap(([, keys]) => keys);
+
+    beforeEach(() => vi.mocked(deleteStoredObjects).mockClear());
+
+    it('stores the new file once, names who replaced it and deletes the old file (positive control)', async () => {
+      const { id, original } = await createStored('picture.png');
+      const cropped = keyOf(attacker, 'cropped.png');
+
+      const replaced = dataOf(await replace(id, cropped, original));
+      expect(replaced).toMatchObject({ keys: { original: cropped }, filename: 'cropped.png', fileReplacedBy: { id: attacker.user.id } });
+      expect(replaced.fileReplacedAt).not.toBeNull();
+      expect(deletedKeys()).toEqual([original]);
+
+      // A retry after a lost response, then a second edit made on the file that is gone.
+      expect((await replace(id, cropped, original)).response.status).toBe(200);
+      await expectRefusal(await replace(id, keyOf(attacker, 'other.png'), original), 409, 'invalid_request');
+      expect(await fileOf(id)).toMatchObject({ keys: { original: cropped }, fileReplacedAt: replaced.fileReplacedAt });
+    });
+
+    it("must not store a key outside the caller's own prefix, or a local key", async () => {
+      const { id, original } = await createStored('kept.png');
+      const coMember = await createOrgUser(call, attacker.tenantId, attacker.organization.id, 'replace-co-member');
+      const refused = [
+        keyOf(victim, 'contract.pdf'),
+        `${attacker.organization.id}/${coMember.id}/theirs.png`,
+        `${attacker.organization.id}/${attacker.user.id}/../${coMember.id}/theirs.png`,
+        'blob:http://localhost:3000/0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c',
+        '',
+      ];
+      for (const planted of refused) await expectRefusal(await replace(id, planted, original), 400, 'invalid_request', planted);
+      expect(await fileOf(id)).toEqual({ keys: { original }, fileReplacedAt: null, fileReplacedBy: null });
+      expect(deletedKeys()).toEqual([]);
+    });
+
+    it('must not delete a file another attachment still names', async () => {
+      const { id, original } = await createStored('twice.png');
+      expect((await create(bodyFor(generateId(), { original }))).response.status).toBe(201);
+
+      expect((await replace(id, keyOf(attacker, 'twice-cropped.png'), original)).response.status).toBe(200);
+      expect(deletedKeys()).toEqual([]);
+    });
+
+    it("must not replace another tenant's file, on either tenant's path", async () => {
+      const victimPlan = await seedAttachmentHome({ id: victim.organization.id, tenantId: victim.tenantId }, victim.user.id);
+      const id = generateId();
+      const original = keyOf(victim, 'theirs.png');
+      await insertAttachmentIn(victimPlan, {
+        id,
+        tenantId: victim.tenantId,
+        bucketName: appConfig.s3.privateBucketName,
+        keys: { original },
+        createdBy: victim.user.id,
+      });
+
+      await expectRefusal(await replace(id, keyOf(attacker, 'mine.png'), original, victim), 403, 'forbidden');
+      await expectRefusal(await replace(id, keyOf(attacker, 'mine.png'), original), 404, 'not_found');
+      expect(await fileOf(id)).toEqual({ keys: { original }, fileReplacedAt: null, fileReplacedBy: null });
+      expect(deletedKeys()).toEqual([]);
+    });
+
+    it('must not replace a link, a file that is not stored yet or a file in the public bucket', async () => {
+      const local = generateId();
+      const localKey = `blob:http://localhost:3000/${local}`;
+      expect((await create(bodyFor(local, { original: localKey }))).response.status).toBe(201);
+
+      const published = await createStored('published.png');
+      await maintenanceDb.update(attachmentsTable).set({ publicBucket: true }).where(eq(attachmentsTable.id, published.id));
+
+      const link = generateId();
+      expect((await create(bodyFor(link, { original: localKey }))).response.status).toBe(201);
+      const [row] = await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.id, link)).returning();
+      await maintenanceDb.insert(attachmentsTable).values({ ...row, keys: {}, contentType: linkContentType, size: 0 });
+
+      for (const [id, replacesKey] of [
+        [local, localKey],
+        [published.id, published.original],
+        [link, ''],
+      ]) {
+        await expectRefusal(await replace(id, keyOf(attacker, 'new.png'), replacesKey), 409, 'invalid_request', id);
+      }
+      expect(deletedKeys()).toEqual([]);
     });
   });
 });

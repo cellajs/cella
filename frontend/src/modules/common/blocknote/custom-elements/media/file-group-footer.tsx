@@ -33,7 +33,8 @@ interface FileGroupFooterProps {
 export function FileGroupFooter({ group, documentKey, onDownload, onAdd }: FileGroupFooterProps) {
   const { t } = useTranslation();
   const mountKey = useId();
-  const count = group.blockIds.length;
+  const { fileCount } = group;
+  const linkCount = group.blockIds.length - fileCount;
   // A group's id is its first block's, which documents share: new collaborative documents start with the same block id
   const runKey = `${documentKey ?? mountKey}:${group.id}`;
   const run = useGroupDownloadStore((state) => state.runs[runKey]);
@@ -51,11 +52,21 @@ export function FileGroupFooter({ group, documentKey, onDownload, onAdd }: FileG
     endGroupDownload(runKey, controller);
   };
   const percent = run?.percent == null ? null : new Intl.NumberFormat(i18n.language, { style: 'percent' }).format(run.percent / 100);
-  const label = !run ? t(count > 1 ? 'c:download_all' : 'c:download') : percent ? t('c:stop_download_progress', { percent }) : t('c:stop_download');
+  const label = !run
+    ? t(fileCount > 1 ? 'c:download_all' : 'c:download')
+    : percent
+      ? t('c:stop_download_progress', { percent })
+      : t('c:stop_download');
   return (
     <>
       <span className="bn-file-meta bn-file-group-summary">
-        {[t('c:file_count', { count }), group.size !== null && formatBytes(group.size)].filter(Boolean).join(' · ')}
+        {[
+          fileCount > 0 && t('c:file_count', { count: fileCount }),
+          linkCount > 0 && t('c:link_count', { count: linkCount }),
+          fileCount > 0 && group.size !== null && formatBytes(group.size),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
       </span>
       {onAdd && (
         <button type="button" className="bn-file-action" onClick={onAdd}>
@@ -63,10 +74,12 @@ export function FileGroupFooter({ group, documentKey, onDownload, onAdd }: FileG
           {t('c:add')}
         </button>
       )}
-      <button type="button" className="bn-file-action" aria-label={label} onClick={() => (run ? stop(run) : downloadAll())}>
-        {run ? <XIcon className="size-4" /> : <DownloadIcon className="size-4" />}
-        {percent && <span className="tabular-nums">{percent}</span>}
-      </button>
+      {fileCount > 0 && (
+        <button type="button" className="bn-file-action" aria-label={label} onClick={() => (run ? stop(run) : downloadAll())}>
+          {run ? <XIcon className="size-4" /> : <DownloadIcon className="size-4" />}
+          {percent && <span className="tabular-nums">{percent}</span>}
+        </button>
+      )}
     </>
   );
 }
@@ -98,7 +111,7 @@ export function FileGroupFooters({ editor, canAdd, zipName, documentKey }: FileG
             { zipName, ...run },
           )
         }
-        onAdd={canAdd ? () => setAddAt(editor, lastId) : undefined}
+        onAdd={canAdd ? () => setAddAt(editor, { blockId: lastId, look: 'tile' }) : undefined}
       />
     );
     return createPortal(footer, element, group.id);

@@ -4,7 +4,7 @@ import { createContext, use, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLatestCallback } from '~/hooks/use-latest-ref';
 import { RenderCheckbox } from '~/modules/common/data-grid/cell-renderers/render-checkbox';
-import type { CalculatedColumn, Column } from '~/modules/common/data-grid/types';
+import type { CalculatedColumn, Column, GridSelection } from '~/modules/common/data-grid/types';
 
 export const checkboxColumnKey = 'checkbox-column';
 
@@ -77,36 +77,28 @@ interface RowCheckboxesArgs<TRow> {
   rows: readonly TRow[];
   rowKeyGetter: (row: TRow) => string;
   columns: readonly CalculatedColumn<TRow>[];
-  selectedRows: ReadonlySet<string> | undefined;
-  onSelectedRowsChange: ((selectedRows: Set<string>) => void) | undefined;
+  selection: GridSelection | undefined;
   isRowSelectionDisabled: ((row: TRow) => boolean) | undefined;
 }
 
 /** Row selection by the checkbox column; a Shift-click also sets the rows between it and the row clicked before. */
-export function useRowCheckboxes<TRow>({
-  rows,
-  rowKeyGetter,
-  columns,
-  selectedRows,
-  onSelectedRowsChange,
-  isRowSelectionDisabled,
-}: RowCheckboxesArgs<TRow>) {
+export function useRowCheckboxes<TRow>({ rows, rowKeyGetter, columns, selection, isRowSelectionDisabled }: RowCheckboxesArgs<TRow>) {
   // The row a Shift-click extends from, by key: its index changes when the rows sort or filter.
   const [anchorKey, setAnchorKey] = useState<string | null>(null);
 
-  const isSelectable = selectedRows !== undefined && onSelectedRowsChange !== undefined && columns.some((column) => column.key === checkboxColumnKey);
+  const isSelectable = selection !== undefined && columns.some((column) => column.key === checkboxColumnKey);
   const isDisabled = (row: TRow) => isRowSelectionDisabled?.(row) === true;
-  const isRowSelected = (rowKey: string) => isSelectable && selectedRows.has(rowKey);
+  const isRowSelected = (rowKey: string) => isSelectable && selection.rowKeys.has(rowKey);
 
   const setChecked = (targets: readonly TRow[], checked: boolean) => {
     if (!isSelectable) return;
-    const next = new Set(selectedRows);
+    const next = new Set(selection.rowKeys);
     for (const row of targets) {
       if (isDisabled(row)) continue;
       if (checked) next.add(rowKeyGetter(row));
       else next.delete(rowKeyGetter(row));
     }
-    onSelectedRowsChange(next);
+    selection.onChange(next);
   };
 
   const selectRow = useLatestCallback((row: TRow, checked: boolean, isShiftClick: boolean) => {
@@ -123,9 +115,9 @@ export function useRowCheckboxes<TRow>({
 
   let hasSelectedRow = false;
   let hasUnselectedRow = false;
-  if (isSelectable && selectedRows.size > 0) {
+  if (isSelectable && selection.rowKeys.size > 0) {
     for (const row of rows) {
-      if (selectedRows.has(rowKeyGetter(row))) hasSelectedRow = true;
+      if (selection.rowKeys.has(rowKeyGetter(row))) hasSelectedRow = true;
       else hasUnselectedRow = true;
       if (hasSelectedRow && hasUnselectedRow) break;
     }

@@ -296,7 +296,7 @@
   "route_not_found": "Route not found",
   "route_not_found.text": "The server could not find the requested route.",
   "server_error": "Server error",
-  "server_error.text": "Something went wrong on our side, so this was not completed.",
+  "server_error.text": "The request could not be completed due to a server error.",
   "service_account_pending": "Service account awaits approval",
   "service_account_pending.text": "This app waits for an approval. Approve or reject it under Integrations in organization settings.",
   "service_unavailable": "Service unavailable",

@@ -5,7 +5,7 @@ import { appConfig, isBoundRow } from 'shared';
 import { bundlePathKey, isSafeBundlePath, safeFileName } from 'shared/bundle/entries';
 import { bundleLimits } from 'shared/bundle/limits';
 import { bundleReservedPaths } from 'shared/bundle/manifest';
-import { isSignableFile } from 'shared/storage-key';
+import { isSignableFile, variantKeyOf } from 'shared/storage-key';
 import type { ActorContext, DbContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantWrite } from '#/db/tenant-transaction';
@@ -105,7 +105,7 @@ async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, t
       .filter(({ attachment }) => isSignableFile(attachment, 'original'))
       .map(({ file, attachment }) => ({
         path: file.path,
-        key: attachment.keys.original,
+        key: variantKeyOf(attachment.keys, 'original'),
         bucketName: attachment.bucketName,
         size: attachment.size,
       }));

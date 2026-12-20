@@ -26,6 +26,7 @@ export interface UploadRestrictions {
   maxNumberOfFiles: number;
 }
 
+/** The sources an upload offers, and `image-editor`: a queued picture then takes Draw and Crop in the viewer. */
 export type Plugins = ('webcam' | 'image-editor' | 'audio' | 'screen-capture' | 'url')[];
 
 export type UploadResults<T extends UploadTemplateId, K = UserMeta> = { [key in TemplateStepKeys<T>]: UploadedFile<K>[] };

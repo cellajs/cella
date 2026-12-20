@@ -4,20 +4,20 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { announce } from '~/modules/common/announce';
 
-/** `copyToClipboard` announces a copy from the live region around `element`, the control that copied. */
+/** `copyToClipboard` announces `doneText` from the live region around `element`, the control that copied. */
 export function useCopyToClipboard(timeoutMs = 3000) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const copyToClipboard = async (text: string, element: Element) => {
+  const copyToClipboard = async (text: string, element: Element, doneText: string = t('c:copied')) => {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
       return false;
     }
     setCopied(true);
-    announce(element, t('c:copied'));
+    announce(element, doneText);
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     timeoutRef.current = setTimeout(() => setCopied(false), timeoutMs);
     return true;

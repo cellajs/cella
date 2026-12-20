@@ -44,7 +44,7 @@ function FilePanelBridge({ host, media }: { host: UploadHostApi; media: Uploadin
   }, [activeBlockId, host]);
 
   useEffect(() => {
-    if (addAt) host.openFor({ blockId: addAt, adds: true });
+    if (addAt) host.openFor({ ...addAt, adds: true });
   }, [addAt, host]);
 
   return null;
@@ -82,7 +82,7 @@ export function UploadHostProvider({ children }: { children: ReactNode }) {
       {children}
       {handle && target && (
         <EditorUploadDialog
-          key={`${target.adds ? 'add' : 'fill'}:${target.blockId}`}
+          key={`${target.adds ? target.look : 'fill'}:${target.blockId}`}
           media={handle.media}
           target={target}
           editor={handle.editor}

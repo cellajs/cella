@@ -40,6 +40,8 @@ interface Config extends Omit<BaseConfig, 's3' | 'services' | 'company' | 'repos
   mode: ConfigMode;
   isLocal: boolean;
   isDeployed: boolean;
+  /** `development` or `tunnel`: the API migrates the database at start, and the other services wait for it to answer. */
+  isDevStack: boolean;
   appSlug: string;
   devPortOffset: number;
   frontendUrl: string;
@@ -121,7 +123,7 @@ const validateConfig = (config: BaseConfig, name: ConfigMode) => {
     }
   }
 
-  // A share link names its product by letter, `/{code}/a7`, and the edge matches one lowercase letter.
+  // A short link names its product by letter, `/{code}/a7`, and the edge matches one lowercase letter.
   const linkLetters = Object.values(config.numberedProducts);
   if (linkLetters.some((letter) => !/^[a-z]$/.test(letter)) || new Set(linkLetters).size !== linkLetters.length) {
     refuse('numberedProducts: each letter must be one distinct lowercase letter.');
@@ -136,6 +138,7 @@ const merged: BaseConfig = mergeDeep(structuredClone(defaultConfig), configModes
 
 const isDeployed = mode === 'production' || mode === 'staging';
 const isLocal = !isDeployed;
+const isDevStack = mode === 'development' || mode === 'tunnel';
 
 // A federation's sandbox is where every mode but production signs in: its production issuer never sees a test account.
 if (mode !== 'production') {
@@ -149,7 +152,7 @@ if (mode !== 'production') {
 
 if (isLocal) shiftByAppIndex(merged);
 const configuredHost = new URL(merged.origin).host;
-const devPortOffset = mode === 'development' || mode === 'tunnel' ? shiftByCheckoutOffset(merged) : 0;
+const devPortOffset = isDevStack ? shiftByCheckoutOffset(merged) : 0;
 const shiftedHost = new URL(merged.origin).host;
 if (isLocal) validateDevPorts(merged);
 
@@ -190,6 +193,7 @@ export const appConfig: Config = {
   mode,
   isLocal,
   isDeployed,
+  isDevStack,
   appSlug: defaultConfig.slug,
   frontendUrl: services.frontend.publicUrl,
   apiUrl: services.backend.publicUrl,

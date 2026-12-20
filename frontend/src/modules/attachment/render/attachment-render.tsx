@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';
 import { pendingUploadMessage } from '~/modules/attachment/helpers/pending-uploads';
 import { resolveOriginalFileUrl } from '~/modules/attachment/helpers/resolve-url';
+import { RenderLink } from '~/modules/attachment/render/link';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { getFileKind, isTextFile } from '~/modules/common/file-placeholder';
 import { PageSpinner, Spinner } from '~/modules/common/spinner';
@@ -24,6 +25,15 @@ const RenderVideo = lazyNamed(() => import('~/modules/attachment/render/video'),
 /** Matched by substring of the content type, in this order. */
 const renderKinds = ['image', 'audio', 'video', 'pdf'] as const;
 
+type SizedKind = Exclude<(typeof renderKinds)[number], 'image'> | 'text';
+/** Each player or page across the full-screen viewer. */
+const viewerSizes = {
+  audio: 'w-full max-w-3xl px-6 max-sm:h-full max-sm:px-4 max-sm:pb-6',
+  video: 'mx-auto max-h-full max-w-7xl',
+  pdf: 'm-auto h-full w-[95vw] max-w-280 overflow-auto',
+  text: 'm-auto max-h-full w-[95vw] max-w-200',
+} satisfies Record<SizedKind, string>;
+
 export interface MediaPlayerProps {
   src: string;
   className?: string;
@@ -31,8 +41,8 @@ export interface MediaPlayerProps {
 
 interface AttachmentRenderProps {
   item: CarouselItemData;
-  /** The shown slide: it shows the zoom controls and pans with the arrow keys. */
-  active?: boolean;
+  /** The shown slide: it shows the zoom controls and pans with the arrow keys, and only it plays. */
+  active: boolean;
   className?: string;
   /** Called on a click on the empty letterbox. */
   onBackdropClick?: () => void;
@@ -43,7 +53,7 @@ export function AttachmentRender({ item, active, className, onBackdropClick }: A
   const { t } = useTranslation();
   const { download, isInProgress } = useDownloader();
 
-  const { url, pendingUpload, filename, original } = item;
+  const { url, pendingUpload, filename, original, linkCard } = item;
   const type = item.convertedContentType || item.contentType || 'image';
   const containerClassName = cn('relative flex h-full items-center justify-center overflow-hidden', className);
 
@@ -52,6 +62,14 @@ export function AttachmentRender({ item, active, className, onBackdropClick }: A
     return (
       <div className={containerClassName}>
         <ContentPlaceholder icon={CloudOffIcon} title={key} titleOptions={params} />
+      </div>
+    );
+  }
+
+  if (linkCard) {
+    return (
+      <div className={containerClassName}>
+        <RenderLink linkCard={linkCard} title={item.name || filename || linkCard.url} />
       </div>
     );
   }
@@ -91,12 +109,21 @@ export function AttachmentRender({ item, active, className, onBackdropClick }: A
           {kind === 'image' && (
             <RenderImage image={url} alt={item.name || filename || t('c:attachment')} active={active} onBackdropClick={onBackdropClick} />
           )}
-          {kind === 'audio' && <RenderAudio src={url} className="mx-auto -mt-48 h-20 w-[80vw]" />}
-          {kind === 'video' && <RenderVideo src={url} className="mx-auto max-h-full max-w-7xl" />}
-          {kind === 'pdf' && <RenderPDF file={url} className="m-auto h-full w-[95vw] max-w-280 overflow-auto" />}
+          {kind === 'audio' && (
+            <RenderAudio
+              src={url}
+              attachmentId={item.id}
+              recordedLevels={item.levels}
+              waveformUrl={item.waveformUrl}
+              active={active}
+              className={viewerSizes.audio}
+            />
+          )}
+          {kind === 'video' && <RenderVideo src={url} className={viewerSizes.video} />}
+          {kind === 'pdf' && <RenderPDF file={url} className={viewerSizes.pdf} />}
           {!kind &&
             (isTextFile(type) ? (
-              <RenderText src={url} filename={filename ?? ''} contentType={type} className="m-auto max-h-full w-[95vw] max-w-200" />
+              <RenderText src={url} filename={filename ?? ''} contentType={type} className={viewerSizes.text} />
             ) : (
               downloadPlaceholder
             ))}

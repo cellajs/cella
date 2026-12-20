@@ -128,25 +128,22 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
   });
 
   it('must not reach the CDC socket via the public listener, under any path encoding', async () => {
-    for (const target of ['/internal/cdc', '/api/%2e%2e/internal/cdc', '/api/../internal/cdc', '/api/internal/cdc']) {
-      expect(await upgradeStatus(publicPort, target, { 'x-cdc-secret': serviceSecret('CDC_SECRET') }), target).toBe(404);
+    const secret = { 'x-cdc-secret': serviceSecret('CDC_SECRET') };
+    for (const target of ['/internal/cdc', '/api/../internal/cdc', '/api/internal/cdc']) {
+      expect(await upgradeStatus(publicPort, target, secret), target).toBe(404);
     }
+    // The HTTP server refuses an encoded dot segment before the app reads the path.
+    expect(await upgradeStatus(publicPort, '/api/%2e%2e/internal/cdc', secret)).toBe(400);
   });
 
   it('must not write a document via the public listener, under any path', async () => {
-    for (const target of [
-      '/internal/yjs/materialize',
-      '/api/internal/yjs/materialize',
-      '/api/%2e%2e/internal/yjs/materialize',
-      '/yjs/materialize',
-      '/api/yjs/materialize',
-    ]) {
-      const answer = await post(publicPort, target, materializeBody('via the public listener'), {
-        'x-yjs-relay-secret': serviceSecret('YJS_RELAY_SECRET'),
-        Origin: appConfig.frontendUrl,
-      });
+    const headers = { 'x-yjs-relay-secret': serviceSecret('YJS_RELAY_SECRET'), Origin: appConfig.frontendUrl };
+    for (const target of ['/internal/yjs/materialize', '/api/internal/yjs/materialize', '/yjs/materialize', '/api/yjs/materialize']) {
+      const answer = await post(publicPort, target, materializeBody('via the public listener'), headers);
       await expectRefusal(answer, 404, 'route_not_found', target);
     }
+    const encoded = await post(publicPort, '/api/%2e%2e/internal/yjs/materialize', materializeBody('via the public listener'), headers);
+    expect(encoded.status).toBe(400);
     expect((await attachment.read())?.description).toBe(original);
   });
 

@@ -1,9 +1,10 @@
 // review:unreviewed
 
-import { Link2Icon, TrashIcon, UserIcon } from 'lucide-react';
+import { EyeIcon, LinkIcon, ShareIcon, TrashIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';
 import { appConfig, isSeenTracked, seenWindowMs } from 'shared';
+import { numberedProductTypes } from 'shared/numbered-products';
 import { formatBytes } from 'shared/utils/format-bytes';
 import { DeleteAttachments } from '~/modules/attachment/delete-attachments';
 import { openShareAttachmentDialog } from '~/modules/attachment/share-attachment';
@@ -17,14 +18,17 @@ import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
 import { HighlightText, MatchReason } from '~/modules/common/match-highlight/highlight-text';
 import { MiddleCut } from '~/modules/common/middle-cut';
+import { ProductRef } from '~/modules/common/product-ref/product-ref';
+import { productLink } from '~/modules/entities/product-link';
 import { useCan } from '~/modules/entities/use-can';
 import { SeenObserver } from '~/modules/seen/seen-observer';
-import { shareLinksOn } from '~/modules/share/share-status';
-import { ShareStatusLabel } from '~/modules/share/share-status-label';
+import { linkCopiedKey, shareLinksOn } from '~/modules/share/share-status';
+import { ShareStatusIcon } from '~/modules/share/share-status-icon';
 import { ActorCell } from '~/modules/user/actor-cell';
 import { cn } from '~/utils/cn';
 
 const viewsTracked = isSeenTracked('attachment');
+const numbered = numberedProductTypes.includes('attachment');
 
 /** Views are only counted inside the unseen-count retention window; older rows read 0. */
 const isOutsideSeenWindow = (createdAt: string | null | undefined) => {
@@ -49,6 +53,7 @@ export const useColumns = () => {
     width: 100,
     renderCell: ({ row }) => {
       const outsideSeenWindow = isOutsideSeenWindow(row.createdAt);
+      const viewCount = row.viewCount ?? 0;
 
       return (
         <span
@@ -58,19 +63,28 @@ export const useColumns = () => {
             'data-tooltip-content': t('c:views_retention_hint', { days: appConfig.retention.activityDays }),
           })}
         >
-          <UserIcon className="text-muted-foreground" />
-          <span className={cn(outsideSeenWindow && 'text-muted-foreground')}>{row.viewCount ?? 0}</span>
+          <EyeIcon className="text-muted-foreground" />
+          <span className={cn('tabular-nums', (outsideSeenWindow || viewCount === 0) && 'text-muted-foreground')}>{viewCount}</span>
         </span>
       );
     },
   };
 
-  const sharedColumn: TableColumn<Attachment> = {
-    key: 'shared',
-    name: t('c:shared'),
-    minBreakpoint: 'md',
-    width: 140,
-    renderCell: ({ row }) => <ShareStatusLabel row={row} />,
+  const numberColumn: TableColumn<Attachment> = {
+    key: 'number',
+    name: '#',
+    // A phone's row has no room for it beside the menu, which copies the same link.
+    minBreakpoint: 'sm',
+    width: 64,
+    renderCell: ({ row, tabIndex }) => (
+      <ProductRef
+        type="attachment"
+        number={row.number}
+        tabIndex={tabIndex}
+        link={() => productLink('attachment', row)}
+        copiedText={t(linkCopiedKey(row))}
+      />
+    ),
   };
 
   const columns: TableColumn<Attachment>[] = [
@@ -92,8 +106,11 @@ export const useColumns = () => {
         <>
           {viewsTracked && <SeenObserver row={row} />}
           <span className="min-w-0">
-            <span className="block truncate font-medium">
-              <HighlightText text={row.name || '-'} />
+            <span className="flex items-center gap-1.5">
+              <span className="truncate font-medium">
+                <HighlightText text={row.name || '-'} />
+              </span>
+              {shareLinksOn && <ShareStatusIcon row={row} />}
             </span>
             <MatchReason text={row.filename} shownText={row.name} />
           </span>
@@ -103,6 +120,31 @@ export const useColumns = () => {
         <EditCellInput name={column.key} value={row.name} onChange={(event) => onRowChange({ ...row, name: event.target.value })} autoFocus />
       ),
     },
+    ellipsisColumn<Attachment>((row) => {
+      const options: EllipsisOption<Attachment>[] = [
+        { label: t('c:copy_as_link'), icon: LinkIcon, copy: (row) => productLink('attachment', row), copied: (row) => t(linkCopiedKey(row)) },
+      ];
+      if (shareLinksOn && canUpdate(row)) {
+        options.push({
+          label: t('c:share'),
+          icon: ShareIcon,
+          onSelect: openShareAttachmentDialog,
+        });
+      }
+      if (can('delete', 'attachment', row)) {
+        options.push({
+          label: t('c:delete'),
+          icon: TrashIcon,
+          variant: 'destructive',
+          confirm: (row) => ({
+            title: <DeleteQuestion resource="c:attachment" name={row.name} />,
+            content: <DeleteAttachments attachments={[row]} />,
+          }),
+        });
+      }
+      return options;
+    }),
+    ...(numbered ? [numberColumn] : []),
     {
       key: 'description',
       name: t('c:description'),
@@ -120,29 +162,6 @@ export const useColumns = () => {
       width: 32,
       renderCell: ({ row, tabIndex }) => <DownloadCell row={row} tabIndex={tabIndex} />,
     },
-    // A row the user can neither share nor delete gets no menu.
-    ellipsisColumn<Attachment>((row) => {
-      const options: EllipsisOption<Attachment>[] = [];
-      if (shareLinksOn && canUpdate(row)) {
-        options.push({
-          label: t('c:share'),
-          icon: Link2Icon,
-          onSelect: openShareAttachmentDialog,
-        });
-      }
-      if (can('delete', 'attachment', row)) {
-        options.push({
-          label: t('c:delete'),
-          icon: TrashIcon,
-          variant: 'destructive',
-          confirm: (row) => ({
-            title: <DeleteQuestion resource="c:attachment" name={row.name} />,
-            content: <DeleteAttachments attachments={[row]} />,
-          }),
-        });
-      }
-      return options;
-    }, 'sm'),
     {
       key: 'filename',
       name: t('c:filename'),
@@ -157,10 +176,11 @@ export const useColumns = () => {
       name: t('c:size'),
       minBreakpoint: 'md',
       width: 100,
-      renderCell: ({ row }) => <span className="text-muted-foreground">{formatBytes(row.size)}</span>,
+      placeholderValue: '-',
+      // A link holds no file.
+      renderCell: ({ row }) => (row.linkCard ? null : <span className="text-muted-foreground">{formatBytes(row.size)}</span>),
     },
     ...(viewsTracked ? [viewsColumn] : []),
-    ...(shareLinksOn ? [sharedColumn] : []),
     dateColumn('createdAt', { name: t('c:created_at') }),
     {
       key: 'createdBy',

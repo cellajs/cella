@@ -54,7 +54,7 @@ export const findSubmissionsPage = async (ctx: DbContext, { q, field, direction,
     .limit(limit)
     .offset(offset);
 
-  return resolveListTotal(itemsQuery, exactTotal(db.select({ total: count() }).from(submissionsTable).where(filter)));
+  return resolveListTotal(itemsQuery, exactTotal(db.select({ total: count() }).from(submissionsTable).where(filter)), { limit, offset });
 };
 
 /** Deletes submissions by id. */

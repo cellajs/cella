@@ -15,7 +15,9 @@ export function MediaThumbnail({ url, contentType, name, className }: MediaThumb
   const isImage = !!url && contentType.startsWith('image/');
   const fallback = <FilePlaceholder contentType={contentType} />;
 
-  if (!isImage) return fallback;
+  // A tile the size of an image thumbnail shows the icon is one too
+  if (!isImage)
+    return <span className={cn('bg-foreground/5 flex size-8 shrink-0 items-center justify-center rounded-md', className)}>{fallback}</span>;
 
   return (
     <Avatar className={cn('bg-muted rounded-md', className)}>

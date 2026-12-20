@@ -20,7 +20,7 @@ import svgr from 'vite-plugin-svgr';
 import rootPkg from '../package.json' with { type: 'json' };
 import { type AppServiceConfig, appBackendServicePaths, appConfig, originEnvName, servicePaths } from '../shared/index.ts';
 import { checkoutRelease } from '../shared/src/service/checkout-release.ts';
-import { shareLinkPath } from '../shared/src/share-link.ts';
+import { shortLinkPath } from '../shared/src/short-link.ts';
 import { frontendDevPort } from '../shared/src/tool-ports.ts';
 import { objectKeys } from '../shared/src/utils/object-keys.ts';
 import { sleep } from '../shared/src/utils/sleep.ts';
@@ -131,8 +131,8 @@ export default defineConfig({
           });
         },
       },
-      // Production's Caddy redirects a share link to the same path under the API's links.
-      [shareLinkPath]: { target: `http://localhost:${appConfig.services.backend.port}`, rewrite: (path) => `${servicePaths.backend}/links${path}` },
+      // Production's Caddy redirects a short link to the same path under the API's links.
+      [shortLinkPath]: { target: `http://localhost:${appConfig.services.backend.port}`, rewrite: (path) => `${servicePaths.backend}/links${path}` },
       [servicePaths.yjs]: { target: `ws://localhost:${appConfig.services.yjs.port}`, ws: true },
       [servicePaths.mcp]: { target: `http://localhost:${appConfig.services.mcp.port}` },
       [servicePaths.oauth]: { target: `http://localhost:${appConfig.services.oauth.port}` },

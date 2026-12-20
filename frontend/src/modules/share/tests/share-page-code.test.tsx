@@ -6,7 +6,6 @@ import { dehydrate, onlineManager, QueryClientProvider } from '@tanstack/react-q
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Attachment } from 'sdk';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const sentry = vi.hoisted(() => ({ sent: [] as unknown[], logInfo: vi.fn() }));
@@ -38,18 +37,16 @@ const gleap = vi.hoisted(() => ({ initialize: vi.fn(), showFeedbackButton: vi.fn
 vi.mock('gleap', () => ({ default: gleap }));
 
 const file = { id: '01970000-0000-7000-8000-0000000000aa', name: 'Plan', filename: 'plan.png', contentType: 'image/png', size: 1024 };
-const memberCode = '3h8d0s1k2l9q';
 const sdk = vi.hoisted(() => ({
   openAttachmentShare: vi.fn(async () => ({ ...file, convertedContentType: null, variants: ['original'] })),
   presignAttachmentShareUrls: vi.fn(async () => ({
     results: [{ attachmentId: file.id, variant: 'original', url: 'https://files.test/plan.png?X-Amz-Signature=abc' }],
     refusedIds: [],
   })),
-  shareAttachment: vi.fn(),
 }));
 vi.mock('sdk', async (importOriginal) => ({ ...(await importOriginal<typeof import('sdk')>()), ...sdk }));
 
-const code = '7q2xk9m4p8wz';
+const code = '7q2xk9m4p8wz3h';
 const pagePath = '/share/tn8k2q/attachment';
 const pageUrl = `${pagePath}#code=${code}`;
 window.history.replaceState(null, '', pageUrl);
@@ -73,7 +70,7 @@ const cachedText = () =>
     dehydrate(queryClient, { shouldDehydrateQuery: () => true, shouldDehydrateMutation: () => true }),
   ]);
 
-/** A share code is a bearer secret: a cache, a monitoring report or a third-party script holding it leaks the row. */
+/** A shared row's link code opens it to whoever holds it: the visitor's page gives it to no cache, monitoring report or third-party script. */
 describe('share page', () => {
   const root = createRoot(document.createElement('div'));
   // Read in `beforeAll`: the runner clears mock calls before each test.
@@ -99,7 +96,7 @@ describe('share page', () => {
   afterAll(() => act(() => root.unmount()));
 
   it('keeps the code out of the caches and out of what monitoring sends for an uncaught error without a stack', async () => {
-    expect(reads.open).toContainEqual([expect.objectContaining({ body: { shareCode: code } })]);
+    expect(reads.open).toContainEqual([expect.objectContaining({ body: { linkCode: code } })]);
     expect(queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);
     expect(cachedText()).not.toContain(code);
 
@@ -128,42 +125,5 @@ describe('share page', () => {
     act(() => onlineManager.setOnline(true));
 
     expect(gleap.initialize).not.toHaveBeenCalled();
-  });
-
-  it("keeps a member's link in no cache once the share settled and its control closed", async () => {
-    const { attachmentQueryKeys } = await import('~/modules/attachment/query');
-    const { openShareAttachmentDialog } = await import('~/modules/attachment/share-attachment');
-    const { dialoger } = await import('~/modules/common/dialoger/dialoger-store');
-
-    // A partial row: the share control reads its ids, its share fields and its version.
-    const row = {
-      ...file,
-      entityType: 'attachment',
-      tenantId: 'tn8k2q',
-      organizationId: '01970000-0000-7000-8000-0000000000bb',
-      shared: false,
-      shareEndsAt: null,
-      updatedAt: '2026-12-01T10:00:00.000Z',
-    } as Attachment;
-    queryClient.setQueryData(attachmentQueryKeys.detail.byId(row.id), row);
-    sdk.shareAttachment.mockResolvedValue({
-      link: `https://links.test/${memberCode}`,
-      attachment: { ...row, shared: true, updatedAt: '2026-12-01T10:01:00.000Z' },
-    });
-
-    openShareAttachmentDialog(row, { current: null });
-    const [{ content }] = dialoger.getState().dialogs;
-    const container = document.createElement('div');
-    const control = createRoot(container);
-    await act(async () => control.render(<QueryClientProvider client={queryClient}>{content}</QueryClientProvider>));
-
-    await act(async () => container.querySelector('button')?.click());
-    await vi.waitFor(() => expect(container.querySelector('input[readonly]')?.getAttribute('value')).toContain(memberCode));
-    expect(cachedText()).toContain(memberCode);
-
-    act(() => control.unmount());
-    act(() => dialoger.getState().removeAll());
-    await vi.waitFor(() => expect(queryClient.getMutationCache().getAll()).toHaveLength(0));
-    expect(cachedText()).not.toContain(memberCode);
   });
 });

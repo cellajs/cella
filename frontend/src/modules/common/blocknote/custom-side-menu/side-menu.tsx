@@ -237,7 +237,7 @@ function FileGroupItems({ editor, blockIds, onDone }: FileGroupItemsProps) {
 
   return (
     <Components.Generic.Menu.Item
-      className="bn-menu-item"
+      className="min-h-9"
       icon={<Trash2Icon className="size-4" />}
       onClick={() => {
         editor.removeBlocks([...blockIds]);
@@ -268,7 +268,7 @@ function MoveItems({ editor, move, onMoved }: MoveItemsProps) {
   return items.map(({ direction, icon: Icon, label }) => (
     <Components.Generic.Menu.Item
       key={direction}
-      className="bn-menu-item"
+      className="min-h-9"
       icon={<Icon className="size-4" />}
       onClick={() => {
         move(direction);
@@ -322,7 +322,7 @@ function BlockTypeItems({ editor, block, allowedTypes, headingLevels }: BlockTyp
 
   return items.map((item) => (
     <Components.Generic.Menu.Item
-      className="bn-menu-item"
+      className="min-h-9"
       key={item.name}
       onClick={() => switchType(item)}
       icon={<item.icon className="size-4" />}

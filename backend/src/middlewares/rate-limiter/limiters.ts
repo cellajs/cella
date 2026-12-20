@@ -38,12 +38,15 @@ export const demoLimiter = rateLimiter('limit', 'demo', ['ip'], {
   description: 'Demos taken from each IP address a day; a browser that holds a demo gets it back without taking another.',
 });
 
-/** Share links that name nothing, per IP: what guessing share codes runs into. */
-export const shareLinkLimiter = rateLimiter('fail', 'shareLink', ['ip'], {
+/**
+ * Visitor reads that open nothing, per IP: what guessing link codes on the visitor routes runs into.
+ * A short link's page takes no part: a chat fetches every link a member pastes there, shared or not.
+ */
+export const sharedReadLimiter = rateLimiter('fail', 'sharedRead', ['ip'], {
   // Under the 24-hour bucket's 100 failures: a client meets this one-hour block first
   limits: { points: 50, duration: 60 * 60, blockDuration: 60 * 60 },
-  name: 'Unknown share links',
-  description: 'Share links that name nothing, for each IP address.',
+  name: 'Refused visitor reads',
+  description: 'Visitor reads of a row that is not shared, for each IP address.',
 });
 
 /** Failed proofs per IP, one series per kind of proof (`tokenType`: a link type, `sso`, `passkey`, `step-up`). */

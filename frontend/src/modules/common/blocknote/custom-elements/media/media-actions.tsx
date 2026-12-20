@@ -7,10 +7,12 @@ import {
   CodeXmlIcon,
   DownloadIcon,
   EllipsisVerticalIcon,
+  LayoutGridIcon,
   Maximize2Icon,
   PencilIcon,
   ScalingIcon,
   TableIcon,
+  TextCursorIcon,
   TextIcon,
   Trash2Icon,
 } from 'lucide-react';
@@ -20,7 +22,7 @@ import type { TKey } from '~/lib/i18n-locales';
 import { loadFileText } from '~/modules/attachment/helpers/read-text';
 import { type RefContext, resolveOriginalFileUrl } from '~/modules/attachment/helpers/resolve-url';
 import { editorPropsExtension } from '~/modules/common/blocknote/custom-elements/media/editor-props-extension';
-import type { MediaBlockShape } from '~/modules/common/blocknote/custom-elements/media/media-props';
+import { type MediaBlockShape, updateProps } from '~/modules/common/blocknote/custom-elements/media/media-props';
 import { openAttachment } from '~/modules/common/blocknote/helpers/open-attachment';
 import { blocksForText, putInBlocks, putInLimits } from '~/modules/common/blocknote/helpers/text-blocks';
 import { type TextFormat, textFormatOf } from '~/modules/common/blocknote/helpers/text-file';
@@ -52,7 +54,7 @@ interface MediaActionsProps {
   block: MediaBlockShape;
   editor: CustomBlockNoteEditor;
   onEdit: (field: 'name' | 'caption') => void;
-  /** On a tile: adds a download button, out of the Tab order when `grouped` (the menu holds Download too). */
+  /** On a tile: adds a download button, out of the Tab order when `grouped` (the menu holds Download too), and for a picture or a video the entry that changes its look. */
   tile?: 'grouped' | 'lone';
   /** True on the row of a text file that is open: its actions stay visible, and "Put in" is in the menu alone. */
   open?: boolean;
@@ -80,6 +82,15 @@ export function MediaActions({ block, editor, onEdit, tile, open = false }: Medi
       {t(putInAction.label)}
     </DropdownActionItem>
   );
+  const showsAsTile = block.props.look === 'tile';
+  const lookItem = tile && (block.type === 'image' || block.type === 'video') && (
+    <DropdownActionItem
+      icon={showsAsTile ? TextCursorIcon : LayoutGridIcon}
+      onSelect={() => updateProps(editor, block.id, { look: showsAsTile ? 'inline' : 'tile' })}
+    >
+      {t(showsAsTile ? 'c:show_in_text' : 'c:show_as_tile')}
+    </DropdownActionItem>
+  );
 
   const openMenu = (trigger: HTMLButtonElement) => {
     let edit: 'name' | 'caption' | null = null;
@@ -94,6 +105,7 @@ export function MediaActions({ block, editor, onEdit, tile, open = false }: Medi
         {editable && (
           <>
             <DropdownActionSeparator />
+            {lookItem}
             <DropdownActionItem icon={PencilIcon} onSelect={() => (edit = 'name')}>
               {t('c:rename')}
             </DropdownActionItem>

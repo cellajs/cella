@@ -9,8 +9,8 @@ import type { AnyBlockNoteEditor } from '~/modules/common/blocknote/types';
 
 type ImageProps = Props<typeof mediaBlockConfigs.image.propSchema>;
 
-/** `previewWidth` exists only on the blocks that preview their file. */
-export type MediaBlockProps = Props<typeof mediaBlockConfigs.file.propSchema> & Partial<Pick<ImageProps, 'previewWidth'>>;
+/** `previewWidth` exists only on the blocks that preview their file, `look` only on a picture and a video. */
+export type MediaBlockProps = Props<typeof mediaBlockConfigs.file.propSchema> & Partial<Pick<ImageProps, 'previewWidth' | 'look'>>;
 
 export interface MediaBlockShape {
   id: string;

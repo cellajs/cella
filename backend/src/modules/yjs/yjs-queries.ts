@@ -68,32 +68,49 @@ export const findYjsDocumentSeedId = async (ctx: DbContext, { doc }: { doc: YjsD
   return rows.at(0);
 };
 
-/** The document's bytes, base and log together, 0 when no row exists; it reads every log row, so its cost grows with the log. */
+/**
+ * The document's seed id and its bytes, base and log together; undefined when no row exists.
+ * It reads every log row, so its cost grows with the log.
+ */
 export const findYjsDocumentBytes = async (ctx: DbContext, { doc }: { doc: YjsDocKey }) => {
   // `octet_length` reads a stored size without loading the value; the subquery's bare columns name the log's own.
   const logBytes = sql`(SELECT coalesce(sum(octet_length(${yjsUpdatesTable.payload})), 0) FROM ${yjsUpdatesTable} WHERE ${logWhere(doc)})`;
   const rows = await ctx.var.db
-    .select({ bytes: sql<number>`octet_length(${yjsDocumentsTable.state}) + ${logBytes}`.mapWith(Number) })
+    .select({ seedId: yjsDocumentsTable.seedId, bytes: sql<number>`octet_length(${yjsDocumentsTable.state}) + ${logBytes}`.mapWith(Number) })
     .from(yjsDocumentsTable)
     .where(docWhere(doc));
-  return rows.at(0)?.bytes ?? 0;
+  return rows.at(0);
 };
 
 interface InsertYjsUpdateOpts {
   doc: YjsDocRef;
+  /** The seed id the update extends: the row is inserted only while the document holds it. */
+  seedId: string;
   /** The sender, or null for an outside write. */
   userId: UserId | null;
   payload: Uint8Array;
 }
 
-/** Inserts one row into the document's log; returns its id. */
-export const insertYjsUpdate = async (ctx: DbContext, { doc, userId, payload }: InsertYjsUpdateOpts) => {
+/**
+ * Inserts one row into the log of a document that holds `seedId`, in one statement with the read of that seed id.
+ * Holds the document row FOR KEY SHARE until the caller's transaction ends: a retirement, which deletes the row, waits.
+ * @returns The stored seed id, null when no document row exists, and the new row's id, null when nothing was inserted.
+ */
+export const insertYjsUpdate = async (ctx: DbContext, { doc, seedId, userId, payload }: InsertYjsUpdateOpts) => {
   const { entityType, entityId, tenantId, organizationId } = doc;
-  const [row] = await ctx.var.db
-    .insert(yjsUpdatesTable)
-    .values({ entityType, entityId, tenantId, organizationId, userId, payload: Buffer.from(payload) })
-    .returning({ id: yjsUpdatesTable.id });
-  return row;
+  const { rows } = await ctx.var.db.execute<{ seedId: string | null; id: string | null }>(sql`
+    WITH document AS (
+      SELECT seed_id FROM ${yjsDocumentsTable} WHERE ${docWhere(doc)} FOR KEY SHARE
+    ), inserted AS (
+      INSERT INTO ${yjsUpdatesTable} (entity_type, entity_id, tenant_id, organization_id, user_id, payload)
+      SELECT ${entityType}, ${entityId}::uuid, ${tenantId}, ${organizationId}::uuid, ${userId}::uuid, ${Buffer.from(payload)}::bytea
+      FROM document WHERE seed_id = ${seedId}::uuid
+      RETURNING id
+    )
+    SELECT (SELECT seed_id FROM document) AS "seedId", (SELECT id FROM inserted) AS id`);
+  const row = rows.at(0);
+  if (!row) throw new Error('The append statement answered no row');
+  return { seedId: row.seedId, id: row.id === null ? null : Number(row.id) };
 };
 
 interface FindOutsideWriteOpts {

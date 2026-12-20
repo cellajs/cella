@@ -35,6 +35,9 @@ export const mockAttachment = (key = 'attachment:default'): AttachmentModel =>
       convertedContentType: null,
       size: faker.number.int({ min: 1000, max: 10_000_000 }),
       keys: { original: `uploads/${mockNanoid()}/${filename}` },
+      linkCard: null,
+      fileReplacedAt: null,
+      fileReplacedBy: null,
       number: 0,
       ...mockShareColumns(),
       ...channelIds,
@@ -49,6 +52,7 @@ export const mockAttachmentResponse = (key = 'attachment:default') => {
     ...mockActorRefs(attachment, key),
     number: withFakerSeed(`${key}:number`, () => faker.number.int({ min: 1, max: 999 })),
     deletedBy: null,
+    fileReplacedBy: null,
   };
 };
 
@@ -90,6 +94,19 @@ export const mockBatchUpdateAttachmentsBody = () => [{ id: mockAttachment().id, 
 export const mockPresignedUrlsBody = () => ({ items: [{ attachmentId: mockAttachment().id, variant: 'thumbnail' as const }] });
 
 export const mockLinkAttachmentKeysBody = () => {
-  const { keys } = mockAttachment();
-  return { keys: { ...keys, thumbnail: `${keys.original}.thumbnail.webp` }, convertedContentType: null };
+  const { id, filename } = mockAttachment();
+  const original = `uploads/${id}/${filename}`;
+  return { keys: { original, thumbnail: `${original}.thumbnail.webp` }, convertedContentType: null };
+};
+
+export const mockReplaceAttachmentFileBody = () => {
+  const { id, filename, contentType, size } = mockAttachment();
+  return {
+    keys: { original: `uploads/${id}/cropped-${filename}` },
+    replacesKey: `uploads/${id}/${filename}`,
+    filename,
+    contentType,
+    size,
+    convertedContentType: null,
+  };
 };

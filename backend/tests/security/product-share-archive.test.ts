@@ -40,7 +40,7 @@ describe('Product shares in an archived home', async () => {
 
   const shareOf = async (id: string) => {
     const [row] = await maintenanceDb
-      .select({ shared: attachmentsTable.shared, shareCode: attachmentsTable.shareCode })
+      .select({ shared: attachmentsTable.shared, sharedBy: attachmentsTable.sharedBy })
       .from(attachmentsTable)
       .where(eq(attachmentsTable.id, id));
     return row;
@@ -77,11 +77,11 @@ describe('Product shares in an archived home', async () => {
   it('must not share a row whose home is archived', async () => {
     const ctx = await archivedContext(uploader.id);
     await expect(shareProductOp(ctx, 'attachment', unsharedId, {})).rejects.toMatchObject({ status: 403, type: 'channel_archived' });
-    expect(await shareOf(unsharedId)).toEqual({ shared: false, shareCode: null });
+    expect(await shareOf(unsharedId)).toEqual({ shared: false, sharedBy: null });
   });
 
   it('ends a share in an archived home, for an updater who neither shared it nor administers the organization', async () => {
     await unshareProductOp(await archivedContext(uploader.id), 'attachment', sharedId, {});
-    expect(await shareOf(sharedId)).toEqual({ shared: false, shareCode: null });
+    expect(await shareOf(sharedId)).toEqual({ shared: false, sharedBy: null });
   });
 });

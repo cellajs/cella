@@ -128,9 +128,7 @@ describe('Schema verification', () => {
         'unique-slug:organizations',
       ],
       ['a shareable type without its share columns', 'ALTER TABLE attachments DROP COLUMN share_ends_at', 'share-column:attachments.share_ends_at'],
-      ['a share code unique nowhere', 'DROP INDEX attachments_share_code_index', 'share-code-unique:attachments'],
-      ['a shared field out of step with its code', 'ALTER TABLE attachments DROP CONSTRAINT attachments_shared_check', 'share-check:attachments'],
-      ['a share code on a type without a visitor view', 'ALTER TABLE bundles ADD COLUMN share_code varchar(12)', 'share-undeclared:bundles'],
+      ['a share column on a type without a visitor view', 'ALTER TABLE bundles ADD COLUMN shared boolean', 'share-undeclared:bundles'],
       ['a runtime privilege beyond its map', 'GRANT DELETE ON organizations TO runtime_role', 'grant-excess:organizations:DELETE'],
       [
         'a trigger that fills the deletion queue as its writer',

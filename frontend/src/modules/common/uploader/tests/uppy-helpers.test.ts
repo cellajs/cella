@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }));
 vi.mock('sdk', () => ({ getUploadToken: vi.fn(async () => ({ params: null, signature: null })) }));
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { error: toastError, info: vi.fn() }, toastOffline: vi.fn() }));
+// The real client reads `navigator.onLine`, which this environment lacks, and would report the page offline.
+vi.mock('~/query/query-client', async () => ({ queryClient: new (await import('@tanstack/react-query')).QueryClient() }));
 
 import { attachmentsDb } from '~/modules/attachment/offline/attachments-db';
 import { createUppy } from '~/modules/common/uploader/helpers/uppy-helpers';

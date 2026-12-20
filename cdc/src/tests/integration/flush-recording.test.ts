@@ -34,7 +34,7 @@ import { type AttachmentHome, seedAttachmentHome } from './pipeline-harness';
 /** Whether the database holds the migrated schema these tests write to. */
 async function probeReady(): Promise<boolean> {
   try {
-    await cdcDb.execute(sql`SELECT apply_count_deltas('{}'::jsonb, '{}'::jsonb)`);
+    await cdcDb.execute(sql`SELECT apply_flush_deltas('{}'::jsonb, '{}'::jsonb)`);
     return true;
   } catch {
     return false;

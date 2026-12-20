@@ -10,7 +10,6 @@ import { activeDaysTable } from '#/modules/actors/active-days-db';
 import { actorsTable } from '#/modules/actors/actors-db';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
 import { log } from '#/utils/logger';
-import { withinTimeout } from '#/utils/within-timeout';
 
 const dayMs = 24 * 60 * 60 * 1000;
 const retryMs = 60 * 1000;
@@ -118,9 +117,6 @@ export const stampActiveDays = async (ctx: DbContext, { userId, organizationId, 
 /** Caches null after a failed stamp: a database fault adds no statement per request. */
 const answered = new TTLCache<DaysBefore | null>({ maxEntries: 50_000, defaultTtlMs: dayMs });
 
-/** Well above the stamp's own time: a membership write's row lock delays a day's first response at most this long. */
-const stampWaitMs = 250;
-
 interface UsageRequest {
   tenant: Pick<TenantModel, 'kind'>;
   organization: { id: string; timeZone: string | null };
@@ -133,10 +129,11 @@ interface UsageRequest {
 }
 
 /**
- * The days a request at `at` counts on; a stamp slower than `stampWaitMs` answers only the next request.
+ * The days a request at `at` counts on. A day's first request starts the stamp and names the day alone: its response
+ * waits for no write, and the stamp answers the requests after it.
  * A request answered 400 or above and a background read stamp nothing: the monitor counts no user for either.
  */
-export const usageDays = async ({ tenant, organization, user, proof, status, background }: UsageRequest, at: Date): Promise<UsageDays> => {
+export const usageDays = ({ tenant, organization, user, proof, status, background }: UsageRequest, at: Date): UsageDays => {
   const day = calendarDay(at, organization.timeZone);
   if (background || status >= 400 || !user || !proof || !personProofs.has(proof.type) || !appConfig.tenantKinds[tenant.kind].counted) {
     return { day };
@@ -144,19 +141,15 @@ export const usageDays = async ({ tenant, organization, user, proof, status, bac
 
   const opts = { userId: user.id, organizationId: organization.id, day };
   const key = `${opts.userId}:${opts.organizationId}:${day}`;
-  let before: DaysBefore | null | undefined;
-  const stamp = answered.load(key, () =>
+  const before = answered.get(key);
+  if (before !== undefined) return { day, ...before };
+
+  void answered.load(key, () =>
     stampActiveDays({ var: { db: baseDb } }, opts).catch((err) => {
       log.warn('Active days stamp failed', { userId: opts.userId, organizationId: opts.organizationId, err });
       answered.set(key, null, retryMs);
       return undefined;
     }),
   );
-  await withinTimeout(
-    stamp.then((answer) => {
-      before = answer;
-    }),
-    stampWaitMs,
-  );
-  return { day, ...before };
+  return { day };
 };

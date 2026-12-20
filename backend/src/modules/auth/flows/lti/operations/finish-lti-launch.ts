@@ -196,8 +196,8 @@ export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeo
   const { id_token: token, storage_value: storageValue } = form;
   if (!state || !token || !storageValue) throw new AppError(401, 'lti_launch_invalid', 'warn', { meta: { rule: 'form' } });
 
-  const { connection, header, claims } = await findLaunchConnection(token);
-  const launch = await validateLtiLaunch({ token, header, claims, connection, state, storageValue });
+  const connection = await findLaunchConnection(token);
+  const { launch, claims } = await validateLtiLaunch({ token, connection, state, storageValue });
 
   const [organization, tenant] = await Promise.all([
     findOrganizationByTenant(dbCtx, { tenantId: connection.tenantId }),

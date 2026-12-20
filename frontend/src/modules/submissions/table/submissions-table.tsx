@@ -28,11 +28,11 @@ export function SubmissionsTable() {
   const queryOptions = submissionsListQueryOptions(search);
   const list = useInfiniteRows(queryOptions);
   const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '' } });
-  const { selected, selectedRowIds, onSelectedRowsChange, clearSelection } = useRowSelection(list.rows, filters.filterKey);
+  const selection = useRowSelection(list.rows);
 
   return (
     <>
-      <SubmissionsTableBar queryKey={queryOptions.queryKey} searchVars={search} {...{ selected, columnState, filters, setSearch, clearSelection }} />
+      <SubmissionsTableBar queryKey={queryOptions.queryKey} searchVars={search} {...{ selection, columnState, filters, setSearch }} />
       <SearchScope q={q}>
         <DataTable<Submission>
           {...{
@@ -41,8 +41,7 @@ export function SubmissionsTable() {
             columns: columnState.columns,
             isFiltered: filters.isFiltered,
             onResetFilters: filters.onResetFilters,
-            selectedRows: selectedRowIds,
-            onSelectedRowsChange,
+            selection,
             sortColumns,
             onSortColumnsChange,
             emptyContent: <ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:submission_other') }} />,

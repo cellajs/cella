@@ -248,7 +248,7 @@ export const findInvitationsPage = async (ctx: DbContext, opts: FindInvitationsP
     .limit(limit)
     .offset(offset);
 
-  return resolveListTotal(itemsQuery, exactTotal(db.select({ total: count() }).from(table).where(where)));
+  return resolveListTotal(itemsQuery, exactTotal(db.select({ total: count() }).from(table).where(where)), { limit, offset });
 };
 
 interface ReissueInvitationsOpts {

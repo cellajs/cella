@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import { hasCloudFile } from 'shared/storage-key';
+import { hasLocalFile } from 'shared/storage-key';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantWrite } from '#/db/tenant-transaction';
@@ -11,19 +11,11 @@ import { dispatchMutation } from '#/lib/mutation-bus';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { updateAttachment } from '#/modules/attachment/attachment-queries';
-import {
-  type AttachmentKeys,
-  type AttachmentResponse,
-  type attachmentLinkKeysBodySchema,
-  attachmentVariantSchema,
-} from '#/modules/attachment/attachment-schema';
-import { namesUploaderStorage } from '#/modules/attachment/helpers/storage-key';
+import type { AttachmentResponse, attachmentLinkKeysBodySchema } from '#/modules/attachment/attachment-schema';
+import { namesUploaderStorage, sameKeys } from '#/modules/attachment/helpers/storage-key';
 import { storedFileSize } from '#/modules/attachment/helpers/stored-file';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { log } from '#/utils/logger';
-
-const sameKeys = (a: AttachmentKeys, b: AttachmentKeys) =>
-  attachmentVariantSchema.options.every((variant) => (a[variant] ?? null) === (b[variant] ?? null));
 
 /** Links the keys of a file uploaded after its row was created; only its uploader may, and stored keys never change. */
 export async function linkAttachmentKeysOp(
@@ -44,8 +36,8 @@ export async function linkAttachmentKeysOp(
       throw new AppError(400, 'invalid_request', 'warn', { entityType: 'attachment', meta: { reason: 'storage_key' } });
     }
 
-    if (hasCloudFile(entity.keys)) {
-      // A retry after a lost response finds its own keys stored.
+    if (!hasLocalFile(entity.keys)) {
+      // A retry after a lost response finds its own keys stored; a link takes no file.
       if (sameKeys(entity.keys, keys)) return entity;
       throw new AppError(409, 'invalid_request', 'warn', { entityType: 'attachment', meta: { reason: 'already_stored' } });
     }

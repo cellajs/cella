@@ -5,7 +5,7 @@ import type { DbContext } from '#/core/context';
 import type { UserId } from '#/db/utils/ids';
 import { yjsMaxDocumentBytes, yjsMaxUpdateBytes } from '#/modules/yjs/helpers/yjs-log';
 import { classifyUpdate } from '#/modules/yjs/helpers/yjs-state';
-import { findYjsDocumentBytes, findYjsDocumentSeedId, insertYjsUpdate } from '#/modules/yjs/yjs-queries';
+import { findYjsDocumentBytes, insertYjsUpdate } from '#/modules/yjs/yjs-queries';
 
 /** An append's outcome: `empty` logs nothing and loses nothing; `no-document` means never seeded or retired. */
 export type AppendResult =
@@ -35,13 +35,15 @@ export async function appendYjsUpdate(ctx: DbContext, { doc, update, userId, see
   if (kind === 'malformed') return { status: 'malformed' };
   if (kind === 'empty') return { status: 'empty' };
 
-  const document = await findYjsDocumentSeedId(ctx, { doc });
-  if (!document) return { status: 'no-document' };
-  if (document.seedId !== seedId) return { status: 'reseeded', seedId: document.seedId };
   const fits = (heldBytes: number) => heldBytes + update.length <= yjsMaxDocumentBytes;
-  const knownToFit = maxHeldBytes !== undefined && fits(maxHeldBytes);
-  if (!knownToFit && !fits(await findYjsDocumentBytes(ctx, { doc }))) return { status: 'too-large' };
+  if (maxHeldBytes === undefined || !fits(maxHeldBytes)) {
+    // Only the document the update extends is too large for it: any other answers its seed id below.
+    const held = await findYjsDocumentBytes(ctx, { doc });
+    if (held?.seedId === seedId && !fits(held.bytes)) return { status: 'too-large' };
+  }
 
-  const row = await insertYjsUpdate(ctx, { doc, userId, payload: update });
-  return { status: 'appended', id: row.id };
+  const inserted = await insertYjsUpdate(ctx, { doc, seedId, userId, payload: update });
+  if (inserted.seedId === null) return { status: 'no-document' };
+  if (inserted.id === null) return { status: 'reseeded', seedId: inserted.seedId };
+  return { status: 'appended', id: inserted.id };
 }

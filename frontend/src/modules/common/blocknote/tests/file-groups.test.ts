@@ -19,13 +19,16 @@ const block = (id: string, type: string, props: Record<string, unknown> = {}, ha
   hasChildren,
   uploading,
 });
+// A picture and a video as tiles: `inText` gives one the look a stored block without `look` has.
 const image = (id: string, width = 0, height = 0) =>
-  block(id, 'image', { url: `${id}.png`, name: `${id}.png`, mimeType: 'image/png', size: 100, width, height });
+  block(id, 'image', { url: `${id}.png`, name: `${id}.png`, mimeType: 'image/png', size: 100, width, height, look: 'tile' });
 const video = (id: string, width = 0, height = 0) =>
-  block(id, 'video', { url: `${id}.mov`, name: `${id}.mov`, mimeType: 'video/quicktime', size: 100, width, height });
+  block(id, 'video', { url: `${id}.mov`, name: `${id}.mov`, mimeType: 'video/quicktime', size: 100, width, height, look: 'tile' });
+const inText = ({ props, ...member }: GroupedBlock): GroupedBlock => ({ ...member, props: { ...props, look: undefined } });
 const file = (id: string, name: string, mimeType: string) => block(id, 'file', { url: name, name, mimeType, size: 100 });
 const pdf = (id: string) => file(id, `${id}.pdf`, 'application/pdf');
 const paragraph = (id: string) => block(id, 'paragraph');
+const link = (id: string, url = `https://example.com/${id}`) => block(id, 'linkCard', { url, title: id });
 
 // biome-ignore format: one case a line reads as a table
 const cases: [string, GroupedBlock[], string[][]][] = [
@@ -33,6 +36,8 @@ const cases: [string, GroupedBlock[], string[][]][] = [
   ['a lone image', [image('a')], [['a']]],
   ['lone files between paragraphs', [image('a'), paragraph('p'), pdf('b'), paragraph('q'), video('c')], [['a'], ['b'], ['c']]],
   ['two images', [image('a'), image('b')], [['a', 'b']]],
+  ['a picture in the text between tiles', [image('a'), inText(image('b')), pdf('c'), image('d')], [['a'], ['b'], ['c', 'd']]],
+  ['pictures and a video in the text', [inText(image('a')), inText(video('b')), inText(image('c'))], [['a'], ['b'], ['c']]],
   ['a run at the end', [paragraph('p'), image('a'), video('b'), pdf('c')], [['a', 'b', 'c']]],
   ['a run broken by a paragraph', [image('a'), image('b'), paragraph('p'), video('c'), pdf('d')], [['a', 'b'], ['c', 'd']]],
   ['a run broken by a text file', [image('a'), image('b'), file('t', 'notes.md', 'text/markdown'), pdf('c'), file('z', 'build.zip', 'application/zip')], [['a', 'b'], ['c', 'z']]],
@@ -43,6 +48,8 @@ const cases: [string, GroupedBlock[], string[][]][] = [
   ['a file still uploading joins', [image('a'), block('u', 'file', { url: '', name: 'report.pdf', mimeType: 'application/pdf' }, false, true)], [['a', 'u']]],
   ['a file whose upload was lost keeps its row', [image('a'), block('u', 'file', { url: '', name: 'report.pdf', mimeType: 'application/pdf' }), image('b')], [['a'], ['b']]],
   ['an uploading block without a name keeps its row', [image('a'), block('u', 'file', { url: '', name: '' }, false, true), image('b')], [['a'], ['b']]],
+  ['a link joins a run of tiles', [image('a'), link('l'), pdf('b'), paragraph('p'), link('m')], [['a', 'l', 'b'], ['m']]],
+  ['a link card whose url is no link keeps its row', [image('a'), link('s', 'javascript:alert(1)'), image('b')], [['a'], ['b']]],
   ['other block types never join', [block('c', 'codeBlock'), block('t', 'table'), block('x', 'checklistItem')], []],
 ];
 
@@ -58,6 +65,9 @@ describe('file groups', () => {
   it('names a group by its first block and sums its sizes, unless one has none', () => {
     expect(fileGroupsOf([image('a'), pdf('b')])).toMatchObject([{ id: 'a', blockIds: ['a', 'b'], size: 200 }]);
     expect(fileGroupsOf([image('a'), block('u', 'file', { url: '', name: 'x.pdf' }, false, true)])[0].size).toBeNull();
+    // A link holds no file: it counts no bytes, and a group of links alone has no file to download.
+    expect(fileGroupsOf([image('a'), link('l')])).toMatchObject([{ fileCount: 1, size: 100 }]);
+    expect(fileGroupsOf([link('l'), link('m')])).toMatchObject([{ fileCount: 0, size: 0 }]);
   });
 
   // biome-ignore format: one case a line reads as a table
@@ -70,7 +80,7 @@ describe('file groups', () => {
     ['a negative size', [-100, 100], null],
     ['the largest exact sizes', [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER], 2 * Number.MAX_SAFE_INTEGER],
   ])('totals %s as no size, or the sum', (_name, sizes, total) => {
-    const blocks = sizes.map((size, index) => block(`s${index}`, 'image', { url: `s${index}.png`, name: `s${index}.png`, size }));
+    const blocks = sizes.map((size, index) => block(`s${index}`, 'image', { url: `s${index}.png`, name: `s${index}.png`, size, look: 'tile' }));
     expect(fileGroupsOf(blocks)[0].size).toBe(total);
   });
 
@@ -137,17 +147,18 @@ describe('tile spans', () => {
     }
   });
 
-  it('lays out a lone document two tiles wide, and leaves a lone picture or video its natural shape', () => {
-    const [document] = fileGroupsOf([pdf('d')]);
-    expect(document.spans).toEqual({ 2: [2], 3: [2], 4: [2] });
-    expect(fileGroupMemberAttributes(document, 0)).toEqual({
-      'data-file-group': 'd',
-      'data-span-2': '2',
-      'data-row-end-2': '',
-      'data-span-3': '2',
-      'data-span-4': '2',
-    });
-    for (const [member] of [fileGroupsOf([image('i', 1170, 2532)]), fileGroupsOf([video('v', 1920, 1080)])]) {
+  it('lays out a lone tile two tiles wide, and leaves a picture or video in the text its natural shape', () => {
+    for (const [tile] of [fileGroupsOf([pdf('d')]), fileGroupsOf([image('d', 1170, 2532)])]) {
+      expect(tile.spans).toEqual({ 2: [2], 3: [2], 4: [2] });
+      expect(fileGroupMemberAttributes(tile, 0)).toEqual({
+        'data-file-group': 'd',
+        'data-span-2': '2',
+        'data-row-end-2': '',
+        'data-span-3': '2',
+        'data-span-4': '2',
+      });
+    }
+    for (const [member] of [fileGroupsOf([inText(image('i', 1170, 2532))]), fileGroupsOf([inText(video('v', 1920, 1080))])]) {
       expect(member.spans).toBeNull();
       expect(fileGroupMemberAttributes(member, 0)).toEqual({ 'data-file-group': member.id, 'data-natural-shape': '' });
     }

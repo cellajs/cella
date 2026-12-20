@@ -221,6 +221,11 @@
   border-color: var(--intent-color);
 }
 
+/* The hover tint over a control's own fill: as the fill itself, `bg-hover` lets a colored surface behind show through. */
+@utility bg-hover-layer {
+  background-image: linear-gradient(var(--hover), var(--hover));
+}
+
 /* A see-through material a button, a panel and an input share. */
 @utility glass {
   @apply border-glass-edge bg-glass backdrop-blur-md;
@@ -489,6 +494,42 @@
 :has(> .spotlight-lift-row) {
   position: relative;
   z-index: 111;
+}
+
+/* An overlay's actions at its foot, pinned there while it scrolls: the bands above and below hide what passes under them.
+   Its parent spans the overlay's content: a sticky box never leaves its parent. */
+@utility pinned-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  margin-top: auto;
+  background-color: var(--color-background);
+
+  &::before,
+  &::after {
+    position: absolute;
+    inset-inline: 0;
+    height: --spacing(4);
+    background-color: var(--color-background);
+    content: "";
+  }
+
+  &::before {
+    bottom: 100%;
+  }
+
+  &::after {
+    top: 100%;
+  }
+}
+
+/* An upload dialog's height from `sm` up: what its camera view needs, capped by the screen. A switch of sources keeps it.
+   Beside the 16:9 picture across a `max-w-2xl` dialog: padding 2rem, title and its stuck border 1.5625rem, description
+   1.25rem, source picker 2.5rem, three gaps 3rem, and the capture view's gap and buttons 3.5rem. */
+@utility upload-dialog-height {
+  @variant sm {
+    min-height: min(100% - 2rem, (min(95vw, 42rem) - 2rem) * 9 / 16 + 13.8125rem);
+  }
 }
 
 /* An overlay's title: one line, clipped at its side alone. An avatar or a tile taller than the line shows whole. */

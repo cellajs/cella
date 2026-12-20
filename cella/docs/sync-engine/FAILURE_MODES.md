@@ -90,5 +90,6 @@ A second answer at one level, or a gap to close, is an open finding. A failure n
 | --- | --- | --- | --- |
 | A kept range answer predates a write | A write that commits moves its tenant's count, and an answer made under an earlier count is served to no one, a request that waited for it included (`tenantWriteCount`, `keptRangeAnswers`) | | |
 | A reader loses access or changes role while an answer is kept | Its range fetch passes the guards first and takes only an answer kept for its own reader class, which holds its roles (`readerClassOf`) | | |
+| A list resolves a filter per reader, such as one that leaves out what the reader hid | A range fetch that names a parameter beyond its bounds and page size takes no kept answer and runs the route (`rangeFetchParams`) | | |
 | One client replays a range fetch | A kept answer serves a bounded number of requests, and the next one runs the route and its limiter (`maxServesPerAnswer`) | | |
 | A row is written outside the API process's tenant transactions: by another process, such as CDC or the jobs service | | A kept answer holds the older row until it ends (`rangeAnswerLifetimeMs`) | None, an open finding: a browser tab that takes it keeps the older row until the row changes again. An app runs one API process |

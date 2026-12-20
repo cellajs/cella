@@ -1,5 +1,8 @@
 // review:unreviewed
 
+import type { MediaLook } from 'shared/documents/blocknote-schema-configs';
+import { linkCardBlockType } from 'shared/documents/text-from-block';
+import { isLinkCardUrl } from 'shared/documents/validate-block-media-urls';
 import { textFormatOf } from '~/modules/common/blocknote/helpers/text-file';
 
 /** What a file group reads of a top-level block. */
@@ -21,9 +24,11 @@ export interface FileGroup {
   /** The id of its first block. */
   id: string;
   blockIds: string[];
+  /** The members that hold a file: a link holds none. */
+  fileCount: number;
   /** Bytes of all its files; null when any file has no size. */
   size: number | null;
-  /** Each member's span at each column count; null for a lone picture or video, which keeps its natural shape. */
+  /** Each member's span at each column count; null for a picture or video in the text, which keeps its natural shape. */
   spans: TileSpans | null;
 }
 
@@ -41,12 +46,13 @@ const pixelProp = (props: GroupedBlock['props'], name: string) => {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
 };
 
-// Left out: text files (their row shows a preview), audio (plays in place), uploads lost to a reload or undo.
-const joinsFileGroup = ({ type, props, hasChildren, uploading }: GroupedBlock) => {
+// Null for text files (their row shows a preview), audio (plays in place), uploads lost to a reload or undo, and a link card whose `url` is no link.
+const lookOf = ({ type, props, hasChildren, uploading }: GroupedBlock): MediaLook | null => {
+  if (type === linkCardBlockType) return !hasChildren && isLinkCardUrl(props.url) ? 'tile' : null;
   const name = stringProp(props, 'name');
-  if (hasChildren || !(stringProp(props, 'url') || (uploading && name))) return false;
-  if (type === 'image' || type === 'video') return true;
-  return type === 'file' && !textFormatOf(name, stringProp(props, 'mimeType'));
+  if (hasChildren || !(stringProp(props, 'url') || (uploading && name))) return null;
+  if (type === 'image' || type === 'video') return props.look === 'tile' ? 'tile' : 'inline';
+  return type === 'file' && !textFormatOf(name, stringProp(props, 'mimeType')) ? 'tile' : null;
 };
 
 /** A member's shape from its stored pixel size: a video or picture whose size is unknown takes one tile. */
@@ -110,33 +116,38 @@ const rowsOf = (spans: readonly number[], columns: number) => {
 /** Bytes; null unless a positive safe integer: one absurd client size would make the group total no number. */
 export const sizeOf = (props: GroupedBlock['props']) => (Number.isSafeInteger(props.size) && Number(props.size) > 0 ? Number(props.size) : null);
 
-const spansOf = (members: readonly GroupedBlock[]): TileSpans | null => {
-  if (members.length > 1) return tileSpans(members.map(tileShapeOf));
-  return members[0].type === 'file' ? { 2: [2], 3: [2], 4: [2] } : null;
-};
+// A lone tile is two columns wide.
+const tileSpansOf = (members: readonly GroupedBlock[]): TileSpans =>
+  members.length > 1 ? tileSpans(members.map(tileShapeOf)) : { 2: [2], 3: [2], 4: [2] };
 
-const groupOf = (members: readonly GroupedBlock[]): FileGroup => {
+const groupOf = (members: readonly GroupedBlock[], spans: TileSpans | null): FileGroup => {
+  const files = members.filter(({ type }) => type !== linkCardBlockType);
   let size: number | null = 0;
-  for (const member of members) {
-    const bytes = sizeOf(member.props);
+  for (const file of files) {
+    const bytes = sizeOf(file.props);
     size = size === null || bytes === null ? null : size + bytes;
   }
-  return { id: members[0].id, blockIds: members.map(({ id }) => id), size, spans: spansOf(members) };
+  return { id: members[0].id, blockIds: members.map(({ id }) => id), fileCount: files.length, size, spans };
 };
 
-/** Each group with the index of its first block in `blocks`. */
+/** Each group with the index of its first block in `blocks`: a run of tiles, links among them, or one picture or video in the text. */
 export const placedFileGroups = (blocks: readonly GroupedBlock[]): { group: FileGroup; start: number }[] => {
   const placed: { group: FileGroup; start: number }[] = [];
   let start = 0;
   for (const [index, block] of [...blocks, null].entries()) {
-    if (block && joinsFileGroup(block)) continue;
-    if (index > start) placed.push({ group: groupOf(blocks.slice(start, index)), start });
+    const look = block && lookOf(block);
+    if (look === 'tile') continue;
+    if (index > start) {
+      const tiles = blocks.slice(start, index);
+      placed.push({ group: groupOf(tiles, tileSpansOf(tiles)), start });
+    }
+    if (block && look) placed.push({ group: groupOf([block], null), start: index });
     start = index + 1;
   }
   return placed;
 };
 
-/** Runs of consecutive top-level file blocks shown as tiles, derived from the document: no group is stored. */
+/** Consecutive top-level file blocks shown as tiles and each picture or video in the text, derived from the document: no group is stored. */
 export const fileGroupsOf = (blocks: readonly GroupedBlock[]): FileGroup[] => placedFileGroups(blocks).map(({ group }) => group);
 
 const sameSpans = (a: TileSpans | null, b: TileSpans | null) =>
@@ -147,6 +158,7 @@ export const sameFileGroups = (a: readonly FileGroup[], b: readonly FileGroup[])
   a.every(
     (group, index) =>
       group.id === b[index].id &&
+      group.fileCount === b[index].fileCount &&
       group.size === b[index].size &&
       group.blockIds.join('\n') === b[index].blockIds.join('\n') &&
       sameSpans(group.spans, b[index].spans),
@@ -200,7 +212,7 @@ export const createFileGroupFooter = (document: Document, groupId: string) => {
   return footer;
 };
 
-/** Gives the groups in static HTML the classes of the editor's decorations, with an empty footer after each group. */
+/** Gives the groups in static HTML the classes of the editor's decorations, with an empty footer after each group of tiles. */
 export const decorateFileGroups = (html: string, groups: readonly FileGroup[]): string => {
   if (groups.length === 0) return html;
   const template = document.createElement('template');
@@ -216,7 +228,7 @@ export const decorateFileGroups = (html: string, groups: readonly FileGroup[]): 
     for (const [index, id] of group.blockIds.entries()) {
       for (const [name, value] of Object.entries(fileGroupMemberAttributes(group, index))) outers.get(id)?.setAttribute(name, value);
     }
-    outers.get(group.blockIds[group.blockIds.length - 1])?.after(createFileGroupFooter(document, group.id));
+    if (group.spans) outers.get(group.blockIds[group.blockIds.length - 1])?.after(createFileGroupFooter(document, group.id));
   }
   return template.innerHTML;
 };

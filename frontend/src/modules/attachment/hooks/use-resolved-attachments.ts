@@ -7,6 +7,7 @@ import { getPendingUpload, PendingUploadError } from '~/modules/attachment/helpe
 import { type AttachmentMeta, resolveAttachmentUrl } from '~/modules/attachment/helpers/resolve-url';
 import { PresignRejectedError } from '~/modules/attachment/presign-batch';
 import { findAttachmentInCache } from '~/modules/attachment/query';
+import { productLink } from '~/modules/entities/product-link';
 
 /** A carousel item with all of its attachment metadata or none. */
 export type ResolvableItem = Partial<CarouselItemData> & { id: string } & (AttachmentMeta | { keys?: never });
@@ -35,6 +36,7 @@ function buildItemData(item: ResolvableItem, file: ResolvedFile): CarouselItemDa
     filename: item.filename ?? cached?.filename,
     contentType: item.contentType ?? cached?.contentType,
     description: item.description ?? cached?.description ?? null,
+    link: cached && productLink('attachment', cached),
   };
 }
 
@@ -80,24 +82,29 @@ export function useResolvedAttachments(items: ResolvableItem[]): ResolvedAttachm
             return { data: buildItemData(item, { url, isLocal: url.startsWith('blob:'), convertedContentType }) };
           }
 
-          // Reuse existing blob URL to avoid revoking URLs still shown in <img> elements
-          const existingFile = blobFilesRef.current.get(item.id);
-          if (existingFile) {
-            newBlobFiles.set(item.id, existingFile);
-            return { data: buildItemData(item, existingFile) };
-          }
+          // A link holds no file to resolve: its slide shows the card.
+          const linkCard = item.linkCard ?? findAttachmentInCache(item.id)?.linkCard;
+          if (linkCard) return { data: { ...buildItemData(item, { url: '', isLocal: false, convertedContentType: null }), linkCard } };
 
           // The list cache holds fresher metadata; group and single items carry full keys as fallback.
           const cachedMeta = findAttachmentInCache(item.id);
           const itemWithKey = item.keys?.original ? item : null;
           const meta = cachedMeta ?? itemWithKey;
 
+          // Reuse existing blob URL to avoid revoking URLs still shown in <img> elements; a replaced file resolves anew.
+          const fileKey = `${item.id}:${meta?.keys.original ?? ''}`;
+          const existingFile = blobFilesRef.current.get(fileKey);
+          if (existingFile) {
+            newBlobFiles.set(fileKey, existingFile);
+            return { data: buildItemData(item, existingFile) };
+          }
+
           try {
             const result = await resolveAttachmentUrl(item.id, meta, 'converted');
             if (result) {
               const { url, isLocal, convertedContentType } = result;
               const file = { url, isLocal, convertedContentType };
-              if (isLocal) newBlobFiles.set(item.id, file);
+              if (isLocal) newBlobFiles.set(fileKey, file);
               return { data: buildItemData(item, file) };
             }
             // The logged flags tell a cache miss (both false) from a row with no cloud key whose local blob is gone.
@@ -123,8 +130,8 @@ export function useResolvedAttachments(items: ResolvableItem[]): ResolvedAttachm
       const errors = outcomes.flatMap((outcome) => ('errorId' in outcome ? [outcome.errorId] : []));
       const hasTransientErrors = outcomes.some((outcome) => 'errorId' in outcome && !outcome.permanent);
 
-      for (const [id, file] of blobFilesRef.current) {
-        if (!newBlobFiles.has(id)) URL.revokeObjectURL(file.url);
+      for (const [fileKey, file] of blobFilesRef.current) {
+        if (!newBlobFiles.has(fileKey)) URL.revokeObjectURL(file.url);
       }
       blobFilesRef.current = newBlobFiles;
       setResolvedItems(resolved);

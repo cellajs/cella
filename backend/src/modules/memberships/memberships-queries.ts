@@ -438,7 +438,7 @@ export const findMembersPage = async (ctx: DbContext, opts: FindMembersPageOpts)
     .innerJoin(membershipsTable, eq(membershipsTable.userId, usersTable.id))
     .where(and(...membersFilters, search));
 
-  return resolveListTotal(itemsQuery, exactTotal(db.select({ total: count() }).from(totalQuery.as('members'))));
+  return resolveListTotal(itemsQuery, exactTotal(db.select({ total: count() }).from(totalQuery.as('members'))), { limit, offset });
 };
 
 interface FindMemberPreviewsByChannelsOpts {

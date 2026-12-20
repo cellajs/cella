@@ -49,17 +49,17 @@ export interface ProductModuleConfig {
   /** Where a deep link opens when the page that lists these rows is not their channel's page. */
   pageRoute?: (location: ProductLocation) => ProductPageRoute;
   /**
-   * What a share link's page renders; it reads only through `open<Type>Share` and `presignAttachmentShareUrls`.
+   * What a shared row's page renders for a visitor; it reads only through `open<Type>Share` and `presignAttachmentShareUrls`.
    * A type without one opens nothing there.
    */
   visitorView?: ComponentType<VisitorViewProps>;
 }
 
-/** The share a visitor's page presents: the code comes from the page's fragment and stays in memory. */
+/** The shared row a visitor's page presents: its link code comes from the page's fragment. */
 export interface VisitorViewProps {
   tenantId: string;
   entityType: ProductEntityType;
-  shareCode: string;
+  linkCode: string;
 }
 
 /** Where a product sits: an inbox row, or a notification link without its `nid`. */

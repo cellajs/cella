@@ -204,7 +204,7 @@ export default defineScreenshotsBase({
         await hideDevUi(page);
       },
     },
-    // The image a file's share link previews with, one per kind: never the file itself, which a chat would copy.
+    // The image a shared file's link previews with, one per kind: never the file itself, which a chat would copy.
     ...fileKindNames.map((kind) => ({
       id: `link-preview-${kind}`,
       device: 'card' as const,

@@ -123,13 +123,9 @@ export function SrOnlyHeader({ label }: { label: TKey }) {
   return <span className="sr-only">{t(label)}</span>;
 }
 
-export const ellipsisColumn = <T extends EllipsisRow>(
-  getOptions: (row: T) => EllipsisOption<T>[],
-  maxBreakpoint?: BreakpointKey,
-): TableColumn<T> => ({
+export const ellipsisColumn = <T extends EllipsisRow>(getOptions: (row: T) => EllipsisOption<T>[]): TableColumn<T> => ({
   key: 'ellipsis',
   name: '',
-  ...(maxBreakpoint && { maxBreakpoint }),
   width: 32,
   cellClass: 'has-data-dropdowner-active:bg-muted',
   renderHeaderCell: () => <SrOnlyHeader label="c:actions" />,

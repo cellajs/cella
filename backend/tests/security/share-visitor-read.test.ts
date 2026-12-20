@@ -2,18 +2,12 @@
 
 import { randomInt } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import type { SSEStreamingApi } from 'hono/streaming';
-import { type OpenAttachmentShareResponse, type PresignAttachmentShareUrlsResponse, shareAttachment } from 'sdk';
+import { type OpenAttachmentShareResponse, type PresignAttachmentShareUrlsResponse, shareAttachment, unshareAttachment } from 'sdk';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
-import { sendChange } from '#/modules/entities/helpers/send-to-stream';
-import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
-import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
-import { streamSubscriber } from '#/modules/entities/stream/tests/stream-subscriber';
-import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
 import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders } from '../fixtures';
 import { maintenanceDb } from '../helpers';
@@ -26,12 +20,12 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 const uuidPattern = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
-/** A share code opens one row and signs that row's files alone, and no stream frame carries the code. */
+/** A link code opens its row to a visitor only while the row is shared, and signs that row's files alone. */
 describe('Share visitor read', async () => {
   const call = await createAppClient();
-  // An address of its own: the link limiter counts refusals per address.
+  // An address of its own: the limiter of shared reads counts refusals per address.
   const headers = { ...defaultHeaders, 'x-forwarded-for': `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}` };
-  const newCode = () => `7${nanoid().slice(0, 11)}`;
+  const newCode = () => `7${nanoid().slice(0, 13)}`;
 
   let live: TestTenant;
   let other: TestTenant;
@@ -39,8 +33,8 @@ describe('Share visitor read', async () => {
   let siblingId: string;
   let renewedId: string;
   let code: string;
-  const ending = { id: '', shareCode: '', shareEndsAt: '' };
-  const refusals: Record<string, { tenantId: string; shareCode: string }> = {};
+  const ending = { id: '', linkCode: '', shareEndsAt: '' };
+  const refusals: Record<string, { tenantId: string; linkCode: string }> = {};
 
   const { baseApp } = await import('#/routes');
   const post = (tenantId: string, verb: string, body: unknown, cookie?: string) =>
@@ -49,9 +43,9 @@ describe('Share visitor read', async () => {
       headers: { ...headers, ...(cookie && { Cookie: cookie }) },
       body: JSON.stringify(body),
     });
-  const open = (tenantId: string, shareCode: string, cookie?: string) => post(tenantId, 'open-share', { shareCode }, cookie);
-  const presign = (tenantId: string, shareCode: string, ids: string[], entityType = 'attachment') =>
-    post(tenantId, 'presign-share-urls', { shareCode, entityType, items: ids.map((attachmentId) => ({ attachmentId, variant: 'original' })) });
+  const open = (tenantId: string, linkCode: string, cookie?: string) => post(tenantId, 'open-share', { linkCode }, cookie);
+  const presign = (tenantId: string, linkCode: string, ids: string[], entityType = 'attachment') =>
+    post(tenantId, 'presign-share-urls', { linkCode, entityType, items: ids.map((attachmentId) => ({ attachmentId, variant: 'original' })) });
   const bodyOf = (response: Response) => response.text();
   const shareRow = (attachmentId: string, body: { shareEndsAt?: string } = {}) =>
     call(shareAttachment, {
@@ -59,8 +53,11 @@ describe('Share visitor read', async () => {
       body,
       headers: { ...defaultHeaders, Cookie: live.sessionCookie },
     });
-  const codeOf = async (id: string) =>
-    (await maintenanceDb.select({ shareCode: attachmentsTable.shareCode }).from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0]?.shareCode;
+  const codeOf = async (id: string) => {
+    const [row] = await maintenanceDb.select({ linkCode: attachmentsTable.linkCode }).from(attachmentsTable).where(eq(attachmentsTable.id, id));
+    if (!row) throw new Error(`No attachment ${id}`);
+    return row.linkCode;
+  };
 
   beforeAll(async () => {
     live = await createTestTenant(call, 'share-read-live');
@@ -78,37 +75,32 @@ describe('Share visitor read', async () => {
     siblingId = await insert({ name: 'Budget' });
     renewedId = await insert({ name: 'Renewed' });
     expect((await shareRow(sharedId)).response.status).toBe(200);
-    code = (await codeOf(sharedId)) as string;
+    code = await codeOf(sharedId);
 
-    const share = (shareEndsAt: string | null = null) => ({ shareCode: newCode(), shared: true, shareEndsAt });
-    const ended = share(new Date(Date.now() - 60_000).toISOString());
-    await insert(ended);
-    const endsSoon = share(new Date(Date.now() + 5 * 60_000).toISOString());
-    Object.assign(ending, { ...endsSoon, id: await insert(endsSoon) });
-    const deleted = share();
-    await insert({ ...deleted, deletedAt: getIsoDate() });
-    const draft = share();
-    await insert({ ...draft, publishedAt: null });
+    // A share as the database holds it; the row's link code is the one it drew.
+    const insertShared = async (shareEndsAt: string | null = null, columns: Record<string, unknown> = {}) => {
+      const id = await insert({ shared: true, shareEndsAt, ...columns });
+      return { id, linkCode: await codeOf(id), shareEndsAt };
+    };
+    const ended = await insertShared(new Date(Date.now() - 60_000).toISOString());
+    Object.assign(ending, await insertShared(new Date(Date.now() + 5 * 60_000).toISOString()));
+    const deleted = await insertShared(null, { deletedAt: getIsoDate() });
+    const draft = await insertShared(null, { publishedAt: null });
 
     const demo = await createTestTenant(call, 'share-read-demo', 'demo');
     const demoHome = await seedAttachmentHome({ id: demo.organization.id, tenantId: demo.tenantId }, demo.user.id);
-    const demoShare = share();
-    await insertAttachmentIn(demoHome, {
-      id: generateId(),
-      tenantId: demo.tenantId,
-      createdBy: demo.user.id,
-      publishedAt: getIsoDate(),
-      ...demoShare,
-    });
+    const demoId = generateId();
+    await insertAttachmentIn(demoHome, { id: demoId, tenantId: demo.tenantId, createdBy: demo.user.id, publishedAt: getIsoDate(), shared: true });
 
     Object.assign(refusals, {
-      'a changed character': { tenantId: live.tenantId, shareCode: `${code.slice(0, -1)}${code.endsWith('0') ? '1' : '0'}` },
-      'an ended share': { tenantId: live.tenantId, shareCode: ended.shareCode },
-      'a deleted row': { tenantId: live.tenantId, shareCode: deleted.shareCode },
-      'an unpublished row': { tenantId: live.tenantId, shareCode: draft.shareCode },
-      'a tenant that serves no visitor read': { tenantId: demo.tenantId, shareCode: demoShare.shareCode },
-      "a tenant other than the share's": { tenantId: other.tenantId, shareCode: code },
-      'no code': { tenantId: live.tenantId, shareCode: '' },
+      'a changed character': { tenantId: live.tenantId, linkCode: `${code.slice(0, -1)}${code.endsWith('0') ? '1' : '0'}` },
+      'a row that is not shared': { tenantId: live.tenantId, linkCode: await codeOf(siblingId) },
+      'an ended share': { tenantId: live.tenantId, linkCode: ended.linkCode },
+      'a deleted row': { tenantId: live.tenantId, linkCode: deleted.linkCode },
+      'an unpublished row': { tenantId: live.tenantId, linkCode: draft.linkCode },
+      'a tenant that serves no visitor read': { tenantId: demo.tenantId, linkCode: await codeOf(demoId) },
+      "a tenant other than the share's": { tenantId: other.tenantId, linkCode: code },
+      'no code': { tenantId: live.tenantId, linkCode: '' },
     });
   });
 
@@ -128,13 +120,13 @@ describe('Share visitor read', async () => {
     for (const leak of [live.tenantId, live.organization.id, code]) expect(body).not.toContain(leak);
   });
 
-  it('must not tell a share that opens nothing from a code that never existed', async () => {
+  it('must not tell a code that opens nothing from a code that never existed', async () => {
     const reference = await bodyOf(await open(live.tenantId, newCode()));
-    for (const [reason, { tenantId, shareCode }] of Object.entries(refusals)) {
-      const refused = await open(tenantId, shareCode);
+    for (const [reason, { tenantId, linkCode }] of Object.entries(refusals)) {
+      const refused = await open(tenantId, linkCode);
       expect(refused.status, reason).toBe(404);
       expect(await bodyOf(refused), reason).toBe(reference);
-      const unsigned = await presign(tenantId, shareCode, [sharedId]);
+      const unsigned = await presign(tenantId, linkCode, [sharedId]);
       expect(unsigned.status, reason).toBe(404);
       expect(await bodyOf(unsigned), reason).toBe(reference);
     }
@@ -144,7 +136,7 @@ describe('Share visitor read', async () => {
     const reference = await bodyOf(await open(live.tenantId, newCode()));
     expect(await bodyOf(await presign(live.tenantId, newCode(), [sharedId]))).toBe(reference);
 
-    // No presign route without a share code exists: a signed-out request to that path answers 404.
+    // No presign route without a link code exists: a signed-out request to that path answers 404.
     const visitor = await baseApp.request(`/share/tenants/${live.tenantId}/organizations/${live.organization.id}/attachments:presign-urls`, {
       method: 'POST',
       headers,
@@ -169,8 +161,8 @@ describe('Share visitor read', async () => {
   });
 
   it("must not sign a file under a share for more than 15 minutes, nor past the share's end", async () => {
-    const expiryOf = async (shareCode: string, id: string) => {
-      const signed = (await (await presign(live.tenantId, shareCode, [id])).json()) as PresignAttachmentShareUrlsResponse;
+    const expiryOf = async (linkCode: string, id: string) => {
+      const signed = (await (await presign(live.tenantId, linkCode, [id])).json()) as PresignAttachmentShareUrlsResponse;
       const params = new URL(signed.results[0]?.url ?? '').searchParams;
       const signedAt = (params.get('X-Amz-Date') ?? '').replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, '$1-$2-$3T$4:$5:$6Z');
       const lifetime = Number(params.get('X-Amz-Expires'));
@@ -178,26 +170,40 @@ describe('Share visitor read', async () => {
     };
 
     expect((await expiryOf(code, sharedId)).lifetime).toBe(15 * 60);
-    const { lifetime, expiresAt } = await expiryOf(ending.shareCode, ending.id);
+    const { lifetime, expiresAt } = await expiryOf(ending.linkCode, ending.id);
     expect(lifetime).toBeGreaterThan(0);
     expect(expiresAt).toBeLessThanOrEqual(Date.parse(ending.shareEndsAt));
   });
 
-  it('must not reopen a share whose end has passed with its old code', async () => {
+  it('must not open a row once its share ended, by its end or by an unshare, until it is shared again', async () => {
+    const renewedCode = await codeOf(renewedId);
+    const reference = await bodyOf(await open(live.tenantId, newCode()));
+    const closed = async (reason: string) => {
+      expect(await bodyOf(await open(live.tenantId, renewedCode)), reason).toBe(reference);
+      expect(await bodyOf(await presign(live.tenantId, renewedCode, [renewedId])), reason).toBe(reference);
+    };
+    await closed('never shared');
+
     expect((await shareRow(renewedId, { shareEndsAt: new Date(Date.now() + 60_000).toISOString() })).response.status).toBe(200);
-    const oldCode = await codeOf(renewedId);
+    expect((await open(live.tenantId, renewedCode)).status).toBe(200);
     await maintenanceDb
       .update(attachmentsTable)
       .set({ shareEndsAt: new Date(Date.now() - 1000).toISOString() })
       .where(eq(attachmentsTable.id, renewedId));
+    await closed('end passed');
 
+    // A row keeps one link: the share after an end opens the code the row always had.
     const renewed = await shareRow(renewedId);
-    expect(renewed.response.status).toBe(200);
-    const renewedCode = await codeOf(renewedId);
-    expect(renewedCode).not.toBe(oldCode);
     expect(dataOf(renewed).link).toContain(renewedCode);
-    expect((await open(live.tenantId, renewedCode as string)).status).toBe(200);
-    expect(await bodyOf(await open(live.tenantId, oldCode as string))).toBe(await bodyOf(await open(live.tenantId, newCode())));
+    expect((await open(live.tenantId, renewedCode)).status).toBe(200);
+
+    const unshared = await call(unshareAttachment, {
+      path: { tenantId: live.tenantId, organizationId: live.organization.id, attachmentId: renewedId },
+      body: {},
+      headers: { ...defaultHeaders, Cookie: live.sessionCookie },
+    });
+    expect(unshared.response.status).toBe(200);
+    await closed('unshared');
   });
 
   it("must not let a session add to a visitor's read", async () => {
@@ -206,50 +212,7 @@ describe('Share visitor read', async () => {
 
     // The organization's admin reads the ended share's row as a member, never through its code.
     const reference = await bodyOf(await open(live.tenantId, newCode()));
-    const { tenantId, shareCode } = refusals['an ended share'];
-    expect(await bodyOf(await open(tenantId, shareCode, live.sessionCookie))).toBe(reference);
-  });
-
-  describe('the stream', () => {
-    afterEach(() => {
-      for (const subscriber of streamSubscriberManager.getByTopic(`org:${live.organization.id}`)) streamSubscriberManager.unregister(subscriber.id);
-    });
-
-    it('must not carry the code in a frame of the share write, even from a row image that holds it', async () => {
-      const [row] = await maintenanceDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, sharedId));
-      expect(row?.shareCode).toBe(code);
-
-      const received: string[] = [];
-      // The dispatcher calls only `writeSSE` on the stream.
-      const stream = { writeSSE: async ({ data }: { data: string }) => void received.push(data) } as unknown as SSEStreamingApi;
-      const membership = mockMembershipBase('share-stream-admin', { channelId: live.organization.id, userId: live.user.id, role: 'admin' });
-      streamSubscriberManager.register(streamSubscriber(live.user.id, stream, [membership], live.organization.id));
-
-      // The event CDC builds for the write, with the whole row image, `shareCode` included.
-      const event = mockProductEvent({
-        ...row,
-        type: 'attachment.updated',
-        action: 'update',
-        entityType: 'attachment',
-        resourceType: null,
-        tableName: 'attachments',
-        rowData: null,
-        rows: [
-          {
-            activityId: generateId(),
-            actorId: live.user.id,
-            changedFields: ['shareCode', 'shared', 'sharedBy'],
-            stx: row?.stx,
-            seq: 1,
-            rowData: row,
-          },
-        ],
-        trace: null,
-      });
-      await sendChange(event);
-
-      expect(received.length).toBeGreaterThan(0);
-      for (const frame of received) expect(frame).not.toContain(code);
-    });
+    const { tenantId, linkCode } = refusals['an ended share'];
+    expect(await bodyOf(await open(tenantId, linkCode, live.sessionCookie))).toBe(reference);
   });
 });

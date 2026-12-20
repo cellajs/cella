@@ -28,6 +28,7 @@ vi.mock('~/modules/attachment/query', () => ({
   fetchAttachment: async () => null,
   useAttachmentUpdateMutation: () => ({ mutate: vi.fn() }),
   useCachedAttachmentKey: () => null,
+  useCachedFileVersions: () => '',
 }));
 
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
@@ -36,10 +37,10 @@ const { customSchema } = await import('~/modules/common/blocknote/blocknote-sche
 const { fileGroupSelection } = await import('~/modules/common/blocknote/custom-elements/media/file-group-extension');
 
 let counter = 0;
-const media = (type: string, name: string, mimeType: string, size: Record<string, number> = {}) => {
+const media = (type: string, name: string, mimeType: string, more: Record<string, unknown> = {}) => {
   const id = `0199a1b2-c3d4-7e5f-8a6b-${String(++counter).padStart(12, '0')}`;
   rows.set(id, { id, tenantId, organizationId, contentType: mimeType, keys: { original: `${organizationId}/user-1/${name}` } });
-  return { id: `block-${counter}`, type, props: { url: id, attachmentId: id, name, mimeType, size: 1000, ...size }, children: [] };
+  return { id: `block-${counter}`, type, props: { url: id, attachmentId: id, name, mimeType, size: 1000, ...more }, children: [] };
 };
 const paragraph = (id: string, children: unknown[] = []) => ({
   id,
@@ -48,15 +49,15 @@ const paragraph = (id: string, children: unknown[] = []) => ({
   content: [{ type: 'text', text: id, styles: {} }],
   children,
 });
-const png = (name: string) => media('image', name, 'image/png');
+const png = (name: string) => media('image', name, 'image/png', { look: 'tile' });
 
-// Groups of two and of ten (past two rows, with a landscape video), lone files, and every block that keeps its row.
+// Groups of two and of ten (past two rows, with a landscape video), a picture in the text, a lone tile, and every block that keeps its row.
 const document = JSON.stringify([
   paragraph('intro'),
   png('a.png'),
   media('file', 'b.pdf', 'application/pdf'),
   paragraph('between', [png('nested.png'), png('nested-2.png')]),
-  media('video', 'c.mov', 'video/quicktime', { width: 1920, height: 1080 }),
+  media('video', 'c.mov', 'video/quicktime', { width: 1920, height: 1080, look: 'tile' }),
   png('d.png'),
   media('file', 'e.zip', 'application/zip'),
   media('file', 'f.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
@@ -67,7 +68,7 @@ const document = JSON.stringify([
   png('k.png'),
   png('l.png'),
   media('file', 'notes.md', 'text/markdown'),
-  png('single.png'),
+  media('image', 'single.png', 'image/png'),
   media('audio', 'memo.mp3', 'audio/mpeg'),
   media('file', 'lone.pdf', 'application/pdf'),
   // An upload lost to a reload has a name and no file: it gets no tile
@@ -138,7 +139,6 @@ describe('file groups', () => {
       'footer:block-5',
       'block-15',
       'block-16 data-file-group=block-16 data-natural-shape=',
-      'footer:block-16',
       'block-17',
       'block-18 data-file-group=block-18 data-span-2=2 data-row-end-2= data-span-3=2 data-span-4=2',
       'footer:block-18',

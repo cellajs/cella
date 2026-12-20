@@ -1,23 +1,35 @@
 // review:unreviewed
 
-import { ChevronUpIcon, DownloadIcon, ExternalLinkIcon, InfoIcon, XIcon } from 'lucide-react';
-import { useState } from 'react';
+import { CheckIcon, ChevronUpIcon, CropIcon, DownloadIcon, ExternalLinkIcon, InfoIcon, LinkIcon, PencilIcon, XIcon } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { textFromDocument } from 'shared/documents/text-from-block';
+import type { Attachment } from 'sdk';
+import { appConfig } from 'shared';
+import { attachmentIdOf, textFromDocument } from 'shared/documents/text-from-block';
 import { isCDNUrl } from 'shared/is-cdn-url';
+import { hasCloudFile } from 'shared/storage-key';
 import { useLatestCallback, useLatestRef } from '~/hooks/use-latest-ref';
+import { AnnotateMode, type OpenedPicture, type PictureEdit } from '~/modules/attachment/annotate-mode';
 import type { PendingUpload } from '~/modules/attachment/helpers/pending-uploads';
 import { type RefContext, resolveOriginalFileUrl } from '~/modules/attachment/helpers/resolve-url';
+import { storedPictureEdit } from '~/modules/attachment/helpers/stored-picture-edit';
+import { useCachedAttachment } from '~/modules/attachment/query';
 import { AttachmentRender } from '~/modules/attachment/render/attachment-render';
+import { type AnnotatorTool, lastDrawTool } from '~/modules/common/annotator/annotator';
+import { editablePictureType } from '~/modules/common/annotator/picture-file';
 import { FilePlaceholder } from '~/modules/common/file-placeholder';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { Spinner } from '~/modules/common/spinner';
+import { toaster } from '~/modules/common/toaster/toaster';
+import { useCopyToClipboard } from '~/modules/common/use-copy-to-clipboard';
 import { useDownloader } from '~/modules/common/use-downloader';
+import { useCan } from '~/modules/entities/use-can';
 import { Button } from '~/modules/ui/button';
 import { Carousel, type CarouselApi, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '~/modules/ui/carousel';
 import { DialogTitle } from '~/modules/ui/dialog';
 import { HelpCollapse } from '~/modules/ui/help-toggle';
+import { dateShort } from '~/utils/format-date';
 
 export interface CarouselItemData {
   id: string;
@@ -35,6 +47,82 @@ export interface CarouselItemData {
   pendingUpload?: PendingUpload;
   /** The file as uploaded, which Download saves; without it, Download saves `url`. */
   original?: { url: string; attachmentId?: string; context: RefContext };
+  /** The attachment row's link for people who may read it; a file that is no row this device holds has none. */
+  link?: string;
+  /** A recording's levels from 0 to 1 while this device holds them, one a tenth of a second. */
+  levels?: number[];
+  /** The waveform file's URL a share signed for a visitor. */
+  waveformUrl?: string;
+  /** A link attachment's card: the slide shows it, and `url` is empty. */
+  linkCard?: Attachment['linkCard'];
+}
+
+/** Keyed by the slide: the check of one slide's copy never shows on the next. */
+function CopyLinkButton({ link }: { link: string }) {
+  const { t } = useTranslation();
+  const { copied, copyToClipboard } = useCopyToClipboard();
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      aria-label={t('c:copy_link')}
+      className="-my-1 shrink-0"
+      onClick={async ({ currentTarget }) => {
+        if (!(await copyToClipboard(link, currentTarget))) toaster.error(t('c:copy_failed'));
+      }}
+    >
+      {copied ? <CheckIcon className="text-success size-5" /> : <LinkIcon className="size-5" />}
+    </Button>
+  );
+}
+
+interface EditPictureButtonsProps {
+  edit: PictureEdit;
+  /** The focus starts on Draw, as after an edit that began there. */
+  focused: boolean;
+  onOpen: (opened: OpenedPicture, tool: AnnotatorTool) => void;
+}
+
+/** Draw and Crop for the shown picture: both open the viewer's edit mode, Crop on the crop tool and Draw on the tool last used. */
+function EditPictureButtons({ edit, focused, onOpen }: EditPictureButtonsProps) {
+  const { t } = useTranslation();
+  const [opening, setOpening] = useState<'draw' | 'crop' | null>(null);
+
+  const open = (kind: 'draw' | 'crop') => {
+    setOpening(kind);
+    void edit
+      .load()
+      .then((opened) => onOpen(opened, kind === 'crop' ? 'crop' : lastDrawTool()))
+      .catch(() => toaster.error(t('c:file_not_loaded')))
+      .finally(() => setOpening(null));
+  };
+
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        disabled={!!opening}
+        // An edit ends where it began: on the button that opened it
+        autoFocus={focused}
+        aria-label={t('c:draw')}
+        className="-my-1 shrink-0"
+        onClick={() => open('draw')}
+      >
+        {opening === 'draw' ? <Spinner className="text-foreground-soft size-5" noDelay /> : <PencilIcon className="size-5" />}
+      </Button>
+      <Button variant="ghost" size="icon-xs" disabled={!!opening} aria-label={t('c:crop')} className="-my-1 shrink-0" onClick={() => open('crop')}>
+        {opening === 'crop' ? <Spinner className="text-foreground-soft size-5" noDelay /> : <CropIcon className="size-5" />}
+      </Button>
+    </>
+  );
+}
+
+interface Editing extends OpenedPicture {
+  itemId: string;
+  tool: AnnotatorTool;
+  keep: PictureEdit['keep'];
 }
 
 interface AttachmentViewerProps {
@@ -42,11 +130,19 @@ interface AttachmentViewerProps {
   itemIndex?: number;
   /** Called with the shown slide's item; with none when the items ran out under it. */
   onSelect?: (item: CarouselItemData | undefined) => void;
+  /** Buttons for the shown item before Download, as an upload's queue offers Remove. */
+  actions?: (item: CarouselItemData) => ReactNode;
+  /** How an item's picture is edited where it is no stored file, as in an upload's queue; null for an item that takes no edit. */
+  pictureEdit?: (item: CarouselItemData) => PictureEdit | null;
 }
 
-/** The attachment dialog's slides, under a header with the title, the description toggle, Open, Download and close. */
-export function AttachmentViewer({ items, itemIndex = 0, onSelect }: AttachmentViewerProps) {
+/**
+ * The attachment dialog's slides, under a header with the title, the description toggle, Draw and Crop for a picture, the actions,
+ * Copy link, Open, Download and close. An edit takes the place of the header and of the slide until it is done.
+ */
+export function AttachmentViewer({ items, itemIndex = 0, onSelect, actions, pictureEdit }: AttachmentViewerProps) {
   const { t } = useTranslation();
+  const can = useCan();
   const overlay = useOverlayClose();
   const { download, isInProgress } = useDownloader();
 
@@ -60,12 +156,35 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect }: AttachmentV
   // The dialog only shows the text, and editing lives in the attachments table: without text, the toggle hides.
   const descriptionText = textFromDocument(currentItem?.description);
 
+  // The row of a stored file this device holds: it offers the edit and tells who replaced the file.
+  const storedItem = currentItem?.original ? { ...currentItem, original: currentItem.original } : null;
+  const attachment = useCachedAttachment(attachmentIdOf(storedItem?.original) ?? '');
+  // A link holds no file, a file in the public bucket keeps its address, and a file that waits on a device is not stored yet.
+  const replaceable =
+    !!attachment &&
+    appConfig.has.uploads &&
+    hasCloudFile(attachment.keys) &&
+    !attachment.publicBucket &&
+    editablePictureType.test(attachment.contentType) &&
+    can('update', 'attachment', attachment);
+  // An edit of a stored picture puts the edited picture in the file's place for everyone.
+  const storedEdit = replaceable && attachment && storedItem ? storedPictureEdit(attachment, storedItem) : null;
+  const edit = currentItem ? (pictureEdit?.(currentItem) ?? storedEdit) : null;
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [edited, setEdited] = useState(false);
+  const editingShown = editing && editing.itemId === currentItem?.id ? editing : null;
+  // An edit ends with its slide: an item that left, as a file deleted elsewhere, takes its edit along.
+  if (editing && !editingShown) setEditing(null);
+  const replacedOn = attachment?.fileReplacedAt ? { name: attachment.fileReplacedBy?.name, date: dateShort(attachment.fileReplacedAt, 'day') } : null;
+  const replacedNote = replacedOn && (replacedOn.name ? t('c:file_replaced_by_on', replacedOn) : t('c:file_replaced_on', replacedOn));
+
   // Embla restarts on `startIndex` whenever its options change: `start` moves only when the item count changes.
   const [start, setStart] = useState({ index: currentItemIndex, count: items.length });
   if (start.count !== items.length) setStart({ index: currentItemIndex, count: items.length });
 
   const selectSlide = (item: CarouselItemData | undefined) => {
     if (item) setSelectedId(item.id);
+    setEdited(false);
     onSelect?.(item);
   };
 
@@ -88,17 +207,21 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect }: AttachmentV
       {/* z-20 matches the zoom controls: at z-10 the viewer, a flex item with the same index, paints over the title.
           touch-none: a pinch on the header would zoom the page with the dialog in it.
           -my-1 on its buttons keeps the header at the stage's 3rem inset. */}
-      <div className="bg-background/60 absolute top-0 left-0 z-20 w-full touch-none p-3 backdrop-blur-xs">
+      <div hidden={!!editingShown} className="bg-background/60 absolute top-0 left-0 z-20 w-full touch-none p-3 backdrop-blur-xs">
         <div className="flex gap-2">
-          {currentItem.name ? (
+          {editingShown ? null : currentItem.name ? (
             <DialogTitle className="ml-1 flex h-6 min-w-0 items-center gap-2 truncate text-base leading-6 tracking-tight max-sm:text-sm">
-              {currentItem.contentType && <FilePlaceholder contentType={currentItem.contentType} className="size-4 shrink-0" strokeWidth={2} />}
+              {currentItem.linkCard ? (
+                <LinkIcon className="size-4 shrink-0" />
+              ) : (
+                currentItem.contentType && <FilePlaceholder contentType={currentItem.contentType} className="size-4 shrink-0" strokeWidth={2} />
+              )}
               <MiddleCut text={currentItem.name} />
             </DialogTitle>
           ) : (
             <DialogTitle className="sr-only">{currentItem.filename || t('c:attachment')}</DialogTitle>
           )}
-          {descriptionText && (
+          {(descriptionText || replacedNote) && (
             <Button
               variant="ghost"
               size="icon-xs"
@@ -115,13 +238,24 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect }: AttachmentV
             </Button>
           )}
           <div className="grow" />
-          {isCDNUrl(currentItem.url) && (
+          {/* Keyed apart from Copy link: two siblings under one key leave a second button behind */}
+          {edit && !editingShown && (
+            <EditPictureButtons
+              key={`edit-${currentItem.id}`}
+              edit={edit}
+              focused={edited}
+              onOpen={(opened, tool) => setEditing({ ...opened, itemId: currentItem.id, tool, keep: edit.keep })}
+            />
+          )}
+          {actions?.(currentItem)}
+          {currentItem.link && <CopyLinkButton key={currentItem.id} link={currentItem.link} />}
+          {(currentItem.linkCard || isCDNUrl(currentItem.url)) && (
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label={t('c:open')}
+              aria-label={t(currentItem.linkCard ? 'c:open_link' : 'c:open')}
               className="-my-1 shrink-0"
-              onClick={() => window.open(currentItem.url, '_blank')}
+              onClick={() => window.open(currentItem.linkCard?.url ?? currentItem.url, '_blank', 'noopener,noreferrer')}
             >
               <ExternalLinkIcon className="size-5" />
             </Button>
@@ -148,9 +282,10 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect }: AttachmentV
             <XIcon className="size-5" />
           </Button>
         </div>
-        {descriptionText && (
+        {(descriptionText || replacedNote) && (
           <HelpCollapse open={descriptionOpen}>
-            <p className="max-w-measure mt-2 ml-1">{descriptionText}</p>
+            {descriptionText && <p className="max-w-measure mt-2 ml-1">{descriptionText}</p>}
+            {replacedNote && <p className="text-foreground-soft mt-2 ml-1 text-sm">{replacedNote}</p>}
           </HelpCollapse>
         )}
       </div>
@@ -159,12 +294,26 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect }: AttachmentV
         {items.map((item, index) => (
           <CarouselItem key={item.id}>
             {/* A fitted image clears the 3rem header and, from sm up, the zoom controls. */}
-            <AttachmentRender item={item} active={currentItemIndex === index} className="pt-12 sm:pb-14" onBackdropClick={() => overlay?.close()} />
+            {editingShown?.itemId === item.id ? (
+              <AnnotateMode
+                name={item.name || item.filename || t('c:attachment')}
+                picture={editingShown.picture}
+                layer={editingShown.layer}
+                tool={editingShown.tool}
+                keep={editingShown.keep}
+                onLeave={() => {
+                  setEditing(null);
+                  setEdited(true);
+                }}
+              />
+            ) : (
+              <AttachmentRender item={item} active={currentItemIndex === index} className="pt-12 sm:pb-14" onBackdropClick={() => overlay?.close()} />
+            )}
           </CarouselItem>
         ))}
       </CarouselContent>
 
-      {items.length > 1 && (
+      {items.length > 1 && !editingShown && (
         <>
           <CarouselPrevious className="shadow-floating left-4 size-11 opacity-0 transition-opacity group-hover/carousel:opacity-100 focus-visible:opacity-100 lg:left-8 [&_svg]:size-5" />
           <CarouselNext className="shadow-floating right-4 size-11 opacity-0 transition-opacity group-hover/carousel:opacity-100 focus-visible:opacity-100 lg:right-8 [&_svg]:size-5" />

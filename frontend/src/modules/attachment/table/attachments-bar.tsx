@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { InfoIcon, TrashIcon, UploadIcon } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';
 import { DeleteAttachments } from '~/modules/attachment/delete-attachments';
@@ -19,17 +19,20 @@ import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type AttachmentsTableBarProps = AttachmentsTableProps & BaseTableBarProps<Attachment, AttachmentsSearch>;
 
-export function AttachmentsTableBar({ channel, selected, searchVars, filters, columnState, clearSelection, queryKey }: AttachmentsTableBarProps) {
+export function AttachmentsTableBar({ channel, selection, searchVars, filters, columnState, queryKey }: AttachmentsTableBarProps) {
   const { t } = useTranslation();
   const canUpload = useCanUploadAttachments(channel);
-  const { open } = useAttachmentsUploadDialog(channel);
+  const { open, keptCount } = useAttachmentsUploadDialog(channel);
   const can = useCan();
 
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
 
   const total = useListQueryTotal(queryKey);
+  // The edit hint shows from the first answer with rows: a search or sort that waits for its answer never hides it.
+  const [hasRows, setHasRows] = useState(false);
+  if (!hasRows && total) setHasRows(true);
 
-  const deletable = selected.filter((row) => can('delete', 'attachment', row));
+  const deletable = selection.rows.filter((row) => can('delete', 'attachment', row));
 
   const confirmDelete = () =>
     openDeleteDialog({
@@ -37,33 +40,32 @@ export function AttachmentsTableBar({ channel, selected, searchVars, filters, co
       triggerRef: deleteButtonRef,
       resource: 'c:attachment',
       count: deletable.length,
-      content: <DeleteAttachments attachments={deletable} onDeleted={clearSelection} />,
+      content: <DeleteAttachments attachments={deletable} onDeleted={selection.clear} />,
     });
 
   return (
     <TableBarShell
-      {...{ filters, searchVars, total }}
+      {...{ filters, searchVars, total, queryKey }}
       viewMenu={columnState}
       resource="c:attachment"
       searchName="attachmentSearch"
       allowOfflineSearch
-      action={canUpload ? { icon: UploadIcon, label: t('c:upload'), onClick: () => open() } : undefined}
-      selection={{
-        count: selected.length,
-        onClear: clearSelection,
-        children: deletable.length > 0 && (
+      action={canUpload ? { icon: UploadIcon, label: t('c:upload'), badge: keptCount, onClick: () => open() } : undefined}
+      selection={selection}
+      selectionActions={
+        deletable.length > 0 && (
           <TableBarButton
             ref={deleteButtonRef}
             variant="destructive"
             onClick={confirmDelete}
-            badge={deletable.length < selected.length ? deletable.length : undefined}
+            badge={deletable.length < selection.rows.length ? deletable.length : undefined}
             icon={TrashIcon}
             label={t('c:delete')}
           />
-        ),
-      }}
+        )
+      }
       after={
-        !!total && (
+        hasRows && (
           <AlertBanner id="edit_attachment" variant="info" className="mb-4" icon={InfoIcon} animate>
             {t('c:edit_attachment.text')}
           </AlertBanner>

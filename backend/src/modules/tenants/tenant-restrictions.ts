@@ -61,7 +61,7 @@ export const requireTenantInvites = ({ kind }: { kind: TenantKind }): void => {
 };
 
 /**
- * Refuses a share link in a tenant whose kind has none: a demo hosts no public page.
+ * Refuses a share in a tenant whose kind shares nothing: a demo hosts no public page.
  * A visitor read gets the same rule from `visitorTenantRead`.
  * @throws AppError 403 `restrict_by_tenant_kind` with the kind in `meta.kind`.
  */

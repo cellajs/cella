@@ -49,7 +49,7 @@ async function clearTenant(tenantId: string | null, rows: DeletedStorageModel[])
   let released = objects;
   const documents = new Map<ProductEntityType, string[]>();
   for (const row of rows) {
-    if (isProduct(row.entityType) && getYjsMaterializer(row.entityType))
+    if (!row.replaced && isProduct(row.entityType) && getYjsMaterializer(row.entityType))
       documents.set(row.entityType, [...(documents.get(row.entityType) ?? []), row.entityId]);
   }
 

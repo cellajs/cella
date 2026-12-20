@@ -1,7 +1,10 @@
 // review:unreviewed
 
-import { useEffect, useState } from 'react';
+import { createContext, useEffect, useState } from 'react';
 import { Tooltip, TooltipContent, tooltipDelayMs, tooltipTimeoutMs } from '~/modules/ui/tooltip';
+
+/** True inside a `DataTable`, whose `GridTooltip` shows a `data-tooltip-content` in place of a tooltip of its own. */
+export const GridTooltipContext = createContext(false);
 
 // A header that `useStickyHeader` fixed to the top has a sticky bar above it: its tooltip opens below.
 const sideOf = (cell: HTMLElement) => {

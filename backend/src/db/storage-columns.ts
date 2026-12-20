@@ -27,6 +27,21 @@ export const storageColumnsOf = (tableName: string): readonly string[] => {
   return fileColumns.every((column) => columns.includes(column)) ? fileColumns : [];
 };
 
+/** The stamp a replace moves: a file table that holds it lets a row name another file. */
+export const replaceStampColumn = 'file_replaced_at';
+
+/** Whether a file table's rows may name another file after a replace. */
+export const holdsReplaceableFiles = (tableName: string): boolean => {
+  const product = Object.values(productTables)
+    .map((table) => table())
+    .find((table) => getTableName(table) === tableName);
+  return (
+    !!product &&
+    storageColumnsOf(tableName) === fileColumns &&
+    Object.values(getColumns(product)).some((column) => column.name === replaceStampColumn)
+  );
+};
+
 /** The product tables whose rows name stored files. */
 export const fileTables = (): string[] =>
   Object.values(productTables)

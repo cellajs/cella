@@ -2,13 +2,14 @@
 
 import { useScreenCapture, useWebcam } from '@uppy/react';
 import type { WebcamStatus } from '@uppy/webcam';
-import { SquareIcon } from 'lucide-react';
-import { type ComponentProps, useEffect } from 'react';
+import { CameraOffIcon, MonitorIcon, MonitorOffIcon, SquareIcon } from 'lucide-react';
+import { type ComponentProps, useEffect, useEffectEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
+import type { IconComponent } from '~/modules/common/icons/types';
 import type { CustomUppy } from '~/modules/common/uploader/types';
-import { BackButton } from '~/modules/common/uploader/upload-sources';
 import { Button } from '~/modules/ui/button';
+import { cn } from '~/utils/cn';
 
 interface ButtonProps {
   type: 'button';
@@ -17,113 +18,150 @@ interface ButtonProps {
 }
 
 interface CaptureControls {
+  kind: 'camera' | 'screen';
+  /** The plugin's id, which Uppy gives as the source of each capture. */
+  source: string;
   status: WebcamStatus;
-  /** A recording, not a still, is captured. */
-  hasVideo: boolean;
   canRecord: boolean;
   stillLabel: TKey;
   start: () => void;
   stop: () => void;
+  /** Puts the capture in the queue and shows the live picture again, ready for the next. */
+  addCapture: () => void;
   getVideoProps: () => ComponentProps<'video'>;
   getStillButtonProps: () => ButtonProps;
   getRecordButtonProps: () => ButtonProps;
   getStopRecordingButtonProps: () => ButtonProps;
-  getSubmitButtonProps: () => ButtonProps;
-  getDiscardButtonProps: () => ButtonProps;
 }
 
-// The upload panel leaves this view on `file-added`: a callback here would rebuild the controller on each render
-const onSubmit = () => {};
-
-export function CameraPanel({ uppy, onBack }: { uppy: CustomUppy; onBack: () => void }) {
+export function CameraPanel({ uppy, hasFiles }: { uppy: CustomUppy; hasFiles: boolean }) {
   const plugin = uppy.getPlugin('Webcam');
   if (!plugin) throw new Error('Webcam plugin is not registered');
-  const webcam = useWebcam({ onSubmit });
+  const webcam = useWebcam();
   const { isRecording, recordedVideo, capturedSnapshot, cameraReady, cameraError } = webcam.state;
   // The plugin's own `getStatus`, from the snapshot: the compiler would keep a call's first result
   const status = isRecording ? 'recording' : recordedVideo || capturedSnapshot ? 'captured' : cameraReady ? 'ready' : cameraError ? 'error' : 'init';
 
   return (
     <CaptureView
-      onBack={onBack}
       controls={{
         ...webcam,
+        kind: 'camera',
+        source: plugin.id,
         status,
-        hasVideo: recordedVideo !== null,
         canRecord: plugin.opts.modes.some((mode) => mode.startsWith('video')),
         stillLabel: 'c:take_photo',
+        addCapture: () => {
+          plugin.submit();
+          plugin.discardRecordedMedia();
+        },
         getStillButtonProps: webcam.getSnapshotButtonProps,
       }}
+      hasFiles={hasFiles}
     />
   );
 }
 
-export function ScreenPanel({ onBack }: { onBack: () => void }) {
+export function ScreenPanel({ uppy, hasFiles }: { uppy: CustomUppy; hasFiles: boolean }) {
+  const plugin = uppy.getPlugin('ScreenCapture');
+  if (!plugin) throw new Error('ScreenCapture plugin is not registered');
   const screen = useScreenCapture();
 
   return (
     <CaptureView
-      onBack={onBack}
       controls={{
         ...screen,
+        kind: 'screen',
+        source: plugin.id,
         status: screen.state.status,
-        hasVideo: screen.state.recordedVideo !== null,
         canRecord: true,
         stillLabel: 'c:take_screenshot',
+        addCapture: () => {
+          plugin.submit();
+          plugin.discardRecordedMedia();
+        },
         getStillButtonProps: screen.getScreenshotButtonProps,
       }}
+      hasFiles={hasFiles}
     />
   );
 }
 
-function CaptureView({ controls, onBack }: { controls: CaptureControls; onBack: () => void }) {
+/** The card in place of the picture when no stream runs, by what ended it. */
+const startCards = {
+  camera: { icon: CameraOffIcon, title: 'c:camera_failed', text: 'c:camera_failed.text', action: 'c:try_again' },
+  'screen-error': { icon: MonitorIcon, title: 'c:no_screen_chosen', text: null, action: 'c:choose_screen' },
+  'screen-ended': { icon: MonitorOffIcon, title: 'c:sharing_stopped', text: null, action: 'c:share_again' },
+} as const satisfies Record<string, { icon: IconComponent; title: TKey; text: TKey | null; action: TKey }>;
+
+/** A capture joins the queue as it is taken and the stream stays on: one that fails or ends shows a card that starts it again. */
+function CaptureView({ controls, hasFiles }: { controls: CaptureControls; hasFiles: boolean }) {
   const { t } = useTranslation();
-  const { status, hasVideo, canRecord, stillLabel, start, stop } = controls;
+  const { kind, status, canRecord, stillLabel, start, stop } = controls;
+  const addCapture = useEffectEvent(controls.addCapture);
+  // A stream back at `init` after it ran has ended; before, it is still starting
+  const [hasRun, setHasRun] = useState(false);
+  if (!hasRun && (status === 'ready' || status === 'recording' || status === 'captured')) setHasRun(true);
+  const cause = status === 'error' ? 'error' : status === 'init' && hasRun ? 'ended' : null;
+  const card = cause && (kind === 'camera' ? startCards.camera : startCards[`screen-${cause}`]);
 
   useEffect(() => {
     start();
     return stop;
   }, [start, stop]);
 
+  useEffect(() => {
+    if (status === 'captured') addCapture();
+  }, [status]);
+
+  const restart = () => {
+    setHasRun(false);
+    start();
+  };
+
   return (
-    <div className="grid gap-4">
-      <BackButton onBack={onBack} />
-      <div className="bg-muted relative flex aspect-video items-center justify-center overflow-hidden rounded-md">
-        {/* The props carry the element id the controller finds the video by */}
-        <video {...controls.getVideoProps()} className="size-full object-contain data-[uppy-mirrored=true]:-scale-x-100" />
-        {status === 'error' && (
-          <p role="alert" className="text-muted-foreground absolute inset-x-6 text-center text-sm">
-            {t('c:capture_failed.text')}
-          </p>
-        )}
-      </div>
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        {status === 'captured' && (
-          <>
-            <Button variant="ghost" {...controls.getDiscardButtonProps()}>
-              {t('c:retake')}
+    <div className="flex flex-col gap-4">
+      {/* Until the first file a phone's picture fills the screen, its buttons at the foot */}
+      <div
+        // A drop's frame leaves a live picture in sight
+        data-live-source={card ? undefined : controls.source}
+        className={cn('bg-muted relative aspect-video overflow-hidden rounded-md', !hasFiles && 'max-sm:aspect-auto max-sm:flex-1')}
+      >
+        {/* The props carry the element id the controller finds the video by: the card covers the element, never replaces it */}
+        <video {...controls.getVideoProps()} className="absolute inset-0 size-full object-contain data-[uppy-mirrored=true]:-scale-x-100" />
+        {card && (
+          <div className="bg-muted absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center">
+            <card.icon className="text-muted-foreground size-6" />
+            <p role="alert" className="mt-1 text-sm font-medium">
+              {t(card.title)}
+            </p>
+            {card.text && <p className="text-muted-foreground max-w-80 text-sm">{t(card.text)}</p>}
+            <Button variant="outline" size="sm" className="mt-2" onClick={restart}>
+              {t(card.action)}
             </Button>
-            <Button {...controls.getSubmitButtonProps()}>{t(hasVideo ? 'c:use_video' : 'c:use_image')}</Button>
-          </>
-        )}
-        {status === 'recording' && (
-          <Button variant="destructive" {...controls.getStopRecordingButtonProps()}>
-            <SquareIcon />
-            {t('c:stop_recording')}
-          </Button>
-        )}
-        {status !== 'captured' && status !== 'recording' && (
-          <>
-            {canRecord && (
-              <Button variant="outline" {...controls.getRecordButtonProps()}>
-                <span className="bg-destructive size-2.5 rounded-full" />
-                {t('c:record_video')}
-              </Button>
-            )}
-            <Button {...controls.getStillButtonProps()}>{t(stillLabel)}</Button>
-          </>
+          </div>
         )}
       </div>
+      {!card && (
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          {status === 'recording' ? (
+            <Button variant="outline" {...controls.getStopRecordingButtonProps()}>
+              <SquareIcon />
+              {t('c:stop_recording')}
+            </Button>
+          ) : (
+            <>
+              {canRecord && (
+                <Button variant="outline" {...controls.getRecordButtonProps()}>
+                  <span className="bg-destructive size-2.5 rounded-full" />
+                  {t('c:record_video')}
+                </Button>
+              )}
+              <Button {...controls.getStillButtonProps()}>{t(stillLabel)}</Button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

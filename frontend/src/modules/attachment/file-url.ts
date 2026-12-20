@@ -5,12 +5,12 @@ import { appConfig } from 'shared';
 import type { BlobVariant } from '~/modules/attachment/offline/attachments-db';
 import { getPresignedUrlBatched } from '~/modules/attachment/presign-batch';
 
-export type CloudFileVariant = Exclude<BlobVariant, 'raw'>;
+export type CloudFileVariant = keyof Attachment['keys'];
 
 type CloudKeyFields = Pick<Attachment, 'keys' | 'publicBucket'>;
 
 /** 'raw' is the local-only file before processing: it never has a cloud key. */
-export function getVariantKey(attachment: CloudKeyFields, variant: BlobVariant): string | null {
+export function getVariantKey(attachment: CloudKeyFields, variant: BlobVariant | CloudFileVariant): string | null {
   if (variant === 'raw') return null;
   return attachment.keys[variant] || null;
 }

@@ -54,6 +54,18 @@
   }
 }
 
+/* In a table cell the button fills the cell, whose outline shows the focus */
+.dg-cell > [data-product-ref] {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.dg-cell > [data-product-ref]:focus-visible {
+  box-shadow: none;
+}
+
 /* Unlayered to outrank the button's hover utility */
 [data-product-ref][data-copied] {
   color: var(--success);

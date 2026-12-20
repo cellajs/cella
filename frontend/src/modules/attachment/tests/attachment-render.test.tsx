@@ -33,6 +33,7 @@ describe('AttachmentRender', () => {
       root?.render(
         <AttachmentRender
           item={{ id: 'notes', url: 'https://files.example.com/notes.pdf', filename: 'notes.pdf', contentType: 'application/pdf' }}
+          active
         />,
       );
     });

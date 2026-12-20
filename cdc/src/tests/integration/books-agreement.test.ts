@@ -429,10 +429,10 @@ async function onSyntheticTables(body: (tx: Tx) => Promise<void>): Promise<void>
     });
 }
 
-/** Whether the suite's database is migrated: the test needs `apply_count_deltas` and the real `channel_counters`. */
+/** Whether the suite's database is migrated: the test needs `apply_flush_deltas` and the real `channel_counters`. */
 async function probeReady(): Promise<boolean> {
   try {
-    const found = await cdcDb.execute<Record<string, unknown>>(sql`SELECT 1 FROM pg_proc WHERE proname = 'apply_count_deltas'`);
+    const found = await cdcDb.execute<Record<string, unknown>>(sql`SELECT 1 FROM pg_proc WHERE proname = 'apply_flush_deltas'`);
     return found.rows.length > 0;
   } catch {
     return false;

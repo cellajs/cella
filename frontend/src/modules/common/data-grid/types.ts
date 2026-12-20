@@ -202,6 +202,12 @@ export interface SortColumn {
   readonly direction: SortDirection;
 }
 
+/** The checked rows by their `rowKeyGetter` key, and the handler that replaces them. */
+export interface GridSelection {
+  rowKeys: ReadonlySet<string>;
+  onChange: (rowKeys: Set<string>) => void;
+}
+
 export type CellNavigationMode = 'NONE' | 'CHANGE_ROW';
 type SortDirection = 'ASC' | 'DESC';
 

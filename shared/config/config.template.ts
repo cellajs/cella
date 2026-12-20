@@ -51,7 +51,7 @@ export const config = {
    */
   switchedOffProductTypes: [] as readonly (typeof hierarchy.productTypes)[number][],
 
-  /** Product types numbered per home channel, with the letter their share links carry: a file is `/{code}/a7`. */
+  /** Product types numbered per home channel, with the letter their short links carry: a file is `/{code}/a7`. */
   numberedProducts: { attachment: 'a' },
 
   /** Maps entity types to their ID column names, derived from the hierarchy (`${type}Id`). */
@@ -256,7 +256,7 @@ export const config = {
     ltiPlatform: false,
     publicCounts: false,
     userProfiles: true,
-    linkCards: false,
+    linkCards: true,
   },
 
   shareTarget: undefined as ShareTargetConfig | undefined,

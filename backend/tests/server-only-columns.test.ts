@@ -4,7 +4,7 @@ import { appConfig, type ProductEntityType, visitorViews } from 'shared';
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { serverOnlyColumns, spreadSecretColumns } from '#/db/secret-columns';
+import { serverOnlyColumns } from '#/db/secret-columns';
 import { hasPublishedAt } from '#/db/utils/draft-rows';
 import { env } from '#/env';
 import { buildInsertableProduct } from '#/mocks';
@@ -35,9 +35,7 @@ interface Case {
   shows: () => string[];
 }
 
-const unservedNames = [...serverOnlyColumns, ...spreadSecretColumns];
-
-/** Schemas omit `serverOnlyColumns` and the share code, but no answer is checked against its schema at runtime. */
+/** Schemas omit `serverOnlyColumns`, but no answer is checked against its schema at runtime. */
 describe('Server-only columns in responses', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
@@ -65,7 +63,6 @@ describe('Server-only columns in responses', async () => {
   let tenant: TestTenant;
   let restoreEnv: () => void;
   const seeded = new Map<ProductEntityType, { plan: TestEntityHierarchyPlan; liveId: string; deletedId: string }>();
-  const shareCodes = new Map<ProductEntityType, string>();
   const created = { attachmentId: generateId(), bundleId: generateId() };
 
   const organizationPath = () => `/tenants/${tenant.tenantId}/organizations/${tenant.organization.id}`;
@@ -93,9 +90,7 @@ describe('Server-only columns in responses', async () => {
       const table = getEntityTable(entityType);
       const now = new Date().toISOString();
       const [liveId, deletedId] = [generateId(), generateId()];
-      const shareCode = visitorViews[entityType] ? `9${generateId().replaceAll('-', '').slice(-11)}` : undefined;
-      if (shareCode) shareCodes.set(entityType, shareCode);
-      const share = (seq: number) => (shareCode && seq === 1 ? { shareCode, shared: true, sharedBy: tenant.user.id } : {});
+      const share = (seq: number) => (visitorViews[entityType] && seq === 1 ? { shared: true, sharedBy: tenant.user.id } : {});
       const row = (id: string, seq: number, deletedAt: string | null) =>
         buildInsertableProduct(
           entityType,
@@ -236,7 +231,6 @@ describe('Server-only columns in responses', async () => {
 
     const text = JSON.stringify(body);
     for (const id of shows()) expect(text).toContain(id);
-    expect(keysNamed(body, unservedNames)).toEqual([]);
-    for (const code of shareCodes.values()) expect(text).not.toContain(code);
+    expect(keysNamed(body, serverOnlyColumns)).toEqual([]);
   });
 });

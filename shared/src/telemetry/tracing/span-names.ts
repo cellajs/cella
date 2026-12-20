@@ -5,7 +5,7 @@ export const cdcSpanNames = { sendMessage: 'cdc.message.send', createActivity: '
 
 export const apiSpanNames = { activityBusReceive: 'sync.activitybus.receive' } as const;
 
-export const dbSpanNames = { transaction: 'db.transaction' } as const;
+export const dbSpanNames = { transaction: 'db.transaction', tenantWait: 'db.tenant_wait' } as const;
 
 /**
  * What a `db.transaction` span times in ms beside its own duration: the wait for a pooled connection, the opening

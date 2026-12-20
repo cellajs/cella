@@ -1,6 +1,8 @@
 // review:unreviewed
 
+import { trace } from '@opentelemetry/api';
 import { isPool } from 'shared/telemetry/pool-metrics';
+import { dbSpanNames } from 'shared/telemetry/tracing';
 import { tenantPartOf } from 'shared/tenant-part';
 import { connectTimeoutMs, type DB } from '#/db/create-connection';
 
@@ -24,6 +26,15 @@ interface TenantLine {
 /** Per pool, the line of each tenant with a transaction running or waiting. */
 const linesByPool = new WeakMap<object, Map<string, TenantLine>>();
 
+const waitTracer = trace.getTracer('app-db');
+
+/** The transactions waiting in a tenant's line on `db`'s pool, all tenants together: the pool's `waitingCount` holds none of them. */
+export function tenantWaitingCount(db: DB): number {
+  let waiting = 0;
+  for (const line of linesByPool.get(db.$client)?.values() ?? []) waiting += line.waiting.length;
+  return waiting;
+}
+
 const waitInLine = (line: TenantLine, tenantId: string): Promise<void> =>
   new Promise((resolve, reject) => {
     const start = () => {
@@ -39,7 +50,7 @@ const waitInLine = (line: TenantLine, tenantId: string): Promise<void> =>
 
 /**
  * Runs `run` once the tenant holds less than its part of `db`'s pool; the tenant's transactions past it wait first come first served.
- * A `db` without a pool, as the NODB stub, runs `run` at once.
+ * A `db` without a pool, as the NODB stub, runs `run` at once. Under an active span, a wait is a `db.tenant_wait` span.
  * @throws TenantConnectionsBusyError when none of the tenant's transactions ended within `connectTimeoutMs`.
  */
 export async function withTenantConnection<T>(db: DB, tenantId: string, run: () => Promise<T>): Promise<T> {
@@ -56,7 +67,10 @@ export async function withTenantConnection<T>(db: DB, tenantId: string, run: () 
   const line = linesByTenant.get(tenantId) ?? { running: 0, waiting: [] };
   linesByTenant.set(tenantId, line);
   if (line.running < tenantPartOf(max)) line.running += 1;
-  else await waitInLine(line, tenantId);
+  else {
+    const span = trace.getActiveSpan() && waitTracer.startSpan(dbSpanNames.tenantWait);
+    await waitInLine(line, tenantId).finally(() => span?.end());
+  }
 
   try {
     return await run();

@@ -29,7 +29,7 @@ interface MembersTableBarProps extends Required<MembersTableProps>, BaseTableBar
 
 export function MembersTableBar({
   channel,
-  selected,
+  selection,
   searchVars,
   filters,
   setSearch,
@@ -37,7 +37,6 @@ export function MembersTableBar({
   columnState,
   ownsPage,
   canUpdate,
-  clearSelection,
 }: MembersTableBarProps) {
   const { t } = useTranslation();
 
@@ -61,14 +60,14 @@ export function MembersTableBar({
       id: 'delete-memberships',
       triggerRef: deleteButtonRef,
       resource: 'c:member',
-      count: selected.length,
-      content: <DeleteMemberships channel={channel} members={selected} onDeleted={clearSelection} />,
+      count: selection.rows.length,
+      content: <DeleteMemberships channel={channel} members={selection.rows} onDeleted={selection.clear} />,
       title: t('c:remove_resource', { resource: t('c:member_other') }),
       description: (
         <NamedText
           i18nKey="c:confirm.remove_members"
           name={channel.name}
-          values={{ emails: selected.map((member) => member.email ?? member.name) }}
+          values={{ emails: selection.rows.map((member) => member.email ?? member.name) }}
         />
       ),
     });
@@ -85,7 +84,7 @@ export function MembersTableBar({
 
   return (
     <TableBarShell
-      {...{ filters, searchVars, total }}
+      {...{ filters, searchVars, total, queryKey }}
       resource="c:member"
       searchName="memberSearch"
       action={canUpdate ? { icon: UserRoundPlusIcon, label: t('c:invite'), onClick: openInvite } : undefined}
@@ -96,15 +95,12 @@ export function MembersTableBar({
         ...columnState,
         export:
           ownsPage && canUpdate
-            ? { filename: `${appConfig.slug}-${channel.slug}-members`, selectedRows: selected, fetchRows: fetchExport }
+            ? { filename: `${appConfig.slug}-${channel.slug}-members`, selectedRows: selection.rows, fetchRows: fetchExport }
             : undefined,
       }}
       focusView={ownsPage}
-      selection={{
-        count: selected.length,
-        onClear: clearSelection,
-        children: <TableBarButton ref={deleteButtonRef} variant="destructive" onClick={confirmRemove} icon={TrashIcon} label={t('c:remove')} />,
-      }}
+      selection={selection}
+      selectionActions={<TableBarButton ref={deleteButtonRef} variant="destructive" onClick={confirmRemove} icon={TrashIcon} label={t('c:remove')} />}
       after={<div ref={inviteContainerRef} className="empty:hidden" />}
     />
   );

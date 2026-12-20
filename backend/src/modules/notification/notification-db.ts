@@ -36,7 +36,7 @@ export const notificationsTable = snakeCase.table(
     subjectId: uuid().notNull(),
     /** The subject's thread, from the source's `resolveThreadId`; `subjectId` by default. */
     threadId: uuid().notNull(),
-    /** The subject's home channel (`homeChannelOf`), also the key of its seen count: badges and inbox agree. */
+    /** The subject's home channel (`productLocationOf`), also the key of its seen count: badges and inbox agree. */
     channelId: uuid().notNull(),
     channelType: varchar({ length: maxLength.field, enum: appConfig.channelEntityTypes }).notNull(),
     organizationId: uuid().notNull(),

@@ -15,7 +15,18 @@ import { groupBy } from '~/modules/attachment/offline/group-by';
 import { isUploadCandidate } from '~/modules/attachment/offline/is-upload-candidate';
 import type { OfflineFilesRules } from '~/modules/attachment/offline/offline-files-store';
 import type { CustomUppyFile } from '~/modules/common/uploader/types';
+import { findInCache } from '~/query/lists/find-in-list-cache';
 import { getLocalUserDb, type LocalUserDatabase } from '~/query/local-user-db';
+
+/** The replace stamp of the attachment's row in this browser tab's cache; undefined for a row it does not hold. */
+const cachedFileStamp = (attachmentId: string) => findInCache<Attachment>('attachment', attachmentId)?.fileReplacedAt;
+
+/** Whether a blob holds the file its attachment's row names: a replace moves the row's stamp, and a file that waits to replace it is the newest. */
+const holdsNamedFile = (blob: AttachmentBlob): boolean => {
+  if (blob.replacesKey !== undefined) return true;
+  const stamp = cachedFileStamp(blob.attachmentId);
+  return stamp === undefined || (blob.fileReplacedAt ?? null) === stamp;
+};
 
 /** A download, or an upload whose file and keys already reached the cloud. */
 const isEvictable = (blob: AttachmentBlob) =>
@@ -74,7 +85,7 @@ class AttachmentStorageService {
 
     for (const candidate of chain) {
       const blob = await this.getBlob(makeBlobKey(attachmentId, candidate));
-      if (blob) return { blob, actualVariant: candidate };
+      if (blob && holdsNamedFile(blob)) return { blob, actualVariant: candidate };
     }
     return null;
   }
@@ -91,9 +102,15 @@ class AttachmentStorageService {
     return { url, actualVariant: result.actualVariant, contentType: result.blob.contentType };
   }
 
-  /** Stable until the attachment's blobs change; the caller never revokes it. */
+  /** One stored variant of the row's file with its type; null when this device keeps none. */
+  async getVariantBlob(attachmentId: string, variant: BlobVariant): Promise<Pick<AttachmentBlob, 'blob' | 'contentType'> | null> {
+    return (await this.getBlobWithVariant(attachmentId, variant))?.blob ?? null;
+  }
+
+  /** Stable until the attachment's blobs change or its file is replaced; the caller never revokes it. */
   async getSharedBlobUrl(attachmentId: string, variant: BlobVariant, fallsBack = true): Promise<string | null> {
-    const key = `${attachmentId}::${variant}::${fallsBack ? 'fb' : 'nf'}`;
+    // The stamp is part of the key: another browser tab may have stored the blobs of a replaced file.
+    const key = `${attachmentId}::${variant}::${fallsBack ? 'fb' : 'nf'}::${cachedFileStamp(attachmentId) ?? ''}`;
     const cached = this.sharedBlobUrls.get(key);
     if (cached) return cached;
 
@@ -125,13 +142,12 @@ class AttachmentStorageService {
     }
   }
 
+  /** Stores a variant fetched for the row as `attachment` holds it: a replace since then leaves the blob behind. */
   async storeDownloadBlobWithVariant(
-    attachmentId: string,
+    { id: attachmentId, organizationId, createdAt, fileReplacedAt }: Pick<Attachment, 'id' | 'organizationId' | 'createdAt' | 'fileReplacedAt'>,
     variant: BlobVariant,
-    organizationId: string,
     blob: Blob,
     contentType: string,
-    attachmentCreatedAt: number,
   ): Promise<AttachmentBlob> {
     const key = makeBlobKey(attachmentId, variant);
 
@@ -146,7 +162,8 @@ class AttachmentStorageService {
       source: 'download',
       uploadStatus: 'uploaded',
       storedAt: new Date(),
-      attachmentCreatedAt,
+      attachmentCreatedAt: Date.parse(createdAt),
+      fileReplacedAt,
     };
 
     try {
@@ -186,10 +203,84 @@ class AttachmentStorageService {
   async hasVariant(attachmentId: string, variant: BlobVariant): Promise<boolean> {
     try {
       const blob = await attachmentsDb.blobs.get(makeBlobKey(attachmentId, variant));
-      return !!blob;
+      return !!blob && holdsNamedFile(blob);
     } catch {
       return false;
     }
+  }
+
+  /** Deletes the blobs of a file the row no longer names; a file that waits to replace it stays. */
+  async dropReplacedBlobs({ id, fileReplacedAt }: Pick<Attachment, 'id' | 'fileReplacedAt'>): Promise<void> {
+    const dropped = await attachmentsDb.blobs
+      .where('attachmentId')
+      .equals(id)
+      .filter((blob) => blob.replacesKey === undefined && (blob.fileReplacedAt ?? null) !== fileReplacedAt)
+      .delete();
+    if (dropped > 0) this.invalidateSharedBlobUrls(id);
+  }
+
+  /**
+   * Keeps `file` as the attachment's file until the upload service stores it in the stored file's place.
+   * The attachment's other blobs go: they hold the file it replaces.
+   */
+  async storeReplacement(attachment: Attachment, file: File, replacesKey: string): Promise<void> {
+    const key = makeBlobKey(attachment.id, 'raw');
+    const waiting = await attachmentsDb.blobs.get(key);
+    await attachmentsDb.blobs.where('attachmentId').equals(attachment.id).delete();
+    await attachmentsDb.blobs.put({
+      id: key,
+      attachmentId: attachment.id,
+      variant: 'raw',
+      organizationId: attachment.organizationId,
+      blob: file,
+      filename: file.name,
+      uploadContext: { templateId: 'attachment' },
+      size: file.size,
+      contentType: file.type,
+      source: 'upload',
+      uploadStatus: 'pending',
+      uploadAttempts: 0,
+      nextRetryAt: null,
+      lastError: null,
+      storedAt: new Date(),
+      fileReplacedAt: attachment.fileReplacedAt,
+      // A second edit before the first was stored still replaces the file the server holds.
+      replacesKey: waiting?.replacesKey ?? replacesKey,
+    });
+    this.invalidateSharedBlobUrls(attachment.id);
+  }
+
+  async hasWaitingReplacement(attachmentId: string): Promise<boolean> {
+    return (await this.getBlob(makeBlobKey(attachmentId, 'raw')))?.replacesKey !== undefined;
+  }
+
+  /** Whether the device still holds the file `blob` was read as: a replacement stored since waits under the same blob key. */
+  async holdsFile({ id, storedAt }: Pick<AttachmentBlob, 'id' | 'storedAt'>): Promise<boolean> {
+    return (await this.getBlob(id))?.storedAt.getTime() === storedAt.getTime();
+  }
+
+  /** The row holds the replacement `blob` was read as: the blob is the row's file, and a file stored since replaces that one. */
+  async recordReplaced(
+    { id, storedAt }: Pick<AttachmentBlob, 'id' | 'storedAt'>,
+    { keys, fileReplacedAt }: Pick<Attachment, 'keys' | 'fileReplacedAt'>,
+  ): Promise<void> {
+    await attachmentsDb.blobs
+      .where('id')
+      .equals(id)
+      .modify((stored) => {
+        if (stored.storedAt.getTime() !== storedAt.getTime()) {
+          stored.replacesKey = keys.original;
+          return;
+        }
+        Object.assign(stored, { keysLinkedAt: new Date(), lastError: null, fileReplacedAt });
+        delete stored.replacesKey;
+      });
+  }
+
+  /** Drops a replacement the server refused: the stored file shows again. */
+  async dropReplacement(attachmentId: string): Promise<void> {
+    await attachmentsDb.blobs.delete(makeBlobKey(attachmentId, 'raw'));
+    this.invalidateSharedBlobUrls(attachmentId);
   }
 
   async storeUploadBlob(
@@ -284,12 +375,12 @@ class AttachmentStorageService {
     }
   }
 
-  /** Claims an upload candidate atomically: false when another upload, in any tab, holds the blob. */
-  async claimUpload(blobKey: string, retryLimit: number): Promise<boolean> {
+  /** Claims an upload candidate atomically: false when another upload, in any tab, holds the blob, or a replacement took its place. */
+  async claimUpload({ id, storedAt }: Pick<AttachmentBlob, 'id' | 'storedAt'>, retryLimit: number): Promise<boolean> {
     const claimed = await attachmentsDb.blobs
       .where('id')
-      .equals(blobKey)
-      .filter((blob) => isUploadCandidate(blob, retryLimit))
+      .equals(id)
+      .filter((blob) => blob.storedAt.getTime() === storedAt.getTime() && isUploadCandidate(blob, retryLimit))
       .modify({ uploadStatus: 'uploading' });
     return claimed > 0;
   }

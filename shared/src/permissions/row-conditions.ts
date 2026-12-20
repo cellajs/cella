@@ -5,14 +5,14 @@ import type { RowToCheck } from './engine/types.ts';
 
 /**
  * A closed vocabulary the JS check, the compiled SQL and the frontend share.
- * `own` requires the actor to match `createdBy`; `shared` requires the visitor to present the row's share code.
+ * `own` requires the actor to match `createdBy`; `shared` requires a shared row and a visitor who presents its link code.
  */
 export type RowConditionName = 'own' | 'shared';
 
-/** `actorId` is absent for a visitor; `shareCode` is the share code a visitor presents. */
+/** `actorId` is absent for a visitor; `linkCode` is the link code a visitor presents. */
 export interface ConditionActor {
   actorId?: string;
-  shareCode?: string;
+  linkCode?: string;
 }
 
 /** The row fields a condition reads. */
@@ -34,7 +34,14 @@ export const matchesRowCondition = (name: RowConditionName, row: RowForCondition
       return !!actor.actorId && !!row.createdBy && row.createdBy === actor.actorId;
     // A signed-in actor never reads through a share; the engine's draft rule keeps a draft from a visitor.
     case 'shared':
-      return !actor.actorId && !!actor.shareCode && row.shareCode === actor.shareCode && row.deletedAt === null && shareIsActive(row.shareEndsAt);
+      return (
+        !actor.actorId &&
+        !!actor.linkCode &&
+        row.shared === true &&
+        row.linkCode === actor.linkCode &&
+        row.deletedAt === null &&
+        shareIsActive(row.shareEndsAt)
+      );
     default:
       return unhandled(name);
   }

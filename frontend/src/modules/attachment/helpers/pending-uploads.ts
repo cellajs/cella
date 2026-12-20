@@ -2,7 +2,7 @@
 
 import type { Attachment } from 'sdk';
 import { attachmentIdOf } from 'shared/documents/text-from-block';
-import { hasCloudFile } from 'shared/storage-key';
+import { hasLocalFile } from 'shared/storage-key';
 import type { TKey } from '~/lib/i18n-locales';
 import { userStore } from '~/modules/user/user-store';
 import { getFirstName } from '~/utils/get-first-name';
@@ -23,7 +23,7 @@ export class PendingUploadError extends Error {
   }
 }
 
-export const isPendingUpload = (attachment: Pick<Attachment, 'keys'>) => !hasCloudFile(attachment.keys);
+export const isPendingUpload = (attachment: Pick<Attachment, 'keys'>) => hasLocalFile(attachment.keys);
 
 const pendingUploads = new Map<string, PendingUpload>();
 const listeners = new Set<() => void>();

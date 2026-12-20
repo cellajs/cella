@@ -3,7 +3,7 @@
 /// <reference lib="webworker" />
 import { ExpirationPlugin, type PrecacheEntry, Serwist, StaleWhileRevalidate } from 'serwist';
 import type { NotificationPushPayload } from 'shared/push-payload';
-import { linkCodePathname, linkPagePath, shareLinkPath } from 'shared/share-link';
+import { linkCodePathname, linkPagePath, shortLinkPath } from 'shared/short-link';
 import { isRecord } from 'shared/utils/as-record';
 import { escapeRegExp } from 'shared/utils/escape-regexp';
 import { parseJson } from 'shared/utils/parse-json';
@@ -16,10 +16,10 @@ declare const __BACKEND_URL__: string;
 declare const __RELEASES__: Releases;
 declare const __SERVICE_PATHS__: readonly string[];
 
-// A share link redirects on the server, and the cached shell's framing policy would block an embedded page.
+// A short link redirects on the server, and the cached shell's framing policy would block an embedded page.
 const navigationDenylist = [
   /\.(?:txt|md|json)$/i,
-  new RegExp(shareLinkPath),
+  new RegExp(shortLinkPath),
   /^\/embed\//,
   /^\/\.well-known\//,
   ...__SERVICE_PATHS__.map((path) => new RegExp(`^${escapeRegExp(path)}/`)),
@@ -29,12 +29,20 @@ const docsFiles = new Set(['/static/openapi.json', '/static/types.gen.ts', '/sta
 
 const linkCodePath = new RegExp(linkCodePathname);
 
-// Ahead of Serwist's listener: a short link opens its app page from the cached shell, with or without a network.
+/** How long a short link waits for the server before its app page opens from the cached shell. */
+const shortLinkServerMs = 3000;
+
+// Ahead of Serwist's listener: the server knows whether a short link's row is shared, which opens it to a visitor.
+// Without an answer the app page opens from the cached shell, for a signed-in reader whose device holds the row.
 self.addEventListener('fetch', (event) => {
   if (event.request.mode !== 'navigate') return;
   const url = new URL(event.request.url);
   const code = url.origin === self.location.origin ? linkCodePath.exec(url.pathname)?.[1] : undefined;
-  if (code) event.respondWith(Response.redirect(new URL(linkPagePath(code), self.location.origin)));
+  if (!code) return;
+
+  const appPage = () => Response.redirect(new URL(linkPagePath(code), self.location.origin));
+  const unanswered = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('The server did not answer in time')), shortLinkServerMs));
+  event.respondWith(Promise.race([fetch(event.request), unanswered]).then((response) => (response.status >= 500 ? appPage() : response), appPage));
 });
 
 // A new release waits until a browser tab posts `swMessage.skipWaiting`: from the prompt, a reload or the idle takeover.

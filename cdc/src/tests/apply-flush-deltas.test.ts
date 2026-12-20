@@ -10,7 +10,8 @@ import { tableChange, tableMetaOf } from './factories';
 interface DbOp {
   type: 'upsert' | 'execute';
   sql?: string;
-  channelKeys?: string[];
+  /** The deltas an upsert sent, by channel key. */
+  deltas?: Record<string, Record<string, number>>;
 }
 
 const dbOps: DbOp[] = [];
@@ -25,8 +26,9 @@ const db = {
       dbOps.push({ type: 'execute', sql: sqlParts });
       return { rows: [], rowCount: 1 };
     }
-    const channelKeys = Object.keys(JSON.parse(chunks.find((c: any) => typeof c === 'string')!) as Record<string, unknown>);
-    dbOps.push({ type: 'upsert', channelKeys });
+    const deltas = JSON.parse(chunks.find((c: any) => typeof c === 'string')!) as Record<string, Record<string, number>>;
+    dbOps.push({ type: 'upsert', deltas });
+    const channelKeys = Object.keys(deltas);
     return { rows: channelKeys.map((channel_key) => ({ channel_key, counts: upsertReturnValue })), rowCount: channelKeys.length };
   }),
 } as unknown as Executor;
@@ -63,7 +65,7 @@ describe('applyFlushDeltas', () => {
     expect(changes[2].seq).toBe(5);
   });
 
-  it('phase 1 merges sequence + org counts; phase 2 writes the org frontier, the other counts and the seq written back', async () => {
+  it('one upsert reserves the sequence, moves the org frontier and carries the other counts; one statement writes the seq back', async () => {
     upsertReturnValue = { sequence: 2, 'e:c:task': 2 };
 
     const changes = [mockChange('t1'), mockChange('t2')];
@@ -78,14 +80,14 @@ describe('applyFlushDeltas', () => {
 
     await applyFlushDeltas(plan, db);
 
-    // Phase-1 org reservation, then the org frontier and the proj-1 counts in one statement.
+    // The frontier is the position of the type's last change in the reserved range: the database adds the sequence before it.
     const upserts = dbOps.filter((op) => op.type === 'upsert');
-    expect(upserts.map((op) => op.channelKeys)).toEqual([['org-1'], ['org-1', 'proj-1']]);
-    // Per table: the rows are locked in id order, then sequenced by one bulk UPDATE.
+    expect(upserts.map((op) => op.deltas)).toEqual([{ 'org-1': { 'e:c:task': 2, 'e:f:task': 2, sequence: 2 }, 'proj-1': { 'e:c:task': 2 } }]);
+    // Per table: one statement locks the rows in id order and sequences them.
     const executes = dbOps.filter((op) => op.type === 'execute');
-    expect(executes).toHaveLength(2);
-    expect(executes[0].sql).toContain('FOR NO KEY UPDATE');
-    expect(executes[1].sql).toContain('UPDATE');
+    expect(executes).toHaveLength(1);
+    expect(executes[0].sql).toContain('ORDER BY r.id FOR NO KEY UPDATE');
+    expect(executes[0].sql).toContain('SET seq');
   });
 
   it('every sequenced change bumps the frontier: tombstones of published rows included', async () => {
@@ -108,9 +110,9 @@ describe('applyFlushDeltas', () => {
 
     expect(changes[0].seq).toBe(1);
     expect(changes[1].seq).toBe(2);
-    // Phase-1 org reservation and one phase-2 frontier write on the org; no channel below it.
-    expect(dbOps.filter((op) => op.type === 'upsert')).toHaveLength(2);
-    expect(dbOps.filter((op) => op.type === 'execute')).toHaveLength(2);
+    // The tombstone's position is the frontier; no channel below the organization.
+    expect(dbOps.filter((op) => op.type === 'upsert').map((op) => op.deltas)).toEqual([{ 'org-1': { 'e:f:task': 2, sequence: 2 } }]);
+    expect(dbOps.filter((op) => op.type === 'execute')).toHaveLength(1);
   });
 
   it('sequences a row that changed twice in one flush once, with its last position', async () => {

@@ -10,7 +10,7 @@ vi.mock('~/modules/attachment/offline/storage-service', () => ({
   attachmentStorage: { getSharedBlobUrl: async () => null, createBlobUrlWithVariant: async () => null },
 }));
 vi.mock('~/modules/attachment/offline/download-service', () => ({ downloadService: { queueForDownload: vi.fn() } }));
-vi.mock('~/modules/attachment/query', () => ({ findAttachmentInCache: () => undefined }));
+vi.mock('~/modules/attachment/query', () => ({ findAttachmentInCache: () => undefined, useCachedFileVersions: () => '' }));
 vi.mock('~/modules/attachment/dialog/open-attachment-dialog', () => ({ openAttachmentDialog: vi.fn() }));
 
 const { BlockNoteFullHtml } = await import('~/modules/common/blocknote/full-html');

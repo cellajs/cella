@@ -7,8 +7,8 @@ import { isNetworkError } from '~/lib/api';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { DataGrid, type DataGridProps } from '~/modules/common/data-grid/data-grid';
 import { defaultRenderRow } from '~/modules/common/data-grid/row';
-import type { CellEdit, ColumnWidths, RenderRowProps } from '~/modules/common/data-grid/types';
-import { GridTooltip } from '~/modules/common/data-table/grid-tooltip';
+import type { CellEdit, ColumnWidths, GridSelection, RenderRowProps } from '~/modules/common/data-grid/types';
+import { GridTooltip, GridTooltipContext } from '~/modules/common/data-table/grid-tooltip';
 import { InfiniteLoader } from '~/modules/common/data-table/infinite-loader';
 import { NoRows } from '~/modules/common/data-table/no-rows';
 import type { TableColumn } from '~/modules/common/data-table/types';
@@ -60,9 +60,8 @@ interface DataTableProps<TData> extends ForwardedGridProps<TData> {
   /** Default true; false renders every row, for a short table inside a page. */
   enableVirtualization?: boolean;
 
-  selectedRows?: Set<string>;
-  /** Not called for a selection over `maxSelectableRows`; the table toasts a warning. */
-  onSelectedRowsChange?: (selectedRows: Set<string>) => void;
+  /** Its `onChange` is not called for a selection over `maxSelectableRows`; the table toasts a warning. */
+  selection?: GridSelection;
 
   /** Marks this row `aria-current`, e.g. the row an open sheet shows. */
   currentRowKey?: string | null;
@@ -87,8 +86,7 @@ export function DataTable<TData>({
   resetWidthsKey,
   className,
   enableVirtualization = true,
-  selectedRows,
-  onSelectedRowsChange,
+  selection,
   currentRowKey,
   renderRow = defaultRenderRow,
   rowHeight = 52,
@@ -113,29 +111,25 @@ export function DataTable<TData>({
   const [nearEnd, setNearEnd] = useState(false);
   useFetchMoreOnDemand({ demand: enableVirtualization && nearEnd, paging });
 
-  const handleSelectedRowsChange = (newSelectedRows: Set<string>) => {
-    if (!onSelectedRowsChange) return;
-
-    const currentSize = selectedRows?.size ?? 0;
-    const newSize = newSelectedRows.size;
-
-    if (newSize > maxSelectableRows) {
+  const cappedSelection = selection && {
+    rowKeys: selection.rowKeys,
+    onChange: (rowKeys: Set<string>) => {
+      if (rowKeys.size <= maxSelectableRows) {
+        selection.onChange(rowKeys);
+        return;
+      }
       // A jump of more than one row is a "select all" attempt.
-      toaster.warning(t(newSize - currentSize > 1 ? 'c:selection_limit_all' : 'c:selection_limit', { max: maxSelectableRows }));
-      return;
-    }
-
-    onSelectedRowsChange(newSelectedRows);
+      toaster.warning(t(rowKeys.size - selection.rowKeys.size > 1 ? 'c:selection_limit_all' : 'c:selection_limit', { max: maxSelectableRows }));
+    },
   };
 
-  const sortKey = JSON.stringify(gridProps.sortColumns);
-  const [loaded, setLoaded] = useState({ rows, sortKey });
-  if (rows && !isLoading && (loaded.rows !== rows || loaded.sortKey !== sortKey)) setLoaded({ rows, sortKey });
+  const [loadedRows, setLoadedRows] = useState(rows);
+  if (rows && !isLoading && loadedRows !== rows) setLoadedRows(rows);
 
-  // A new sort keeps the old rows while loading: pending rows would drop the current cell and keyboard focus.
+  // A new search, filter or sort keeps the last rows until its answer: pending rows would drop the current cell and keyboard focus.
   const isLoadingRows = isLoading || !rows;
-  const keepsRows = isLoadingRows && !error && loaded.sortKey !== sortKey && !!loaded.rows?.length;
-  const shownRows = keepsRows ? loaded.rows : rows;
+  const keepsRows = isLoadingRows && !error && !!loadedRows?.length;
+  const shownRows = keepsRows ? loadedRows : rows;
 
   const frameClass = cn('mb-4 size-full md:mb-8', className);
 
@@ -159,22 +153,23 @@ export function DataTable<TData>({
   return (
     <div className={frameClass}>
       <div className="relative grid" ref={setGridElement}>
-        <DataGrid
-          {...gridProps}
-          columns={columns}
-          rows={isPending || !shownRows ? noRows : shownRows}
-          pendingRows={isPending ? pendingRowCount : undefined}
-          rowKeyGetter={rowKeyGetter}
-          onCellEdit={onCellEdit}
-          rowHeight={rowHeight}
-          enableVirtualization={enableVirtualization}
-          columnWidths={columnWidths}
-          onColumnWidthsChange={(map) => setWidths({ key: resetWidthsKey, map })}
-          selectedRows={selectedRows}
-          onSelectedRowsChange={handleSelectedRowsChange}
-          onNearEndChange={enableVirtualization ? setNearEnd : undefined}
-          renderRow={currentRowKey == null ? renderRow : renderRowWithCurrent}
-        />
+        <GridTooltipContext value>
+          <DataGrid
+            {...gridProps}
+            columns={columns}
+            rows={isPending || !shownRows ? noRows : shownRows}
+            pendingRows={isPending ? pendingRowCount : undefined}
+            rowKeyGetter={rowKeyGetter}
+            onCellEdit={onCellEdit}
+            rowHeight={rowHeight}
+            enableVirtualization={enableVirtualization}
+            columnWidths={columnWidths}
+            onColumnWidthsChange={(map) => setWidths({ key: resetWidthsKey, map })}
+            selection={cappedSelection}
+            onNearEndChange={enableVirtualization ? setNearEnd : undefined}
+            renderRow={currentRowKey == null ? renderRow : renderRowWithCurrent}
+          />
+        </GridTooltipContext>
         {paging && !isPending && <InfiniteLoader paging={paging} fetchOnView={!enableVirtualization} />}
       </div>
       <GridTooltip grid={gridElement} />

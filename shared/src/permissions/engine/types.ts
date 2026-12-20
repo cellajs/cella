@@ -32,8 +32,8 @@ export interface EngineAccess<T extends Binding = Binding> {
   bindings: T[];
   /** A user or service account id, read by the `own` condition. */
   actorId?: string;
-  /** The share code a visitor presents, read by the `shared` condition; never set beside `actorId`. */
-  shareCode?: string;
+  /** The link code a visitor presents, read by the `shared` condition; never set beside `actorId`. */
+  linkCode?: string;
 }
 
 export interface PermissionDecision<T extends Binding = Binding> {
@@ -43,6 +43,6 @@ export interface PermissionDecision<T extends Binding = Binding> {
 }
 
 export interface PermissionCheckOptions extends HierarchyOverrides {
-  /** Types a visitor reads with a row's share code; the `checkAccess*` wrappers inject the configured ones. */
+  /** Types a visitor reads with a shared row's link code; the `checkAccess*` wrappers inject the configured ones. */
   visitorViews?: VisitorViews;
 }

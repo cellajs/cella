@@ -74,6 +74,9 @@ const attachment = {
       format: 'webp',
     },
     converted_audio: { use: 'filter_audio', robot: '/audio/encode', preset: 'mp3' },
+    // A JSON array of amplitudes from 0 to 1, about 300 a second: `width` and the `v1` zoom set nothing in JSON
+    // @link https://transloadit.com/docs/robots/audio-waveform/
+    waveform_audio: { use: 'converted_audio', robot: '/audio/waveform', format: 'json' },
     converted_document: {
       use: 'filter_documents',
       robot: '/document/convert',
@@ -135,6 +138,7 @@ const attachment = {
     'converted_image',
     'converted_audio',
     'converted_document',
+    'waveform_audio',
   ] as const,
 };
 

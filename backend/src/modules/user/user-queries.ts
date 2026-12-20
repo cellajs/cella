@@ -95,7 +95,7 @@ export const findUsersPage = async (ctx: DbContext, opts: FindUsersPageOpts) => 
     .innerJoin(actorsTable, userActorJoin)
     .leftJoin(systemRolesTable, systemRoleJoin)
     .where(where);
-  return resolveListTotal(itemsQuery, exactTotal(totalQuery));
+  return resolveListTotal(itemsQuery, exactTotal(totalQuery), { limit, offset });
 };
 
 /** Matches proven addresses only: every `emailsTable` row is a proven, unique address. */

@@ -30,6 +30,7 @@ const cachedRows = new Map<string, { id: string; keys: { original: string }; cre
 vi.mock('~/modules/attachment/query', () => ({
   findAttachmentInCache: (id: string) => cachedRows.get(id),
   fetchAttachment: async () => null,
+  useCachedFileVersions: () => '',
 }));
 vi.mock('~/modules/attachment/dialog/open-attachment-dialog', () => ({ openAttachmentDialog: vi.fn() }));
 
@@ -109,7 +110,7 @@ describe('BlockNoteFullHtml media', () => {
     const card = (id: string, props: Record<string, unknown>) => ({
       id,
       type: 'linkCard',
-      props: { url: 'https://www.example.com/post', title: 'A post', fetchStatus: 'ok', ...props },
+      props: { url: 'https://www.example.com/post', title: 'A post', ...props },
       children: [],
     });
     const document = JSON.stringify([

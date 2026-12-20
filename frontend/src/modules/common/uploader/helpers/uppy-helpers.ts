@@ -2,7 +2,6 @@
 
 import { onlineManager } from '@tanstack/react-query';
 import { type Body, type Meta, Uppy } from '@uppy/core';
-import ImageEditor from '@uppy/image-editor';
 import ScreenCapture from '@uppy/screen-capture';
 import ThumbnailGenerator from '@uppy/thumbnail-generator';
 import Transloadit, { COMPANION_ALLOWED_HOSTS, COMPANION_URL } from '@uppy/transloadit';
@@ -21,7 +20,7 @@ import { isNetworkError } from '~/lib/api';
 import type { UploadStatus } from '~/modules/attachment/offline/attachments-db';
 import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
 import { freshAssemblyOptions } from '~/modules/common/uploader/helpers/fresh-assembly-options';
-import { getImageEditorOptions, isImageTemplate } from '~/modules/common/uploader/helpers/image-editor-options';
+import { isImageTemplate } from '~/modules/common/uploader/helpers/image-templates';
 import { prepareFilesForOffline, recordUploadsFailed, recordUploadsStored, storeUploadBlobs } from '~/modules/common/uploader/helpers/offline-files';
 import type { CustomUppy, CustomUppyFile, Plugins, UploadRestrictions, UploadTokenQuery } from '~/modules/common/uploader/types';
 import { getLocalUserDb } from '~/query/local-user-db';
@@ -81,7 +80,7 @@ export const createUppy = async (restrictions: UploadRestrictions, tokenQuery: U
   });
 
   // The rows show it, and the offline path stores it as the file's address
-  uppy.use(ThumbnailGenerator, { thumbnailWidth: 80, waitForThumbnailsBeforeUpload: false });
+  uppy.use(ThumbnailGenerator, { thumbnailWidth: 200, waitForThumbnailsBeforeUpload: false });
 
   uppy.on('upload', async (_uploadId, uploadFiles) => {
     // With cloud upload, localStatus is 'pending': offline the files wait for the connection
@@ -139,13 +138,15 @@ export const registerUppyPlugins = (uppy: CustomUppy, plugins: Plugins, template
     if (isImageTemplate(templateId)) webcamOptions.modes = ['picture'];
     uppy.use(Webcam, webcamOptions);
   }
-  if (plugins.includes('image-editor')) uppy.use(ImageEditor, getImageEditorOptions(templateId));
   if (plugins.includes('url')) uppy.use(Url, { companionUrl: COMPANION_URL, companionAllowedHosts: COMPANION_ALLOWED_HOSTS });
   if (plugins.includes('screen-capture')) uppy.use(ScreenCapture, { preferredVideoMimeType: webmVideo });
 };
 
-/** Adds the file a link points to, which Companion fetches; the Url plugin's own form calls the same method. */
-export const addLinkFile = (uppy: CustomUppy, link: string) => {
+/**
+ * Adds the file a link points to, which Companion fetches; the Url plugin's own form calls the same method.
+ * @returns the added file's id, or undefined when the link fails or a restriction refuses the file.
+ */
+export const addLinkFile = (uppy: CustomUppy, link: string): Promise<string | undefined> => {
   const plugin = uppy.getPlugin('Url');
   if (!plugin) throw new Error('Url plugin is not registered');
   // biome-ignore lint/complexity/useLiteralKeys: `addFile` is private in the plugin's types

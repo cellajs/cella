@@ -209,7 +209,7 @@ describe('usageDays', () => {
   ] as const)('names the day alone %s, and stamps none', async (_name, scope) => {
     const seeded = await seed();
 
-    expect(await usageDays(request(seeded, scope), at)).toEqual({ day: '2026-12-02' });
+    expect(usageDays(request(seeded, scope), at)).toEqual({ day: '2026-12-02' });
     expect(await storedPairs(seeded.userId, seeded.organizationId)).toEqual({ organization: undefined, user: { last: null, previous: null } });
   });
 
@@ -219,39 +219,44 @@ describe('usageDays', () => {
     const behind = { userId: ahead.userId, organizationId: (await createTestOrganization()).id };
     await baseDb.insert(activeDaysTable).values({ ...behind, lastDay: '2026-11-30' });
 
-    expect(await usageDays(request(ahead, { timeZone: 'Pacific/Kiritimati' }), at)).toEqual({
-      day: '2026-12-03',
-      previousDay: '2026-12-01',
-      previousProjectDay: '2026-12-01',
-    });
-    expect(await usageDays(request(behind, { timeZone: 'America/Los_Angeles' }), at)).toEqual({ day: '2026-12-02', previousDay: '2026-11-30' });
+    await vi.waitFor(() =>
+      expect(usageDays(request(ahead, { timeZone: 'Pacific/Kiritimati' }), at)).toEqual({
+        day: '2026-12-03',
+        previousDay: '2026-12-01',
+        previousProjectDay: '2026-12-01',
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(usageDays(request(behind, { timeZone: 'America/Los_Angeles' }), at)).toEqual({ day: '2026-12-02', previousDay: '2026-11-30' }),
+    );
     expect(await storedPairs(behind.userId, behind.organizationId)).toEqual({
       organization: { last: '2026-12-02', previous: '2026-11-30' },
       user: { last: '2026-12-03', previous: '2026-12-01' },
     });
   });
 
-  it('names the day alone when the stamp fails', async () => {
+  it('names the day alone after a failed stamp, and stamps no second time', async () => {
     const seeded = await seed({ last: '2026-12-01', previous: null });
-    vi.spyOn(baseDb, 'execute').mockRejectedValueOnce(new Error('database away'));
-    vi.spyOn(log, 'warn').mockImplementation(() => {});
+    const execute = vi.spyOn(baseDb, 'execute').mockRejectedValueOnce(new Error('database away'));
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {});
 
-    expect(await usageDays(request(seeded), at)).toEqual({ day: '2026-12-02' });
+    expect(usageDays(request(seeded), at)).toEqual({ day: '2026-12-02' });
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce());
+    expect(usageDays(request(seeded), at)).toEqual({ day: '2026-12-02' });
+    expect(execute).toHaveBeenCalledOnce();
   });
 
-  // A membership write holds the user's actors row until commit; the day's first response must not wait on that lock.
+  // A membership write holds the user's actors row until commit: the stamp waits on that lock, a response never does.
   it('names the day alone while a row lock holds the stamp, and the days once the stamp is done', async () => {
     const seeded = await seed({ last: '2026-12-01', previous: null });
 
     await baseDb.transaction(async (tx) => {
       await tx.update(actorsTable).set({ bindingsVersion: sql`gen_random_uuid()` }).where(eq(actorsTable.id, seeded.userId));
-      const started = Date.now();
-      expect(await usageDays(request(seeded), at)).toEqual({ day: '2026-12-02' });
-      expect(Date.now() - started).toBeLessThan(1_000);
+      expect(usageDays(request(seeded), at)).toEqual({ day: '2026-12-02' });
     });
 
     const answer = { day: '2026-12-02', previousDay: '2026-12-01', previousProjectDay: '2026-12-01' };
-    await vi.waitFor(async () => expect(await usageDays(request(seeded), at)).toEqual(answer));
+    await vi.waitFor(() => expect(usageDays(request(seeded), at)).toEqual(answer));
   });
 });
 
@@ -279,7 +284,14 @@ describe('a request span', async () => {
     return exported.filter((span) => span.attributes['organization.id'] === organizationId);
   };
 
-  it('stamps a day only where the span records, and names the days on it', async () => {
+  /** Sends until a span names `daysBefore`: a day's first request starts the stamp and names the day alone. */
+  const sendUntilNamed = (send: () => Promise<unknown>, organizationId: string, daysBefore: Record<string, string>) =>
+    vi.waitFor(async () => {
+      await send();
+      expect((await spansIn(organizationId)).at(-1)?.attributes).toMatchObject(daysBefore);
+    });
+
+  it('stamps a day only where the span records, and names the days from the next request on', async () => {
     const stored = { last: '2020-01-02', previous: '2020-01-01' };
     const { user, organization } = await seed(stored, { timeZone: 'UTC' });
     const path = { tenantId: organization.tenantId, organizationId: organization.id };
@@ -292,11 +304,15 @@ describe('a request span', async () => {
     const spans = await spansIn(organization.id);
     expect(spans).toHaveLength(1);
     expect(days).toContain(spans[0].attributes['usage.day']);
-    expect(spans[0].attributes).toMatchObject({ 'usage.previous_day': '2020-01-02', 'usage.previous_project_day': '2020-01-02' });
+    expect(spans[0].attributes['usage.previous_day']).toBeUndefined();
+    await sendUntilNamed(() => call(listAttachments, { path, headers }), organization.id, {
+      'usage.previous_day': '2020-01-02',
+      'usage.previous_project_day': '2020-01-02',
+    });
   });
 
   // The guards pass and the path's validation throws a 400, the lowest status a monitor counts as no usage.
-  it('names the day alone for a refused request and stamps none, and the next request names the day before', async () => {
+  it('names the day alone for a refused request and stamps none, and a later request names the day before', async () => {
     const stored = { last: '2020-01-02', previous: '2020-01-01' };
     const { user, organization } = await seed(stored, { timeZone: 'UTC' });
     const path = { tenantId: organization.tenantId, organizationId: organization.id };
@@ -305,15 +321,14 @@ describe('a request span', async () => {
     const refusedDays = await daysAround(() => call(getAttachment, { path: { ...path, attachmentId: 'not-an-id' }, headers }), 400);
     expect(await storedPairs(user.id, organization.id)).toEqual({ organization: stored, user: stored });
 
-    const days = await daysAround(() => call(listAttachments, { path, headers }));
-    const spans = await spansIn(organization.id);
-    expect(spans).toHaveLength(2);
-    const [refused, accepted] = [400, 200].map((status) => spans.find((span) => span.attributes['http.response.status_code'] === status));
+    await sendUntilNamed(() => call(listAttachments, { path, headers }), organization.id, {
+      'usage.previous_day': '2020-01-02',
+      'usage.previous_project_day': '2020-01-02',
+    });
+    const refused = (await spansIn(organization.id)).find((span) => span.attributes['http.response.status_code'] === 400);
     expect(refusedDays).toContain(refused?.attributes['usage.day']);
     expect(refused?.attributes['usage.previous_day']).toBeUndefined();
     expect(refused?.attributes['usage.previous_project_day']).toBeUndefined();
-    expect(days).toContain(accepted?.attributes['usage.day']);
-    expect(accepted?.attributes).toMatchObject({ 'usage.previous_day': '2020-01-02', 'usage.previous_project_day': '2020-01-02' });
   });
 
   // A monitor counts a user active through a person's proof alone.

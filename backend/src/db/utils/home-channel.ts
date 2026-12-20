@@ -2,9 +2,9 @@
 
 import { getColumns, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
-import { appConfig, type ChannelEntityType, hierarchy, type ProductEntityType } from 'shared';
+import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 
-/** SQL twin of `homeChannelOf`: both must pick the deepest non-null ancestor, or badges and inbox rows disagree. */
+/** SQL twin of the home `productLocationOf` gives a row: both must pick the deepest non-null ancestor, or badges and inbox rows disagree. */
 export function homeChannelIdSql(productType: ProductEntityType, table: AnyPgTable): SQL<string> {
   const columns: Partial<Record<string, PgColumn>> = getColumns(table);
   const ancestorColumns = hierarchy
@@ -13,17 +13,4 @@ export function homeChannelIdSql(productType: ProductEntityType, table: AnyPgTab
     .filter((column) => column !== undefined);
   if (ancestorColumns.length === 0) throw new Error(`homeChannelIdSql: ${productType} table carries no ancestor id column`);
   return sql<string>`COALESCE(${sql.join(ancestorColumns, sql`, `)})`;
-}
-
-/**
- * A product row's home channel, the row-side twin of `homeChannelIdSql`: its deepest non-null ancestor.
- * @throws Error when no ancestor id is set, which a row with its `organizationId` never reaches.
- */
-export function homeChannelOf(
-  productType: ProductEntityType,
-  row: Record<string, unknown> & { organizationId: string },
-): { channelId: string; channelType: ChannelEntityType } {
-  const [deepest] = hierarchy.resolveNonNullAncestors(productType, row);
-  if (!deepest) throw new Error(`homeChannelOf: ${productType} row carries no ancestor id`);
-  return { channelId: deepest.id, channelType: deepest.type };
 }

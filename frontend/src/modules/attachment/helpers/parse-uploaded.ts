@@ -16,7 +16,7 @@ const uploadIdOf = (originalId: UploadedOriginal['original_id']) => (Array.isArr
 
 const variantSteps = uploadTemplates.attachment.use.filter((step) => step !== ':original');
 
-/** Keys of one uploaded original and of the converted, preview and thumbnail variants made from it. */
+/** Keys of one uploaded original and of the converted, preview, thumbnail and waveform variants made from it. */
 export const uploadedFileKeys = (
   result: Partial<UploadResults<'attachment'>>,
   original: UploadedOriginal,
@@ -36,6 +36,8 @@ export const uploadedFileKeys = (
         if (url) keys.converted = url;
         convertedContentType = mime ?? null;
       }
+
+      if (step === 'waveform_audio' && url) keys.waveform = url;
 
       // `thumb_image_tiny` writes `thumbnail`: check it before the generic `thumb_` prefix, which writes `preview`.
       if (step === 'thumb_image_tiny') {

@@ -18,7 +18,7 @@ import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type TenantsTableBarProps = BaseTableBarProps<Tenant, TenantsRouteSearchParams>;
 
-export function TenantsTableBar({ selected, queryKey, searchVars, filters, setSearch, columnState, clearSelection }: TenantsTableBarProps) {
+export function TenantsTableBar({ selection, queryKey, searchVars, filters, setSearch, columnState }: TenantsTableBarProps) {
   const { t } = useTranslation();
   const total = useListQueryTotal(queryKey);
   const newsletterButtonRef = useRef<HTMLButtonElement>(null);
@@ -28,7 +28,7 @@ export function TenantsTableBar({ selected, queryKey, searchVars, filters, setSe
     onChange: (kind) => setSearch({ kind }),
   });
 
-  const organizationIds = selected.flatMap(({ organization }) => (organization ? [organization.id] : []));
+  const organizationIds = selection.rows.flatMap(({ organization }) => (organization ? [organization.id] : []));
 
   const openNewsletterSheet = () => {
     const newsletterTabs: SheetTab[] = [
@@ -42,24 +42,23 @@ export function TenantsTableBar({ selected, queryKey, searchVars, filters, setSe
       triggerRef: newsletterButtonRef,
       title: <UnsavedBadge title={t('c:newsletter')} formId={newsletterFormId} />,
       description: t('c:newsletter.text'),
-      onClose: clearSelection,
+      onClose: selection.clear,
     });
   };
 
   return (
     <TableBarShell
-      {...{ filters, searchVars, total }}
+      {...{ filters, searchVars, total, queryKey }}
       viewMenu={columnState}
       resource="c:tenant"
       searchName="tenantSearch"
       searchFilters={searchFilters}
-      selection={{
-        count: selected.length,
-        onClear: clearSelection,
-        children: organizationIds.length > 0 && (
+      selection={selection}
+      selectionActions={
+        organizationIds.length > 0 && (
           <TableBarButton ref={newsletterButtonRef} onClick={openNewsletterSheet} label={t('c:newsletter')} icon={MailboxIcon} />
-        ),
-      }}
+        )
+      }
     />
   );
 }

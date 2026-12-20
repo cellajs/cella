@@ -2,7 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import type { ProductEntityType } from 'shared';
-import { shareCodeLength } from 'shared/share-link';
+import { linkCodeLength } from 'shared/short-link';
 import { stxIdsSchema } from '#/schemas/sync-transaction-schemas';
 
 const shareEndsAtSchema = z.union([
@@ -27,9 +27,7 @@ export const unshareBodySchema = z.object({ stx: stxIdsSchema.optional() });
 /** The answer of `~share`: the link, and the row as the write left it. */
 export const shareAnswerSchema = (entityType: ProductEntityType, entitySchema: z.ZodType) =>
   z.object({
-    link: z
-      .string()
-      .openapi({ description: 'The link that opens the row to whoever holds it, the same on each share of the row until the share ends.' }),
+    link: z.string().openapi({ description: "The row's short link, which opens the row to whoever holds it until the share ends." }),
     [entityType]: entitySchema,
   });
 
@@ -38,9 +36,12 @@ export const sharedQuerySchema = z
   .enum(['true', 'false'])
   .optional()
   .transform((value) => (value === undefined ? undefined : value === 'true'))
-  .openapi({ description: 'Only the rows a share link opens (true) or only the others (false); both when left out.' });
+  .openapi({ description: 'Only the shared rows (true) or only the others (false); both when left out.' });
 
-/** The share code a visitor presents. */
-export const shareCodeBodySchema = z.object({
-  shareCode: z.string().max(shareCodeLength).openapi({ description: 'The code of the share link, from the fragment of the page it opens.' }),
+/** The link code a visitor presents. */
+export const linkCodeBodySchema = z.object({
+  linkCode: z
+    .string()
+    .max(linkCodeLength)
+    .openapi({ description: "The code of the shared row's short link, from the fragment of the page it opens." }),
 });

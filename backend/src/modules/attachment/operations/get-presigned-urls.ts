@@ -24,11 +24,12 @@ interface PresignedUrlsResult {
   refusedIds: string[];
 }
 
-/** A preview or thumbnail is an image the pipeline wrote, typed by its key's extension. */
+/** A preview or thumbnail is an image the pipeline wrote, typed by its key's extension; a waveform is JSON, which downloads. */
 const declaredTypeOf = (attachment: AttachmentModel, variant: AttachmentVariant): string | null => {
   const key = attachment.keys[variant];
   if (key === undefined || variant === 'original') return attachment.contentType;
   if (variant === 'converted') return attachment.convertedContentType;
+  if (variant === 'waveform') return 'application/json';
   return `image/${key.slice(key.lastIndexOf('.') + 1)}`;
 };
 
@@ -114,7 +115,7 @@ const isFileOf = (entityType: ProductEntityType, row: Record<string, unknown> & 
 };
 
 /**
- * Signs only the files of the row a visitor's share code opens; no URL outlives the share's end.
+ * Signs only the files of the shared row whose link code a visitor presents; no URL outlives the share's end.
  * @returns Undefined when the code opens no row of `entityType` in the tenant, or the share ends within a second.
  */
 export async function presignSharedFilesOp(

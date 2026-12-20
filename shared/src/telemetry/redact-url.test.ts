@@ -25,12 +25,12 @@ describe('redactUrl', () => {
       expect(redactUrl('/auth/invoke-token//tok_123')).toBe('/auth/invoke-token//[REDACTED]');
     });
 
-    it('redacts the code of a share link the edge sent on to /links, with or without its label', () => {
+    it('redacts the code of a short link the edge sent on to /links, with or without its label', () => {
       expect(redactUrl('/api/links/4k2v9q7m1x0b/a7')).toBe('/api/links/[REDACTED]/a7');
       expect(redactUrl('https://api.example.com/links/4k2v9q7m1x0b?utm=x')).toBe('https://api.example.com/links/[REDACTED]?utm=x');
     });
 
-    it('redacts the code in the fragment of the page a share link opens', () => {
+    it('redacts the code in the fragment of the page a shared row opens to a visitor', () => {
       expect(redactUrl('https://example.com/share/abc123/attachment#code=4k2v9q7m1x0b')).toBe(
         'https://example.com/share/abc123/attachment#code=[REDACTED]',
       );

@@ -102,5 +102,5 @@ export const findListedOrganizations = async (ctx: UserContext, { field, directi
     .orderBy(...getOrderColumns({ field, direction, columns: sortColumns, tieBreaker: organizationsTable.id }))
     .limit(page.limit)
     .offset(page.offset);
-  return resolveListTotal(itemsQuery, total);
+  return resolveListTotal(itemsQuery, total, page);
 };

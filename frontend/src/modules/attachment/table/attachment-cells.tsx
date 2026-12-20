@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { useNavigate } from '@tanstack/react-router';
-import { CircleAlertIcon, CloudOffIcon, CloudUploadIcon, DownloadIcon, LoaderIcon } from 'lucide-react';
+import { CircleAlertIcon, CloudOffIcon, CloudUploadIcon, DownloadIcon, ExternalLinkIcon, LinkIcon, LoaderIcon } from 'lucide-react';
 import type { MouseEvent, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';
@@ -9,6 +9,7 @@ import { textFromDocument } from 'shared/documents/text-from-block';
 import { openAttachmentDescriptionSheet } from '~/modules/attachment/attachment-description-sheet';
 import { openAttachmentDialogSearch } from '~/modules/attachment/dialog/params';
 import { getCloudUrl } from '~/modules/attachment/file-url';
+import { isLinkAttachment, type LinkAttachment } from '~/modules/attachment/helpers/link-attachment';
 import { isPendingUpload, pendingUploadMessage } from '~/modules/attachment/helpers/pending-uploads';
 import { useAttachmentUrl } from '~/modules/attachment/hooks/use-attachment-url';
 import { useBlobUploadStatus } from '~/modules/attachment/hooks/use-blob-upload-status';
@@ -29,7 +30,42 @@ interface AttachmentCellProps {
   tabIndex: number;
 }
 
+const linkThumbnailClass = 'size-8 shrink-0 rounded-md transition-transform sm:group-hover/cell-button:scale-110';
+
+/** A link's cell opens the page in a new browser tab: the row holds no file to open or save. */
+function LinkCell({ row, tabIndex, download = false }: { row: LinkAttachment; tabIndex: number; download?: boolean }) {
+  const { t } = useTranslation();
+  const { url, image, icon } = row.linkCard;
+  const picture = image ?? icon;
+  const label = t('c:open_link');
+  return (
+    <Button
+      variant="cell"
+      size="cell"
+      tabIndex={tabIndex}
+      className="justify-center"
+      aria-label={download ? label : row.name}
+      {...(download && { 'data-tooltip': 'true', 'data-tooltip-content': label })}
+      render={<a href={url} target="_blank" rel="noopener noreferrer" />}
+    >
+      {download ? (
+        <ExternalLinkIcon />
+      ) : picture ? (
+        <img src={picture} alt="" className={cn(linkThumbnailClass, 'bg-muted object-cover')} draggable={false} />
+      ) : (
+        <span className={cn(linkThumbnailClass, 'bg-foreground/5 flex items-center justify-center')}>
+          <LinkIcon className="size-5" />
+        </span>
+      )}
+    </Button>
+  );
+}
+
 export function ThumbnailCell({ row, tabIndex }: AttachmentCellProps) {
+  return isLinkAttachment(row) ? <LinkCell row={row} tabIndex={tabIndex} /> : <FileThumbnailCell row={row} tabIndex={tabIndex} />;
+}
+
+function FileThumbnailCell({ row, tabIndex }: AttachmentCellProps) {
   const { id, filename, contentType, groupId } = row;
   const navigate = useNavigate();
 
@@ -41,7 +77,12 @@ export function ThumbnailCell({ row, tabIndex }: AttachmentCellProps) {
 
   return (
     <Button variant="cell" size="cell" tabIndex={tabIndex} className="relative justify-center" aria-label={filename} onClick={handleClick}>
-      <MediaThumbnail name={filename} url={url} contentType={contentType} />
+      <MediaThumbnail
+        name={filename}
+        url={url}
+        contentType={contentType}
+        className="sm:group-hover/row:bg-foreground/10 transition-transform sm:group-hover/cell-button:scale-110"
+      />
       <UploadStatusBadge row={row} />
     </Button>
   );
@@ -92,6 +133,10 @@ async function saveAttachment(row: Attachment, download: (url: string, filename:
 }
 
 export function DownloadCell({ row, tabIndex }: AttachmentCellProps) {
+  return isLinkAttachment(row) ? <LinkCell row={row} tabIndex={tabIndex} download /> : <FileDownloadCell row={row} tabIndex={tabIndex} />;
+}
+
+function FileDownloadCell({ row, tabIndex }: AttachmentCellProps) {
   const { t } = useTranslation();
   const { download, isInProgress } = useDownloader();
   const { hasLocalBlob } = useBlobUploadStatus(row.id);

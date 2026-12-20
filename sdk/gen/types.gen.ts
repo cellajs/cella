@@ -150,11 +150,11 @@ export type Attachment = {
   linkCode: string;
   number: number;
   /**
-   * Whether a share link opens the file to whoever holds the link, which no read of the file carries.
+   * Whether the file's short link opens it to whoever holds the link.
    */
   shared: boolean;
   /**
-   * When the share link stops opening the file; null for a share without an end.
+   * When the share ends; null for a share without an end.
    */
   shareEndsAt: string | null;
   /**
@@ -174,14 +174,64 @@ export type Attachment = {
   convertedContentType: string | null;
   size: number;
   /**
-   * Storage keys by variant name; only generated variants are present.
+   * Storage keys by variant name; only generated variants are present, and a link holds none.
    */
   keys: {
-    original: string;
+    original?: string;
     preview?: string;
     thumbnail?: string;
     converted?: string;
+    waveform?: string;
   };
+  /**
+   * The card of the page a link attachment opens; null for a file. A link stores no file: its `contentType` is the link content type and its `size` is 0.
+   */
+  linkCard: {
+    /**
+     * The page the link opens
+     */
+    url: string;
+    /**
+     * Plain text; empty when the page names none
+     */
+    description: string;
+    /**
+     * The page's own name for its site, or else its hostname
+     */
+    publisher: string;
+    /**
+     * From the page's `og:type`
+     */
+    type: 'link' | 'article' | 'video';
+    /**
+     * Asset URL of the copy of the page's preview image
+     */
+    image: string | null;
+    /**
+     * Asset URL of the copy of the page's icon
+     */
+    icon: string | null;
+    /**
+     * Pixel width of `image`, 0 when unknown
+     */
+    width: number;
+    /**
+     * Pixel height of `image`, 0 when unknown
+     */
+    height: number;
+    /**
+     * When the API read the page
+     */
+    fetchedAt: string;
+  } | null;
+  /**
+   * When the file was last replaced; null for the file as uploaded. A client that keeps a copy of the file fetches it again when this changes.
+   */
+  fileReplacedAt: string | null;
+  /**
+   * Who last replaced the file; null for the file as uploaded.
+   */
+  fileReplacedBy: ActorRef | null;
   /**
    * When the file became readable beyond its uploader; null while only a draft row holds it.
    */
@@ -1097,7 +1147,7 @@ export type ListAttachmentsData = {
       | 'contentType desc';
     channelId?: string;
     /**
-     * Only the rows a share link opens (true) or only the others (false); both when left out.
+     * Only the shared rows (true) or only the others (false); both when left out.
      */
     shared?: 'true' | 'false';
   };
@@ -1172,7 +1222,7 @@ export type PresignAttachmentUrlsData = {
   body: {
     items: Array<{
       attachmentId: string;
-      variant?: 'original' | 'preview' | 'thumbnail' | 'converted';
+      variant?: 'original' | 'preview' | 'thumbnail' | 'converted' | 'waveform';
     }>;
   };
   path: {
@@ -1223,7 +1273,7 @@ export type PresignAttachmentUrlsResponses = {
   200: {
     results: Array<{
       attachmentId: string;
-      variant: 'original' | 'preview' | 'thumbnail' | 'converted';
+      variant: 'original' | 'preview' | 'thumbnail' | 'converted' | 'waveform';
       url: string;
     }>;
     /**
@@ -1380,19 +1430,61 @@ export type BatchCreateAttachmentsData = {
     contentType: string;
     size: number;
     /**
-     * Storage keys by variant name; only generated variants are present.
+     * Storage keys by variant name; only generated variants are present, and a link holds none.
      */
     keys: {
-      original: string;
+      original?: string;
       preview?: string;
       thumbnail?: string;
       converted?: string;
+      waveform?: string;
     };
     groupId?: string | null;
     /**
      * MIME type of the server-converted variant; null when none.
      */
     convertedContentType?: string | null;
+    /**
+     * Creates a link: the item then holds no `keys`, and its `contentType` is the link content type.
+     */
+    linkCard?: {
+      /**
+       * The page the link opens
+       */
+      url: string;
+      /**
+       * Plain text; empty when the page names none
+       */
+      description: string;
+      /**
+       * The page's own name for its site, or else its hostname
+       */
+      publisher: string;
+      /**
+       * From the page's `og:type`
+       */
+      type: 'link' | 'article' | 'video';
+      /**
+       * Asset URL of the copy of the page's preview image
+       */
+      image: string | null;
+      /**
+       * Asset URL of the copy of the page's icon
+       */
+      icon: string | null;
+      /**
+       * Pixel width of `image`, 0 when unknown
+       */
+      width: number;
+      /**
+       * Pixel height of `image`, 0 when unknown
+       */
+      height: number;
+      /**
+       * When the API read the page
+       */
+      fetchedAt: string;
+    };
     /**
      * Create unpublished, for an upload into a document that is not published: the file stays its uploader's until the document publishes it.
      */
@@ -1556,6 +1648,7 @@ export type LinkAttachmentKeysData = {
       preview?: string;
       thumbnail?: string;
       converted?: string;
+      waveform?: string;
     };
     convertedContentType?: string | null;
   };
@@ -1623,6 +1716,92 @@ export type LinkAttachmentKeysResponses = {
 };
 
 export type LinkAttachmentKeysResponse = LinkAttachmentKeysResponses[keyof LinkAttachmentKeysResponses];
+
+export type ReplaceAttachmentFileData = {
+  body: {
+    keys: {
+      original: string;
+      preview?: string;
+      thumbnail?: string;
+      converted?: string;
+      waveform?: string;
+    };
+    /**
+     * The attachment's `keys.original` as the client last read it: a replace of a file someone else replaced since is refused.
+     */
+    replacesKey: string;
+    filename: string;
+    contentType: string;
+    /**
+     * Bytes of the original; the stored object's size replaces it where the API reads the bucket.
+     */
+    size: number;
+    convertedContentType: string | null;
+  };
+  headers?: {
+    /**
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    tenantId: string;
+    organizationId: string;
+    attachmentId: string;
+  };
+  query?: never;
+  url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:replace-file';
+};
+
+export type ReplaceAttachmentFileErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Conflict
+   */
+  409: ConflictError;
+  /**
+   * Precondition failed
+   */
+  412: PreconditionFailedError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type ReplaceAttachmentFileError = ReplaceAttachmentFileErrors[keyof ReplaceAttachmentFileErrors];
+
+export type ReplaceAttachmentFileResponses = {
+  /**
+   * Attachment with its new file
+   */
+  200: Attachment;
+};
+
+export type ReplaceAttachmentFileResponse = ReplaceAttachmentFileResponses[keyof ReplaceAttachmentFileResponses];
 
 export type BatchDeleteAttachmentsData = {
   body: {
@@ -1771,11 +1950,11 @@ export type ShareAttachmentError = ShareAttachmentErrors[keyof ShareAttachmentEr
 
 export type ShareAttachmentResponses = {
   /**
-   * Share link
+   * Shared row
    */
   200: {
     /**
-     * The link that opens the row to whoever holds it, the same on each share of the row until the share ends.
+     * The row's short link, which opens the row to whoever holds it until the share ends.
      */
     link: string;
     attachment: Attachment;
@@ -1861,9 +2040,9 @@ export type UnshareAttachmentResponse = UnshareAttachmentResponses[keyof Unshare
 export type OpenAttachmentShareData = {
   body: {
     /**
-     * The code of the share link, from the fragment of the page it opens.
+     * The code of the shared row's short link, from the fragment of the page it opens.
      */
-    shareCode: string;
+    linkCode: string;
   };
   path: {
     tenantId: string;
@@ -1909,9 +2088,50 @@ export type OpenAttachmentShareResponses = {
     convertedContentType: string | null;
     size: number;
     /**
-     * The stored files of the attachment a visitor may sign, `original` first.
+     * The card of the page a link attachment opens; null for a file.
      */
-    variants: Array<'original' | 'preview' | 'thumbnail' | 'converted'>;
+    linkCard: {
+      /**
+       * The page the link opens
+       */
+      url: string;
+      /**
+       * Plain text; empty when the page names none
+       */
+      description: string;
+      /**
+       * The page's own name for its site, or else its hostname
+       */
+      publisher: string;
+      /**
+       * From the page's `og:type`
+       */
+      type: 'link' | 'article' | 'video';
+      /**
+       * Asset URL of the copy of the page's preview image
+       */
+      image: string | null;
+      /**
+       * Asset URL of the copy of the page's icon
+       */
+      icon: string | null;
+      /**
+       * Pixel width of `image`, 0 when unknown
+       */
+      width: number;
+      /**
+       * Pixel height of `image`, 0 when unknown
+       */
+      height: number;
+      /**
+       * When the API read the page
+       */
+      fetchedAt: string;
+    } | null;
+    /**
+     * The stored files of the attachment a visitor may sign, `original` first; none for a link.
+     */
+    variants: Array<'original' | 'preview' | 'thumbnail' | 'converted' | 'waveform'>;
   };
 };
 
@@ -1920,16 +2140,16 @@ export type OpenAttachmentShareResponse = OpenAttachmentShareResponses[keyof Ope
 export type PresignAttachmentShareUrlsData = {
   body: {
     /**
-     * The code of the share link, from the fragment of the page it opens.
+     * The code of the shared row's short link, from the fragment of the page it opens.
      */
-    shareCode: string;
+    linkCode: string;
     /**
-     * The type of the row the share code opens, from the path of the page it opens.
+     * The type of the shared row, from the path of the page its short link opens.
      */
     entityType: 'attachment' | 'bundle';
     items: Array<{
       attachmentId: string;
-      variant?: 'original' | 'preview' | 'thumbnail' | 'converted';
+      variant?: 'original' | 'preview' | 'thumbnail' | 'converted' | 'waveform';
     }>;
   };
   path: {
@@ -1971,7 +2191,7 @@ export type PresignAttachmentShareUrlsResponses = {
   200: {
     results: Array<{
       attachmentId: string;
-      variant: 'original' | 'preview' | 'thumbnail' | 'converted';
+      variant: 'original' | 'preview' | 'thumbnail' | 'converted' | 'waveform';
       url: string;
     }>;
     /**
@@ -5464,7 +5684,7 @@ export type LocateLinkResponses = {
 
 export type LocateLinkResponse = LocateLinkResponses[keyof LocateLinkResponses];
 
-export type OpenShareLinkData = {
+export type OpenShortLinkData = {
   body?: never;
   path: {
     code: string;
@@ -5473,33 +5693,27 @@ export type OpenShareLinkData = {
   url: '/links/{code}';
 };
 
-export type OpenShareLinkErrors = {
+export type OpenShortLinkErrors = {
   /**
    * Bad request
    */
   400: BadRequestError;
-  /**
-   * Link refused
-   *
-   * A share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page.
-   */
-  404: unknown;
   /**
    * Too many requests
    */
   429: TooManyRequestsError;
 };
 
-export type OpenShareLinkError = OpenShareLinkErrors[keyof OpenShareLinkErrors];
+export type OpenShortLinkError = OpenShortLinkErrors[keyof OpenShortLinkErrors];
 
-export type OpenShareLinkResponses = {
+export type OpenShortLinkResponses = {
   /**
    * Success
    */
   200: unknown;
 };
 
-export type OpenLabeledShareLinkData = {
+export type OpenLabeledShortLinkData = {
   body?: never;
   path: {
     code: string;
@@ -5509,26 +5723,20 @@ export type OpenLabeledShareLinkData = {
   url: '/links/{code}/{label}';
 };
 
-export type OpenLabeledShareLinkErrors = {
+export type OpenLabeledShortLinkErrors = {
   /**
    * Bad request
    */
   400: BadRequestError;
-  /**
-   * Link refused
-   *
-   * A share code that opens nothing answers one page, the same bytes whatever the reason, which sends a browser on to the app's error page.
-   */
-  404: unknown;
   /**
    * Too many requests
    */
   429: TooManyRequestsError;
 };
 
-export type OpenLabeledShareLinkError = OpenLabeledShareLinkErrors[keyof OpenLabeledShareLinkErrors];
+export type OpenLabeledShortLinkError = OpenLabeledShortLinkErrors[keyof OpenLabeledShortLinkErrors];
 
-export type OpenLabeledShareLinkResponses = {
+export type OpenLabeledShortLinkResponses = {
   /**
    * Success
    */

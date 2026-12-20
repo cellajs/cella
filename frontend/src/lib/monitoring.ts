@@ -47,7 +47,7 @@ const traceTargets = () => [appConfig.apiUrl, appConfig.oauthUrl].map((url) => n
 const isPlainContainer = (value: unknown): value is object =>
   Array.isArray(value) || (typeof value === 'object' && value !== null && [Object.prototype, null].includes(Object.getPrototypeOf(value)));
 
-/** Redacts every string in place, breadcrumbs included: a URL can sit in any field, and its fragment can carry a handoff or share code. */
+/** Redacts every string in place, breadcrumbs included: a URL can sit in any field, and its fragment can carry a handoff or a shared row's link code. */
 const scrubStrings = <T extends object>(target: T, seen = new WeakSet<object>()): T => {
   if (seen.has(target)) return target;
   seen.add(target);
