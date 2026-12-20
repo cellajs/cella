@@ -14,10 +14,10 @@ interface ResolveChannelBySlugConfig<T extends { id: string; slug: string }, TPa
   /** The param that holds the channel's id or slug, rewritten to the slug once the channel resolves. */
   slugParam: keyof TParams;
   tenantId: string;
-  /** Finds the entity in a list cache. */
+  /** Finds the entity in a list or a detail of the cache. */
   findInCache: (idOrSlug: string, tenantId: string) => T | undefined;
   detailQueryOptions: (id: string) => QueryExecuteOptions<T, DefaultError, T, T, TQueryKey>;
-  /** Called only when no list cache holds the entity and the param is not an id. */
+  /** Called only when the cache holds no such entity and the param is not an id. */
   fetchBySlug: () => Promise<T>;
   /** The router's: `enter` refetches a stale cached entry in the background, and an entry this call primed refetches on any cause. */
   cause: RouteCause;

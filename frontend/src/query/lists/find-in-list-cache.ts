@@ -26,6 +26,12 @@ export function findCachedEntry<T extends { id: string }>(
     if (found) return { item: found, dataUpdatedAt: query.state.dataUpdatedAt };
   }
 
+  // A row no list holds, such as a channel opened by its id, sits in its detail alone
+  for (const { queryKey } of queryClient.getQueryCache().findAll({ queryKey: keys.detail.base })) {
+    const detail = queryClient.getQueryState<T>(queryKey);
+    if (detail?.data && matches(detail.data)) return { item: detail.data, dataUpdatedAt: detail.dataUpdatedAt };
+  }
+
   return undefined;
 }
 
