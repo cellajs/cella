@@ -8,12 +8,12 @@ import { stubLocalStorage } from '~/query/tests/query-client-env';
 
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
-  const roles = actual.createRoleRegistry(['member'] as const);
+  const roles = actual.createRoleRegistry(['member', 'participant'] as const);
   const hierarchy = actual
     .createEntityHierarchy(roles)
     .user()
     .organization({ roles: roles.all })
-    .channel('project', { parent: 'organization', roles: roles.all })
+    .channel('project', { parent: 'organization', roles: [roles.member] })
     .product('attachment', { parent: 'project' })
     .build();
   return {

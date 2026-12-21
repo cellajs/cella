@@ -52,12 +52,8 @@ interface MockMembershipBaseOptions {
   role?: EntityRole;
 }
 
-/** For an organization with a channel below, skips its least role, which a membership below gives, unless no other role is left. */
-const randomRole = (channelType: ChannelEntityType) => {
-  const roles = hierarchy.getRoles(channelType);
-  const drawn = channelType === 'organization' && hierarchy.channelTypes.length > 1 ? roles.slice(0, -1) : roles;
-  return faker.helpers.arrayElement(drawn.length ? drawn : roles);
-};
+/** Skips `participant`, which a membership below gives. */
+const randomRole = (channelType: ChannelEntityType) => faker.helpers.arrayElement(hierarchy.getInviteRoles(channelType));
 
 const generateMembershipBase = (options: MockMembershipBaseOptions = {}): MembershipRowBase => {
   const channelType = options.channelType ?? 'organization';

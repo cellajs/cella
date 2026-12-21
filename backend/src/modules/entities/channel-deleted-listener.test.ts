@@ -8,11 +8,12 @@ import './entities-listeners';
 // A project stands in for an app's channels.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
+  const roles = actual.createRoleRegistry(['admin', 'member', 'participant'] as const);
   const hierarchy = actual
-    .createEntityHierarchy(actual.roles)
+    .createEntityHierarchy(roles)
     .user()
-    .organization({ roles: actual.roles.all, elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })
-    .channel('project', { parent: 'organization', roles: actual.roles.all })
+    .organization({ roles: roles.all, elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })
+    .channel('project', { parent: 'organization', roles: [roles.admin, roles.member] })
     .product('attachment', { parent: 'organization', ...(actual.hierarchy.canDraft('attachment') && { drafts: true as const }) })
     .build();
   return {

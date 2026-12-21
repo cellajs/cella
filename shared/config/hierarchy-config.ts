@@ -20,8 +20,7 @@ export const roles = createRoleRegistry(['admin', 'member'] as const);
 export const hierarchy = createEntityHierarchy(roles)
   .user()
   // Only org admins are elevated: their product grants reach rows homed anywhere in the org, a member's
-  // only rows homed at the organization. Elevating the last role gives every member of a channel below
-  // the role's product grants in all its siblings.
+  // only rows homed at the organization. Once a channel sits below, the roles end in `participant`.
   .organization({ roles: ['admin', 'member'], elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })
   .product('attachment', { parent: 'organization', drafts: true })
   .product('bundle', { parent: 'organization' })

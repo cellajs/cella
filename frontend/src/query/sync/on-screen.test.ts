@@ -8,14 +8,14 @@ import { stubLocalStorage } from '~/query/tests/query-client-env';
 // A synthetic hierarchy from the real builder: the template has no sub-org channels.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
-  const roles = actual.createRoleRegistry(['member'] as const);
+  const roles = actual.createRoleRegistry(['member', 'participant'] as const);
   const hierarchy = actual
     .createEntityHierarchy(roles)
     .user()
     .organization({ roles: roles.all })
-    .channel('course', { parent: 'organization', roles: roles.all })
-    .channel('project', { parent: 'course', roles: roles.all })
-    .channel('team', { parent: 'project', roles: roles.all })
+    .channel('course', { parent: 'organization', roles: [roles.member] })
+    .channel('project', { parent: 'course', roles: [roles.member] })
+    .channel('team', { parent: 'project', roles: [roles.member] })
     .product('task', { parent: 'team' })
     .build();
   return {

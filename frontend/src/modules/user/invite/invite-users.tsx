@@ -110,7 +110,7 @@ function RoleHelp({ entityType }: { entityType: ChannelEntityType }) {
 
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 pt-1">
-      {hierarchy.getRoles(entityType).map((role) => (
+      {hierarchy.getInviteRoles(entityType).map((role) => (
         <Fragment key={role}>
           <dt className="font-medium">{t(`c:${role}`)}</dt>
           <dd>{t(`c:role_description.${role}`)}</dd>
@@ -139,7 +139,7 @@ function InviteRoleField({ form, channel, draft }: InviteRoleFieldProps) {
           <FormLabel nativeLabel={false} help={<RoleHelp entityType={channel.entityType} />}>
             {t('c:join_as')}
           </FormLabel>
-          <SelectRoleRadio value={value} onChange={onChange} options={hierarchy.getRoles(channel.entityType)} />
+          <SelectRoleRadio value={value} onChange={onChange} options={hierarchy.getInviteRoles(channel.entityType)} />
           {isUnpublishedDraft(channel) && (
             <Alert variant="info">
               <ClockIcon />

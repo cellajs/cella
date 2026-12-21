@@ -14,6 +14,7 @@ export type { EntityHierarchy } from './src/config-builder/entity-hierarchy.ts';
 export {
   createEntityHierarchy,
   createRoleRegistry,
+  participantRole,
 } from './src/config-builder/entity-hierarchy.ts';
 
 export { entityIdColumnKey, entityIdColumnName } from './src/config-builder/entity-id-column.ts';

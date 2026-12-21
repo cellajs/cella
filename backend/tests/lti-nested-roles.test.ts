@@ -17,8 +17,9 @@ vi.mock('shared', async (importOriginal) => {
   const editors = new Set(['admin', 'staff', 'owner']);
   const rules = configureDeepPermissions(({ entityType, channels }) => {
     if (!['organization', 'course', 'courseSection', 'project'].includes(entityType)) return;
+    // The template sets the participant's cell and refuses a row for it.
     for (const roles of Object.values(channels))
-      for (const [role, build] of Object.entries(roles)) build({ read: 1, update: editors.has(role) ? 1 : 0 });
+      for (const [role, build] of Object.entries(roles)) if (role !== 'participant') build({ read: 1, update: editors.has(role) ? 1 : 0 });
   }, nested);
   const idColumns: Record<string, string> = { organization: 'organizationId', course: 'courseId', courseSection: 'courseSectionId' };
   return {

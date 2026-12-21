@@ -186,8 +186,13 @@ export const projectsTable = snakeCase.table('projects', { ...channelColumns('pr
 export const channelShapeEdits: readonly ShapeEdit[] = [
   {
     file: 'shared/config/hierarchy-config.ts',
+    from: "createRoleRegistry(['admin', 'member'] as const)",
+    to: "createRoleRegistry(['admin', 'member', 'participant'] as const)",
+  },
+  {
+    file: 'shared/config/hierarchy-config.ts',
     from: ".organization({ roles: ['admin', 'member'], elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })",
-    to: ".organization({ roles: ['admin', 'member'], elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })\n  .channel('project', { parent: 'organization', roles: [roles.admin, roles.member] })",
+    to: ".organization({ roles: ['admin', 'member', 'participant'], elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })\n  .channel('project', { parent: 'organization', roles: [roles.admin, roles.member] })",
   },
   {
     file: 'shared/config/hierarchy-config.ts',

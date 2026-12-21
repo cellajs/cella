@@ -187,7 +187,7 @@ The mapping gets the roles as the platform sent them. Canvas sends the instituti
 
 A person a context provisions also becomes a member of the organization, at its least role ([Federations](./PERMISSIONS.md#the-policy-consulted)). A membership of the organization they hold already keeps its role.
 
-A launch in a context below the organization opens that context's channel, and no other channel or person of the organization. The backend does not start with the `lti` sign-in method on while a channel sits below the organization and the organization's least role is elevated or grants anything on people or on those channels ([What members see](./PERMISSIONS.md#what-members-see)).
+A launch in a context below the organization opens that context's channel, and no other channel or person of the organization: the person is a participant there ([What members see](./PERMISSIONS.md#what-members-see)).
 
 A launch without a context provisions nobody new. It signs in a person this tenant already knows from the same platform as a member of the organization, from a launch in a context or an import, and changes no membership, role or seat. Anyone else gets a page that asks them to open the app once from another page that shows it.
 

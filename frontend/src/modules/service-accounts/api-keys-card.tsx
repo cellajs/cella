@@ -29,7 +29,7 @@ import { Button } from '~/modules/ui/button';
 import { FormField, FormItem, FormLabel } from '~/modules/ui/form';
 import { formResolver } from '~/utils/form-resolver';
 
-const defaultKeyRole = hierarchy.getLeastPrivilegedRole('organization');
+const defaultKeyRole = hierarchy.getLeastInviteRole('organization');
 
 const formSchema = zCreateServiceAccountBody.pick({ name: true, role: true });
 
@@ -50,7 +50,7 @@ function CreateApiKeyForm({ organization, onCreated }: CreateApiKeyFormProps) {
   const { mutateAsync: create, isPending } = useCreateServiceAccountMutation();
 
   // The backend caps the role at the maker's own; the form offers no role it would refuse.
-  const grantableRoles = hierarchy.getRoles('organization').filter((role) => canGrantRole(role, organization));
+  const grantableRoles = hierarchy.getInviteRoles('organization').filter((role) => canGrantRole(role, organization));
 
   const form = useForm<FormValues>({ resolver: formResolver(formSchema), defaultValues: { name: '', role: defaultKeyRole } });
   const { isDirty } = useFormState({ control: form.control });

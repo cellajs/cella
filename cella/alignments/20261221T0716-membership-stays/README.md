@@ -27,9 +27,8 @@ No script: manual.
 
 1. `shared/config/hierarchy-config.ts`: delete `broughtAlongRole` from `.organization()`. The last role of `roles` is the one given.
 2. Run `pnpm generate`. It writes `ALTER TABLE "memberships" DROP COLUMN "brought_along";` and needs no hints. Rows that held `true` become memberships like any other.
-3. Own code that read `broughtAlong` on a membership drops the read. `broughtAlongOrganizationRole()` is `hierarchy.getLeastPrivilegedRole('organization')`, `organizationMembershipBroughtAlong` is `organizationMembershipFor`, and `validateBroughtAlongRoleOpensNothing` is `validateLeastRoleOpensNothing`.
-4. An app with `lti` on in some mode: `validateLeastRoleOpensNothing` judges the organization's last role at boot once a channel sits below the organization. That role is not elevated and grants nothing on `user` or on those channels.
-5. An app that sets its own `clientCacheVersion` raises it.
+3. Own code that read `broughtAlong` on a membership drops the read. `broughtAlongOrganizationRole()` is `hierarchy.getLeastPrivilegedRole('organization')`, `organizationMembershipBroughtAlong` is `organizationMembershipFor`, and `validateBroughtAlongRoleOpensNothing` is gone: the participant-role alignment makes that role `participant`.
+4. An app that sets its own `clientCacheVersion` raises it.
 
 ## Verify
 

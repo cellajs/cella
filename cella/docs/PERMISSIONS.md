@@ -23,6 +23,7 @@ list asks it what an access reads, gets grants back as data, and the backend wri
 | **Membership** | A user's role on one channel. |
 | **Grant** | What a role gives for one action on the rows of an entity type, in the channels it is held in: every row there, or those a row condition matches. |
 | **Elevated role** | A role whose grants on products and people also reach the rows homed below its channel. |
+| **Participant** | The organization's last role in an app with a channel below it: reads the organization itself and nothing else. |
 | **Actor** | Who acts: a user or a service account. |
 | **Binding** | A role on a channel, whoever holds it: a membership for a user, a stored binding for a service account. |
 | **Row to check** | What is acted on: entity type, optional id, its ancestor channel ids, optionally the row's fields. |
@@ -139,7 +140,7 @@ A channel has no home: a grant above it counts in full for it.
 
 Say your app makes projects the parent of attachments. An organization member then opens a project's attachments only through a role in that project, and an elevated organization admin opens them all.
 
-A membership is written through a path its channel's managers allow, such as an invitation. A first membership in a channel below the organization also gives a membership of the organization, at its least role, which stays until someone removes it.
+A membership is written through a path its channel's managers allow, such as an invitation. A first membership in a channel below the organization also makes the person a participant of the organization, which stays until someone removes it.
 
 You declare a channel's roles from most to least privileged, the elevated ones first, and that order is their rank. The configuration refuses to load when its cells contradict the rank: a later role may hold no channel or people cell an earlier one lacks, and the least role no cell of any type that another role lacks. The rank decides who may grant what:
 
@@ -152,6 +153,8 @@ You declare a channel's roles from most to least privileged, the elevated ones f
 - **Any role:** an elevated role above the channel.
 - **Federations:** an LTI provisioning and an institution sign-in give the organization's least role. The backend does not start with `lti` or `sso` on while that role administers anything: is elevated, or holds an `update` or `delete` cell on its channel or one below.
 - **Service accounts:** the same rules hold for creating one, issuing or rolling its keys and re-enabling it.
+
+An organization with a channel below it declares `participant` as its last role. The template gives that role one cell, `read` on the organization, and the configuration refuses any other.
 
 ## The permission returned
 
@@ -225,7 +228,7 @@ A role's `read` on `user` decides whom its holders see. Someone sees a person wh
 - An elevated role sees the members of its channel and everything below it.
 - Everyone sees themselves, and a system admin sees every account in the users table and the user search.
 
-Someone who is in the organization only through a channel holds the organization's least role, and that role decides what they see there. If you give that role no grant on people or on the channels below, such a person sees the people of their channels alone. A role for people invited to the organization itself can see more.
+Someone who is in the organization only through a channel is a participant: they see the people of their channels alone. A role for people invited to the organization itself can see more.
 
 The people a member sees show their `UserBase` fields, email address included: in member lists, on their profile and in the user search, which matches name and address. They also show `lastSeenAt`, when the user was last active in any of their tenants.
 

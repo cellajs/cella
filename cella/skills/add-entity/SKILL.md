@@ -50,8 +50,8 @@ decides whether an upgrade touches it: a file with `.app.` in its name is the ap
 1. `shared/config/hierarchy-config.ts`: `.product('<name>', { parent: '<channel>' })` or
    `.channel('<name>', { parent, roles })`, after its parent. Roles come from the
    `roles` registry at the top of the file, listed most privileged first: that order decides who may grant
-   what, since nobody hands out a role above their own. A first membership in a channel below the organization
-   also gives the organization's last role.
+   what, since nobody hands out a role above their own. Once a channel sits below the organization, the
+   organization declares `participant` last, the role a first membership below gives, and writes no policy row for it.
 2. `shared/config/permissions-config.ts`: a `case '<name>'` with one line per channel and role (`1`
    allow, `0` deny, `'own'` creator only). A type without a case fails the type check (`unhandled`).
    The model: [Permissions](../../docs/PERMISSIONS.md).

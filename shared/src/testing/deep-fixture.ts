@@ -20,10 +20,10 @@ export type DeepNullableAncestor = 'project' | 'courseSection' | 'course';
 export type DeepProductType = 'item' | 'task';
 export type DeepEntityType = 'user' | DeepChannelType | DeepProductType;
 
-export const deepRoles = createRoleRegistry(['admin', 'member', 'staff', 'student', 'owner', 'follower'] as const);
+export const deepRoles = createRoleRegistry(['admin', 'member', 'staff', 'student', 'owner', 'follower', 'participant'] as const);
 export type DeepRole = (typeof deepRoles.all)[number];
 
-/** The roles each channel level of the deep hierarchy declares. */
+/** The roles each channel level of the deep hierarchy declares, but the organization's last, `participant`, which takes no policy row. */
 export const deepChannelRoles = {
   organization: ['admin', 'member'],
   course: ['staff', 'student'],
@@ -45,7 +45,7 @@ export const makeDeepHierarchy = (
 ) =>
   createEntityHierarchy(deepRoles)
     .user()
-    .organization({ roles: deepChannelRoles.organization, elevated: elevated.organization })
+    .organization({ roles: [...deepChannelRoles.organization, 'participant'], elevated: elevated.organization })
     .channel('course', { parent: 'organization', roles: deepChannelRoles.course, elevated: elevated.course })
     .channel('courseSection', { parent: 'course', roles: deepChannelRoles.courseSection, elevated: elevated.courseSection })
     .channel('project', {

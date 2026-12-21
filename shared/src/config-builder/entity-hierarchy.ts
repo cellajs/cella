@@ -11,6 +11,9 @@ export function createRoleRegistry<const T extends readonly string[]>(roleNames:
 
 export type RoleFromRegistry<R extends { all: readonly string[] }> = R['all'][number];
 
+/** The organization's last role in a hierarchy with a channel below it; the template sets its cells. */
+export const participantRole = 'participant';
+
 /** The roles a channel declared, or every registry role for a type the map does not name. */
 export type DeclaredChannelRole<TRoleMap, TRoles extends { all: readonly string[] }, T extends string> = T extends keyof TRoleMap
   ? TRoleMap[T]
@@ -232,7 +235,43 @@ class EntityHierarchyBuilder<
   build(): EntityHierarchy<TRoles, TChannels, TProducts, TParentMap, TNullableMap, TRoleMap> {
     if (!this.entities.has('user')) throw new Error('EntityHierarchy: user() must be called before build()');
     if (!this.entities.has('organization')) throw new Error('EntityHierarchy: organization channel is required');
+    this.validateParticipant();
     return new EntityHierarchy(this.roles, this.entities);
+  }
+
+  /** `participant` is the organization's last role once a channel sits below it, and no other channel's role. */
+  private validateParticipant(): void {
+    const channels = [...this.entities].flatMap(([name, entry]) => (entry.kind === 'channel' ? [{ name, ...entry }] : []));
+    const channelBelow = channels.some(({ parent }) => parent !== null);
+    for (const { name, parent, roles, elevated, drafts } of channels) {
+      const position = roles.indexOf(participantRole);
+      if (parent !== null) {
+        if (position < 0) continue;
+        throw new Error(
+          `EntityHierarchy: channel "${name}" declares "${participantRole}", a role only the organization declares. Remove it from its roles.`,
+        );
+      }
+      if (!channelBelow && position >= 0) {
+        throw new Error(
+          `EntityHierarchy: the organization declares "${participantRole}" without a channel below it. ` +
+            'Remove the role, or declare a channel below the organization.',
+        );
+      }
+      if (channelBelow && position !== roles.length - 1) {
+        throw new Error(
+          `EntityHierarchy: an organization with a channel below it declares "${participantRole}" as its last role. ` +
+            `Add "${participantRole}" to the role registry and end the organization's roles with it.`,
+        );
+      }
+      if (channelBelow && roles.length < 2) {
+        throw new Error(`EntityHierarchy: the organization declares only "${participantRole}". Declare a role above it.`);
+      }
+      if (elevated?.includes(participantRole) || drafts?.prepareRoles.includes(participantRole)) {
+        throw new Error(
+          `EntityHierarchy: "${participantRole}" holds no product grants and prepares no drafts. Remove it from elevated and prepareRoles.`,
+        );
+      }
+    }
   }
 
   private validateName(name: string): void {
@@ -379,9 +418,26 @@ export class EntityHierarchy<
     return entry?.kind === 'channel' ? (entry.roles as readonly DeclaredChannelRole<TRoleMap, TRoles, T>[]) : [];
   };
 
+  /** {@link getRoles} without `participant`: the roles an invitation, service account or API key form offers. */
+  readonly getInviteRoles = <T extends string>(
+    channelType: T,
+  ): readonly Exclude<DeclaredChannelRole<TRoleMap, TRoles, T>, typeof participantRole>[] =>
+    this.getRoles(channelType).filter(
+      (role): role is Exclude<DeclaredChannelRole<TRoleMap, TRoles, T>, typeof participantRole> => role !== participantRole,
+    );
+
   /**
-   * Roles are declared most to least privileged: the last declared role is the one every inviter may assign, and the
-   * one a form preselects.
+   * The last of {@link getInviteRoles}: the role a form preselects.
+   * @throws Error for a type that is not a channel.
+   */
+  readonly getLeastInviteRole = <T extends string>(channelType: T): Exclude<DeclaredChannelRole<TRoleMap, TRoles, T>, typeof participantRole> => {
+    const role = this.getInviteRoles(channelType).at(-1);
+    if (!role) throw new Error(`Entity type '${channelType}' is not a channel or declares no roles`);
+    return role;
+  };
+
+  /**
+   * Roles are declared most to least privileged: the last declared role is the one every inviter may assign.
    * @throws Error for a type that is not a channel.
    */
   readonly getLeastPrivilegedRole = <T extends string>(channelType: T): DeclaredChannelRole<TRoleMap, TRoles, T> => {

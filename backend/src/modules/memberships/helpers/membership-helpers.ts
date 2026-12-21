@@ -3,7 +3,7 @@
 import { appConfig, type ChannelEntityType, type ChannelIdColumns, type EntityRole, hierarchy, type OrganizationRole } from 'shared';
 import type { EntityModel } from '#/tables';
 
-/** The organization membership a first membership in the channel also gives, at the least role; null for the organization's own. */
+/** The organization membership a first membership in the channel also gives, as a `participant`; null for the organization's own. */
 export const organizationMembershipFor = (channel: {
   entityType: string;
   organizationId?: unknown;

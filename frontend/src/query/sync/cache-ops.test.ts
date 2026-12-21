@@ -8,12 +8,12 @@ import type { SeqRange } from '~/query/lists/entity-query-registry';
 // 'task' is homed at a `project` channel to exercise home-list placement; the template only has org-homed attachments.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
-  const roles = actual.createRoleRegistry(['member'] as const);
+  const roles = actual.createRoleRegistry(['member', 'participant'] as const);
   const hierarchy = actual
     .createEntityHierarchy(roles)
     .user()
     .organization({ roles: roles.all })
-    .channel('project', { parent: 'organization', roles: roles.all })
+    .channel('project', { parent: 'organization', roles: [roles.member] })
     .product('task', { parent: 'project' })
     .product('comment', { parent: 'organization' })
     .build();

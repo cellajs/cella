@@ -1,15 +1,6 @@
 // review:unreviewed
 
-import {
-  type ChannelEntityType,
-  type EntityHierarchy,
-  type EntityType,
-  hierarchy,
-  type PolicyMatrix,
-  policyMatrix,
-  type RestrictionCap,
-  resolveHierarchy,
-} from 'shared';
+import { type ChannelEntityType, hierarchy, type RestrictionCap } from 'shared';
 import type { DbContext } from '#/core/context';
 import type { ActorId, UserId } from '#/db/utils/ids';
 import { type LtiRoleFacts, ltiContextRole } from '#/modules/auth/flows/lti/lti-context-channel.app';
@@ -23,30 +14,7 @@ import { insertMemberships } from '#/modules/memberships/operations/insert-membe
 import { hasFreeSeats } from '#/modules/memberships/operations/organization-seats';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { findIdentityBySubject, lockIdentityKey, updateIdentity } from '#/modules/user/identities-queries';
-import { roleCells } from '#/permissions/federation-roles';
 import { log } from '#/utils/logger';
-
-/**
- * In a hierarchy with a channel below the organization, refuses an organization least role that is elevated or grants
- * anything on `user` or on the channels below. A launch in such a channel gives that role, and opens the channel and
- * nothing else of the organization.
- * @throws Error naming the organization role and each cell that grants.
- */
-export const validateLeastRoleOpensNothing = (entityHierarchy: EntityHierarchy = hierarchy, policies: PolicyMatrix = policyMatrix) => {
-  const { hierarchy: resolved, channelEntityTypes } = resolveHierarchy(entityHierarchy);
-  const below = channelEntityTypes.filter((type) => type !== 'organization');
-  if (!below.length) return;
-  const organizationRole = resolved.getLeastPrivilegedRole('organization');
-  const judged: EntityType[] = ['user', ...below];
-  const refusal = (opens: string) =>
-    new Error(
-      `LTI tool: a membership below the organization gives organization role "${organizationRole}", which ${opens}. ` +
-        'Declare a last organization role that is not elevated and grants nothing on user or on the channels below the organization.',
-    );
-  if (resolved.elevatedRoles.has(`organization:${organizationRole}`)) throw refusal('is elevated');
-  const grants = roleCells(policies, `organization:${organizationRole}`, judged);
-  if (grants.length) throw refusal(`grants ${grants.join(', ')} at the organization`);
-};
 
 /** A person's organization membership. */
 type Seat = Pick<MembershipModel, 'id' | 'role'>;

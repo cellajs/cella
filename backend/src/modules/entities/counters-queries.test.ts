@@ -6,11 +6,11 @@ import { describe, expect, it } from 'vitest';
 // Counter recovery and CDC must use the same deepest non-null ancestor.
 describe('homeIdSql', () => {
   it('two-level hierarchy: a product whose parent is never null groups by that column alone', () => {
-    const roles = createRoleRegistry(['admin', 'member'] as const);
+    const roles = createRoleRegistry(['admin', 'member', 'participant'] as const);
     const h = createEntityHierarchy(roles)
       .user()
       .organization({ roles: roles.all })
-      .channel('project', { parent: 'organization', roles: roles.all })
+      .channel('project', { parent: 'organization', roles: [roles.admin, roles.member] })
       .product('task', { parent: 'project' })
       .build();
 
@@ -22,13 +22,13 @@ describe('homeIdSql', () => {
   });
 
   it('deep hierarchy: a product coalesces up to its first ancestor that is never null, a channel all of them', () => {
-    const roles = createRoleRegistry(['admin', 'member'] as const);
+    const roles = createRoleRegistry(['admin', 'member', 'participant'] as const);
     const h = createEntityHierarchy(roles)
       .user()
       .organization({ roles: roles.all })
-      .channel('course', { parent: 'organization', roles: roles.all })
-      .channel('courseSection', { parent: 'course', roles: roles.all })
-      .channel('project', { parent: 'courseSection', roles: roles.all })
+      .channel('course', { parent: 'organization', roles: [roles.admin, roles.member] })
+      .channel('courseSection', { parent: 'course', roles: [roles.admin, roles.member] })
+      .channel('project', { parent: 'courseSection', roles: [roles.admin, roles.member] })
       .product('item', { parent: 'project', nullableAncestors: ['project', 'courseSection'] })
       .build();
 
