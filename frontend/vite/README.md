@@ -1,37 +1,49 @@
 <!-- review:reviewed by:flipvanhaaren (2026-12-14, 5c121dc3) -->
-
 # Frontend Vite plugins
 
-The frontend Vite config treats documentation as content, not application source. Markdown and MDX files under `src/content/docs` become lazy React page chunks. Thin MDX pages may import repository pages so canonical engineering docs appear in the app without copying.
+The Vite setup treats documentation as content rather than application source. Markdown and MDX files under `src/content/docs` compile into lazy React page chunks. Thin MDX wrapper pages can import repository Markdown files directly so canonical engineering docs appear without duplication.
 
-`docs-frontmatter.ts` builds three virtual modules without importing page components: `virtual:docs-frontmatter` holds page metadata and headings for navigation; `virtual:docs-search-sections` holds bounded plaintext sections loaded only by search; `virtual:docs-sizes` holds each page's character and word count, loaded only by the pages table. Heading extraction must match the MDX `rehype-slug` config in `vite.config.ts`, including its `spy-` prefix and per-file GitHub slugger state.
+## Docs pipeline
 
-Wrapper pages combine their own metadata with imported repository pages. `updatedAt` is the newest of the frontmatter `updatedAt` stamp and the commit dates of the wrapper and imported bodies. A stamp written by the editor counts only until a later commit overtakes it. Filesystem mtime is the fallback for untracked files and repos without usable Git history. `git-updated-at.ts` resolves those dates.
+`docs-frontmatter.ts` generates three virtual modules without importing page components:
 
-The route map for imported repository pages derives from the wrapper pages' own imports (`repoDocRouteMap`). A moved page cannot leave a stale route.
+- `virtual:docs-frontmatter`: page metadata and headings for navigation.
+- `virtual:docs-search-sections`: bounded plaintext sections loaded lazily by search.
+- `virtual:docs-sizes`: per-page character and word counts loaded by the pages table.
 
-`changelog-releases.ts` reads the version and date of each release from the changelog the changelog page imports, and dates the release a build ships at the build: a release PR's heading carries the day it was opened. The service worker carries that list, and a waiting worker names its release to the reload prompt from it.
+Heading extraction must match the MDX `rehype-slug` config in `vite.config.ts`, including its `spy-` prefix and per-file GitHub slugger state.
 
-`llms-txt.ts` renders `llms.txt` and a Markdown copy of each page from the same walk, served in dev and emitted in a build for crawlers.
+Wrapper pages combine their frontmatter with imported repository docs. `git-updated-at.ts` resolves `updatedAt` as the newest of the frontmatter stamp and Git commit dates of both wrapper and imported files (an editor stamp applies until a later commit overtakes it, with filesystem mtime as fallback). `repoDocRouteMap` derives routes for imported repository docs from wrapper imports, preventing stale routes when pages move.
 
-Development builds add `docs-editor.ts`, which lets the pages table rewrite frontmatter and move files under `src/content/docs`. Moving a page changes its parent because the content directory is the hierarchy. Production builds have no editing endpoint, and neither has a dev server behind a tunnel, which serves any visitor. With `DEV_HOST` set, other machines see the docs but cannot edit them.
+`changelog-releases.ts` parses release versions and dates from the imported changelog and stamps the shipped build with the build date (release PR headings carry the PR open date). The service worker embeds this list, and a waiting service worker reports its release to the reload prompt from it.
 
-With `VITE_PAGE_EDITOR=true` in `frontend/.env`, the dev server also adds the in-page editor of `@cellajs/cli`: hold ⌥ (Alt) and click a paragraph, heading, list or table cell of a docs page to edit it in place. Leaving it writes that block to the file it came from, a page or an imported repository document. The editor leaves the generated changelog alone.
+`llms-txt.ts` emits `llms.txt` and a Markdown copy of each docs page from the same directory walk, served in dev and written to production builds for crawlers. `remark-link-repo-paths.ts` converts inline repo paths and relative links in imported docs into GitHub links after validating each target against the repository root; content-root pages keep app routes.
 
-The frontmatter watcher rebuilds the virtual indexes after each write and sends the new page index and sizes to the open app, which updates the table, the sidebar and the page in place. Only an edit to the root `index.mdx` reloads the app, as the docs config it holds is read once.
+Development builds add `docs-editor.ts` so the pages table can rewrite frontmatter and move files under `src/content/docs` (moving a file changes its parent because directory structure defines hierarchy). Production builds and tunnelled dev servers omit editing endpoints; setting `DEV_HOST` allows remote viewing without editing.
 
-`remark-link-repo-paths.ts` links inline repository paths and relative links in imported repository pages to GitHub, validating every target against the repository root first. Content-root pages keep their authored application routes.
+With `VITE_PAGE_EDITOR=true` in `frontend/.env`, dev mode enables `@cellajs/cli`'s in-page editor: hold ⌥ (Alt) and click a paragraph, heading, list, or table cell to edit inline. Blurring writes changes back to the source file (docs page or imported repo doc). The generated changelog is read-only.
 
-`locales-plugin.ts` is separate from the docs pipeline: at every start and build it writes `shared/locales/resources.gen.d.ts`, the English texts as types, and in dev the merged locale cache that i18n Ally reads (`../../shared/locales/README.md`). `write-locale-types.ts` writes the same types without Vite, for the install and the typecheck, since the file is not in git. The app itself bundles and lazy-loads locales as modules (`src/lib/i18n-locales.ts`), so other languages ship as hashed chunks the service worker precaches.
+The frontmatter watcher rebuilds virtual indexes after each write and pushes updated indexes and sizes to the open app, refreshing the table, sidebar, and page in place. Editing the root `index.mdx` triggers a full reload because its docs config loads once at startup.
 
-The React Compiler runs natively, through `react({ compiler })` and the `oxc-transform-react` package, with `panicThreshold: 'all_errors'` (`vite.config.ts`): a component or hook it cannot compile fails the dev transform and the build with the compiler's reason, never running unmemoized unseen. It covers every module `react()` includes, route code that TanStack splits off included.
+## Locales and compiler
 
-A function that must stay uncompiled states `'use no memo'` as its first statement, with the reason as a comment above the directive. A small inline build plugin still fails when nothing compiled at all. A `react()` include or compiler option that stops reaching the app's files cannot switch the compiler off unnoticed.
+`locales-plugin.ts` runs outside the docs pipeline: on startup and build it writes `shared/locales/resources.gen.d.ts` from English strings, and in dev it writes the merged locale cache read by i18n Ally ([shared/locales/README.md](../../shared/locales/README.md)). `write-locale-types.ts` generates the same types without Vite for install and typecheck because the file is gitignored. The app lazy-loads locales as modules (`src/lib/i18n-locales.ts`). Additional languages ship as hashed chunks precached by the service worker.
 
-The dev server transforms the static import graph of `src/main.tsx` at startup (`server.warmup`), so the first page load after `pnpm dev` finds it done. `@serwist/window` is listed in `optimizeDeps.include` because only `virtual:serwist` imports it, and the dependency scan cannot follow a virtual module: found at runtime, it would re-bundle every dependency mid-load and reload the page.
+The React Compiler runs natively via `react({ compiler })` and `oxc-transform-react` with `panicThreshold: 'all_errors'` (`vite.config.ts`). Any component or hook that fails compilation breaks the dev transform and build with the compiler's error rather than running unmemoized. Coverage includes every module `react()` processes, including TanStack Router split route code.
 
-`BUNDLED_DEV=true pnpm dev` serves the app in Vite's experimental bundled dev mode: a cold start loads a few dozen bundled files in place of hundreds of modules, and a hot update keeps the page as it does unbundled. The first page reloads once, when the first bundle is done.
+Functions that must remain uncompiled start with `'use no memo'` and a comment above it explaining why. An inline build plugin fails the build if zero modules compiled, catching misconfigured includes or compiler options.
 
-`code-splitting.ts` names the chunks of the code the entry loads at start-up: a few library chunks and one for the app. Rolldown splits the rest along the dynamic imports that reach it: the editor, PDF and maps load only on a page that uses them. A module the entry imports statically brings its own imports to start-up: start-up code reaches a feature library through a dynamic import.
+## Dev server and builds
 
-`index-html.ts` fills the `<%= key %>` placeholders in `index.html` from appConfig, and `web-manifest.ts` emits the install manifest from appConfig and the brand. `precompress.ts` writes a Brotli copy beside each asset of a build for a deploy, which the deploy serves as-is. `sdk-static.ts` serves the API docs files at `/static/` and emits them there in a build: `openapi.json`, `zod.gen.ts` and `types.gen.ts` from `sdk/gen`, and `docs.gen/`, which it derives from that spec.
+The dev server warms up `src/main.tsx`'s static import graph at startup (`server.warmup`). The first page load after `pnpm dev` arrives with those modules already transformed. `@serwist/window` is pinned in `optimizeDeps.include` because only `virtual:serwist` imports it; Vite's dependency scan cannot traverse virtual modules and would otherwise re-bundle mid-load and reload the browser tab.
+
+`BUNDLED_DEV=true pnpm dev` runs Vite's experimental bundled dev mode, loading dozens of bundled files on cold start instead of hundreds of modules while preserving HMR. The first browser tab reloads once when the initial bundle finishes.
+
+`code-splitting.ts` defines the startup chunk layout (core library chunks plus the app chunk). Rolldown splits remaining code along dynamic imports so heavy features (editor, PDF, maps) load only on pages that use them. Startup modules must reach feature libraries through dynamic imports to avoid pulling them into initial bundles.
+
+Additional build plugins:
+
+- `index-html.ts`: interpolates `<%= key %>` placeholders in `index.html` from `appConfig`.
+- `web-manifest.ts`: generates the install manifest from `appConfig` and brand assets.
+- `precompress.ts`: writes Brotli copies alongside build assets for direct serving on deploy.
+- `sdk-static.ts`: serves and emits `/static/` API docs assets (`openapi.json`, `zod.gen.ts`, `types.gen.ts` from `sdk/gen`, plus derived `docs.gen/`).
