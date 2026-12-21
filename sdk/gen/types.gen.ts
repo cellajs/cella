@@ -342,7 +342,7 @@ export type MeAuth = {
     deviceOs: string | null;
     deviceOsVersion: string | null;
     browser: string | null;
-    authMethod: 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
+    authMethod: 'passkey' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
     connectionId: string | null;
     ipHash: string | null;
     ipSubnetHash: string | null;
@@ -654,13 +654,13 @@ export type LtiInstallation = {
    * Supported access scopes requested by the tool during registration.
    */
   requestedScopes: Array<
-    'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write' | 'user:read'
+    'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write' | 'member:read'
   >;
   /**
    * Access scopes granted by an admin as the upper bound for installation tokens on placed channels.
    */
   grantedScopes: Array<
-    'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write' | 'user:read'
+    'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write' | 'member:read'
   >;
   /**
    * Channel types where an admin allows this installation to have tabs.
@@ -964,7 +964,7 @@ export type ApiKey = {
   name: string;
   prefix: string;
   last4: string;
-  scopes: Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write' | 'user:read'>;
+  scopes: Array<'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write' | 'member:read'>;
   expiresAt: string | null;
   revokedAt: string | null;
   createdBy: ActorRef | null;
@@ -1025,7 +1025,7 @@ export type Tenant = {
      */
     allowUnregisteredClients: boolean;
   };
-  authMethods: Array<'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
+  authMethods: Array<'passkey' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
   createdAt: string;
   createdBy: ActorRef | null;
   updatedAt: string | null;
@@ -2809,7 +2809,7 @@ export type RevokeMySessionsResponses = {
       deviceOs: string | null;
       deviceOsVersion: string | null;
       browser: string | null;
-      authMethod: 'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
+      authMethod: 'passkey' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
       connectionId: string | null;
       ipHash: string | null;
       ipSubnetHash: string | null;
@@ -6147,7 +6147,7 @@ export type UpdateLtiInstallationData = {
      * Replaces the access scopes granted to installation tokens (must be a subset requested by the tool); empty grants none.
      */
     grantedScopes?: Array<
-      'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write' | 'user:read'
+      'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write' | 'member:read'
     >;
     /**
      * Replaces the channel types allowed to host tabs for this tool (LTI context types and organizations). Existing tabs in removed types remain stored but cannot be opened until re-allowed.
@@ -8518,6 +8518,109 @@ export type ResubscribeNotificationsResponses = {
 
 export type ResubscribeNotificationsResponse = ResubscribeNotificationsResponses[keyof ResubscribeNotificationsResponses];
 
+export type BatchCreateOrganizationsData = {
+  body: [
+    {
+      id: string;
+      name: string;
+      slug: string;
+      /**
+       * Create as an unpublished draft; only prepare roles can be invited until published. Ignored unless the hierarchy enables `drafts` for organizations.
+       */
+      draft?: boolean;
+    },
+  ];
+  path?: never;
+  query?: never;
+  url: '/tenants/-/organizations:batch-create';
+};
+
+export type BatchCreateOrganizationsErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type BatchCreateOrganizationsError = BatchCreateOrganizationsErrors[keyof BatchCreateOrganizationsErrors];
+
+export type BatchCreateOrganizationsResponses = {
+  /**
+   * Organization created
+   */
+  201: {
+    /**
+     * Top-level channel entity that owns memberships, roles, and nested channels in a 1:1 relationship with its tenant. Returned with `included` membership, counts, and member previews.
+     */
+    results: Array<
+      Organization & {
+        included?: {
+          membership: MembershipBase;
+          counts?: {
+            membership?: {
+              admin: number;
+              member: number;
+              pending?: number;
+              total: number;
+            };
+            entities: {
+              attachment?: number;
+              bundle?: number;
+            };
+            entitiesSelf: {
+              attachment?: number;
+              bundle?: number;
+            };
+            activity: {
+              attachment?: {
+                created: number | null;
+                updated: number | null;
+              };
+              bundle?: {
+                created: number | null;
+                updated: number | null;
+              };
+            };
+          };
+          members?: Array<UserMinimalBase>;
+        };
+      }
+    >;
+    /**
+     * IDs rejected by the batch operation.
+     */
+    refusedIds: Array<string>;
+    /**
+     * Map of rejection reason codes to rejected IDs.
+     */
+    refusalReasons?: {
+      [key: string]: Array<string>;
+    };
+  };
+};
+
+export type BatchCreateOrganizationsResponse = BatchCreateOrganizationsResponses[keyof BatchCreateOrganizationsResponses];
+
 export type ListOrganizationsData = {
   body?: never;
   path?: never;
@@ -8611,115 +8714,6 @@ export type ListOrganizationsResponses = {
 };
 
 export type ListOrganizationsResponse = ListOrganizationsResponses[keyof ListOrganizationsResponses];
-
-export type BatchCreateOrganizationsData = {
-  body: [
-    {
-      id: string;
-      name: string;
-      slug: string;
-      /**
-       * Create as an unpublished draft; only prepare roles can be invited until published. Ignored unless the hierarchy enables `drafts` for organizations.
-       */
-      draft?: boolean;
-    },
-  ];
-  path: {
-    tenantId: string;
-  };
-  query?: never;
-  url: '/tenants/{tenantId}/organizations:batch-create';
-};
-
-export type BatchCreateOrganizationsErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Conflict
-   */
-  409: ConflictError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type BatchCreateOrganizationsError = BatchCreateOrganizationsErrors[keyof BatchCreateOrganizationsErrors];
-
-export type BatchCreateOrganizationsResponses = {
-  /**
-   * Organization created
-   */
-  201: {
-    /**
-     * Top-level channel entity that owns memberships, roles, and nested channels in a 1:1 relationship with its tenant. Returned with `included` membership, counts, and member previews.
-     */
-    results: Array<
-      Organization & {
-        included?: {
-          membership: MembershipBase;
-          counts?: {
-            membership?: {
-              admin: number;
-              member: number;
-              pending?: number;
-              total: number;
-            };
-            entities: {
-              attachment?: number;
-              bundle?: number;
-            };
-            entitiesSelf: {
-              attachment?: number;
-              bundle?: number;
-            };
-            activity: {
-              attachment?: {
-                created: number | null;
-                updated: number | null;
-              };
-              bundle?: {
-                created: number | null;
-                updated: number | null;
-              };
-            };
-          };
-          members?: Array<UserMinimalBase>;
-        };
-      }
-    >;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    refusedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    refusalReasons?: {
-      [key: string]: Array<string>;
-    };
-  };
-};
-
-export type BatchCreateOrganizationsResponse = BatchCreateOrganizationsResponses[keyof BatchCreateOrganizationsResponses];
 
 export type GetOrganizationData = {
   body?: never;
@@ -10294,47 +10288,10 @@ export type ListTenantsResponses = {
 
 export type ListTenantsResponse = ListTenantsResponses[keyof ListTenantsResponses];
 
-export type CreateTenantData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: '/tenants';
-};
-
-export type CreateTenantErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type CreateTenantError = CreateTenantErrors[keyof CreateTenantErrors];
-
-export type CreateTenantResponses = {
-  /**
-   * Created tenant
-   */
-  201: Tenant;
-};
-
-export type CreateTenantResponse = CreateTenantResponses[keyof CreateTenantResponses];
-
 export type UpdateTenantData = {
   body: {
     status?: 'active' | 'suspended' | 'deleted';
-    authMethods?: Array<'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
+    authMethods?: Array<'passkey' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
     /**
      * Timestamp when the tenant and all its data are deleted, or `null` for no expiration; `demo` tenants must keep an expiration.
      */

@@ -246,7 +246,7 @@ export const zMeAuth = z.object({
       deviceOs: z.string().max(255).nullable(),
       deviceOsVersion: z.string().max(255).nullable(),
       browser: z.string().max(255).nullable(),
-      authMethod: z.enum(['passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']),
+      authMethod: z.enum(['passkey', 'magic', 'anonymous', 'lti', 'surfconext']),
       connectionId: z.uuid().nullable(),
       ipHash: z.string().max(64).nullable(),
       ipSubnetHash: z.string().max(64).nullable(),
@@ -438,10 +438,10 @@ export const zLtiInstallation = z.object({
   requestedFields: z.array(z.enum(['name', 'email', 'picture'])),
   releasedFields: z.array(z.enum(['name', 'email', 'picture'])),
   requestedScopes: z.array(
-    z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write', 'user:read']),
+    z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write', 'member:read']),
   ),
   grantedScopes: z.array(
-    z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write', 'user:read']),
+    z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write', 'member:read']),
   ),
   channelTypes: z.array(z.enum(['organization'])),
   status: z.enum(['pending', 'active', 'disabled']),
@@ -709,7 +709,7 @@ export const zApiKey = z.object({
   prefix: z.string().max(255),
   last4: z.string().max(4),
   scopes: z.array(
-    z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write', 'user:read']),
+    z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write', 'member:read']),
   ),
   expiresAt: z.string().nullable(),
   revokedAt: z.string().nullable(),
@@ -753,7 +753,7 @@ export const zTenant = z.object({
     }),
     allowUnregisteredClients: z.boolean(),
   }),
-  authMethods: z.array(z.enum(['passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext'])),
+  authMethods: z.array(z.enum(['passkey', 'magic', 'anonymous', 'lti', 'surfconext'])),
   createdAt: z.string(),
   createdBy: zActorRef.nullable(),
   updatedAt: z.string().nullable(),
@@ -1343,7 +1343,7 @@ export const zRevokeMySessionsResponse = z.object({
       deviceOs: z.string().max(255).nullable(),
       deviceOsVersion: z.string().max(255).nullable(),
       browser: z.string().max(255).nullable(),
-      authMethod: z.enum(['passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']),
+      authMethod: z.enum(['passkey', 'magic', 'anonymous', 'lti', 'surfconext']),
       connectionId: z.uuid().nullable(),
       ipHash: z.string().max(64).nullable(),
       ipSubnetHash: z.string().max(64).nullable(),
@@ -2321,7 +2321,7 @@ export const zUpdateLtiInstallationBody = z.object({
     .max(3)
     .optional(),
   grantedScopes: z
-    .array(z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write', 'user:read']))
+    .array(z.enum(['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write', 'member:read']))
     .max(7)
     .optional(),
   channelTypes: z
@@ -3092,47 +3092,6 @@ export const zResubscribeNotificationsQuery = z.object({
  */
 export const zResubscribeNotificationsResponse = z.void();
 
-export const zListOrganizationsQuery = z.object({
-  pageToken: z.string().max(2048).optional(),
-  maxPageSize: z.int().gte(0).optional(),
-  skip: z.int().gte(0).optional().default(0),
-  q: z.string().max(255).optional(),
-  orderBy: z
-    .enum([
-      'id',
-      'id asc',
-      'id desc',
-      'name',
-      'name asc',
-      'name desc',
-      'createdAt',
-      'createdAt asc',
-      'createdAt desc',
-      'displayOrder',
-      'displayOrder asc',
-      'displayOrder desc',
-    ])
-    .optional()
-    .default('displayOrder asc'),
-  memberUserId: z.uuid().optional(),
-  role: z.enum(['admin', 'member']).optional(),
-  excludeHidden: z
-    .union([z.enum(['true', 'false']), z.boolean()])
-    .optional()
-    .default('false'),
-  include: z.string().max(2048).optional(),
-});
-
-/**
- * Organizations
- */
-export const zListOrganizationsResponse = z.object({
-  results: z.array(zOrganization),
-  nextPageToken: z.string().optional(),
-  totalSize: z.int().gte(0),
-  positionLost: z.literal(true).optional(),
-});
-
 export const zBatchCreateOrganizationsBody = z.tuple([
   z.object({
     id: z
@@ -3152,10 +3111,6 @@ export const zBatchCreateOrganizationsBody = z.tuple([
     draft: z.boolean().optional(),
   }),
 ]);
-
-export const zBatchCreateOrganizationsPath = z.object({
-  tenantId: z.string().max(50),
-});
 
 /**
  * Organization created
@@ -3209,6 +3164,47 @@ export const zBatchCreateOrganizationsResponse = z.object({
   ),
   refusedIds: z.array(z.string()),
   refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+});
+
+export const zListOrganizationsQuery = z.object({
+  pageToken: z.string().max(2048).optional(),
+  maxPageSize: z.int().gte(0).optional(),
+  skip: z.int().gte(0).optional().default(0),
+  q: z.string().max(255).optional(),
+  orderBy: z
+    .enum([
+      'id',
+      'id asc',
+      'id desc',
+      'name',
+      'name asc',
+      'name desc',
+      'createdAt',
+      'createdAt asc',
+      'createdAt desc',
+      'displayOrder',
+      'displayOrder asc',
+      'displayOrder desc',
+    ])
+    .optional()
+    .default('displayOrder asc'),
+  memberUserId: z.uuid().optional(),
+  role: z.enum(['admin', 'member']).optional(),
+  excludeHidden: z
+    .union([z.enum(['true', 'false']), z.boolean()])
+    .optional()
+    .default('false'),
+  include: z.string().max(2048).optional(),
+});
+
+/**
+ * Organizations
+ */
+export const zListOrganizationsResponse = z.object({
+  results: z.array(zOrganization),
+  nextPageToken: z.string().optional(),
+  totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
 });
 
 export const zGetOrganizationHeaders = z.object({
@@ -3755,16 +3751,11 @@ export const zListTenantsResponse = z.object({
   positionLost: z.literal(true).optional(),
 });
 
-/**
- * Created tenant
- */
-export const zCreateTenantResponse = zTenant;
-
 export const zUpdateTenantBody = z.object({
   status: z.enum(['active', 'suspended', 'deleted']).optional(),
   authMethods: z
-    .array(z.enum(['passkey', 'totp', 'email', 'magic', 'anonymous', 'lti', 'surfconext']))
-    .max(7)
+    .array(z.enum(['passkey', 'magic', 'anonymous', 'lti', 'surfconext']))
+    .max(5)
     .optional(),
   expiresAt: z.iso.datetime().max(64).nullish(),
   restrictions: z

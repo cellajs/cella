@@ -490,8 +490,8 @@ describe('yjs connection with the store: an upload that outlives its editor', ()
     await handshake(rebuilt, 'gen-2');
     await vi.waitFor(() => expect(written).toBe(rebuilt.doc.getXmlFragment(yjsFragmentName)));
 
-    // Edit rights withdrawn: nothing written now could reach a server
-    await act(async () => rebuilt.emit('connection-close', { code: 4003 }));
+    // The entity is deleted: nothing written now could reach a server
+    await act(async () => rebuilt.emit('connection-close', { code: 4410 }));
     await expect(hold?.fragment()).resolves.toBeNull();
     hold?.release();
   });

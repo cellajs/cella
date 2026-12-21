@@ -26,6 +26,16 @@ export async function findDocument(doc: YjsDocKey): Promise<YjsDocumentRead | nu
   return asSystem(doc.tenantId, (tx) => findYjsDocument({ var: { db: tx } }, { doc }));
 }
 
+/** The document with the organization its row carries, or null when it has no row. */
+export async function findDocumentRef(doc: YjsDocKey): Promise<YjsDocRef | null> {
+  const { entityType, entityId, tenantId } = doc;
+  const rows = await asSystem(tenantId, (tx) =>
+    tx.select({ organizationId: yjsDocumentsTable.organizationId }).from(yjsDocumentsTable).where(docWhere(doc)),
+  );
+  const row = rows.at(0);
+  return row ? { entityType, entityId, tenantId, organizationId: row.organizationId } : null;
+}
+
 /** Idempotently seeds the document from its entity row; returns null without inserting if the entity is deleted. */
 export async function seedDocument(doc: YjsDocRef, toSeed: (description: string | null) => YjsSeed): Promise<YjsDocumentRead | null> {
   return asSystem(doc.tenantId, (tx) => seedYjsDocument({ var: { db: tx } }, { doc, toSeed }));

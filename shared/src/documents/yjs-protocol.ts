@@ -31,10 +31,8 @@ export const yjsSyncSubtypes = { Step1: 0, Step2: 1, Update: 2 } as const;
 /** WebSocket close codes sent by the Yjs relay; the 4000-4999 range is reserved for application use. */
 export const yjsCloseCodes = {
   TokenInvalid: 4001,
-  AccessDenied: 4003,
   BadRequest: 4400,
   EntityDeleted: 4410,
-  Unavailable: 4503,
 } as const;
 
 /** The Yjs fragment name, shared by the collaborative editor and the server's description conversion. */

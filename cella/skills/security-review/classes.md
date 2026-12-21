@@ -203,13 +203,12 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Merges:** the upgrade token (short-lived, signed by the backend, verified with the public half in the relay), token audience per document, origin validation at upgrade, awareness payload abuse, `/internal/yjs/materialize` on the internal listener, outside writes, update-log retention, relay outage behavior.
 - **Advisories:** 2 (ws origin and memory disclosure).
 - **Sheets:** WebSocket_Security.
-- **Search:** start in `backend/src/modules/yjs/` and `yjs/src/`; grep `signYjsToken`, `verifyYjsToken`, `authorizeDocument`, `postMaterialize`, `internalSourceRefusal`, `recordYjsOutsideWrite`.
+- **Search:** start in `backend/src/modules/yjs/` and `yjs/src/`; grep `signYjsToken`, `verifyYjsToken`, `authorizeYjsEditor`, `postMaterialize`, `internalSourceRefusal`, `recordYjsOutsideWrite`.
 - **Holds:**
   - A token for another document, tenant or type: the URL entity type, tenant and entity id must equal the signed claims (403) (`yjs/src/tests/upgrade-handler.test.ts`).
   - A forged or edited token: Ed25519 verify with the public key only, the relay cannot mint (`auth.test.ts`).
-  - A revoked member: a new token is rejected at the route and the relay rejects a reconnect (`revocation.test.ts`); an open socket closes at `exp`.
-  - Scope forgery: storage, session key and the materialize body use the scope read from the row, not the token (`permissions.test.ts`).
-  - Frames before authorization never apply; the pre-verification queue is capped.
+  - A revoked member: a new token is rejected at the route; an open or reconnected socket closes at the `exp` of its last token (`revocation.test.ts`).
+  - Scope forgery: the API signs the tenant and organization claims from the row, never the request (`authorizeYjsEditor`); the materialize route checks them against the row again.
   - Materialize: a wrong or missing secret, a public address peer, a public listener path, a wrong tenant or organization, no eligible editor, a suspended tenant, a stale merge against an outside write (`yjs-materialize`, `internal-listener`).
   - `yjs-token` and `tests/yjs-http`: token or pull/push for an entity the caller may not update.
 - **Asks:** a token reused for another document or after a membership loss; one socket serving a second document or outliving its token; the origin check; what a client writes into awareness that others render (with C4); what the relay accepts from a read-only or scoped token (awareness, stateless messages, writes); who can write the update-log notice the relay trusts. Message caps belong to C1.
@@ -242,7 +241,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
   - `request-bodies`: an array or record schema in the OpenAPI document without `maxItems` or `maxProperties` (zod collection exhaustion).
   - `backend/src/schemas/common-schemas.test.ts`: `maxPageSize` 0, 1001, 2^53 and negative, malformed `skip`, an `orderBy` outside its fields.
   - `backend/tests/yjs-http.test.ts`: a Yjs push chunk over 512 KB (400) and a body over 1 MB (413 `body_too_large`), with a full chunk as positive control.
-  - `backend/src/modules/yjs/operations/append-yjs-update.test.ts`: an update over `yjsMaxUpdateBytes`. `yjs/src/tests/upgrade-handler.test.ts`: `resourceLimits.socket.maxQueuedBytes` after authorization.
+  - `backend/src/modules/yjs/operations/append-yjs-update.test.ts`: an update over `yjsMaxUpdateBytes`. `yjs/src/tests/upgrade-handler.test.ts`: `resourceLimits.socket.maxQueuedBytes`.
   - A tenant's part of what all tenants hold (`tenantPartOf`): `backend/src/db/tenant-connections.test.ts` (a pool's database connections), `backend/tests/security/input-exhaustion.test.ts` (stream slots), `yjs/src/tests/upgrade-handler.test.ts` (relay sockets and queued bytes), `yjs/src/tests/tenant-parts.test.ts` (unsent bytes: the largest holder is ended).
   - `backend/src/middlewares/rate-limiter/tests/` and `brute-force-limits`: the limiters' budgets (policy per route belongs to E1).
 - **Asks:** one cap table: input dimension -> cap -> where enforced -> test; a chunked body against the limit; `JSON.parse` depth; a regex inventory where user input meets a `RegExp`; the hono, jose and ws version minimums. Request strings in the OpenAPI document without `maxLength`, `enum`, `format` or `pattern` are listed by running the scout over the document (request side, path params excluded).
@@ -418,7 +417,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
   - `tiers.test.ts`: failures counted in hourly and daily tiers, the 24 h tier holds, a failing store gives no 500 (attempt uncounted), error redirects counted.
   - `identifier-validation.test.ts`: no address in the clear in the key, IPv6 /64 and case share one bucket, an empty key rejected. `points-cache.test.ts`: fast-path accounting. `limiter-scope.test.ts`: `chargeLimiter` outside a request rejects.
   - `tests/sign-in/session-cap`: the per-user session cap evicts the oldest sessions, counts MFA sessions.
-  - `tests/tenants` (a retry of `createTenant` reuses the orphan tenant).
+  - `tests/tenants`: a parallel burst of `batchCreateOrganizations` stops at the per-user tenant cap.
 - **Asks:** route x limiter from the OpenAPI document, as route-guards.test does, with the reason each unlimited route is cheap; the store-down decision; budgets against code spaces.
 - **Not this class:** entropy and guessability of tokens belong to A1 and A5. The TOTP window and daily restart belong to A3. The stream cap belongs to B4. MCP tool charges belong to B6. Body and batch caps belong to C1. Invitation address takeover belongs to C7. Upload content and size belong to C6.
 
@@ -448,7 +447,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
   - `tests/health`: a failed job-store read puts `jobs_unreadable` in the diagnostics a visitor fetches, never the query text; shallow is 204, full carries the components; CDC's own grade passes through. `tests/health-grades`: only `api` and `database` reach `unhealthy`; a stale CDC report is never graded better than CDC graded it.
   - `tests/integration/jobs-store`: queues and crons converge as `runtime_role`, a job runs, `supervise` works, health reads the store.
   - `failed-query-redaction` (D1): logs and spans carry no request value from a failed query.
-  - In code: a session read failure stays the request's failure, never "signed out" (`resolve-session.ts`); the cookie is kept on a failed read. Yjs authorization failure closes the socket 4503; its connection limiter rejects on any error. CDC: an unknown flush failure never acknowledges; the setup check keeps the stream stopped while replica identity or the publication is wrong. The Matrix helper never throws; a failed email send throws to its caller, and a request that stored its rows before the email logs it. `@hono/node-server` responds to an unparsable Host with 400, not a throw.
+  - In code: a session read failure stays the request's failure, never "signed out" (`resolve-session.ts`); the cookie is kept on a failed read. The Yjs relay's connection limiter rejects on any error. CDC: an unknown flush failure never acknowledges; the setup check keeps the stream stopped while replica identity or the publication is wrong. The Matrix helper never throws; a failed email send throws to its caller, and a request that stored its rows before the email logs it. `@hono/node-server` responds to an unparsable Host with 400, not a throw.
 - **Asks:** a dependency outage table (dependency -> request outcome -> closed or open -> test); process-level handlers; what pages an operator; per guard and verifier, the outcome when its input (a cookie, an address, a context field, an expiry) is absent or unparsable, or its lookup throws.
 - **Not this class:** limiter budget values and the TOTP guessing ceiling belong to A3. Sign-out ordering belongs to A2. Invitation takeover and TRACE belong to C7. Cache staleness windows belong to C8. SQL and secrets in logs belong to D1. Outbound fetch limits and the geoip download belong to C5. Relay tokens and backpressure belong to B5, B4 and C1. Federation address proof belongs to A4. Deploy health checks, switches and runbooks belong to the infra review.
 

@@ -6,7 +6,6 @@ import { yjsCloseCodes } from 'shared/documents/yjs-protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { resourceLimits } from '../constants';
-import type { SocketContext } from '../server/upgrade';
 import {
   awarenessClientIds,
   awarenessEntries,
@@ -21,7 +20,6 @@ import {
   deferred,
   fakeStorage,
   flushMicrotasks,
-  type MockWebSocket,
   mapUpdate,
   mockDocRef,
   mockSocketContext,
@@ -40,9 +38,7 @@ vi.mock('../data/storage', () => storage);
 vi.mock('../collab/materialize', () => ({ postMaterialize: vi.fn().mockResolvedValue('ok'), stateToBlocksJsonOrNull: vi.fn(() => '[]') }));
 
 const relay = await import('../collab/relay');
-const { removeSocket, onLogNotice, peekMessageType, catchUp, catchUpEverySession, runCompaction } = relay;
-/** Passes the document the socket's context was authorized in, like the connection handler once the socket joined. */
-const applyFrame = (c: SocketContext, ws: MockWebSocket, data: Uint8Array) => relay.applyFrame(c, c.doc!, ws, data);
+const { applyFrame, removeSocket, onLogNotice, peekMessageType, catchUp, catchUpEverySession, runCompaction } = relay;
 const { postMaterialize } = await import('../collab/materialize');
 const { stateToBlocksJson } = await import('#/modules/yjs/helpers/description-update');
 const { endCollab, getCollab, joinCollab, leaveCollab } = await import('../collab/sessions');
@@ -60,7 +56,7 @@ let counter = 0;
 /** A session for a fresh document so the module-level session map never leaks between tests. */
 function session(overrides: Partial<YjsDocRef> = {}) {
   const doc = mockDocRef({ entityId: `entity-${++counter}`, ...overrides });
-  const c = mockSocketContext({ requested: doc });
+  const c = mockSocketContext({ doc });
   const ws = mockWebSocket();
   joinCollab(doc, ws);
   return { ctx: c, doc, key: storageKey(doc), ws, collab: getCollab(doc)! };
@@ -114,7 +110,7 @@ describe('applyFrame: sync step 1', () => {
     const handshake = async () => {
       const socket = mockWebSocket();
       joinCollab(doc, socket);
-      await applyFrame(mockSocketContext({ requested: doc }), socket, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
+      await applyFrame(mockSocketContext({ doc }), socket, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
       return socket;
     };
     await applyFrame(c, ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
@@ -153,7 +149,7 @@ describe('applyFrame: sync step 1', () => {
     // The document was retired; a socket handshakes before the notice or the active stamp ends the session.
     storage.bases.delete(key);
     storage.seedIds.delete(key);
-    await applyFrame(mockSocketContext({ requested: doc }), peer, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
+    await applyFrame(mockSocketContext({ doc }), peer, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
 
     expect(storage.seedDocument).toHaveBeenCalledTimes(1);
     expect(peer.sent).toHaveLength(0);
@@ -168,7 +164,7 @@ describe('applyFrame: sync step 1', () => {
     expect(decodeSeedId(next.ws.sent[0])).toBe(storage.seedIds.get(key));
   });
 
-  it('must not seed a document for an entity deleted since its socket was authorized: the session ends with 1013', async () => {
+  it('must not seed a document for an entity deleted since its token was signed: the session ends with 4410, which the client ends on', async () => {
     const { ctx: c, doc, key, ws } = session();
     storage.gone.add(key);
 
@@ -176,8 +172,7 @@ describe('applyFrame: sync step 1', () => {
 
     expect(storage.bases.has(key)).toBe(false);
     expect(ws.sent).toEqual([]);
-    // The reconnect's authorization finds the entity deleted and closes with 4410.
-    expect(ws.closed).toEqual({ code: 1013, reason: 'Document retired' });
+    expect(ws.closed).toEqual({ code: 4410, reason: 'Entity deleted' });
     expect(getCollab(doc)).toBeUndefined();
     storage.gone.delete(key);
   });
@@ -217,7 +212,7 @@ describe('applyFrame: sync step 1', () => {
     joinCollab(doc, ws2);
 
     const first = applyFrame(c, ws1, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
-    const second = applyFrame(mockSocketContext({ requested: doc }), ws2, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
+    const second = applyFrame(mockSocketContext({ doc }), ws2, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
     await flushMicrotasks();
     expect(storage.seedDocument).toHaveBeenCalledTimes(1);
     gate.release();
@@ -246,7 +241,7 @@ describe('applyFrame: sync step 1', () => {
       await committing.promise;
       return snapshot;
     });
-    const handshake = applyFrame(mockSocketContext({ requested: doc }), joiner, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
+    const handshake = applyFrame(mockSocketContext({ doc }), joiner, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
     await flushMicrotasks();
     await applyFrame(typist, typistWs, buildSyncUpdate(mapUpdate('typed', 1)));
     committing.release();
@@ -724,7 +719,7 @@ describe('applyFrame: awareness', () => {
 function joined(doc: YjsDocRef, userId: string) {
   const ws = mockWebSocket();
   joinCollab(doc, ws);
-  return { ws, ctx: mockSocketContext({ userId, requested: doc }) };
+  return { ws, ctx: mockSocketContext({ userId, doc }) };
 }
 
 describe('applyFrame: awareness ownership', () => {
@@ -1037,7 +1032,7 @@ describe('removeSocket: presence', () => {
 describe('compaction', () => {
   it('runs once after the debounce, names the editors newest first, and deletes exactly the rows it read', async () => {
     const { ctx: c, doc, key, ws } = seededSession();
-    const editor2 = mockSocketContext({ userId: 'user-2', requested: doc });
+    const editor2 = mockSocketContext({ userId: 'user-2', doc });
     await applyFrame(c, ws, buildSyncUpdate(mapUpdate('a', 1)));
     vi.advanceTimersByTime(2000);
     await applyFrame(editor2, ws, buildSyncUpdate(mapUpdate('b', 2)));
@@ -1205,7 +1200,7 @@ describe('catch-up: log rows the session has not relayed', () => {
     const opened = seededSession();
     const peer = mockWebSocket();
     joinCollab(opened.doc, peer);
-    const peerCtx = mockSocketContext({ requested: opened.doc });
+    const peerCtx = mockSocketContext({ doc: opened.doc });
     for (const [c, ws] of [
       [opened.ctx, opened.ws],
       [peerCtx, peer],
@@ -1237,19 +1232,38 @@ describe('catch-up: log rows the session has not relayed', () => {
     leaveCollab(doc, peer);
   });
 
-  it('must not read for a document with no session here, or one whose sockets have not handshaken', async () => {
+  it('must not read for a session whose sockets have not handshaken', async () => {
     const { doc, key, ws } = session();
     const logId = await outsideWrite(doc, key, 1);
 
-    onLogNotice({ ...doc, entityId: 'no-session-here', logIds: [logId] });
     onLogNotice({ ...doc, logIds: [logId] });
     await flushMicrotasks();
 
     expect(storage.findLog).not.toHaveBeenCalled();
     expect(ws.sent).toEqual([]);
     // Positive control: the handshake answers with the row.
-    await applyFrame(mockSocketContext({ requested: doc }), ws, step1());
+    await applyFrame(mockSocketContext({ doc }), ws, step1());
     expect(readMap(decodeSyncStep2(ws.sent[2]))).toEqual({ outside: 1 });
+  });
+
+  it('must not leave a push over HTTP to a document with no session here for the sweep: it is written once its notices settle', async () => {
+    const doc = mockDocRef({ entityId: `entity-${++counter}` });
+    const key = storageKey(doc);
+    storage.bases.set(key, new Uint8Array());
+    const pushed = await storage.appendUpdate(doc, 'user-1', mapUpdate('pushed', 1));
+    if (pushed.status !== 'appended') throw new Error('not appended');
+
+    // A notice carries keys only: the session takes the organization from the document row.
+    onLogNotice({ entityType: doc.entityType, entityId: doc.entityId, tenantId: doc.tenantId, logIds: [pushed.id] });
+    await flushMicrotasks();
+    expect(getCollab(doc)?.sockets.size).toBe(0);
+    expect(postMaterialize).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(resourceLimits.compaction.debounceMs);
+    await flushMicrotasks();
+    expect(postMaterialize).toHaveBeenCalledWith(doc, ['user-1'], '[]', [], expect.any(String));
+    expect(storage.logs.get(key)).toEqual([]);
+    expect(getCollab(doc)).toBeUndefined();
   });
 
   it("must not relay a socket's own update back through its notice, even one that arrives before the append returns", async () => {
@@ -1331,7 +1345,7 @@ describe('catch-up: log rows the session has not relayed', () => {
 
     const joiner = mockWebSocket();
     joinCollab(doc, joiner);
-    await applyFrame(mockSocketContext({ requested: doc }), joiner, step1());
+    await applyFrame(mockSocketContext({ doc }), joiner, step1());
 
     expect(relayedTo(ws)).toEqual([{ outside: 2 }]);
     expect(relayedTo(peer)).toEqual([{ outside: 2 }]);

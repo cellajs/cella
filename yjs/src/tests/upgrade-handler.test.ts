@@ -4,30 +4,13 @@ import { type Socket, connect as tcpConnect } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { appConfig } from 'shared';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket as WsWebSocket } from 'ws';
 import { heldBy } from '../collab/tenant-parts';
 import { resourceLimits } from '../constants';
 import { createExpiredToken, createSignedToken, deferred, openSocket, recordCrashes, startRelayServer, until } from './helpers';
 
-// `authorizeDocument` allows the requested document; `hold` keeps it pending, `error` fails it like a database outage.
-const authorizeGate: { delayMs: number; allowed: boolean; deleted: boolean; hold: Promise<void> | null; error: Error | null } = {
-  delayMs: 0,
-  allowed: true,
-  deleted: false,
-  hold: null,
-  error: null,
-};
-vi.mock('../data/permissions', () => ({
-  authorizeDocument: vi.fn(async (_userId: string, requested: unknown) => {
-    if (authorizeGate.hold) await authorizeGate.hold;
-    if (authorizeGate.delayMs) await new Promise((resolve) => setTimeout(resolve, authorizeGate.delayMs));
-    if (authorizeGate.error) throw authorizeGate.error;
-    if (authorizeGate.deleted) return 'deleted';
-    return authorizeGate.allowed ? { doc: requested } : 'denied';
-  }),
-}));
-const applied: { type: number; authorized: boolean; body: number }[] = [];
+const applied: { type: number; body: number }[] = [];
 // `hold` keeps every frame's apply pending, as a slow database call does.
 const applyGate: { hold: Promise<void> | null } = { hold: null };
 // A frame starting with 0xff makes the relay throw.
@@ -37,11 +20,9 @@ vi.mock('../collab/relay', () => ({
     return data.length === 0 ? null : data[0];
   },
   refuseFrame: (_doc: unknown, _userId: string, ws: { close: (code: number, reason: string) => void }) => ws.close(4400, 'Malformed frame'),
-  applyFrame: vi.fn(async (ctx: { doc: unknown }, _doc: unknown, _ws: unknown, data: Uint8Array) => {
+  applyFrame: vi.fn(async (_ctx: unknown, _ws: unknown, data: Uint8Array) => {
     if (applyGate.hold) await applyGate.hold;
-    // A slow first frame: later frames must still apply after it, in order.
-    if (data[2] === 1) await new Promise((resolve) => setTimeout(resolve, 30));
-    applied.push({ type: data[0], authorized: ctx.doc !== null, body: data[2] });
+    applied.push({ type: data[0], body: data[2] });
   }),
   sendPresence: vi.fn(),
 }));
@@ -284,58 +265,14 @@ describe('setupUpgradeHandler: a peer that resets or garbles the handshake', () 
   });
 });
 
-describe('setupConnectionHandler: per-socket ordering', () => {
-  /** Frames the server's sockets received, counted apart from the handler, so a test knows they arrived. */
-  let framesReceived = 0;
-
-  beforeAll(() => {
-    wss.on('connection', (ws) => ws.on('message', () => framesReceived++));
-  });
-
+describe('setupConnectionHandler: queued frames', () => {
   afterEach(() => {
     applied.length = 0;
-    authorizeGate.delayMs = 0;
-    authorizeGate.allowed = true;
-    authorizeGate.deleted = false;
-    authorizeGate.hold = null;
-    authorizeGate.error = null;
     applyGate.hold = null;
     lowerParts.clear();
   });
 
-  it('sync frames sent before authorization wait for it and then apply in arrival order, one at a time', async () => {
-    const authorization = deferred();
-    authorizeGate.hold = authorization.promise;
-    const before = framesReceived;
-    const token = createSignedToken({ userId: 'user-1', entityId: 'entity-order' });
-    const { ws } = await openSocket(`${baseUrl}/entity-order?token=${token}`);
-
-    // Three sync frames, the first slow to apply, and one awareness frame, all before authorization settles.
-    ws.send(new Uint8Array([0, 2, 1]));
-    ws.send(new Uint8Array([0, 2, 2]));
-    ws.send(new Uint8Array([1, 0, 9]));
-    ws.send(new Uint8Array([0, 2, 3]));
-    await until(() => framesReceived === before + 4);
-    // Nothing ran before authorization: sync frames are held, and so is the presence frame.
-    expect(applied).toEqual([]);
-
-    authorization.release();
-    await until(() => applied.length === 4);
-    // The join relays the held presence first, then the queue applies the sync frames.
-    expect(applied).toEqual([
-      { type: 1, authorized: true, body: 9 },
-      { type: 0, authorized: true, body: 1 },
-      { type: 0, authorized: true, body: 2 },
-      { type: 0, authorized: true, body: 3 },
-    ]);
-
-    ws.send(new Uint8Array([1, 0, 8]));
-    await until(() => applied.length === 5);
-    expect(applied.at(-1)).toEqual({ type: 1, authorized: true, body: 8 });
-    ws.close();
-  });
-
-  /** An authorized socket of the tenant whose first sync frame stays pending, with `mebibytes` sync frames of 1 MiB sent behind it. */
+  /** A socket of the tenant whose first sync frame stays pending, with `mebibytes` sync frames of 1 MiB sent behind it. */
   async function queueBehindSlowFrame(tenantId: string, mebibytes: number) {
     const slow = deferred();
     applyGate.hold = slow.promise;
@@ -394,55 +331,5 @@ describe('setupConnectionHandler: per-socket ordering', () => {
     ws.close();
     await closed;
     await until(() => heldBy('tenant-charged') === undefined);
-  });
-
-  it('denied authorization closes the socket and never applies the queued sync frames', async () => {
-    const authorization = deferred();
-    authorizeGate.hold = authorization.promise;
-    authorizeGate.allowed = false;
-    const before = framesReceived;
-    const token = createSignedToken({ userId: 'user-1', entityId: 'entity-denied' });
-    const { ws, closed } = await openSocket(`${baseUrl}/entity-denied?token=${token}`);
-    ws.send(new Uint8Array([0, 2, 5]));
-    await until(() => framesReceived === before + 1);
-
-    authorization.release();
-    expect(await closed).toEqual({ code: 4003, reason: 'Access denied' });
-    await sleep(60);
-    expect(applied.filter((frame) => frame.type === 0)).toHaveLength(0);
-  });
-
-  it('closes the open socket of a deleted entity with 4410, a close frame the client reads, and never applies its queued frames', async () => {
-    const authorization = deferred();
-    authorizeGate.hold = authorization.promise;
-    authorizeGate.deleted = true;
-    const before = framesReceived;
-    const token = createSignedToken({ userId: 'user-1', entityId: 'entity-deleted' });
-    // The upgrade succeeds: a refused upgrade reaches a browser as 1006, which it treats as transient.
-    const { ws, closed } = await openSocket(`${baseUrl}/entity-deleted?token=${token}`);
-    ws.send(new Uint8Array([0, 2, 7]));
-    await until(() => framesReceived === before + 1);
-
-    authorization.release();
-    expect(await closed).toEqual({ code: 4410, reason: 'Entity deleted' });
-    await sleep(60);
-    expect(applied.filter((frame) => frame.type === 0)).toHaveLength(0);
-  });
-
-  it('must not leave a socket open when its authorization fails: it closes with 4503 and its queued frames never apply', async () => {
-    const authorization = deferred();
-    authorizeGate.hold = authorization.promise;
-    authorizeGate.error = new Error('ECONNREFUSED');
-    const before = framesReceived;
-    const token = createSignedToken({ userId: 'user-1', entityId: 'entity-unavailable' });
-    const { ws, closed } = await openSocket(`${baseUrl}/entity-unavailable?token=${token}`);
-    ws.send(new Uint8Array([0, 2, 6]));
-    await until(() => framesReceived === before + 1);
-
-    authorization.release();
-    const outcome = await Promise.race([closed, sleep(1000, 'still open')]);
-    expect(outcome).toEqual({ code: 4503, reason: 'Authorization unavailable' });
-    await sleep(60);
-    expect(applied).toHaveLength(0);
   });
 });

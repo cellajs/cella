@@ -112,7 +112,7 @@ const refusalsSent = (ws: MockWebSocket) => ws.sent.map(decodeRefusal).filter((c
 async function joinWithHandshake(ctx: ReturnType<typeof mockDocRef>) {
   const ws = mockWebSocket();
   joinCollab(ctx, ws);
-  await applyFrame(mockSocketContext({ requested: ctx }), ctx, ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
+  await applyFrame(mockSocketContext({ doc: ctx }), ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
   return ws;
 }
 

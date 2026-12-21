@@ -1,21 +1,8 @@
 // review:unreviewed
 
-import { BlockNoteEditor } from '@blocknote/core';
-import { yDocToBlocks } from '@blocknote/core/yjs';
-import { serverBlockNoteSchema } from 'shared/documents/blocknote-server-schema';
 import { yjsFragmentName } from 'shared/documents/yjs-protocol';
-import { parseDescription, partialBlocksToFragment } from 'shared/documents/yjs-seed';
+import { descriptionOf, parseDescription, partialBlocksToFragment } from 'shared/documents/yjs-seed';
 import * as Y from 'yjs';
-
-const createServerEditor = () => BlockNoteEditor.create({ schema: serverBlockNoteSchema });
-
-let serverEditor: ReturnType<typeof createServerEditor> | undefined;
-
-/** Lazily constructed stateless BlockNote editor used for headless conversions (no DOM or jsdom). */
-const editor = () => {
-  serverEditor ??= createServerEditor();
-  return serverEditor;
-};
 
 /**
  * The Yjs update from `state` (base and log, merged) to `description`; a concurrent edit in an unchanged block merges.
@@ -29,7 +16,7 @@ export function descriptionToUpdate(state: Uint8Array | null, description: strin
     if (state && state.length > 0) Y.applyUpdate(yDoc, state);
     const updates: Uint8Array[] = [];
     yDoc.on('update', (update: Uint8Array) => updates.push(update));
-    yDoc.transact(() => partialBlocksToFragment(editor(), blocks, yDoc.getXmlFragment(yjsFragmentName)));
+    yDoc.transact(() => partialBlocksToFragment(blocks, yDoc.getXmlFragment(yjsFragmentName)));
     if (updates.length === 0) return null;
     return updates.length === 1 ? updates[0] : Y.mergeUpdates(updates);
   } finally {
@@ -42,7 +29,7 @@ export function stateToBlocksJson(state: Uint8Array): string {
   const yDoc = new Y.Doc();
   try {
     Y.applyUpdate(yDoc, state);
-    return JSON.stringify(yDocToBlocks(editor(), yDoc, yjsFragmentName));
+    return descriptionOf(yDoc);
   } finally {
     yDoc.destroy();
   }

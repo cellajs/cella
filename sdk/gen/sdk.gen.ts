@@ -100,9 +100,6 @@ import type {
   CreateSubmissionData,
   CreateSubmissionErrors,
   CreateSubmissionResponses,
-  CreateTenantData,
-  CreateTenantErrors,
-  CreateTenantResponses,
   CreateTotpData,
   CreateTotpErrors,
   CreateTotpResponses,
@@ -531,7 +528,6 @@ import {
   zCreatePushSubscriptionResponse,
   zCreateServiceAccountResponse,
   zCreateSubmissionResponse,
-  zCreateTenantResponse,
   zDeclineInvitationResponse,
   zDeleteAuthorizedAppResponse,
   zDeleteConnectionResponse,
@@ -955,7 +951,7 @@ export const shareAttachment = <ThrowOnError extends boolean = true>(
 /**
  * Unshare attachment
  *
- * Revokes the public share link for this attachment and returns the updated attachment. Allowed for callers with update permission, the user who shared it, or an organization admin; succeeds idempotently if already unshared.
+ * Revokes the public share link for this attachment and returns the updated attachment. Requires update permission, also in an archived channel; succeeds idempotently if already unshared.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare** ·· [unshareAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare) ·· _attachments · cella · product_
  *
@@ -2683,7 +2679,7 @@ export const approveLtiInstallation = <ThrowOnError extends boolean = true>(
 /**
  * Delete LTI installation
  *
- * Permanently deletes a pending, approved, or disabled LTI installation (including rejecting a pending tool), along with its registration, service account, channel tabs, and pending launches. Existing tool tokens are immediately rejected, and re-adding the tool requires a new registration. Requires permission to update the organization and recent step-up authentication.
+ * Permanently deletes a pending, approved, or disabled LTI installation (including rejecting a pending tool), along with its registration, service account, channel tabs, and pending launches. Existing tool tokens are immediately rejected, and re-adding the tool requires a new registration. Requires permission to update the organization.
  *
  * **DELETE /tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}** ·· [deleteLtiInstallation](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/DELETE/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}) ·· _lti-platform · cella_
  *
@@ -3694,6 +3690,30 @@ export const resubscribeNotifications = <ThrowOnError extends boolean = true>(
   });
 
 /**
+ * Create organization
+ *
+ * Creates an organization in a new tenant of its own, with the caller as its admin, up to the app's limit of tenants per user. The request body accepts one item; anonymous sessions cannot create organizations.
+ *
+ * **POST /tenants/-/organizations:batch-create** ·· [batchCreateOrganizations](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/POST/tenants/-/organizations:batch-create) ·· _organizations · cella · channel_
+ *
+ * @param {batchCreateOrganizationsData} options
+ * @returns Possible status codes: 201, 400, 401, 403, 413, 415, 429
+ */
+export const batchCreateOrganizations = <ThrowOnError extends boolean = true>(
+  options: Options<BatchCreateOrganizationsData, ThrowOnError>,
+): RequestResult<BatchCreateOrganizationsResponses, BatchCreateOrganizationsErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<BatchCreateOrganizationsResponses, BatchCreateOrganizationsErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zBatchCreateOrganizationsResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/-/organizations:batch-create',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
  * Get list of organizations
  *
  * Lists organizations across tenants (use `-` as the tenant ID to query all tenants). When `memberUserId` is provided, returns that user's organizations visible to the caller.
@@ -3720,31 +3740,6 @@ export const listOrganizations = <ThrowOnError extends boolean = true>(
     responseStyle: 'data',
     url: '/tenants/-/organizations',
     ...options,
-  });
-
-/**
- * Create organization
- *
- * Creates the single organization for a tenant. The request body accepts one item.
- *
- * **POST /tenants/{tenantId}/organizations:batch-create** ·· [batchCreateOrganizations](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/POST/tenants/{tenantId}/organizations:batch-create) ·· _organizations · cella · channel_
- *
- * @param {batchCreateOrganizationsData} options
- * @param {string} options.path.tenantId - `string`
- * @returns Possible status codes: 201, 400, 401, 403, 409, 413, 415, 429
- */
-export const batchCreateOrganizations = <ThrowOnError extends boolean = true>(
-  options: Options<BatchCreateOrganizationsData, ThrowOnError>,
-): RequestResult<BatchCreateOrganizationsResponses, BatchCreateOrganizationsErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<BatchCreateOrganizationsResponses, BatchCreateOrganizationsErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zBatchCreateOrganizationsResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations:batch-create',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
   });
 
 /**
@@ -4420,26 +4415,6 @@ export const listTenants = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Create tenant
- *
- * Creates a tenant (workspace) for the authenticated user up to the app limit, reusing any empty tenant left by a prior failed attempt. The tenant takes its name from its organization; anonymous sessions cannot create tenants.
- *
- * **POST /tenants** ·· [createTenant](https://www.cellajs.com/docs/operations?operationTag=tenants#tag/tenants/POST/tenants) ·· _tenants · cella_
- *
- * @param {createTenantData} options
- * @returns Possible status codes: 201, 400, 401, 403, 429
- */
-export const createTenant = <ThrowOnError extends boolean = true>(
-  options?: Options<CreateTenantData, ThrowOnError>,
-): RequestResult<CreateTenantResponses, CreateTenantErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).post<CreateTenantResponses, CreateTenantErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zCreateTenantResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/tenants',
-    ...options,
-  });
-
-/**
  * Update tenant
  *
  * Updates a tenant by ID. Requires system admin access; a tenant's kind cannot be changed after creation.
@@ -4471,7 +4446,7 @@ export const updateTenant = <ThrowOnError extends boolean = true>(
 /**
  * Create demo
  *
- * Provisions a temporary demo session with a seeded `demo` tenant and organization, returning an existing active demo for the browser or creating a new one if expired. Demo data and accounts are removed after the demo period. Demo sessions cannot send invitations, create tenants, add sign-in methods, or grant persistent access.
+ * Provisions a temporary demo session with a seeded `demo` tenant and organization, returning an existing active demo for the browser or creating a new one if expired. Demo data and accounts are removed after the demo period. Demo sessions cannot send invitations, create organizations, add sign-in methods, or grant persistent access.
  *
  * **POST /demos** ·· [createDemo](https://www.cellajs.com/docs/operations?operationTag=tenants#tag/tenants/POST/demos) ·· _tenants · cella_
  *

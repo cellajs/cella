@@ -139,7 +139,7 @@ interface GetTableColumnNamesOpts {
 }
 
 /** Column names of an app-declared table, cached per process: the relay imports no app-owned entity schema. */
-export const getTableColumnNames = (ctx: DbContext, { table }: GetTableColumnNamesOpts): Promise<Set<string>> =>
+const getTableColumnNames = (ctx: DbContext, { table }: GetTableColumnNamesOpts): Promise<Set<string>> =>
   tableColumnsCache.getOrInsertComputed(table, () =>
     ctx.var.db
       .execute<{ column_name: string }>(

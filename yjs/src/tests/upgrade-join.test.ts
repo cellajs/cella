@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { YjsDocKey, YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket as WsWebSocket } from 'ws';
 import { WebsocketProvider } from 'y-websocket';
@@ -24,16 +24,6 @@ import {
   until,
 } from './helpers';
 
-// Every row sits in tenant-1 / org-1; authorization is per user and returns the row's tenant and organization, never the token's.
-const gates = new Map<string, { delayMs: number; allowed: boolean }>();
-vi.mock('../data/permissions', () => ({
-  authorizeDocument: vi.fn(async (userId: string, requested: YjsDocRef) => {
-    const gate = gates.get(userId) ?? { delayMs: 0, allowed: true };
-    if (gate.delayMs) await new Promise((resolve) => setTimeout(resolve, gate.delayMs));
-    if (!gate.allowed || requested.tenantId !== 'tenant-1') return 'denied';
-    return { doc: { entityType: requested.entityType, entityId: requested.entityId, tenantId: 'tenant-1', organizationId: 'org-1' } };
-  }),
-}));
 // A test holds appends open to leave frames waiting in a socket's queue.
 let appendHold: ReturnType<typeof deferred> | null = null;
 const storage = fakeStorage((call) => (call === 'appendUpdate' ? appendHold?.promise : undefined));
@@ -51,16 +41,15 @@ const usedDocs = new Set<string>();
 
 afterEach(() => {
   for (const client of relay.wss.clients) client.terminate();
-  gates.clear();
 });
 
 afterAll(() => relay.close([...usedDocs].map(docOf)));
 
 const socketCount = (entityId: string) => getCollab(docOf(entityId))?.sockets.size ?? 0;
 
-function open(userId: string, entityId: string, tenantId = 'tenant-1') {
+function open(userId: string, entityId: string) {
   usedDocs.add(entityId);
-  const token = createSignedToken({ userId, entityType, entityId, tenantId });
+  const token = createSignedToken({ userId, entityType, entityId, tenantId: 'tenant-1' });
   return openSocket(`${relay.baseUrl}/${entityId}?token=${token}`);
 }
 
@@ -84,6 +73,22 @@ describe('upgrade: a closing socket', () => {
     await until(() => storage.logs.get(storageKey(docOf(doc)))?.length === 3);
     // The socket left its session once its updates were logged.
     await until(() => socketCount(doc) === 0);
+  });
+
+  it('must not relay presence from a socket the server is closing', async () => {
+    const doc = 'doc-closing-presence';
+    const peer = await open('user-a', doc);
+    await until(() => socketCount(doc) === 1);
+    await open('user-f', doc);
+    await until(() => socketCount(doc) === 2);
+
+    // ws still emits frames that arrive after the server started closing; one is replayed on the closing socket.
+    const [, closing] = [...(getCollab(docOf(doc))?.sockets ?? [])].filter((socket) => socket instanceof WsWebSocket);
+    closing.close(1000);
+    expect(closing.readyState).toBe(WsWebSocket.CLOSING);
+    closing.emit('message', Buffer.from(buildAwarenessMessage(awarenessUpdate({ clientId: 3 }))), false);
+    await sleep(50);
+    expect(peer.received).toHaveLength(0);
   });
 });
 
@@ -204,111 +209,5 @@ describe('upgrade: a frame no decoder accepts', () => {
     peer.ws.send(buildSyncUpdate(mapUpdate('k', 1)));
     await until(() => storage.logs.get(storageKey(docOf(doc)))?.length === 1);
     expect(peer.ws.readyState).toBe(WsWebSocket.OPEN);
-  });
-});
-
-describe('upgrade: a socket joins its document only once authorized', () => {
-  it("must not relay a peer's edits to a socket still pending authorization", async () => {
-    const doc = 'doc-pending-edits';
-    const editor = await open('user-a', doc);
-    await until(() => socketCount(doc) === 1);
-
-    gates.set('user-b', { delayMs: 250, allowed: true });
-    const pending = await open('user-b', doc);
-    editor.ws.send(buildSyncUpdate(mapUpdate('k', 1)));
-    await until(() => storage.logs.get(storageKey(docOf(doc)))?.length === 1);
-    await sleep(50);
-    expect(pending.received).toHaveLength(0);
-
-    // Positive control: once authorized, the socket receives the next edit.
-    await until(() => socketCount(doc) === 2);
-    const next = buildSyncUpdate(mapUpdate('k', 2));
-    editor.ws.send(next);
-    await until(() => pending.received.length === 1);
-    expect(pending.received[0]).toEqual(next);
-  });
-
-  it('must not relay presence from a socket pending authorization, nor ever from a denied one', async () => {
-    const doc = 'doc-pending-presence';
-    const peer = await open('user-a', doc);
-    await until(() => socketCount(doc) === 1);
-
-    gates.set('user-c', { delayMs: 250, allowed: true });
-    gates.set('user-x', { delayMs: 60, allowed: false });
-    const pending = await open('user-c', doc);
-    const denied = await open('user-x', doc);
-    pending.ws.send(buildAwarenessMessage(awarenessUpdate({ clientId: 1 })));
-    const latest = buildAwarenessMessage(awarenessUpdate({ clientId: 1, clock: 2 }));
-    pending.ws.send(latest);
-    denied.ws.send(buildAwarenessMessage(awarenessUpdate({ clientId: 9 })));
-    expect(await denied.closed).toEqual({ code: 4003, reason: 'Access denied' });
-    await sleep(50);
-    expect(peer.received).toHaveLength(0);
-
-    // Positive control: once authorized, the socket's latest presence reaches its peer, the denied socket's never.
-    await until(() => socketCount(doc) === 2);
-    await until(() => peer.received.length === 1);
-    await sleep(50);
-    expect(peer.received).toEqual([latest]);
-  });
-
-  it('must not relay presence from a socket the server is closing', async () => {
-    const doc = 'doc-closing-presence';
-    const peer = await open('user-a', doc);
-    await until(() => socketCount(doc) === 1);
-    await open('user-f', doc);
-    await until(() => socketCount(doc) === 2);
-
-    // ws still emits frames that arrive after the server started closing; one is replayed on the closing socket.
-    const [, closing] = [...(getCollab(docOf(doc))?.sockets ?? [])].filter((socket) => socket instanceof WsWebSocket);
-    closing.close(1000);
-    expect(closing.readyState).toBe(WsWebSocket.CLOSING);
-    closing.emit('message', Buffer.from(buildAwarenessMessage(awarenessUpdate({ clientId: 3 }))), false);
-    await sleep(50);
-    expect(peer.received).toHaveLength(0);
-  });
-
-  it('must not take the session context from a denied first joiner', async () => {
-    const doc = 'doc-denied-first';
-    gates.set('user-d', { delayMs: 120, allowed: false });
-    const denied = await open('user-d', doc);
-    // The rightful editor arrives second and is authorized first.
-    await open('user-v', doc);
-    await until(() => socketCount(doc) === 1);
-
-    expect(await denied.closed).toEqual({ code: 4003, reason: 'Access denied' });
-    const collab = getCollab(docOf(doc));
-    // The session's `doc` is the entity row's, with no joiner in it: compaction and materialize act as the system.
-    expect(collab?.doc).toEqual({ entityType, entityId: doc, tenantId: 'tenant-1', organizationId: 'org-1' });
-    expect(collab?.sockets.size).toBe(1);
-  });
-
-  it('must not open a session in another tenant via a token naming that tenant', async () => {
-    const doc = 'doc-forged-tenant';
-    // The token names tenant-x, but the entity row is in tenant-1: authorization finds no such row in tenant-x.
-    const forged = await open('user-g', doc, 'tenant-x');
-    forged.ws.send(buildSyncUpdate(mapUpdate('k', 1)));
-
-    expect(await forged.closed).toEqual({ code: 4003, reason: 'Access denied' });
-    await sleep(30);
-    expect(getCollab({ entityType, entityId: doc, tenantId: 'tenant-x' })).toBeUndefined();
-    expect(storage.logs.get(storageKey({ entityType, entityId: doc, tenantId: 'tenant-x' }))).toBeUndefined();
-
-    // Positive control: the row's own tenant opens the document, with a session for that tenant.
-    await open('user-h', doc);
-    await until(() => socketCount(doc) === 1);
-    expect(getCollab(docOf(doc))?.doc.tenantId).toBe('tenant-1');
-  });
-
-  it('must not open a document session for a denied socket', async () => {
-    const doc = 'doc-denied-alone';
-    gates.set('user-e', { delayMs: 0, allowed: false });
-    const denied = await open('user-e', doc);
-    denied.ws.send(buildSyncUpdate(mapUpdate('k', 1)));
-
-    expect(await denied.closed).toEqual({ code: 4003, reason: 'Access denied' });
-    await sleep(30);
-    expect(getCollab(docOf(doc))).toBeUndefined();
-    expect(storage.logs.get(storageKey(docOf(doc)))).toBeUndefined();
   });
 });

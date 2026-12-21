@@ -17,7 +17,6 @@ vi.mock('../../constants', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../constants')>();
   return { ...original, resourceLimits: { ...original.resourceLimits, session: { activeStampMs: 100, finishDelayMs: 500 } } };
 });
-vi.mock('../../data/permissions', () => ({ authorizeDocument: vi.fn(async (_userId: string, requested: YjsDocRef) => ({ doc: requested })) }));
 vi.mock('../../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () => true) }));
 const materialized: { entityId: string; editedBy: string; description: string }[] = [];
 vi.mock('../../collab/materialize', async (importOriginal) => {
