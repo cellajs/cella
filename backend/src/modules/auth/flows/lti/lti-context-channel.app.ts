@@ -70,7 +70,7 @@ const setUpRoles: readonly string[] = [lisContextRoles.instructor, lisContextRol
  * Maps LTI roles to a channel role for `channelType`, or null to reject the launch and skip the person during import.
  * Unknown roles fall back to the channel's least privileged role; organization membership always uses the least privileged role.
  * Re-applied on every launch for sub-organization channels. Users whose returned role can update `channelType` set up the context
- * (creating its channel and starting member import). Default:
+ * (creating its channel). Default:
  * - Instructor or Administrator context role: most privileged role (sets up the context)
  * - Any other context role: least privileged role
  * - Institution/system roles alone or no roles: null

@@ -460,14 +460,14 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(laterUser.id).not.toBe(embeddedUser.id);
     expect((await userOf(embeddedHeaders(embedded))).id).toBe(embeddedUser.id);
 
-    // A launch's account has no proven address: `anonymousGuard` refuses it what it refuses a guest, such as a tenant.
-    const tenant = await fetchApp('/tenants', {
+    // A launch's account has no proven address: `anonymousGuard` refuses it what it refuses a guest, such as an organization.
+    const created = await fetchApp('/tenants/-/organizations:batch-create', {
       method: 'POST',
       headers: { ...embeddedHeaders(embedded), 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json' },
-      body: '{}',
+      body: JSON.stringify([{ id: `temp-${nanoid(8)}`, name: 'Embedded', slug: `embedded-${nanoid(8)}` }]),
     });
-    expect(tenant.status).toBe(403);
-    expect(await tenant.json()).toMatchObject({ type: 'anonymous_session_restricted' });
+    expect(created.status).toBe(403);
+    expect(await created.json()).toMatchObject({ type: 'anonymous_session_restricted' });
 
     const deleted = await call(deleteLtiConnection, {
       path: { tenantId: connected.org.tenantId, organizationId: connected.org.id, connectionId: connected.connection.id },
@@ -709,7 +709,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
 
   // The connection's token goes to the member list address a launch names, on any host the guarded fetch takes.
   // A launch without the claim keeps the stored address: Moodle names it on some launch paths only.
-  it("keeps the membership address a launch names, also through a launch without it, and asks for a member import after a teacher's launch", async () => {
+  it('keeps the membership address a launch names, also through a launch without it, and asks for a member import after each launch', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const membershipsUrl = 'https://school.example.net/api/lti/courses/c1/names_and_roles';
     const teacher = (claim?: Record<string, unknown>) => ({ [ltiClaims.roles]: [lisContextRoles.instructor], [ltiClaims.namesRoleService]: claim });
@@ -742,12 +742,11 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(stored).toEqual({ membershipsUrl });
     expect(send).toHaveBeenCalledWith(ltiMemberImportQueue.name, { contextId }, { singletonKey: contextId, group: { id: connected.connection.id } });
 
+    // A learner's launch asks for one too: the import reads with the connection's token, not the launcher's.
     send.mockClear();
     await launch(connected);
     expect(await kept()).toMatchObject({ membershipsUrl });
-    await launch(connected, teacher());
-    expect(await kept()).toMatchObject({ membershipsUrl });
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(ltiMemberImportQueue.name, { contextId }, { singletonKey: contextId, group: { id: connected.connection.id } });
 
     // NRPS's prose names one version where its example lists them: a single string reads as a list of one.
     await launch(connected, teacher({ context_memberships_url: membershipsUrl, service_versions: '2.0' }));
@@ -1042,7 +1041,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
   /** The app launches itself as the development seed does: the platform in one tenant, the LTI tool in another. */
   async function launchItself(oauth: TestOauthServer) {
     const { toolSide, platformSide, connection, installationId } = await registerAppAtItself(oauth.issuer);
-    await approveLtiTool(platformSide, installationId, { releasedFields: ['name'], grantedScopes: ['user:read'] });
+    await approveLtiTool(platformSide, installationId, { releasedFields: ['name'], grantedScopes: ['member:read'] });
     const resourceLinkId = await placeLtiTool(platformSide, installationId);
     const { initiation, loginPage, put, answer, get, idToken, finished } = await launchLtiTab(
       oauth.issuer,

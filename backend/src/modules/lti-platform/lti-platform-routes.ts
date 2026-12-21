@@ -34,7 +34,7 @@ import {
 } from '#/modules/lti-platform/lti-platform-schema';
 import { listPageSchema, tenantOrgParamSchema } from '#/schemas';
 
-/** An organization's LTI tools, for a user who may update the organization; each decision asks a recent step-up. */
+/** An organization's LTI tools, for a user who may update the organization; each write but a delete asks a recent step-up. */
 export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
   startLtiToolRegistration: xRoute({
     method: 'post',
@@ -131,11 +131,11 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
     method: 'delete',
     path: '/{ltiInstallationId}',
     xEnabledBy: { feature: 'ltiPlatform' },
-    xGuard: [userGuard, tenantGuard, orgGuard, stepUpFactorGuard],
+    xGuard: [userGuard, tenantGuard, orgGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Delete LTI installation',
     description:
-      'Permanently deletes a pending, approved, or disabled LTI installation (including rejecting a pending tool), along with its registration, service account, channel tabs, and pending launches. Existing tool tokens are immediately rejected, and re-adding the tool requires a new registration. Requires permission to update the organization and recent step-up authentication.',
+      'Permanently deletes a pending, approved, or disabled LTI installation (including rejecting a pending tool), along with its registration, service account, channel tabs, and pending launches. Existing tool tokens are immediately rejected, and re-adding the tool requires a new registration. Requires permission to update the organization.',
     request: { params: ltiInstallationParamSchema },
     responses: { 204: { description: 'Installation deleted' } },
   }),
