@@ -1,86 +1,61 @@
 <!-- review:unreviewed -->
 # Changing infrastructure
 
-This page explains how privileged [Pulumi](https://www.pulumi.com/docs/iac/concepts/) infrastructure changes are reviewed and applied, and how pull requests detect pending applies.
+How privileged [Pulumi](https://www.pulumi.com/docs/iac/concepts/) infrastructure changes are reviewed, applied, and checked on pull requests.
 
 ### TL;DR
 
-Privileged infrastructure changes only when you run a Pulumi apply with your operator key after reviewing the plan. An apply also publishes the deploy engine image; deploys only create and delete machines. Pull requests report whether merging requires an IAM update or an apply.
+Privileged infrastructure changes only via `pnpm cella infra apply` on your operator key after plan review. Each apply also publishes the deploy engine image; deploys only create and delete machines. Pull requests report whether merging requires an IAM update or an apply.
 
 ## Privileged changes
 
-**Privileged** resources change only through an apply on your operator key. Pulumi manages all of them:
-
-- PostgreSQL database, VPC, and private network
-- Two reserved IPs per machine role and their security groups
-- Load balancer, backend pools, pool addresses, and health checks
-- Object storage buckets and bucket policies
-- Secret containers and versions
-- DNS records
-- Main job definition, schedule, and deploy engine image
+Pulumi manages all **privileged** resources on your operator key: database, VPC, private network, reserved IPs, security groups, load balancer and pools, buckets and policies, secret containers, DNS, main job, schedule, and deploy engine image.
 
 Run `pnpm cella infra apply`:
 
-1. Builds the deploy engine image from tracked git files and pushes it to the environment's registry with your operator key. No deploy uses it until `pulumi up` updates the main job.
-2. Shows the plan, including external drift and the new engine image, then prompts once to confirm. Declining applies nothing.
-3. Applies the plan on confirmation. Running machines stay untouched because Pulumi does not manage machines. If another apply ran concurrently, Pulumi displays the updated plan and prompts again.
-4. Writes the published engine hash and app description to `applied.json` (failing if the write fails) and verifies declared database privileges (failing on mismatch). Finally, it restarts any target whose last run ended `blocked` or `apply needed` if its description matches this apply.
+1. Builds the engine image from tracked git files and pushes it with your operator key (unused until `pulumi up` updates the main job).
+2. Displays the plan (drift and new engine image) and confirms once; declining applies nothing.
+3. Applies without touching running machines (re-prompting if another apply ran concurrently).
+4. Writes `applied.json`, verifies declared DB privileges (failing on error or mismatch), and restarts matching `blocked` or `apply needed` targets.
 
-Use `pnpm cella infra --debug-provider` to save engine and provider logs in `cella/infra/.debug/`. Use `pnpm cella infra preview` to view the plan non-interactively without applying changes.
+Use `pnpm cella infra preview` for a non-interactive plan and `pnpm cella infra --debug-provider` to log engine/provider output to `cella/infra/.debug/`. On IAM drift, `apply` aborts and directs you to run `iam`.
 
-If live IAM applications differ from declared ones, `apply` aborts before making changes and instructs you to run `iam`.
-
-**Database protection.** The database instance and logical database are protected against replacement or deletion because replacement destroys data before a successor exists. Any plan attempting either fails and identifies the resource. To replace one intentionally, run `pulumi state unprotect <urn>` before applying. Teardown lifts protection automatically.
+**Database protection.** The database instance and logical database are protected against replacement or deletion to avoid destroying data before a successor exists. Any plan attempting either fails and names the resource; run `pulumi state unprotect <urn>` first to replace intentionally. Teardown lifts protection automatically.
 
 ## What needs an apply
 
-Every deploy compares the target release against the app description published by the last apply:
+Each deploy compares the target release against the applied description from the last apply:
 
 - Merged [description.yml](../../infra/description.yml) and `description.app.yml`
-- Engine fields of `appConfig`: slugs, domain, origins, storage region, host, buckets, CDN URLs, each service's `enabled` flag and public URL, `singleVM`, and backup retention days
-- Proxy headers: changes to the CSP builder or any config field it reads
-- Derived secret outputs for a fixed input: changes to a derived secret function or its dependencies
-- Boot plan contract version
-- Node version, pnpm version, and repository URL in root `package.json`
+- Engine `appConfig` fields (slugs, domain, origins, storage, buckets, CDN URLs, service `enabled` and public URLs, `singleVM`, backup retention)
+- Proxy headers (CSP builder or any config field it reads)
+- Derived secret functions and their dependencies
+- Boot plan contract version, plus Node/pnpm versions and repository URL in root `package.json`
 
 Three rules decide whether a release needs an apply:
 
 - **Same description:** Deploys without an apply.
-- **Changed description:** Ends **apply needed** until you apply from a checkout with the change. The run lists changed fields (such as `services.search added`).
-- **Engine code only:** Updating `@cellajs/cli` with engine-only changes needs no apply. The release deploys on the existing applied engine; the updated engine runs from the next apply onward.
+- **Changed description:** Ends **apply needed** (listing changed fields like `services.search added`) until you apply from a matching checkout.
+- **Engine code only:** Engine-only `@cellajs/cli` bumps need no apply; the release deploys on the existing engine and uses the new engine from the next apply onward.
 
-An apply publishing a changed description restarts its waiting release ([Apply needed](./RUNBOOKS.md#apply-needed)). Before building, `apply` compares your checkout's description with the waiting release's description and lists any differing fields. A checkout ahead of the waiting release proceeds to serve the next release; any other mismatch prompts first.
+Before building, `apply` compares your checkout against any waiting release and lists differing fields. A checkout ahead of the waiting release proceeds to serve the next release; any other mismatch prompts first ([Apply needed](./RUNBOOKS.md#apply-needed)).
 
-A deploy reads resources from the last apply and stops with `"an apply makes it"` if something required is missing. Changes a deploy does not need (such as a bucket policy) wait for the next apply. Engine changes requiring an apply document this in their alignment.
-
-Database access commands and `db-seed` run a Pulumi update that keeps the main job image. They abort if no apply has published an image yet, preventing that update from deleting the main job.
+A deploy stops with `"an apply makes it"` if a required resource is missing; non-deploy changes (such as bucket policies) wait for the next apply, and engine changes requiring an apply note this in their alignment. `db-open` and `db-seed` run a Pulumi update preserving the main job image, aborting if no apply has published an image yet to avoid deleting the main job.
 
 ## Pull request check
 
-Every pull request's `lint` check includes a keyless step summarizing what merging requires:
+Every PR's `lint` check includes a keyless step reporting whether merging needs an IAM update (declared IAM application or policy changes) or an apply (Pulumi resource or description changes); render failures block merging.
 
-- New, removed, or modified IAM applications or policies require an IAM update.
-- Pulumi resource or app description changes require an apply.
-- A branch that fails to render the description fails the check and blocks merging.
-
-Once ready for review, a release PR runs `release-applied`. It fails while the release's description differs from the last apply of any environment tracking `releases`, preventing a merge that would end **apply needed**.
-
-Each apply sets `INFRA_APPLIED_DESCRIPTION_<MODE>` to the applied description hash via your local `gh` CLI, because GitHub holds no key to read `applied.json`. Without `gh`, `apply` prints the command to set the variable manually.
+Once ready for review, a release PR runs `release-applied`, failing while its description differs from the last apply of any environment tracking `releases`. Because GitHub holds no key to read `applied.json`, each apply sets `INFRA_APPLIED_DESCRIPTION_<MODE>` via local `gh` (or prints the manual command).
 
 ## IAM applications
 
-Each environment declares the IAM applications owning its API keys:
+Each environment declares IAM applications for its deploy key, uploads key (`s3Access`), and each app bucket access entry (`buckets`) ([API keys](./KEYS.md#api-keys), [The description](../../infra/README.md#the-description)). Machines and builders use signed URLs instead. Toggling `enabled` or `singleVM`, or changing secret consumers, needs no IAM change.
 
-- The deploy key application
-- The uploads application (when a service sets `s3Access` in [description.yml](../../infra/description.yml)), granting object access on the upload buckets
-- One application per access entry of an app bucket (`buckets`), holding that access level's object permissions
+Only an Owner API key writes IAM; deploys never read it. Run `pnpm cella infra iam` after policy upgrades (including the deploy key policy). It diffs via the observer key and prompts for an Owner key only when changes are needed:
 
-Machines and builders have no IAM applications; they read and write through signed URLs generated by the deploy key. Toggling `enabled` or `singleVM`, or changing which services read a runtime secret, requires no IAM changes.
+- Creates declared uploads and bucket apps and API keys
+- Deletes undeclared policies and keys on declared apps
+- Creates the app-wide Transloadit app when a Transloadit auth key is stored; upload buckets admit it on the next apply ([Transloadit key](./KEYS.md#transloadit-key))
 
-Only an Owner API key writes IAM applications, and deploys never read them. Initial install creates them. Run `pnpm cella infra iam` after upgrades that change declared policies (including the deploy key policy). It diffs IAM state using the observer key and prompts for an Owner API key only when changes are needed. With that key, it:
-
-- Creates the uploads application, each bucket access application, and their API keys
-- Deletes undeclared policies and undeclared API keys on declared applications (listed in the plan)
-- Creates the app-wide Transloadit application for environments storing a Transloadit auth key and adds the environment's project to its policy; upload buckets admit it on the next apply ([Transloadit key](./KEYS.md#transloadit-key))
-
-Run `iam` for any new bucket access before the `apply` that creates its bucket. An `apply` aborts while live IAM applications differ from declared ones.
+Run `iam` for any new bucket access before the `apply` that creates its bucket; `apply` aborts while live IAM differs from declared state.
