@@ -24,7 +24,7 @@ export async function createServiceAccountOp(ctx: UserContext & OrgContext, inpu
 
   // Account and first API key commit together: a failed API key insert never leaves an account without one behind.
   const { serviceAccount, apiKey: issued } = await db.transaction(async (tx) => {
-    const txCtx = { var: { db: tx } };
+    const txCtx = { var: { ...ctx.var, db: tx } };
     const serviceAccount = await insertServiceAccount(txCtx, {
       values: {
         tenantId,
@@ -34,7 +34,7 @@ export async function createServiceAccountOp(ctx: UserContext & OrgContext, inpu
       },
     });
     if (!input.apiKey) return { serviceAccount, apiKey: null };
-    const apiKey = await issueApiKey(txCtx, { account: serviceAccount, createdBy: creatorId, key: input.apiKey });
+    const apiKey = await issueApiKey(txCtx, { account: serviceAccount, key: input.apiKey });
     return { serviceAccount, apiKey };
   });
 

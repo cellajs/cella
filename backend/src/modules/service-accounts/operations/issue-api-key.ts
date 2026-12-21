@@ -1,37 +1,39 @@
 // review:unreviewed
 
 import { accessScopes } from 'shared';
-import type { DbContext } from '#/core/context';
+import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import type { InsertApiKeyModel } from '#/modules/service-accounts/api-keys-db';
 import { mintApiKey } from '#/modules/service-accounts/helpers/api-key';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
-import { insertApiKey } from '#/modules/service-accounts/service-accounts-queries';
+import { countActiveApiKeys, insertApiKey } from '#/modules/service-accounts/service-accounts-queries';
 import type { ApiKeyInput } from '#/modules/service-accounts/service-accounts-schema';
+import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
 
-interface IssueApiKeyOpts extends Pick<InsertApiKeyModel, 'createdBy'> {
+interface IssueApiKeyOpts {
   account: Pick<ServiceAccountModel, 'id' | 'tenantId' | 'oauthClientId' | 'connectionId'>;
   key: ApiKeyInput;
 }
 
 /**
- * Mints a secret key and stores its hash, prefix and last four; `all` stores the scopes that exist at issue.
+ * Mints a secret key within the tenant's `apiKey` quota and stores its hash, prefix and last four; `all` stores the offered scopes that exist at issue.
  * @returns The stored key, and the plaintext for the response that shows it once.
  * @throws AppError 409 `installation_takes_no_api_key` for an account with an `oauthClientId` or a `connectionId`.
+ * @throws AppError 403 `restrict_by_app` when the tenant already holds its quota of active API keys.
  */
-export async function issueApiKey(ctx: DbContext, { account, createdBy, key }: IssueApiKeyOpts) {
+export async function issueApiKey(ctx: ActorContext, { account, key }: IssueApiKeyOpts) {
   if (account.oauthClientId || account.connectionId)
     throw new AppError(409, 'installation_takes_no_api_key', 'warn', { meta: { serviceAccountId: account.id } });
   const { id: actorId, tenantId } = account;
+  requireTenantQuota(ctx, 'apiKey', await countActiveApiKeys(ctx, { tenantId }));
   const { key: secret, parsed } = mintApiKey('secret');
   const apiKey = await insertApiKey(ctx, {
     values: {
       actorId,
       tenantId,
       name: key.name,
-      scopes: key.scopes === 'all' ? [...accessScopes.all] : key.scopes,
+      scopes: key.scopes === 'all' ? [...accessScopes.offered] : key.scopes,
       expiresAt: key.expiresAt,
-      createdBy,
+      createdBy: ctx.var.actor.id,
       ...parsed,
     },
   });
