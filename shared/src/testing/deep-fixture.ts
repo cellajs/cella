@@ -1,11 +1,18 @@
 // review:unreviewed
 
-import type { EntityActionType, EntityType, ProductEntityType } from '../../types.ts';
-import { createEntityHierarchy, createRoleRegistry } from '../config-builder/entity-hierarchy.ts';
-import type { PermissionCheckOptions } from '../permissions/engine/types.ts';
-import type { Binding, HierarchyOverrides, PolicyCallback, PolicyCellInput, PolicyMatrix, RowToCheck } from '../permissions/index.ts';
-import { configurePolicyMatrix } from '../permissions/policy-matrix.ts';
+import type { EntityType, ProductEntityType } from '../../types.ts';
+import { createEntityHierarchy, createRoleRegistry, type EntityHierarchy } from '../config-builder/entity-hierarchy.ts';
+import {
+  type Binding,
+  configurePermissions,
+  type PermissionRules,
+  type PolicyCallback,
+  type PolicyCellInput,
+  type PolicyMatrix,
+  type RowToCheck,
+} from '../permissions/index.ts';
 import { objectEntries } from '../utils/object-keys.ts';
+import { policyEntry, rulesOf, type TestCells } from './policies.ts';
 
 // A four-level channel hierarchy independent of any app config; path, home, counter and permission suites share it.
 export type DeepChannelType = 'organization' | 'course' | 'courseSection' | 'project';
@@ -63,23 +70,23 @@ export const deepDraftHierarchy = makeDeepHierarchy(undefined, { organization: [
 /** `deepHierarchy` with every role elevated: each product grant reaches its channel's whole subtree. */
 export const deepSubtreeHierarchy = makeDeepHierarchy(undefined, deepChannelRoles);
 
-export const deepOverrides: PermissionCheckOptions = { hierarchy: deepHierarchy };
-
-type DeepCells = Partial<Record<EntityActionType, PolicyCellInput>>;
-
-/** What the callback of `configureDeepPolicies` receives. */
+/** What the callback of `configureDeepPermissions` receives. */
 export interface DeepPolicyConfiguration {
   entityType: (typeof deepEntityTypes)[number];
-  channels: Record<DeepChannelType, Record<DeepRole, (cells: DeepCells) => void>>;
+  channels: Record<DeepChannelType, Record<DeepRole, (cells: TestCells) => void>>;
 }
 
 // The permission engine is typed by the app's entities and roles: the helpers below cast the deep vocabulary to them.
 
-/** `configurePolicyMatrix` over `deepEntityTypes`, on the deep hierarchy or a variant from `makeDeepHierarchy`. */
-export const configureDeepPolicies = (
+/** The rules `configurePermissions` builds over `deepEntityTypes`, on the deep hierarchy or a variant from `makeDeepHierarchy`. */
+export const configureDeepPermissions = (
   callback: (config: DeepPolicyConfiguration) => void,
-  overrides: HierarchyOverrides = deepOverrides,
-): PolicyMatrix => configurePolicyMatrix(deepEntityTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, overrides);
+  hierarchy: EntityHierarchy = deepHierarchy,
+): PermissionRules => ({
+  ...configurePermissions(deepEntityTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy),
+  hierarchy,
+  productBindings: [],
+});
 
 /** A deep product type where an operation takes the app's product type. */
 export const deepProductType = (name: DeepProductType): ProductEntityType => name as unknown as ProductEntityType;
@@ -95,22 +102,14 @@ export const deepRow = (input: {
   fields?: Record<string, unknown>;
 }): RowToCheck => ({ ...input }) as unknown as RowToCheck;
 
-/** One policy row of `entityType` per channel level and role; an action `cellsFor` omits denies. */
-export const deepItemPolicies = (
-  cellsFor: (channelType: DeepChannelType, role: string) => DeepCells,
-  overrides: HierarchyOverrides = deepOverrides,
-  entityType: 'item' | 'user' = 'item',
-): PolicyMatrix =>
-  configureDeepPolicies(({ entityType: policyType, channels }) => {
-    if (policyType !== entityType) return;
-    for (const [channelType, roles] of objectEntries(deepChannelRoles)) {
-      for (const role of roles) channels[channelType]?.[role]?.(cellsFor(channelType, role));
-    }
-  }, overrides);
-
-/** One read cell per channel level and role; `readValue` decides each cell. */
-export const deepReadPolicies = (
+/** Rules with one read cell of `entityType` per channel level and role, written as data: `readValue` decides each cell. */
+export const deepReadRules = (
   readValue: (channelType: DeepChannelType, role: string) => PolicyCellInput,
-  overrides: HierarchyOverrides = deepOverrides,
+  hierarchy: EntityHierarchy = deepHierarchy,
   entityType: 'item' | 'user' = 'item',
-): PolicyMatrix => deepItemPolicies((channelType, role) => ({ read: readValue(channelType, role) }), overrides, entityType);
+): PermissionRules => {
+  const entries = objectEntries(deepChannelRoles).flatMap(([channelType, roles]) =>
+    roles.map((role) => policyEntry(channelType, role, { read: readValue(channelType, role) })),
+  );
+  return rulesOf(hierarchy, { [entityType]: entries } as PolicyMatrix);
+};

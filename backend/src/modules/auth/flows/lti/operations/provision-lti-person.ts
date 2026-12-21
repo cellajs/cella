@@ -32,7 +32,7 @@ import { log } from '#/utils/logger';
  * @throws Error naming the organization role and each cell that grants.
  */
 export const validateBroughtAlongRoleOpensNothing = (entityHierarchy: EntityHierarchy = hierarchy, policies: PolicyMatrix = policyMatrix) => {
-  const { hierarchy: resolved, channelEntityTypes } = resolveHierarchy({ hierarchy: entityHierarchy });
+  const { hierarchy: resolved, channelEntityTypes } = resolveHierarchy(entityHierarchy);
   const organizationRole = resolved.broughtAlongRole;
   if (organizationRole === undefined) return;
   const judged: EntityType[] = ['user', ...channelEntityTypes.filter((type) => type !== 'organization')];

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { hierarchy, type OrganizationRole, policyMatrix } from 'shared';
-import { configurePolicyMatrix } from 'shared/testing/policies';
+import { policyEntry } from 'shared/testing/policies';
 import { afterAll, beforeAll } from 'vitest';
 import { memberRole } from './fixtures';
 
@@ -12,11 +12,7 @@ export const assumeMembersReadPeople = (role: OrganizationRole = memberRole) => 
   beforeAll(() => {
     configured = policyMatrix.user;
     const others = (configured ?? []).filter((entry) => !(entry.channelType === 'organization' && readers.some((reader) => reader === entry.role)));
-    const reads =
-      configurePolicyMatrix(['user'], ({ channels }) => {
-        for (const reader of readers) channels.organization[reader]({ read: 1 });
-      }).user ?? [];
-    policyMatrix.user = [...others, ...reads];
+    policyMatrix.user = [...others, ...readers.map((reader) => policyEntry('organization', reader, { read: 1 }))];
   });
   afterAll(() => {
     policyMatrix.user = configured;

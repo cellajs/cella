@@ -4,8 +4,8 @@ export { accessScopes, policyMatrix, visitorViews } from '../../config/permissio
 export type { AccessScope, AccessScopedEntityType } from './access-scopes.ts';
 export { archiveCloses } from './archive-closes.ts';
 export { boundHostIdOf, isBoundRow, productBindingOf } from './bound-rows.ts';
+// Off this barrel: the engine's checks, which take their rules as a value. A test imports them from `engine/`.
 export {
-  type Access,
   channelReadGrants,
   checkAccess,
   checkAccessPerActor,
@@ -15,14 +15,11 @@ export {
   scopeAllows,
 } from './check-access.ts';
 export { buildPolicyIndex, type ChannelReadGrants, type Grant, type PolicyIndex, readsWholeChannel } from './engine/check.ts';
-export { type HierarchyOverrides, resolveHierarchy } from './engine/resolve-hierarchy.ts';
-export { mayAssignRole, type RoleAssignment } from './engine/role-assignment.ts';
-export type { Binding, ChannelIdColumns, RowToCheck } from './engine/types.ts';
+export { resolveHierarchy } from './engine/resolve-hierarchy.ts';
+export type { RoleAssignment } from './engine/role-assignment.ts';
+export type { Access, Binding, ChannelIdColumns, PermissionRules, RowToCheck } from './engine/types.ts';
 export { MissingAncestorError } from './missing-ancestor-error.ts';
-export type { PermissionsConfigResult } from './policy-matrix.ts';
-// Test-only, off this barrel and exported by `shared/testing/policies`: `configurePolicyMatrix`, `getDecision`,
-// `readGrantsOf`, `channelReadGrantsOf` and `checksUnderBindings`.
-export { configurePermissions } from './policy-matrix.ts';
+export { configurePermissions, type PermissionsConfigResult } from './policy-matrix.ts';
 export type { RowConditionName } from './row-conditions.ts';
 export { type CheckableRow, peopleToCheck, rowToCheck, rowToCheckFrom } from './row-to-check.ts';
 export type { PolicyCallback, PolicyCellInput, PolicyMatrix, VisitorViews } from './types.ts';

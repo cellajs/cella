@@ -20,7 +20,7 @@ export function ancestorIdsToRead(
   known: ReadonlyMap<string, ToolsConfig>,
   entityHierarchy: EntityHierarchy = appHierarchy,
 ): Map<ChannelEntityType, string[]> {
-  const { hierarchy } = resolveHierarchy({ hierarchy: entityHierarchy });
+  const { hierarchy } = resolveHierarchy(entityHierarchy);
   const toRead = new Map<ChannelEntityType, string[]>();
   for (const type of hierarchy.getOrderedAncestors(entityType)) {
     const ids = new Set<string>();
@@ -40,7 +40,7 @@ export function inheritedLayer(
   configs: ReadonlyMap<string, ToolsConfig>,
   entityHierarchy: EntityHierarchy = appHierarchy,
 ): ToolsConfig {
-  const { hierarchy } = resolveHierarchy({ hierarchy: entityHierarchy });
+  const { hierarchy } = resolveHierarchy(entityHierarchy);
   const ancestorConfigs = hierarchy
     .getOrderedAncestors(entityType)
     .toReversed()

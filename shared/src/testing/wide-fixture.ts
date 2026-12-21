@@ -1,16 +1,9 @@
 // review:unreviewed
 
-import type { EntityActionType, EntityType } from '../../types.ts';
+import type { EntityType } from '../../types.ts';
 import { createEntityHierarchy, createRoleRegistry, type EntityHierarchy } from '../config-builder/entity-hierarchy.ts';
-import type { PermissionCheckOptions } from '../permissions/engine/types.ts';
-import {
-  type Binding,
-  configurePermissions,
-  type PermissionsConfigResult,
-  type PolicyCallback,
-  type PolicyCellInput,
-  type RowToCheck,
-} from '../permissions/index.ts';
+import { type Binding, configurePermissions, type PermissionRules, type PolicyCallback, type RowToCheck } from '../permissions/index.ts';
+import type { TestCells } from './policies.ts';
 
 // Typed independently of any app config: tests that use these names compile in apps whose config lacks them.
 export type WideChannelType = 'organization' | 'workspace' | 'project';
@@ -43,11 +36,7 @@ export const wideHierarchy = makeWideHierarchy();
 
 export const wideEntityTypes: readonly WideEntityType[] = ['user', 'organization', 'workspace', 'project', 'task', 'label', 'attachment'];
 
-/** Actions keep their app defaults. */
-export const wideOverrides: PermissionCheckOptions = { hierarchy: wideHierarchy };
-
-type WidePerms = Partial<Record<EntityActionType, PolicyCellInput>>;
-type WideChannelBuilder = Record<WideRole, (perms: WidePerms) => void>;
+type WideChannelBuilder = Record<WideRole, (cells: TestCells) => void>;
 
 /** What the callback of `configureWidePermissions` receives. */
 export interface WidePolicyConfiguration {
@@ -60,9 +49,12 @@ export type WidePolicyCallback = (config: WidePolicyConfiguration) => void;
 
 // The permission engine is typed by the app's entities and roles: the helpers below cast the wide vocabulary to them.
 
-/** `configurePermissions` over the wide hierarchy, or over a variant from `makeWideHierarchy` with elevated roles. */
-export const configureWidePermissions = (callback: WidePolicyCallback, hierarchy: EntityHierarchy = wideHierarchy): PermissionsConfigResult =>
-  configurePermissions(wideEntityTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, { hierarchy });
+/** The rules `configurePermissions` builds over the wide hierarchy, or over a variant from `makeWideHierarchy` with elevated roles. */
+export const configureWidePermissions = (callback: WidePolicyCallback, hierarchy: EntityHierarchy = wideHierarchy): PermissionRules => ({
+  ...configurePermissions(wideEntityTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy),
+  hierarchy,
+  productBindings: [],
+});
 
 export const wideBinding = (channelType: WideChannelType, channelId: string, role: WideRole): Binding =>
   ({ channelType, channelId, role }) as unknown as Binding;

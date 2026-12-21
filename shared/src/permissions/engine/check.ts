@@ -4,15 +4,27 @@ import type { ChannelEntityType, EntityActionType, EntityType } from '../../../t
 import { appConfig } from '../../config-builder/app-config.ts';
 import type { EntityHierarchy } from '../../config-builder/entity-hierarchy.ts';
 import { recordFromKeys } from '../../utils/object-keys.ts';
-import { boundHostIdOf } from '../bound-rows.ts';
+import { boundHostIdOf, productBindingOf, unboundRow } from '../bound-rows.ts';
 import { type ConditionActor, conditionRowOf, isRowCondition, matchesRowCondition, type RowConditionName } from '../row-conditions.ts';
-import type { EntityActionPermissions, PolicyMatrix, VisitorViews } from '../types.ts';
-import { type HierarchyOverrides, type ResolvedHierarchy, resolveHierarchy } from './resolve-hierarchy.ts';
-import type { Binding, EngineAccess, PermissionCheckOptions, PermissionDecision, RowToCheck } from './types.ts';
+import type { EntityActionPermissions, PolicyMatrix } from '../types.ts';
+import { type ResolvedHierarchy, resolveHierarchy } from './resolve-hierarchy.ts';
+import type { Access, Binding, PermissionDecision, PermissionRules, RowToCheck } from './types.ts';
 import { validateBinding, validateRowToCheck } from './validation.ts';
 
 /** The secure-by-default base for building a permission record. */
 const allActionsDenied = Object.freeze(recordFromKeys(appConfig.entityActions, () => false as const));
+
+/** A visitor's bindings, as one array: the binding index is cached by array identity. */
+const noBindings: never[] = [];
+
+const bindingsOf = <T extends Binding>(access: Access<T>): T[] => ('visitor' in access ? noBindings : access.bindings);
+
+/** The actor a row condition reads: a user or service account id, or the link code a visitor presents. */
+const conditionActorOf = (access: Access): ConditionActor => ('visitor' in access ? { linkCode: access.linkCode } : { actorId: access.actorId });
+
+/** `scopes` of an API key or access token narrow what its actor's grants allow, never widen it; null (a session) passes. */
+export const scopesAllow = ({ accessScopes }: PermissionRules, access: Access, entityType: EntityType, action: EntityActionType): boolean =>
+  'visitor' in access || accessScopes.allows(access.scopes, entityType, action);
 
 /** One role's bindings on one channel type: the ids of the channels it is held in. */
 interface RoleChannels {
@@ -85,7 +97,7 @@ const isDraftRow = (row: RowToCheck, hierarchy: EntityHierarchy): boolean => {
 };
 
 /** The product draft rule: a draft is missing to everyone but its author. */
-export const hidesProductDraft = (row: RowToCheck, actorId: string | undefined, hierarchy: EntityHierarchy): boolean =>
+const hidesProductDraft = (row: RowToCheck, actorId: string | undefined, hierarchy: EntityHierarchy): boolean =>
   hierarchy.isProduct(row.entityType) && isDraftRow(row, hierarchy) && (!actorId || row.createdBy !== actorId);
 
 /**
@@ -131,13 +143,13 @@ const grantsFrom = (
 };
 
 /**
- * Leaves out access scopes.
+ * The grants the roles in `bindings` give on an entity type, access scopes aside.
  * @throws Error for a binding `validateBinding` refuses.
  */
-const grantsOf = (policies: PolicyMatrix, bindings: readonly Binding[], entityType: EntityType, overrides?: HierarchyOverrides): GrantsByAction => {
-  const { hierarchy, orderedChannels } = resolveHierarchy(overrides);
+const grantsOf = (rules: PermissionRules, bindings: readonly Binding[], entityType: EntityType): GrantsByAction => {
+  const { hierarchy, orderedChannels } = resolveHierarchy(rules.hierarchy);
   const heldRoles = getBindingIndex(bindings).byRole.values();
-  return grantsFrom(buildPolicyIndex(policies, entityType), heldRoles, entityType, orderedChannels(entityType), hierarchy);
+  return grantsFrom(buildPolicyIndex(rules.policyMatrix, entityType), heldRoles, entityType, orderedChannels(entityType), hierarchy);
 };
 
 /** A draft channel shows only where an update grant or a role held on the channel itself reaches it. */
@@ -146,48 +158,125 @@ const draftChannelGrants = (update: readonly Grant[], heldRoles: Iterable<RoleCh
   ...[...heldRoles].flatMap((held) => (held.channelType === channelType ? [{ channelType, channelIds: held.channelIds, notIn: [] }] : [])),
 ];
 
-/**
- * A draft product is missing to all but its author.
- * A draft channel is missing to all but an actor whose `draftChannelGrants` reach it.
- */
-const decide = <T extends Binding>(
-  index: BindingIndex<T>,
-  grants: GrantsByAction,
-  row: RowToCheck,
-  channels: readonly ChannelEntityType[],
-  { actorId, linkCode }: EngineAccess<T>,
-  { hierarchy, productBindings }: ResolvedHierarchy,
-  visitorViews: VisitorViews | undefined,
-): PermissionDecision<T> => {
-  const primaryChannel = channels[0];
-  if (primaryChannel === undefined) throw new Error(`[Permission] ${row.entityType} has no channel to check`);
+/** The id of a row's home channel, its deepest channel id. */
+const homeIdOf = (row: RowToCheck, hierarchy: ResolvedHierarchy['hierarchy']): string | null | undefined =>
+  hierarchy
+    .getOrderedAncestors(row.entityType)
+    .map((channelType) => row.channelIds[channelType])
+    .find(Boolean);
 
-  const primaryChannelId = channelIdAt(row, primaryChannel);
-  const binding = (primaryChannelId && index.byChannel.get(`${primaryChannel}:${primaryChannelId}`)?.[0]) || null;
+/** An entity type's channels, most specific first, and its cells by channel type and role. */
+interface TypePolicies {
+  channels: ChannelEntityType[];
+  policyIndex: PolicyIndex;
+}
 
-  // A bound row is readable where its host row is, which this row cannot tell: refused here.
-  if (boundHostIdOf(row, productBindings) !== null) return { can: { ...allActionsDenied }, membership: binding };
-  if (hidesProductDraft(row, actorId, hierarchy)) return { can: { ...allActionsDenied }, membership: binding };
+/** The rules as one engine call reads them. */
+interface RulesReader extends ResolvedHierarchy {
+  rules: PermissionRules;
+  /** Looked up once for every row and actor of the call. */
+  policiesOf: (entityType: EntityType) => TypePolicies;
+}
 
-  const conditionRow = conditionRowOf(row);
-  const conditionActor: ConditionActor = { actorId, linkCode };
-
-  const admits = ({ channelType, channelIds, condition, notIn }: Grant): boolean => {
-    const channelId = channelIdAt(row, channelType);
-    if (!channelId || !channelIds.has(channelId) || notIn.some((below) => channelIdAt(row, below))) return false;
-    return !condition || matchesRowCondition(condition, conditionRow, conditionActor);
+const readRules = (rules: PermissionRules): RulesReader => {
+  const resolved = resolveHierarchy(rules.hierarchy);
+  const byType = new Map<EntityType, TypePolicies>();
+  return {
+    ...resolved,
+    rules,
+    policiesOf: (entityType) => {
+      const known = byType.get(entityType);
+      if (known) return known;
+      const policies = { channels: resolved.orderedChannels(entityType), policyIndex: buildPolicyIndex(rules.policyMatrix, entityType) };
+      byType.set(entityType, policies);
+      return policies;
+    },
   };
-  const can: Record<EntityActionType, boolean> = recordFromKeys(appConfig.entityActions, (action) => grants[action].some(admits));
+};
 
-  // A share widens only a visitor's read, of the one shared row whose link code they present.
-  if (visitorViews?.[row.entityType] && matchesRowCondition('shared', conditionRow, conditionActor)) can.read = true;
+/** Whether `host` is the loaded host row `row` names, homed in the same channel. */
+const isBoundHost = (row: RowToCheck, host: RowToCheck | null, { hierarchy, rules }: RulesReader): host is RowToCheck => {
+  const hostId = boundHostIdOf(row, rules.productBindings);
+  return (
+    !!host &&
+    !!hostId &&
+    host.id === hostId &&
+    host.entityType === productBindingOf(row.entityType, rules.productBindings)?.hostProductType &&
+    host.channelIds.organization === row.channelIds.organization &&
+    homeIdOf(host, hierarchy) === homeIdOf(row, hierarchy)
+  );
+};
 
-  // The grants are asked first: a row they reach needs no `publishedAt`.
-  const isChannel = row.entityType === primaryChannel;
-  if (isChannel && !draftChannelGrants(grants.update, index.byRole.values(), primaryChannel).some(admits) && isDraftRow(row, hierarchy)) {
-    return { can: { ...allActionsDenied }, membership: binding };
-  }
-  return { can, membership: binding };
+/** Decides one row of an access; `host` is the loaded host row of a bound row, null for any other row. */
+type RowDecider<T extends Binding> = (row: RowToCheck, host: RowToCheck | null) => PermissionDecision<T>;
+
+/**
+ * Decides rows for one access, building a type's grants at its first row.
+ * @throws Error for a binding `validateBinding` refuses.
+ */
+const deciderFor = <T extends Binding>(reader: RulesReader, access: Access<T>): RowDecider<T> => {
+  const { rules, hierarchy, policiesOf } = reader;
+  const index = getBindingIndex(bindingsOf(access));
+  const actor = conditionActorOf(access);
+
+  const grantsByType = new Map<EntityType, GrantsByAction>();
+  const grantsOn = (entityType: EntityType, { channels, policyIndex }: TypePolicies): GrantsByAction => {
+    const known = grantsByType.get(entityType);
+    if (known) return known;
+    const grants = grantsFrom(policyIndex, index.byRole.values(), entityType, channels, hierarchy);
+    grantsByType.set(entityType, grants);
+    return grants;
+  };
+
+  /**
+   * A row by the cells of its own type, which refuse a bound row: that row reads where its host row does.
+   * A draft product is missing to all but its author.
+   * A draft channel is missing to all but an actor whose `draftChannelGrants` reach it.
+   */
+  const decideByCells = (row: RowToCheck): PermissionDecision<T> => {
+    const policies = policiesOf(row.entityType);
+    const primaryChannel = policies.channels[0];
+    if (primaryChannel === undefined) throw new Error(`[Permission] ${row.entityType} has no channel to check`);
+
+    const primaryChannelId = channelIdAt(row, primaryChannel);
+    const membership = (primaryChannelId && index.byChannel.get(`${primaryChannel}:${primaryChannelId}`)?.[0]) || null;
+
+    if (boundHostIdOf(row, rules.productBindings) !== null) return { can: { ...allActionsDenied }, membership };
+    if (hidesProductDraft(row, actor.actorId, hierarchy)) return { can: { ...allActionsDenied }, membership };
+
+    const grants = grantsOn(row.entityType, policies);
+    const conditionRow = conditionRowOf(row);
+
+    const admits = ({ channelType, channelIds, condition, notIn }: Grant): boolean => {
+      const channelId = channelIdAt(row, channelType);
+      if (!channelId || !channelIds.has(channelId) || notIn.some((below) => channelIdAt(row, below))) return false;
+      return !condition || matchesRowCondition(condition, conditionRow, actor);
+    };
+    const can: Record<EntityActionType, boolean> = recordFromKeys(
+      appConfig.entityActions,
+      (action) => grants[action].some(admits) && scopesAllow(rules, access, row.entityType, action),
+    );
+
+    // A share widens only a visitor's read, of the one shared row whose link code they present.
+    if (rules.visitorViews[row.entityType] && matchesRowCondition('shared', conditionRow, actor)) can.read = true;
+
+    // The grants are asked first: a row they reach needs no `publishedAt`.
+    const isChannel = row.entityType === primaryChannel;
+    if (isChannel && !draftChannelGrants(grants.update, index.byRole.values(), primaryChannel).some(admits) && isDraftRow(row, hierarchy)) {
+      return { can: { ...allActionsDenied }, membership };
+    }
+    return { can, membership };
+  };
+
+  return (row, host) => {
+    if (boundHostIdOf(row, rules.productBindings) === null) return decideByCells(row);
+
+    // A bound row reads where its host row does, and takes another action only where the cell of its own type allows it too.
+    const own = decideByCells(unboundRow(row, rules.productBindings));
+    const hostReads = !hidesProductDraft(row, actor.actorId, hierarchy) && isBoundHost(row, host, reader) && decideByCells(host).can.read;
+    if (!hostReads) return { can: { ...allActionsDenied }, membership: own.membership };
+    return { can: { ...own.can, read: scopesAllow(rules, access, row.entityType, 'read') }, membership: own.membership };
+  };
 };
 
 /** A binding that names its organization. */
@@ -197,20 +286,20 @@ export interface OrganizationBinding extends Binding {
 
 /**
  * Grants for the product or `user` rows the row check admits in one organization, product drafts and bound rows aside.
- * Only that organization's bindings count.
+ * Only that organization's bindings count, and none when the access scopes leave out `<type>:read`.
  * A visitor holds no grant: a share opens one row, never a list.
  * @throws Error for a binding `validateBinding` refuses.
  */
 export const readGrantsOf = (
-  policies: PolicyMatrix,
-  { bindings }: EngineAccess<OrganizationBinding>,
+  rules: PermissionRules,
+  access: Access<OrganizationBinding>,
   entityType: EntityType,
   organizationId: string,
-  overrides?: HierarchyOverrides,
 ): Grant[] => {
+  if (!scopesAllow(rules, access, entityType, 'read')) return [];
   const inOrganization = ({ channelType, channelId, organizationId: id }: OrganizationBinding) =>
     (channelType === 'organization' ? channelId : id) === organizationId;
-  return grantsOf(policies, bindings.filter(inOrganization), entityType, overrides).read;
+  return grantsOf(rules, bindingsOf(access).filter(inOrganization), entityType).read;
 };
 
 /** What an actor reads of a channel type, as the grants a channel list turns into SQL. */
@@ -222,16 +311,14 @@ export interface ChannelReadGrants {
 
 /**
  * What an actor reads of `channelType` in every organization: the rows the row check admits, draft rule included.
+ * None when the access scopes leave out `<type>:read`.
  * @throws Error for a binding `validateBinding` refuses.
  */
-export const channelReadGrantsOf = (
-  policies: PolicyMatrix,
-  { bindings }: EngineAccess,
-  channelType: ChannelEntityType,
-  overrides?: HierarchyOverrides,
-): ChannelReadGrants => {
-  const { read, update } = grantsOf(policies, bindings, channelType, overrides);
-  if (!resolveHierarchy(overrides).hierarchy.canDraft(channelType)) return { read };
+export const channelReadGrantsOf = (rules: PermissionRules, access: Access, channelType: ChannelEntityType): ChannelReadGrants => {
+  if (!scopesAllow(rules, access, channelType, 'read')) return { read: [] };
+  const bindings = bindingsOf(access);
+  const { read, update } = grantsOf(rules, bindings, channelType);
+  if (!resolveHierarchy(rules.hierarchy).hierarchy.canDraft(channelType)) return { read };
   return { read, drafts: draftChannelGrants(update, getBindingIndex(bindings).byRole.values(), channelType) };
 };
 
@@ -246,87 +333,69 @@ export const readsWholeChannel = (grants: readonly Grant[], idAt: Partial<Record
     return !condition && notIn.length === 0 && !!id && channelIds.has(id);
   });
 
-/** Decides validated rows for one access, building a type's grants at its first row. */
-const deciderFor = <T extends Binding>(
-  policies: PolicyMatrix,
-  access: EngineAccess<T>,
-  resolvedHierarchy: ResolvedHierarchy,
-  visitorViews: VisitorViews | undefined,
-) => {
-  const { hierarchy, orderedChannels } = resolvedHierarchy;
-  const index = getBindingIndex(access.bindings);
-
-  const perEntityType = new Map<EntityType, { grants: GrantsByAction; channels: ChannelEntityType[] }>();
-  return (row: RowToCheck): PermissionDecision<T> => {
-    let resolved = perEntityType.get(row.entityType);
-    if (!resolved) {
-      const channels = orderedChannels(row.entityType);
-      const policyIndex = buildPolicyIndex(policies, row.entityType);
-      resolved = { grants: grantsFrom(policyIndex, index.byRole.values(), row.entityType, channels, hierarchy), channels };
-      perEntityType.set(row.entityType, resolved);
-    }
-    return decide(index, resolved.grants, row, resolved.channels, access, resolvedHierarchy, visitorViews);
-  };
-};
-
-/** One actor, one row. */
+/**
+ * One actor, one row: what the actor's grants and access scopes allow on it.
+ * A bound row is readable where `host` is, and takes another action only where the bound type's cell allows it too.
+ * A `host` that is missing, not the named row or homed elsewhere denies; drafts follow the draft rule.
+ * @see cella/docs/PERMISSIONS.md
+ */
 export const getDecision = <T extends Binding>(
-  policies: PolicyMatrix,
-  access: EngineAccess<T>,
+  rules: PermissionRules,
+  access: Access<T>,
   row: RowToCheck,
-  options?: PermissionCheckOptions,
+  host: RowToCheck | null = null,
 ): PermissionDecision<T> => {
-  const resolvedHierarchy = resolveHierarchy(options);
-  validateRowToCheck(row, undefined, resolvedHierarchy.hierarchy);
-  return deciderFor(policies, access, resolvedHierarchy, options?.visitorViews)(row);
+  const reader = readRules(rules);
+  validateRowToCheck(row, undefined, reader.hierarchy);
+  return deciderFor(reader, access)(row, host);
 };
 
 /**
- * One actor, many rows, in one engine pass.
+ * One actor, many rows, in one engine pass; a bound row decides as in `getDecision`, through its host in `hosts`.
+ * `hosts` is keyed by host id: a bound row whose host is absent is refused.
  * @returns One decision per row, in their order.
  */
 export const getDecisionsPerRow = <T extends Binding>(
-  policies: PolicyMatrix,
-  access: EngineAccess<T>,
+  rules: PermissionRules,
+  access: Access<T>,
   rows: RowToCheck[],
-  options?: PermissionCheckOptions,
+  hosts: ReadonlyMap<string, RowToCheck> = new Map(),
 ): PermissionDecision<T>[] => {
   // An empty batch decides nothing and validates no binding.
   if (rows.length === 0) return [];
 
-  const resolvedHierarchy = resolveHierarchy(options);
+  const reader = readRules(rules);
   rows.forEach((row, i) => {
-    validateRowToCheck(row, i, resolvedHierarchy.hierarchy);
+    validateRowToCheck(row, i, reader.hierarchy);
   });
-  const decideOne = deciderFor(policies, access, resolvedHierarchy, options?.visitorViews);
-  return rows.map((row) => decideOne(row));
+  const decide = deciderFor(reader, access);
+  return rows.map((row) => {
+    const hostId = boundHostIdOf(row, rules.productBindings);
+    return decide(row, (hostId && hosts.get(hostId)) || null);
+  });
 };
 
 /**
- * Many actors, one row; an access whose bindings fail `validateBinding` is denied everything without failing the rest.
+ * Many actors, one row (a bound row decides as in `getDecision`).
+ * An access whose bindings fail `validateBinding` is denied everything without failing the rest.
  * @returns One action record per access, in their order.
  */
 export const getDecisionsForAccesses = (
-  policies: PolicyMatrix,
-  accesses: EngineAccess[],
+  rules: PermissionRules,
+  accesses: Access[],
   row: RowToCheck,
-  options?: PermissionCheckOptions,
+  host: RowToCheck | null = null,
 ): Record<EntityActionType, boolean>[] => {
-  const resolvedHierarchy = resolveHierarchy(options);
-  const { hierarchy, orderedChannels } = resolvedHierarchy;
-  validateRowToCheck(row, undefined, hierarchy);
-
-  const channels = orderedChannels(row.entityType);
-  const policyIndex = buildPolicyIndex(policies, row.entityType);
+  const reader = readRules(rules);
+  validateRowToCheck(row, undefined, reader.hierarchy);
 
   return accesses.map((access) => {
-    let index: BindingIndex<Binding>;
+    let decide: RowDecider<Binding>;
     try {
-      index = getBindingIndex(access.bindings);
+      decide = deciderFor(reader, access);
     } catch {
       return allActionsDenied;
     }
-    const grants = grantsFrom(policyIndex, index.byRole.values(), row.entityType, channels, hierarchy);
-    return decide(index, grants, row, channels, access, resolvedHierarchy, options?.visitorViews).can;
+    return decide(row, host).can;
   });
 };

@@ -1,14 +1,17 @@
 // review:unreviewed
 
-import { type Binding, createEntityHierarchy, mayAssignRole } from 'shared';
-import { getDecision } from 'shared/testing/policies';
+import { type Access, type Binding, createEntityHierarchy } from 'shared';
+import { mayAssignRole } from 'shared/permissions/engine/role-assignment';
+import { rulesOf } from 'shared/testing/policies';
 import { configureWidePermissions, makeWideHierarchy, type WideRole, wideBinding, wideRoles, wideRow } from 'shared/testing/wide-fixture';
 import { describe, expect, it } from 'vitest';
+
+const inviterWith = (bindings: Binding[]): Access => ({ actorId: 'inviter', bindings, scopes: null });
 
 /** The rank rule an invitation, a role change and a removal share. */
 describe("must not hand out a role above the inviter's own on a channel", () => {
   const hierarchy = makeWideHierarchy({ organization: ['admin'] });
-  const { policyMatrix } = configureWidePermissions(({ entityType, channels }) => {
+  const rules = configureWidePermissions(({ entityType, channels }) => {
     if (entityType === 'organization') {
       channels.organization.admin({ read: 1, update: 1, delete: 1 });
       channels.organization.member({ read: 1 });
@@ -27,11 +30,7 @@ describe("must not hand out a role above the inviter's own on a channel", () => 
   const organization = (role: 'admin' | 'member') => wideBinding('organization', 'org-1', role);
   const inProject = (role: WideRole) => wideBinding('project', 'project-1', role);
 
-  const mayAssign = (inviter: Binding[], role: WideRole) => {
-    const options = { hierarchy };
-    const allows = (bindings: Binding[]) => getDecision(policyMatrix, { bindings }, project, options).can.update;
-    return mayAssignRole({ bindings: inviter }, { channel: project, role, action: 'update' }, allows, options);
-  };
+  const mayAssign = (inviter: Binding[], role: WideRole) => mayAssignRole(rules, inviterWith(inviter), { channel: project, role, action: 'update' });
 
   it('refuses a project member who manages the project a role above their own', () => {
     expect(mayAssign([organization('member'), inProject('member')], 'admin')).toBe(false);
@@ -50,11 +49,10 @@ describe("must not hand out a role above the inviter's own on a channel", () => 
 describe('must not hand out the default role through the least role every inviter may give', () => {
   const startsAtMember = createEntityHierarchy(wideRoles).user().organization({ roles: wideRoles.all, defaultRole: 'member' }).build();
   const row = wideRow({ entityType: 'organization', id: 'org-1', channelIds: {} });
-  const noAncestorGrant = () => false;
+  // An empty matrix: no role above the channel allows the action.
+  const rules = rulesOf(startsAtMember, {});
   const mayGrant = (role: WideRole, inviterRole: WideRole) =>
-    mayAssignRole({ bindings: [wideBinding('organization', 'org-1', inviterRole)] }, { channel: row, role, action: 'update' }, noAncestorGrant, {
-      hierarchy: startsAtMember,
-    });
+    mayAssignRole(rules, inviterWith([wideBinding('organization', 'org-1', inviterRole)]), { channel: row, role, action: 'update' });
 
   it('refuses a guest who invites at the default role, and lets the guest give the least role and a member the default (rightful)', () => {
     expect(startsAtMember.getDefaultRole('organization')).toBe('member');

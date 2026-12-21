@@ -132,7 +132,7 @@ One class is one review iteration. A class names no files. Its `Search` line giv
   - `system-admin-writes`: the system role alone reading or writing inside a tenant, a join without the role or a recent factor, a system read on a session that never proved one.
   - `yjs-token` and `tests/yjs-http`: token or pull/push for an entity the caller may not update; `tests/mcp` and `mcp-server.test.ts`: a call outside scopes.
   - `tests/integration/rls-security`: attachment reads across tenants and without the transaction's tenant as `runtime_role`, writes for another tenant or none, and the removal of a tenant not due; `tests/integration/schema-verification`: channel tables have no RLS, composite FK on product tables and on every channel reference, a channel slug key per tenant and none across tenants, a runtime privilege beyond its map.
-  - `permission-engine-boundary`: any file but `check-access.ts` importing `getDecision` or `getDecisionsPerRow`. `readable-rows` (a channel list holds what the single read admits, drafts included, on the app's matrix too). `route-guards`. `tests/organization-member-previews` (at most 3 previews, only `UserMinimalBase` fields). `pnpm test:core:runtime`.
+  - `permission-engine-boundary`: any file but `check-access.ts` and the engine's own importing a check that takes its rules as a value (`getDecision`, `readGrantsOf`, `mayAssignRole`). `readable-rows` (a channel list holds what the single read admits, drafts included, on the app's matrix too). `route-guards`. `tests/organization-member-previews` (at most 3 previews, only `UserMinimalBase` fields). `pnpm test:core:runtime`.
 - **Asks:**
   - PERMISSIONS.md's rule "any grant the single-row path honours must appear in lists and over SSE" as a table: path x grant source (membership, relation, share, draft) -> the test. The paths to cover: single row, list, SSE, MCP tools, counters, member previews, search, activities, Yjs, catchup.
   - Per row a route loads by id: tenant, organization and the named channel compared in the read. Per write: the same scope repeated in its WHERE or lock, or a role or membership that changed after the check passes. A personal object (session, passkey, key, push subscription, preference) on a `[userGuard]`-only route is filtered on the session's user.
@@ -546,7 +546,7 @@ One class is one review iteration. A class names no files. Its `Search` line giv
 - **Merges:** each registration point of a new entity, table, route, column, signal, job or flag against what refuses its omission (load, typecheck, migrate, a test in the app's CI, the style check, nothing), the state of each before it is registered, helper options whose default is the wide value, a config typo, an empty cell or an absent env value that widens, a matrix that gives the anonymous actor or the least role something internal, a reference module copied with a property safe only for it, security tests that name the template's entities, nets that run only in the template's CI, only nightly or only as the owner.
 - **Advisories:** none.
 - **Sheets:** Authorization_Regression_Testing, Secure_Product_Design.
-- **Search:** start in `cella/skills/add-entity/`, `shared/config/` and every `*.app.ts`; grep `defineBackendModule`, `xGuard`, `xScope`, `configurePolicyMatrix`, `verifyDatabase`, `boot:check`, `test:registry`.
+- **Search:** start in `cella/skills/add-entity/`, `shared/config/` and every `*.app.ts`; grep `defineBackendModule`, `xGuard`, `xScope`, `configurePermissions`, `verifyDatabase`, `boot:check`, `test:registry`.
 - **Holds:**
   - The registry suites: `route-guards`, `anonymous-guard`, `request-bodies`, `deleted-rows-range-fetch`, `product-seq-reads`, `permission-engine-boundary`, `read-sweep`, `tests/server-only-columns`, `src/mocks/product-mock-registry`, `cdc/src/tests/secret-columns`, `tests/integration/schema-verification` and `tests/integration/rls-security` iterate the app's own routes, types, tables and policy.
   - Typecheck: `satisfies Record<…EntityType, …>` makes a missing table getter or insert mock a compile error.
@@ -566,7 +566,7 @@ One class is one review iteration. A class names no files. Its `Search` line giv
 - **Search:** start in `cella/AGENTS.md`, `cella/docs/` and `cella/skills/`, then the JSDoc of the helpers they name; grep the pairs a newcomer chooses between (`baseDb` and `getMaintenanceDb`; `tenantRead`, `tenantReadById` and `visitorTenantRead`; `servedColumns` and `servedRow`; `listedProductsWhere`, `readableChannelsWhere` and `read-grants`) and what refuses an import or reaches a control (`noRestrictedImports`, `crossSiteRequests`, every `*.app.ts`).
 - **Holds:**
   - `backend/src/db/db.test.ts`: the maintenance pool throws inside a request, whatever imported it; Biome refuses its import outside the owner override.
-  - `permission-engine-boundary`: no file but `check-access.ts` imports `getDecision` or `getDecisionsPerRow`.
+  - `permission-engine-boundary`: no file but `check-access.ts` and the engine's own imports a check that takes its rules as a value.
   - `csrf`: every `crossSiteRequests` declaration of a template module is in the test's examined list with what proves it.
   - `cdc/src/tests/secret-columns.test.ts`: a column that matches the secret pattern in neither map fails.
 - **Asks:**

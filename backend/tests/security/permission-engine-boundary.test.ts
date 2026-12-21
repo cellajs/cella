@@ -7,13 +7,15 @@ import { describe, expect, it } from 'vitest';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
-// The one file allowed to call the engine directly: the wrapper itself.
+// The one file outside the engine's own folder allowed to call it: the wrapper, which passes the app's rules.
 const engineWrapperPath = path.join(repoRoot, 'shared/src/permissions/check-access.ts');
+const enginePath = path.join(repoRoot, 'shared/src/permissions/engine') + path.sep;
 
 const sourceRoots = ['shared/src', 'backend/src', 'frontend/src', 'yjs/src', 'cdc/src', 'mcp/src'];
 
-/** Matches an import of `getDecision` or `getDecisionsPerRow`, not a mention in a doc comment. */
-const engineImportPattern = /import\s*(?:type\s*)?\{[^}]*\bgetDecision(?:sPerRow)?\b[^}]*\}\s*from\s*['"][^'"]+['"]/s;
+/** Matches an import of a check that takes its rules as a value, not a mention in a doc comment. */
+const engineImportPattern =
+  /import\s*(?:type\s*)?\{[^}]*\b(?:getDecision|getDecisionsPerRow|getDecisionsForAccesses|readGrantsOf|channelReadGrantsOf|mayAssignRole)\b[^}]*\}\s*from\s*['"][^'"]+['"]/s;
 
 const walk = (dir: string): string[] => {
   if (!existsSync(dir)) return [];
@@ -31,18 +33,18 @@ const walk = (dir: string): string[] => {
   return out;
 };
 
-// Production code reaches the raw permission engine only through the wrappers in `check-access.ts`.
+// Production code reaches the permission engine only through the wrappers in `check-access.ts`: no other file decides on rules of its own.
 describe('permission engine boundary', () => {
-  it('only check-access.ts imports getDecision or getDecisionsPerRow directly', () => {
+  it('only check-access.ts imports a check of the engine', () => {
     const offenders = sourceRoots
       .flatMap((root) => walk(path.join(repoRoot, root)))
-      .filter((file) => file !== engineWrapperPath)
+      .filter((file) => file !== engineWrapperPath && !file.startsWith(enginePath))
       .filter((file) => engineImportPattern.test(readFileSync(file, 'utf8')))
       .map((file) => path.relative(repoRoot, file));
 
     expect(
       offenders,
-      `getDecision and getDecisionsPerRow must be reached only via checkAccess (the actor-guarded wrapper). Offending files:\n  ${offenders.join('\n  ')}`,
+      `The engine's checks are reached only through check-access.ts, which passes the app's rules. Offending files:\n  ${offenders.join('\n  ')}`,
     ).toEqual([]);
   });
 });

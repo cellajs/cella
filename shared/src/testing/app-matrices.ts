@@ -1,31 +1,27 @@
 // review:unreviewed
 
-import type { EntityActionType, EntityType } from '../../types.ts';
+import type { EntityType } from '../../types.ts';
 import { createEntityHierarchy, createRoleRegistry, type EntityHierarchy } from '../config-builder/entity-hierarchy.ts';
-import {
-  configurePermissions,
-  type PermissionsConfigResult,
-  type PolicyCallback,
-  type PolicyCellInput,
-  type RowToCheck,
-} from '../permissions/index.ts';
+import { configurePermissions, type PermissionRules, type PolicyCallback, type RowToCheck } from '../permissions/index.ts';
+import type { TestCells } from './policies.ts';
 
 // Hierarchies copied from apps: only such hierarchies produce in-between, home-only and conditional read grants.
 
-type Cells = Partial<Record<EntityActionType, PolicyCellInput>>;
-type Channels<C extends string, R extends string> = Record<C, Record<R, (cells: Cells) => void>>;
+type Channels<C extends string, R extends string> = Record<C, Record<R, (cells: TestCells) => void>>;
 type MatrixCallback<C extends string, R extends string> = (config: { entityType: string; channels: Channels<C, R>; visitorView: () => void }) => void;
 
-/** A hierarchy with its policy matrix and visitor views. */
+/** A hierarchy with its policy matrix and visitor views, as the rules the engine decides from. */
 export interface MatrixFixture {
   name: string;
-  hierarchy: EntityHierarchy;
-  permissions: PermissionsConfigResult;
+  rules: PermissionRules;
 }
 
-const matrixOf = <C extends string, R extends string>(hierarchy: EntityHierarchy, callback: MatrixCallback<C, R>): PermissionsConfigResult =>
+const rulesOver = <C extends string, R extends string>(hierarchy: EntityHierarchy, callback: MatrixCallback<C, R>): PermissionRules => ({
   // The matrix builder is typed by the template's entities and roles; the fixture vocabulary is cast to them.
-  configurePermissions(hierarchy.allTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, { hierarchy });
+  ...configurePermissions(hierarchy.allTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy),
+  hierarchy,
+  productBindings: [],
+});
 
 /** A row of a fixture's hierarchy as the engine checks it; cast: the fixture's types are not the app's. */
 export const matrixRow = (input: {
@@ -50,7 +46,7 @@ export const projectsMatrixFixture: MatrixFixture = (() => {
     .product('attachment', { parent: 'project' })
     .build();
 
-  const permissions = matrixOf<'organization' | 'workspace' | 'project', 'admin' | 'member' | 'guest'>(
+  const rules = rulesOver<'organization' | 'workspace' | 'project', 'admin' | 'member' | 'guest'>(
     hierarchy,
     ({ entityType, channels, visitorView }) => {
       switch (entityType) {
@@ -99,7 +95,7 @@ export const projectsMatrixFixture: MatrixFixture = (() => {
     },
   );
 
-  return { name: 'projects', hierarchy, permissions };
+  return { name: 'projects', rules };
 })();
 
 const coursesRoles = createRoleRegistry(['admin', 'staff', 'student', 'guest', 'owner', 'coach', 'follower'] as const);
@@ -120,7 +116,7 @@ export const coursesMatrixFixture: MatrixFixture = (() => {
     .build();
 
   type Role = 'admin' | 'staff' | 'student' | 'guest' | 'owner' | 'coach' | 'follower';
-  const permissions = matrixOf<'organization' | 'course' | 'courseSection' | 'project', Role>(hierarchy, ({ entityType, channels, visitorView }) => {
+  const rules = rulesOver<'organization' | 'course' | 'courseSection' | 'project', Role>(hierarchy, ({ entityType, channels, visitorView }) => {
     switch (entityType) {
       case 'organization':
         channels.organization.admin({ read: 1, update: 1, delete: 1 });
@@ -232,5 +228,5 @@ export const coursesMatrixFixture: MatrixFixture = (() => {
     }
   });
 
-  return { name: 'courses', hierarchy, permissions };
+  return { name: 'courses', rules };
 })();

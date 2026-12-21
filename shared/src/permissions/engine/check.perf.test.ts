@@ -2,9 +2,10 @@
 
 import { appConfig, type ChannelEntityType, type EntityRole, hierarchy } from 'shared';
 import { describe, expect, it } from 'vitest';
-import { configurePolicyMatrix } from '../../testing/policies.ts';
+import { appRules } from '../check-access.ts';
+import { configurePermissions } from '../policy-matrix.ts';
 import { getDecision } from './check.ts';
-import type { RowToCheck } from './types.ts';
+import type { PermissionRules, RowToCheck } from './types.ts';
 
 /** The default organization role: apps with other role names run this file unchanged. */
 const memberRole = hierarchy.getDefaultRole('organization');
@@ -26,7 +27,7 @@ interface TestMembership {
   projectId: string | null;
 }
 
-const policies = configurePolicyMatrix(appConfig.entityTypes, ({ entityType, channels }) => {
+const { policyMatrix } = configurePermissions(appConfig.entityTypes, ({ entityType, channels }) => {
   switch (entityType) {
     case 'organization':
       channels.organization[adminRole]({ create: 1, read: 1, update: 1, delete: 1 });
@@ -38,6 +39,7 @@ const policies = configurePolicyMatrix(appConfig.entityTypes, ({ entityType, cha
       break;
   }
 });
+const rules: PermissionRules = { ...appRules, policyMatrix };
 
 const createMemberships = (count: number): TestMembership[] =>
   Array.from({ length: count }, (_, i) => ({
@@ -81,12 +83,12 @@ describe('Permission batch performance', () => {
 
   it('repeated single checks on a stable array reuse the membership index (memoized)', () => {
     const warmTime = measureAverage(() => {
-      for (const row of rows) getDecision(policies, { bindings }, row);
+      for (const row of rows) getDecision(rules, { actorId: 'user0', bindings, scopes: null }, row);
     });
 
     // A fresh array each call misses the index memo, which is keyed by array identity.
     const coldTime = measureAverage(() => {
-      for (const row of rows) getDecision(policies, { bindings: createMemberships(50) }, row);
+      for (const row of rows) getDecision(rules, { actorId: 'user0', bindings: createMemberships(50), scopes: null }, row);
     });
 
     const speedup = coldTime / warmTime;

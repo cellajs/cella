@@ -2,16 +2,16 @@
 
 import { describe, expect, it } from 'vitest';
 import { hierarchy } from '../../config/hierarchy-config.ts';
-import { policyMatrix } from '../../config/permissions-config.ts';
-import type { ProductBinding } from '../config-builder/types.ts';
-import { checksUnderBindings } from '../testing/policies.ts';
-import type { Access } from './check-access.ts';
-import { getDecision } from './engine/check.ts';
-import type { Binding, RowToCheck } from './engine/types.ts';
+import { appRules } from './check-access.ts';
+import { getDecision, getDecisionsForAccesses, getDecisionsPerRow } from './engine/check.ts';
+import type { Access, Binding, PermissionRules, RowToCheck } from './engine/types.ts';
 
 // Any admin reads an attachment, only the creator reads a bundle: a bound file reads for the bundle's creator alone.
-const bindings: ProductBinding[] = [{ boundProductType: 'attachment', hostProductType: 'bundle', column: 'bundleId' }];
-const { checkAccess, checkAccessPerRow, checkAccessPerActor } = checksUnderBindings(bindings);
+const rules: PermissionRules = {
+  ...appRules,
+  productBindings: [{ boundProductType: 'attachment', hostProductType: 'bundle', column: 'bundleId' }],
+};
+const reads = (access: Access, row: RowToCheck, host: RowToCheck | null = null) => getDecision(rules, access, row, host).can.read;
 const channelIds = { organization: 'org1' };
 
 const memberRole = hierarchy.getDefaultRole('organization');
@@ -48,50 +48,49 @@ const file = (row: Record<string, unknown> = { bundleId: 'b1' }, createdBy = 'pl
 
 describe('a bound row asked about directly', () => {
   it('is refused for every role, and for row data without the bound host column or with no id in it', () => {
-    const options = { productBindings: bindings };
     for (const asked of [author, otherAdmin, plainMember]) {
-      expect(getDecision(policyMatrix, asked, file(), options).can.read).toBe(false);
-      expect(getDecision(policyMatrix, asked, file({}), options).can.read).toBe(false);
-      expect(getDecision(policyMatrix, asked, file({ bundleId: 42 }), options).can.read).toBe(false);
+      expect(reads(asked, file())).toBe(false);
+      expect(reads(asked, file({}))).toBe(false);
+      expect(reads(asked, file({ bundleId: 42 }))).toBe(false);
     }
   });
 
   it('is not one when it names no host, or when the row is not written yet', () => {
-    const options = { productBindings: bindings };
-    expect(getDecision(policyMatrix, author, file({ bundleId: null }), options).can.read).toBe(true);
-    expect(getDecision(policyMatrix, author, { entityType: 'attachment', channelIds }, options).can.create).toBe(true);
+    expect(reads(author, file({ bundleId: null }))).toBe(true);
+    expect(getDecision(rules, author, { entityType: 'attachment', channelIds }).can.create).toBe(true);
   });
 });
 
 describe('a bound row decided through its host', () => {
   it('reads where the host reads: never through a read cell of its own type', () => {
-    expect(checkAccess(author, 'read', file(), host()).allowed).toBe(true);
-    expect(checkAccess(otherAdmin, 'read', file(), host()).allowed).toBe(false);
-    expect(checkAccess(plainMember, 'read', file(), host()).allowed).toBe(false);
+    expect(reads(author, file(), host())).toBe(true);
+    expect(reads(otherAdmin, file(), host())).toBe(false);
+    expect(reads(plainMember, file(), host())).toBe(false);
   });
 
   it('writes where the host reads and the cell of its type allows: the uploader without the host is refused', () => {
-    expect(checkAccess(author, 'update', file(), host()).allowed).toBe(true);
-    expect(checkAccess(plainMember, 'update', file(), host()).allowed).toBe(false);
+    expect(getDecision(rules, author, file(), host()).can.update).toBe(true);
+    expect(getDecision(rules, plainMember, file(), host()).can.update).toBe(false);
   });
 
   it('is refused for a missing host and another host than the one it names', () => {
-    expect(checkAccess(author, 'read', file(), null).allowed).toBe(false);
-    expect(checkAccess(author, 'read', file({ bundleId: 'b2' }), host()).allowed).toBe(false);
+    expect(reads(author, file(), null)).toBe(false);
+    expect(reads(author, file({ bundleId: 'b2' }), host())).toBe(false);
   });
 
   it('refuses a scoped key without the bound type, even where the host reads', () => {
     const scoped: Access = { ...author, scopes: ['bundle:read'] };
-    expect(checkAccess(scoped, 'read', file(), host()).allowed).toBe(false);
+    expect(reads(scoped, file(), host())).toBe(false);
   });
 
   it('gives each reader of a fan-out its own answer, in any order', () => {
-    expect(checkAccessPerActor([author, otherAdmin, plainMember], 'read', file(), host())).toEqual([true, false, false]);
-    expect(checkAccessPerActor([plainMember, otherAdmin, author], 'read', file(), host())).toEqual([false, false, true]);
+    const readers = (accesses: Access[]) => getDecisionsForAccesses(rules, accesses, file(), host()).map((can) => can.read);
+    expect(readers([author, otherAdmin, plainMember])).toEqual([true, false, false]);
+    expect(readers([plainMember, otherAdmin, author])).toEqual([false, false, true]);
   });
 
   it('decides the bound rows of a batch through the hosts passed, and refuses one whose host is not among them', () => {
-    const results = checkAccessPerRow(author, 'read', [file(), { ...file({ bundleId: 'b9' }), id: 'a2' }], new Map([['b1', host()]]));
-    expect([results.get('a1')?.allowed, results.get('a2')?.allowed]).toEqual([true, false]);
+    const decisions = getDecisionsPerRow(rules, author, [file(), { ...file({ bundleId: 'b9' }), id: 'a2' }], new Map([['b1', host()]]));
+    expect(decisions.map(({ can }) => can.read)).toEqual([true, false]);
   });
 });

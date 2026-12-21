@@ -1,10 +1,10 @@
 // review:unreviewed
 
-import { createEntityHierarchy, createRoleRegistry } from 'shared';
+import { createEntityHierarchy, createRoleRegistry, type PolicyMatrix } from 'shared';
 import { config } from 'shared/config/config.default';
 import { configModes } from 'shared/config-builder/app-config';
 import type { DeepPartial } from 'shared/config-builder/types';
-import { configurePolicyMatrix } from 'shared/testing/policies';
+import { policyEntry } from 'shared/testing/policies';
 import { describe, expect, it } from 'vitest';
 import { validateBroughtAlongRoleOpensNothing } from '#/modules/auth/flows/lti/operations/provision-lti-person';
 import { adminRole, memberRole } from './fixtures';
@@ -17,16 +17,9 @@ const nested = createEntityHierarchy(roles)
   .channel('course', { parent: 'organization', roles: ['teacher', 'student'] })
   .build();
 
-const policies = (read: 0 | 1) =>
-  configurePolicyMatrix(
-    ['user'],
-    ({ entityType, channels }) => {
-      if (entityType !== 'user') return;
-      channels.organization[adminRole]({ read: 1 });
-      channels.organization[memberRole]({ read });
-    },
-    { hierarchy: nested },
-  );
+const policies = (read: 0 | 1): PolicyMatrix => ({
+  user: [policyEntry('organization', adminRole, { read: 1 }), policyEntry('organization', memberRole, { read })],
+});
 
 // An app may declare its sign-in methods as a tuple that cannot name `lti`.
 const namesLti = (methods: readonly unknown[]) => methods.includes('lti');
