@@ -18,7 +18,7 @@ import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import svgr from 'vite-plugin-svgr';
 import rootPkg from '../package.json' with { type: 'json' };
-import { type AppServiceConfig, appBackendServicePaths, appConfig, originEnvName, servicePaths } from '../shared/index.ts';
+import { type AppServiceConfig, appBackendServicePaths, appConfig, servicePaths } from '../shared/index.ts';
 import { checkoutRelease } from '../shared/src/service/checkout-release.ts';
 import { shortLinkPath } from '../shared/src/short-link.ts';
 import { frontendDevPort } from '../shared/src/tool-ports.ts';
@@ -302,9 +302,7 @@ export default defineConfig({
     // The browser re-evaluates `app-config.ts` from these keys; `NODE_ENV` alone would bake in production.
     // The browser cannot derive the dev port offset from the checkout: it is passed resolved.
     'process.env': {
-      ...Object.fromEntries(
-        ['NODE_ENV', 'APP_MODE', originEnvName].filter((key) => process.env[key] !== undefined).map((key) => [key, process.env[key]]),
-      ),
+      ...Object.fromEntries(['NODE_ENV', 'APP_MODE'].filter((key) => process.env[key] !== undefined).map((key) => [key, process.env[key]])),
       ...(appConfig.devPortOffset ? { DEV_PORT_OFFSET: String(appConfig.devPortOffset) } : {}),
     },
     __BACKEND_URL__: JSON.stringify(appConfig.apiUrl),
