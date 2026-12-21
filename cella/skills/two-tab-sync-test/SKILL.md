@@ -22,11 +22,11 @@ Use when a live-sync symptom needs runtime evidence ("create doesn't show up in 
 
 The driver mints a session for each user and signs it out when it ends ([verify, Drive](../verify/SKILL.md#drive-browser)).
 
-- **Default, the bench user** (needs `pnpm --filter backend bench:seed` once): `xbench-user-0000@xbench.local` is admin of `xbench/xbench-org`. The seed sets that tenant's attachment quota to unlimited, so every experiment runs there, creates included.
+- **Default, the bench user** (needs `pnpm --filter backend bench:seed` once): `xbench-user-0000@xbench.local` is admin of `xbench/xbench-org`. The seed sets that tenant's attachment quota to unlimited; every experiment runs there, creates included.
 - **Any other seeded org**: pick an admin and pass `EMAIL` and `ORG_PATH`.
   `SELECT o.tenant_id, o.slug, m.role, e.email FROM organizations o JOIN memberships m ON m.organization_id = o.id JOIN emails e ON e.user_id = m.user_id WHERE o.slug <> 'xbench-org' ORDER BY o.slug, m.role LIMIT 20;`
-  An org at its tenant's attachment quota (`appConfig.defaultRestrictions.quotas`) answers creates with **403 `restrict_by_app`**.
-- **The description driver's users**: `EMAIL` and `EMAIL_B` both edit (bench users 0000 and 0001 by default), `EMAIL_VIEWER` may read the row and not update it. With the template's permissions that is a `member` who did not create the row; every bench member is an admin, so the read-only experiment needs another org and is skipped without `EMAIL_VIEWER`.
+  An org at its tenant's attachment quota (`appConfig.defaultRestrictions.quotas`) responds to creates with **403 `restrict_by_app`**.
+- **The description driver's users**: `EMAIL` and `EMAIL_B` both edit (bench users 0000 and 0001 by default), `EMAIL_VIEWER` may read the row and not update it. With the template's permissions that is a `member` who did not create the row; every bench member is an admin. The read-only experiment needs another org and is skipped without `EMAIL_VIEWER`.
 
 ## Run
 
@@ -37,7 +37,7 @@ From the repo root:
   node cella/skills/two-tab-sync-test/two-tab-driver.mjs
 ```
 
-Writes `evidence.json` (every console line / range fetch / assert, ms timestamps) and `shots/*.png`. Tab A acts, tab B observes. Asserts print PASS/FAIL live. The first line, `target`, names the URL and cookie in use: check it against the stack you mean to test.
+Writes `evidence.json` (every console line / range fetch / assert, ms timestamps) and `shots/*.png`. Tab A acts, tab B observes. Asserts print PASS/FAIL live. The first line, `target`, specifies the URL and cookie in use: check it against the stack you mean to test.
 
 ```
 [EMAIL=<editor>] [EMAIL_B=<editor>] [EMAIL_VIEWER=<member>] [ORG_PATH=<tenantId>/<orgSlug>] \
@@ -103,10 +103,10 @@ The description driver's experiments, by their `ONLY` name:
 
 - Upload button: match exact name `Upload`; `/upload/i` also hits the page-header "Upload cover" button (org cover-image editor).
 - Upload dialog: hidden `input[type="file"]` inside the dialog; `setInputFiles` then click the `Upload 1 file` button. Use a tiny PDF. Upload succeeds without S3 (local-first fallback); the `POST …/attachments:batch-create` (201) is what matters.
-- Table: rows virtualized (~15–20 in DOM), sorted `createdAt desc` so new rows are in the viewport. Selectors: row `.dg-row`, name `span.truncate.font-medium`, row checkbox `[aria-label="Select"]`, rename = dblclick name cell → `input[data-slot="edit-cell-input"]` → Enter, delete = checkbox → destructive `Delete` bar button → confirm dialog `Delete`. Match a row by its exact name: bench rows are numbered, so `… 2` is also the start of `… 20`.
+- Table: rows virtualized (~15–20 in DOM), sorted `createdAt desc` so new rows are in the viewport. Selectors: row `.dg-row`, name `span.truncate.font-medium`, row checkbox `[aria-label="Select"]`, rename = dblclick name cell → `input[data-slot="edit-cell-input"]` → Enter, delete = checkbox → destructive `Delete` bar button → confirm dialog `Delete`. Match a row by its exact name: bench rows are numbered; `… 2` is also the start of `… 20`.
 - Description editor: dblclick the row's description cell (find the column by its header) → sheet `[role="dialog"]` with the row name as heading → `.bn-editor[contenteditable="true"]`. Remote cursor labels sit inside the editor's text: cut `.bn-collaboration-cursor__base` before matching.
-- Caret: the editor reads a moved caret a moment later, so text typed straight after a click or `Meta+ArrowDown` goes to the caret before it (two users clicking the same spot then type into each other's text). Set the DOM selection (`selectAllChildren` + `collapseToEnd`) and wait about 150ms. A fresh editor also places its own caret right after it shows: wait half a second before the first key.
-- Cursors: typing moves no cursor, which sticks to its neighbouring character; clicks, arrow keys and selections do. A peer's view trails a move by up to half a second: poll for it. The relay rate-limits awareness (`resourceLimits.awareness.framesPerSecond`).
+- Caret: the editor reads a moved caret a moment later; text typed straight after a click or `Meta+ArrowDown` goes to the caret before it (two users clicking the same spot then type into each other's text). Set the DOM selection (`selectAllChildren` + `collapseToEnd`) and wait about 150ms. A fresh editor also places its own caret right after it shows: wait half a second before the first key.
+- Cursors: typing moves no cursor, which sticks to its neighboring character; clicks, arrow keys and selections do. A peer's view trails a move by up to half a second: poll for it. The relay rate-limits awareness (`resourceLimits.awareness.framesPerSecond`).
 - Relay outage: DevTools "Block request URL" and CDP `Network.setBlockedURLs` do not stop WebSocket handshakes. Route the socket with playwright (`context.routeWebSocket(/\/yjs\//, …)`: `connectToServer()` passes it through, closing the routed sockets drops it) or stop the relay process. A routed socket that is bridged by hand, with no `connectToServer()`, shows in no `page.on('websocket')` event: count sockets in the route handler. `setBlockedURLs` does block the HTTP pull and push. `context.setOffline(true)` leaves an open socket open; the app's own online handler disconnects the editor.
 - Two users (cursors, a member who may only read): one browser context per user, each with its own minted cookie, as `description-driver.mjs` does. The two tabs of `two-tab-driver.mjs` share one session.
 - Offline console noise: S3 thumbnail CORS failures + `[DownloadService] … marked as failed` are harmless. Thumbnail fetches in a large org also use up the presigned URL rate limit.

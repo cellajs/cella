@@ -11,7 +11,7 @@ From `state-check.mjs`, then a census of class expressions by argument shape.
 
 **A variant nothing can satisfy.** Check who writes the attribute, since the forms differ: Base UI writes `data-x=""`, a React boolean writes `"true"` or `"false"`, a date picker may write `"true"`. So `data-[x=true]` misses a Base UI presence attribute, and a bare `data-x:` always matches a boolean JSX attribute. A named `group/x` is not read by an unnamed `group-*`, or the reverse. `peer-disabled:` never matches a Base UI root that renders a span.
 
-**One mechanism per state.** A state exposed as an attribute is styled through its variant. Moving a class from `cn(cond && 'x')` to a variant is more than a respelling, so check both of these before converting:
+**One mechanism per state.** A state exposed as an attribute is styled through its variant. Moving a class from `cn(cond && 'x')` to a variant is more than a respelling. Check both of these before converting:
 
 - It leaves `cn`'s merge. `cn('data-vertical:w-2.5', 'w-3')` keeps both, and the caller's `w-3` loses while the attribute is present.
 - It moves in the cascade. A plain class picked by JS loses to `hover:` and `group-hover:`; a `data-[x]:` class beats them; a `:where` custom variant such as `data-vertical:` still loses to them.
@@ -40,13 +40,13 @@ Looks wrong, is fine:
 
 From `canon-check.mjs`. Apply the proven rewrites where they read better. Read each held one:
 
-- `text-x/y` sets no `--tw-leading`, so a later size at another variant falls back to its own default.
+- `text-x/y` sets no `--tw-leading`; a later size at another variant falls back to its own default.
 - `[&>*]:x` to `*:x` keeps specificity and moves the sort order: `*:x` emits after plain utilities and before every variant, `[&>*]:x` after all of them. A child's plain class loses to both, and its `sm:` or `data-*:` class starts to win. `[.x_&]` to `in-[.x]` drops specificity. Both are cascade changes.
 - A collapse into a declared utility can be a coincidence of values: `group-label` heads content, a tab trigger with the same tokens does not. Each new `@utility` becomes such a target.
 - `border-(--color-border)` to `border-border` is wrong on an element that sets that variable inline, as chart indicators do.
 - Motion drift: a `motion` component with a number in its `transition`, a `cubic-bezier(` outside `styling/tailwind.css`, a `setTimeout` whose delay restates a `duration-*`, an enter written as a keyframe (`animate-[`) where a transition on the state attribute does, a start or end transform without `motion-safe:`.
 
-Never pass `rem` to the canonicalizer: the root font size differs on phones, so `w-[200px]` is not `w-50`.
+Never pass `rem` to the canonicalizer: the root font size differs on phones; `w-[200px]` is not `w-50`.
 
 **Drift** is found by role, not by frequency: project class strings onto families (popup surface, focus ring, link underline, hover reveal) and read the near-copies. Whole-string clustering and raw frequency find only layout. A comment at the site often states why a copy differs.
 
@@ -55,7 +55,7 @@ Never pass `rem` to the canonicalizer: the root font size differs on phones, so 
 1. No shorthand, existing class, component or primitive variant covers it.
 2. Coupled: most tokens are not layout, and removing one causes a visual bug.
 3. More than one file uses it with the same variant stack. A site that needs another selector or group name does not count, because a class takes no parameter.
-4. No base or caller class on the element sets a property it sets. A custom utility with several declarations sorts before every single-property utility and every variant, and tailwind-merge does not know its properties: a primitive's base class it would override wins, where `cn` drops that class for a `tw` constant. A utility that `utils/cn.ts` registers passes anyway: a class group of its own whose `conflictingClassGroups` entry names the groups it sets lets `cn` drop that base class, as for `glass`.
+4. No base or caller class on the element sets a property it sets. A custom utility with several declarations sorts before every single-property utility and every variant, and tailwind-merge does not know its properties: a primitive's base class it would override wins, where `cn` drops that class for a `tw` constant. A utility that `utils/cn.ts` registers passes anyway: a class group of its own whose `conflictingClassGroups` entry lists the groups it sets lets `cn` drop that base class, as for `glass`.
 
 `popup-motion` passes (six popup primitives, a README rule, nothing on the popups sets its properties). A utility doing what plain tokens cannot (a media query inside a state, a pseudo-element) is judged on that capability, with at least 2 sites or a documented app contract. A family member of a passing class passes with it.
 
@@ -80,14 +80,14 @@ Run `flip-scan.mjs` over pages with the most elements, then follow [measuring.md
 What costs:
 
 - **An inherited custom property written per frame on a high ancestor** restyles its whole subtree. Grep `setProperty('--` in pointer and animation paths. It belongs on the element that reads it.
-- **Flipping a class or attribute named in a `group-[.x]`, `group-data-*` or `group-not-*` rule** restyles the flipped element's whole subtree, on any element, also on pages that never render the consumer. An `in-[...]` form scoped by class fixes it only when every rule sharing that key changes. `group-hover` is targeted already.
+- **Flipping a class or attribute referenced in a `group-[.x]`, `group-data-*` or `group-not-*` rule** restyles the flipped element's whole subtree, on any element, also on pages that never render the consumer. An `in-[...]` form scoped by class fixes it only when every rule sharing that key changes. `group-hover` is targeted already.
 - **A custom variant of the form `:is(.a *, .b *)`** has the same cost. Write `:is(.a, .b) &`. Never `:where(.a, .b) &`, which drops specificity.
 - **`space-*` and `divide-*`** compile to `:where(.x > :not(:last-child))`, which Chrome tries on every element. Each value used anywhere, stories included, ships such a rule.
 - **More than about 100 rows in the DOM** of a list that is not virtualized, a threshold from a fixture and not from a real page.
 
 Rules to keep: do not add a transition to a row or cell whose property changes on hover or scroll, and do not put `content-visibility` on subgrid rows, which breaks the column positions.
 
-Measured with no gain in the template, so no finding without new evidence: `transition-all` where only colors change, `*:` and `[&_svg]:` on rows, `:has()`, `dark:`, `@property`, typography rules on pages without prose, `tabular-nums`, stylesheet size, `overflow-clip`, hover shadows on the main thread.
+Measured with no gain in the template (no finding without new evidence): `transition-all` where only colors change, `*:` and `[&_svg]:` on rows, `:has()`, `dark:`, `@property`, typography rules on pages without prose, `tabular-nums`, stylesheet size, `overflow-clip`, hover shadows on the main thread.
 
 Do not swap `group-*` for `in-*` by rule. `in-hover:` matches any hovered ancestor, body included, and `in-data-[expanded=true]:` also matches a farther ancestor with that attribute.
 
@@ -97,9 +97,9 @@ An action's frequency is a judgment too: a theme switch is costly and rare.
 
 A different lens from the census. Go through families of siblings (tiles, sheets, form fields, empty states, list rows, headers, triggers) and compare how they do the same thing: open, invalid, hover, press, current, busy, focus. Each finding is an absence or a difference, such as a field with no invalid edge among fields that have one, or a dropdown trigger that restates by hand what `aria-expanded` would give it.
 
-Check perceivable state on the way: a state shown only in a class, with no ARIA attribute, and a control `touch-probe.mjs` lists. These go to the [a11y-review](../a11y-review/SKILL.md) ledger, since an agent's call on a WCAG criterion stays provisional until a person confirms it.
+Check perceivable state on the way: a state shown only in a class, with no ARIA attribute, and a control `touch-probe.mjs` lists. These go to the [a11y-review](../a11y-review/SKILL.md) ledger, since an agent's call on a WCAG criterion stays provisional until a human confirms it.
 
-Skip a family the last iteration covered and found nothing in. A regex-shaped find here is a rule waiting to be written, so count it as such and move on.
+Skip a family the last iteration covered and found nothing in. A regex-shaped find here is a rule waiting to be written; count it as such and move on.
 
 ## 5. Refutation
 

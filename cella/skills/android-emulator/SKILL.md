@@ -13,7 +13,7 @@ Desktop Chromium has no on-screen keyboard. On a phone the keyboard only shrinks
 
 ## Set up
 
-The first install downloads about 4 GB into `~/Library/Android` and accepts the Android SDK licences. **Ask the user before you run it.** It only targets macOS on Apple silicon. It needs no Homebrew and changes nothing outside that folder and the emulator's `~/.android`.
+The first install downloads about 4 GB into `~/Library/Android` and accepts the Android SDK licenses. **Ask the user before you run it.** It only targets macOS on Apple silicon. It needs no Homebrew and changes nothing outside that folder and the emulator's `~/.android`.
 
 ```sh
 bash cella/skills/android-emulator/emulator.sh install
@@ -36,7 +36,7 @@ node cella/skills/android-emulator/edit-driver.mjs \
 | Option | Meaning |
 |---|---|
 | `--email` | The user to sign in, through `session:mint` |
-| `--path` | The page to open. The driver forwards this checkout's port, so a linked worktree works too |
+| `--path` | The page to open. The driver forwards this checkout's port, letting linked worktrees work too |
 | `--editor` | What to tap to focus the editor. Tapped up to three times, as a first tap may only expand the card holding it |
 | `--tap` | Taps before that, one flag per step, such as a button that opens a form |
 | `--leave` | How a user leaves the editor. The driver scrolls to it first. Left out, it blurs from script, which proves less |
@@ -56,7 +56,7 @@ swipe-down-2         y=1724   view=471+312/783 kb=1 edit=1 [] floating: [data-st
 
 - `view=471+312/783`: 471 px visible, panned 312 px down the layout viewport, which is 783 px tall. A keyboard is up when the first number is well below the last.
 - `kb`: the keyboard is up, measured here. `edit`: a text field has focus. The brackets show the `keyboard-open` and `text-editing` classes on `<body>`, where the app has them. `kb=1` with empty brackets means the app missed the keyboard.
-- `floating`: pinned elements with painted content inside the visible area, with their position. The scan covers every sticky and fixed element, so a new bar needs no new selector. A bar resting in its own place in the flow does not count.
+- `floating`: pinned elements with painted content inside the visible area, with their position. The scan covers every sticky and fixed element; a new bar needs no new selector. A bar resting in its own place in the flow does not count.
 - `in an overlay`: pinned content inside a `[role=dialog]`. Listed, but it does not fail the run. A fixed layer over the whole screen, a modal or its backdrop, is left out altogether.
 
 Before you trust a pass, look at two screenshots from `--out`: the first with the keyboard up, and the one after pressing back. Then check the pass means something: run it once against the code before your fix, and expect it to fail.
@@ -64,8 +64,8 @@ Before you trust a pass, look at two screenshots from `--out`: the first with th
 ## Gotchas
 
 - `adb exec-out screencap -p` shows the keyboard, a CDP screenshot does not. The driver uses the first.
-- The emulator's Chrome keeps the app's offline cache, so it can show text the database no longer holds. Check a cleanup in a fresh browser.
+- The emulator's Chrome keeps the app's offline cache and can show text the database no longer holds. Check a cleanup in a fresh browser.
 - Stray `input text` on a page with no editor reaches the app's hotkeys, which is why the driver stops when the editor has no focus.
 - Keep selectors out of the editor's content when aiming for a control: a checkbox in a description is a real write when tapped.
 - The image ships an older Chrome than a current phone. Keyboard and viewport behavior is the same since Chrome 108, but do a final check on a real device for anything visual.
-- iOS Safari is not covered here. Playwright's WebKit has no on-screen keyboard either, so that takes a real iPhone.
+- iOS Safari is not covered here. Playwright's WebKit has no on-screen keyboard either; testing that takes a real iPhone.

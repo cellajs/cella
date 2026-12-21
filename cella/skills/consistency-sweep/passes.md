@@ -1,7 +1,7 @@
 <!-- review:reviewed by:flipvanhaaren (2026-12-12, 6da6b99b) -->
 # The five passes
 
-Each pass is one agent over the whole group, in this order: removals first, so later passes work on the final shapes, and comments last, so they are checked against the final code. Earlier passes are committed when the next one starts, so names and line numbers in the scout report may have moved: an agent locates a lead by what it describes. Every pass follows [brief.md](./brief.md); below is what each adds.
+Each pass is one agent over the whole group, in this order: removals first (ensuring later passes work on the final shapes) and comments last (checked against the final code). Earlier passes are committed when the next one starts; names and line numbers in the scout report may have moved, and an agent locates a lead by what it describes. Every pass follows [brief.md](./brief.md); below is what each adds.
 
 ## 1. Bugs, dead reads, DRY and pattern reuse
 
@@ -17,7 +17,7 @@ The brief's Tailwind rules, each removal with its proof (a declared group withou
 
 ## 4. Tailwind B
 
-Part A: re-verify every change of pass 3 against its report's proofs, fixing anything wrong. Part B: the visual redundancies the first pass could not decide, now decided by the maintainer: two looks for one idea, a shadow written as arbitrary where a theme ring exists, a wrapper that only carries classes a child could carry, a component overriding a variant with more classes than another variant would need, an empty header that still renders. Each one names its visible change.
+Part A: re-verify every change of pass 3 against its report's proofs, fixing anything wrong. Part B: the visual redundancies the first pass could not decide, now decided by the maintainer: two looks for one idea, a shadow written as arbitrary where a theme ring exists, a wrapper that only carries classes a child could carry, a component overriding a variant with more classes than another variant would need, an empty header that still renders. Each one documents its visible change.
 
 ## 5. Style and comments
 

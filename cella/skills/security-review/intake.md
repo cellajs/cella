@@ -1,11 +1,11 @@
 <!-- review:reviewed by:flipvanhaaren (2026-12-12, da6d7163) -->
 # Intake
 
-Three lists name the attacks the classes review. An intake reads every item of a list and writes one row for it. The classes then run on the rows that name a lead.
+Three lists identify the attacks the classes review. An intake reads every item of a list and writes one row for it. The classes then run on the rows that identify a lead.
 
-| List | Items | What an item names | Last read |
+| List | Items | What an item covers | Last read |
 | --- | --- | --- | --- |
-| OWASP cheat sheets | every file in `cheatsheets/` of [OWASP/CheatSheetSeries](https://github.com/OWASP/CheatSheetSeries): 143 on 2026-12-05 | a defence any web application is expected to have | 2026-12-07: 16 of 143 (the authorization slice), at OWASP/CheatSheetSeries `83c625b11adf` (2026-12-05); 127 unread |
+| OWASP cheat sheets | every file in `cheatsheets/` of [OWASP/CheatSheetSeries](https://github.com/OWASP/CheatSheetSeries): 143 on 2026-12-05 | a defense any web application is expected to have | 2026-12-07: 16 of 143 (the authorization slice), at OWASP/CheatSheetSeries `83c625b11adf` (2026-12-05); 127 unread |
 | Peer advisories | every advisory the [peers](#peers) published on GitHub: 952 of 24 repositories on 2026-12-07 | how an app with the same feature was broken | 2026-12-07: 529 read (an access slice), 489 kept as patterns, in the pattern format, not one row per item; 423 unread |
 | Dependency advisories | every advisory against a direct dependency: 362 on 2026-10-28 | how input breaks a library this stack uses | 2026-10-28 |
 
@@ -21,16 +21,16 @@ The next intake reads the 127 unread sheets and the 423 unread advisories in the
 | GHSA-xxxx-xxxx-xxxx (outline) | lead | A2 | does a revoked session keep its open relay socket? |
 ```
 
-- **`n/a`**: the item needs a feature this app does not have. Because names that feature.
-- **`holds`**: a class owns the vector and the code refuses it. Because names the test or the line.
-- **`lead`**: a class owns the vector and the reader found nothing that refuses it. Because is the question the class's scout settles.
+- **`n/a`**: the item needs a feature this app does not have. Because specifies that feature.
+- **`holds`**: a class owns the vector and the code rejects it. Because identifies the test or the line.
+- **`lead`**: a class owns the vector and the reader found nothing that rejects it. Because is the question the class's scout settles.
 
 Four rules keep the rows comparable:
 
 - Every item gets a row. Nothing is skipped for its title, its severity or its age: an `n/a` row is the record that the item was read.
 - A cheat sheet gets one row per class it touches. A peer advisory gets one row.
 - Doubt is a `lead`. A `holds` row without a test or a line is a `lead`.
-- A vector no class owns is a `lead` with the class `new`. A person decides whether it joins a class or becomes one.
+- A vector no class owns is a `lead` with the class `new`. A user decides whether it joins a class or becomes one.
 
 ## How an intake runs
 
@@ -43,14 +43,14 @@ Four rules keep the rows comparable:
      > .scratch/security-intake/peers/<repo>.jsonl
    ```
 
-   A later intake takes only what is newer than the list's "Last read" date: the sheets `git log --since=<date> --name-only -- cheatsheets` names, on a clone made with `--shallow-since=<date>`, and the advisories with a later `published_at`.
+   A later intake takes only what is newer than the list's "Last read" date: the sheets returned by `git log --since=<date> --name-only -- cheatsheets` on a clone made with `--shallow-since=<date>`, and the advisories with a later `published_at`.
 2. **Read.** One reader ([roles.md](./roles.md#intake-reader)) per batch of 20 sheets or 50 advisories, all launched in one message. A sheet averages 19 kB and an advisory 4 kB, which keeps a batch near 100k tokens. Each writes its rows to `.todos/security-review/intake/<list>-<n>.md`.
 3. **Record.** Fill [the record](#the-record) from the rows and set "Last read" in the table above.
 4. **Run.** Rank the classes by their `lead` rows and run the top batch ([SKILL.md](./SKILL.md#one-run)). A scout lists its class's `lead` rows under Vectors, and the judge confirms or refutes each like any other lead.
 
 ## The record
 
-- **Cheat sheets, in this folder.** Each class in [classes.md](./classes.md) names the sheets it owns on a `Sheets` line, and [Sheets that do not apply](#sheets-that-do-not-apply) names every other sheet with the feature it needs. The two together account for every sheet of the list.
+- **Cheat sheets, in this folder.** Each class in [classes.md](./classes.md) lists the sheets it owns on a `Sheets` line, and [Sheets that do not apply](#sheets-that-do-not-apply) lists every other sheet with the feature it needs. The two together account for every sheet of the list.
 - **Peer advisories, in the ledger.** Their rows stay in the untracked `.todos/security-review/intake/`, because a `lead` row is an open finding. The ledger takes one line per intake with the counts per verdict.
 - **A confirmed lead** leaves the same residue as any gap: a fix commit, its test and one sentence in `cella/docs/TESTING.md`.
 
@@ -93,7 +93,7 @@ An app runs the same intake over two things: the rows of [Sheets that do not app
 
 ## Sheets that do not apply
 
-Each of the 16 sheets read so far names a class. The intake of the other 127 fills this table.
+Each of the 16 sheets read so far maps to a class. The intake of the other 127 fills this table.
 
 | Sheet | Needs |
 | --- | --- |

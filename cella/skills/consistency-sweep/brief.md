@@ -16,7 +16,7 @@ Every pass agent reads this first, then the group brief and the scout report. Re
 2. Consistency: one way of doing one thing, inside this group and with the rest of the frontend.
 3. Fewer lines, as a consequence of 1 and 2, never as a goal of its own.
 
-Behavior is preserved by default. The maintainer's rule: less code wins; a bug or a redundancy is fixed, not reported; a simplification that removes code or a second way of doing one thing may change rendering a little, and then the commit and the report name the visible change. What still goes to the report: a change that forces a consumer outside the group to edit its code (for the template, anything breaking for the apps), a product decision (wording, a feature's presence), and anything you cannot explain in one line.
+Behavior is preserved by default. The maintainer's rule: less code wins; a bug or a redundancy is fixed, not reported; a simplification that removes code or a second way of doing one thing may change rendering a little, and then the commit and the report specify the visible change. What still goes to the report: a change that forces a consumer outside the group to edit its code (for the template, anything breaking for the apps), a product decision (wording, a feature's presence), and anything you cannot explain in one line.
 
 ## Consumers you must not break
 
@@ -31,17 +31,17 @@ Code shape
 - Imports use the `~/` alias, as named imports. No `index.ts` barrels.
 - Outside hooks a store is reached through its alias (`sheeter.getState()`, `uiStore`, `navigationStore`). A store another file reads outside React exports its alias: `export { useX as x };`.
 - An unavoidable `any` carries a `biome-ignore` line with its reason. A `useMemo` or `useCallback` stays only with a comment that says why.
-- A callback prop that reports an event is `onX`; a setter or command a parent hands down keeps its verb (`setSearch`, `clearSelection`). Handlers inside a component are `handleX` or a plain verb; a function that answers yes or no is `isX`/`canX`. Refs end in `Ref`. Lambda parameters are nouns, not letters (`a, b` in a comparator and an index are fine). Files are named after their main export.
-- An offline refusal is `toastOffline()`. `aria-hidden` on a lucide icon is redundant (lucide sets it); an `aria-label` that repeats visible text goes.
+- A callback prop that reports an event is `onX`; a setter or command a parent hands down keeps its verb (`setSearch`, `clearSelection`). Handlers inside a component are `handleX` or a plain verb; a function that returns a boolean is `isX`/`canX`. Refs end in `Ref`. Lambda parameters are nouns, not letters (`a, b` in a comparator and an index are fine). Files are named after their main export.
+- An offline rejection uses `toastOffline()`. `aria-hidden` on a lucide icon is redundant (lucide sets it); an `aria-label` that repeats visible text goes.
 
 Comments
-- Keep a comment that explains a non-obvious constraint or a bug workaround; trim or delete one that restates the code, names a location that moved, or promises behavior the code does not have.
+- Keep a comment that explains a non-obvious constraint or a bug workaround; trim or delete one that restates the code, references a location that moved, or promises behavior the code does not have.
 
 Tailwind
 - `cn()` joins a conditional, the incoming `className` (last) or a file's own `tw` constant (first); a static list is a string literal; a class constant that does not depend on props is a module-level `tw(...)`.
 - One mechanism per state: a boolean the element exposes as `data-*` is styled through `data-[x=true]:` (React renders the boolean as a string; bare `data-x:` is for Base UI's presence attributes); a one-off with no attribute uses `cn(base, cond && ...)`; a child styled by a parent's state uses a named kebab-case group. `hasStarted` is `data-started` plus `data-[started=false]:...`.
 - A class that restates an initial value, repeats a component base, or has no consumer goes, each with its proof. `!` only where the cascade needs it. `transition-all` becomes the properties that change when they can be listed.
-- Do not change `z-*` values, color, opacity or spacing steps for their own sake; a visible change is only the by-product of removing code, and the report names it.
+- Do not change `z-*` values, color, opacity or spacing steps for their own sake; a visible change is only the by-product of removing code, and the report documents it.
 
 ## Verification
 

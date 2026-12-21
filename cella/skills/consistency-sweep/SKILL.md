@@ -12,9 +12,9 @@ A sweep makes a module easier to read for a developer who meets it for the first
 
 1. **Pick a group** of 2,000 to 5,000 source lines that belong together (a module, or two small ones). Larger than that, split into halves that share no file; if one half imports the other, run the imported half first.
 2. **Scout** the group with a read-only agent ([scout.md](./scout.md)), which writes `scout-<group>.md`.
-3. **Decide** the leads the scout flags by the brief's [goal and priorities](./brief.md#goal-and-order-of-priorities); a rename that breaks a consumer the group does not own is declined. Write the decisions into a group brief (`group-<n>.md`): one section per pass, each naming the scout leads it covers and what was decided.
+3. **Decide** the leads the scout flags by the brief's [goal and priorities](./brief.md#goal-and-order-of-priorities); a rename that breaks a consumer the group does not own is declined. Write the decisions into a group brief (`group-<n>.md`): one section per pass, each listing the scout leads it covers and what was decided.
 4. **Run five passes** in the order of [passes.md](./passes.md), each one agent with the shared brief, the group brief and the scout report. An agent does not commit; it writes the report the brief describes.
-5. **Review and commit per pass.** Read the diff, run the brief's [verification](./brief.md#verification), commit with a message that says what the pass did and names the one visible change if there is one.
+5. **Review and commit per pass.** Read the diff, run the brief's [verification](./brief.md#verification), commit with a message that says what the pass did and specifies the one visible change if there is one.
 6. **Open the PR** once the five passes are in, with the per-pass reports beside it (the template keeps them in `.todos/consistency-sweep/reports/`, untracked). Run `pnpm check` once over the whole branch first.
 
 ## Proofs for class changes

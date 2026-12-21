@@ -1,6 +1,6 @@
 ---
 name: offline-check
-description: Check that the built app keeps working offline - reloads of pages opened before, a boot with nothing cached or no stored user, an API that never answers, the sign-in page with a session, and a description edited offline - on a testbed with its service worker. Run it after a change to the boot path, connectivity, the API client, the service worker or release takeover, the query persister, the Yjs connection layer or the auth pages, and before a release.
+description: Check that the built app keeps working offline - reloads of pages opened before, a boot with nothing cached or no stored user, an API that never responds, the sign-in page with a session, and a description edited offline - on a testbed with its service worker. Run it after a change to the boot path, connectivity, the API client, the service worker or release takeover, the query persister, the Yjs connection layer or the auth pages, and before a release.
 ---
 <!-- review:reviewed by:flipvanhaaren (2026-12-12, e8beebaf) -->
 
@@ -11,7 +11,7 @@ Offline regressions hide in the dev server: it serves no service worker, and a r
 Each check runs in two conditions where it matters:
 
 - **offline**: no network at all, as in flight mode. The browser knows and fetches fail at once.
-- **unreachable**: the network is up but the API and the relay never answer, as on a captive portal, a lossy link or during an outage. Requests hang, and the app only learns it is offline from its probe.
+- **unreachable**: the network is up but the API and the relay never respond, as on a captive portal, a lossy link or during an outage. Requests hang, and the app only learns it is offline from its probe.
 
 ## Run
 
@@ -32,7 +32,7 @@ pnpm testbed -- env ORG_PATH=<tenantId>/<orgSlug> [PAGES=<path>,...] [ONLY=reloa
 | Check | Setup | Expected | Guards |
 |---|---|---|---|
 | `reload` | each page opened online, then reloaded offline and unreachable | the page renders from the device within 5 s offline, 15 s unreachable, never the network-error notice | route `beforeLoad`s and loaders read the cache first; `getMenuData` |
-| `detect` | the API stops answering | the app counts as offline within 10 s | `connectivity.ts` probe, `responseWaitMs` in `api-client.ts` |
+| `detect` | the API stops responding | the app counts as offline within 10 s | `connectivity.ts` probe, `responseWaitMs` in `api-client.ts` |
 | `cold` | the stored queries emptied, as the first boot of a release with another `clientCacheVersion` does | the app layout renders with what the device holds, no notice | `getMenuData` cold reads, `resolveChannelBySlug` |
 | `nouser` | the stored user dropped, as a lost session leaves it, offline | the network-error notice, and the page loads by itself once back online | `requireSession`, `ErrorNotice` retry on reconnect |
 | `auth` | the sign-in page with a valid session: stored user online and offline, a `redirect`, no stored user offline | leaves for home or the redirect; with no stored user it stays offline and leaves once back online | `authenticateBeforeLoad`, the reconnect check in `AuthenticatePage` |
@@ -40,7 +40,7 @@ pnpm testbed -- env ORG_PATH=<tenantId>/<orgSlug> [PAGES=<path>,...] [ONLY=reloa
 
 ## By hand
 
-What a headless browser cannot reach. Check these before a release that touches the areas named:
+What a headless browser cannot reach. Check these before a release that touches the areas listed:
 
 - **A phone**: install the PWA, use it, close it, turn on flight mode, open it. The last pages render, a description takes edits, and they save once the network is back ([android-emulator](../android-emulator/SKILL.md), or a real device over USB).
 - **Release takeover**: with a new release waiting (the reload prompt shows), go offline and reload. The page stays on the current release; online, the reload moves to the new one (`mayTakeOver` in `app-update.ts`). A closed PWA reopened offline is taken over by the browser itself: the `cold` check is what that boot looks like. Left alone with no edited form, the page moves to the waiting release by itself after ten minutes; a tab with an edited form keeps its prompt (`idle-takeover.ts`).
@@ -49,7 +49,7 @@ What a headless browser cannot reach. Check these before a release that touches 
 
 ## Reading a failure
 
-- A `reload` or `cold` failure with `spinnerOnly` names a route whose `beforeLoad` or loader awaits a read that was never cached. Find the await in the route logic: a read the page can go without fails over to the cache or to nothing offline.
-- An `error: true` names a network error that reached the router: a guard rethrew it. Only a missing user may show the notice, or a page whose own data a cold boot never holds (`/account`). Such a page loads by itself once back online.
+- A `reload` or `cold` failure with `spinnerOnly` identifies a route whose `beforeLoad` or loader awaits a read that was never cached. Find the await in the route logic: a read the page can go without fails over to the cache or to nothing offline.
+- An `error: true` indicates a network error that reached the router: a guard rethrew it. Only a missing user may show the notice, or a page whose own data a cold boot never holds (`/account`). Such a page loads by itself once back online.
 - `detect` above 10 s: the probe repeats attempts that timed out, or `responseWaitMs` grew.
 - `description` with the parked-edits notice: the rebase found a conflict or did not run. Its console lines start with `[yjs]`.
