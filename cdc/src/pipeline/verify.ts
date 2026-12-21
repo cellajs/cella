@@ -66,7 +66,7 @@ async function readStoredCounters(db: Executor): Promise<CounterDeltas> {
 async function openRecount(tx: Tx, fenceId: string, timeoutMs: number): Promise<string> {
   const { snapshot } = (await tx.execute<{ snapshot: string }>(sql`SELECT pg_current_snapshot()::text AS snapshot`)).rows[0];
   await cdcDb.execute(sql`SELECT pg_logical_emit_message(false, ${fenceMessagePrefix}, ${fenceId})`);
-  await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${timeoutMs}`));
+  await tx.execute(sql`SELECT set_config('statement_timeout', ${String(timeoutMs)}, true)`);
   return snapshot;
 }
 

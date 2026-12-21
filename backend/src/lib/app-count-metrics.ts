@@ -29,7 +29,7 @@ const countApp = () =>
   context.with(suppressTracing(context.active()), () =>
     baseDb.transaction(
       async (tx): Promise<AppCounts> => {
-        await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${statementMs}`));
+        await tx.execute(sql`SELECT set_config('statement_timeout', ${String(statementMs)}, true)`);
         const { rows } = await tx.execute<{ name: string }>(sql`SELECT current_database() AS name`);
         const ctx = { var: { db: tx } };
         return {

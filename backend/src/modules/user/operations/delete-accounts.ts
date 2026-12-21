@@ -2,6 +2,7 @@
 
 import type { DbContext } from '#/core/context';
 import { AppError } from '#/core/error';
+import { writeTransaction } from '#/db/write-transaction';
 import { clearActorTimes, deleteActorsByIds } from '#/modules/actors/actors-queries';
 import { closeSessions } from '#/modules/auth/core';
 import { deleteProviderRowsByUsers } from '#/modules/oauth-server/oauth-server-queries';
@@ -22,31 +23,36 @@ async function requireOrganizationsKeepAdmin(ctx: DbContext, { userIds }: { user
 }
 
 /** The delete took the session rows along: the cache drop and the stream close follow its commit. */
-const closeDeletedSessions = (userIds: string[]) => {
+export const closeDeletedSessions = (userIds: string[]) => {
   for (const userId of userIds) closeSessions(userId, 'all', 'user_deleted');
 };
 
 /**
- * Deletes the users with their authorization server rows and sessions. No organization goes with them.
+ * Deletes the users with their authorization server rows and sessions, in the caller's transaction. No organization goes
+ * with them. The caller runs `closeDeletedSessions` after its commit.
  * @throws AppError 409 `last_admin` before any write while a user is the last admin of an organization whose tenant is
  * not deleted; the database refuses a concurrent write that leaves one without an admin all the same.
  */
+export async function deleteAccountRows(txCtx: DbContext, { userIds }: { userIds: string[] }): Promise<void> {
+  await requireOrganizationsKeepAdmin(txCtx, { userIds });
+  await deleteUsersByIds(txCtx, { ids: userIds });
+  await clearActorTimes(txCtx, { ids: userIds });
+  await deleteProviderRowsByUsers(txCtx, { userIds });
+}
+
+/**
+ * Deletes the accounts (`deleteAccountRows`) in one transaction, then closes their sessions.
+ * @throws AppError 409 `last_admin`, as `deleteAccountRows` does.
+ */
 export async function deleteAccounts(ctx: DbContext, { userIds }: { userIds: string[] }): Promise<void> {
-  await ctx.var.db.transaction(async (tx) => {
-    const txCtx = { var: { db: tx } };
-    await requireOrganizationsKeepAdmin(txCtx, { userIds });
-    await deleteUsersByIds(txCtx, { ids: userIds });
-    await clearActorTimes(txCtx, { ids: userIds });
-    await deleteProviderRowsByUsers(txCtx, { userIds });
-  });
+  await writeTransaction(ctx, (txCtx) => deleteAccountRows(txCtx, { userIds }));
   closeDeletedSessions(userIds);
 }
 
 /** Deletes accounts that credit nothing any more, for the removal sweep: their actor rows go too, and no organization. */
 export async function deleteOrphanedAccounts(ctx: DbContext, { userIds }: { userIds: string[] }): Promise<void> {
-  await ctx.var.db.transaction(async (tx) => {
-    const txCtx = { var: { db: tx } };
-    // The user rows cascade from their actor rows.
+  // The user rows cascade from their actor rows and are captured: the transaction carries the job as their source.
+  await writeTransaction(ctx, async (txCtx) => {
     await deleteActorsByIds(txCtx, { ids: userIds });
     await deleteProviderRowsByUsers(txCtx, { userIds });
   });

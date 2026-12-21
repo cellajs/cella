@@ -7,6 +7,7 @@ import { mintApiKey } from '#/modules/service-accounts/helpers/api-key';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
 import { countActiveApiKeys, insertApiKey } from '#/modules/service-accounts/service-accounts-queries';
 import type { ApiKeyInput } from '#/modules/service-accounts/service-accounts-schema';
+import { lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
 
 interface IssueApiKeyOpts {
@@ -24,6 +25,8 @@ export async function issueApiKey(ctx: ActorContext, { account, key }: IssueApiK
   if (account.oauthClientId || account.connectionId)
     throw new AppError(409, 'installation_takes_no_api_key', 'warn', { meta: { serviceAccountId: account.id } });
   const { id: actorId, tenantId } = account;
+  // Locked before the count: two creates in one tenant count one after the other.
+  await lockTenantQuota(ctx, { tenantId, key: 'apiKey' });
   requireTenantQuota(ctx, 'apiKey', await countActiveApiKeys(ctx, { tenantId }));
   const { key: secret, parsed } = mintApiKey('secret');
   const apiKey = await insertApiKey(ctx, {

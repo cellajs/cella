@@ -107,5 +107,6 @@ export interface ExpiryRule {
 /** SQL the nightly retention run executes before anything ages out; `what` names the work in the retention schedule. */
 export interface RetentionStep {
   what: string;
+  /** Runs in its own transaction as a write of the job: a statement that refuses a transaction block does not fit here. */
   sql: string;
 }

@@ -2,8 +2,9 @@
 
 import { appConfig } from 'shared';
 import type { DbContext } from '#/core/context';
-import { deleteAccounts } from '#/modules/user/operations/delete-accounts';
-import { findInactiveAccountIds } from '#/modules/user/user-queries';
+import { writeTransaction } from '#/db/write-transaction';
+import { closeDeletedSessions, deleteAccountRows } from '#/modules/user/operations/delete-accounts';
+import { findInactiveAccountIds, lockInactiveAccountIds } from '#/modules/user/user-queries';
 import { isoDateAgo } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 import { TimeSpan } from '#/utils/time-span';
@@ -18,11 +19,17 @@ const batchSize = 100;
 export async function deleteInactiveAccounts(ctx: DbContext): Promise<void> {
   const seenBefore = isoDateAgo(new TimeSpan(appConfig.retention.inactiveAccountDays, 'd'));
   let deleted = 0;
-  let userIds: string[];
-  do {
-    userIds = await findInactiveAccountIds(ctx, { seenBefore, limit: batchSize });
-    if (userIds.length) await deleteAccounts(ctx, { userIds });
+  for (;;) {
+    const candidateIds = await findInactiveAccountIds(ctx, { seenBefore, limit: batchSize });
+    if (!candidateIds.length) break;
+    const userIds = await writeTransaction(ctx, async (txCtx) => {
+      // Read again under the lock: an account that signed in or joined since the first read stays.
+      const ids = await lockInactiveAccountIds(txCtx, { seenBefore, ids: candidateIds });
+      if (ids.length) await deleteAccountRows(txCtx, { userIds: ids });
+      return ids;
+    });
+    closeDeletedSessions(userIds);
     deleted += userIds.length;
-  } while (userIds.length > 0);
+  }
   if (deleted) log.info('Inactive accounts deleted', { count: deleted });
 }

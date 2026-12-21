@@ -3,7 +3,6 @@
 import type { NotificationLinkSearch } from 'shared/notification-link';
 import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
-import { readMemberships } from '#/middlewares/guard/membership-cache';
 import { findActiveCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { findInvitationById } from '#/modules/memberships/invitations-queries';
 import { acceptInvitationOp } from '#/modules/memberships/operations/answer-invitation';
@@ -51,8 +50,7 @@ export const acceptFollowedInvitation = async (
     // Read before the accept, which deletes the row
     const invitation = await findInvitationById({ var: { db: baseDb } }, { id: invitationId });
     if (!invitation) return null;
-    const { memberships } = await readMemberships(user.id);
-    await acceptInvitationOp({ var: { db: baseDb, user, memberships } }, invitationId);
+    await acceptInvitationOp({ var: { db: baseDb, user } }, invitationId);
     const { tenantId, organizationId, channelId, channelType } = invitation;
     return { tenantId, organizationId, channelId, channelType };
   } catch (err) {
