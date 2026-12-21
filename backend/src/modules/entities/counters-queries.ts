@@ -3,7 +3,6 @@
 import { count, getTableName, sql } from 'drizzle-orm';
 import { appConfig, type EntityType, entityIdColumnName, hierarchy } from 'shared';
 import type { DbContext } from '#/core/context';
-import { boundHostColumnOf } from '#/db/bound-host-columns';
 import type { DbOrTx } from '#/db/db';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
 import { hasPublishedAt } from '#/db/utils/draft-rows';
@@ -20,12 +19,6 @@ const andExisting = (entityType: EntityType, alias: string) => (hasDeletedAt(get
 /** CDC never counts drafts, so the recount must exclude them from the table to agree. */
 const andPublished = (entityType: EntityType, alias: string) =>
   hasPublishedAt(getEntityTable(entityType)) ? ` AND ${alias}.published_at IS NOT NULL` : '';
-
-/** CDC never counts or sequences a bound row: the recount must exclude bound rows to agree. */
-const andUnbound = (entityType: EntityType, alias: string) => {
-  const boundHostColumn = boundHostColumnOf(getEntityTable(entityType));
-  return boundHostColumn ? ` AND ${alias}.${boundHostColumn.name} IS NULL` : '';
-};
 
 const countPair = (key: string, from: string, where: string) => `'${key}', COALESCE((SELECT COUNT(*) FROM ${from} WHERE ${where}), 0)`;
 
@@ -66,7 +59,7 @@ const channelCounterSelects = (): string[] => {
         countPair(
           `e:c:${descendant}`,
           `${tableNameOf(descendant)} e`,
-          `e.${idColumn} = c.id${andExisting(descendant, 'e')}${andPublished(descendant, 'e')}${andUnbound(descendant, 'e')}`,
+          `e.${idColumn} = c.id${andExisting(descendant, 'e')}${andPublished(descendant, 'e')}`,
         ),
       ),
     ].join(', ');
@@ -94,7 +87,7 @@ const channelCounterSelects = (): string[] => {
     selects.push(`
       SELECT t.organization_id, jsonb_build_object('e:f:${entityType}', GREATEST(MAX(t.seq), 0)), NOW()
       FROM ${tableName} t
-      WHERE t.organization_id IS NOT NULL${andPublished(entityType, 't')}${andUnbound(entityType, 't')}
+      WHERE t.organization_id IS NOT NULL${andPublished(entityType, 't')}
       GROUP BY t.organization_id
     `);
 
@@ -104,7 +97,7 @@ const channelCounterSelects = (): string[] => {
     selects.push(`
       SELECT ${homeExpr}, jsonb_build_object('e:c:h:${entityType}', COUNT(*)::int), NOW()
       FROM ${tableName} t
-      WHERE ${homeExpr} IS NOT NULL${andExisting(entityType, 't')}${andPublished(entityType, 't')}${andUnbound(entityType, 't')}
+      WHERE ${homeExpr} IS NOT NULL${andExisting(entityType, 't')}${andPublished(entityType, 't')}
       GROUP BY ${homeExpr}
     `);
 
@@ -116,7 +109,7 @@ const channelCounterSelects = (): string[] => {
         'e:lu:h:${entityType}', FLOOR(EXTRACT(EPOCH FROM MAX(t.updated_at)) * 1000)::bigint
       )), NOW()
       FROM ${tableName} t
-      WHERE ${homeExpr} IS NOT NULL${andExisting(entityType, 't')}${andPublished(entityType, 't')}${andUnbound(entityType, 't')}
+      WHERE ${homeExpr} IS NOT NULL${andExisting(entityType, 't')}${andPublished(entityType, 't')}
       GROUP BY ${homeExpr}
     `);
   }

@@ -71,11 +71,6 @@ function renderPermissionsTable(): string {
           hierarchy.isChannel(entityType) ? `invites ${hierarchy.getPrepareRoles(entityType).join(', ')}` : 'its author alone reads it',
         ]),
     ),
-    ...table(
-      'Product bindings',
-      ['Bound entity', 'Host entity', 'Column'],
-      appConfig.productBindings.map(({ boundProductType, hostProductType, column }) => [boundProductType, hostProductType, column]),
-    ),
   ].join('\n');
 }
 

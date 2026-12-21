@@ -2,7 +2,7 @@
 
 import { hierarchy } from 'shared';
 import { describe, expect, it } from 'vitest';
-import { existingRowColumns } from '../testing/unbound-columns.ts';
+import { existingRowColumns } from '../testing/existing-row-columns.ts';
 import type { AccessScope } from './access-scopes.ts';
 import { checkAccess, checkAccessPerActor, checkAccessPerRow } from './check-access.ts';
 import type { Access, Binding, RowToCheck } from './engine/types.ts';

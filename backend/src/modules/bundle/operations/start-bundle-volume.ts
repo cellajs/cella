@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import { appConfig, isBoundRow } from 'shared';
+import { appConfig } from 'shared';
 import { bundlePathKey, isSafeBundlePath, safeFileName } from 'shared/bundle/entries';
 import { bundleLimits } from 'shared/bundle/limits';
 import { bundleReservedPaths } from 'shared/bundle/manifest';
@@ -96,8 +96,8 @@ async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, t
     const byId = new Map(allowed.map((attachment) => [attachment.id, attachment]));
     const readFiles = files.map((file) => {
       const attachment = byId.get(file.attachmentId);
-      // One answer for missing, unreadable and bound files alike, naming none of them
-      if (!attachment || isBoundRow('attachment', attachment)) throw new AppError(404, 'not_found', 'warn', { entityType: 'attachment' });
+      // One answer for missing and unreadable files alike, naming neither
+      if (!attachment) throw new AppError(404, 'not_found', 'warn', { entityType: 'attachment' });
       return { file, attachment };
     });
     // A readable file no signed URL reaches is left out and counted: the caller could read its row anyway.
@@ -164,7 +164,7 @@ async function releaseClaim(ctx: OrgContext, claim: Claim) {
 
 /**
  * Starts one volume's packing; no transaction waits on Transloadit, and the Assembly params never leave the server.
- * @throws AppError 404 for a bundle the caller may not read, and alike for a missing, unreadable or bound file.
+ * @throws AppError 404 for a bundle the caller may not read, and alike for a missing or unreadable file.
  * @throws AppError 409 `bundle_status` for a bundle that is ready or failed or past its start window.
  * @throws AppError 409 `bundle_status` for a volume another start holds or that is done.
  * @throws AppError 400 `invalid_request` for a refused path, a file named twice or a volume number out of range.

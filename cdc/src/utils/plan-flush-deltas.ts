@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { EntityHierarchy } from 'shared';
-import { hierarchy, isBoundRow } from 'shared';
+import { hierarchy } from 'shared';
 import { isMaxMergeKey, signalCounterPrefix } from '#/modules/entities/counter-keys';
 import { type CountedSignal, countedSignalsOf } from '#/modules/entities/stream/counted-signals';
 import { isTombstone } from '../lib/row-image';
@@ -46,9 +46,9 @@ export function mergeDelta(map: CounterDeltas, channelKey: string, deltas: Recor
 
 type SequenceableChange = Pick<ParseMessageResult, 'tableMeta' | 'activity' | 'rowData'>;
 
-/** True for a change that leaves a product row in its table; false for a bound row, which no range fetch serves. */
+/** True for a change that leaves a product row in its table. */
 export function isSequenceable({ tableMeta, activity: { action }, rowData }: SequenceableChange, h: EntityHierarchy = hierarchy): boolean {
-  if (tableMeta.kind !== 'entity' || !h.isProduct(tableMeta.type) || isBoundRow(tableMeta.type, rowData)) return false;
+  if (tableMeta.kind !== 'entity' || !h.isProduct(tableMeta.type)) return false;
   return action === 'create' || action === 'update' || (action === 'delete' && isTombstone(rowData));
 }
 

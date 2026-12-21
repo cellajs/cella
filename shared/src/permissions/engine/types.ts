@@ -2,7 +2,6 @@
 
 import type { ChannelEntityType, EntityActionType, EntityIdColumns, EntityRole, EntityType } from '../../../types.ts';
 import type { EntityHierarchy } from '../../config-builder/entity-hierarchy.ts';
-import type { ProductBinding } from '../../config-builder/types.ts';
 import type { AccessScope, AccessScopes } from '../access-scopes.ts';
 import type { PolicyMatrix, VisitorViews } from '../types.ts';
 
@@ -47,7 +46,6 @@ export interface PermissionRules {
   hierarchy: EntityHierarchy;
   policyMatrix: PolicyMatrix;
   visitorViews: VisitorViews;
-  productBindings: readonly ProductBinding[];
   accessScopes: AccessScopes;
 }
 

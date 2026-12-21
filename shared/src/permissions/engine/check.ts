@@ -4,7 +4,6 @@ import type { ChannelEntityType, EntityActionType, EntityType } from '../../../t
 import { appConfig } from '../../config-builder/app-config.ts';
 import type { EntityHierarchy } from '../../config-builder/entity-hierarchy.ts';
 import { recordFromKeys } from '../../utils/object-keys.ts';
-import { boundHostIdOf, productBindingOf, unboundRow } from '../bound-rows.ts';
 import { type ConditionActor, conditionRowOf, isRowCondition, matchesRowCondition, type RowConditionName } from '../row-conditions.ts';
 import type { EntityActionPermissions, PolicyMatrix } from '../types.ts';
 import { type ResolvedHierarchy, resolveHierarchy } from './resolve-hierarchy.ts';
@@ -158,13 +157,6 @@ const draftChannelGrants = (update: readonly Grant[], heldRoles: Iterable<RoleCh
   ...[...heldRoles].flatMap((held) => (held.channelType === channelType ? [{ channelType, channelIds: held.channelIds, notIn: [] }] : [])),
 ];
 
-/** The id of a row's home channel, its deepest channel id. */
-const homeIdOf = (row: RowToCheck, hierarchy: ResolvedHierarchy['hierarchy']): string | null | undefined =>
-  hierarchy
-    .getOrderedAncestors(row.entityType)
-    .map((channelType) => row.channelIds[channelType])
-    .find(Boolean);
-
 /** An entity type's channels, most specific first, and its cells by channel type and role. */
 interface TypePolicies {
   channels: ChannelEntityType[];
@@ -194,21 +186,8 @@ const readRules = (rules: PermissionRules): RulesReader => {
   };
 };
 
-/** Whether `host` is the loaded host row `row` names, homed in the same channel. */
-const isBoundHost = (row: RowToCheck, host: RowToCheck | null, { hierarchy, rules }: RulesReader): host is RowToCheck => {
-  const hostId = boundHostIdOf(row, rules.productBindings);
-  return (
-    !!host &&
-    !!hostId &&
-    host.id === hostId &&
-    host.entityType === productBindingOf(row.entityType, rules.productBindings)?.hostProductType &&
-    host.channelIds.organization === row.channelIds.organization &&
-    homeIdOf(host, hierarchy) === homeIdOf(row, hierarchy)
-  );
-};
-
-/** Decides one row of an access; `host` is the loaded host row of a bound row, null for any other row. */
-type RowDecider<T extends Binding> = (row: RowToCheck, host: RowToCheck | null) => PermissionDecision<T>;
+/** Decides one row of an access. */
+type RowDecider<T extends Binding> = (row: RowToCheck) => PermissionDecision<T>;
 
 /**
  * Decides rows for one access, building a type's grants at its first row.
@@ -229,11 +208,11 @@ const deciderFor = <T extends Binding>(reader: RulesReader, access: Access<T>): 
   };
 
   /**
-   * A row by the cells of its own type, which refuse a bound row: that row reads where its host row does.
+   * A row by the cells of its own type.
    * A draft product is missing to all but its author.
    * A draft channel is missing to all but an actor whose `draftChannelGrants` reach it.
    */
-  const decideByCells = (row: RowToCheck): PermissionDecision<T> => {
+  return (row) => {
     const policies = policiesOf(row.entityType);
     const primaryChannel = policies.channels[0];
     if (primaryChannel === undefined) throw new Error(`[Permission] ${row.entityType} has no channel to check`);
@@ -241,7 +220,6 @@ const deciderFor = <T extends Binding>(reader: RulesReader, access: Access<T>): 
     const primaryChannelId = channelIdAt(row, primaryChannel);
     const membership = (primaryChannelId && index.byChannel.get(`${primaryChannel}:${primaryChannelId}`)?.[0]) || null;
 
-    if (boundHostIdOf(row, rules.productBindings) !== null) return { can: { ...allActionsDenied }, membership };
     if (hidesProductDraft(row, actor.actorId, hierarchy)) return { can: { ...allActionsDenied }, membership };
 
     const grants = grantsOn(row.entityType, policies);
@@ -267,16 +245,6 @@ const deciderFor = <T extends Binding>(reader: RulesReader, access: Access<T>): 
     }
     return { can, membership };
   };
-
-  return (row, host) => {
-    if (boundHostIdOf(row, rules.productBindings) === null) return decideByCells(row);
-
-    // A bound row reads where its host row does, and takes another action only where the cell of its own type allows it too.
-    const own = decideByCells(unboundRow(row, rules.productBindings));
-    const hostReads = !hidesProductDraft(row, actor.actorId, hierarchy) && isBoundHost(row, host, reader) && decideByCells(host).can.read;
-    if (!hostReads) return { can: { ...allActionsDenied }, membership: own.membership };
-    return { can: { ...own.can, read: scopesAllow(rules, access, row.entityType, 'read') }, membership: own.membership };
-  };
 };
 
 /** A binding that names its organization. */
@@ -285,7 +253,7 @@ export interface OrganizationBinding extends Binding {
 }
 
 /**
- * Grants for the product or `user` rows the row check admits in one organization, product drafts and bound rows aside.
+ * Grants for the product or `user` rows the row check admits in one organization, product drafts aside.
  * Only that organization's bindings count, and none when the access scopes leave out `<type>:read`.
  * A visitor holds no grant: a share opens one row, never a list.
  * @throws Error for a binding `validateBinding` refuses.
@@ -334,33 +302,20 @@ export const readsWholeChannel = (grants: readonly Grant[], idAt: Partial<Record
   });
 
 /**
- * One actor, one row: what the actor's grants and access scopes allow on it.
- * A bound row is readable where `host` is, and takes another action only where the bound type's cell allows it too.
- * A `host` that is missing, not the named row or homed elsewhere denies; drafts follow the draft rule.
+ * One actor, one row: what the actor's grants and access scopes allow on it; drafts follow the draft rule.
  * @see cella/docs/PERMISSIONS.md
  */
-export const getDecision = <T extends Binding>(
-  rules: PermissionRules,
-  access: Access<T>,
-  row: RowToCheck,
-  host: RowToCheck | null = null,
-): PermissionDecision<T> => {
+export const getDecision = <T extends Binding>(rules: PermissionRules, access: Access<T>, row: RowToCheck): PermissionDecision<T> => {
   const reader = readRules(rules);
   validateRowToCheck(row, undefined, reader.hierarchy);
-  return deciderFor(reader, access)(row, host);
+  return deciderFor(reader, access)(row);
 };
 
 /**
- * One actor, many rows, in one engine pass; a bound row decides as in `getDecision`, through its host in `hosts`.
- * `hosts` is keyed by host id: a bound row whose host is absent is refused.
+ * One actor, many rows, in one engine pass.
  * @returns One decision per row, in their order.
  */
-export const getDecisionsPerRow = <T extends Binding>(
-  rules: PermissionRules,
-  access: Access<T>,
-  rows: RowToCheck[],
-  hosts: ReadonlyMap<string, RowToCheck> = new Map(),
-): PermissionDecision<T>[] => {
+export const getDecisionsPerRow = <T extends Binding>(rules: PermissionRules, access: Access<T>, rows: RowToCheck[]): PermissionDecision<T>[] => {
   // An empty batch decides nothing and validates no binding.
   if (rows.length === 0) return [];
 
@@ -369,23 +324,15 @@ export const getDecisionsPerRow = <T extends Binding>(
     validateRowToCheck(row, i, reader.hierarchy);
   });
   const decide = deciderFor(reader, access);
-  return rows.map((row) => {
-    const hostId = boundHostIdOf(row, rules.productBindings);
-    return decide(row, (hostId && hosts.get(hostId)) || null);
-  });
+  return rows.map((row) => decide(row));
 };
 
 /**
- * Many actors, one row (a bound row decides as in `getDecision`).
+ * Many actors, one row.
  * An access whose bindings fail `validateBinding` is denied everything without failing the rest.
  * @returns One action record per access, in their order.
  */
-export const getDecisionsForAccesses = (
-  rules: PermissionRules,
-  accesses: Access[],
-  row: RowToCheck,
-  host: RowToCheck | null = null,
-): Record<EntityActionType, boolean>[] => {
+export const getDecisionsForAccesses = (rules: PermissionRules, accesses: Access[], row: RowToCheck): Record<EntityActionType, boolean>[] => {
   const reader = readRules(rules);
   validateRowToCheck(row, undefined, reader.hierarchy);
 
@@ -396,6 +343,6 @@ export const getDecisionsForAccesses = (
     } catch {
       return allActionsDenied;
     }
-    return decide(row, host).can;
+    return decide(row).can;
   });
 };

@@ -64,7 +64,3 @@ A value is `1` (allowed), `0` (denied) or the name of the row condition that all
 | --- | --- |
 | organization | invites admin |
 | attachment | its author alone reads it |
-
-## Product bindings
-
-None.

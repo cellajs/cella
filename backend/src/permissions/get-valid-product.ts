@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { boundHostIdOf, checkAccess, type EntityActionType, type ProductEntityType, rowToCheck } from 'shared';
+import { checkAccess, type EntityActionType, type ProductEntityType, rowToCheck } from 'shared';
 import type { GuardVariables, TenantDbContext, TenantOrgIdsContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { type PreconditionContext, requirePreconditions } from '#/core/preconditions';
@@ -10,7 +10,6 @@ import { requestOrganization } from '#/db/utils/request-organization';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import { type ArchiveContext, requireUnarchived } from '#/permissions/archive';
-import { findBoundHosts, lockBoundHostsOf } from '#/permissions/bound-hosts';
 import type { EntityModel } from '#/tables';
 
 export interface ValidProductResult<K extends ProductEntityType> {
@@ -40,10 +39,7 @@ export const getValidProduct = async <K extends ProductEntityType>(
   // A lock ends with its transaction, and the read below opens a read-only transaction of its own.
   if (forUpdate && ctx.var.db === baseDb) throw new Error('getValidProduct: forUpdate needs the transaction of the write it guards');
 
-  const entity = await tenantRead(ctx, async (readCtx) => {
-    if (forUpdate) await lockBoundHostsOf(readCtx, entityType, [id]);
-    return resolveEntity(readCtx, { entityType, identifier: id, tenantId, forUpdate });
-  });
+  const entity = await tenantRead(ctx, (readCtx) => resolveEntity(readCtx, { entityType, identifier: id, tenantId, forUpdate }));
 
   // Missing, foreign and unreadable rows answer one 404: no row's existence is revealed outside its organization.
   const notFound = () => new AppError(404, 'not_found', 'warn', { entityType });
@@ -52,10 +48,7 @@ export const getValidProduct = async <K extends ProductEntityType>(
   const row = rowToCheck(entityType, entity);
   const access = accessFrom(ctx);
 
-  // A bound row is decided through its host row, read here.
-  const hostId = boundHostIdOf(row);
-  const host = hostId ? ((await tenantRead(ctx, (readCtx) => findBoundHosts(readCtx, [row]))).get(hostId) ?? null) : null;
-  const allows = (asked: EntityActionType) => checkAccess(access, asked, row, host).allowed;
+  const allows = (asked: EntityActionType) => checkAccess(access, asked, row).allowed;
 
   // An unreadable row answers 404 too: a 403 would confirm the id.
   if (!allows('read')) throw notFound();

@@ -93,20 +93,15 @@ export async function getPresignedUrlsOp(ctx: ActorContext, { items }: Presigned
   return signFiles(allowed, items);
 }
 
-/** Whether `attachment` is the shared `row`, bound to it or listed in its `owned` embedding; a draft never is. */
+/** Whether `attachment` is the shared `row` or listed in its `owned` embedding; a draft never is. */
 const isFileOf = (entityType: ProductEntityType, row: Record<string, unknown> & { id: string }) => (attachment: AttachmentModel) => {
   if (isUnpublishedDraft(attachment)) return false;
-  const fields: Record<string, unknown> = attachment;
   const embeds = (hostColumn: string) => {
     const ids = row[hostColumn];
     return Array.isArray(ids) && ids.includes(attachment.id);
   };
   return (
     (entityType === 'attachment' && attachment.id === row.id) ||
-    appConfig.productBindings.some(
-      ({ boundProductType, hostProductType, column }) =>
-        boundProductType === 'attachment' && hostProductType === entityType && fields[column] === row.id,
-    ) ||
     appConfig.productEmbeddings.some(
       ({ embeddedProductType, hostProductType, hostColumn, lifecycle }) =>
         embeddedProductType === 'attachment' && hostProductType === entityType && lifecycle === 'owned' && embeds(hostColumn),

@@ -3,7 +3,6 @@
 import { hierarchy } from '../../config/hierarchy-config.ts';
 import { accessScopes, policyMatrix, visitorViews } from '../../config/permissions-config.ts';
 import type { ChannelEntityType, EntityActionType, EntityType } from '../../types.ts';
-import { appConfig } from '../config-builder/app-config.ts';
 import {
   type ChannelReadGrants,
   channelReadGrantsOf,
@@ -19,7 +18,7 @@ import { mayAssignRole, type RoleAssignment } from './engine/role-assignment.ts'
 import type { Access, Binding, PermissionRules, RowToCheck } from './engine/types.ts';
 
 /** The app's rules: every check below passes them to the engine, and a test passes rules of its own. */
-export const appRules: PermissionRules = { hierarchy, policyMatrix, visitorViews, productBindings: appConfig.productBindings, accessScopes };
+export const appRules: PermissionRules = { hierarchy, policyMatrix, visitorViews, accessScopes };
 
 /**
  * `scopes` of an API key or access token narrow what its actor's grants allow, never widen it; null (a session) passes.
@@ -33,17 +32,11 @@ export interface PermissionResult<T extends Binding = Binding> {
 }
 
 /**
- * A bound row is readable where `host` is, and takes another action only where the bound type's cell allows it too.
- * A `host` that is missing, not the named row or homed elsewhere denies; drafts follow the draft rule.
+ * Whether the access may take `action` on the row; drafts follow the draft rule.
  * @see cella/docs/PERMISSIONS.md
  */
-export const checkAccess = <T extends Binding>(
-  access: Access<T>,
-  action: EntityActionType,
-  row: RowToCheck,
-  host: RowToCheck | null = null,
-): PermissionResult<T> => {
-  const { can, membership } = getDecision(appRules, access, row, host);
+export const checkAccess = <T extends Binding>(access: Access<T>, action: EntityActionType, row: RowToCheck): PermissionResult<T> => {
+  const { can, membership } = getDecision(appRules, access, row);
   return { allowed: can[action], membership };
 };
 
@@ -62,23 +55,21 @@ export const channelReadGrants = (access: Access, channelType: ChannelEntityType
 export const checkRoleAssignment = (access: Access, assignment: RoleAssignment): boolean => mayAssignRole(appRules, access, assignment);
 
 /**
- * One actor, many rows, in one engine pass; a bound row decides as in `checkAccess`, through its host in `hosts`.
- * `hosts` is keyed by host id: a bound row whose host is absent is refused.
+ * One actor, many rows, in one engine pass.
  * @returns Keyed by row id, or `_idx:<position>` for a row without one.
  */
 export const checkAccessPerRow = <T extends Binding>(
   access: Access<T>,
   action: EntityActionType,
   rows: RowToCheck[],
-  hosts: ReadonlyMap<string, RowToCheck> = new Map(),
 ): Map<string, PermissionResult<T>> => {
-  const decisions = getDecisionsPerRow(appRules, access, rows, hosts);
+  const decisions = getDecisionsPerRow(appRules, access, rows);
   return new Map(decisions.map(({ can, membership }, i) => [rows[i].id ?? `_idx:${i}`, { allowed: can[action], membership }]));
 };
 
 /**
- * Many actors, one row (bound rows decide as in `checkAccess`); an access with unreadable bindings is denied alone.
+ * Many actors, one row; an access with unreadable bindings is denied alone.
  * @returns Whether each access may take the action, in their order.
  */
-export const checkAccessPerActor = (accesses: Access[], action: EntityActionType, row: RowToCheck, host: RowToCheck | null = null): boolean[] =>
-  getDecisionsForAccesses(appRules, accesses, row, host).map((can) => can[action]);
+export const checkAccessPerActor = (accesses: Access[], action: EntityActionType, row: RowToCheck): boolean[] =>
+  getDecisionsForAccesses(appRules, accesses, row).map((can) => can[action]);

@@ -8,7 +8,6 @@ import {
   checkAccess,
   hierarchy,
   type ProductEntityType,
-  productBindingOf,
   rowToCheck,
   toColumnName,
   toTableName,
@@ -47,9 +46,6 @@ async function findEntityRow(tx: Tx, entityType: ProductEntityType, entityId: st
   for (const ancestor of hierarchy.getOrderedAncestors(entityType)) {
     candidateKeys.push(appConfig.entityIdColumnKeys[ancestor]);
   }
-  // Read the bound host column: the engine refuses a bound type's row without it, and the relay edits no bound row.
-  const binding = productBindingOf(entityType);
-  if (binding) candidateKeys.push(binding.column);
   const selectKeys = [...new Set(['id', 'tenantId', 'organizationId', ...candidateKeys.filter((key) => existing.has(toColumnName(key)))])];
 
   const projection = selectKeys.map((key) => `"${toColumnName(key)}" AS "${key}"`).join(', ');

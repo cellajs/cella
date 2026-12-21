@@ -29,7 +29,6 @@ list asks it what an access reads, gets grants back as data, and the backend wri
 | **Policy cell** | `0` denies, `1` allows, and a row-condition name such as `'own'` allows on qualifying rows. |
 | **Action** | `create`, `read`, `update`, `delete`. |
 | **Access scope** | The mask an API key or access token puts over its actor's bindings. |
-| **Bound row** | A product row that is part of one host row of another product type, declared as a product binding. |
 
 ## Architecture
 
@@ -55,7 +54,7 @@ list asks it what an access reads, gets grants back as data, and the backend wri
 │      │       1           → grant                                │            │
 │      │       condition   → grant on the rows it matches         │            │
 │      │       0           → nothing                              │            │
-│      │  3. one row?         bound row, draft, grants, share     │            │
+│      │  3. one row?         draft, grants, share                │            │
 │      │                      → `can` per action                  │            │
 │      │  4. a list?          the read grants, returned as data   │            │
 │      └───┬───────────┬────────────────┬────────────────┬────────┘            │
@@ -214,9 +213,8 @@ Rows are loaded through readable-rows filters, one named function each. Each pro
 
 | Function | Table | What it holds | Used by |
 | --- | --- | --- | --- |
-| `listedProductsWhere(ctx, table)` | Product | The published rows bound to no host | A list, a count, a search and a range fetch |
+| `listedProductsWhere(ctx, table)` | Product | The published rows | A list, a count, a search and a range fetch |
 | `ownDraftsWhere(ctx, table)` | Product | The caller's own drafts among the same rows, which no list holds | A drafts tab |
-| `boundRowsWhere(ctx, type, hostId)` | Product | The published rows bound to one host, after the host's single-row check | A host's bound rows |
 | `readableChannelsWhere(ctx, table)` | Channel | The request's tenant where it has one, the grants, and published channels or the drafts the caller reads: what `getValidChannel` admits | A channel list |
 
 Your app narrows a readable-rows filter with conditions of its own, joined with `and`: a search, a channel filter, an author. Two readable-rows filters joined with `or` return what both hold, as marking rows seen joins the listed rows and the caller's drafts. A condition of your own joined with `or` lets rows past the grants. Your app never writes grants as SQL: that translation (`grantsWhere`) stays inside `permissions/`, and a lint rule refuses it elsewhere.
@@ -230,7 +228,7 @@ Two mechanisms decide by the row's columns:
 - **Row condition:** a name such as `'own'` in a policy cell grants only on matching rows, where a `1` grants on every row the role reaches.
 - **Share:** widens only a visitor's `read`, to the one shared row whose link code the visitor presents.
 
-The set is **closed** to `own` and `shared`: every rule must be evaluable from the row alone, by the engine wherever it runs and as a list's SQL. No cross-row or app-defined condition exists. A [bound row](#bound-rows) has no row condition: its host row's check replaces its own.
+The set is **closed** to `own` and `shared`: every rule must be evaluable from the row alone, by the engine wherever it runs and as a list's SQL. No cross-row or app-defined condition exists.
 
 Every product row holds a link code, which the database draws when the row is created and nothing changes after, and every reader of the row holds it. `/{linkCode}` is the row's short link, the one link a row has: the app opens the row for a signed-in reader of it, and a share opens it to a visitor too.
 
@@ -257,34 +255,6 @@ A file uploaded into a draft row is a draft too, when its create says `draft`. I
 A channel starts as a draft only when you declare `drafts: { prepareRoles }` in its hierarchy entry and the create asks for one. It then shows to its members and to whoever may update it.
 
 A draft channel's invitations wait for the publish. Those for its `prepareRoles` go out at once, so those people can set it up.
-
-## Bound rows
-
-A product binding in `appConfig.productBindings` makes one product type part of another, such as the comments under a hand-in that only its author and staff read. A bound row names its host row in the binding's `column`, and a row with that column null is no bound row.
-
-Whoever may read a host row may read its bound rows, whatever the read cell of their type grants. Any other action needs that read and the bound type's cell.
-
-The engine refuses a bound row asked about directly, and a row of a bound type whose data leaves the column out. `checkAccess`, `checkAccessPerRow` and `checkAccessPerActor` decide it, given the host row the caller loaded. A path that does not load the host refuses the row. A row to check without fields describes the rows of its type that are not bound, as a create button asks.
-
-| Path | How it decides a bound row |
-| --- | --- |
-| Single row, bulk | `getValidProduct` and `splitByPermission` load the hosts (`findBoundHosts`) |
-| Create | `requireCanCreate` takes the host the caller loaded. Without it the create is refused |
-| List | Every readable-rows filter of a product leaves bound rows out. `boundRowsWhere` lists the rows bound to one host, after the host's single-row check |
-| Files | The presign route signs a bound file for a reader of its host. Bundle exports refuse it, and so does a share |
-| Notifications | Each recipient is checked against the host. The host's touch notifies no one |
-| Stream | No frame. The host's change tells its readers ([Bound rows](./SYNC_ENGINE.md#bound-rows)) |
-| Collaborative editing | The Yjs relay refuses it |
-| Interface | `useCan` reads the host row from the cache, and refuses while it is not there |
-
-The config allows one binding per bound type, and refuses a host type that is bound itself. Each binding names a column of the bound type's table, checked when the API loads.
-
-The app keeps four rules. `checkAccess` refuses a row that breaks one of the first two, and the touch trigger an update that changes the column of a row that is no draft.
-
-- The column names a host of the declared type.
-- The bound row is homed in its host's channel.
-- The column is set at create, or by the server when it publishes a draft into its host.
-- No update schema carries it: a bound row never moves to another host or loses it.
 
 ## Archived channels
 
@@ -314,9 +284,8 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 | Single row | `getValidProduct`, `getValidChannel` | Loads the row, checks it is in the request's tenant and organization, runs the permission engine | 404 for a row the caller may not read, 403 for a denied action on one it reads |
 | Create and move | `resolveRowHome` | No row exists in the home yet. The read of the home channel is checked for the caller's actor, without an API key's access scopes, and the create check runs on the row as placed there | 404 for a home the caller may not read, 403 for a denied create in one it reads |
 | Bulk | `splitByPermission` | The single-row checks for every id | Refused ids listed, a row a batch update's write refuses with 403 among them. 403 only when nothing is allowed |
-| Product list | `listedProductsWhere`, `ownDraftsWhere` | The engine's read grants as SQL, inside the request's tenant and organization and bound to no host ([Read grants for a list](#read-grants-for-a-list)). Never loads rows to filter them | An empty list |
+| Product list | `listedProductsWhere`, `ownDraftsWhere` | The engine's read grants as SQL, inside the request's tenant and organization ([Read grants for a list](#read-grants-for-a-list)). Never loads rows to filter them | An empty list |
 | Channel list | `readableChannelsWhere` | The engine's read grants as SQL, inside the request's tenant where it has one, published or a draft the caller reads | An empty list |
-| Rows of one host | `boundRowsWhere` | The host's single-row check, then the published rows bound to it | 404 for a host the caller may not read |
 | SSE dispatch | `accessDecisions` | One `checkAccessPerActor` per change or signal over the organization's subscribers | No frame. A change sent too wide leaks data because announced rows are fetchable |
 | Catchup lanes | `laneStatus` | May the caller see an organization's frontier of a type | `opaque` or `forbidden` |
 
@@ -324,7 +293,7 @@ A channel's tabs ask the same question before a tab loads: `guardNavTabs` sends 
 
 The Yjs relay decides an edit with the same engine, in its own process and without a call to the API. When a socket opens, it reads the row and the user's memberships in one tenant transaction and asks `checkAccess` for `update`. When an actor loses access during the session, the Yjs token route refuses the socket's next renewal, the socket closes within 90 seconds, and a reconnect is authorized again.
 
-A channel's total and newest-post times of a type reach only a reader who reads every row of that type below the channel, whoever wrote it: an organization-wide read, or a grant at the channel or above it that reaches every row below it, with no row condition. Any other reader gets the counts without that type. Counters hold every existing, published row bound to no host.
+A channel's total and newest-post times of a type reach only a reader who reads every row of that type below the channel, whoever wrote it: an organization-wide read, or a grant at the channel or above it that reaches every row below it, with no row condition. Any other reader gets the counts without that type. Counters hold every existing, published row.
 
 A members list counts, per member, the rows the reader can list: its numbers are the reader's view of a member, never a total. How many channels of a type a member is in follows the channel rule, and takes a read of all the people below the channel too.
 

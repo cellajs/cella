@@ -318,17 +318,6 @@ export interface ProductEmbedding<P extends string = string> {
   readonly lifecycle?: 'shared' | 'owned';
 }
 
-/**
- * A product row bound to a host row: whoever reads the host reads it, and lists of its type leave it out.
- * @see cella/docs/PERMISSIONS.md
- */
-export interface ProductBinding<P extends string = string> {
-  readonly boundProductType: P;
-  readonly hostProductType: P;
-  /** Its bound host column: null when unbound, set at create or once by a draft before publishing. */
-  readonly column: string;
-}
-
 /** A menu section of `entityType` rows, each with its `nestedType` rows. */
 export interface MenuStructureItem<C extends string = string, S extends string = C> {
   entityType: C;
@@ -394,8 +383,6 @@ export interface RequiredConfig {
   entityActions: readonly string[];
   resourceTypes: readonly string[];
   productEmbeddings: readonly ProductEmbedding[];
-  /** At most one binding per bound type. */
-  productBindings: readonly ProductBinding[];
   menuStructure: readonly MenuStructureItem[];
   navigation: NavigationConfig;
   arrangements: Partial<Record<SlotOf<string>, SlotArrangement>>;

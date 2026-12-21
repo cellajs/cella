@@ -5678,7 +5678,7 @@ export type LocateLinkResponses = {
      */
     subjectId: string;
     /**
-     * The row whose page shows the subject: the host of a bound row, else the subject itself
+     * The row whose page shows the subject: the subject itself
      */
     threadId: string;
   };

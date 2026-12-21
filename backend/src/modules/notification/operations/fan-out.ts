@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { type ActivityAction, appConfig, boundHostIdOf, checkAccessPerActor, type ProductEntityType, rowToCheck } from 'shared';
+import { type ActivityAction, appConfig, checkAccessPerActor, type ProductEntityType, rowToCheck } from 'shared';
 import { deriveDescription } from 'shared/documents/derive-description-core';
 import { buildNotificationLink } from 'shared/notification-link';
 import { productLocationOf } from 'shared/product-location';
@@ -25,7 +25,6 @@ import {
 } from '#/modules/notification/notification-sources';
 import { sendInstantEmails } from '#/modules/notification/operations/send-instant-emails';
 import { isPushSendConfigured, sendNotificationPush } from '#/modules/push/push-sender';
-import { findBoundHosts } from '#/permissions/bound-hosts';
 import { log } from '#/utils/logger';
 
 interface EventIds {
@@ -47,7 +46,6 @@ export async function fanOutNotifications(event: ProductActivityEvent): Promise<
 
   // A row notifies only through mentions or the source's recipient rule: a row with neither is not re-read.
   const changes = event.rows.flatMap((row) => {
-    if (isTouch(event.action, row)) return [];
     const readsMentions = mayAddMentions(event.action, row);
     return readsMentions || source.declaration.resolveRecipients ? [{ row, subjectId: row.rowData.id, readsMentions }] : [];
   });
@@ -74,10 +72,6 @@ export async function fanOutNotifications(event: ProductActivityEvent): Promise<
   }
   await sendInstantEmails(told, subjects);
 }
-
-/** True for a host update that only moves `boundCounter`: the changed bound row notifies through its own type. */
-const isTouch = (action: ActivityAction, { changedFields }: ActivityRow): boolean =>
-  action === 'update' && !!changedFields?.length && changedFields.every((field) => field === 'boundCounter');
 
 /** Replication emits a published draft as a create: a mention written in the draft notifies at publish. */
 function mayAddMentions(action: ActivityAction, { changedFields }: ActivityRow): boolean {
@@ -113,9 +107,8 @@ async function fanOutRow(
 
   if (candidates.size === 0) return [];
 
-  // The thread is the source's: the host a bound row's location names is a row whose name the source may not load.
   const place = { ...productLocationOf(entityType, { ...row, tenantId }), threadId: resolveThreadId?.(row) ?? row.id };
-  const allowed = await filterByReadAccess(tenantId, entityType, row, place.channelId, [...candidates.values()]);
+  const allowed = await filterByReadAccess(entityType, row, place.channelId, [...candidates.values()]);
   if (allowed.length === 0) return [];
 
   const told = await insertNotificationsIgnoringDuplicates(dbCtx, {
@@ -141,7 +134,6 @@ async function fanOutRow(
 
 /** Keeps members of the row's organization who may read the row; muting drops all but mentions. */
 async function filterByReadAccess(
-  tenantId: string,
   entityType: ProductEntityType,
   row: NotificationSubjectRow,
   channelId: string,
@@ -155,13 +147,7 @@ async function filterByReadAccess(
   });
 
   const accesses = known.map(({ access }) => access);
-  const toCheck = rowToCheck(entityType, row);
-  // A bound row notifies the readers of its host row.
-  const hostId = boundHostIdOf(toCheck);
-  const host = hostId
-    ? ((await tenantReadById(tenantId, (tx) => findBoundHosts({ var: { db: tx, tenantId } }, [toCheck]))).get(hostId) ?? null)
-    : null;
-  const decisions = checkAccessPerActor(accesses, 'read', toCheck, host);
+  const decisions = checkAccessPerActor(accesses, 'read', rowToCheck(entityType, row));
 
   return known.flatMap(({ candidate, access }, index) => {
     if (!decisions[index]) return [];

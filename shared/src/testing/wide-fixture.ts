@@ -53,7 +53,6 @@ export type WidePolicyCallback = (config: WidePolicyConfiguration) => void;
 export const configureWidePermissions = (callback: WidePolicyCallback, hierarchy: EntityHierarchy = wideHierarchy): PermissionRules => ({
   ...configurePermissions(wideEntityTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy),
   hierarchy,
-  productBindings: [],
 });
 
 export const wideBinding = (channelType: WideChannelType, channelId: string, role: WideRole): Binding =>

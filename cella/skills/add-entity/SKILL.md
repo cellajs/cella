@@ -183,8 +183,8 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     leaves. Its second argument says how the list stays fresh, and the type check asks for it. The
     canonical one passes its home, `organizationId` and `tenantId`: its read merges the changes it
     overlapped, and it stays fresh for as long as sync does. The other list passes
-    `{ staleTime: syncStaleTime }`, or a time of its own where its rows bring no change frame, as
-    bound rows do. Neither sets `staleTime` inside its own options.
+    `{ staleTime: syncStaleTime }`, or a time of its own where its rows bring no change frame.
+    Neither sets `staleTime` inside its own options.
   - Create, update and delete options are constants, and a callback that needs the query client reads
     `context.client`. Variables are typed `CreateVariables`, `UpdateVariables` and `DeleteVariables`
     (`~/query/writes/mutation-variables`), with the stx built when the edit is made and passed in the

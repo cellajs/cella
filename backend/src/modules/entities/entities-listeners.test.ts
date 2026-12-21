@@ -2,7 +2,7 @@
 
 import type { SSEStreamingApi } from 'hono/streaming';
 import { appConfig } from 'shared';
-import { existingRowColumns } from 'shared/testing/unbound-columns';
+import { existingRowColumns } from 'shared/testing/existing-row-columns';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ActivityEvent, type ActivityRow, activityBus } from '#/lib/activity-bus';
 import { cdcSocket } from '#/lib/cdc-socket';

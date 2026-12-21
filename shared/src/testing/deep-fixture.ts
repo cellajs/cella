@@ -85,7 +85,6 @@ export const configureDeepPermissions = (
 ): PermissionRules => ({
   ...configurePermissions(deepEntityTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy),
   hierarchy,
-  productBindings: [],
 });
 
 /** A deep product type where an operation takes the app's product type. */

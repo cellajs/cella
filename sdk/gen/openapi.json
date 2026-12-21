@@ -13134,7 +13134,7 @@
                     "threadId": {
                       "type": "string",
                       "maxLength": 50,
-                      "description": "The row whose page shows the subject: the host of a bound row, else the subject itself"
+                      "description": "The row whose page shows the subject: the subject itself"
                     }
                   },
                   "required": ["tenantId", "organizationId", "channelType", "channelId", "productType", "subjectId", "threadId"]

@@ -3,7 +3,7 @@
 import { and, eq } from 'drizzle-orm';
 import { batchDeleteMembers } from 'sdk';
 import { appConfig, hierarchy } from 'shared';
-import { existingRowColumns } from 'shared/testing/unbound-columns';
+import { existingRowColumns } from 'shared/testing/existing-row-columns';
 import { generateId } from 'shared/utils/entity-id';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';

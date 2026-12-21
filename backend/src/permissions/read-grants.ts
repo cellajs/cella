@@ -13,7 +13,6 @@ import {
   type RowConditionName,
 } from 'shared';
 import { unhandled } from 'shared/utils/unhandled';
-import { unboundWhere } from '#/db/bound-host-columns';
 import { publishedWhere } from '#/db/utils/draft-rows';
 
 /** A channel row: its id and the id columns of the channels above it. */
@@ -69,15 +68,15 @@ export const grantsWhere = (grants: readonly Grant[], table: AnyPgTable, entityT
   return or(...clauses) ?? sql`false`;
 };
 
-/** The published, unbound rows among `granted` that a list holds: a bound row is read only through its host. */
-export const listedWhere = (granted: SQL, table: AnyPgTable): SQL => and(granted, unboundWhere(table), publishedWhere(table)) ?? granted;
+/** The published rows among `granted` that a list holds. */
+export const listedWhere = (granted: SQL, table: AnyPgTable): SQL => and(granted, publishedWhere(table)) ?? granted;
 
-/** The unbound drafts `actorId` wrote among `granted`: a draft is its author's alone, and no list holds it. */
+/** The drafts `actorId` wrote among `granted`: a draft is its author's alone, and no list holds it. */
 export const ownDraftsAmongWhere = (granted: SQL, table: AnyPgTable, actorId: string | undefined): SQL => {
   const columns: Record<string, PgColumn | undefined> = getColumns(table);
   const { createdBy, publishedAt } = columns;
   if (!actorId || !createdBy || !publishedAt) return sql`false`;
-  return and(granted, unboundWhere(table), isNull(publishedAt), eq(createdBy, actorId)) ?? sql`false`;
+  return and(granted, isNull(publishedAt), eq(createdBy, actorId)) ?? sql`false`;
 };
 
 /** A channel type's read grants as SQL: rows `read` reaches, a draft among them only where `drafts` reaches it too. */

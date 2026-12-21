@@ -30,7 +30,7 @@ type MoveValues = (
  * A move writes all its columns under one server timestamp: a replayed move applies whole.
  * @returns The row as the move left it, or as stored when it names the home the row has.
  * @throws AppError 404 for a row or a destination the caller cannot read.
- * @throws AppError 403 for a row the caller may not update or may not create at the destination, a bound row included.
+ * @throws AppError 403 for a row the caller may not update or may not create at the destination.
  * @throws AppError 400 for a destination `validateHomeIds` refuses.
  * @public
  */

@@ -77,7 +77,7 @@ const validateConfig = (config: BaseConfig, name: ConfigMode) => {
   const refuse = (rule: string) => {
     throw new Error(`Invalid config in ${name} mode: ${rule}`);
   };
-  const { services, has, retention, productEmbeddings, productBindings } = config;
+  const { services, has, retention, productEmbeddings } = config;
 
   if (services.mcp.enabled && !services.oauth.enabled) {
     refuse('services.mcp is enabled while services.oauth is off: that breaks the authorization flow.');
@@ -111,16 +111,6 @@ const validateConfig = (config: BaseConfig, name: ConfigMode) => {
   // The nightly retention job would delete every row of a self-embedded owned type that no row of that type names.
   if (productEmbeddings.some((embedding) => embedding.lifecycle === 'owned' && embedding.hostProductType === embedding.embeddedProductType)) {
     refuse('productEmbeddings: an owned embedding cannot embed a product type in itself.');
-  }
-
-  // A bound row is decided through one host row, and that host is never bound itself: the engine follows one reference.
-  for (const { boundProductType, hostProductType } of productBindings) {
-    if (productBindings.filter((binding) => binding.boundProductType === boundProductType).length > 1) {
-      refuse(`productBindings: "${boundProductType}" is bound more than once.`);
-    }
-    if (productBindings.some((binding) => binding.boundProductType === hostProductType)) {
-      refuse(`productBindings: "${boundProductType}" is bound to "${hostProductType}", which is bound itself.`);
-    }
   }
 
   // A short link names its product by letter, `/{code}/a7`, and the edge matches one lowercase letter.

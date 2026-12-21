@@ -1,14 +1,11 @@
 // review:unreviewed
 
 import { and, eq, type SQL, sql } from 'drizzle-orm';
-import { appConfig, type ChannelEntityType, channelReadGrants, hierarchy, type ProductEntityType, readGrants, scopeAllows } from 'shared';
-import type { ActorContext, TenantOrgIdsContext } from '#/core/context';
+import { type ChannelEntityType, channelReadGrants, hierarchy, type ProductEntityType, readGrants } from 'shared';
+import type { TenantOrgIdsContext } from '#/core/context';
 import { recordReadableRows } from '#/core/list-read-check';
-import { boundHostColumnOf } from '#/db/bound-host-columns';
-import { publishedWhere } from '#/db/utils/draft-rows';
 import { requestOrganization, requestOrganizationWhere } from '#/db/utils/request-organization';
 import { type AccessContext, accessFrom } from '#/permissions/access';
-import { getValidProduct } from '#/permissions/get-valid-product';
 import { channelGrantsWhere, grantsWhere, listedWhere, ownDraftsAmongWhere } from '#/permissions/read-grants';
 import { type entityTables, getEntityTable } from '#/tables';
 
@@ -39,7 +36,7 @@ const grantedProductsWhere = (ctx: ReadContext, table: ProductEntityTable): SQL 
 };
 
 /**
- * The published, unbound product rows `getValidProduct` admits, inside the request's tenant and organization.
+ * The published product rows `getValidProduct` admits, inside the request's tenant and organization.
  * Narrow them with conditions joined by `and`.
  * @throws AppError 500 on a route without `tenantGuard` and `orgGuard`.
  */
@@ -65,24 +62,4 @@ export const readableChannelsWhere = (ctx: ReadContext, table: ChannelEntityTabl
   const inTenant = tenantId ? eq(table.tenantId, tenantId) : undefined;
   const granted = channelGrantsWhere(channelReadGrants(accessFrom(ctx), channelType), table, channelType, ctx.var.actor?.id);
   return and(inTenant, granted) ?? granted;
-};
-
-/**
- * The published rows of `boundType` bound to one host row: a bound row is readable where its host is.
- * No row for an API key or access token whose access scopes leave out the read of `boundType`.
- * @throws Error when no product binding names `boundType`.
- * @throws AppError 404 when the caller may not read the host (`getValidProduct`).
- * @public
- */
-export const boundRowsWhere = async (ctx: ActorContext, boundType: ProductEntityType, hostId: string): Promise<SQL> => {
-  const binding = appConfig.productBindings.find(({ boundProductType }) => boundProductType === boundType);
-  const table = getEntityTable(boundType);
-  const boundHostColumn = boundHostColumnOf(table);
-  if (!binding || !boundHostColumn) throw new Error(`[Permission] boundRowsWhere: no product binding names "${boundType}".`);
-
-  const { entity: host } = await getValidProduct(ctx, hostId, binding.hostProductType, 'read');
-  recordReadableRows(boundType);
-  if (!scopeAllows(accessFrom(ctx), boundType, 'read')) return sql`false`;
-  const inRequest = requestOrganizationWhere(ctx, table, boundType);
-  return and(inRequest, eq(boundHostColumn, host.id), publishedWhere(table)) ?? inRequest;
 };

@@ -5,7 +5,7 @@ import { type ActivityEvent, activityBus } from '#/lib/activity-bus';
 import { sendSignal } from '#/modules/entities/stream/send-signal';
 import './entities-listeners';
 
-// A project stands in for an app's channels; the app's product bindings name types this hierarchy lacks.
+// A project stands in for an app's channels.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const hierarchy = actual
@@ -20,7 +20,7 @@ vi.mock('shared', async (importOriginal) => {
     hierarchy,
     isChannel: hierarchy.isChannel,
     isProduct: hierarchy.isProduct,
-    appConfig: { ...actual.appConfig, entityTypes: hierarchy.allTypes, channelEntityTypes: hierarchy.channelTypes, productBindings: [] },
+    appConfig: { ...actual.appConfig, entityTypes: hierarchy.allTypes, channelEntityTypes: hierarchy.channelTypes },
   };
 });
 

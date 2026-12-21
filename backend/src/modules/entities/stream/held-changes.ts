@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { type ActivityAction, actionToVerb, activityActions, hierarchy, isBoundRow } from 'shared';
+import { type ActivityAction, actionToVerb, activityActions, hierarchy } from 'shared';
 import { readRateLimit, userReadFraction } from 'shared/sync/sync-pace';
 import { asRecord } from 'shared/utils/as-record';
 import { chunks } from 'shared/utils/chunks';
@@ -104,12 +104,11 @@ function endInterval(key: string, changes: HeldChanges): void {
 }
 
 /**
- * Sends a product event's change frames, paced per audience; bound rows are skipped: their host's change covers them.
+ * Sends a product event's change frames, paced per audience.
  * A move, an event over `maxStreamChangeRows` rows or a change at shutdown goes at once, after what its audiences hold.
  * Readers are decided when a frame is sent: a member removed while the change is held gets nothing.
  */
-export async function sendOrHoldChange(streamed: StreamProductEvent): Promise<void> {
-  const event = { ...streamed, rows: streamed.rows.filter(({ rowData }) => !isBoundRow(streamed.entityType, rowData)) };
+export async function sendOrHoldChange(event: StreamProductEvent): Promise<void> {
   if (event.rows.length === 0) return;
   if (closing || event.rows.length > maxStreamChangeRows || event.rows.some(({ movedFrom }) => movedFrom)) {
     await Promise.all([...heldBefore(event).flatMap(sendHeld), sendFrames(event)]);

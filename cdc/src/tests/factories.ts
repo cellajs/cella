@@ -1,7 +1,6 @@
 // review:unreviewed
 
 import { recordFromKeys } from 'shared';
-import { unboundColumns } from 'shared/testing/unbound-columns';
 import { mockActivity } from '../../../backend/src/modules/activities/activities-mocks';
 import type { ProductRow } from '../lib/api-messages';
 import type { CdcActivity, DmlMessage, ParseMessageResult } from '../pipeline/parse-message';
@@ -88,7 +87,7 @@ export const pendingChange = (lsn: string, result: ParseMessageResult): PendingC
   result,
 });
 
-/** A parsed change; an entity row gets its bound host column null, since the replication stream carries every column. */
+/** A parsed change. */
 export function tableChange({
   tableMeta,
   action,
@@ -112,8 +111,8 @@ export function tableChange({
       entityType: entity ? (tableMeta.type as CdcActivity['entityType']) : null,
       resourceType: entity ? null : (tableMeta.type as CdcActivity['resourceType']),
     }),
-    rowData: (entity ? { ...unboundColumns(tableMeta.type), ...rowData } : rowData) as ParseMessageResult['rowData'],
-    oldRowData: (entity && oldRowData ? { ...unboundColumns(tableMeta.type), ...oldRowData } : oldRowData) as ParseMessageResult['oldRowData'],
+    rowData: rowData as ParseMessageResult['rowData'],
+    oldRowData: oldRowData as ParseMessageResult['oldRowData'],
     tableMeta,
   });
 }

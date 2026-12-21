@@ -337,7 +337,7 @@
                   {
                     "group": ["**/permissions/read-grants"],
                     "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmongWhere|channelGrantsWhere)",
-                    "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere, boundRowsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
+                    "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
                   }
                 ]
               }
@@ -419,7 +419,7 @@
                   {
                     "group": ["**/permissions/read-grants"],
                     "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmongWhere|channelGrantsWhere)",
-                    "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere, boundRowsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
+                    "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
                   }
                 ]
               }
@@ -453,7 +453,7 @@
                   {
                     "group": ["**/permissions/read-grants"],
                     "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmongWhere|channelGrantsWhere)",
-                    "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere, boundRowsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
+                    "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
                   }
                 ]
               }
@@ -492,7 +492,7 @@
                   {
                     "group": ["**/permissions/read-grants"],
                     "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmongWhere|channelGrantsWhere)",
-                    "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere, boundRowsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
+                    "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
                   },
                   {
                     "group": ["**/*-queries", "**/operations/**"],
@@ -529,7 +529,7 @@
                   {
                     "group": ["**/permissions/read-grants"],
                     "importNamePattern": "(grantsWhere|listedWhere|ownDraftsAmongWhere|channelGrantsWhere)",
-                    "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere, boundRowsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
+                    "message": "A list of entity rows builds its where with listedProductsWhere, ownDraftsWhere or readableChannelsWhere (permissions/readable-rows), which add the request's tenant and organization to the caller's read grants. Only backend/src/permissions/ turns grants into SQL itself."
                   }
                 ]
               }

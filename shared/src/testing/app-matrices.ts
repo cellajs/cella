@@ -20,7 +20,6 @@ const rulesOver = <C extends string, R extends string>(hierarchy: EntityHierarch
   // The matrix builder is typed by the template's entities and roles; the fixture vocabulary is cast to them.
   ...configurePermissions(hierarchy.allTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy),
   hierarchy,
-  productBindings: [],
 });
 
 /** A row of a fixture's hierarchy as the engine checks it; cast: the fixture's types are not the app's. */
