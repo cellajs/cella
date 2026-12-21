@@ -353,7 +353,7 @@ export type MeAuth = {
     createdAt: string;
     expiresAt: string;
     revokedAt: string | null;
-    revocationReason: 'sign_out' | 'other_session' | 'mfa_enabled' | 'admin_revoke' | 'session_cap' | 'replaced' | null;
+    revocationReason: 'sign_out' | 'other_session' | 'mfa_enabled' | 'admin_revoke' | 'session_cap' | 'replaced' | 'iframe_closed' | null;
     steppedUpAt: string | null;
     steppedUpVia: 'passkey' | 'totp' | 'email' | 'sso' | null;
     current: boolean;
@@ -2780,7 +2780,7 @@ export type RevokeMySessionsResponses = {
       createdAt: string;
       expiresAt: string;
       revokedAt: string | null;
-      revocationReason: 'sign_out' | 'other_session' | 'mfa_enabled' | 'admin_revoke' | 'session_cap' | 'replaced' | null;
+      revocationReason: 'sign_out' | 'other_session' | 'mfa_enabled' | 'admin_revoke' | 'session_cap' | 'replaced' | 'iframe_closed' | null;
       steppedUpAt: string | null;
       steppedUpVia: 'passkey' | 'totp' | 'email' | 'sso' | null;
     }>;

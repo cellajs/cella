@@ -59,7 +59,11 @@ export const signOutOp = async (ctx: RequestContext) => {
       // Nothing could sign the account in again: the demo it holds ends with it.
       await endDemosOf(ctx, { user });
       await deleteAccounts(ctx, { userIds: [session.userId] });
-    } else await revokeSessions(ctx, { userId: session.userId, sessionIds: [session.id], reason: 'sign_out', by: session.userId });
+    } else {
+      // An embedded session ends with its iframe: the person leaves no browser, so their OAuth server sessions and pushes stay.
+      const reason = embedded ? 'iframe_closed' : 'sign_out';
+      await revokeSessions(ctx, { userId: session.userId, sessionIds: [session.id], reason, by: session.userId });
+    }
     log.info('User signed out', { userId: session.userId, anonymous: session.authMethod === 'anonymous' });
     await recordSecurityEvent('auth.sign_out', { outcome: 'success', actorId: session.userId, subject: { entityType: 'user', id: session.userId } });
   } catch (err) {

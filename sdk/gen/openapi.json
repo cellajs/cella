@@ -724,6 +724,14 @@
         "job": "retention"
       },
       {
+        "table": "tokens",
+        "what": "Hand-over records for another system, such as an LTI launch",
+        "period": null,
+        "days": 0,
+        "anchor": "expiry",
+        "job": "retention"
+      },
+      {
         "table": "devices",
         "what": "Known devices, with their push subscription",
         "period": "deviceDays",
@@ -2363,7 +2371,7 @@
                 },
                 "revocationReason": {
                   "type": ["string", "null"],
-                  "enum": ["sign_out", "other_session", "mfa_enabled", "admin_revoke", "session_cap", "replaced", null]
+                  "enum": ["sign_out", "other_session", "mfa_enabled", "admin_revoke", "session_cap", "replaced", "iframe_closed", null]
                 },
                 "steppedUpAt": {
                   "type": ["string", "null"]
@@ -8305,7 +8313,7 @@
                           },
                           "revocationReason": {
                             "type": ["string", "null"],
-                            "enum": ["sign_out", "other_session", "mfa_enabled", "admin_revoke", "session_cap", "replaced", null]
+                            "enum": ["sign_out", "other_session", "mfa_enabled", "admin_revoke", "session_cap", "replaced", "iframe_closed", null]
                           },
                           "steppedUpAt": {
                             "type": ["string", "null"]

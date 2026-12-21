@@ -688,7 +688,8 @@ describe('LTI launch at the app as an LTI tool', async () => {
 
   it('signs out of the session a request asks for and leaves the other', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
-    const embedded = await embeddedSessionOf(fetchApp, (await launch(connected)).response);
+    const sub = `lms-${nanoid(6)}`;
+    const embedded = await embeddedSessionOf(fetchApp, (await launch(connected, { sub })).response);
     const member = await createFactorOrgUser(call, connected.org.tenantId, connected.org.id, `lti-${nanoid(8)}`, adminRole);
     const both = `${embedded.cookie}; ${member.sessionCookie}`;
     const asEmbedded = { [embeddedSessionHeader]: embedded.token };
@@ -705,6 +706,9 @@ describe('LTI launch at the app as an LTI tool', async () => {
 
     expect((await signOut(asEmbedded)).status).toBe(204);
     expect(await meStatus(asEmbedded)).toBe(401);
+    // The iframe went, the person left no browser: under this reason their OAuth server sessions stay
+    const [identity] = await db.select().from(identitiesTable).where(eq(identitiesTable.subject, sub));
+    expect((await sessionsOf(identity.userId)).map((session) => session.revocationReason)).toEqual(['iframe_closed']);
   });
 
   // The connection's token goes to the member list address a launch names, on any host the guarded fetch takes.

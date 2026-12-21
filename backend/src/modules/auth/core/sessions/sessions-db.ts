@@ -16,8 +16,11 @@ import { usersTable } from '#/modules/user/user-db';
 const sessionKinds = ['regular', 'mfa'] as const;
 export type SessionKind = (typeof sessionKinds)[number];
 
-/** Why a session was revoked before its expiry; `replaced` means a newer session in the same browser took its place. */
-const sessionRevocationReasons = ['sign_out', 'other_session', 'mfa_enabled', 'admin_revoke', 'session_cap', 'replaced'] as const;
+/**
+ * Why a session was revoked before its expiry; `replaced` means a newer session in the same browser took its place,
+ * `iframe_closed` that the iframe of an embedded session went.
+ */
+const sessionRevocationReasons = ['sign_out', 'other_session', 'mfa_enabled', 'admin_revoke', 'session_cap', 'replaced', 'iframe_closed'] as const;
 export type SessionRevocationReason = (typeof sessionRevocationReasons)[number];
 
 /**

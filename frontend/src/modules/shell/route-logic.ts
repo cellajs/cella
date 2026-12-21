@@ -2,8 +2,10 @@
 
 import { type ParsedLocation, redirect } from '@tanstack/react-router';
 import { redeemLtiHandoff } from 'sdk';
+import { appConfig } from 'shared';
 import type { NotificationLinkSearch } from 'shared/notification-link';
 import { ApiError, isNetworkError } from '~/lib/api';
+import { apiFetch } from '~/lib/api-client';
 import { keepEmbeddedSessionSecret, takeEmbeddedHandoffCode } from '~/lib/embedded-context';
 import { memoryBoot } from '~/lib/memory-boot';
 import { requireSession } from '~/modules/auth/route-logic';
@@ -67,7 +69,14 @@ export async function embedLayoutBeforeLoad(cause: RouteCause): Promise<void> {
   if (!userStore.getState().user) {
     const code = takeEmbeddedHandoffCode();
     try {
-      if (code) keepEmbeddedSessionSecret((await redeemLtiHandoff({ body: { code } })).token);
+      if (code) {
+        keepEmbeddedSessionSecret((await redeemLtiHandoff({ body: { code } })).token);
+        // The session serves this iframe alone: it ends when the iframe goes, unless the back-forward cache keeps the page.
+        // Sent inside the event, without the SDK's awaits: an iframe the platform removes runs nothing after it.
+        window.addEventListener('pagehide', (event) => {
+          if (!event.persisted) void apiFetch(`${appConfig.apiUrl}/auth/sign-out`, { method: 'POST', keepalive: true }).catch(() => {});
+        });
+      }
       await readMe();
     } catch (error) {
       if (code && isNetworkError(error)) throw Object.assign(new Error(), { name: 'embedded_handoff_failed' });

@@ -1115,6 +1115,7 @@
   "revert_handle": "Revert to current handle",
   "reviewed_by_on": "Reviewed by {{names}} on {{date}}",
   "revocation_reason.admin_revoke": "Signed out by an administrator",
+  "revocation_reason.iframe_closed": "Ended when its embedded page closed",
   "revocation_reason.mfa_enabled": "Signed out when MFA was enabled",
   "revocation_reason.other_session": "Signed out from another device",
   "revocation_reason.replaced": "Replaced by a new sign-in",
