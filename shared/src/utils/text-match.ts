@@ -12,11 +12,18 @@ export type TextFold = (text: string) => string;
 /** Lowercase without accents, mirroring the SQL `fold_search`: a filter, a search and a highlight agree on a match. */
 export const foldText = (text: string): string => text.toLowerCase().normalize('NFD').replace(combiningMarks, '');
 
-/** The folded terms of a query, the words between its spaces and commas. */
+/** Terms one query holds at most: each costs a comparison per searched column, in SQL and in the browser. */
+const maxTerms = 10;
+
+/** The folded terms of a query, the words between its spaces and commas: its first `maxTerms` distinct ones. */
 export const parseTerms = (query: string | null | undefined): string[] =>
-  foldText(query ?? '')
-    .split(/[\s,]+/)
-    .filter(Boolean);
+  [
+    ...new Set(
+      foldText(query ?? '')
+        .split(/[\s,]+/)
+        .filter(Boolean),
+    ),
+  ].slice(0, maxTerms);
 
 /** Whether the fields, folded by the caller with `foldText`, contain every term; an empty `terms` matches nothing. */
 export const matchesTerms = (foldedFields: string[], terms: string[]): boolean =>

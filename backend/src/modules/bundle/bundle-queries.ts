@@ -15,7 +15,7 @@ import { searchFilter } from '#/utils/sql';
 
 /** Inserts the bundle and returns it; empty when a row with its id exists. */
 export const insertBundle = async (ctx: DbContext, bundle: InsertBundleModel) =>
-  ctx.var.db.insert(bundlesTable).values(bundle).onConflictDoNothing().returning();
+  ctx.var.db.insert(bundlesTable).values(bundle).onConflictDoNothing({ target: bundlesTable.id }).returning();
 
 /** The active bundle with its secret column, locked until the enclosing transaction ends; access is not checked. */
 export const lockBundle = async (ctx: DbContext, { id, tenantId, organizationId }: { id: string; tenantId: string; organizationId: string }) => {

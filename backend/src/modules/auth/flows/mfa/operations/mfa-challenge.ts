@@ -10,8 +10,8 @@ import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { verifyPasskeyAssertion } from '#/modules/auth/flows/passkeys/operations/passkey-challenges';
 import type { WebAuthnAssertion } from '#/modules/auth/flows/passkeys/passkeys-schema';
 import { verifyTotp } from '#/modules/auth/flows/totps/operations/verify-totp';
+import { requireUser } from '#/modules/user/operations/require-user';
 import type { UserModel } from '#/modules/user/user-db';
-import { findUserById } from '#/modules/user/user-queries';
 
 /** Starts an MFA challenge and returns the `/auth/mfa` path, or null when MFA is off. */
 export const startMfaChallenge = async (ctx: RequestContext, user: UserModel, authMethod: AuthMethod, connectionId: string | null = null) => {
@@ -35,8 +35,7 @@ export const readMfaChallenge = async (ctx: RequestContext): Promise<{ user: Use
   const { userId, authMethod } = token;
   if (!userId || !authMethod) throw new AppError(400, 'invalid_request', 'error');
 
-  const user = await findUserById({ var: { db: baseDb } }, { id: userId });
-  if (!user) throw new AppError(404, 'not_found', 'error', { entityType: 'user' });
+  const user = await requireUser({ var: { db: baseDb } }, userId);
 
   return { user, token, authMethod };
 };

@@ -1,15 +1,15 @@
 // review:unreviewed
 
-import { sql } from 'drizzle-orm';
 import type { ChannelTypeBelowOrganization, ProductEntityType } from 'shared';
 import type { ActorContext, DbContext } from '#/core/context';
+import { takeAdvisoryLock } from '#/db/utils/advisory-lock';
 import { countTenantEntityRows } from '#/modules/entities/entities-queries';
 import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
 import type { Restrictions } from '#/modules/tenants/tenants-schema';
 
 /** A transaction lock on the tenant's `key` quota: writes against it count one at a time across processes. */
 export async function lockTenantQuota(txCtx: DbContext, { tenantId, key }: { tenantId: string; key: keyof Restrictions['quotas'] }) {
-  await txCtx.var.db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`quota:${key}:${tenantId}`}, 0))`);
+  await takeAdvisoryLock(txCtx, `quota:${key}:${tenantId}`);
 }
 
 /** An entity type a tenant quota counts: an organization takes none, since its tenant holds one. */

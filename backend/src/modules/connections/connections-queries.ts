@@ -155,11 +155,11 @@ export const holdConnection = async (ctx: DbContext, { id }: { id: string }) => 
 
 /**
  * Locks a tenant's connection for delete: writes that reference it finish first, and later ones find it gone.
- * @returns Undefined when the tenant holds no such connection.
+ * @returns The connection's kind; undefined when the tenant holds no such connection.
  */
 export const lockConnectionForDelete = async (ctx: DbContext, { id, tenantId }: { id: string; tenantId: string }) => {
   const rows = await ctx.var.db
-    .select()
+    .select({ kind: connectionsTable.kind })
     .from(connectionsTable)
     .where(and(eq(connectionsTable.id, id), eq(connectionsTable.tenantId, tenantId)))
     .for('update');
@@ -204,13 +204,9 @@ export const updateConnectionKeys = async (
     .where(eq(connectionsTable.id, id));
 };
 
-/** Deletes one tenant's connection; the deleted row, or undefined when the tenant holds no such connection. */
-export const deleteConnection = async (ctx: DbContext, { id, tenantId }: { id: string; tenantId: string }) => {
-  const rows = await ctx.var.db
-    .delete(connectionsTable)
-    .where(and(eq(connectionsTable.id, id), eq(connectionsTable.tenantId, tenantId)))
-    .returning();
-  return rows.at(0);
+/** Deletes one tenant's connection; a no-op when the tenant holds no such connection. */
+export const deleteConnection = async (ctx: DbContext, { id, tenantId }: { id: string; tenantId: string }): Promise<void> => {
+  await ctx.var.db.delete(connectionsTable).where(and(eq(connectionsTable.id, id), eq(connectionsTable.tenantId, tenantId)));
 };
 
 /** The tenant's SSO connection in any status; undefined when none. */

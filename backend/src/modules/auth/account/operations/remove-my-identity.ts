@@ -28,10 +28,15 @@ export async function removeMyIdentityOp(ctx: UserContext, identityId: string) {
 export async function removeMyEmailOp(ctx: UserContext, emailId: string) {
   const { user } = ctx.var;
 
-  const emails = await deleteSecondaryEmails(ctx, { userId: user.id, primary: user.email, id: emailId });
+  // One transaction: no link sent to the removed address outlives it.
+  const emails = await ctx.var.db.transaction(async (tx) => {
+    const txCtx = { var: { db: tx } };
+    const removed = await deleteSecondaryEmails(txCtx, { userId: user.id, primary: user.email, id: emailId });
+    await deleteMagicTokensTo(txCtx, { userId: user.id, emails: removed });
+    return removed;
+  });
   if (!emails.length) return;
 
-  await deleteMagicTokensTo(ctx, { userId: user.id, emails });
   await endMyOtherSessions(ctx);
   sendAccountSecurityEmail(user, 'email-removed', { email: emails[0] });
 }

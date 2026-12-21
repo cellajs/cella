@@ -20,7 +20,7 @@ import {
 } from '#/modules/auth/flows/passkeys/operations/passkey-challenges';
 import { deletePasskey, insertPasskey } from '#/modules/auth/flows/passkeys/passkeys-queries';
 import { authPasskeysRoutes } from '#/modules/auth/flows/passkeys/passkeys-routes';
-import { findUserById } from '#/modules/user/user-queries';
+import { requireUser } from '#/modules/user/operations/require-user';
 
 const app = new OpenAPIHono<Env>();
 
@@ -88,8 +88,7 @@ app.openapi(authPasskeysRoutes.signInWithPasskey, async (ctx) => {
   }
 
   const userId = await verifyPasskeyAssertion(ctx, { assertion, purpose: 'authentication' });
-  const user = await findUserById(ctx, { id: userId });
-  if (!user) throw new AppError(404, 'not_found', 'error', { entityType: 'user' });
+  const user = await requireUser(ctx, userId);
 
   // A regular passkey sign-in also ends an MFA challenge this browser left open.
   await spendCookieToken(ctx, 'mfa-challenge');

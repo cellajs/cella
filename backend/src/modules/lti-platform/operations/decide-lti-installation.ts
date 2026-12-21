@@ -19,6 +19,7 @@ import type { UpdateLtiInstallationInput } from '#/modules/lti-platform/lti-plat
 import { toLtiInstallation } from '#/modules/lti-platform/operations/get-lti-installations';
 import { getManagedServiceAccount } from '#/modules/service-accounts/operations/get-managed-service-account';
 import { countActiveServiceAccounts } from '#/modules/service-accounts/service-accounts-queries';
+import { lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
 import { log } from '#/utils/logger';
 
@@ -54,6 +55,8 @@ export async function approveLtiInstallationOp(ctx: UserContext & OrgContext, id
   const approved = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     const found = await lockPendingInstallation(txCtx, { id, tenantId });
+    // Locked before the count: approvals of two installations in one tenant count one after the other.
+    await lockTenantQuota(txCtx, { tenantId, key: 'serviceAccount' });
     requireTenantQuota(ctx, 'serviceAccount', await countActiveServiceAccounts(txCtx, { tenantId }));
 
     const { stamps, decision } = await approveLtiInstallation(txCtx, { id, tenantId, by: ctx.var.actor.id });

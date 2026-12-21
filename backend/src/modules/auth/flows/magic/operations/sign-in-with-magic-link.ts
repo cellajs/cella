@@ -9,24 +9,23 @@ import { spendRedeemedLink } from '#/modules/auth/core/tokens/token-lifecycle';
 import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { finishSignIn } from '#/modules/auth/flows/finish-sign-in';
 import { recordEmailProof } from '#/modules/user/operations/email-proof';
-import { findUserById } from '#/modules/user/user-queries';
-import { log } from '#/utils/logger';
+import { requireUser } from '#/modules/user/operations/require-user';
 
 const dbCtx = { var: { db: baseDb } };
 
 /**
  * Signs in the user identified by a redeemed link, accepting the invitation this browser followed or the requester's.
  * Spends the link after sign-in, including when an MFA challenge follows.
+ * @throws AppError 401 `magic_not_found` when the account no longer holds the link's address.
  */
 export const signInWithMagicLink = async (ctx: RequestContext, token: TokenModel, followed: FollowedInvitation | null) => {
   if (!token.userId) throw new AppError(500, 'server_error', 'error');
 
-  const user = await findUserById(dbCtx, { id: token.userId });
-  if (!user) throw new AppError(404, 'not_found', 'error', { entityType: 'user', meta: { userId: token.userId } });
+  const user = await requireUser(dbCtx, token.userId);
 
-  // An address missing from the account is logged, not fatal: the sign-in is the point here.
+  // A link signs in through an address the account holds: one removed since the link was sent signs nobody in.
   const verified = await recordEmailProof(dbCtx, { userId: user.id, email: token.email, via: 'magic' });
-  if (!verified) log.error('Magic link address is not on the account', { userId: user.id });
+  if (!verified) throw new AppError(401, 'magic_not_found', 'warn', { meta: { userId: user.id } });
 
   const asked = token.followedInvitationId ? { invitationId: token.followedInvitationId, email: token.email } : null;
   const joined = await acceptFollowedInvitation(user, { provenEmail: token.email, followed: followed ?? asked });
