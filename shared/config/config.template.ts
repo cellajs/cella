@@ -195,11 +195,17 @@ export const config = {
 
   // Authentication
 
-  /** Omit `sso` until a federation is configured. */
+  /** No `sso` until the app declares a federation. */
   enabledAuthMethods: ['passkey', 'totp', 'magic'] as readonly BaseAuthMethods[],
   /** LTI platform origins allowed in `frame-ancestors` for `/embed/` pages when `lti` is enabled. */
   ltiFrameAncestors: [] as string[],
-  /** Identity federations for `sso`; active when `SSO_<KEY>_CLIENT_ID` and `SSO_<KEY>_CLIENT_SECRET` are set. */
+  /**
+   * Identity federations institutions sign in through (`sso`). The key is the session's sign-in method, the identities
+   * provider slug and the env prefix of the client secret (`SSO_<KEY>_CLIENT_ID` / `SSO_<KEY>_CLIENT_SECRET`); a
+   * federation is live when those are set. Every mode but production signs in through its `sandbox`. A tenant's
+   * connection names one entry and the institution behind it. A new app starts with none; the template's own config
+   * declares `surfconext` as a worked example.
+   */
   federations: {} as Record<string, FederationConfig>,
   tokenKinds: [
     'invitation',
@@ -274,7 +280,11 @@ export const config = {
 
   gleapToken: '',
 
-  /** MapLibre style URLs per color mode for the contact map (empty hides the map; tiles/fonts must share the style origin for CSP). */
+  /**
+   * MapLibre style URL per color mode for the contact map; empty hides the map. OpenFreeMap needs no key: light
+   * 'https://tiles.openfreemap.org/styles/positron', dark 'https://tiles.openfreemap.org/styles/dark'. The CSP allows
+   * each style's origin; tiles, fonts and icons must come from that same origin.
+   */
   mapStyleUrls: { light: '', dark: '' },
   mapZoom: 3,
 
