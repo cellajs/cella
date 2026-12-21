@@ -12,13 +12,19 @@ export const signalCounterPrefix = 's:';
 export const memberCountPrefix = 'm:c:';
 /** The members of a channel at any role. */
 export const memberTotalKey = `${memberCountPrefix}total`;
+/** The open invitations of a channel: every invitation but a declined one. */
+export const memberPendingKey = `${memberCountPrefix}pending`;
+/** When a row of a type homed at the channel was last created or published, in epoch ms: `e:li:h:{type}`. */
+export const lastCreatedPrefix = 'e:li:h:';
+/** When a row of a type homed at the channel was last updated, in epoch ms: `e:lu:h:{type}`. */
+export const lastUpdatedPrefix = 'e:lu:h:';
 
 const plainCountPrefixes = [entityCountPrefix, memberCountPrefix];
 /** Last insert and update timestamps of a type's rows homed at the channel: `e:li:h:{type}`, `e:lu:h:{type}`. */
 const activityAtPrefixes = ['e:li:', 'e:lu:'];
 const maxMergePrefixes = [...activityAtPrefixes, frontierPrefix];
 /** The organization row's sequence reservation counter. */
-const sequenceKey = 'sequence';
+export const sequenceKey = 'sequence';
 
 const startsWithAny = (key: string, prefixes: string[]) => prefixes.some((prefix) => key.startsWith(prefix));
 const likeAny = (column: string, prefixes: string[]) => prefixes.map((prefix) => `${column} LIKE '${prefix}%'`).join(' OR ');

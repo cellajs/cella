@@ -1,13 +1,58 @@
 // review:unreviewed
 
-import { type Access, type ChannelEntityType, checkAccess, hierarchy, readGrants, readsWholeChannel, rowToCheck } from 'shared';
+import {
+  type Access,
+  type ChannelEntityType,
+  checkAccess,
+  hierarchy,
+  isProduct,
+  readGrants,
+  readsWholeChannel,
+  recordFromKeys,
+  roles,
+  rowToCheck,
+} from 'shared';
 import type { ActorBinding } from '#/core/context';
-import type { zeroChannelCounts } from '#/modules/entities/helpers/build-zero-counts';
+import {
+  entityCountHomePrefix,
+  entityCountPrefix,
+  lastCreatedPrefix,
+  lastUpdatedPrefix,
+  memberCountPrefix,
+  memberPendingKey,
+  memberTotalKey,
+} from '#/modules/entities/counter-keys';
 import { type ChannelRow, channelIdsAt } from '#/permissions/read-grants';
 import { readsPeople } from '#/permissions/readable-people';
 
-/** A channel's counts as its counter row holds them, before {@link countsReadableBy}. */
-export type ChannelCounts = ReturnType<typeof zeroChannelCounts>;
+/**
+ * A channel's counts in the shape of `channelIncludedSchema`, before {@link countsReadableBy}.
+ * @param counts - The `counts` of the channel's counter row; a key it lacks counts zero, and an activity time is null.
+ */
+export const toChannelCounts = (channelType: ChannelEntityType, counts: Partial<Record<string, number>>) => {
+  const descendants = hierarchy.getOrderedDescendants(channelType);
+  // A count below zero is a counting bug that CDC's verify finds: a response never shows one.
+  const countOf = (key: string) => Math.max(0, counts[key] ?? 0);
+  return {
+    membership: {
+      ...recordFromKeys(roles.all, (role) => countOf(`${memberCountPrefix}${role}`)),
+      pending: countOf(memberPendingKey),
+      total: countOf(memberTotalKey),
+    },
+    entities: recordFromKeys(descendants, (type) => countOf(`${entityCountPrefix}${type}`)),
+    entitiesSelf: recordFromKeys(descendants, (type) => countOf(`${entityCountHomePrefix}${type}`)),
+    activity: recordFromKeys(
+      descendants.filter((descendant) => isProduct(descendant)),
+      (type): { created: number | null; updated: number | null } => ({
+        created: counts[`${lastCreatedPrefix}${type}`] ?? null,
+        updated: counts[`${lastUpdatedPrefix}${type}`] ?? null,
+      }),
+    ),
+  };
+};
+
+/** A channel's counts as {@link toChannelCounts} shapes them. */
+export type ChannelCounts = ReturnType<typeof toChannelCounts>;
 
 /**
  * A channel's counts as the caller may read them: a type's counts need a read of every row of it under the channel.
