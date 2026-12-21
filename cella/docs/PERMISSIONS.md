@@ -169,7 +169,7 @@ You declare a channel's roles from most to least privileged, the elevated ones f
 - **Invitations:** checked when sent. Withdrawing or resending one is checked as handing out its role, and so is inviting its address again, which also gives it the role that invite names.
 - **Removed members:** removing a member deletes their open invitations in that channel and below.
 - **Least role:** anyone may give the least-privileged role.
-- **Dropped role:** a role the configuration no longer declares is given to nobody, and its holder or invitation counts as the least role to remove, withdraw or change.
+- **Dropped role:** a role the configuration no longer declares is given to nobody, and its holder or invitation is refused every change. An app that removes a role moves the rows that hold it in a migration.
 - **Any role:** an elevated role above the channel.
 - **Federations:** an LTI provisioning and an institution sign-in have no inviter to ask. The organization role they give is the highest at or below the one asked for that administers nothing: it is not elevated and holds no `update` or `delete` cell on its channel or one below. The backend does not start with `lti` or `sso` on while the organization's least role administers anything.
 - **Service accounts:** the same rules hold for creating one, issuing or rolling its keys and re-enabling it.

@@ -13,7 +13,7 @@ import { findMembershipByIdInOrg, updateMembership } from '#/modules/memberships
 import { memberSettingKeys, type membershipUpdateBodySchema } from '#/modules/memberships/memberships-schema';
 import { requireRoleStepUp } from '#/modules/memberships/operations/require-role-step-up';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { countedRole, requireMemberManagement } from '#/permissions/role-assignment';
+import { requireMemberManagement } from '#/permissions/role-assignment';
 import { log } from '#/utils/logger';
 
 /**
@@ -54,7 +54,7 @@ export async function updateMembershipOp(ctx: UserContext & OrgContext, membersh
   const updatedMembership = await writeTransaction(ctx, async (txCtx) => {
     // Nobody raises a member past their own role or changes one who outranks them; a settings change needs only a read.
     if (role !== undefined) {
-      const roles = [role, countedRole(updatedType, membershipToUpdate.role)];
+      const roles = [role, membershipToUpdate.role];
       await requireMemberManagement(txCtx, channel, roles, 'update', { userIds: [membershipToUpdate.userId] });
     } else await getValidChannel(txCtx, channel.channelId, updatedType, 'read');
 

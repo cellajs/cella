@@ -6,7 +6,7 @@ import { writeTransaction } from '#/db/write-transaction';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { updateStreamMemberships } from '#/modules/entities/stream/subscriber-manager';
 import { deleteMembershipsByIds, findMembershipsByUserIdsAndChannel } from '#/modules/memberships/memberships-queries';
-import { countedRole, requireMemberManagement } from '#/permissions/role-assignment';
+import { requireMemberManagement } from '#/permissions/role-assignment';
 import type { channelRefSchema } from '#/schemas';
 import { log } from '#/utils/logger';
 
@@ -38,7 +38,7 @@ export async function deleteMembershipsOp(ctx: UserContext & OrgContext, { userI
     await requireMemberManagement(
       txCtx,
       { channelId, channelType },
-      targets.map((target) => countedRole(channelType, target.role)),
+      targets.map((target) => target.role),
       'delete',
       { ignoreArchive: true, userIds: targets.map((target) => target.userId) },
     );

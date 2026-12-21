@@ -22,12 +22,6 @@ export const requireRoleAssignment = (ctx: AccessContext, assignment: RoleAssign
   });
 };
 
-/** Maps a stored role the channel no longer declares to its least privileged role: its member stays removable. */
-export const countedRole = (channelType: ChannelEntityType, storedRole: string): string => {
-  const declared: readonly string[] = hierarchy.getRoles(channelType);
-  return declared.includes(storedRole) ? storedRole : hierarchy.getLeastPrivilegedRole(channelType);
-};
-
 /** The context `requireMemberManagement` reads. */
 export type ManageMembersContext = TenantDbContext &
   AccessContext &

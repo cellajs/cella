@@ -325,22 +325,8 @@ describe('Role grants above the actor', async () => {
     // A role stored before the configuration dropped it: the column takes any name.
     const retired = sql`'retired'`;
 
-    it('counts as the least role for a removal and is given to nobody', async () => {
-      const { org, admin, member } = await fixture('retired');
-      await db
-        .update(membershipsTable)
-        .set({ role: retired })
-        .where(eq(membershipsTable.id, (await orgMembershipOf(member.id, org.id)).id));
-
-      const removed = await call(batchDeleteMembers, {
-        path: { tenantId: org.tenantId, organizationId: org.id },
-        query: { channelId: org.id, channelType: 'organization' },
-        body: { ids: [member.id] },
-        headers: headers(admin),
-      });
-      expect(removed.response.status).toBe(200);
-      expect(await orgMembershipOf(member.id, org.id)).toBeUndefined();
-
+    it('is given to nobody', async () => {
+      const { org, admin } = await fixture('retired');
       const invitee = await createTestUser(`retired-${nanoid(6).toLowerCase()}@security-test.com`);
       const { invitation } = await createInvitation({
         organization: org,
